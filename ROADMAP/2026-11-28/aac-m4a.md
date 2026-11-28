@@ -13,7 +13,10 @@ are AAC and cannot be copied to My music.
 - **Not in it.** `.m4p`, video, converting, sending AAC to an iPod (after, with
   ROADMAP/2026-11-14/ipod-sync.md).
 
-**Status.** Proposed; awaiting the owner's approval. The dates below are placeholders.
+**Status (2026-11-28).** A0–A5 and A7 done on `feat/aac-m4a`, each checked by its tests (the
+fixtures, and the owner's nano 7G: its 1468 AAC songs read and saved in memory, ten copies played by
+`afinfo` and `ffmpeg`). Left: "Copy to…" My music from the nano, by hand on the owner's Mac against a
+service built from the branch; A6, optional.
 
 ```mermaid
 gantt
@@ -21,15 +24,15 @@ gantt
   dateFormat YYYY-MM-DD
   axisFormat %d %b
   section Tags
-    A0 Fixtures                      :a0, 2026-11-30, 1d
-    A1 Read (crates/mp4)             :a1, after a0, 2d
-    A2 Write (free, offsets, check)  :a2, after a1, 3d
-    A3 Engine (wasm, core)           :a3, after a2, 2d
+    A0 Fixtures                      :done, a0, 2026-11-28, 1d
+    A1 Read (crates/mp4)             :done, a1, 2026-11-28, 1d
+    A2 Write (free, offsets, check)  :done, a2, 2026-11-28, 1d
+    A3 Engine (wasm, core)           :done, a3, 2026-11-28, 1d
   section The app
-    A4 Folders, drops, Copy to       :a4, after a3, 1d
-    A5 The family library            :a5, after a4, 2d
+    A4 Folders, drops, Copy to       :done, a4, 2026-11-28, 1d
+    A5 The family library            :done, a5, 2026-11-28, 1d
   section Rockbox, then optional
-    A7 Rockbox's library             :a7, after a4, 1d
+    A7 Rockbox's library             :done, a7, 2026-11-28, 1d
     A6 Native output (optional)      :a6, after a5, 1d
 ```
 
