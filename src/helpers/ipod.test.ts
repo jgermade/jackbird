@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { IPOD_DATABASES, folded, formatDriveSize, inGroups, ipodModel, ipodUsage, libraryCounts, rockboxLibraryPaths, usageParts, ipodCoverName, ipodSongMetadata, isSendable, likelyDuplicates, songKey } from "./ipod.ts";
+import { isAudioFile } from "./formats.ts";
 
 describe("sending to an iPod", () => {
   it("folds names: case, accents, spaces and punctuation aside", () => {
@@ -173,5 +174,11 @@ describe("an iPod's Rockbox library", () => {
 
   it("leaves out the whole drive when its root says so", () => {
     assert.deepEqual(rockboxLibraryPaths(["database.ignore", "Music/a.mp3"]), []);
+  });
+
+  it("has as songs the MP3, FLAC and M4A it holds, by the app's own rule", () => {
+    // RECORD/2026-11-28.aac-m4a.WIP.md, A7: AAC and Apple Lossless, which Rockbox plays, too.
+    const drive = ["Music/A/01.m4a", "Music/A/02.flac", "Music/A/03.mp3", "Music/A/cover.jpg", "Music/A/book.m4b", "iPod_Control/Music/F01/EFGH.m4a"];
+    assert.deepEqual(rockboxLibraryPaths(drive).filter(isAudioFile), ["Music/A/01.m4a", "Music/A/02.flac", "Music/A/03.mp3"]);
   });
 });
