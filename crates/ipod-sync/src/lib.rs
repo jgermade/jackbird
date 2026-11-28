@@ -19,6 +19,7 @@
 pub mod cover;
 pub mod genres;
 pub mod listing;
+pub mod rockbox;
 /// The MPEG audio scanner, shared with the tag engine's audio properties (`jackbird_tags::mpeg`).
 pub use jackbird_tags::mpeg;
 

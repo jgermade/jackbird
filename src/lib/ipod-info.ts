@@ -99,6 +99,9 @@ function remembered(): Record<string, IpodLibrary> {
 
 const driveName = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
+/** The library last shown for the iPod at `path` (Apple's unless Rockbox's was). */
+export const libraryShownFor = (path: string): IpodLibrary => (remembered()[driveName(path)] === "rockbox" ? "rockbox" : "apple");
+
 function remember(path: string, library: IpodLibrary): void {
   writeStored(STORAGE_KEYS.ipodLibraries, JSON.stringify({ ...remembered(), [driveName(path)]: library }));
 }
