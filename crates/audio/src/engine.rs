@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -61,7 +61,7 @@ pub struct Status {
     pub position: f64,
     /// Its length in seconds, when the file says.
     pub duration: Option<f64>,
-    /// "FLAC" or "MP3".
+    /// "FLAC", "MP3", "AAC" or "ALAC".
     pub codec: Option<String>,
     /// What it decodes to.
     pub format: Option<PcmFormat>,
@@ -88,6 +88,13 @@ enum Command {
 
 /// How far ahead the decoder keeps the pipe, in seconds.
 const AHEAD: f64 = 0.5;
+
+/// How often the output's health is looked at, besides on Play.
+const CHECK: Duration = Duration::from_secs(1);
+
+/// How long a device may go without asking for samples before its opening is taken as dead (it
+/// asks every few milliseconds, paused or not; macOS stops asking, with no error, after a sleep).
+const STALL: Duration = Duration::from_secs(2);
 
 struct Song {
     serial: u64,
@@ -136,6 +143,8 @@ struct Engine {
     serials: u64,
     events: Box<dyn Fn(Event) + Send>,
     status: Arc<Mutex<Status>>,
+    /// When the output's health is next looked at.
+    check_at: Instant,
 }
 
 impl Engine {
@@ -227,6 +236,7 @@ impl Engine {
             0
         };
         song.exhausted = false;
+        song.convert = None;
         let key = song.key.clone();
         let reuse = !reopen && self.output.is_some() && self.pipe().is_some_and(|pipe| pipe.format() == format);
         let opening = if reuse && let Some(pipe) = self.pipe() {
@@ -235,8 +245,26 @@ impl Engine {
             None
         } else {
             self.close();
+            let output = (self.outputs)(&self.settings);
+            // A shared device that does not take the song's rate: opened at its own, the song
+            // converted to it (resampled), rather than handed to the embedded output.
+            let opened = output
+                .shared_format(format)
+                .and_then(|opened| Converter::new(format, opened).map(|convert| (opened, convert)));
+            let (pipe_format, from) = match opened {
+                Some((opened, convert)) => {
+                    if !convert.exact()
+                        && let Some(info) = self.infos.iter_mut().find(|info| info.serial == song.serial)
+                    {
+                        info.converted = true;
+                    }
+                    song.convert = Some(convert);
+                    (opened, from * u64::from(opened.rate) / u64::from(format.rate.max(1)))
+                }
+                None => (format, from),
+            };
             let pipe = Arc::new(Pipe::new(
-                format,
+                pipe_format,
                 crate::pipe::Mark {
                     at: 0,
                     song: song.serial,
@@ -245,20 +273,18 @@ impl Engine {
             ));
             pipe.set_paused(!play);
             self.set_pipe(Some(Arc::clone(&pipe)));
-            Some(pipe)
+            Some((pipe, output))
         };
         self.previous = None;
         self.tail.clear();
         self.faded = None;
-        song.convert = None;
         self.decoding = Some(song);
         self.playing = play;
         self.ended = false;
         // Decoded ahead before the device asks: it starts with the song, not with silence.
         self.feed();
-        if let Some(pipe) = opening {
-            let mut output = (self.outputs)(&self.settings);
-            match output.open(format, pipe) {
+        if let Some((pipe, mut output)) = opening {
+            match output.open(pipe.format(), pipe) {
                 Ok(route) => {
                     self.route = Some(route);
                     self.output = Some(output);
@@ -330,8 +356,14 @@ impl Engine {
                 if let Some(pipe) = self.pipe()
                     && !self.ended
                 {
-                    pipe.set_paused(false);
                     self.playing = true;
+                    // After a long pause the opening may have died (the machine slept, the device
+                    // went, the default changed): opened again, playing, where it was.
+                    if self.output_broken() {
+                        self.reopen();
+                    } else {
+                        pipe.set_paused(false);
+                    }
                 }
             }
             Command::Pause => {
@@ -352,16 +384,7 @@ impl Engine {
             Command::Configure(settings) => {
                 if settings != self.settings {
                     self.settings = settings;
-                    self.take_back();
-                    if let Some(song) = self.decoding.take() {
-                        let at = self.position().1;
-                        let play = self.playing;
-                        let next = self.next.take();
-                        let mut song = song;
-                        song.source = None;
-                        self.start(song, at, play, true);
-                        self.next = next;
-                    }
+                    self.reopen();
                 }
             }
             Command::Quit => {
@@ -370,6 +393,43 @@ impl Engine {
             }
         }
         true
+    }
+
+    /// Opens the output again for the song decoding, where it is and playing if it was (other
+    /// settings, or an opening that died); with nothing decoding, the output is let go.
+    fn reopen(&mut self) {
+        self.take_back();
+        let Some(mut song) = self.decoding.take() else {
+            self.close();
+            return;
+        };
+        let at = self.position().1;
+        let play = self.playing;
+        let next = self.next.take();
+        song.source = None;
+        self.start(song, at, play, true);
+        self.next = next;
+    }
+
+    /// Whether the output open no longer plays where it should: its stream failed, it stopped
+    /// asking for samples, or the system's default it was opened on is no longer the default.
+    fn output_broken(&self) -> bool {
+        let Some(output) = self.output.as_ref() else {
+            return false;
+        };
+        !output.healthy() || self.pipe().is_some_and(|pipe| pipe.since_pulled() > STALL)
+    }
+
+    /// Now and then: an opening found broken is opened again, as on Play.
+    fn check_output(&mut self) {
+        let now = Instant::now();
+        if now < self.check_at {
+            return;
+        }
+        self.check_at = now + CHECK;
+        if !self.ended && self.decoding.is_some() && self.output_broken() {
+            self.reopen();
+        }
     }
 
     /// Keeps the pipe [`AHEAD`] seconds full. Crossfading, the song decoding's last frames are held
@@ -627,6 +687,7 @@ impl Engine {
             }
             self.feed();
             self.watch();
+            self.check_output();
             self.publish();
         }
     }
@@ -692,6 +753,7 @@ impl Player {
             serials: 0,
             events: Box::new(events),
             status: Arc::clone(&status),
+            check_at: Instant::now() + CHECK,
         };
         let thread = std::thread::Builder::new()
             .name("jackbird-audio".into())

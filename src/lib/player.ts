@@ -707,7 +707,11 @@ function wire(element: TwinAudio | NativeAudio | PhoneAudio): void {
 /** A player's own events: what sounds, the next track started by itself, and a track it cannot play. */
 function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
   element.addEventListener("started", (event) => {
-    if (element === audio) output.sounding = (event as CustomEvent<Sounding>).detail;
+    if (element === audio) {
+      output.sounding = (event as CustomEvent<Sounding>).detail;
+      // The native player plays again: what made an earlier song fall back is past.
+      output.fallback = "";
+    }
   });
   // The next track began by itself (gapless on the desktop; on a phone, perhaps in the background,
   // or from the lock screen): it is the loaded one now, and the queue moves on to it.
@@ -758,7 +762,8 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
 
 /**
  * Plays the loaded track again in the output now chosen, from where it was and playing if it
- * was (the person switched between the embedded and the native output).
+ * was (the person switched between the embedded and the native output, or chose another device
+ * while the embedded output was playing a song the native one could not open).
  */
 function switchOutput(): void {
   if (phone) return;
@@ -787,6 +792,9 @@ if (embedded) {
   nowPlaying.$on("value", () => void load($toRaw(nowPlaying).value), { immediate: true });
   if (native) {
     output.$on("kind", switchOutput);
+    // Another device: the native player moves to it by itself, but a song the embedded output took
+    // over (one the native player could not open) is given back to it, on that device.
+    output.$on("device", switchOutput);
   }
   // The queue changed around the loaded track: the player's next ones may have too.
   let nextQueued = false;

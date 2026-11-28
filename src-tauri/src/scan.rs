@@ -408,6 +408,67 @@ mod tests {
         assert_eq!(all(&sent, "unread").len(), 1);
     }
 
+    /// `.m4a` songs in a folder as Rockbox's library has them (RECORD/2026-11-28.aac-m4a.WIP.md,
+    /// A7): AAC with a JPEG cover, Apple Lossless with a PNG one, and AAC with no tags. Each one's
+    /// tags and audio, then the two covers, written once.
+    #[test]
+    fn scan_reads_m4a_songs_and_their_covers() {
+        let root = fixtures();
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/tags");
+        let songs = [
+            ("m4a-faststart-padded.m4a", "Music/Artist/Album/03 Before.m4a"),
+            ("m4a-alac-png.m4a", "Music/Artist/Lossless.m4a"),
+            ("m4a-no-udta.m4a", "Music/untagged.m4a"),
+        ];
+        for (fixture, path) in songs {
+            root.write(path, &std::fs::read(from.join(fixture)).unwrap()).unwrap();
+        }
+        let (channel, sent) = kept::<TagsBatch>();
+        scan_tags(
+            &root,
+            songs.map(|(_, path)| path.to_string()).to_vec(),
+            Vec::new(),
+            &channel,
+        );
+        let sent = sent.lock().unwrap();
+        assert!(all(&sent, "unread").is_empty());
+        let tracks = all(&sent, "tracks");
+        let by_path = |path: &str| tracks.iter().find(|track| track["path"] == path).unwrap().clone();
+        let aac = by_path("Music/Artist/Album/03 Before.m4a");
+        assert_eq!(
+            (
+                &aac["metadata"]["title"],
+                &aac["metadata"]["trackNumber"],
+                &aac["metadata"]["bpm"]
+            ),
+            (&Value::from("Before"), &Value::from("3/12"), &Value::from("120"))
+        );
+        assert_eq!(
+            (&aac["audio"]["sampleRate"], &aac["audio"]["bits"]),
+            (&Value::from(22_050), &Value::from(0))
+        );
+        let alac = by_path("Music/Artist/Lossless.m4a");
+        assert_eq!(
+            (&alac["metadata"]["title"], &alac["audio"]["bits"]),
+            (&Value::from("Lossless"), &Value::from(16))
+        );
+        assert_eq!(by_path("Music/untagged.m4a")["metadata"]["title"], "");
+        let covered = all(&sent, "covered");
+        let paths: HashSet<&str> = covered.iter().map(|one| one["path"].as_str().unwrap()).collect();
+        assert_eq!(
+            paths,
+            HashSet::from(["Music/Artist/Album/03 Before.m4a", "Music/Artist/Lossless.m4a"])
+        );
+        let names = names(&covered);
+        assert!(
+            names.iter().any(|name| name.ends_with(".jpg")) && names.iter().any(|name| name.ends_with(".png")),
+            "{names:?}"
+        );
+        for name in &names {
+            assert!(root.read(&format!("{COVERS_DIR}/{name}")).is_ok(), "{name}");
+        }
+    }
+
     #[test]
     fn nothing_to_read_still_sends_the_last_batch() {
         let (channel, sent) = kept::<TagsBatch>();

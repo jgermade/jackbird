@@ -16,11 +16,16 @@ pub fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// What `cases.json` says of a fixture.
+/// What `cases.json` (or, for MPEG-4 audio, `cases-m4a.json`) says of a fixture.
 pub fn case(name: &str) -> Value {
-    let text = std::fs::read_to_string(fixture("cases.json")).expect("cases.json");
-    let cases: Value = serde_json::from_str(&text).expect("cases.json is JSON");
-    cases[name].clone()
+    for list in ["cases.json", "cases-m4a.json"] {
+        let text = std::fs::read_to_string(fixture(list)).expect("the cases");
+        let cases: Value = serde_json::from_str(&text).expect("the cases are JSON");
+        if !cases[name].is_null() {
+            return cases[name].clone();
+        }
+    }
+    Value::Null
 }
 
 /// Samples (right-aligned at `bits`) as FLAC's MD5 takes them: little-endian, signed, in as many

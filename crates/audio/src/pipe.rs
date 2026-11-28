@@ -6,6 +6,7 @@
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::{DeviceSample, PcmFormat};
 
@@ -39,6 +40,9 @@ struct State {
     started: Vec<u64>,
     recent: Vec<f32>,
     recent_at: usize,
+    /// When the device last took samples (or silence): a device that stops asking, as macOS's do
+    /// when the machine sleeps, says nothing else.
+    pulled_at: Instant,
 }
 
 /// The samples on their way to the device.
@@ -61,8 +65,14 @@ impl Pipe {
                 started: vec![first.song],
                 recent: vec![0.0; RECENT],
                 recent_at: 0,
+                pulled_at: Instant::now(),
             }),
         }
+    }
+
+    /// How long since the device last asked for samples (paused, it still asks, for silence).
+    pub fn since_pulled(&self) -> Duration {
+        self.lock().pulled_at.elapsed()
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -154,6 +164,7 @@ impl Pipe {
     /// returns the frames of music it took.
     pub fn pull(&self, out: &mut [i32]) -> usize {
         let mut state = self.lock();
+        state.pulled_at = Instant::now();
         let channels = usize::from(state.format.channels);
         if state.paused {
             out.fill(0);

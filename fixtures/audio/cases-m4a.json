@@ -1,0 +1,19 @@
+{
+  "alac-24-96.m4a": {
+    "rate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "frames": 24000,
+    "left": 1000,
+    "right": 3000,
+    "md5": "90b06c5e9d8b8e517e41d38562b574d0"
+  },
+  "aac-44.m4a": {
+    "rate": 44100,
+    "channels": 2,
+    "bits": null,
+    "frames": 11025,
+    "left": 440,
+    "right": 660
+  }
+}

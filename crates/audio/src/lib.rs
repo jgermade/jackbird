@@ -177,6 +177,16 @@ pub trait Output: Send {
     fn open(&mut self, format: PcmFormat, pipe: std::sync::Arc<Pipe>) -> Result<Route, String>;
     /// Stops taking samples and lets the device go.
     fn close(&mut self);
+    /// The format to open for a song of `format` when the device does not take it as it is: in
+    /// the shared mode, the device's own rate, the song then converted to it. `None`: as it is.
+    fn shared_format(&self, _format: PcmFormat) -> Option<PcmFormat> {
+        None
+    }
+    /// Whether the opening still plays where it should: `false` once its stream failed, or (on
+    /// the system's default) the default became another device. The player then opens it again.
+    fn healthy(&self) -> bool {
+        true
+    }
 }
 
 /// Makes the output for some settings (a device's, or the tests' capture).
