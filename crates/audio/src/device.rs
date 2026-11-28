@@ -12,6 +12,7 @@
 //! Each opening runs on a thread of its own, which owns the stream until it closes.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
 
@@ -164,6 +165,17 @@ pub struct DeviceOutput {
     settings: Settings,
     stop: Option<Sender<()>>,
     thread: Option<JoinHandle<()>>,
+    /// Set when the stream says it failed (the device went away, the system took it back).
+    failed: Arc<AtomicBool>,
+    /// The device opened, by its inner id: on the system's default, whether it still is.
+    opened: Option<String>,
+}
+
+/// The system's default output, by its inner id.
+fn default_id() -> Option<String> {
+    cpal::default_host()
+        .default_output_device()
+        .and_then(|device| inner_id(&device))
 }
 
 impl DeviceOutput {
@@ -173,6 +185,8 @@ impl DeviceOutput {
             settings: settings.clone(),
             stop: None,
             thread: None,
+            failed: Arc::new(AtomicBool::new(false)),
+            opened: None,
         }
     }
 }
@@ -183,6 +197,9 @@ impl Output for DeviceOutput {
         let (ready, answer) = channel();
         let (stop, stopped) = channel::<()>();
         let settings = self.settings.clone();
+        self.failed = Arc::new(AtomicBool::new(false));
+        self.opened = if settings.device.is_none() { default_id() } else { None };
+        let failed = Arc::clone(&self.failed);
         let thread = std::thread::Builder::new()
             .name("jackbird-audio-device".into())
             .spawn(move || {
@@ -191,7 +208,7 @@ impl Output for DeviceOutput {
                     windows::run(&settings, format, pipe, ready, stopped);
                     return;
                 }
-                run(&settings, format, pipe, ready, stopped);
+                run(&settings, format, pipe, ready, stopped, failed);
             })
             .map_err(|error| error.to_string())?;
         match answer.recv() {
@@ -219,6 +236,43 @@ impl Output for DeviceOutput {
             let _ = thread.join();
         }
     }
+
+    fn shared_format(&self, format: PcmFormat) -> Option<PcmFormat> {
+        if self.settings.mode != Mode::Shared {
+            return None;
+        }
+        let device = find(&self.settings).ok()?;
+        if choose(&device, format).is_some() {
+            return None;
+        }
+        // The device's own rate, and as many channels as the song when it takes them.
+        let config = device.default_output_config().ok()?;
+        let channels = if device
+            .supported_output_configs()
+            .is_ok_and(|mut ranges| ranges.any(|range| range.channels() == format.channels))
+        {
+            format.channels
+        } else {
+            config.channels()
+        };
+        let wanted = PcmFormat {
+            rate: config.sample_rate(),
+            channels,
+            bits: format.bits.max(16),
+        };
+        (wanted != format).then_some(wanted)
+    }
+
+    fn healthy(&self) -> bool {
+        if self.failed.load(Ordering::SeqCst) {
+            return false;
+        }
+        // On the system's default: the default it opened is still the default.
+        match (&self.settings.device, &self.opened) {
+            (None, Some(opened)) => default_id().is_none_or(|now| now == *opened),
+            _ => true,
+        }
+    }
 }
 
 impl Drop for DeviceOutput {
@@ -234,6 +288,7 @@ fn run(
     pipe: Arc<Pipe>,
     ready: Sender<Result<Route, String>>,
     stopped: std::sync::mpsc::Receiver<()>,
+    failed: Arc<AtomicBool>,
 ) {
     let device = match find(settings) {
         Ok(device) => device,
@@ -294,7 +349,10 @@ fn run(
             feed.pull(&mut scratch);
             to_device(&scratch, format.bits, sample, bytes);
         },
-        |error| eprintln!("jackbird-audio: {error}"),
+        move |error| {
+            eprintln!("jackbird-audio: {error}");
+            failed.store(true, Ordering::SeqCst);
+        },
         None,
     );
     let stream = match stream.and_then(|stream| stream.play().map(|()| stream)) {
@@ -548,5 +606,32 @@ mod windows {
             }
         }
         let _ = client.stop_stream();
+    }
+}
+
+#[cfg(test)]
+mod probe {
+    use super::*;
+
+    /// Every device listed is found again by its id (`find`), on this machine:
+    /// `cargo test -p jackbird-audio --features device probe -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "lists this machine's devices"]
+    fn each_listed_device_is_found_by_its_id() {
+        for info in devices() {
+            let settings = Settings {
+                mode: Mode::Shared,
+                device: Some(info.id.clone()),
+            };
+            let parsed = info.id.parse::<DeviceId>();
+            let found = find(&settings).map(|device| name_of(&device));
+            println!(
+                "{:?} id={:?} parses={} found={:?}",
+                info.name,
+                info.id,
+                parsed.is_ok(),
+                found
+            );
+        }
     }
 }

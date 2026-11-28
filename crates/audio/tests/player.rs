@@ -385,3 +385,206 @@ fn the_spectrum_shows_the_tones_played() {
     assert!((78..=168).contains(&loudest), "{loudest}");
     assert!(bins[1600] < bins[loudest], "nothing up at 8.6 kHz");
 }
+
+/// MPEG-4 audio (RECORD/2026-11-28.aac-m4a.WIP.md, A6): Apple Lossless at 24/96 reaches the
+/// device bit for bit, its padding left out; two AAC songs follow each other in one opening with
+/// only their own frames between them (no encoder delay, no padding: gapless).
+#[test]
+fn alac_reaches_the_device_bit_for_bit_and_aac_follows_aac_without_a_gap() {
+    let (lossless, capture, events) = player(None);
+    lossless.load(&fixture("alac-24-96.m4a"), "lossless", 0.0, true);
+    let seen = until(&events, ended);
+    assert!(
+        seen.iter()
+            .any(|event| matches!(event, Event::Started { codec, .. } if codec == "ALAC")),
+        "{seen:?}"
+    );
+    let (_, samples) = decode_all("alac-24-96.m4a");
+    assert_eq!(samples.len(), 24_000 * 2);
+    {
+        let capture = capture.lock().unwrap();
+        assert_eq!(capture.opens.len(), 1);
+        assert_eq!(capture.opens[0].2, device_bytes(&samples, 24, DeviceSample::I24));
+    }
+
+    let (aac, capture, events) = player(None);
+    aac.load(&fixture("aac-44.m4a"), "one", 0.0, true);
+    aac.set_next(Some((&fixture("aac-44.m4a"), "two")));
+    let seen = until(&events, |event| matches!(event, Event::Ended { key } if key == "two"));
+    let keys: Vec<&str> = seen.iter().filter_map(started).collect();
+    assert_eq!(keys, ["one", "two"]);
+    assert!(
+        seen.iter()
+            .any(|event| matches!(event, Event::Started { codec, .. } if codec == "AAC")),
+        "{seen:?}"
+    );
+    let capture = capture.lock().unwrap();
+    assert_eq!(capture.opens.len(), 1, "one opening for both");
+    let (_, one) = decode_all("aac-44.m4a");
+    let both: Vec<i32> = one.iter().chain(one.iter()).copied().collect();
+    assert_eq!(
+        capture.opens[0].2,
+        device_bytes(&both, 24, DeviceSample::I24),
+        "their own frames, nothing between"
+    );
+}
+
+/// An output that can be broken on purpose, as a real device breaks: its stream can stop asking
+/// for samples (`asking` false: macOS after a sleep) or say it failed (`healthy` false); and, as a
+/// shared device, it can take only `takes`. It counts each opening's format and the frames of
+/// music it took.
+struct Fragile {
+    asking: Arc<std::sync::atomic::AtomicBool>,
+    healthy: Arc<std::sync::atomic::AtomicBool>,
+    takes: Option<jackbird_audio::PcmFormat>,
+    opens: Arc<Mutex<Vec<(jackbird_audio::PcmFormat, usize)>>>,
+    running: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl jackbird_audio::Output for Fragile {
+    fn open(
+        &mut self,
+        format: jackbird_audio::PcmFormat,
+        pipe: Arc<jackbird_audio::Pipe>,
+    ) -> Result<jackbird_audio::Route, String> {
+        use std::sync::atomic::Ordering;
+        self.close();
+        self.healthy.store(true, Ordering::SeqCst);
+        self.asking.store(true, Ordering::SeqCst);
+        let open = {
+            let mut opens = self.opens.lock().unwrap();
+            opens.push((format, 0));
+            opens.len() - 1
+        };
+        self.running = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (running, asking, opens) = (
+            Arc::clone(&self.running),
+            Arc::clone(&self.asking),
+            Arc::clone(&self.opens),
+        );
+        self.thread = Some(std::thread::spawn(move || {
+            let mut samples = vec![0i32; 256 * usize::from(format.channels)];
+            while running.load(Ordering::SeqCst) {
+                if asking.load(Ordering::SeqCst) {
+                    let taken = pipe.pull(&mut samples);
+                    opens.lock().unwrap()[open].1 += taken;
+                }
+                // Forty times a device's pace.
+                std::thread::sleep(Duration::from_secs_f64(256.0 / f64::from(format.rate) / 40.0));
+            }
+        }));
+        Ok(jackbird_audio::Route {
+            device: "fragile".into(),
+            mode: Mode::Shared,
+            rate: format.rate,
+            sample: DeviceSample::F32,
+            fidelity: Fidelity::Mixer,
+            dac: false,
+        })
+    }
+
+    fn close(&mut self) {
+        self.running.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+
+    fn shared_format(&self, format: jackbird_audio::PcmFormat) -> Option<jackbird_audio::PcmFormat> {
+        self.takes.filter(|takes| *takes != format)
+    }
+
+    fn healthy(&self) -> bool {
+        self.healthy.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+type Opens = Arc<Mutex<Vec<(jackbird_audio::PcmFormat, usize)>>>;
+type Flag = Arc<std::sync::atomic::AtomicBool>;
+
+fn fragile(takes: Option<jackbird_audio::PcmFormat>) -> (Player, Opens, Flag, Flag, Receiver<Event>) {
+    let opens: Opens = Arc::new(Mutex::new(Vec::new()));
+    let asking: Flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let healthy: Flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let outputs = {
+        let (opens, asking, healthy) = (Arc::clone(&opens), Arc::clone(&asking), Arc::clone(&healthy));
+        Box::new(move |_: &Settings| {
+            Box::new(Fragile {
+                asking: Arc::clone(&asking),
+                healthy: Arc::clone(&healthy),
+                takes,
+                opens: Arc::clone(&opens),
+                running: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                thread: None,
+            }) as Box<dyn jackbird_audio::Output>
+        })
+    };
+    let (sender, events) = channel();
+    let player = Player::new(outputs, Settings::default(), move |event| {
+        let _ = sender.send(event);
+    });
+    (player, opens, asking, healthy, events)
+}
+
+#[test]
+fn an_output_that_died_during_a_pause_is_opened_again_and_plays() {
+    use std::sync::atomic::Ordering;
+    // Twenty seconds of silence at 8 kHz: long enough to pause in, played at forty times.
+    let song = fixture("silence-20s.flac");
+
+    // The device stops asking (the machine slept): after two seconds the engine opens it again,
+    // paused as it was, and Play makes it take music.
+    let (player, opens, asking, _, events) = fragile(None);
+    player.load(&song, "song", 1.0, false);
+    until(&events, |event| started(event).is_some());
+    asking.store(false, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(2600));
+    assert_eq!(opens.lock().unwrap().len(), 2, "opened again while paused");
+    let paused = player.status();
+    assert!(
+        !paused.playing && (paused.position - 1.0).abs() < 0.05,
+        "where it was: {paused:?}"
+    );
+    player.play();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(opens.lock().unwrap()[1].1 > 0, "the new opening plays");
+    player.stop();
+
+    // The stream says it failed while paused: Play opens it again at once.
+    let (player, opens, _, healthy, events) = fragile(None);
+    player.load(&song, "song", 0.0, false);
+    until(&events, |event| started(event).is_some());
+    healthy.store(false, Ordering::SeqCst);
+    player.play();
+    std::thread::sleep(Duration::from_millis(300));
+    let opens = opens.lock().unwrap();
+    assert_eq!(opens.len(), 2, "opened again on Play");
+    assert!(opens[1].1 > 0, "and it plays");
+}
+
+#[test]
+fn a_shared_device_that_does_not_take_the_rate_gets_the_song_resampled() {
+    // A 96 kHz song on a device that takes 48 kHz only: opened at 48, the song converted, not
+    // handed to the embedded output.
+    let takes = jackbird_audio::PcmFormat {
+        rate: 48_000,
+        channels: 2,
+        bits: 24,
+    };
+    let (player, opens, _, _, events) = fragile(Some(takes));
+    player.load(&fixture("flac-24-96.flac"), "song", 0.0, true);
+    let seen = until(&events, ended);
+    assert!(
+        seen.iter().any(|event| matches!(
+            event,
+            Event::Started { route, .. } if route.rate == 48_000 && route.fidelity == Fidelity::Converted
+        )),
+        "{seen:?}"
+    );
+    let opens = opens.lock().unwrap();
+    assert_eq!(opens.len(), 1);
+    assert_eq!(opens[0].0, takes);
+    // The quarter second, at 48 kHz.
+    assert!((opens[0].1 as i64 - 12_000).abs() <= 1, "{} frames", opens[0].1);
+}
