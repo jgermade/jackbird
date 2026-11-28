@@ -494,15 +494,21 @@ impl Engine {
                 return;
             };
             // Another format follows in the same opening when it is converted to this one: a song of
-            // fewer bits and the same rate and channels being crossfaded (shifted, exactly), or any
-            // song, gapless or crossfaded, in the shared mode (resampled, remixed). Else the output
-            // opens again for it once this one has played.
+            // fewer bits and the same rate and channels being crossfaded (shifted, exactly); any
+            // song, gapless or crossfaded, in the shared mode (resampled, remixed); or, whatever the
+            // transition, a song the output would open again at this very format (a shared device
+            // that takes neither song's rate: an album converted to the device's own, gapless).
+            // Else the output opens again for it once this one has played.
             if next_format != format {
                 let exact = next_format.rate == format.rate
                     && next_format.channels == format.channels
                     && next_format.bits <= format.bits;
                 let joined = self.transition != Transition::Normal && self.settings.mode == Mode::Shared;
-                let convert = if (fade > 0 && exact) || joined {
+                let same_opening = self
+                    .output
+                    .as_ref()
+                    .is_some_and(|output| output.shared_format(next_format) == Some(format));
+                let convert = if (fade > 0 && exact) || joined || same_opening {
                     Converter::new(next_format, format)
                 } else {
                     None

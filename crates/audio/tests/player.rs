@@ -588,3 +588,33 @@ fn a_shared_device_that_does_not_take_the_rate_gets_the_song_resampled() {
     // The quarter second, at 48 kHz.
     assert!((opens[0].1 as i64 - 12_000).abs() <= 1, "{} frames", opens[0].1);
 }
+
+#[test]
+fn songs_a_shared_device_takes_neither_rate_of_follow_in_one_opening() {
+    // Two 96 kHz songs on a device that takes 48 kHz only, in the normal transition: the first is
+    // opened at 48 and converted; the second would be opened again at 48 and converted too, so it
+    // follows in the same opening instead (gapless), converted, its frames right after the first's.
+    let takes = jackbird_audio::PcmFormat {
+        rate: 48_000,
+        channels: 2,
+        bits: 24,
+    };
+    let (player, opens, _, _, events) = fragile(Some(takes));
+    player.load(&fixture("flac-24-96.flac"), "one", 0.0, true);
+    player.set_next(Some((&fixture("flac-24-96-b.flac"), "two")));
+    let seen = until(&events, ended);
+    let keys: Vec<&str> = seen.iter().filter_map(started).collect();
+    assert_eq!(keys, ["one", "two"]);
+    assert!(matches!(seen.last(), Some(Event::Ended { key }) if key == "two"));
+    let opens = opens.lock().unwrap();
+    assert_eq!(opens.len(), 1, "one opening: {opens:?}");
+    assert_eq!(opens[0].0, takes);
+    // Both songs' frames at 48 kHz: half their frames at 96.
+    let frames = |name: &str| decode_all(name).1.len() as i64 / 2 / 2;
+    let want = frames("flac-24-96.flac") + frames("flac-24-96-b.flac");
+    assert!(
+        (opens[0].1 as i64 - want).abs() <= 2,
+        "{} frames, {want} wanted",
+        opens[0].1
+    );
+}

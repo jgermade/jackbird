@@ -56,6 +56,10 @@ describe("codecLabel", () => {
     assert.equal(codecLabel("iPod_Control/Music/F00/ABCD.m4a", { bitrate: 401 }), "ALAC");
     assert.equal(codecLabel("iPod_Control/Music/F00/ABCD.m4a"), "AAC");
     assert.equal(codecLabel("iPod_Control/Music/F00/ABCD.m4a", null), "AAC");
+    // A folder's .m4a as the engine read it: its depth says ALAC, whatever its rate.
+    assert.equal(codecLabel("a/low.m4a", { bitrate: 380, bits: 16, sampleRate: 22_050 }), "ALAC");
+    assert.equal(codecLabel("a/high.m4a", { bitrate: 512, bits: 0, sampleRate: 48_000 }), "AAC");
+    assert.equal(codecLabel("a/plain.m4a", { bitrate: 256, bits: 0, sampleRate: 44_100 }), "AAC");
   });
   it("takes what the iPod's database names first, in any language", () => {
     assert.equal(codecLabel("iPod_Control/Music/F00/ABCD.m4a", { bitrate: 1000, kind: "AAC audio file" }), "AAC");

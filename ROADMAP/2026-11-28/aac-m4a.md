@@ -41,6 +41,7 @@ gantt
     N Tags after the audio (NeedTail) :done, n, 2026-11-28, 1d
     S Sending AAC to an iPod          :active, s, 2026-11-28, 1d
     G Gapless data for AAC on an iPod  :g, after s, 2d
+    Small ones (codec mark, landing, gapless converted) :done, small, 2026-11-29, 1d
 ```
 
 | Step | Done when |
