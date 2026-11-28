@@ -12,6 +12,12 @@ own devices.
 - **The record.** The reasoning, the models, the catches and every step's walkthrough are in
   [RECORD/2026-11-14.ipod-sync.WIP.md](../../RECORD/2026-11-14.ipod-sync.WIP.md).
 
+**2026-11-28.** The nano's AAC songs (1468 of its 1759, re-encoded by Music on sync, their tags
+only in its database) are copied with their tags and covers to My music and to folders, and play in
+the desktop app's native output: ROADMAP/2026-11-28/aac-m4a.md. Sending AAC to an iPod is still to
+come (step S there). The classic's writing (`hash58`), sending to Rockbox's library, the classic's
+FamilyID and the web's writing are as below.
+
 **Progress (2026-11-15, end of the cloud session).**
 
 - **The desktop app on the nano 7G** (N0–N5, artwork, removal, the panel). Done and checked on
