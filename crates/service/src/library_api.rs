@@ -21,7 +21,7 @@ use jackbird_api::{AudioJson, EntryJson, InspectionJson, Metadata, StatJson, cov
 use jackbird_core::Entry;
 use jackbird_core::Error;
 use jackbird_store::{
-    Imported, Library, Listed, OWN, Outgoing, Report, Saved, Scope, Viewer, is_own, on_shelf, shelf_path,
+    Imported, Library, Listed, OWN, Outgoing, Piece, Report, Saved, Scope, Viewer, is_own, on_shelf, shelf_path,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -464,22 +464,21 @@ pub(crate) async fn send(out: Outgoing, headers: &HeaderMap, download: bool) -> 
         }
         None => (0, len),
     };
-    let head_len = out.head.len() as u64;
-    let head: Vec<u8> = if start < head_len {
-        out.head[start as usize..end.min(head_len) as usize].to_vec()
-    } else {
-        Vec::new()
-    };
-    let mut file = tokio::fs::File::open(&out.blob)
-        .await
-        .map_err(|error| ApiError::from(Error::Io(error.to_string())))?;
-    let from = out.from + start.max(head_len) - head_len;
-    let rest = end.saturating_sub(start.max(head_len));
     use tokio::io::AsyncSeekExt;
-    file.seek(std::io::SeekFrom::Start(from))
-        .await
-        .map_err(|error| ApiError::from(Error::Io(error.to_string())))?;
-    let reader = std::io::Cursor::new(head).chain(file.take(rest));
+    let failed = |error: std::io::Error| ApiError::from(Error::Io(error.to_string()));
+    // The blob before the tags (an MPEG-4 file whose tags follow its audio), the tags, the blob
+    // after them: each piece read as the body is sent.
+    let mut reader: std::pin::Pin<Box<dyn tokio::io::AsyncRead + Send>> = Box::pin(tokio::io::empty());
+    for piece in out.pieces(start, end) {
+        reader = match piece {
+            Piece::Head(range) => Box::pin(reader.chain(std::io::Cursor::new(out.head[range].to_vec()))),
+            Piece::Blob(range) => {
+                let mut file = tokio::fs::File::open(&out.blob).await.map_err(failed)?;
+                file.seek(std::io::SeekFrom::Start(range.start)).await.map_err(failed)?;
+                Box::pin(reader.chain(file.take(range.end - range.start)))
+            }
+        };
+    }
     let body = Body::from_stream(tokio_util::io::ReaderStream::new(reader));
     let mut response = Response::new(body);
     let answer = response.headers_mut();

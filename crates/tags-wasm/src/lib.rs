@@ -57,9 +57,9 @@ fn bad_request(why: String) -> Vec<u8> {
     wire::error(&jackbird_tags::Error::Unreadable(format!("the request: {why}")))
 }
 
-/// Where the file in the input's tags end and its audio is (the request: its
+/// Where the file in the input's tags are and its audio is (the request: its
 /// length, its tail, its head): the output is the layout, or how many first
-/// bytes it needs.
+/// or last bytes it needs.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn tags_layout() -> u32 {
@@ -72,8 +72,8 @@ pub extern "C" fn tags_layout() -> u32 {
     })
 }
 
-/// Reads the tags of a file (the request: its layout and its head): the
-/// output is its tags, or the error.
+/// Reads the tags of a file (the request: its layout and its head, its bytes
+/// from where its tags start): the output is its tags, or the error.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn tags_read() -> u32 {
@@ -161,7 +161,7 @@ mod tests {
         assert_eq!((status, out), (0, vec![1, 10, 0, 0, 0]));
         let (status, out) = call(&layout_request(&file, 33), tags_layout);
         assert_eq!(status, 0);
-        let layout = [0, 25, 0, 0, 0, 25, 0, 0, 0, 33, 0, 0, 0];
+        let layout = [0, 0, 0, 0, 0, 25, 0, 0, 0, 25, 0, 0, 0, 33, 0, 0, 0];
         assert_eq!(out, [&[0][..], &layout].concat());
 
         let (status, out) = call(&[&layout[..], &file[..25]].concat(), tags_read);
@@ -176,8 +176,8 @@ mod tests {
         request.extend_from_slice(&file[..25]);
         let (status, out) = call(&request, tags_write);
         assert_eq!(status, 0);
-        assert_eq!(out[..4], [25, 0, 0, 0]);
-        let saved = [&out[4..], &file[25..]].concat();
+        assert_eq!(out[..8], [0, 0, 0, 0, 25, 0, 0, 0]);
+        let saved = [&out[8..], &file[25..]].concat();
         assert_eq!(jackbird_tags::read(&saved).unwrap().fields.title, "Blue!");
     }
 
@@ -186,7 +186,7 @@ mod tests {
         let (status, out) = call(&layout_request(b"nothing at all", 14), tags_layout);
         assert_eq!(status, 0);
         assert_eq!(out[1], 255);
-        let none = [255, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0];
+        let none = [255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0];
         let (status, out) = call(&[&none[..], b"nothing"].concat(), tags_read);
         assert_eq!(status, 1);
         assert_eq!(&out[4..17], b"not-supported");

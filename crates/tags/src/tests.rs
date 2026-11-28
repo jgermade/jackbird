@@ -757,7 +757,7 @@ fn layout_whole(bytes: &[u8]) -> FileLayout {
 fn the_structural_safeguard_refuses_tags_that_do_not_end_where_they_say() {
     let source = file(Version::V23, &[text("TIT2", "Before")]);
     let layout = layout_whole(&source);
-    let source_tags = &source[..layout.tags_end as usize];
+    let source_tags = &source[..layout.tags.end as usize];
     let splice = write_head(
         &source,
         &layout,
@@ -767,7 +767,7 @@ fn the_structural_safeguard_refuses_tags_that_do_not_end_where_they_say() {
         },
     )
     .unwrap();
-    assert_eq!(splice.replace, 0..layout.tags_end);
+    assert_eq!(splice.replace, layout.tags);
     let changes = [(Field::Title, "After".to_owned())];
     let fields = Fields {
         title: "After".into(),
@@ -804,16 +804,27 @@ fn layout_asks_for_the_tag_then_knows() {
         layout(&source[..tag_len + 4], tail, len).unwrap(),
         Layout::Known(known.clone())
     );
-    assert_eq!(known.tags_end, tag_len as u64);
+    assert_eq!(known.tags, 0..tag_len as u64);
     assert_eq!(known.audio, tag_len as u64..len - 128);
     assert_eq!(read_head(&source[..tag_len], &known).unwrap(), read(&source).unwrap());
-    // A head shorter than the tags, or a tail that is not the file's, is refused.
+    // A head shorter than the tags, or a tail shorter than TAIL_LEN or longer than the file, is
+    // refused; a longer tail is taken.
     assert_eq!(read_head(&source[..20], &known).unwrap_err().code(), "unreadable");
     assert_eq!(layout(&source[..10], &tail[1..], len).unwrap_err().code(), "unreadable");
+    let mut longer = source.clone();
+    longer.push(0);
+    assert_eq!(layout(&source[..10], &longer, len).unwrap_err().code(), "unreadable");
+    assert_eq!(
+        layout(&source[..tag_len + 4], &source[1..], len).unwrap(),
+        Layout::Known(known.clone())
+    );
     // Not a format the engine reads: the region all the same, by the MP3 rule.
     let other = [0u8; 300];
     let found = layout_whole(&other);
-    assert_eq!((found.format, found.tags_end, found.audio.clone()), (None, 0, 0..300));
+    assert_eq!(
+        (found.format, found.tags.clone(), found.audio.clone()),
+        (None, 0..0, 0..300)
+    );
     assert_eq!(read_head(&other, &found).unwrap_err(), Error::NotSupported);
 }
 

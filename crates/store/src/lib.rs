@@ -22,10 +22,11 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use jackbird_core::{Entry, Error, Inspection, Root, Stat, examine, head_of};
+use jackbird_core::{Entry, Error, Inspection, Root, Stat, examine, head_of, layout_by};
 use jackbird_tags::{Cover, CoverEdit, Edit, Fields};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -428,9 +429,11 @@ impl Report {
     }
 }
 
-/// A song on its way out: `head`, then the blob's bytes `from..to`.
+/// A song on its way out: the blob's bytes `..at`, then `head`, then the blob's bytes `from..to`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outgoing {
+    /// The blob's bytes before its tags: 0, but for an MPEG-4 file whose tags follow its audio.
+    pub at: u64,
     /// Its tags, with the family's layer.
     pub head: Vec<u8>,
     /// Its blob.
@@ -445,10 +448,19 @@ pub struct Outgoing {
     pub mime: &'static str,
 }
 
+/// A part of a song on its way out ([`Outgoing::pieces`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// These bytes of the blob.
+    Blob(Range<u64>),
+    /// These bytes of the head.
+    Head(Range<usize>),
+}
+
 impl Outgoing {
     /// Its size.
     pub fn len(&self) -> u64 {
-        self.head.len() as u64 + (self.to - self.from)
+        self.at + self.head.len() as u64 + (self.to - self.from)
     }
 
     /// Whether it is empty (never, for a song).
@@ -456,25 +468,45 @@ impl Outgoing {
         self.len() == 0
     }
 
+    /// Where its bytes `start..end` come from, in order: the blob before the tags, the head, the
+    /// blob after them; the empty ones left out.
+    pub fn pieces(&self, start: u64, end: u64) -> Vec<Piece> {
+        let end = end.min(self.len());
+        let (at, head_end) = (self.at, self.at + self.head.len() as u64);
+        let part = |from: u64, to: u64| (start.max(from), end.min(to));
+        let mut out = Vec::new();
+        let (a, b) = part(0, at);
+        if a < b {
+            out.push(Piece::Blob(a..b));
+        }
+        let (a, b) = part(at, head_end);
+        if a < b {
+            out.push(Piece::Head((a - at) as usize..(b - at) as usize));
+        }
+        let (a, b) = part(head_end, self.len());
+        if a < b {
+            out.push(Piece::Blob(self.from + a - head_end..self.from + b - head_end));
+        }
+        out
+    }
+
     /// The bytes `start..end` of it, read from the head and the blob.
     pub fn read(&self, start: u64, end: u64) -> Result<Vec<u8>, Error> {
         use std::io::{Read, Seek, SeekFrom};
-        let end = end.min(self.len());
-        let mut out = Vec::with_capacity(end.saturating_sub(start) as usize);
-        let head = self.head.len() as u64;
-        if start < head {
-            out.extend_from_slice(&self.head[start as usize..end.min(head) as usize]);
-        }
-        if end > head {
-            let from = self.from + start.max(head) - head;
-            let shown = self.blob.display().to_string();
-            let mut file = fs::File::open(&self.blob).map_err(|error| Error::Io(format!("{shown}: {error}")))?;
-            file.seek(SeekFrom::Start(from))
-                .map_err(|error| Error::Io(format!("{shown}: {error}")))?;
-            let mut rest = vec![0; (end - start.max(head)) as usize];
-            file.read_exact(&mut rest)
-                .map_err(|error| Error::Io(format!("{shown}: {error}")))?;
-            out.extend(rest);
+        let mut out = Vec::with_capacity(end.min(self.len()).saturating_sub(start) as usize);
+        let shown = self.blob.display().to_string();
+        let failed = |error: std::io::Error| Error::Io(format!("{shown}: {error}"));
+        for piece in self.pieces(start, end) {
+            match piece {
+                Piece::Head(range) => out.extend_from_slice(&self.head[range]),
+                Piece::Blob(range) => {
+                    let mut file = fs::File::open(&self.blob).map_err(failed)?;
+                    file.seek(SeekFrom::Start(range.start)).map_err(failed)?;
+                    let mut rest = vec![0; (range.end - range.start) as usize];
+                    file.read_exact(&mut rest).map_err(failed)?;
+                    out.extend(rest);
+                }
+            }
         }
         Ok(out)
     }
@@ -1154,20 +1186,10 @@ impl Library {
             })),
             Some(CoverLayer::Remove) => {
                 let out = self.outgoing_under(song, layer)?;
-                let tail = out.read(out.len().saturating_sub(jackbird_tags::TAIL_LEN as u64), out.len())?;
-                let mut want = out.head.len() as u64 + jackbird_tags::FIRST_HEAD as u64;
-                loop {
-                    let head = out.read(0, want)?;
-                    match jackbird_tags::layout(&head, &tail, out.len())? {
-                        jackbird_tags::Layout::Known(layout) => {
-                            return Ok(jackbird_tags::read_head(&head, &layout)
-                                .ok()
-                                .and_then(|tags| tags.cover));
-                        }
-                        jackbird_tags::Layout::NeedHead(n) if n > want && want < out.len() => want = n,
-                        jackbird_tags::Layout::NeedHead(_) => return Ok(None),
-                    }
-                }
+                let (layout, head) = layout_by(out.len(), |start, end| out.read(start, end))?;
+                Ok(jackbird_tags::read_head(&head, &layout)
+                    .ok()
+                    .and_then(|tags| tags.cover))
             }
         }
     }
@@ -1453,12 +1475,14 @@ impl Library {
         let blob = self.blob_path(&song.blob, &song.format);
         let (layout, head) = head_of(&blob)?;
         let (head, from) = if layer.is_empty() {
-            (head[..layout.tags_end as usize].to_vec(), layout.tags_end)
+            let len = (layout.tags.end - layout.tags.start) as usize;
+            (head[..len].to_vec(), layout.tags.end)
         } else {
             let splice = jackbird_tags::write_head(&head, &layout, &self.edit_of(layer)?)?;
             (splice.with, splice.replace.end)
         };
         Ok(Outgoing {
+            at: layout.tags.start,
             head,
             from,
             to: song.size,

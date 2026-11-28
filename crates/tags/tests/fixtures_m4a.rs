@@ -106,15 +106,17 @@ fn set(fields: &mut Fields, field: Field, value: String) {
     *slot = value;
 }
 
-fn tail_of(bytes: &[u8]) -> &[u8] {
-    &bytes[bytes.len().saturating_sub(TAIL_LEN)..]
+fn last(bytes: &[u8], n: usize) -> &[u8] {
+    &bytes[bytes.len().saturating_sub(n)..]
 }
 
-/// The layout as an app finds it: the first head, then what it asks for; and how many heads it took.
+/// The layout as an app finds it: the first head and tail, then what it asks for; and how many
+/// steps it took.
 fn found(bytes: &[u8]) -> (FileLayout, usize) {
     let mut given = FIRST_HEAD.min(bytes.len());
+    let mut tail = TAIL_LEN.min(bytes.len());
     for steps in 1..=8 {
-        match layout(&bytes[..given], tail_of(bytes), bytes.len() as u64).unwrap() {
+        match layout(&bytes[..given], last(bytes, tail), bytes.len() as u64).unwrap() {
             Layout::Known(found) => return (found, steps),
             Layout::NeedHead(n) => {
                 assert!(
@@ -123,9 +125,21 @@ fn found(bytes: &[u8]) -> (FileLayout, usize) {
                 );
                 given = n as usize;
             }
+            Layout::NeedTail(n) => {
+                assert!(
+                    n as usize > tail && n as usize <= bytes.len(),
+                    "asked for a tail of {n} with {tail}"
+                );
+                tail = n as usize;
+            }
         }
     }
     panic!("no layout in eight steps");
+}
+
+/// The bytes of a file the engine is given for its tags: from where they start, to the file's end.
+fn from_tags<'a>(bytes: &'a [u8], layout: &FileLayout) -> &'a [u8] {
+    &bytes[layout.tags.start as usize..]
 }
 
 /// Whether `moov` follows `mdat` (the fixtures built so, `m4a-moov-last`).
@@ -138,7 +152,7 @@ fn moov_last(bytes: &[u8]) -> bool {
 #[test]
 fn every_case_reads_as_cases_m4a_json_says() {
     let all = cases();
-    assert_eq!(all.len(), 13);
+    assert_eq!(all.len(), 14);
     for case in all {
         assert_eq!(format_of(&case.bytes), Some(Format::Mp4), "{}", case.name);
         let tags = read(&case.bytes).unwrap_or_else(|error| panic!("{}: {error}", case.name));
@@ -166,16 +180,17 @@ fn layout_gives_each_fixtures_tags_and_region() {
             "{}",
             case.name
         );
-        // The tags end where the audio starts, or with moov last, at the file's end.
-        let tags_end = if moov_last(&case.bytes) {
-            case.bytes.len()
+        // The tags end where the audio starts; or with moov last, they are what follows the audio,
+        // asked for as a tail in a second step.
+        let (tags, wanted) = if moov_last(&case.bytes) {
+            (case.region.1..case.bytes.len(), 2)
         } else {
-            case.region.0
+            (0..case.region.0, 1)
         };
-        assert_eq!(layout.tags_end, tags_end as u64, "{}", case.name);
-        assert_eq!(steps, 1, "{}: the fixtures fit the first head", case.name);
+        assert_eq!(layout.tags, tags.start as u64..tags.end as u64, "{}", case.name);
+        assert_eq!(steps, wanted, "{}: the fixtures fit the first head", case.name);
         assert_eq!(
-            read_head(&case.bytes[..layout.tags_end as usize], &layout),
+            read_head(&case.bytes[tags.clone()], &layout),
             read(&case.bytes),
             "{}",
             case.name
@@ -189,9 +204,9 @@ fn layout_from_any_head_asks_for_more_or_knows_the_same() {
         let (whole, _) = found(&case.bytes);
         let len = case.bytes.len();
         for given in 0..=len {
-            let mut at = given;
+            let (mut at, mut tail) = (given, TAIL_LEN.min(len));
             loop {
-                match layout(&case.bytes[..at], tail_of(&case.bytes), len as u64).unwrap() {
+                match layout(&case.bytes[..at], last(&case.bytes, tail), len as u64).unwrap() {
                     Layout::Known(known) => {
                         assert_eq!(known, whole, "{} from {given}", case.name);
                         break;
@@ -200,6 +215,10 @@ fn layout_from_any_head_asks_for_more_or_knows_the_same() {
                         assert!(n as usize > at && n as usize <= len, "{}: {n} after {at}", case.name);
                         at = n as usize;
                     }
+                    Layout::NeedTail(n) => {
+                        assert!(n as usize > tail && n as usize <= len, "{}: a tail of {n}", case.name);
+                        tail = n as usize;
+                    }
                 }
             }
         }
@@ -207,16 +226,95 @@ fn layout_from_any_head_asks_for_more_or_knows_the_same() {
 }
 
 #[test]
+fn tags_after_the_audio_are_asked_for_as_a_tail_from_the_audios_end() {
+    let mut seen = 0;
+    for case in cases().into_iter().filter(|case| moov_last(&case.bytes)) {
+        seen += 1;
+        let len = case.bytes.len();
+        let after = len - case.region.1;
+        let head = &case.bytes[..FIRST_HEAD.min(len)];
+        // The first tail is not enough: exactly what follows the audio is asked for.
+        assert_eq!(
+            layout(head, last(&case.bytes, TAIL_LEN), len as u64).unwrap(),
+            Layout::NeedTail(after as u64),
+            "{}",
+            case.name
+        );
+        // Any tail that holds it gives the layout; any shorter one asks for it again.
+        let (whole, _) = found(&case.bytes);
+        for tail in TAIL_LEN.min(len)..=len {
+            let answer = layout(head, last(&case.bytes, tail), len as u64).unwrap();
+            if tail >= after {
+                assert_eq!(
+                    answer,
+                    Layout::Known(whole.clone()),
+                    "{} with a tail of {tail}",
+                    case.name
+                );
+            } else {
+                assert_eq!(
+                    answer,
+                    Layout::NeedTail(after as u64),
+                    "{} with a tail of {tail}",
+                    case.name
+                );
+            }
+        }
+    }
+    assert_eq!(seen, 2, "m4a-moov-last and m4a-made-by-ffmpeg-long");
+}
+
+#[test]
+fn ffmpegs_long_file_is_read_and_saved_from_its_moov_alone() {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.name == "m4a-made-by-ffmpeg-long")
+        .unwrap();
+    let len = case.bytes.len();
+    let (layout, steps) = found(&case.bytes);
+    // A first head of 64 KiB (of the audio's 120 KB), then the tail after the audio.
+    assert!(FIRST_HEAD < case.region.1 - case.region.0);
+    assert_eq!(steps, 2);
+    assert_eq!(layout.tags, case.region.1 as u64..len as u64);
+    let tags = from_tags(&case.bytes, &layout);
+    assert!(tags.len() < len / 20, "{} bytes given for the tags", tags.len());
+    assert_eq!(read_head(tags, &layout).unwrap(), read(&case.bytes).unwrap());
+    let out = saved(&case, &tagging());
+    assert_eq!(read(&out).unwrap().fields.title, "Saved by jackbird");
+    // Everything before the tags, the audio included, is where it was and the same bytes.
+    assert_eq!(out[..case.region.1], case.bytes[..case.region.1]);
+}
+
+#[test]
+fn a_moov_after_the_audio_cut_short_is_refused() {
+    let case = cases().into_iter().find(|case| case.name == "m4a-moov-last").unwrap();
+    let cut = &case.bytes[..case.bytes.len() - 10];
+    let len = cut.len();
+    let Layout::Known(found) = layout(cut, cut, len as u64).unwrap() else {
+        panic!("the whole file given");
+    };
+    let tags = &cut[found.tags.start as usize..];
+    assert_eq!(read_head(tags, &found).unwrap_err().code(), "unreadable");
+    assert_eq!(write_head(tags, &found, &tagging()).unwrap_err().code(), "unreadable");
+}
+
+#[test]
 fn every_case_gives_its_length_and_rates() {
     // As make-m4a.mjs makes the audio: 22,050 Hz, mono, half a second (mdhd counts AAC's priming
-    // too: 12 frames of 1,024 samples, 557 ms); ALAC at 16 bits; afconvert's, AAC as well.
+    // too: 12 frames of 1,024 samples, 557 ms), or thirty seconds for ffmpeg's long one; ALAC at 16
+    // bits; afconvert's, AAC as well.
     for case in cases() {
         let (layout, _) = found(&case.bytes);
-        let found = audio(&case.bytes[..layout.tags_end as usize], &layout)
-            .unwrap_or_else(|| panic!("{}: no audio", case.name));
+        let found =
+            audio(from_tags(&case.bytes, &layout), &layout).unwrap_or_else(|| panic!("{}: no audio", case.name));
         assert_eq!((found.sample_rate, found.channels), (22_050, 1), "{}", case.name);
+        let length = if case.name.ends_with("-long") {
+            29_900..30_200
+        } else {
+            450..700
+        };
         assert!(
-            (450..700).contains(&found.duration_ms),
+            length.contains(&found.duration_ms),
             "{}: {} ms",
             case.name,
             found.duration_ms
@@ -293,8 +391,10 @@ fn samples(bytes: &[u8]) -> Vec<Vec<u8>> {
 fn saved(case: &Case, edit: &Edit) -> Vec<u8> {
     let out = write(&case.bytes, edit).unwrap_or_else(|error| panic!("{}: {error}", case.name));
     let (layout, _) = found(&case.bytes);
-    let splice = write_head(&case.bytes[..layout.tags_end as usize], &layout, edit).unwrap();
-    let mut by_head = splice.with.clone();
+    let splice = write_head(from_tags(&case.bytes, &layout), &layout, edit).unwrap();
+    assert_eq!(splice.replace, layout.tags, "{}", case.name);
+    let mut by_head = case.bytes[..splice.replace.start as usize].to_vec();
+    by_head.extend_from_slice(&splice.with);
     by_head.extend_from_slice(&case.bytes[splice.replace.end as usize..]);
     assert_eq!(by_head, out, "{}: the head's splice gives other bytes", case.name);
     assert_eq!(samples(&out), samples(&case.bytes), "{}: the audio changed", case.name);
@@ -555,6 +655,33 @@ fn tail_of_file(path: &Path, len: u64, n: u64) -> Vec<u8> {
     out
 }
 
+/// A file's layout as the apps find it, reading its first bytes and its last ones and then what
+/// `layout` asks for; the bytes of its tags (`layout.tags`); and how many reads it took.
+fn layout_of_file(path: &Path, len: u64) -> Result<(FileLayout, Vec<u8>, usize), String> {
+    let mut given = (FIRST_HEAD as u64).min(len);
+    let mut head = head_of(path, given);
+    let mut tail = tail_of_file(path, len, TAIL_LEN as u64);
+    let mut reads = 2;
+    let layout = loop {
+        match layout(&head, &tail, len).map_err(|error| error.to_string())? {
+            Layout::Known(found) => break found,
+            Layout::NeedHead(n) if n > given => {
+                given = n;
+                head = head_of(path, n);
+            }
+            Layout::NeedTail(n) if n > tail.len() as u64 => tail = tail_of_file(path, len, n),
+            other => return Err(format!("asked for {other:?} again")),
+        }
+        reads += 1;
+    };
+    let tags = if layout.tags.start == 0 {
+        head[..layout.tags.end as usize].to_vec()
+    } else {
+        tail[tail.len() - (len - layout.tags.start) as usize..].to_vec()
+    };
+    Ok((layout, tags, reads))
+}
+
 /// Reads every `.m4a` under `JACKBIRD_M4A_CORPUS` (the owner's iPod, never committed) as the app
 /// does, its first bytes and then what `layout` asks for: each has a layout, its tags read from
 /// that head, and its audio. Only the heads are read, not the audio (a USB drive's songs are
@@ -572,29 +699,18 @@ fn a_corpus_of_m4a_files_reads() {
     let mut failures = Vec::new();
     for path in &files {
         let len = fs::metadata(path).unwrap().len();
-        let tail = tail_of_file(path, len, TAIL_LEN as u64);
         let outcome = (|| -> Result<(), String> {
-            let mut given = (FIRST_HEAD as u64).min(len);
-            let mut head = head_of(path, given);
-            let layout = loop {
-                heads += 1;
-                match layout(&head, &tail, len).map_err(|error| error.to_string())? {
-                    Layout::Known(found) => break found,
-                    Layout::NeedHead(n) if n > given => {
-                        given = n;
-                        head = head_of(path, n);
-                    }
-                    Layout::NeedHead(n) => return Err(format!("asked for {n} again")),
-                }
-            };
-            if layout.tags_end == len {
+            let (layout, head, reads) = layout_of_file(path, len)?;
+            heads += reads;
+            if layout.tags.start > 0 {
                 moov_last += 1;
             }
-            let head = &head[..layout.tags_end as usize];
+            let head = &head[..];
             head_bytes += head.len() as u64;
             let tags = read_head(head, &layout).map_err(|error| error.to_string())?;
             let found = audio(head, &layout).ok_or("no audio")?;
-            let (boxes, _) = jackbird_mp4::top_level(head, len).map_err(|error| error.to_string())?;
+            let (boxes, _) =
+                jackbird_mp4::top_level(head, len - layout.tags.start).map_err(|error| error.to_string())?;
             let moov = boxes
                 .iter()
                 .find(|placed| placed.header.kind == *b"moov")
@@ -619,7 +735,7 @@ fn a_corpus_of_m4a_files_reads() {
         }
     }
     println!(
-        "{} files; {heads} heads read ({} KiB in all); {moov_last} with moov after the audio; {covers} with a cover",
+        "{} files; {heads} reads ({} KiB of tags in all); {moov_last} with moov after the audio; {covers} with a cover",
         files.len(),
         head_bytes / 1024
     );
@@ -691,29 +807,27 @@ fn a_corpus_of_m4a_files_saves() {
     let mut failures = Vec::new();
     for path in &files {
         let len = fs::metadata(path).unwrap().len();
-        let tail = tail_of_file(path, len, TAIL_LEN as u64);
         let outcome = (|| -> Result<(), String> {
-            let mut head = head_of(path, (FIRST_HEAD as u64).min(len));
-            let layout = loop {
-                match layout(&head, &tail, len).map_err(|error| error.to_string())? {
-                    Layout::Known(found) => break found,
-                    Layout::NeedHead(n) => head = head_of(path, n),
-                }
-            };
-            let head = &head[..layout.tags_end as usize];
+            let (layout, head, _) = layout_of_file(path, len)?;
+            let head = &head[..];
             let splice = write_head(head, &layout, &edit).map_err(|error| error.to_string())?;
             if splice.with.len() == head.len() {
                 in_place += 1;
             } else {
                 moved += 1;
             }
-            let back = read(&splice.with).map_err(|error| error.to_string())?;
+            let new_layout = FileLayout {
+                tags: splice.replace.start..splice.replace.start + splice.with.len() as u64,
+                ..layout.clone()
+            };
+            let back = read_head(&splice.with, &new_layout).map_err(|error| error.to_string())?;
             if back.fields.title != "Saved by jackbird" || back.cover.is_none() {
                 return Err("the new head does not read back".into());
             }
             if let Some(out) = out_folder.as_ref().filter(|_| written < copies) {
                 let whole = fs::read(path).map_err(|error| error.to_string())?;
-                let mut file = splice.with.clone();
+                let mut file = whole[..splice.replace.start as usize].to_vec();
+                file.extend_from_slice(&splice.with);
                 file.extend_from_slice(&whole[splice.replace.end as usize..]);
                 if write(&whole, &edit).map_err(|error| error.to_string())? != file {
                     return Err("the whole file's save differs from the head's".into());

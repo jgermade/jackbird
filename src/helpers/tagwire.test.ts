@@ -57,25 +57,26 @@ describe("decodeError", () => {
   });
 });
 
-// The layout of wire.rs' tests: FLAC, tags_end 10, audio 10..256.
-const LAYOUT = [1, 10, 0, 0, 0, 10, 0, 0, 0, 0, 1, 0, 0];
-const flac = { format: "flac", tagsEnd: 10, audio: { start: 10, end: 256 } } as const;
+// The layout of wire.rs' tests: FLAC, tags 0..10, audio 10..256.
+const LAYOUT = [1, 0, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 0, 1, 0, 0];
+const flac = { format: "flac", tags: { start: 0, end: 10 }, audio: { start: 10, end: 256 } } as const;
 
 describe("decodeLayout and decodeSplice", () => {
-  it("read a layout, or how many first bytes the engine needs", () => {
+  it("read a layout, or how many first or last bytes the engine needs", () => {
     assert.deepEqual(decodeLayout(Uint8Array.from([0, ...LAYOUT])), { known: flac });
     assert.deepEqual(decodeLayout(Uint8Array.of(0, 0, ...LAYOUT.slice(1))), { known: { ...flac, format: "mp3" } });
     assert.deepEqual(decodeLayout(Uint8Array.of(0, 255, ...LAYOUT.slice(1))), { known: { ...flac, format: null } });
     assert.deepEqual(decodeLayout(Uint8Array.of(0, 2, ...LAYOUT.slice(1))), { known: { ...flac, format: "mp4" } });
     assert.deepEqual(decodeLayout(Uint8Array.of(1, 4, 3, 2, 1)), { needHead: 0x01020304 });
+    assert.deepEqual(decodeLayout(Uint8Array.of(2, 4, 3, 2, 1)), { needTail: 0x01020304 });
     assert.throws(() => decodeLayout(Uint8Array.of(0, 7, ...LAYOUT.slice(1))), /format 7/);
   });
 
-  it("read a splice: where the replaced bytes end, and a copy of what replaces them", () => {
-    const bytes = Uint8Array.of(7, 0, 0, 0, 110, 101, 119);
+  it("read a splice: where the replaced bytes start and end, and a copy of what replaces them", () => {
+    const bytes = Uint8Array.of(2, 0, 0, 0, 7, 0, 0, 0, 110, 101, 119);
     const splice = decodeSplice(bytes);
-    assert.deepEqual(splice, { replaceEnd: 7, with: Uint8Array.of(110, 101, 119) });
-    bytes[4] = 0;
+    assert.deepEqual(splice, { replace: { start: 2, end: 7 }, with: Uint8Array.of(110, 101, 119) });
+    bytes[8] = 0;
     assert.equal(splice.with[0], 110);
   });
 });

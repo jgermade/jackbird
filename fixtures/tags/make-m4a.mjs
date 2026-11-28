@@ -270,6 +270,38 @@ add("m4a-unicode", aac, { udta: tags(ilst(textAtom("\xa9nam", "Ñandú — 東�
     ...expect(EMPTY), region: { start: mdat.at + (mdat.raw.length - mdat.body.length), end: mdat.at + mdat.size }, bytes: made });
 }
 
+{
+  // Made once by `ffmpeg` on its own, and kept as it was made: its layout (mdat first, moov after
+  // it, as ffmpeg writes without `-movflags +faststart`) and its tags (`-metadata`). Thirty seconds
+  // of the tone, so its audio is longer than the first head the apps read (FIRST_HEAD, 64 KiB): a
+  // read or save that took the audio would show (RECORD/2026-11-28.aac-m4a.WIP.md, N).
+  const name = "m4a-made-by-ffmpeg-long";
+  const file = join(here, `${name}.m4a`);
+  const given = { title: "Long", artist: "Artist", album: "Album", date: "2001", genre: "Rock", track: "3/12" };
+  if (!existsSync(file)) {
+    const long = ["-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-ac", "1", "-ar", "22050"];
+    const metadata = Object.entries(given).flatMap(([key, value]) => ["-metadata", `${key}=${value}`]);
+    ffmpeg(...long, "-c:a", "aac", "-b:a", "32k", "-fflags", "+bitexact", "-flags:a", "+bitexact", ...metadata, file);
+  }
+  const made = readFileSync(file);
+  const top = boxes(made);
+  const at = (type) => top.findIndex((one) => one.type === type);
+  const mdat = top[at("mdat")];
+  // What the expectations rest on: mdat before moov, audio past the first head, and only the atoms
+  // `-metadata` wrote (and ffmpeg's encoder, `©too`, which jackbird has no field for).
+  if (!(at("mdat") < at("moov"))) throw new Error(`${name}: ffmpeg put moov first`);
+  if (mdat.size <= 64 * 1024) throw new Error(`${name}: its audio is only ${mdat.size} bytes`);
+  const moov = top[at("moov")];
+  const metaBox = path(moov, "udta", "meta");
+  const list = boxes(metaBox.body, 4).find((one) => one.type === "ilst");
+  const atoms = boxes(list.body).map((one) => one.type);
+  const known = ["\xa9nam", "\xa9ART", "\xa9alb", "\xa9day", "\xa9gen", "trkn", "\xa9too"];
+  if (atoms.some((type) => !known.includes(type))) throw new Error(`${name} has ${atoms.join(", ")}: say what they give in its case`);
+  cases.push({ name, file: `${name}.m4a`, format: "mp4", codec: "aac", about: "thirty seconds of the tone through ffmpeg alone (mdat first, moov at the end, its -metadata tags), kept as it was made",
+    ...expect({ ...EMPTY, title: given.title, artist: given.artist, album: given.album, year: given.date, genre: given.genre, track: given.track }),
+    region: { start: mdat.at + (mdat.raw.length - mdat.body.length), end: mdat.at + mdat.size }, bytes: made });
+}
+
 // ---------------------------------------------------------------- write
 
 for (const c of cases) {

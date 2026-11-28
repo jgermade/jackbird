@@ -456,37 +456,40 @@ fn read_format(format: Format, bytes: &[u8]) -> Result<Tags, Error> {
     }
 }
 
-/// The tags of a file of this layout: `head` is at least its first
-/// `layout.tags_end` bytes. Reads as [`read`] does on the whole file.
+/// The tags of a file of this layout: `head` is the file's bytes from
+/// `layout.tags.start`, at least as far as `layout.tags.end` (for every file
+/// but an MPEG-4 one whose tags follow its audio, its first bytes). Reads as
+/// [`read`] does on the whole file.
 pub fn read_head(head: &[u8], layout: &FileLayout) -> Result<Tags, Error> {
     let format = layout.format.ok_or(Error::NotSupported)?;
     read_format(format, tags_of(head, layout)?)
 }
 
-/// The file's first `tags_end` bytes, out of `head`.
+/// The file's tags (`layout.tags`), out of `head`: its bytes from `layout.tags.start`.
 fn tags_of<'a>(head: &'a [u8], layout: &FileLayout) -> Result<&'a [u8], Error> {
-    usize::try_from(layout.tags_end)
+    usize::try_from(layout.tags.end - layout.tags.start)
         .ok()
-        .and_then(|end| head.get(..end))
-        .ok_or_else(|| Error::Unreadable("the head is shorter than the tags".into()))
+        .and_then(|len| head.get(..len))
+        .ok_or_else(|| Error::Unreadable("the bytes given are shorter than the tags".into()))
 }
 
-/// What a save writes: the file's bytes in `replace` (always from its start)
-/// replaced with `with`. The rest of the file, its audio and whatever follows
-/// it, stays as it is.
+/// What a save writes: the file's bytes in `replace` (its tags) replaced with
+/// `with`. The rest of the file, its audio and whatever follows it, stays as
+/// it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Splice {
-    /// The bytes replaced: `0..tags_end`.
+    /// The bytes replaced: the layout's `tags`.
     pub replace: std::ops::Range<u64>,
     /// What replaces them: the new tags.
     pub with: Vec<u8>,
 }
 
-/// Writes `edit` into the tags of a file of this layout (`head` is at least
-/// its first `layout.tags_end` bytes) and gives the splice that saves it,
-/// checked by the safeguards: (1) the new tags read back as asked, (2) they
-/// end exactly where their own header or last block says the audio starts,
-/// so the source's bytes after `tags_end` follow them unchanged, (3) every
+/// Writes `edit` into the tags of a file of this layout (`head` is its bytes
+/// from `layout.tags.start`, at least as far as `layout.tags.end`) and gives
+/// the splice that saves it, checked by the safeguards: (1) the new tags read
+/// back as asked, (2) they end exactly where their own header or last block
+/// says the audio starts (or, after the audio, where the file ends), so the
+/// source's bytes outside `tags` stay where they are, unchanged, (3) every
 /// frame, block and comment the edit does not touch is kept, byte for byte
 /// and in order. An edit that changes nothing gives the same bytes back.
 pub fn write_head(head: &[u8], layout: &FileLayout, edit: &Edit) -> Result<Splice, Error> {
@@ -507,7 +510,7 @@ pub fn write_head(head: &[u8], layout: &FileLayout, edit: &Edit) -> Result<Splic
         CoverEdit::Remove => current.cover.is_some().then_some(CoverChange::Remove),
     };
     let splice = |with: Vec<u8>| Splice {
-        replace: 0..layout.tags_end,
+        replace: layout.tags.clone(),
         with,
     };
     if changes.is_empty() && cover.is_none() {
@@ -531,12 +534,11 @@ pub fn write_head(head: &[u8], layout: &FileLayout, edit: &Edit) -> Result<Splic
     Ok(splice(out))
 }
 
-/// The layout of a whole file.
+/// The layout of a whole file, given as its head and its tail.
 fn layout_of(bytes: &[u8]) -> Result<FileLayout, Error> {
-    let tail = &bytes[bytes.len().saturating_sub(TAIL_LEN)..];
-    match layout(bytes, tail, bytes.len() as u64)? {
+    match layout(bytes, bytes, bytes.len() as u64)? {
         Layout::Known(layout) => Ok(layout),
-        Layout::NeedHead(_) => Err(Error::Unreadable("the whole file is not enough".into())),
+        Layout::NeedHead(_) | Layout::NeedTail(_) => Err(Error::Unreadable("the whole file is not enough".into())),
     }
 }
 
@@ -547,12 +549,13 @@ fn layout_of(bytes: &[u8]) -> Result<FileLayout, Error> {
 pub fn write(bytes: &[u8], edit: &Edit) -> Result<Vec<u8>, Error> {
     format_of(bytes).ok_or(Error::NotSupported)?;
     let layout = layout_of(bytes)?;
-    let Splice { replace, with } = write_head(bytes, &layout, edit)?;
-    let end = replace.end as usize;
-    if with == bytes[..end] {
+    let Splice { replace, with } = write_head(&bytes[layout.tags.start as usize..], &layout, edit)?;
+    let (start, end) = (replace.start as usize, replace.end as usize);
+    if with == bytes[start..end] {
         return Ok(bytes.to_vec());
     }
-    let mut out = with;
+    let mut out = bytes[..start].to_vec();
+    out.extend_from_slice(&with);
     out.extend_from_slice(&bytes[end..]);
     check_audio(bytes, &out)?;
     Ok(out)
@@ -638,7 +641,7 @@ pub(crate) fn verify(format: Format, source: &[u8], out: &[u8], change: &Change<
 }
 
 /// The safeguards on new tags alone (`out`), against the source's (`source`,
-/// its first `tags_end` bytes): (1) and (3) as [`verify`]; (2) the new tags
+/// the bytes of its layout's `tags`): (1) and (3) as [`verify`]; (2) the new tags
 /// end exactly where their own header (MP3) or last block (FLAC) says, so
 /// the audio that follows them is where it was in the source.
 pub(crate) fn verify_head(format: Format, source: &[u8], out: &[u8], change: &Change<'_>) -> Result<(), Error> {
