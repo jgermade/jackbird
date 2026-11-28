@@ -238,3 +238,102 @@ pub fn audio_track(moov: &[u8]) -> Result<Option<Track>, Error> {
     }
     Ok(None)
 }
+
+/// The frames of a sound track that are not the song: its encoder's delay at the start, and its
+/// length without the padding at the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Trim {
+    /// Frames to drop at the start (AAC's priming).
+    pub delay: u64,
+    /// The song's frames after them, when the file says (the padding after them is dropped).
+    pub frames: Option<u64>,
+}
+
+/// iTunes' `iTunSMPB`: words in hexadecimal, the second the delay, the third the padding, the
+/// fourth the song's frames.
+pub(crate) fn smpb(text: &str) -> Option<Trim> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let delay = u64::from_str_radix(words.get(1)?, 16).ok()?;
+    let frames = u64::from_str_radix(words.get(3)?, 16).ok()?;
+    Some(Trim {
+        delay,
+        frames: (frames > 0).then_some(frames),
+    })
+}
+
+/// The movie's time scale (`mvhd`, versions 0 and 1).
+fn movie_scale(moov: &[u8]) -> Result<Option<u32>, Error> {
+    Ok(child(moov, b"mvhd")?.and_then(|mvhd| match mvhd.body.first() {
+        Some(1) => u32_at(mvhd.body, 20),
+        _ => u32_at(mvhd.body, 12),
+    }))
+}
+
+/// What of the sound track is the song ([`Trim`]), from `moov`'s content, in frames at the track's
+/// rate: iTunes' `iTunSMPB` when it has one; else the track's edit list (its first edit that plays
+/// media: where it starts in the media, and for how long, in the movie's time scale). `None` when
+/// neither says.
+pub fn trim(moov: &[u8]) -> Result<Option<Trim>, Error> {
+    let smpb_item = crate::tags(moov)?.into_iter().find(|item| {
+        item.kind == *b"----"
+            && item
+                .name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case("iTunSMPB"))
+    });
+    if let Some(found) = smpb_item.and_then(|item| item.data.first().and_then(|data| smpb(&data.text()))) {
+        return Ok(Some(found));
+    }
+    let Some(track) = audio_track(moov)? else {
+        return Ok(None);
+    };
+    let movie = movie_scale(moov)?.filter(|scale| *scale > 0);
+    for trak in children(moov)?.into_iter().filter(|child| child.kind == *b"trak") {
+        let handler = path(trak.body, &[b"mdia", b"hdlr"])?.and_then(|hdlr| hdlr.body.get(8..12).map(<[u8]>::to_vec));
+        if handler.as_deref() != Some(b"soun") {
+            continue;
+        }
+        let Some(elst) = path(trak.body, &[b"edts", b"elst"])? else {
+            return Ok(None);
+        };
+        let body = elst.body;
+        let wide = body.first() == Some(&1);
+        let count = u32_at(body, 4).ok_or(Error::Truncated("elst"))? as usize;
+        let size = if wide { 20 } else { 12 };
+        // Media units to frames at the track's rate.
+        let frames_of = |units: u64| {
+            if track.timescale == 0 || track.timescale == track.sample_rate {
+                units
+            } else {
+                units * u64::from(track.sample_rate) / u64::from(track.timescale)
+            }
+        };
+        for index in 0..count {
+            let at = 8 + index * size;
+            let (duration, media_time) = if wide {
+                (u64_at(body, at), u64_at(body, at + 8).map(|time| time as i64))
+            } else {
+                (
+                    u32_at(body, at).map(u64::from),
+                    u32_at(body, at + 4).map(|time| i64::from(time as i32)),
+                )
+            };
+            let (Some(duration), Some(media_time)) = (duration, media_time) else {
+                return Err(Error::Truncated("elst"));
+            };
+            // -1: an empty edit (a pause before the media), not the song.
+            if media_time < 0 {
+                continue;
+            }
+            let frames = movie
+                .filter(|_| duration > 0)
+                .map(|scale| duration * u64::from(track.sample_rate) / u64::from(scale));
+            return Ok(Some(Trim {
+                delay: frames_of(media_time as u64),
+                frames,
+            }));
+        }
+        return Ok(None);
+    }
+    Ok(None)
+}

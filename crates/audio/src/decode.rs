@@ -1,11 +1,18 @@
 //! A song decoded as it plays: `symphonia` reads the file from disk packet by packet; samples come
 //! out interleaved, as integers at the file's own depth (right-aligned in an `i32`), so that what
 //! reaches the device can be compared bit for bit with the file.
+//!
+//! MPEG-4 audio (`.m4a`: AAC, Apple Lossless; RECORD/2026-11-28.aac-m4a.WIP.md, A6): `symphonia`
+//! gives every frame its packets hold, the encoder's delay and the last packet's padding included,
+//! so the song's own frames are taken from what the file says of them (`jackbird_mp4::trim`:
+//! iTunes' `iTunSMPB`, else the track's edit list), which keeps one song gapless after another.
 
 use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use symphonia::core::audio::GenericAudioBufferRef;
+use symphonia::core::codecs::audio::well_known::{CODEC_ID_AAC, CODEC_ID_ALAC, CODEC_ID_FLAC, CODEC_ID_MP3};
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions, VerificationCheck};
 use symphonia::core::errors::Error as Failure;
 use symphonia::core::formats::probe::Hint;
@@ -16,8 +23,43 @@ use symphonia::core::units::Time;
 
 use crate::PcmFormat;
 
-/// The depth MP3 (decoded to floats) is given at: far below its own precision's limit.
+/// The depth a lossy format (MP3, AAC: decoded to floats) is given at: far below its precision's
+/// limit.
 const LOSSY_BITS: u32 = 24;
+
+/// The largest `moov` read for an MPEG-4 file's trim: a song's is far smaller.
+const MOOV_LIMIT: u64 = 64 << 20;
+
+/// What an MPEG-4 file says of its song's frames ([`jackbird_mp4::Trim`]); `None` for any other
+/// file, or one that says nothing.
+fn mp4_trim(file: &mut File) -> Option<jackbird_mp4::Trim> {
+    let len = file.metadata().ok()?.len();
+    let mut header = [0u8; 16];
+    let mut at = 0u64;
+    let mut first = true;
+    while at < len {
+        file.seek(SeekFrom::Start(at)).ok()?;
+        let count = (len - at).min(16) as usize;
+        file.read_exact(&mut header[..count]).ok()?;
+        let found = jackbird_mp4::header(&header[..count], len - at, at).ok()??;
+        if first && found.kind != *b"ftyp" {
+            return None;
+        }
+        first = false;
+        if found.kind == *b"moov" {
+            let content = found.content(at);
+            if content.end - content.start > MOOV_LIMIT {
+                return None;
+            }
+            let mut moov = vec![0; (content.end - content.start) as usize];
+            file.seek(SeekFrom::Start(content.start)).ok()?;
+            file.read_exact(&mut moov).ok()?;
+            return jackbird_mp4::trim(&moov).ok().flatten();
+        }
+        at += found.size;
+    }
+    None
+}
 
 /// A song being decoded.
 pub struct Source {
@@ -28,8 +70,13 @@ pub struct Source {
     codec: &'static str,
     frames: Option<u64>,
     md5: Option<[u8; 16]>,
-    /// Whether the decoder gives floats (MP3), to be turned into integers at [`LOSSY_BITS`].
+    /// Whether the decoder gives floats (MP3, AAC), to be turned into integers at [`LOSSY_BITS`].
     lossy: bool,
+    /// Frames of the stream before the song (an MPEG-4 file's encoder delay): a seek counts past them.
+    delay: u64,
+    /// Frames of the song still to give, when the file says how many it has (an MPEG-4 file's): its
+    /// padding is not given.
+    remaining: Option<u64>,
     block: Vec<i32>,
     floats: Vec<f32>,
     /// Frames to drop from the next blocks (after an accurate seek that landed before its time).
@@ -42,9 +89,12 @@ fn failed(error: Failure) -> String {
 }
 
 impl Source {
-    /// Opens a FLAC or MP3 file to decode it from its start.
+    /// Opens a FLAC, MP3 or MPEG-4 audio (AAC, Apple Lossless) file to decode it from its start.
     pub fn open(path: &Path) -> Result<Source, String> {
-        let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let trim = mp4_trim(&mut file);
+        file.seek(SeekFrom::Start(0))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         let stream = MediaSourceStream::new(Box::new(file), Default::default());
         let mut hint = Hint::new();
         if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
@@ -75,7 +125,22 @@ impl Source {
             .ok_or("no channels in the file")?;
         let lossy = params.bits_per_sample.is_none();
         let bits = params.bits_per_sample.unwrap_or(LOSSY_BITS);
-        let codec = if lossy { "MP3" } else { "FLAC" };
+        let codec = match params.codec {
+            CODEC_ID_AAC => "AAC",
+            CODEC_ID_ALAC => "ALAC",
+            CODEC_ID_FLAC => "FLAC",
+            CODEC_ID_MP3 => "MP3",
+            _ if lossy => "MP3",
+            _ => "FLAC",
+        };
+        let delay = trim.map_or(0, |trim| trim.delay);
+        let frames = match trim {
+            Some(jackbird_mp4::Trim {
+                frames: Some(frames), ..
+            }) => Some(frames),
+            Some(trim) => frames.map(|all| all.saturating_sub(trim.delay)),
+            None => frames,
+        };
         let md5 = match params.verification_check {
             Some(VerificationCheck::Md5(md5)) if md5 != [0; 16] => Some(md5),
             _ => None,
@@ -93,9 +158,11 @@ impl Source {
             frames,
             md5,
             lossy,
+            delay,
+            remaining: trim.and(frames),
             block: Vec::new(),
             floats: Vec::new(),
-            skip: 0,
+            skip: delay,
             done: false,
         })
     }
@@ -105,7 +172,7 @@ impl Source {
         self.format
     }
 
-    /// "FLAC" or "MP3".
+    /// "FLAC", "MP3", "AAC" or "ALAC".
     pub fn codec(&self) -> &'static str {
         self.codec
     }
@@ -185,6 +252,18 @@ impl Source {
                     continue;
                 }
             }
+            if let Some(remaining) = self.remaining.as_mut() {
+                let frames = (self.block.len() / channels) as u64;
+                let kept = frames.min(*remaining);
+                *remaining -= kept;
+                self.block.truncate(kept as usize * channels);
+                if *remaining == 0 {
+                    self.done = true;
+                }
+                if self.block.is_empty() {
+                    return Ok(None);
+                }
+            }
             return Ok(Some(&self.block));
         }
     }
@@ -197,7 +276,8 @@ impl Source {
         if let Some(frames) = self.frames {
             wanted = wanted.min(frames);
         }
-        let time = Time::try_from_secs_f64(wanted as f64 / rate as f64).unwrap_or_default();
+        // In the stream, past its delay.
+        let time = Time::try_from_secs_f64((wanted + self.delay) as f64 / rate as f64).unwrap_or_default();
         let seeked = self
             .reader
             .seek(
@@ -213,7 +293,11 @@ impl Source {
         let actual = u64::try_from(seeked.actual_ts.get()).unwrap_or(0);
         let required = u64::try_from(seeked.required_ts.get()).unwrap_or(actual);
         self.skip = required.saturating_sub(actual);
-        Ok(required)
+        let at = required.saturating_sub(self.delay);
+        if let (Some(frames), Some(remaining)) = (self.frames, self.remaining.as_mut()) {
+            *remaining = frames.saturating_sub(at);
+        }
+        Ok(at)
     }
 }
 

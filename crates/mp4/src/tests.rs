@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::audio_config;
+use crate::track::{audio_config, smpb};
 
 /// A box: its 32-bit size, its type, its content.
 fn boxed(kind: &[u8; 4], content: &[u8]) -> Vec<u8> {
@@ -252,4 +252,50 @@ fn the_aac_decoders_own_configuration_wins_over_the_entrys() {
     // An explicit rate (index 15) and eight channels (configuration 7); 0 keeps the entry's.
     assert_eq!(audio_config(&[0x17, 0x80, 0x56, 0x22, 0x38]), Some((44_100, 8)));
     assert_eq!(audio_config(&[0x10, 0x00]), Some((96_000, 0)));
+}
+
+#[test]
+fn the_trim_from_itunsmpb_or_the_edit_list() {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let moov = |name: &str| {
+        let bytes = std::fs::read(fixtures.join(name)).unwrap();
+        let (boxes, _) = top_level(&bytes, bytes.len() as u64).unwrap();
+        let range = boxes
+            .iter()
+            .find(|placed| placed.header.kind == *b"moov")
+            .unwrap()
+            .content();
+        bytes[range.start as usize..range.end as usize].to_vec()
+    };
+    // As afinfo reads them: ffmpeg's AAC, 1,024 frames of priming and 11,025 of song (its edit
+    // list); its ALAC, none and 24,000; afconvert's, iTunes' iTunSMPB: 2,112 and 11,025.
+    assert_eq!(
+        trim(&moov("audio/aac-44.m4a")).unwrap(),
+        Some(Trim {
+            delay: 1024,
+            frames: Some(11_025)
+        })
+    );
+    assert_eq!(
+        trim(&moov("audio/alac-24-96.m4a")).unwrap(),
+        Some(Trim {
+            delay: 0,
+            frames: Some(24_000)
+        })
+    );
+    assert_eq!(
+        trim(&moov("tags/m4a-made-by-afconvert.m4a")).unwrap(),
+        Some(Trim {
+            delay: 2112,
+            frames: Some(11_025)
+        })
+    );
+    assert_eq!(
+        smpb(" 00000000 00000840 000000AF 0000000000002B11 00000000"),
+        Some(Trim {
+            delay: 2112,
+            frames: Some(11_025)
+        })
+    );
+    assert_eq!(smpb("nothing"), None);
 }

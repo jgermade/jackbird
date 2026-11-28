@@ -21,7 +21,7 @@ use std::fmt;
 use std::ops::Range;
 
 pub use build::{ChunkTable, boxed, chunk_tables, data_atom, freeform, full_boxed, item, room, shift_chunks};
-pub use track::{Codec, Track, audio_track};
+pub use track::{Codec, Track, Trim, audio_track, trim};
 
 /// A box's four-letter type (`©` is the byte 0xA9).
 pub type Kind = [u8; 4];

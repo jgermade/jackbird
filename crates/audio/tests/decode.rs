@@ -1,5 +1,6 @@
-//! Decoding gives the file's own samples: for FLAC, exactly the PCM whose MD5 is in its STREAMINFO
-//! and that `ffmpeg` decodes; for MP3, its length without the encoder's delay and padding.
+//! Decoding gives the file's own samples: for FLAC and Apple Lossless, exactly the PCM that
+//! `ffmpeg` decodes (and FLAC's STREAMINFO MD5); for MP3 and AAC, the song's length without the
+//! encoder's delay and padding, and AAC lined up with the tone it was made from.
 
 mod common;
 
@@ -77,4 +78,138 @@ fn a_file_that_is_not_audio_is_refused() {
     std::fs::write(&path, b"not audio at all").unwrap();
     assert!(jackbird_audio::Source::open(&path).is_err());
     let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn alac_gives_the_pcm_ffmpeg_decodes_without_its_last_packets_padding() {
+    let name = "alac-24-96.m4a";
+    let expected = case(name);
+    let (source, samples) = decode_all(name);
+    let format = source.format();
+    assert_eq!((format.rate, format.channels, format.bits), (96_000, 2, 24));
+    assert_eq!(source.codec(), "ALAC");
+    let frames = expected["frames"].as_u64().unwrap();
+    assert_eq!(source.frames(), Some(frames));
+    assert_eq!(samples.len() as u64, frames * 2, "the 576 frames of padding left out");
+    assert_eq!(
+        md5_hex(&pcm_bytes(&samples, 24)),
+        expected["md5"].as_str().unwrap(),
+        "ffmpeg's PCM"
+    );
+}
+
+/// How closely one channel of `samples` follows a sine of `hz` that starts at its first frame
+/// (normalised cross-correlation, over the middle of the song): 1 when it does, far less when it is
+/// late or early by an encoder's delay.
+fn follows(samples: &[i32], channels: usize, channel: usize, rate: f64, hz: f64) -> f64 {
+    let frames = samples.len() / channels;
+    let (mut both, mut ours, mut ideal) = (0.0, 0.0, 0.0);
+    for frame in frames / 8..frames * 7 / 8 {
+        let value = f64::from(samples[frame * channels + channel]);
+        let tone = (2.0 * std::f64::consts::PI * hz * frame as f64 / rate).sin();
+        both += value * tone;
+        ours += value * value;
+        ideal += tone * tone;
+    }
+    both / (ours * ideal).sqrt()
+}
+
+#[test]
+fn aac_gives_the_song_without_its_encoders_delay_and_padding() {
+    let name = "aac-44.m4a";
+    let expected = case(name);
+    let (source, samples) = decode_all(name);
+    let format = source.format();
+    assert_eq!((format.rate, format.channels, format.bits), (44_100, 2, 24));
+    assert_eq!(source.codec(), "AAC");
+    // 11,025 frames: not the 1,024 of priming before them nor the 239 of padding after.
+    assert_eq!(source.frames(), Some(11_025));
+    assert_eq!(samples.len(), 11_025 * 2);
+    // Each channel follows its tone from the first frame on: the delay is trimmed, to the frame.
+    let left = follows(&samples, 2, 0, 44_100.0, expected["left"].as_f64().unwrap());
+    let right = follows(&samples, 2, 1, 44_100.0, expected["right"].as_f64().unwrap());
+    assert!(left > 0.99 && right > 0.99, "{left} {right}");
+    // At half scale, about 2^22 at 24 bits.
+    let top = samples.iter().map(|sample| sample.unsigned_abs()).max().unwrap();
+    assert!(top > 1 << 21 && top < 1 << 23, "{top}");
+}
+
+#[test]
+fn aac_as_afconvert_makes_it_trims_by_itunsmpb() {
+    // fixtures/tags' file made by macOS's afconvert: a 440 Hz tone at 22,050 Hz, mono, half a
+    // second (11,025 frames), with iTunes' iTunSMPB (2,112 frames of delay) and no edit list.
+    let path = common::fixture("../tags/m4a-made-by-afconvert.m4a");
+    let mut source = jackbird_audio::Source::open(&path).unwrap();
+    let mut samples = Vec::new();
+    while let Some(block) = source.next_block().unwrap() {
+        samples.extend_from_slice(block);
+    }
+    assert_eq!(source.codec(), "AAC");
+    assert_eq!((source.format().rate, source.format().channels), (22_050, 1));
+    assert_eq!(samples.len(), 11_025);
+    let follows = follows(&samples, 1, 0, 22_050.0, 440.0);
+    assert!(follows > 0.99, "{follows}");
+}
+
+#[test]
+fn a_seek_in_an_m4a_lands_on_the_song_s_frame() {
+    for name in ["alac-24-96.m4a", "aac-44.m4a"] {
+        let (whole_source, whole) = decode_all(name);
+        let rate = whole_source.format().rate;
+        let mut source = jackbird_audio::Source::open(&common::fixture(name)).unwrap();
+        let frame = source.seek(0.1).unwrap();
+        assert_eq!(frame, u64::from(rate) / 10, "{name}");
+        let mut rest = Vec::new();
+        while let Some(block) = source.next_block().unwrap() {
+            rest.extend_from_slice(block);
+        }
+        if name.starts_with("alac") {
+            assert_eq!(
+                rest,
+                whole[frame as usize * 2..],
+                "{name}: from the frame on, the same samples"
+            );
+        } else {
+            // AAC decodes the same frames again from a packet before (its overlap): the same length,
+            // and the same tone, in step.
+            assert_eq!(rest.len(), whole.len() - frame as usize * 2, "{name}");
+        }
+    }
+}
+
+/// The song's length the decoder gives each of the first `JACKBIRD_M4A_COUNT` (default 20) `.m4a`
+/// under `JACKBIRD_M4A_CORPUS`, decoded whole, printed for `afinfo`'s "valid frames" to be compared
+/// with it. `cargo test -p jackbird-audio --test decode corpus -- --ignored --nocapture`.
+#[test]
+#[ignore = "decodes files of a folder given by JACKBIRD_M4A_CORPUS"]
+fn corpus_lengths_for_afinfo() {
+    let folder = std::env::var("JACKBIRD_M4A_CORPUS").expect("JACKBIRD_M4A_CORPUS");
+    let count: usize = std::env::var("JACKBIRD_M4A_COUNT")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(20);
+    let mut files: Vec<std::path::PathBuf> = Vec::new();
+    let mut folders = vec![std::path::PathBuf::from(folder)];
+    while let Some(at) = folders.pop() {
+        for entry in std::fs::read_dir(&at).unwrap().flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                folders.push(path);
+            } else if name.ends_with(".m4a") && !name.starts_with("._") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    for path in files.iter().take(count) {
+        let mut source = jackbird_audio::Source::open(path).unwrap();
+        let channels = usize::from(source.format().channels);
+        let mut frames = 0usize;
+        while let Some(block) = source.next_block().unwrap() {
+            frames += block.len() / channels;
+        }
+        assert_eq!(Some(frames as u64), source.frames(), "{}", path.display());
+        println!("{} {frames} {}", path.display(), source.codec());
+    }
 }

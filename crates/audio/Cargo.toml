@@ -1,6 +1,6 @@
 [package]
 name = "jackbird-audio"
-description = "jackbird's native output (E5): FLAC and MP3 decoded at their own rate and depth, played gapless to a device in shared or exclusive mode, and the spectrum of what was played"
+description = "jackbird's native output (E5): FLAC, MP3, AAC and Apple Lossless decoded at their own rate and depth, played gapless to a device in shared or exclusive mode, and the spectrum of what was played"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,8 +12,9 @@ publish.workspace = true
 device = ["dep:cpal", "dep:coreaudio-rs", "dep:wasapi"]
 
 [dependencies]
+jackbird-mp4 = { path = "../mp4" }
 serde = { version = "1", features = ["derive"] }
-symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3"] }
+symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3", "isomp4", "aac", "alac"] }
 cpal = { version = "=0.18.2", optional = true }
 rubato = "=5.1.0"
 
