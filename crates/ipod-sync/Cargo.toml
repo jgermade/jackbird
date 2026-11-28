@@ -1,6 +1,6 @@
 [package]
 name = "jackbird-ipod-sync"
-description = "jackbird's iPod sync (nano 6G and 7G): MP3s read into songs, copied onto a mounted iPod and added to both of its databases, with the old ones kept and put back on any failure; and ipod-add, the tool that does it"
+description = "jackbird's iPod sync (nano 6G and 7G): MP3 and AAC songs read, copied onto a mounted iPod and added to both of its databases, with the old ones kept and put back on any failure; and ipod-add, the tool that does it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,8 @@ publish.workspace = true
 jackbird-ipod = { path = "../ipod", features = ["png"] }
 jackbird-ipod-sqlite = { path = "../ipod-sqlite" }
 jackbird-tags = { path = "../tags" }
+# An AAC song's sound track: its length, rates and trim (RECORD/2026-11-28.aac-m4a.WIP.md, S).
+jackbird-mp4 = { path = "../mp4" }
 # The pids, the file names and the signatures' random bytes. The version is
 # one Cargo.lock already holds (RECORD/2026-11-14.ipod-sync.WIP.md, N4).
 getrandom = "=0.3.4"
@@ -28,8 +30,8 @@ name = "ipod-remove"
 path = "src/remove_main.rs"
 
 [[bin]]
-name = "ipod-check-mp3"
-path = "src/check_mp3.rs"
+name = "ipod-check"
+path = "src/check.rs"
 
 [lints]
 workspace = true

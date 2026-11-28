@@ -1,6 +1,6 @@
-//! A song as jackbird adds it to an iPod: what it knows of an MP3, and the
-//! records Apple's databases keep for it (the `iTunesCDB`'s `mhit` and its
-//! `mhod`s, and the SQLite library's rows).
+//! A song as jackbird adds it to an iPod: what it knows of an MP3 or an AAC
+//! file, and the records Apple's databases keep for it (the `iTunesCDB`'s
+//! `mhit` and its `mhod`s, and the SQLite library's rows).
 //!
 //! The layout was read from the owner's nano 7G (`RECORD/2026-11-14.ipod-sync.WIP.md`,
 //! N4a): every field of the 624-byte `mhit` header that varies between its 1,757
@@ -22,10 +22,87 @@ pub const MHIT_HEADER: usize = 0x270;
 
 /// `'MP3 '`, the file type of an MP3 in the `mhit` (`0x18`) and in `location.extension`.
 pub const MP3: u32 = u32::from_be_bytes(*b"MP3 ");
+/// `'M4A '`, the file type of an AAC file (`.m4a`) in the same places.
+pub const M4A: u32 = u32::from_be_bytes(*b"M4A ");
 /// `'F…'`, `location.location_type` for a file under `iPod_Control/Music`.
 pub const LOCATION_FILE: i64 = 1_179_208_773;
 /// `avformat_info.audio_format` for MPEG audio.
 pub const AUDIO_FORMAT_MPEG: i64 = 301;
+/// `avformat_info.audio_format` for AAC.
+pub const AUDIO_FORMAT_AAC: i64 = 502;
+
+/// The fallback name of an MP3's kind, when the device names none yet.
+pub const MP3_KIND: &str = "MPEG audio file";
+/// The fallback name of an AAC file's kind, when the device names none yet.
+pub const AAC_KIND: &str = "AAC audio file";
+
+/// The kinds of file jackbird sends: what sets a song's file type in Apple's records, as the
+/// owner's nano 7G has them for its 291 MP3s and its 1468 AAC songs
+/// (`RECORD/2026-11-28.aac-m4a.WIP.md`, S).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FileType {
+    /// MPEG audio (`.mp3`).
+    #[default]
+    Mp3,
+    /// AAC in MPEG-4 (`.m4a`).
+    Aac,
+}
+
+impl FileType {
+    /// Its file type in the `mhit` (`0x18`) and `location.extension`.
+    pub fn code(self) -> u32 {
+        match self {
+            FileType::Mp3 => MP3,
+            FileType::Aac => M4A,
+        }
+    }
+
+    /// The file type of a code, when it is one jackbird sends.
+    pub fn of_code(code: u32) -> Option<FileType> {
+        match code {
+            MP3 => Some(FileType::Mp3),
+            M4A => Some(FileType::Aac),
+            _ => None,
+        }
+    }
+
+    /// Its file's extension on the iPod.
+    pub fn extension(self) -> &'static str {
+        match self {
+            FileType::Mp3 => "mp3",
+            FileType::Aac => "m4a",
+        }
+    }
+
+    /// The name of its kind when the device names none yet (`location_kind_map.kind`).
+    pub fn kind(self) -> &'static str {
+        match self {
+            FileType::Mp3 => MP3_KIND,
+            FileType::Aac => AAC_KIND,
+        }
+    }
+
+    /// `avformat_info.audio_format`.
+    pub fn audio_format(self) -> i64 {
+        match self {
+            FileType::Mp3 => AUDIO_FORMAT_MPEG,
+            FileType::Aac => AUDIO_FORMAT_AAC,
+        }
+    }
+
+    /// The `mhit`'s `0x90`: 0x0c for MPEG audio, 0x33 for AAC.
+    fn mhit_0x90(self) -> u16 {
+        match self {
+            FileType::Mp3 => 0x0c,
+            FileType::Aac => 0x33,
+        }
+    }
+
+    /// The `mhit`'s `0x214`: 1 in every AAC song Apple wrote, 0 in every MP3.
+    fn mhit_0x214(self) -> u32 {
+        u32::from(self == FileType::Aac)
+    }
+}
 
 /// A moment, as Unix seconds and the local time's offset from UTC then: the
 /// `mhit` keeps local time, the SQLite library UTC.
@@ -83,8 +160,10 @@ pub struct Song {
     pub sort_album_artist: Option<String>,
     /// Sort composer.
     pub sort_composer: Option<String>,
+    /// Its file type: MP3 or AAC.
+    pub file_type: FileType,
     /// The file type as the device's language names it ("MPEG audio file",
-    /// "Archivo de audio MPEG"): `location_kind_map.kind`.
+    /// "Archivo de audio AAC"): `location_kind_map.kind`.
     pub kind: String,
     /// The file under `iPod_Control/Music/`: `F24/STSM.mp3`.
     pub path: String,
@@ -178,7 +257,7 @@ impl Song {
         put(0x0c, &(strings.len() as u32).to_le_bytes());
         put(0x10, &self.track_id.to_le_bytes());
         put(0x14, &1u32.to_le_bytes()); // visible
-        put(0x18, &MP3.to_le_bytes());
+        put(0x18, &self.file_type.code().to_le_bytes());
         put(0x1c, &[u8::from(self.vbr), 1, u8::from(self.compilation), 0]);
         put(0x20, &self.modified.mac().to_le_bytes());
         put(0x24, &self.size.to_le_bytes());
@@ -195,7 +274,7 @@ impl Song {
         put(0x7a, &self.bpm.to_le_bytes());
         put(0x7e, &0xffffu16.to_le_bytes());
         put(0x88, &(self.sample_rate as f32).to_le_bytes());
-        put(0x90, &0x0cu16.to_le_bytes()); // MPEG audio (AAC has 0x33)
+        put(0x90, &self.file_type.mhit_0x90().to_le_bytes());
         // Artwork: 1 and the image's ID; 2 for none.
         put(0xa4, &[if self.artwork_id.is_some() { 1 } else { 2 }]);
         put(0x160, &self.artwork_id.unwrap_or(0).to_le_bytes());
@@ -213,6 +292,7 @@ impl Song {
         put(0x1e0, &self.artist_id.to_le_bytes());
         put(0x1f4, &self.track_id.wrapping_add(1).to_le_bytes());
         put(0x20c, &2u32.to_le_bytes());
+        put(0x214, &self.file_type.mhit_0x214().to_le_bytes());
         Chunk {
             header: h,
             body: Body::Children(
@@ -279,7 +359,7 @@ impl Song {
         vec![
             ("item_pid", Value::Integer(self.pid)),
             ("sub_id", Value::Integer(0)),
-            ("audio_format", Value::Integer(AUDIO_FORMAT_MPEG)),
+            ("audio_format", Value::Integer(self.file_type.audio_format())),
             ("bit_rate", Value::Integer(i64::from(self.bitrate))),
             ("sample_rate", Value::Real(f64::from(self.sample_rate))),
             (
@@ -298,7 +378,7 @@ impl Song {
             ("base_location_id", Value::Integer(1)),
             ("location_type", Value::Integer(LOCATION_FILE)),
             ("location", Value::Text(self.path.clone())),
-            ("extension", Value::Integer(i64::from(MP3))),
+            ("extension", Value::Integer(i64::from(self.file_type.code()))),
             ("kind_id", Value::Integer(kind_id)),
             ("date_created", Value::Integer(self.added.since_2001())),
             ("file_size", Value::Integer(i64::from(self.size))),
@@ -530,7 +610,44 @@ mod tests {
         assert_eq!(get(&location, "location"), Value::Text("F24/ABCD.mp3".into()));
         assert_eq!(get(&location, "extension"), Value::Integer(1_297_101_600));
         assert_eq!(get(&s.avformat_row(), "duration"), Value::Integer(11_554_200));
+        assert_eq!(get(&s.avformat_row(), "audio_format"), Value::Integer(301));
         assert_eq!(Stamp::default().mac(), 0);
         assert_eq!(Stamp::default().since_2001(), 0);
+    }
+
+    #[test]
+    fn an_aac_song_is_marked_as_apple_marks_its_own() {
+        let mp3 = song().mhit().write().unwrap();
+        let aac = Song {
+            file_type: FileType::Aac,
+            kind: "AAC audio file".into(),
+            path: "F24/ABCD.m4a".into(),
+            ..song()
+        };
+        let bytes = aac.mhit().write().unwrap();
+        let u32_at = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        let u16_at = |b: &[u8], at: usize| u16::from_le_bytes(b[at..at + 2].try_into().unwrap());
+        assert_eq!(&bytes[0x18..0x1c], b" A4M");
+        assert_eq!(&mp3[0x18..0x1c], b" 3PM");
+        assert_eq!((u16_at(&bytes, 0x90), u16_at(&mp3, 0x90)), (0x33, 0x0c));
+        assert_eq!((u32_at(&bytes, 0x214), u32_at(&mp3, 0x214)), (1, 0));
+        // Nothing else in the header differs but its total length (the kind's mhod is shorter).
+        let others = (0..MHIT_HEADER)
+            .filter(|at| {
+                !(0x08..0x0c).contains(at)
+                    && !(0x18..0x1c).contains(at)
+                    && !(0x90..0x92).contains(at)
+                    && !(0x214..0x218).contains(at)
+            })
+            .filter(|&at| bytes[at] != mp3[at])
+            .count();
+        assert_eq!(others, 0);
+        let get = |row: &[(&str, Value)], c: &str| row.iter().find(|(n, _)| *n == c).unwrap().1.clone();
+        assert_eq!(get(&aac.location_row(2), "extension"), Value::Integer(1_295_270_176));
+        assert_eq!(get(&aac.avformat_row(), "audio_format"), Value::Integer(502));
+        assert_eq!(FileType::of_code(M4A), Some(FileType::Aac));
+        assert_eq!(FileType::of_code(MP3), Some(FileType::Mp3));
+        assert_eq!(FileType::of_code(0), None);
+        assert_eq!((FileType::Aac.extension(), FileType::Mp3.extension()), ("m4a", "mp3"));
     }
 }

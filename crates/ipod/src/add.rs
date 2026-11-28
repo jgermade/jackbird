@@ -13,7 +13,7 @@
 use crate::chunk::{Body, Chunk};
 use crate::collate;
 use crate::library::{Rows, Value};
-use crate::song::{self, Song, Stamp, mhod_string, sort_column, sort_mhod};
+use crate::song::{Song, Stamp, mhod_string, sort_column, sort_mhod};
 
 /// The `mhsd` types the nano 7G's `iTunesCDB` has.
 pub(crate) const SECTION_TRACKS: u32 = 1;
@@ -23,8 +23,7 @@ pub(crate) const SECTION_ARTISTS: u32 = 8;
 /// Apple's hidden playlists (music, films, …).
 pub(crate) const SECTION_HIDDEN_PLAYLISTS: u32 = 5;
 
-/// The fallback name of an MP3's kind, when the device names none yet.
-pub const MP3_KIND: &str = "MPEG audio file";
+pub use crate::song::{AAC_KIND, MP3_KIND};
 
 /// An iPod's databases, in memory.
 #[derive(Clone, Debug)]
@@ -391,10 +390,10 @@ pub fn add(
     };
     song.genre_id = genre_id;
 
-    // The kind's name, as the device's language has it: the one its MP3s use.
+    // The kind's name, as the device's language has it: the one its songs of the same type use.
     let locations = ipod.rows.iter().find(|r| r.file == "Locations.itdb");
-    let mp3_kind = locations.and_then(|r| r.table("location")).and_then(|t| {
-        t.find("extension", &Value::Integer(i64::from(song::MP3)))
+    let same_kind = locations.and_then(|r| r.table("location")).and_then(|t| {
+        t.find("extension", &Value::Integer(i64::from(song.file_type.code())))
             .next()
             .and_then(|r| int(&t.get(r, "kind_id")))
     });
@@ -409,13 +408,13 @@ pub fn add(
                 })
         })
     };
-    let (kind_id, new_kind) = match mp3_kind.and_then(|id| kind_name(id).map(|n| (id, n))) {
+    let (kind_id, new_kind) = match same_kind.and_then(|id| kind_name(id).map(|n| (id, n))) {
         Some((id, name)) => {
             song.kind = name;
             (id, false)
         }
         None => {
-            song.kind = MP3_KIND.to_string();
+            song.kind = song.file_type.kind().to_string();
             (next_int("location_kind_map", "id"), true)
         }
     };

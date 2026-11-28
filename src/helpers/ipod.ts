@@ -45,9 +45,13 @@ export function likelyDuplicates(candidates: SongName[], existing: SongName[]): 
   return out;
 }
 
-/** Whether a file can be sent to an iPod: an MP3. */
-export function isSendable(path: string): boolean {
-  return path.toLowerCase().endsWith(".mp3");
+/**
+ * Whether a file can be sent to an iPod: an MP3, or an AAC song (`.m4a`; one whose audio has bits per
+ * sample is Apple Lossless, which stays out for now: RECORD/2026-11-28.aac-m4a.WIP.md, S).
+ */
+export function isSendable(path: string, audio?: { bits: number } | null): boolean {
+  const name = path.toLowerCase();
+  return name.endsWith(".mp3") || (name.endsWith(".m4a") && !(audio && audio.bits > 0));
 }
 
 /**

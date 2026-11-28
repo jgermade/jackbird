@@ -181,7 +181,7 @@ export async function askSend(rootId: string, trackIds: string[]): Promise<void>
   const tracks = trackIds
     .map((id) => root.tracks.find((track) => track.id === id))
     .filter((track) => !!track);
-  const sendable = tracks.filter((track) => isSendable(track.relativePath));
+  const sendable = tracks.filter((track) => isSendable(track.relativePath, track.audio));
   const target = targets[0].path;
   const files = sendable.map((track) => ({
     root: folder,

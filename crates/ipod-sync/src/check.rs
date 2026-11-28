@@ -1,9 +1,11 @@
-//! `ipod-check-mp3`: reads every MP3 an iPod already holds with [`read_mp3`],
-//! the code `ipod-add` reads new ones with, and compares what it finds with
-//! what Apple wrote for each in the iPod's databases. It writes nothing.
+//! `ipod-check`: reads every MP3 and AAC song an iPod already holds with
+//! [`read_song`], the code `ipod-add` and the apps read new ones with, and
+//! compares what it finds with what Apple wrote for each in the iPod's
+//! databases. It writes nothing. An AAC song's tags are compared only when its
+//! file holds a title: the ones Music syncs keep theirs in the database alone.
 //!
 //! ```text
-//! cargo run -p jackbird-ipod-sync --bin ipod-check-mp3 -- "/Volumes/<the iPod>"
+//! cargo run -p jackbird-ipod-sync --bin ipod-check -- "/Volumes/<the iPod>"
 //! ```
 
 use std::collections::{BTreeMap, HashMap};
@@ -11,12 +13,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use jackbird_ipod::library::Value;
-use jackbird_ipod::song::MP3;
-use jackbird_ipod_sync::{open, read_mp3};
+use jackbird_ipod::song::FileType;
+use jackbird_ipod_sync::{open, read_song};
 
 fn main() -> ExitCode {
     let Some(root) = std::env::args_os().nth(1).map(PathBuf::from) else {
-        eprintln!("usage: ipod-check-mp3 <the iPod's mount point>");
+        eprintln!("usage: ipod-check <the iPod's mount point>");
         return ExitCode::from(2);
     };
     let device = match open(&root) {
@@ -69,12 +71,20 @@ fn main() -> ExitCode {
     }
     walk(&device.ipod.tree, &mut vbr_flag);
 
-    let mut differs: BTreeMap<&str, (usize, Vec<String>)> = BTreeMap::new();
-    let (mut checked, mut unreadable) = (0, 0);
+    let mut differs: BTreeMap<String, (usize, Vec<String>)> = BTreeMap::new();
+    let mut checked: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut unreadable = 0;
     for l in &loc.rows {
-        if int(loc.get(l, "extension")) != i64::from(MP3) {
+        let Some(file_type) = u32::try_from(int(loc.get(l, "extension")))
+            .ok()
+            .and_then(FileType::of_code)
+        else {
             continue;
-        }
+        };
+        let kind = match file_type {
+            FileType::Mp3 => "MP3",
+            FileType::Aac => "AAC",
+        };
         let pid = int(loc.get(l, "item_pid"));
         let (Some(i), Some(a)) = (items.get(&pid), avs.get(&pid)) else {
             continue;
@@ -83,7 +93,7 @@ fn main() -> ExitCode {
             continue;
         };
         let path = root.join("iPod_Control").join("Music").join(&place);
-        let song = match read_mp3(&path, &|_| 0) {
+        let song = match read_song(&path, &|_| 0) {
             Ok(s) => s,
             Err(e) => {
                 unreadable += 1;
@@ -91,7 +101,11 @@ fn main() -> ExitCode {
                 continue;
             }
         };
-        checked += 1;
+        *checked.entry(kind).or_default() += 1;
+        // Music's AAC songs keep their tags in the database alone.
+        let tagged = file_type == FileType::Mp3
+            || jackbird_tags::read(&std::fs::read(&path).unwrap_or_default())
+                .is_ok_and(|tags| !tags.fields.title.is_empty());
         let text = |v: Option<String>| v.map_or(Value::Null, Value::Text);
         let n = |v: u32| Value::Integer(i64::from(v));
         let fields: [(&str, Value, Value); 15] = [
@@ -154,17 +168,25 @@ fn main() -> ExitCode {
                 item.get(i, "is_compilation"),
             ),
         ];
+        let numbers = ["size", "samples", "length_ms", "bitrate", "sample_rate", "vbr"];
         for (name, ours, apple) in fields {
+            if !tagged && !numbers.contains(&name) {
+                continue;
+            }
             if ours != apple {
-                let entry = differs.entry(name).or_default();
+                let entry = differs.entry(format!("{kind} {name}")).or_default();
                 entry.0 += 1;
-                if entry.1.len() < 3 || name == "length_ms" {
+                if entry.1.len() < 3 {
                     entry.1.push(format!("{place}: jackbird {ours:?}, Apple {apple:?}"));
                 }
             }
         }
     }
-    println!("{checked} MP3s read and compared ({unreadable} could not be read)");
+    let counts: Vec<String> = checked.iter().map(|(kind, n)| format!("{n} {kind}")).collect();
+    println!(
+        "{} songs read and compared ({unreadable} could not be read)",
+        counts.join(", ")
+    );
     for (name, (count, examples)) in &differs {
         println!("  {name} differs in {count}");
         for e in examples {

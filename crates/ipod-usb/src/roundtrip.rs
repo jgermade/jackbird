@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use jackbird_ipod::device::find_guid;
 use jackbird_ipod::library::Value;
 use jackbird_ipod::library::{self, schema::FILES};
-use jackbird_ipod::song::{self, MHIT_NOT_KNOWN, Song, Stamp};
+use jackbird_ipod::song::{self, FileType, MHIT_NOT_KNOWN, Song, Stamp};
 use jackbird_ipod::{cdb, chunk, collate, db, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
@@ -89,7 +89,7 @@ fn run(itunes: &Path, extended: &Path, out: &Path) -> Result<bool, String> {
     std::fs::write(out.join("iTunesCDB"), &written).map_err(|e| format!("writing iTunesCDB: {e}"))?;
     println!("     {} bytes written ({} read)", written.len(), raw.len());
 
-    // Every MP3 rebuilt from its rows, against Apple's mhit.
+    // Every MP3 and AAC song rebuilt from its rows, against Apple's mhit.
     let itlp_in_songs = itunes.join("iTunes Library.itlp");
     all &= check_songs(&tree, &sqlite::read(&itlp_in_songs).map_err(|e| e.to_string())?);
 
@@ -292,7 +292,7 @@ fn civil(unix: i64) -> (i64, u32, u32) {
     (if m <= 2 { era * 400 + yoe + 1 } else { era * 400 + yoe }, m, d)
 }
 
-/// Rebuilds every MP3 of the device from its rows with [`Song::mhit`], and
+/// Rebuilds every MP3 and AAC song of the device from its rows with [`Song::mhit`], and
 /// compares each with the `mhit` Apple wrote: the header but for
 /// [`MHIT_NOT_KNOWN`], and the `mhod`s byte for byte.
 fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
@@ -345,9 +345,9 @@ fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
     for apple in mhits {
         let h = &apple.header;
         let u32_at = |at: usize| u32::from_le_bytes(h[at..at + 4].try_into().unwrap());
-        if u32_at(0x18) != song::MP3 {
+        let Some(file_type) = FileType::of_code(u32_at(0x18)) else {
             continue;
-        }
+        };
         let pid = i64::from_le_bytes(h[0x70..0x78].try_into().unwrap());
         let Some(row) = item.rows.iter().find(|r| int(r[0].clone()) == pid) else {
             continue;
@@ -367,6 +367,7 @@ fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
         let kind_id = int(get(&loc, l, "kind_id"));
         let s = Song {
             pid,
+            file_type,
             track_id: u32_at(0x10),
             title: text(g("title")),
             artist: text(g("artist")),
@@ -461,7 +462,7 @@ fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
             ));
         }
     }
-    println!("info {songs} MP3s rebuilt from their rows");
+    println!("info {songs} MP3 and AAC songs rebuilt from their rows");
     for (at, n) in &offsets {
         println!("     the header differs at {at:#05x} in {n}");
     }
@@ -473,13 +474,13 @@ fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
     }
     let header_ok = check(
         same_header == songs,
-        &format!("every MP3's mhit header, but for what a new song cannot know ({same_header}/{songs})"),
+        &format!("every song's mhit header, but for what a new song cannot know ({same_header}/{songs})"),
     );
     let mhods_ok = check(
         same_mhods == songs,
-        &format!("every MP3's mhods, byte for byte ({same_mhods}/{songs})"),
+        &format!("every song's mhods, byte for byte ({same_mhods}/{songs})"),
     );
-    let rows_ok = check(columns.is_empty(), "every MP3's item row, in the columns a song sets");
+    let rows_ok = check(columns.is_empty(), "every song's item row, in the columns a song sets");
     header_ok && mhods_ok && rows_ok
 }
 
