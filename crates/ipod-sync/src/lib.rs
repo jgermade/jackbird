@@ -1,5 +1,6 @@
 //! Adding MP3 and AAC songs to a mounted iPod nano 6G or 7G (N4c of
-//! `RECORD/2026-11-14.ipod-sync.WIP.md`; AAC, S of `RECORD/2026-11-28.aac-m4a.WIP.md`).
+//! `RECORD/2026-11-14.ipod-sync.WIP.md`; AAC, S of `RECORD/2026-11-28.aac-m4a.WIP.md`), or to an
+//! iPod video 5G, whose `iTunesDB` has no library and no checksum (C3 of the first record).
 //!
 //! - [`open`] reads the iPod's databases, and its `SysInfoExtended` from the
 //!   copy on its disk (`ipod-info --save-sysinfo` writes it).
@@ -95,14 +96,27 @@ fn random_bytes<const N: usize>() -> [u8; N] {
     bytes
 }
 
+/// How an iPod keeps its databases.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// The nano 6G and 7G: an `iTunesCDB` signed with `hashAB` for its GUID, beside its SQLite
+    /// library.
+    Signed {
+        /// Its FireWire GUID, which its signatures are keyed on.
+        guid: Guid,
+        /// Its `SysInfoExtended`, for the library's post-process.
+        extended: String,
+    },
+    /// The iPod video 5G: an `iTunesDB` alone, with no checksum.
+    Plain,
+}
+
 /// A mounted iPod, its databases in memory.
 pub struct Device {
     /// Its mount point.
     pub root: PathBuf,
-    /// Its FireWire GUID, which its signatures are keyed on.
-    pub guid: Guid,
-    /// Its `SysInfoExtended`, for the library's post-process.
-    pub extended: String,
+    /// How it keeps its databases.
+    pub kind: Kind,
     /// Its databases.
     pub ipod: Ipod,
     /// Files to copy onto it on [`Device::commit`]: from, and to (under
@@ -112,7 +126,8 @@ pub struct Device {
     pub removals: Vec<String>,
     /// Its `ArtworkDB` (an empty one when it has none yet).
     pub artwork: ArtworkDb,
-    /// The cover sizes it shows (its `SysInfoExtended`'s `AlbumArt2`).
+    /// The cover sizes it shows (its `SysInfoExtended`'s `AlbumArt2`; the 5G's, those its
+    /// `ArtworkDB` already holds).
     pub formats: Vec<Format>,
     /// Pixels to append to its image files on [`Device::commit`]: the file
     /// (under `iPod_Control/Artwork/`) and the bytes, in order.
@@ -142,8 +157,11 @@ pub fn itunes(root: &Path) -> PathBuf {
     root.join("iPod_Control").join("iTunes")
 }
 
-/// Reads a mounted iPod nano 6G or 7G.
+/// Reads a mounted iPod nano 6G or 7G, or an iPod video 5G (an `iTunesDB` with no checksum).
 pub fn open(root: &Path) -> Result<Device, Error> {
+    if !itunes(root).join("iTunesCDB").exists() && itunes(root).join("iTunesDB").exists() {
+        return open_plain(root);
+    }
     let control = root.join("iPod_Control");
     let extended_path = control.join("Device").join("SysInfoExtended");
     let extended = String::from_utf8_lossy(&std::fs::read(&extended_path).map_err(|e| {
@@ -183,9 +201,49 @@ pub fn open(root: &Path) -> Result<Device, Error> {
     let formats = artwork::album_art_formats(&extended);
     Ok(Device {
         root: root.to_path_buf(),
-        guid,
-        extended,
+        kind: Kind::Signed { guid, extended },
         ipod: Ipod { tree, rows },
+        copies: Vec::new(),
+        removals: Vec::new(),
+        artwork,
+        formats,
+        appends: Vec::new(),
+        artwork_changed: false,
+    })
+}
+
+/// Reads a mounted iPod video 5G: its `iTunesDB`, which must name no checksum and be laid out as
+/// the 5G's ([`jackbird_ipod::itunesdb::is_plain_database`]), and its `ArtworkDB`, whose images
+/// give the cover sizes.
+fn open_plain(root: &Path) -> Result<Device, Error> {
+    let path = itunes(root).join("iTunesDB");
+    let raw = std::fs::read(&path).map_err(io(&path))?;
+    if db::parse(&raw)
+        .map_err(|e| err(format!("iTunesDB: {e}")))?
+        .checksum_scheme
+        != 0
+    {
+        return Err(err(
+            "the iTunesDB is signed (an iPod classic or nano with hash58 or hash72): jackbird does not write it yet",
+        ));
+    }
+    let tree = chunk::parse(&raw).map_err(|e| err(format!("iTunesDB: {e}")))?;
+    if !jackbird_ipod::itunesdb::is_plain_database(&tree) {
+        return Err(err(
+            "the iTunesDB is not laid out as an iPod video 5G's: jackbird leaves it alone",
+        ));
+    }
+    let artwork_path = artwork_dir(root).join("ArtworkDB");
+    let artwork = match std::fs::read(&artwork_path) {
+        Ok(bytes) => ArtworkDb::parse(&bytes).map_err(|e| err(format!("ArtworkDB: {e}")))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => ArtworkDb::empty(),
+        Err(e) => return Err(io(&artwork_path)(e)),
+    };
+    let formats = artwork::formats_in(&artwork);
+    Ok(Device {
+        root: root.to_path_buf(),
+        kind: Kind::Plain,
+        ipod: Ipod { tree, rows: Vec::new() },
         copies: Vec::new(),
         removals: Vec::new(),
         artwork,
@@ -372,9 +430,9 @@ impl Device {
         if folders.is_empty() {
             return Err(err(format!("{} has no Fnn folder", music.display())));
         }
-        // The places the library already gives songs (their files may be
-        // missing, or not yet on a copy of the iPod).
-        let known: std::collections::HashSet<String> = self
+        // The places the databases already give songs (their files may be
+        // missing, or not yet on a copy of the iPod): the library's, and the songs' own.
+        let mut known: std::collections::HashSet<String> = self
             .ipod
             .rows
             .iter()
@@ -390,6 +448,11 @@ impl Device {
                     .collect()
             })
             .unwrap_or_default();
+        known.extend(
+            jackbird_ipod::itunesdb::songs(&self.ipod.tree)
+                .into_iter()
+                .map(|song| song.path.to_ascii_uppercase()),
+        );
         loop {
             let r = random_u64();
             let folder = &folders[(r % folders.len() as u64) as usize];
@@ -425,7 +488,12 @@ impl Device {
             path: path.clone(),
             ..song
         };
-        let mut added = add::add(&mut self.ipod, song, playlist, now, &mut random_u64).map_err(err)?;
+        let mut added = match self.kind {
+            Kind::Signed { .. } => add::add(&mut self.ipod, song, playlist, now, &mut random_u64).map_err(err)?,
+            Kind::Plain => {
+                jackbird_ipod::itunesdb::add(&mut self.ipod.tree, song, playlist, now, &mut random_u64).map_err(err)?
+            }
+        };
         self.copies.push((file.to_path_buf(), path));
         if let Some(cover) = cover.filter(|c| c.width > 0 && c.height > 0 && !self.formats.is_empty()) {
             let id = match artwork::album_image(&self.ipod, added.pid) {
@@ -479,7 +547,10 @@ impl Device {
     /// same session).
     pub fn remove(&mut self, pid: i64) -> Result<jackbird_ipod::remove::Removed, Error> {
         let image = artwork::image_of(&self.ipod, pid);
-        let removed = jackbird_ipod::remove::remove(&mut self.ipod, pid).map_err(err)?;
+        let removed = match self.kind {
+            Kind::Signed { .. } => jackbird_ipod::remove::remove(&mut self.ipod, pid).map_err(err)?,
+            Kind::Plain => jackbird_ipod::itunesdb::remove(&mut self.ipod.tree, pid).map_err(err)?,
+        };
         if let Some(id) = image {
             let other = artwork::other_song_of(&self.ipod, id, pid);
             self.artwork.unshare(id, pid, other);
@@ -507,19 +578,28 @@ impl Device {
                 staging.display()
             )));
         }
-        // What is swapped in, in this order: the library's files, then the iTunesCDB.
-        let mut targets: Vec<(PathBuf, PathBuf)> = FILES
-            .iter()
-            .map(|f| (staging.join("iTunes Library.itlp").join(f.name), itlp.join(f.name)))
-            .collect();
-        targets.push((
-            staging.join("iTunes Library.itlp").join("Locations.itdb.cbk"),
-            itlp.join("Locations.itdb.cbk"),
-        ));
+        // What is swapped in, in this order: the library's files (the nano's), the ArtworkDB, then
+        // the iTunesCDB (the nano's) or the iTunesDB (the 5G's).
+        let mut targets: Vec<(PathBuf, PathBuf)> = Vec::new();
+        if let Kind::Signed { .. } = self.kind {
+            targets.extend(
+                FILES
+                    .iter()
+                    .map(|f| (staging.join("iTunes Library.itlp").join(f.name), itlp.join(f.name))),
+            );
+            targets.push((
+                staging.join("iTunes Library.itlp").join("Locations.itdb.cbk"),
+                itlp.join("Locations.itdb.cbk"),
+            ));
+        }
         if self.artwork_changed {
             targets.push((staging.join("ArtworkDB"), artwork_dir(&self.root).join("ArtworkDB")));
         }
-        targets.push((staging.join("iTunesCDB"), itunes.join("iTunesCDB")));
+        let database = match self.kind {
+            Kind::Signed { .. } => "iTunesCDB",
+            Kind::Plain => "iTunesDB",
+        };
+        targets.push((staging.join(database), itunes.join(database)));
         // The old files go to a folder of this sync's own, outside the
         // library's folder (the firmware reads whatever is in it).
         let stamp = std::time::SystemTime::now()
@@ -556,9 +636,12 @@ impl Device {
 
     /// Makes the new databases in `staging` and checks them.
     fn stage(&self, staging: &Path) -> Result<(), Error> {
+        let Kind::Signed { guid, extended } = &self.kind else {
+            return self.stage_plain(staging);
+        };
         let itlp = staging.join("iTunes Library.itlp");
         std::fs::create_dir_all(&itlp).map_err(io(&itlp))?;
-        let commands = library::post_process(&self.extended, FILES[0].user_version).map_err(err)?;
+        let commands = library::post_process(extended, FILES[0].user_version).map_err(err)?;
         let failed = sqlite::write(&itlp, &self.ipod.rows, &commands).map_err(err)?;
         if self.artwork_changed {
             let bytes = self.artwork.write().map_err(|e| err(format!("ArtworkDB: {e}")))?;
@@ -573,20 +656,18 @@ impl Device {
         }
         let locations_path = itlp.join("Locations.itdb");
         let locations = std::fs::read(&locations_path).map_err(io(&locations_path))?;
-        let book = hashab::checksum_book(&locations, &self.guid.0, &random_bytes());
+        let book = hashab::checksum_book(&locations, &guid.0, &random_bytes());
         write_synced(&itlp.join("Locations.itdb.cbk"), &book)?;
 
         let inflated = self.ipod.tree.write().map_err(|e| err(format!("iTunesCDB: {e}")))?;
         let mut cdb = cdb::compress(&inflated, cdb::LEVEL).map_err(|e| err(format!("iTunesCDB: {e}")))?;
-        if !hashab::sign_database(&mut cdb, &self.guid.0, &random_bytes()) {
+        if !hashab::sign_database(&mut cdb, &guid.0, &random_bytes()) {
             return Err(err("the iTunesCDB is too short to sign"));
         }
         // Read back as the iPod will, before anything on it changes.
         let back = cdb::inflate(&cdb).map_err(|e| err(format!("the new iTunesCDB: {e}")))?;
         db::parse(&back).map_err(|e| err(format!("the new iTunesCDB: {e}")))?;
-        if !hashab::verify_database(&cdb, &self.guid.0)
-            || !hashab::verify_checksum_book(&book, &locations, &self.guid.0)
-        {
+        if !hashab::verify_database(&cdb, &guid.0) || !hashab::verify_checksum_book(&book, &locations, &guid.0) {
             return Err(err("a new signature does not verify"));
         }
         write_synced(&staging.join("iTunesCDB"), &cdb)?;
@@ -594,6 +675,23 @@ impl Device {
             sync(&itlp.join(f.name))?;
         }
         Ok(())
+    }
+
+    /// The 5G's: the new `iTunesDB` (and `ArtworkDB`) in `staging`, each read back as the iPod will
+    /// before anything on it changes. No library, no checksum.
+    fn stage_plain(&self, staging: &Path) -> Result<(), Error> {
+        std::fs::create_dir_all(staging).map_err(io(staging))?;
+        if self.artwork_changed {
+            let bytes = self.artwork.write().map_err(|e| err(format!("ArtworkDB: {e}")))?;
+            ArtworkDb::parse(&bytes).map_err(|e| err(format!("the new ArtworkDB: {e}")))?;
+            write_synced(&staging.join("ArtworkDB"), &bytes)?;
+        }
+        let bytes = self.ipod.tree.write().map_err(|e| err(format!("iTunesDB: {e}")))?;
+        let back = db::parse(&bytes).map_err(|e| err(format!("the new iTunesDB: {e}")))?;
+        if back.checksum_scheme != 0 {
+            return Err(err("the new iTunesDB names a checksum"));
+        }
+        write_synced(&staging.join("iTunesDB"), &bytes)
     }
 
     /// Copies the MP3s, then swaps each staged database in; undoes all of it

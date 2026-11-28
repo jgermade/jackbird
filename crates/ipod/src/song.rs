@@ -304,6 +304,79 @@ impl Song {
         }
     }
 
+    /// The song an `mhit` describes, as [`Song::mhit`] writes one: its header's fields and its
+    /// string `mhod`s (an explicit sort form only where it differs from what the field gives). Its
+    /// times are read as local time at UTC (`offset` 0), which writes them back the same. What only
+    /// the SQLite library holds (the pids of its album, artist and composer, its genre's ID) is
+    /// left at none. For a database with no library: the iPod video 5G's `iTunesDB`
+    /// (RECORD/2026-11-14.ipod-sync.WIP.md, C3).
+    pub fn from_mhit(mhit: &Chunk) -> Song {
+        let h = &mhit.header;
+        let u16_at = |at: usize| h.get(at..at + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        let u32_at = |at: usize| crate::add::u32_at(h, at);
+        let u64_at = |at: usize| {
+            h.get(at..at + 8)
+                .map_or(0, |b| u64::from_le_bytes(b.try_into().unwrap_or_default()))
+        };
+        let stamp = |mac: u32| Stamp {
+            unix: if mac == 0 {
+                0
+            } else {
+                i64::from(mac) - MAC_EPOCH_TO_UNIX
+            },
+            offset: 0,
+        };
+        let strings = crate::add::strings_of(mhit);
+        let text = |kind: u32| strings.iter().find(|(k, _)| *k == kind).map(|(_, t)| t.clone());
+        // A sort mhod is an explicit sort form; without one, the field sorts by itself.
+        let sort = |kind: u32| text(kind);
+        Song {
+            pid: crate::add::i64_at(h, 0x70),
+            track_id: u32_at(0x10),
+            file_type: FileType::of_code(u32_at(0x18)).unwrap_or_default(),
+            vbr: h.get(0x1c) == Some(&1),
+            compilation: h.get(0x1e) == Some(&1),
+            modified: stamp(u32_at(0x20)),
+            size: u32_at(0x24),
+            length_ms: u32_at(0x28),
+            track_number: u32_at(0x2c),
+            track_count: u32_at(0x30),
+            year: u32_at(0x34),
+            bitrate: u32_at(0x38),
+            sample_rate: u32_at(0x3c) >> 16,
+            disc_number: u32_at(0x5c),
+            disc_count: u32_at(0x60),
+            added: stamp(u32_at(0x68)),
+            bpm: u16_at(0x7a),
+            samples: u64_at(0xbc),
+            album_id: u32_at(0x120),
+            artist_id: u32_at(0x1e0),
+            artwork_id: (h.get(0xa4) == Some(&1)).then(|| u32_at(0x160)),
+            title: text(1),
+            artist: text(4),
+            album: text(3),
+            album_artist: text(22),
+            genre: text(5),
+            composer: text(12),
+            comment: text(8),
+            sort_title: sort(27),
+            sort_artist: sort(23),
+            sort_album: sort(28),
+            sort_album_artist: sort(29),
+            sort_composer: sort(30),
+            kind: text(6).unwrap_or_default(),
+            path: text(2)
+                .map(|place| {
+                    place
+                        .trim_start_matches(':')
+                        .trim_start_matches("iPod_Control:Music:")
+                        .replace(':', "/")
+                })
+                .unwrap_or_default(),
+            ..Song::default()
+        }
+    }
+
     /// Its row in `item` (`Library.itdb`), as columns and values. The ranks
     /// (`*_order`) are set by the library around it, and what the post-process
     /// computes (`track_artist_pid`, `physical_order`, `has_lyrics`) is left to it.
@@ -613,6 +686,30 @@ mod tests {
         assert_eq!(get(&s.avformat_row(), "audio_format"), Value::Integer(301));
         assert_eq!(Stamp::default().mac(), 0);
         assert_eq!(Stamp::default().since_2001(), 0);
+    }
+
+    #[test]
+    fn an_mhit_read_back_writes_the_same_header_and_strings() {
+        for s in [
+            song(),
+            Song {
+                file_type: FileType::Aac,
+                compilation: true,
+                vbr: true,
+                artwork_id: Some(77),
+                sort_artist: Some("Someones, The".into()),
+                album_artist: Some("Various".into()),
+                ..song()
+            },
+        ] {
+            let mhit = s.mhit();
+            let back = Song::from_mhit(&mhit);
+            assert_eq!(back.mhit().write().unwrap(), mhit.write().unwrap());
+            assert_eq!(
+                (back.pid, back.title.as_deref(), back.path.as_str()),
+                (s.pid, s.title.as_deref(), s.path.as_str())
+            );
+        }
     }
 
     #[test]

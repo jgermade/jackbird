@@ -86,10 +86,22 @@ pub fn find_in(places: impl IntoIterator<Item = PathBuf>) -> Vec<Found> {
 }
 
 /// Whether jackbird can write to the iPod at `root`: a nano 6G or 7G (an
-/// `iTunesCDB` signed with `hashAB`) whose `SysInfoExtended` is on its disk.
+/// `iTunesCDB` signed with `hashAB`) whose `SysInfoExtended` is on its disk, or
+/// an iPod video 5G (an `iTunesDB` that names no checksum, laid out as the 5G's).
 pub fn writable(root: &Path) -> Result<(), String> {
-    let raw = std::fs::read(itunes(root).join("iTunesCDB"))
-        .map_err(|_| "jackbird writes only to an iPod nano 6G or 7G (an iTunesCDB)".to_string())?;
+    let only = "jackbird writes only to an iPod nano 6G or 7G, or an iPod video 5G";
+    let Ok(raw) = std::fs::read(itunes(root).join("iTunesCDB")) else {
+        let raw = std::fs::read(itunes(root).join("iTunesDB")).map_err(|_| only.to_string())?;
+        let database = db::parse(&raw).map_err(|e| e.to_string())?;
+        if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::None) {
+            return Err(format!("{only}: this one's database is signed (hash58 or hash72)"));
+        }
+        let tree = jackbird_ipod::chunk::parse(&raw).map_err(|e| e.to_string())?;
+        if !jackbird_ipod::itunesdb::is_plain_database(&tree) {
+            return Err(format!("{only}: this one's iTunesDB is laid out otherwise"));
+        }
+        return Ok(());
+    };
     let data = cdb::inflate(&raw).map_err(|e| e.to_string())?;
     let database = db::parse(&data).map_err(|e| e.to_string())?;
     if Checksum::from_scheme(database.checksum_scheme) != Some(Checksum::HashAb) {
