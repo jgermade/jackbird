@@ -40,11 +40,11 @@ type Exports = {
  * not used again.
  */
 export type Engine = {
-  /** Where the tags end and the audio is, or how many first bytes that needs. */
+  /** Where the tags and the audio are, or how many first or last bytes that needs. */
   layout(head: Uint8Array, tail: Uint8Array, length: number): WireLayoutAnswer;
-  /** The tags, from at least the first `layout.tagsEnd` bytes. */
+  /** The tags, from the file's bytes from `layout.tags.start`, at least to `layout.tags.end`. */
   read(head: Uint8Array, layout: WireLayout): WireTags;
-  /** The splice that saves `edit`, from at least the first `layout.tagsEnd` bytes. */
+  /** The splice that saves `edit`, from the file's bytes from `layout.tags.start`, at least to `layout.tags.end`. */
   write(head: Uint8Array, layout: WireLayout, edit: WireEdit): WireSplice;
   readonly broken: boolean;
 };

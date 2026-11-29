@@ -12,8 +12,8 @@ mod root;
 
 pub use b64::{decode as base64_decode, encode as base64_encode};
 pub use files::{
-    Examined, Inspection, Saved, Sums, Tagged, checksums, examine, head_of, inspect, inspect_open, read_tags, save,
-    save_open,
+    Examined, Inspection, Saved, Sums, Tagged, checksums, examine, head_of, inspect, inspect_open, layout_by,
+    read_tags, save, save_open,
 };
 pub use root::{Entry, Error, Root, Stat};
 

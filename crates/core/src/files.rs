@@ -1,6 +1,10 @@
 //! Tags and checksums on files, reading only what they need: the tags from a
 //! file's head and tail (`jackbird_tags::layout`), the checksums streamed from
 //! disk, a save written as a splice. The audio is never held in memory.
+//!
+//! "A file's head", here, is its bytes from where its tags start
+//! (`FileLayout::tags`): its first bytes, but for an MPEG-4 file whose tags
+//! follow its audio, where they are the bytes after the audio.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -32,46 +36,63 @@ pub struct Inspection {
     pub audio: Option<Audio>,
 }
 
-/// A file's layout, and its first bytes: at least up to the end of its tags, and
-/// [`AUDIO_PROBE`] past its audio's start (its first frame, for its length and rates).
+/// A file's layout, and its head (its bytes from where its tags start): at least up to the end of
+/// its tags, and, from its start, [`AUDIO_PROBE`] past its audio's start (its first frame, for its
+/// length and rates).
 fn layout_of(file: &mut File, len: u64, shown: &str) -> Result<(FileLayout, Vec<u8>), Error> {
-    let (layout, mut head) = tags_layout_of(file, len, shown)?;
-    let want = len.min(layout.audio.start + AUDIO_PROBE) as usize;
-    if head.len() < want {
-        let have = head.len();
-        head.resize(want, 0);
-        file.seek(SeekFrom::Start(have as u64)).map_err(io(shown))?;
-        file.read_exact(&mut head[have..]).map_err(io(shown))?;
-    }
-    Ok((layout, head))
+    layout_by(len, |start, end| {
+        let mut out = vec![0; (end - start) as usize];
+        file.seek(SeekFrom::Start(start)).map_err(io(shown))?;
+        file.read_exact(&mut out).map_err(io(shown))?;
+        Ok(out)
+    })
 }
 
-/// A file's layout, and its first bytes: at least up to the end of its tags.
-fn tags_layout_of(file: &mut File, len: u64, shown: &str) -> Result<(FileLayout, Vec<u8>), Error> {
-    let tail_len = len.min(TAIL_LEN as u64);
-    let mut tail = vec![0; tail_len as usize];
-    file.seek(SeekFrom::Start(len - tail_len)).map_err(io(shown))?;
-    file.read_exact(&mut tail).map_err(io(shown))?;
-    let mut head = Vec::new();
-    let mut want = len.min(FIRST_HEAD as u64);
-    loop {
-        if (head.len() as u64) < want {
-            let have = head.len();
-            head.resize(want as usize, 0);
-            file.seek(SeekFrom::Start(have as u64)).map_err(io(shown))?;
-            file.read_exact(&mut head[have..]).map_err(io(shown))?;
+/// [`layout_of`] over anything `len` bytes long that `read` gives the bytes `start..end` of (a
+/// file; a song as the library sends it): its first bytes and its last ones, and then what
+/// `jackbird_tags::layout` asks for, never the audio. Gives the layout and the head.
+pub fn layout_by<R>(len: u64, mut read: R) -> Result<(FileLayout, Vec<u8>), Error>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, Error>,
+{
+    let more = |have: &mut Vec<u8>, want: u64, read: &mut R, at_end: bool| -> Result<(), Error> {
+        let have_len = have.len() as u64;
+        if have_len < want {
+            if at_end {
+                let mut grown = read(len - want, len - have_len)?;
+                grown.append(have);
+                *have = grown;
+            } else {
+                have.extend(read(have_len, want)?);
+            }
         }
+        Ok(())
+    };
+    let (mut head, mut tail) = (Vec::new(), Vec::new());
+    more(&mut tail, len.min(TAIL_LEN as u64), &mut read, true)?;
+    let mut want = len.min(FIRST_HEAD as u64);
+    let layout = loop {
+        more(&mut head, want, &mut read, false)?;
         match jackbird_tags::layout(&head, &tail, len)? {
-            Layout::Known(layout) => return Ok((layout, head)),
+            Layout::Known(layout) => break layout,
             // At least twice as much each time: a FLAC file with many large pictures takes few reads.
             Layout::NeedHead(n) if n > head.len() as u64 => want = len.min(n.max(2 * head.len() as u64)),
-            Layout::NeedHead(_) => {
+            // The bytes after an MPEG-4 file's audio, in one read.
+            Layout::NeedTail(n) if n > tail.len() as u64 => more(&mut tail, len.min(n), &mut read, true)?,
+            Layout::NeedHead(_) | Layout::NeedTail(_) => {
                 return Err(Error::Tags(jackbird_tags::Error::Unreadable(
                     "the layout asks for no more".into(),
                 )));
             }
         }
+    };
+    if layout.tags.start > 0 {
+        // The tags follow the audio: the tail asked for holds them, to the file's end.
+        let from = tail.len() - (len - layout.tags.start) as usize;
+        return Ok((layout, tail.split_off(from)));
     }
+    more(&mut head, len.min(layout.audio.start + AUDIO_PROBE), &mut read, false)?;
+    Ok((layout, head))
 }
 
 /// The SHA-1s of a whole file and of its audio region, in one pass over it.
@@ -103,7 +124,7 @@ fn hashes(file: &mut File, audio: &Range<u64>, shown: &str) -> Result<(String, S
 pub struct Examined {
     /// Where its tags end and its audio is.
     pub layout: FileLayout,
-    /// Its first bytes, at least up to the end of its tags.
+    /// Its head (its bytes from where its tags start), at least up to the end of its tags.
     pub head: Vec<u8>,
     /// Its size and date.
     pub stat: Stat,
@@ -158,7 +179,8 @@ pub fn examine(path: &Path) -> Result<Examined, Error> {
     })
 }
 
-/// A file's layout and its first bytes, up to the end of its tags at least.
+/// A file's layout and its head (its bytes from where its tags start), up to the end of its tags
+/// at least.
 pub fn head_of(path: &Path) -> Result<(FileLayout, Vec<u8>), Error> {
     let shown = path.display().to_string();
     let mut file = File::open(path).map_err(io(&shown))?;
@@ -268,8 +290,8 @@ pub fn checksums(root: &Root, relative: &str) -> Result<Sums, Error> {
 /// safeguards. When they are as long as the old ones (the engine reuses the
 /// padding, so most edits), they are written in place and the audio is not
 /// touched. When they are not, a new file is written beside the old one (the
-/// new tags, then the old file's bytes after its tags, copied from disk), its
-/// audio checked, and renamed over the old one: a crash or a full disk leaves
+/// old file's bytes with the new tags in place of its own, copied from disk),
+/// its audio checked, and renamed over the old one: a crash or a full disk leaves
 /// the old file whole. Either way, the file's audio region is hashed after
 /// and must be the source's.
 pub fn save(root: &Root, relative: &str, edit: &Edit) -> Result<Inspection, Error> {
@@ -280,13 +302,14 @@ pub fn save(root: &Root, relative: &str, edit: &Edit) -> Result<Inspection, Erro
         let (layout, head) = layout_of(&mut file, len, relative)?;
         let (_, before) = hashes(&mut file, &layout.audio, relative)?;
         let splice = jackbird_tags::write_head(&head, &layout, edit)?;
-        if splice.with[..] == head[..layout.tags_end as usize] {
+        if splice.with[..] == head[..tags_len(&layout)] {
             return inspect_path(&path, relative, None);
         }
         (layout, splice, before)
     };
-    if splice.with.len() as u64 == layout.tags_end {
+    if splice.with.len() == tags_len(&layout) {
         let mut file = OpenOptions::new().write(true).open(&path).map_err(io(relative))?;
+        file.seek(SeekFrom::Start(layout.tags.start)).map_err(io(relative))?;
         file.write_all(&splice.with).map_err(io(relative))?;
         file.sync_all().map_err(io(relative))?;
     } else {
@@ -318,8 +341,8 @@ pub enum Saved {
 /// `save` on a file already open for reading and writing (one of a phone's folders, opened by
 /// Android's document provider and handed over, E6b-D9). The same splice, checked by the same
 /// safeguards: written in place when the new tags are as long as the old ones; otherwise into the
-/// file `beside()` gives (open for reading and writing, empty), the new tags and then the old
-/// file's bytes after its tags, copied, and its audio checked. Either way the audio region hashed
+/// file `beside()` gives (open for reading and writing, empty), the old file's bytes with the new
+/// tags in place of its own, copied, and its audio checked. Either way the audio region hashed
 /// after must be the source's. `shown` names the file in errors.
 pub fn save_open<F>(mut file: File, shown: &str, edit: &Edit, beside: F) -> Result<Saved, Error>
 where
@@ -329,19 +352,17 @@ where
     let (layout, head) = layout_of(&mut file, len, shown)?;
     let (_, before) = hashes(&mut file, &layout.audio, shown)?;
     let splice = jackbird_tags::write_head(&head, &layout, edit)?;
-    if splice.with[..] == head[..layout.tags_end as usize] {
+    if splice.with[..] == head[..tags_len(&layout)] {
         return inspect_handle(&mut file, shown, None).map(Saved::Done);
     }
-    let (mut after, saved): (File, fn(Inspection) -> Saved) = if splice.with.len() as u64 == layout.tags_end {
-        file.seek(SeekFrom::Start(0)).map_err(io(shown))?;
+    let (mut after, saved): (File, fn(Inspection) -> Saved) = if splice.with.len() == tags_len(&layout) {
+        file.seek(SeekFrom::Start(layout.tags.start)).map_err(io(shown))?;
         file.write_all(&splice.with).map_err(io(shown))?;
         file.sync_all().map_err(io(shown))?;
         (file, Saved::Done)
     } else {
         let mut target = beside()?;
-        target.write_all(&splice.with).map_err(io(shown))?;
-        file.seek(SeekFrom::Start(layout.tags_end)).map_err(io(shown))?;
-        io::copy(&mut file, &mut target).map_err(io(shown))?;
+        spliced(&mut file, &mut target, &layout, &splice.with, shown)?;
         target.sync_all().map_err(io(shown))?;
         (target, Saved::Beside)
     };
@@ -350,6 +371,22 @@ where
         return Err(Error::Tags(jackbird_tags::Error::Refused(Refusal::Audio)));
     }
     Ok(saved(inspection))
+}
+
+/// How long a layout's tags are.
+fn tags_len(layout: &FileLayout) -> usize {
+    (layout.tags.end - layout.tags.start) as usize
+}
+
+/// Writes into `target` the file `source` with its tags (`layout.tags`) replaced by `tags`: its
+/// bytes before them, copied; the new tags; its bytes after them, copied.
+fn spliced(source: &mut File, target: &mut File, layout: &FileLayout, tags: &[u8], shown: &str) -> Result<(), Error> {
+    source.seek(SeekFrom::Start(0)).map_err(io(shown))?;
+    io::copy(&mut Read::by_ref(source).take(layout.tags.start), target).map_err(io(shown))?;
+    target.write_all(tags).map_err(io(shown))?;
+    source.seek(SeekFrom::Start(layout.tags.end)).map_err(io(shown))?;
+    io::copy(source, target).map_err(io(shown))?;
+    Ok(())
 }
 
 /// The new file beside the old one, checked, then renamed over it.
@@ -364,9 +401,7 @@ fn write_beside(
     {
         let mut source = File::open(path).map_err(io(shown))?;
         let mut target = File::create(temporary).map_err(io(shown))?;
-        target.write_all(tags).map_err(io(shown))?;
-        source.seek(SeekFrom::Start(layout.tags_end)).map_err(io(shown))?;
-        io::copy(&mut source, &mut target).map_err(io(shown))?;
+        spliced(&mut source, &mut target, layout, tags, shown)?;
         target.sync_all().map_err(io(shown))?;
         let permissions = source.metadata().map_err(io(shown))?.permissions();
         fs::set_permissions(temporary, permissions).map_err(io(shown))?;

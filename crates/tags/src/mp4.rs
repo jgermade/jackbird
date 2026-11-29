@@ -67,8 +67,8 @@ fn unreadable(error: mp4::Error) -> Error {
     Error::Unreadable(error.to_string())
 }
 
-/// `moov`'s content, from a file or its first bytes up to where its audio starts (or the whole
-/// file, when `moov` follows the audio). The boxes after `moov` need not be whole.
+/// `moov`'s content, from a file, its first bytes up to where its audio starts, or (when `moov`
+/// follows the audio) its bytes from the audio's end. The boxes after `moov` need not be whole.
 pub(crate) fn moov(bytes: &[u8]) -> Result<&[u8], Error> {
     let (boxes, _) = mp4::top_level(bytes, u64::MAX).map_err(unreadable)?;
     let moov = boxes
@@ -200,18 +200,23 @@ struct Parts {
     moov: usize,
     /// Whether `moov` comes before the audio (`mdat`).
     moov_first: bool,
-    /// Where the audio starts (`mdat`'s content).
+    /// Where the audio starts (`mdat`'s content); 0 in the bytes after the audio, which hold none.
     audio: u64,
 }
 
+/// The parts of a whole file, of its head up to its audio, or of its bytes after the audio (with
+/// `moov` last, the tags' part of the file: no `ftyp`, no `mdat`).
 fn parts(bytes: &[u8]) -> Result<Parts, Error> {
     let boxes = top(bytes)?;
     let position = |kind: &Kind| boxes.iter().position(|placed| placed.header.kind == *kind);
     let moov = position(b"moov").ok_or_else(|| Error::Unreadable("no moov".into()))?;
-    let mdat = position(b"mdat").ok_or_else(|| Error::Unreadable("no mdat".into()))?;
-    let audio = boxes[mdat].content().start;
+    let (moov_first, audio) = match position(b"mdat") {
+        Some(mdat) => (moov < mdat, boxes[mdat].content().start),
+        None if position(b"ftyp").is_none() => (false, 0),
+        None => return Err(Error::Unreadable("no mdat".into())),
+    };
     Ok(Parts {
-        moov_first: moov < mdat,
+        moov_first,
         audio,
         boxes,
         moov,
@@ -464,7 +469,7 @@ fn room_after_ilst(moov: &[u8]) -> Result<u64, Error> {
 }
 
 /// Writes the changes into a file's tags: `bytes` is its head up to the audio (with `moov` first)
-/// or the whole file (with `moov` last), and so is what this gives.
+/// or its bytes after the audio (with `moov` last; a whole file too), and so is what this gives.
 pub(crate) fn write(
     bytes: &[u8],
     changes: &[(Field, String)],
@@ -555,7 +560,8 @@ fn contains(bytes: &[u8], kind: &Kind) -> bool {
 // ---------------------------------------------------------------- safeguards
 
 /// Where the audio starts by a head's own boxes: `mdat`'s content with `moov` first; the end of the
-/// boxes with `moov` last, which must be the bytes' end.
+/// boxes with `moov` last (the bytes after the audio, or a whole file), which must be the bytes'
+/// end.
 pub(crate) fn declared_end(bytes: &[u8]) -> Option<usize> {
     let parts = parts(bytes).ok()?;
     if parts.moov_first {

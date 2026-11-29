@@ -39,22 +39,26 @@ export type WireEdit = {
 /** An error the engine gives: a stable code (`Error::code()`) and a message in English. */
 export type WireError = { code: string; message: string };
 
-/** Where a file's tags end and its audio is (`FileLayout`); `format` null for a file the engine does not read. */
+/** Where a file's tags and its audio are (`FileLayout`); `format` null for a file the engine does not read. */
 export type WireLayout = {
   format: WireFormat | null;
-  /** The first byte after the tags: a save replaces the bytes before it. */
-  tagsEnd: number;
+  /**
+   * The tags: a save replaces these bytes. From the file's start, but for an MPEG-4 file whose
+   * tags follow its audio (from the audio's end to the file's). The engine is given the file's
+   * bytes from `tags.start`.
+   */
+  tags: { start: number; end: number };
   /** The region the audio checksum hashes. */
   audio: { start: number; end: number };
 };
 
-/** What `tags_layout` answers: the layout, or how many first bytes it needs. */
-export type WireLayoutAnswer = { known: WireLayout } | { needHead: number };
+/** What `tags_layout` answers: the layout, or how many first or last bytes it needs. */
+export type WireLayoutAnswer = { known: WireLayout } | { needHead: number } | { needTail: number };
 
-/** What a save writes: the file's bytes up to `replaceEnd` replaced with `with`. */
-export type WireSplice = { replaceEnd: number; with: Uint8Array };
+/** What a save writes: the file's bytes in `replace` replaced with `with`. */
+export type WireSplice = { replace: { start: number; end: number }; with: Uint8Array };
 
-/** How many of a file's last bytes the engine reads (`TAIL_LEN`). */
+/** How many of a file's last bytes the engine reads to begin with (`TAIL_LEN`). */
 export const TAIL_LEN = 160;
 
 /** How many bytes past the audio's start the head holds for its audio (`AUDIO_PROBE`). */
@@ -113,9 +117,9 @@ class Reader {
     if (format !== 255 && FORMATS[format] === undefined) {
       throw new Error(`the engine's answer has format ${format}`);
     }
-    const tagsEnd = this.u32();
+    const tags = { start: this.u32(), end: this.u32() };
     const start = this.u32();
-    return { format: FORMATS[format] ?? null, tagsEnd, audio: { start, end: this.u32() } };
+    return { format: FORMATS[format] ?? null, tags, audio: { start, end: this.u32() } };
   }
 
   rest(): Uint8Array {
@@ -154,13 +158,16 @@ export function decodeError(bytes: Uint8Array): WireError {
 /** `tags_layout`'s answer. */
 export function decodeLayout(bytes: Uint8Array): WireLayoutAnswer {
   const reader = new Reader(bytes);
-  return reader.byte() === 0 ? { known: reader.layout() } : { needHead: reader.u32() };
+  const kind = reader.byte();
+  if (kind === 0) return { known: reader.layout() };
+  return kind === 2 ? { needTail: reader.u32() } : { needHead: reader.u32() };
 }
 
 /** `tags_write`'s answer. The new bytes are a copy, free of the buffer they came in. */
 export function decodeSplice(bytes: Uint8Array): WireSplice {
   const reader = new Reader(bytes);
-  return { replaceEnd: reader.u32(), with: reader.rest().slice() };
+  const replace = { start: reader.u32(), end: reader.u32() };
+  return { replace, with: reader.rest().slice() };
 }
 
 /** Joins runs of bytes into one. */
@@ -184,7 +191,7 @@ const run = (bytes: Uint8Array): Uint8Array[] => [u32(bytes.length), bytes];
 
 function layoutBytes(layout: WireLayout): Uint8Array[] {
   const format = layout.format === null ? 255 : FORMATS.indexOf(layout.format);
-  return [Uint8Array.of(format), u32(layout.tagsEnd), u32(layout.audio.start), u32(layout.audio.end)];
+  return [Uint8Array.of(format), u32(layout.tags.start), u32(layout.tags.end), u32(layout.audio.start), u32(layout.audio.end)];
 }
 
 /** `tags_layout`'s request: the file's length, its tail, its head. */

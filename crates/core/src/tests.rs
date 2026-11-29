@@ -304,6 +304,63 @@ fn save_gives_the_engines_bytes_in_place_or_beside() {
     );
 }
 
+/// An `.m4a` whose tags follow its audio (`ffmpeg`'s own layout, RECORD/2026-11-28.aac-m4a.WIP.md,
+/// N): its layout and tags read from its first head and the tail after its audio, never the rest
+/// of the audio; a save that grows its `moov` written beside, and the next one, in the room it
+/// left, in place.
+#[test]
+fn tags_after_the_audio_are_read_from_the_files_end_and_saved_there() {
+    let name = "m4a-made-by-ffmpeg-long.m4a";
+    let bytes = fs::read(fixtures().join(name)).unwrap();
+    let len = bytes.len() as u64;
+    let mut reads = Vec::new();
+    let (layout, head) = layout_by(len, |start, end| {
+        reads.push(start..end);
+        Ok(bytes[start as usize..end as usize].to_vec())
+    })
+    .unwrap();
+    let after_audio = layout.audio.end;
+    assert_eq!(layout.tags, after_audio..len);
+    assert_eq!(head, bytes[after_audio as usize..]);
+    // The last bytes, the first head, then the rest of what follows the audio.
+    let first_head = jackbird_tags::FIRST_HEAD as u64;
+    let tail = len - jackbird_tags::TAIL_LEN as u64;
+    assert_eq!(reads, [tail..len, 0..first_head, after_audio..tail]);
+    assert_eq!(jackbird_tags::read_head(&head, &layout).unwrap().fields.title, "Long");
+
+    let folder = scratch();
+    fs::copy(fixtures().join(name), folder.join(name)).unwrap();
+    let root = Root::open(&folder).unwrap();
+    let before = inspect(&root, name, None).unwrap();
+    let grown = save(
+        &root,
+        name,
+        &Edit {
+            title: Some("A longer title than ffmpeg's, so moov grows".into()),
+            ..Edit::default()
+        },
+    )
+    .unwrap();
+    let saved = fs::read(folder.join(name)).unwrap();
+    assert!(saved.len() > bytes.len(), "moov grew, with room for the next save");
+    assert_eq!(saved[..after_audio as usize], bytes[..after_audio as usize]);
+    assert_eq!(grown.audio_checksum, before.audio_checksum);
+    let again = save(
+        &root,
+        name,
+        &Edit {
+            title: Some("Shorter".into()),
+            ..Edit::default()
+        },
+    )
+    .unwrap();
+    let resaved = fs::read(folder.join(name)).unwrap();
+    assert_eq!(resaved.len(), saved.len(), "the next save fits the room left: in place");
+    assert_eq!(resaved[..after_audio as usize], bytes[..after_audio as usize]);
+    assert_eq!(again.audio_checksum, before.audio_checksum);
+    assert_eq!(again.tags.unwrap().0.title, "Shorter");
+}
+
 /// `save_open`, as a phone's folders save (E6b-D9): the same bytes as `save` gives, in place in
 /// the file handed over or in the one beside it, and a refusal that changes nothing.
 #[test]

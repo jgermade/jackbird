@@ -2,7 +2,7 @@
 //! mirrors it: little-endian, every string and byte run preceded by its
 //! length as a `u32`.
 //!
-//! - A read's result: the format (`u8`: 0 MP3, 1 FLAC), the fields as
+//! - A read's result: the format (`u8`: 0 MP3, 1 FLAC, 2 MPEG-4), the fields as
 //!   strings in [`Field::ALL`]'s order, then `u8` 1 and the cover's MIME type
 //!   and bytes, or `u8` 0; then `u8` 1 and the audio (its length in ms, bit
 //!   rate and sample rate as `u32`, its channels, bits and whether its bit rate
@@ -11,16 +11,18 @@
 //! - An edit: for each field in order, `u8` 0 to leave it, or `u8` 1 and its
 //!   new value; then the cover: `u8` 0 to keep it, 1 and a MIME type and bytes
 //!   to set it, 2 to remove it.
-//! - A layout (13 bytes): the format (`u8`: 0 MP3, 1 FLAC, 255 none), then
-//!   `tags_end`, the audio region's start and its end, as `u32`.
+//! - A layout (17 bytes): the format (`u8`: 0 MP3, 1 FLAC, 2 MPEG-4, 255
+//!   none), then where the tags start and end, and the audio region's start
+//!   and end, as `u32`.
 //!
 //! The requests: `tags_layout`'s is the file's length (`u32`), its tail (a
 //! run of bytes), then its head (the rest); `tags_read`'s a layout, then the
-//! head; `tags_write`'s an edit, a layout, then the head. The answers:
-//! `tags_layout`'s is `u8` 0 and a layout, or `u8` 1 and how many first bytes
-//! it needs (`u32`); `tags_read`'s a read's result; `tags_write`'s the end of
-//! the bytes the splice replaces (`u32`; it starts at 0), then what replaces
-//! them (the rest). An error answers any of them.
+//! head (the file's bytes from where its tags start); `tags_write`'s an edit,
+//! a layout, then the head. The answers: `tags_layout`'s is `u8` 0 and a
+//! layout, `u8` 1 and how many first bytes it needs, or `u8` 2 and how many
+//! last bytes it needs (`u32`); `tags_read`'s a read's result; `tags_write`'s
+//! the start and the end of the bytes the splice replaces (`u32`s), then what
+//! replaces them (the rest). An error answers any of them.
 
 use jackbird_tags::{Audio, Cover, CoverEdit, Edit, Error, Field, FileLayout, Format, Layout, Splice, Tags};
 
@@ -90,14 +92,15 @@ fn put_layout(out: &mut Vec<u8>, layout: &FileLayout) -> Result<(), Error> {
         Some(Format::Mp4) => 2,
         None => 255,
     });
-    put_u32(out, layout.tags_end)?;
+    put_u32(out, layout.tags.start)?;
+    put_u32(out, layout.tags.end)?;
     put_u32(out, layout.audio.start)?;
     put_u32(out, layout.audio.end)
 }
 
 /// `tags_layout`'s answer.
 pub fn layout(layout: &Layout) -> Result<Vec<u8>, Error> {
-    let mut out = Vec::with_capacity(14);
+    let mut out = Vec::with_capacity(18);
     match layout {
         Layout::Known(found) => {
             out.push(0);
@@ -107,13 +110,18 @@ pub fn layout(layout: &Layout) -> Result<Vec<u8>, Error> {
             out.push(1);
             put_u32(&mut out, *n)?;
         }
+        Layout::NeedTail(n) => {
+            out.push(2);
+            put_u32(&mut out, *n)?;
+        }
     }
     Ok(out)
 }
 
 /// `tags_write`'s answer.
 pub fn splice(splice: Splice) -> Result<Vec<u8>, Error> {
-    let mut out = Vec::with_capacity(4 + splice.with.len());
+    let mut out = Vec::with_capacity(8 + splice.with.len());
+    put_u32(&mut out, splice.replace.start)?;
     put_u32(&mut out, splice.replace.end)?;
     out.extend_from_slice(&splice.with);
     Ok(out)
@@ -157,13 +165,12 @@ impl<'a> Reader<'a> {
             255 => None,
             other => return Err(format!("a format marked {other}")),
         };
-        let tags_end = self.u32()?;
+        let tags = self.u32()?..self.u32()?;
         let audio = self.u32()?..self.u32()?;
-        Ok(FileLayout {
-            format,
-            tags_end,
-            audio,
-        })
+        if tags.start > tags.end {
+            return Err("tags that end before they start".to_owned());
+        }
+        Ok(FileLayout { format, tags, audio })
     }
 
     fn rest(&mut self) -> &'a [u8] {
@@ -268,12 +275,12 @@ mod tests {
         out
     }
 
-    const LAYOUT: [u8; 13] = [1, 10, 0, 0, 0, 10, 0, 0, 0, 0, 1, 0, 0];
+    const LAYOUT: [u8; 17] = [1, 0, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 0, 1, 0, 0];
 
     fn layout_flac() -> FileLayout {
         FileLayout {
             format: Some(Format::Flac),
-            tags_end: 10,
+            tags: 0..10,
             audio: 10..256,
         }
     }
@@ -343,7 +350,7 @@ mod tests {
         assert_eq!(layout, layout_flac());
         assert_eq!(head, b"fLaC...");
         let mut request = encoded([None; 20], &[2]);
-        request.extend_from_slice(&[255, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0]);
+        request.extend_from_slice(&[255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0]);
         let (edit, layout, head) = write_request(&request).unwrap();
         assert_eq!(edit.cover, CoverEdit::Remove);
         assert_eq!((layout.format, layout.audio), (None, 0..5));
@@ -370,8 +377,13 @@ mod tests {
                 .unwrap_err()
                 .contains("cover marked 5")
         );
-        assert!(read_request(&[7; 13]).unwrap_err().contains("format marked 7"));
-        assert!(read_request(&LAYOUT[..12]).unwrap_err().contains("ends early"));
+        assert!(read_request(&[7; 17]).unwrap_err().contains("format marked 7"));
+        assert!(read_request(&LAYOUT[..16]).unwrap_err().contains("ends early"));
+        assert!(
+            read_request(&[1, 9, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+                .unwrap_err()
+                .contains("end before they start")
+        );
         assert!(layout_request(&[1, 0]).unwrap_err().contains("ends early"));
         let mut long = vec![1];
         put_len(&mut long, 100);
@@ -436,15 +448,16 @@ mod tests {
             [&[0][..], &LAYOUT].concat()
         );
         assert_eq!(layout(&Layout::NeedHead(0x0102_0304)).unwrap(), [1, 4, 3, 2, 1]);
+        assert_eq!(layout(&Layout::NeedTail(0x0102_0304)).unwrap(), [2, 4, 3, 2, 1]);
         let huge = FileLayout {
             audio: 0..u64::from(u32::MAX) + 1,
             ..layout_flac()
         };
         assert_eq!(layout(&Layout::Known(huge)).unwrap_err(), Error::TooLarge);
         let made = Splice {
-            replace: 0..7,
+            replace: 2..7,
             with: b"new".to_vec(),
         };
-        assert_eq!(splice(made).unwrap(), [7, 0, 0, 0, b'n', b'e', b'w']);
+        assert_eq!(splice(made).unwrap(), [2, 0, 0, 0, 7, 0, 0, 0, b'n', b'e', b'w']);
     }
 }

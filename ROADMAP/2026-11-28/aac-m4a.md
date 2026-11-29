@@ -37,8 +37,8 @@ gantt
     A6 Native output (optional)      :done, a6, 2026-11-28, 1d
   section Next
     V Checks by hand on the Mac       :active, v, 2026-11-29, 1d
-    R Pull requests                   :r, after v, 1d
-    N Tags beyond a head (NeedRange)  :n, after r, 2d
+    R Pull requests                   :done, r, 2026-11-28, 1d
+    N Tags after the audio (NeedTail) :done, n, 2026-11-28, 1d
     S Sending AAC to an iPod          :s, after r, 3d
 ```
 

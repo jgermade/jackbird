@@ -424,6 +424,36 @@
         "sha1": "24d7c1980b78dfc822733d7b1debb85d2a5ff153"
       },
       "size": 5109
+    },
+    {
+      "name": "m4a-made-by-ffmpeg-long",
+      "file": "m4a-made-by-ffmpeg-long.m4a",
+      "format": "mp4",
+      "codec": "aac",
+      "about": "thirty seconds of the tone through ffmpeg alone (mdat first, moov at the end, its -metadata tags), kept as it was made",
+      "fields": {
+        "title": "Long",
+        "artist": "Artist",
+        "album": "Album",
+        "year": "2001",
+        "genre": "Rock",
+        "track": "3/12",
+        "disc": "",
+        "albumArtist": "",
+        "compilation": "",
+        "composer": "",
+        "comment": "",
+        "lyrics": "",
+        "bpm": ""
+      },
+      "cover": null,
+      "write": "ok",
+      "region": {
+        "start": 44,
+        "end": 119895,
+        "sha1": "e1031ca44d59e8c78c4f3c04f4187b4e3400db28"
+      },
+      "size": 123376
     }
   ]
 }

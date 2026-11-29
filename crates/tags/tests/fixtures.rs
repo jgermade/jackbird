@@ -508,6 +508,7 @@ fn found(bytes: &[u8]) -> (FileLayout, usize) {
                 );
                 given = n as usize;
             }
+            Layout::NeedTail(n) => panic!("asked for a tail of {n}: only MPEG-4 does"),
         }
     }
     panic!("no layout in four steps");
@@ -536,7 +537,7 @@ fn layout_gives_each_fixtures_format_tags_and_region() {
     for case in cases() {
         let (layout, steps) = found(&case.bytes);
         assert_eq!(layout.format, Some(case.format), "{}", case.name);
-        assert_eq!(layout.tags_end, tags_end(&case), "{}", case.name);
+        assert_eq!(layout.tags, 0..tags_end(&case), "{}", case.name);
         assert_eq!(
             layout.audio,
             case.region.0 as u64..case.region.1 as u64,
@@ -544,7 +545,7 @@ fn layout_gives_each_fixtures_format_tags_and_region() {
             case.name
         );
         assert_eq!(steps, 1, "{}: the fixtures fit the first head", case.name);
-        let tags = read_head(&case.bytes[..layout.tags_end as usize], &layout);
+        let tags = read_head(&case.bytes[..layout.tags.end as usize], &layout);
         assert_eq!(tags, read(&case.bytes), "{}", case.name);
     }
 }
@@ -571,6 +572,7 @@ fn layout_from_any_head_asks_for_more_or_knows_the_same() {
                         );
                         at = n as usize;
                     }
+                    Layout::NeedTail(n) => panic!("{}: asked for a tail of {n}", case.name),
                 }
             }
         }
@@ -609,11 +611,11 @@ fn the_head_and_splice_path_gives_the_whole_files_bytes() {
     ];
     for case in cases() {
         let (layout, _) = found(&case.bytes);
-        let end = layout.tags_end as usize;
+        let end = layout.tags.end as usize;
         for edit in &edits {
             // Only the tags are given: nothing after them is needed.
             let by_head = write_head(&case.bytes[..end], &layout, edit).map(|splice| {
-                assert_eq!(splice.replace, 0..layout.tags_end, "{}", case.name);
+                assert_eq!(splice.replace, layout.tags, "{}", case.name);
                 let mut out = splice.with;
                 out.extend_from_slice(&case.bytes[end..]);
                 out

@@ -41,8 +41,8 @@ const region = (bytes: Uint8Array) => layoutOf(engine, bytes).audio;
 
 describe("the tag engine as wasm, on the fixtures", () => {
   it("has every case", () => {
-    assert.ok(cases.length >= 26 + 13);
-    assert.equal(cases.filter((one) => one.format === "mp4").length, 13);
+    assert.ok(cases.length >= 26 + 14);
+    assert.equal(cases.filter((one) => one.format === "mp4").length, 14);
   });
 
   for (const fixture of cases) {
@@ -125,7 +125,7 @@ describe("the tag engine as wasm", () => {
 
   it("gives no format for what is not MP3 or FLAC, and refuses to read it", () => {
     const other = Uint8Array.of(1, 2, 3);
-    assert.deepEqual(layoutOf(engine, other), { format: null, tagsEnd: 0, audio: { start: 0, end: 3 } });
+    assert.deepEqual(layoutOf(engine, other), { format: null, tags: { start: 0, end: 0 }, audio: { start: 0, end: 3 } });
     assert.throws(() => read(other), (error: unknown) => error instanceof TagError && error.code === "not-supported");
   });
 
@@ -145,7 +145,7 @@ describe("the tag engine as wasm", () => {
     assert.equal(readOf(watched, large, layout).fields.title, "Before");
     const out = writeOf(watched, large, layout, { fields: { title: "Big" }, cover: keep });
     assert.equal(out.length, large.length);
-    assert.deepEqual(out.subarray(layout.tagsEnd), large.subarray(layout.tagsEnd));
+    assert.deepEqual(out.subarray(layout.tags.end), large.subarray(layout.tags.end));
     assert.ok(largest <= 64 * 1024 + 160, `the module was given ${largest} bytes`);
   });
 
@@ -153,7 +153,7 @@ describe("the tag engine as wasm", () => {
     const cover = { mime: "image/jpeg", data: new Uint8Array(300_000).fill(7) };
     const covered = write(mp3, { fields: {}, cover: { set: cover } });
     const layout = layoutOf(engine, covered);
-    assert.ok(layout.tagsEnd > 300_000);
+    assert.ok(layout.tags.end > 300_000);
     assert.deepEqual(read(covered).cover, cover);
   });
 
@@ -164,12 +164,44 @@ describe("the tag engine as wasm", () => {
     const out = write(m4a, { fields: { title: "Nuevo", artist: "Ölgaard", track: "7/9" }, cover: { set: cover } });
     // The room after ilst took it: the same length, the audio where it was.
     assert.equal(out.length, m4a.length);
-    assert.deepEqual(out.subarray(layout.tagsEnd), m4a.subarray(layout.tagsEnd));
+    assert.deepEqual(out.subarray(layout.tags.end), m4a.subarray(layout.tags.end));
     const back = read(out);
     assert.deepEqual([back.fields.title, back.fields.artist, back.fields.track, back.fields.album], ["Nuevo", "Ölgaard", "7/9", "Album"]);
     assert.deepEqual(back.cover, cover);
     assert.equal(back.format, "mp4");
-    assert.ok(layout.tagsEnd < m4a.length, "the module is given the head, not the audio");
+    assert.ok(layout.tags.end < m4a.length, "the module is given the head, not the audio");
+  });
+
+  it("reads and saves an .m4a whose tags follow its audio from what follows it, never the audio", async () => {
+    const fixture = cases.find((one) => one.name === "m4a-made-by-ffmpeg-long")!;
+    const m4a = bytesOf(fixture.file);
+    const { start, end } = fixture.region;
+    // A Blob that records the slices read of it.
+    const slices: [number, number][] = [];
+    const blob = new Blob([m4a]);
+    const watched = { size: blob.size, slice: (from: number, to: number) => (slices.push([from, to]), blob.slice(from, to)) } as unknown as Blob;
+    const tags = await readBlob(engine, watched);
+    assert.equal(tags?.fields.title, "Long");
+    // The last bytes, the first head (64 KiB of the audio's 120 KB), then all that follows the audio.
+    assert.deepEqual(slices, [[m4a.length - 160, m4a.length], [0, 64 * 1024], [end, m4a.length]]);
+    assert.ok(end - start > 64 * 1024);
+
+    let largest = 0;
+    const counting: Engine = {
+      layout: engine.layout,
+      read: (head, layout) => ((largest = Math.max(largest, head.length)), engine.read(head, layout)),
+      write: (head, layout, edit) => ((largest = Math.max(largest, head.length)), engine.write(head, layout, edit)),
+      get broken() {
+        return engine.broken;
+      }
+    };
+    const layout = layoutOf(engine, m4a);
+    assert.deepEqual(layout.tags, { start: end, end: m4a.length });
+    assert.equal(readOf(counting, m4a, layout).fields.album, "Album");
+    const out = writeOf(counting, m4a, layout, { fields: { title: "Saved after the audio" }, cover: keep });
+    assert.equal(largest, m4a.length - end, "the module is given what follows the audio, not the audio");
+    assert.deepEqual(out.subarray(0, end), m4a.subarray(0, end));
+    assert.equal(read(out).fields.title, "Saved after the audio");
   });
 
   it("refuses an .m4a track number that is not a number, by its code", () => {
@@ -182,7 +214,7 @@ describe("the tag engine as wasm", () => {
 
   it("refuses a splice that does not replace the tags it was given", () => {
     const layout = layoutOf(engine, mp3);
-    const lying: Engine = { ...engine, layout: engine.layout, read: engine.read, write: (head, at, edit) => ({ ...engine.write(head, at, edit), replaceEnd: 1 }), broken: false };
+    const lying: Engine = { ...engine, layout: engine.layout, read: engine.read, write: (head, at, edit) => ({ ...engine.write(head, at, edit), replace: { start: 0, end: 1 } }), broken: false };
     assert.throws(() => writeOf(lying, mp3, layout, { fields: { title: "X" }, cover: keep }), (error: unknown) => error instanceof TagError && error.code === "refused-audio");
   });
 });

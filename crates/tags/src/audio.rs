@@ -27,8 +27,9 @@ pub struct Audio {
     pub vbr: bool,
 }
 
-/// A file's audio from `head` (its first bytes: to [`AUDIO_PROBE`] past the audio region's start
-/// for an MP3) and its layout; `None` when it cannot be told.
+/// A file's audio from `head` (its bytes from its layout's `tags.start`: an MP3's and a FLAC's
+/// first bytes, to [`AUDIO_PROBE`] past the audio region's start for an MP3; an MPEG-4 file's
+/// `moov` with what precedes it there) and its layout; `None` when it cannot be told.
 pub fn audio(head: &[u8], layout: &FileLayout) -> Option<Audio> {
     let bytes = layout.audio.end.saturating_sub(layout.audio.start);
     match layout.format? {
@@ -140,7 +141,7 @@ mod tests {
     fn layout(format: Format, start: u64, end: u64) -> FileLayout {
         FileLayout {
             format: Some(format),
-            tags_end: start,
+            tags: 0..start,
             audio: start..end,
         }
     }
@@ -209,7 +210,7 @@ mod tests {
                 &cbr(2),
                 &FileLayout {
                     format: None,
-                    tags_end: 0,
+                    tags: 0..0,
                     audio: 0..834
                 }
             ),

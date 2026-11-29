@@ -446,10 +446,17 @@ impl Library {
                 fs::create_dir_all(&folder).map_err(io_error)?;
                 let out = self.outgoing(&song.path)?;
                 let mut file = fs::File::create(&target).map_err(io_error)?;
-                file.write_all(&out.head).map_err(io_error)?;
                 let mut blob = fs::File::open(&out.blob).map_err(io_error)?;
-                blob.seek(SeekFrom::Start(out.from)).map_err(io_error)?;
-                std::io::copy(&mut blob.take(out.to - out.from), &mut file).map_err(io_error)?;
+                for piece in out.pieces(0, out.len()) {
+                    match piece {
+                        Piece::Head(range) => file.write_all(&out.head[range]).map_err(io_error)?,
+                        Piece::Blob(range) => {
+                            blob.seek(SeekFrom::Start(range.start)).map_err(io_error)?;
+                            std::io::copy(&mut Read::by_ref(&mut blob).take(range.end - range.start), &mut file)
+                                .map_err(io_error)?;
+                        }
+                    }
+                }
                 file.sync_all().map_err(io_error)
             })();
             match written {
