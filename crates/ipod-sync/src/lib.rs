@@ -30,7 +30,7 @@ use jackbird_ipod::add::{self, Ipod};
 use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
 use jackbird_ipod::device::{Guid, find_guid};
 use jackbird_ipod::library::{self, schema::FILES};
-use jackbird_ipod::song::{FileType, Song, Stamp};
+use jackbird_ipod::song::{FileType, GAPLESS_FROM_THE_FILE, Gapless, Song, Stamp};
 use jackbird_ipod::{cdb, chunk, db, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
@@ -282,8 +282,11 @@ pub fn read_cover(path: &Path) -> Option<Cover> {
 pub struct SongAudio {
     /// Its file type.
     pub file_type: FileType,
-    /// Its length in samples (an AAC song's without its priming and padding).
+    /// Its length in samples: without the delay and the padding when its gapless data is known.
     pub samples: u64,
+    /// Its gapless data, when its file gives it: an MP3's LAME header, an AAC file's `iTunSMPB`
+    /// or edit list.
+    pub gapless: Option<Gapless>,
     /// Its length in milliseconds.
     pub length_ms: u32,
     /// Its bit rate, kbit/s.
@@ -294,12 +297,20 @@ pub struct SongAudio {
     pub vbr: bool,
 }
 
-/// An MP3's audio, from its MPEG frames.
+/// An MP3's audio, from its MPEG frames; with its LAME header's delay and padding, its gapless
+/// data as Music writes it when it takes that header as it is ([`mpeg::gapless`]).
 fn mp3_audio(bytes: &[u8]) -> Result<SongAudio, String> {
     let audio = mpeg::audio(bytes).ok_or("no MPEG audio in it")?;
+    let gapless = mpeg::gapless(bytes);
     Ok(SongAudio {
         file_type: FileType::Mp3,
-        samples: audio.samples,
+        samples: gapless.map_or(audio.samples, |g| g.samples),
+        gapless: gapless.map(|g| Gapless {
+            delay: g.delay,
+            drain: g.padding,
+            resync: g.resync,
+            heuristic: GAPLESS_FROM_THE_FILE,
+        }),
         length_ms: audio.length_ms,
         bitrate: audio.bitrate,
         sample_rate: audio.first.sample_rate,
@@ -308,7 +319,9 @@ fn mp3_audio(bytes: &[u8]) -> Result<SongAudio, String> {
 }
 
 /// An AAC file's audio, from its sound track: its frames without the priming and padding
-/// (iTunes' `iTunSMPB`, else the edit list, else the whole track), the length in milliseconds from
+/// (iTunes' `iTunSMPB`, else the edit list, else the whole track), with the priming and the
+/// padding as its gapless data when the file says both (the resync 0: it is an MP3's number), the
+/// length in milliseconds from
 /// them, the bit rate its description gives (else its audio's bytes over its length), and a
 /// constant bit rate, as Apple marks them. Apple Lossless is refused: no song on the owner's devices shows what Apple writes for
 /// it.
@@ -336,12 +349,27 @@ pub fn aac_audio(bytes: &[u8]) -> Result<SongAudio, String> {
         return Err("its length cannot be read".into());
     }
     let whole = track.duration * u64::from(track.sample_rate) / u64::from(track.timescale);
-    let samples = match jackbird_mp4::trim(moov).map_err(|e| e.to_string())? {
+    let (samples, gapless) = match jackbird_mp4::trim(moov).map_err(|e| e.to_string())? {
         Some(jackbird_mp4::Trim {
-            frames: Some(frames), ..
-        }) => frames,
-        Some(jackbird_mp4::Trim { delay, frames: None }) => whole.saturating_sub(delay),
-        None => whole,
+            delay,
+            frames: Some(frames),
+        }) => {
+            // The padding: what of the track is neither the priming nor the song.
+            let gapless = whole
+                .checked_sub(delay + frames)
+                .zip(u32::try_from(delay).ok())
+                .and_then(|(drain, delay)| {
+                    Some(Gapless {
+                        delay,
+                        drain: u32::try_from(drain).ok()?,
+                        resync: 0,
+                        heuristic: GAPLESS_FROM_THE_FILE,
+                    })
+                });
+            (frames, gapless)
+        }
+        Some(jackbird_mp4::Trim { delay, frames: None }) => (whole.saturating_sub(delay), None),
+        None => (whole, None),
     };
     let length_ms = samples * 1000 / u64::from(track.sample_rate);
     let audio_bytes = content(b"mdat").map_or(0, |mdat| mdat.end - mdat.start);
@@ -353,6 +381,7 @@ pub fn aac_audio(bytes: &[u8]) -> Result<SongAudio, String> {
     Ok(SongAudio {
         file_type: FileType::Aac,
         samples,
+        gapless,
         length_ms: u32::try_from(length_ms).map_err(|_| "too long")?,
         bitrate: u32::try_from(bitrate).map_err(|_| "its bit rate cannot be read")?,
         sample_rate: track.sample_rate,
@@ -398,6 +427,7 @@ pub fn read_song(path: &Path, offset_at: &dyn Fn(i64) -> i32) -> Result<Song, Er
         size,
         length_ms: audio.length_ms,
         samples: audio.samples,
+        gapless: audio.gapless,
         bitrate: audio.bitrate,
         sample_rate: audio.sample_rate,
         vbr: audio.vbr,
@@ -840,7 +870,7 @@ mod tests {
     }
 
     #[test]
-    fn aac_songs_have_their_frames_without_priming_and_padding() {
+    fn aac_songs_have_their_frames_without_priming_and_padding_and_those_as_gapless_data() {
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tags");
         // The valid frames macOS's `afinfo` gives a file made by a tool (2026-11-28): afconvert's
         // own iTunSMPB, ffmpeg's edit list; the length in ms from them. The built fixtures carry an
@@ -859,6 +889,17 @@ mod tests {
             assert_eq!(song.sample_rate, 22_050, "{name}");
             assert!((10..=40).contains(&song.bitrate), "{name}: {} kbit/s", song.bitrate);
         }
+        // Their priming and padding, as `afinfo` gives them ("valid frames + priming + remainder");
+        // the built fixtures' iTunSMPB says more frames than their track holds, so none.
+        let gapless = |name: &str| {
+            read_song(&fixtures.join(format!("{name}.m4a")), &|_| 0)
+                .unwrap()
+                .gapless
+                .map(|g| (g.delay, g.drain, g.resync, g.heuristic))
+        };
+        assert_eq!(gapless("m4a-made-by-afconvert"), Some((2112, 175, 0, 1)));
+        assert_eq!(gapless("m4a-made-by-ffmpeg-long"), Some((1024, 4, 0, 1)));
+        assert_eq!(gapless("m4a-moov-last"), None);
         let long = read_song(&fixtures.join("m4a-made-by-ffmpeg-long.m4a"), &|_| 0).unwrap();
         assert_eq!(
             (
@@ -879,6 +920,8 @@ mod tests {
         assert!(refused("flac-full.flac").contains("FLAC is not sent"));
         let mp3 = read_song(&fixtures.join("mp3-v23-padded.mp3"), &|_| 0).unwrap();
         assert_eq!(mp3.file_type, FileType::Mp3);
+        // No Xing or Info frame with LAME's header in it: no gapless data, all its frames.
+        assert_eq!(mp3.gapless, None);
     }
 
     #[test]

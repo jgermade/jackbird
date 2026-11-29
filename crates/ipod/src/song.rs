@@ -7,7 +7,8 @@
 //! songs was matched to a column of the SQLite library, and the ones that do not
 //! vary are set to the values all of them share. The iPodLinux wiki and libgpod's
 //! documentation named the rest. What a new song cannot know (plays, skips,
-//! ratings, artwork, gapless data, loudness) is left at "none".
+//! ratings, loudness) is left at "none"; its gapless data ([`Gapless`]) is
+//! written when its file gives it.
 
 use crate::chunk::{Body, Chunk};
 use crate::library::Value;
@@ -129,6 +130,32 @@ impl Stamp {
     }
 }
 
+/// `gapless_heuristic_info` (and the `mhit`'s `0xcc`) when the numbers are the file's own, as its
+/// encoder wrote them (a LAME header, iTunes' `iTunSMPB`): every AAC song on the owner's nano, and
+/// the MP3s whose LAME header Music took as it is. Music's own analysis of an MP3 is `0x02000003`.
+pub const GAPLESS_FROM_THE_FILE: u32 = 1;
+
+/// What an iPod needs to play a song without its encoder's silences at its ends, and so an album
+/// without gaps between its songs: the `mhit`'s `0xb8`, `0xc8`, `0xcc` and `0xf8`, and
+/// `avformat_info`'s `gapless_*` columns, the same numbers in both. With them, the song's
+/// `samples` are its frames without the delay and the drain.
+///
+/// Read from the owner's nano 7G and classic (`RECORD/2026-11-28.aac-m4a.WIP.md`, G). The
+/// fourth number is an MP3's: the bytes from its first frame (the Xing or Info frame) to its
+/// eighth frame from the end. An AAC song Music converted from an MP3 keeps the MP3's number;
+/// one jackbird sends has 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Gapless {
+    /// Frames of the encoder's delay at the start (an AAC's priming, 2112; LAME's, 576).
+    pub delay: u32,
+    /// Frames of padding at the end.
+    pub drain: u32,
+    /// An MP3's bytes from its first frame to its eighth frame from the end; 0 for an AAC song.
+    pub resync: u64,
+    /// Where the numbers come from: [`GAPLESS_FROM_THE_FILE`].
+    pub heuristic: u32,
+}
+
 /// What jackbird writes of a song. Strings are `None` when the file has none.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Song {
@@ -171,8 +198,10 @@ pub struct Song {
     pub size: u32,
     /// Length in milliseconds.
     pub length_ms: u32,
-    /// Length in samples.
+    /// Length in samples: without the delay and the drain when its [`Gapless`] data is known.
     pub samples: u64,
+    /// Its gapless data, when its file gives it.
+    pub gapless: Option<Gapless>,
     /// Bit rate, kbit/s (the average, for VBR).
     pub bitrate: u32,
     /// Sample rate, Hz.
@@ -281,6 +310,12 @@ impl Song {
         put(0xa8, &self.pid.to_le_bytes());
         put(0xb2, &2u16.to_le_bytes()); // not played yet
         put(0xbc, &self.samples.to_le_bytes());
+        if let Some(gapless) = self.gapless {
+            put(0xb8, &gapless.delay.to_le_bytes());
+            put(0xc8, &gapless.drain.to_le_bytes());
+            put(0xcc, &gapless.heuristic.to_le_bytes());
+            put(0xf8, &gapless.resync.to_le_bytes());
+        }
         put(0xd0, &1u32.to_le_bytes()); // media type: audio
         put(0x100, &1u32.to_le_bytes());
         put(0x120, &self.album_id.to_le_bytes());
@@ -349,6 +384,12 @@ impl Song {
             added: stamp(u32_at(0x68)),
             bpm: u16_at(0x7a),
             samples: u64_at(0xbc),
+            gapless: (u32_at(0xcc) != 0).then(|| Gapless {
+                delay: u32_at(0xb8),
+                drain: u32_at(0xc8),
+                resync: u64_at(0xf8),
+                heuristic: u32_at(0xcc),
+            }),
             album_id: u32_at(0x120),
             artist_id: u32_at(0x1e0),
             artwork_id: (h.get(0xa4) == Some(&1)).then(|| u32_at(0x160)),
@@ -429,7 +470,7 @@ impl Song {
 
     /// Its row in `avformat_info` (`Library.itdb`).
     pub fn avformat_row(&self) -> Vec<(&'static str, Value)> {
-        vec![
+        let mut row = vec![
             ("item_pid", Value::Integer(self.pid)),
             ("sub_id", Value::Integer(0)),
             ("audio_format", Value::Integer(self.file_type.audio_format())),
@@ -439,7 +480,19 @@ impl Song {
                 "duration",
                 Value::Integer(i64::try_from(self.samples).unwrap_or(i64::MAX)),
             ),
-        ]
+        ];
+        if let Some(gapless) = self.gapless {
+            row.extend([
+                ("gapless_heuristic_info", Value::Integer(i64::from(gapless.heuristic))),
+                ("gapless_encoding_delay", Value::Integer(i64::from(gapless.delay))),
+                ("gapless_encoding_drain", Value::Integer(i64::from(gapless.drain))),
+                (
+                    "gapless_last_frame_resynch",
+                    Value::Integer(i64::try_from(gapless.resync).unwrap_or(i64::MAX)),
+                ),
+            ]);
+        }
+        row
     }
 
     /// Its row in `location` (`Locations.itdb`), for the file kind `kind_id`
@@ -532,7 +585,7 @@ pub fn mhod_string(kind: u32, text: &str) -> Chunk {
 /// The fields of an `mhit` header a new song leaves at "none" though Apple's
 /// may hold something there, by offset and length, with what they are: the
 /// check against a device's songs skips them.
-pub const MHIT_NOT_KNOWN: [(usize, usize, &str); 23] = [
+pub const MHIT_NOT_KNOWN: [(usize, usize, &str); 20] = [
     (0x08, 4, "total length (set on writing)"),
     (0x1f, 1, "rating"),
     (0x4c, 4, "Sound Check (loudness)"),
@@ -548,10 +601,7 @@ pub const MHIT_NOT_KNOWN: [(usize, usize, &str); 23] = [
     (0xa4, 1, "has artwork"),
     (0xb0, 2, "has lyrics"),
     (0xb2, 2, "played"),
-    (0xb8, 4, "gapless: encoder delay"),
     (0xc4, 4, "unknown ID"),
-    (0xc8, 8, "gapless: encoder drain, heuristic"),
-    (0xf8, 8, "gapless: last frame resync"),
     (0x134, 6, "unknown flags"),
     (0x160, 4, "artwork cache ID"),
     (0x194, 4, "unknown flag"),
@@ -710,6 +760,47 @@ mod tests {
                 (s.pid, s.title.as_deref(), s.path.as_str())
             );
         }
+    }
+
+    #[test]
+    fn gapless_data_goes_in_the_mhit_and_avformat_info_as_apples() {
+        // The nano's first AAC song, as Music wrote it: iTunSMPB's delay, padding and frames, the
+        // resync its source MP3's.
+        let gapless = Gapless {
+            delay: 2112,
+            drain: 636,
+            resync: 15_836_474,
+            heuristic: GAPLESS_FROM_THE_FILE,
+        };
+        let s = Song {
+            samples: 17_467_716,
+            gapless: Some(gapless),
+            ..song()
+        };
+        let bytes = s.mhit().write().unwrap();
+        let u32_at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        let u64_at = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
+        assert_eq!(
+            (u32_at(0xb8), u64_at(0xbc), u32_at(0xc8), u32_at(0xcc), u64_at(0xf8)),
+            (2112, 17_467_716, 636, 1, 15_836_474)
+        );
+        let get = |c: &str| s.avformat_row().into_iter().find(|(n, _)| *n == c).map(|(_, v)| v);
+        assert_eq!(get("gapless_heuristic_info"), Some(Value::Integer(1)));
+        assert_eq!(get("gapless_encoding_delay"), Some(Value::Integer(2112)));
+        assert_eq!(get("gapless_encoding_drain"), Some(Value::Integer(636)));
+        assert_eq!(get("gapless_last_frame_resynch"), Some(Value::Integer(15_836_474)));
+        assert_eq!(Song::from_mhit(&s.mhit()).gapless, Some(gapless));
+        // Without it, those places stay at none, as before.
+        let none = song().mhit().write().unwrap();
+        assert!(
+            none[0xb8..0xbc]
+                .iter()
+                .chain(&none[0xc8..0xd0])
+                .chain(&none[0xf8..0x100])
+                .all(|b| *b == 0)
+        );
+        assert_eq!(song().avformat_row().len(), 6);
+        assert_eq!(Song::from_mhit(&song().mhit()).gapless, None);
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! its bit rate and sample rate, and whether a Xing or VBRI header says the bit
 //! rate varies (LAME's `Info` header marks a constant one); and its length, from
 //! the frame count such a header gives, or by walking every frame.
+//! And its gapless numbers ([`gapless`]), from LAME's header and its frames.
 //!
 //! Apple's own numbers, on the owner's nano 7G: the length is the frames
 //! times their samples (no gapless trim; a Xing header's count, else every
@@ -220,6 +221,117 @@ pub fn audio(bytes: &[u8]) -> Option<Audio> {
     })
 }
 
+/// An MP3's gapless numbers as an iPod keeps them (`RECORD/2026-11-28.aac-m4a.WIP.md`, G), when
+/// its file gives them: iTunes' `iTunSMPB` comment, or its LAME header.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gapless {
+    /// Samples of the encoder's delay at the start.
+    pub delay: u32,
+    /// Samples of padding at the end.
+    pub padding: u32,
+    /// Its samples without them: its audio frames (the Xing or Info frame not one) times their
+    /// samples, less the delay and the padding.
+    pub samples: u64,
+    /// The bytes from its first frame (the Xing or Info frame) to its eighth frame from the end.
+    pub resync: u64,
+}
+
+/// The encoders whose LAME header jackbird reads: LAME's own, and ffmpeg's (`Lavc`, `Lavf`), which
+/// writes LAME's.
+const LAME_ENCODERS: [&[u8]; 3] = [b"LAME", b"Lavc", b"Lavf"];
+
+/// An MP3's gapless numbers, as Music writes them on the owner's nano when it takes the file's
+/// own (heuristic 1):
+///
+/// - from iTunes' `iTunSMPB` comment, which iTunes' MP3 encoder writes: its words in hexadecimal,
+///   the second the delay, the third the padding, the fourth the samples, the sixth the resync
+///   (exact in the nano's 20 such songs);
+/// - else from a Xing or Info first frame with a LAME header that gives a delay or a padding: the
+///   delay and the padding the header's, the samples the audio frames' less them, and the resync
+///   the bytes to the eighth frame from the end (Music's numbers for each of the 13 whose header
+///   it took; the resync Music's in 283 of the 291).
+///
+/// The frames are walked from the first one while each starts with a valid header (an ID3v1 tag,
+/// or anything else, ends them).
+pub fn gapless(bytes: &[u8]) -> Option<Gapless> {
+    if let Some(found) = crate::mp3::itunes_smpb(bytes).and_then(|text| smpb(&text)) {
+        return Some(found);
+    }
+    let first = first_frame(bytes)?;
+    let h = header(&bytes[first.offset..])?;
+    let frame = &bytes[first.offset..(first.offset + h.length).min(bytes.len())];
+    let side = match (h.mpeg1, h.mono) {
+        (true, false) => 32,
+        (true, true) => 17,
+        (false, false) => 17,
+        (false, true) => 9,
+    };
+    let xing = 4 + side;
+    if !matches!(frame.get(xing..xing + 4), Some(b"Xing" | b"Info")) {
+        return None;
+    }
+    // The Xing header's fields its flags say are there: frames, bytes, the table of contents,
+    // the quality; LAME's header follows them.
+    let flags = be32(frame, xing + 4);
+    let xing_frames = (flags & 1 != 0).then(|| be32(frame, xing + 8));
+    let mut lame = xing + 8;
+    for (flag, size) in [(1, 4), (2, 4), (4, 100), (8, 4)] {
+        if flags & flag != 0 {
+            lame += size;
+        }
+    }
+    let tag = frame.get(lame..lame + 24)?;
+    if !LAME_ENCODERS.iter().any(|name| tag.starts_with(name)) {
+        return None;
+    }
+    let delay = (u32::from(tag[21]) << 4) | (u32::from(tag[22]) >> 4);
+    let padding = (u32::from(tag[22] & 0x0f) << 8) | u32::from(tag[23]);
+    if delay == 0 && padding == 0 {
+        return None;
+    }
+    // Every frame's start, kept for the last eight.
+    let mut last = std::collections::VecDeque::with_capacity(8);
+    let mut walked = 0u64;
+    let mut at = first.offset;
+    while at + 4 <= bytes.len() {
+        let Some(next) = header(&bytes[at..]) else {
+            break;
+        };
+        if last.len() == 8 {
+            last.pop_front();
+        }
+        last.push_back(at);
+        walked += 1;
+        at += next.length;
+    }
+    if last.len() < 8 || walked < 9 {
+        return None;
+    }
+    let audio_frames = xing_frames.filter(|n| *n > 0).map_or(walked - 1, u64::from);
+    let samples = (audio_frames * u64::from(first.samples_per_frame)).checked_sub(u64::from(delay + padding))?;
+    Some(Gapless {
+        delay,
+        padding,
+        samples,
+        resync: (last[0] - first.offset) as u64,
+    })
+}
+
+/// iTunes' `iTunSMPB` words: `None` unless it gives the samples.
+fn smpb(text: &str) -> Option<Gapless> {
+    let words: Vec<u64> = text
+        .split_whitespace()
+        .map(|word| u64::from_str_radix(word, 16).ok())
+        .collect::<Option<_>>()?;
+    let samples = *words.get(3).filter(|samples| **samples > 0)?;
+    Some(Gapless {
+        delay: u32::try_from(*words.get(1)?).ok()?,
+        padding: u32::try_from(*words.get(2)?).ok()?,
+        samples,
+        resync: words.get(5).copied().unwrap_or(0),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,6 +407,98 @@ mod tests {
         tail.resize(128, b' ');
         odd.extend(tail);
         assert_eq!(audio(&odd).unwrap().frames, 3);
+    }
+
+    /// An Info frame with LAME's header (delay 576, padding 1000), then `frames` frames.
+    fn lame_file(encoder: &[u8; 4], frames: usize) -> Vec<u8> {
+        let mut info = vec![0u8; 32];
+        info.extend_from_slice(b"Info");
+        info.extend_from_slice(&15u32.to_be_bytes()); // frames, bytes, table, quality
+        info.extend_from_slice(&(frames as u32).to_be_bytes());
+        info.extend_from_slice(&0u32.to_be_bytes());
+        info.extend_from_slice(&[0; 100]);
+        info.extend_from_slice(&0u32.to_be_bytes());
+        let mut lame = encoder.to_vec();
+        lame.extend_from_slice(b"3.100");
+        lame.resize(21, 0);
+        // Twelve bits each, the delay first.
+        let (delay, padding) = (576u32, 1000u32);
+        lame.extend_from_slice(&[
+            (delay >> 4) as u8,
+            (((delay & 15) << 4) | (padding >> 8)) as u8,
+            padding as u8,
+        ]);
+        info.extend(lame);
+        let mut file = b"ID3\x03\x00\x00\x00\x00\x00\x05abcde".to_vec();
+        file.extend(frame(9, &info));
+        for _ in 0..frames {
+            file.extend(frame(9, &[]));
+        }
+        let mut tail = b"TAG".to_vec();
+        tail.resize(128, b' ');
+        file.extend(tail);
+        file
+    }
+
+    #[test]
+    fn gapless_numbers_come_from_lames_header_and_the_frames() {
+        let file = lame_file(b"LAME", 20);
+        let length = frame(9, &[]).len();
+        assert_eq!(
+            gapless(&file),
+            Some(Gapless {
+                delay: 576,
+                padding: 1000,
+                samples: 20 * 1152 - 576 - 1000,
+                // The Info frame and 20 frames: the eighth from the end is the 14th.
+                resync: (13 * length) as u64,
+            })
+        );
+        assert_eq!(gapless(&lame_file(b"Lavc", 20)).unwrap().delay, 576);
+        // Another encoder's header, too few frames, or no Info frame: none.
+        assert_eq!(gapless(&lame_file(b"Xyzw", 20)), None);
+        assert_eq!(gapless(&lame_file(b"LAME", 5)), None);
+        let mut plain = frame(9, &[]);
+        for _ in 0..20 {
+            plain.extend(frame(9, &[]));
+        }
+        assert_eq!(gapless(&plain), None);
+    }
+
+    #[test]
+    fn gapless_numbers_come_from_itunes_smpb_first() {
+        // The nano's F34/ZFXB.mp3, encoded by iTunes 7.0.2: Music's numbers are these words.
+        let text = " 00000000 00000210 00000834 0000000000A0653C 00000000 00573C3F 00000000 00000000";
+        let mut content = vec![0u8];
+        content.extend_from_slice(b"engiTunSMPB\0");
+        content.extend_from_slice(text.as_bytes());
+        let mut body = b"COMM".to_vec();
+        body.extend_from_slice(&(content.len() as u32).to_be_bytes());
+        body.extend_from_slice(&[0, 0]);
+        body.extend(content);
+        let mut file = b"ID3\x03\x00\x00".to_vec();
+        let size = body.len() as u32;
+        file.extend([
+            (size >> 21) as u8 & 0x7f,
+            (size >> 14) as u8 & 0x7f,
+            (size >> 7) as u8 & 0x7f,
+            size as u8 & 0x7f,
+        ]);
+        file.extend(body);
+        for _ in 0..20 {
+            file.extend(frame(9, &[]));
+        }
+        assert_eq!(
+            gapless(&file),
+            Some(Gapless {
+                delay: 528,
+                padding: 2100,
+                samples: 10_511_676,
+                resync: 5_717_055,
+            })
+        );
+        assert_eq!(smpb(" 00000000 00000210 00000834 0000000000000000"), None);
+        assert_eq!(smpb("not hex"), None);
     }
 
     #[test]

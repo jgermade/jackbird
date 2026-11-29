@@ -105,5 +105,5 @@ entries of 2026-11-28 21:40 and after.
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
 shuffle, the iPod touch and the iPhone. AAC (`.m4a`) is read, listed in both libraries, and sent
-to the nano 6G and 7G since 2026-11-28 (ROADMAP/2026-11-28/aac-m4a.md, S), without gapless data
-yet.
+to the nano 6G and 7G since 2026-11-28 (ROADMAP/2026-11-28/aac-m4a.md, S). Since 2026-11-29 the
+AAC and MP3 songs jackbird sends carry their gapless data when their files give it (G there).

@@ -218,6 +218,21 @@ fn fields_of(version: Version, unsynchronised: bool, frames: &[Frame]) -> Fields
     }
 }
 
+/// The text of iTunes' `iTunSMPB` comment (a `COMM` frame so described), which iTunes' own MP3
+/// encoder writes: its gapless numbers ([`crate::mpeg::gapless`]).
+pub(crate) fn itunes_smpb(bytes: &[u8]) -> Option<String> {
+    let tag = id3::read(bytes).ok()??;
+    let unsynchronised = tag.unsynchronised_v24();
+    let id = if tag.version == Version::V22 { "COM" } else { "COMM" };
+    tag.frames.iter().filter(|frame| frame.id == id).find_map(|frame| {
+        let comment = decode_comment(&frame.content(tag.version, unsynchronised).ok()?).ok()?;
+        comment
+            .description
+            .eq_ignore_ascii_case("iTunSMPB")
+            .then_some(comment.text)
+    })
+}
+
 pub(crate) fn read(bytes: &[u8]) -> Tags {
     let empty = Tags {
         format: Format::Mp3,

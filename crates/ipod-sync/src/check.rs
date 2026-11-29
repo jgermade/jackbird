@@ -3,6 +3,10 @@
 //! compares what it finds with what Apple wrote for each in the iPod's
 //! databases. It writes nothing. An AAC song's tags are compared only when its
 //! file holds a title: the ones Music syncs keep theirs in the database alone.
+//! Its gapless data is compared where Apple took the file's own numbers
+//! (heuristic 1: every AAC song, the MP3s whose LAME header it took), but an AAC
+//! song's resync, which is its source MP3's; an MP3's resync wherever jackbird
+//! reads one.
 //!
 //! ```text
 //! cargo run -p jackbird-ipod-sync --bin ipod-check -- "/Volumes/<the iPod>"
@@ -169,7 +173,31 @@ fn main() -> ExitCode {
             ),
         ];
         let numbers = ["size", "samples", "length_ms", "bitrate", "sample_rate", "vbr"];
-        for (name, ours, apple) in fields {
+        let apple_gapless = (
+            int(av.get(a, "gapless_encoding_delay")),
+            int(av.get(a, "gapless_encoding_drain")),
+            int(av.get(a, "gapless_heuristic_info")),
+        );
+        let ours_gapless = song.gapless.map_or((0, 0, 0), |g| {
+            (i64::from(g.delay), i64::from(g.drain), i64::from(g.heuristic))
+        });
+        let mut gapless: Vec<(&str, Value, Value)> = Vec::new();
+        if apple_gapless.2 == 1 {
+            gapless.push((
+                "gapless",
+                Value::Text(format!("{ours_gapless:?}")),
+                Value::Text(format!("{apple_gapless:?}")),
+            ));
+        }
+        if let (FileType::Mp3, Some(ours)) = (file_type, song.gapless) {
+            gapless.push((
+                "resync",
+                Value::Integer(ours.resync as i64),
+                Value::Integer(int(av.get(a, "gapless_last_frame_resynch"))),
+            ));
+        }
+        let numbers = [numbers.as_slice(), &["gapless", "resync"]].concat();
+        for (name, ours, apple) in fields.into_iter().chain(gapless) {
             if !tagged && !numbers.contains(&name) {
                 continue;
             }
