@@ -45,8 +45,8 @@ export const saveSysinfo = (path: string): Promise<void> => call<void>("ipod_sav
 export const sendFiles = (path: string, files: { root: string; path: string }[], playlist?: string): Promise<Sent[]> =>
   call<Sent[]>("ipod_send", { path, files, playlist: playlist ?? null });
 
-/** Sends files to an iPod's Rockbox library (C2): each copied into `Music/`, at `to` under its format's folder. */
-export const sendToRockbox = (path: string, files: { root: string; path: string; to: string }[]): Promise<Sent[]> =>
+/** Sends files to an iPod's Rockbox library (C2): each copied into `folder` of the drive (its `%format%` the format's folder), at `to` in it. */
+export const sendToRockbox = (path: string, files: { root: string; path: string; folder: string; to: string }[]): Promise<Sent[]> =>
   call<Sent[]>("ipod_rockbox_send", { path, files });
 
 /** Ejects an iPod: the system asked to let its drive go (W6). */

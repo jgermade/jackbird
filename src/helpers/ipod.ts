@@ -11,7 +11,9 @@
 
 import type { TrackMetadata } from "../types.ts";
 import { coverRef } from "./cover.ts";
-import { dropPath, patternFor } from "./drop.ts";
+import { dropPath } from "./drop.ts";
+import { isCompilation } from "./metadata.ts";
+import { safeName } from "./rename.ts";
 
 /** A song as compared: its title and artist. */
 export type SongName = { title: string; artist: string };
@@ -48,38 +50,100 @@ export function likelyDuplicates(candidates: SongName[], existing: SongName[]): 
 }
 
 /**
- * Where a song sent to an iPod's Rockbox library lands under its format's folder of `Music/`, by
- * the owner's layout (2026-11-28: "Artist - Album", then the track and title; a setting later, as
- * the renames' patterns): RECORD/2026-11-14.ipod-sync.WIP.md, C2.
+ * Where a song sent to an iPod's Rockbox library lands in its root folder, by the owner's layout
+ * (2026-11-28: "Artist - Album", then the track and title): RECORD/2026-11-14.ipod-sync.WIP.md, C2.
+ * The person's setting since 2026-11-29, as the renames' patterns.
  */
 export const DEFAULT_ROCKBOX_PATTERN = "%artist% - %album%/%track% - %title%";
 
 /** The pattern a compilation sent to Rockbox's library lands by: its album's folder, each song with its artist. */
 export const DEFAULT_ROCKBOX_COMPILATION_PATTERN = "%album%/%track% - %artist% - %title%";
 
+/** The part of a root folder that is a song's format's folder, as the drive names it (`mp3`, `FLAC`): the desktop app's at the copy. */
+export const ROCKBOX_FORMAT = "%format%";
+
+/** The folder of the drive songs sent to Rockbox's library go in, from its root: its format's folder of `Music/`. */
+export const DEFAULT_ROCKBOX_ROOT = `Music/${ROCKBOX_FORMAT}`;
+
+/** Where songs sent to Rockbox's library go: a root folder and a pattern, and a pair for the compilations (the owner's four settings, 2026-11-29). */
+export type RockboxLayout = { root: string; pattern: string; compilationRoot: string; compilationPattern: string };
+
+export const DEFAULT_ROCKBOX_LAYOUT: RockboxLayout = {
+  root: DEFAULT_ROCKBOX_ROOT,
+  pattern: DEFAULT_ROCKBOX_PATTERN,
+  compilationRoot: DEFAULT_ROCKBOX_ROOT,
+  compilationPattern: DEFAULT_ROCKBOX_COMPILATION_PATTERN
+};
+
+/**
+ * A root folder as written, tidied: its parts trimmed and made safe, empty ones left out,
+ * `%format%` kept (any case). Empty when it is none Rockbox's library may have: the drive's root,
+ * Apple's folder (`iPod_Control`), or with a hidden part (`.rockbox`) or `..` (the desktop app
+ * refuses those too: crates/ipod-sync/src/rockbox.rs).
+ */
+export function rockboxFolder(root: string): string {
+  const parts = root
+    .split("/")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => (part.toLowerCase() === ROCKBOX_FORMAT ? ROCKBOX_FORMAT : part.startsWith(".") ? part : safeName(part)));
+  if (parts.length === 0 || parts.some((part) => part === "" || part.startsWith(".")) || parts[0].toLowerCase() === "ipod_control") return "";
+  return parts.join("/");
+}
+
 /** Which files Rockbox's library takes from jackbird: what it plays and the app reads. */
 export function isRockboxSendable(path: string): boolean {
   return /\.(mp3|flac|m4a)$/i.test(path);
 }
 
+/** Where a song lands in Rockbox's library: its root folder (tidied: `rockboxFolder`; empty when refused), and its path in it. */
+export type RockboxPlace = { folder: string; path: string };
+
 /**
- * Where a song goes in Rockbox's library, under its format's folder (the desktop app picks that
- * folder: `Music/mp3/`, `Music/FLAC/`… as the drive has them): its path by the patterns, as a dropped
+ * Where a song goes in Rockbox's library by `layout`: the compilations' root and pattern for one its
+ * tags mark so (each, when blank, everyone's), else everyone's; its path by the pattern as a dropped
  * song's (helpers/drop.ts), its file's extension kept.
  */
-export function rockboxPath(name: string, metadata: TrackMetadata, pattern = DEFAULT_ROCKBOX_PATTERN, compilationPattern = DEFAULT_ROCKBOX_COMPILATION_PATTERN): string {
-  return dropPath(patternFor(metadata, pattern, compilationPattern), name, metadata);
+export function rockboxPlace(name: string, metadata: TrackMetadata, layout: RockboxLayout = DEFAULT_ROCKBOX_LAYOUT): RockboxPlace {
+  const compilation = isCompilation({ compilation: String(metadata.compilation ?? "") });
+  const root = compilation && layout.compilationRoot.trim() ? layout.compilationRoot : layout.root;
+  const pattern = compilation && layout.compilationPattern.trim() ? layout.compilationPattern : layout.pattern;
+  return { folder: rockboxFolder(root), path: dropPath(pattern, name, metadata) };
 }
 
-/** A song of the app's folders that could be sent: to Apple's library, and where it lands in Rockbox's (none when it cannot go there). */
-export type SendCandidate = { root: string; path: string; title: string; artist: string; apple: boolean; rockbox: string | null };
+/** A place as the send dialog shows it, from the drive's root: `%format%` the file's extension (the drive's own folder is the desktop app's choice). */
+export function rockboxShown(place: RockboxPlace): string {
+  const dot = place.path.lastIndexOf(".");
+  const format = dot > place.path.lastIndexOf("/") + 1 ? place.path.slice(dot + 1).toLowerCase() : "";
+  const folder = place.folder
+    .split("/")
+    .map((part) => (part === ROCKBOX_FORMAT ? format : part))
+    .filter((part) => part.length > 0)
+    .join("/");
+  return folder ? `${folder}/${place.path}` : place.path;
+}
+
+/**
+ * A song of the app's folders that could be sent: to Apple's library, and whether Rockbox's takes
+ * it, with its name and tags (where it lands there is the send dialog's layout's: `rockboxPlace`).
+ */
+export type SendCandidate = {
+  root: string;
+  path: string;
+  name: string;
+  metadata: TrackMetadata;
+  title: string;
+  artist: string;
+  apple: boolean;
+  rockbox: boolean;
+};
 
 /** The library of an iPod a send goes to: the one its root shows. */
 export type SendLibrary = "apple" | "rockbox";
 
 /** What a send to `library` takes of `candidates`, and how many stay out. */
 export function sendableTo(candidates: readonly SendCandidate[], library: SendLibrary): { files: SendCandidate[]; skipped: number } {
-  const files = candidates.filter((one) => (library === "apple" ? one.apple : one.rockbox !== null));
+  const files = candidates.filter((one) => (library === "apple" ? one.apple : one.rockbox));
   return { files, skipped: candidates.length - files.length };
 }
 

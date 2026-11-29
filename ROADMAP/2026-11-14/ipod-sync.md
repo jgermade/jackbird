@@ -5,8 +5,9 @@ own devices.
 
 - **Order.** The nano 7G comes first, at the owner's ask (2026-11-14). Then come the nano 6G, the
   iPod video 5G, the classic 7G and the nano 5G.
-- **Untested models.** The nano 1G–4G share the classic's format and work in the code, but no
-  device here tests them.
+- **The owner's devices** (2026-11-29): the nano 4G, 5G, 6G and 7G, the iPod video 5G and the
+  classic 7G. The nano 1G–3G share the classic's format and work in the code, but no device here
+  tests them.
 - **History.** The owner asked for it on 2026-11-04, and it started as a spike on 2026-11-14 with
   the owner's focus on the nano and the classic.
 - **The record.** The reasoning, the models, the catches and every step's walkthrough are in
@@ -86,7 +87,7 @@ gantt
 | V1 | The owner's checks on the Mac, listed in the record's handoff entry (2026-11-15 19:00 UTC). | each passes, or is fixed |
 | Web writing | Sending from the web: `SysInfoExtended` from its copy on the iPod (or WebUSB, an experiment), the SQL run with SQLite compiled to WebAssembly. | a song sent from Chrome plays on the nano |
 | classic 7G | `hash58` (keyed on the FireWire GUID), the classic's `iTunesDB`, written from the desktop app. | a song sent plays on the owner's classic in Apple's firmware |
-| Rockbox sending | With Rockbox's library shown, songs copied into a folder (`Music/<artist>/<album>/`), no database. | Rockbox lists them after its database update |
+| Rockbox sending (done, 2026-11-28; its layout the person's, 2026-11-29) | With Rockbox's library shown, songs copied into a root folder by a pattern (`Music/%format%`, `Artist - Album/Track - Title` by default; a pair for compilations), no database. | Rockbox lists them after its database update |
 | Then | The nano 6G (same `hashAB` and SQLite), the iPod video 5G (no checksum), the nano 5G (`hash72`). | each plays on the owner's device |
 
 **How it writes.** Writing to a nano 6G or 7G needs `SysInfoExtended` and SQLite:
@@ -101,7 +102,10 @@ gantt
 **2026-11-28, the owner's classic (an iPod video 5G with Rockbox).** Rockbox's library timed on it
 (C1); songs sent to Rockbox's library (C2: copied into `Music/<format>/<Artist> - <Album>/`, no
 database); Apple's `iTunesDB` of the 5G (C3: no checksum) under way, on copies. See the record's
-entries of 2026-11-28 21:40 and after.
+entries of 2026-11-28 21:40 and after. Since 2026-11-29 where songs go in Rockbox's library is the
+person's: a root folder and a pattern, and a pair for the compilations, set in the send dialog
+(`Music/%format%` and the owner's patterns by default). Next, `hash58` (the classic 7G and the
+nano 4G); `hash72` (the nano 5G) waits for that nano.
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
 shuffle, the iPod touch and the iPhone. AAC (`.m4a`) is read, listed in both libraries, and sent
