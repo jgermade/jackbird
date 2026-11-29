@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { IPOD_DATABASES, folded, isRockboxSendable, rockboxPath, sendableTo, formatDriveSize, inGroups, ipodModel, ipodUsage, libraryCounts, rockboxLibraryPaths, usageParts, ipodCoverName, ipodSongMetadata, isSendable, likelyDuplicates, songKey } from "./ipod.ts";
+import { DEFAULT_ROCKBOX_LAYOUT, IPOD_DATABASES, folded, isRockboxSendable, rockboxFolder, rockboxPlace, rockboxShown, sendableTo, formatDriveSize, inGroups, ipodModel, ipodUsage, libraryCounts, rockboxLibraryPaths, usageParts, ipodCoverName, ipodSongMetadata, isSendable, likelyDuplicates, songKey } from "./ipod.ts";
 import { isAudioFile } from "./formats.ts";
 import { emptyMetadata } from "./metadata.ts";
 
@@ -50,26 +50,50 @@ describe("sending to an iPod", () => {
     assert.equal(isSendable("Rock/Song.mp3", { bits: 16 }), true);
   });
 
-  it("places a song in Rockbox's library by the owner's layout: Artist - Album, then track and title", () => {
+  it("places a song in Rockbox's library by the owner's layout: its format's folder of Music, Artist - Album, then track and title", () => {
     const metadata = { ...emptyMetadata(), title: "Ties That Bind", artist: "Alter Bridge", album: "Blackbird", trackNumber: "1/13" };
-    assert.equal(rockboxPath("x.flac", metadata), "Alter Bridge - Blackbird/01 - Ties That Bind.flac");
+    const place = rockboxPlace("x.flac", metadata);
+    assert.deepEqual(place, { folder: "Music/%format%", path: "Alter Bridge - Blackbird/01 - Ties That Bind.flac" });
+    assert.equal(rockboxShown(place), "Music/flac/Alter Bridge - Blackbird/01 - Ties That Bind.flac");
     // A compilation in its album's folder, each song with its artist; names made safe.
     const compilation = { ...metadata, album: "Hits: 2001", compilation: "1", artist: "AC/DC" };
-    assert.equal(rockboxPath("y.mp3", compilation), "Hits_ 2001/01 - AC_DC - Ties That Bind.mp3");
-    // Empty fields leave no stray separators; another pattern is followed.
-    assert.equal(rockboxPath("z.m4a", { ...emptyMetadata(), title: "Alone" }), "Alone.m4a");
-    assert.equal(rockboxPath("z.m4a", metadata, "%album%/%title%"), "Blackbird/Ties That Bind.m4a");
+    assert.equal(rockboxPlace("y.mp3", compilation).path, "Hits_ 2001/01 - AC_DC - Ties That Bind.mp3");
+    // Empty fields leave no stray separators; a blank pattern leaves the file its name.
+    assert.equal(rockboxPlace("z.m4a", { ...emptyMetadata(), title: "Alone" }).path, "Alone.m4a");
+    assert.equal(rockboxPlace("z.m4a", metadata, { ...DEFAULT_ROCKBOX_LAYOUT, pattern: " " }).path, "z.m4a");
+    assert.equal(isRockboxSendable("a/b.FLAC"), true);
+    assert.equal(isRockboxSendable("a/b.m4a"), true);
+    assert.equal(isRockboxSendable("a/b.wav"), false);
+  });
+
+  it("follows the person's root folders and patterns, the compilations' for a compilation", () => {
+    const metadata = { ...emptyMetadata(), title: "Ties That Bind", artist: "Alter Bridge", album: "Blackbird", trackNumber: "1" };
+    const layout = { root: " Música / %FORMAT% ", pattern: "%album%/%title%", compilationRoot: "Recopilaciones", compilationPattern: "%album%/%artist% - %title%" };
+    assert.deepEqual(rockboxPlace("a.MP3", metadata, layout), { folder: "Música/%format%", path: "Blackbird/Ties That Bind.MP3" });
+    assert.equal(rockboxShown(rockboxPlace("a.MP3", metadata, layout)), "Música/mp3/Blackbird/Ties That Bind.MP3");
+    const compilation = { ...metadata, compilation: "1" };
+    assert.deepEqual(rockboxPlace("a.mp3", compilation, layout), { folder: "Recopilaciones", path: "Blackbird/Alter Bridge - Ties That Bind.mp3" });
+    // The compilations' pair, when blank, is everyone's.
+    assert.deepEqual(rockboxPlace("a.mp3", compilation, { ...layout, compilationRoot: "", compilationPattern: "" }), { folder: "Música/%format%", path: "Blackbird/Ties That Bind.mp3" });
+  });
+
+  it("refuses a root folder that is none of Rockbox's: the drive's root, Apple's folder, a hidden one", () => {
+    assert.equal(rockboxFolder("Music/%format%"), "Music/%format%");
+    assert.equal(rockboxFolder("/Music//Rock: Live/"), "Music/Rock_ Live");
+    for (const root of ["", " / ", "iPod_Control", "IPOD_CONTROL/Music", ".rockbox", "Music/../x", "Music/.x"]) {
+      assert.equal(rockboxFolder(root), "", root);
+    }
     assert.equal(isRockboxSendable("a/b.FLAC"), true);
     assert.equal(isRockboxSendable("a/b.m4a"), true);
     assert.equal(isRockboxSendable("a/b.wav"), false);
   });
 
   it("takes for each library what it can have", () => {
-    const one = { root: "/m", title: "", artist: "" };
+    const one = { root: "/m", name: "", metadata: emptyMetadata(), title: "", artist: "" };
     const candidates = [
-      { ...one, path: "a.mp3", apple: true, rockbox: "A.mp3" },
-      { ...one, path: "b.flac", apple: false, rockbox: "B.flac" },
-      { ...one, path: "c.wav", apple: false, rockbox: null }
+      { ...one, path: "a.mp3", apple: true, rockbox: true },
+      { ...one, path: "b.flac", apple: false, rockbox: true },
+      { ...one, path: "c.wav", apple: false, rockbox: false }
     ];
     assert.deepEqual(sendableTo(candidates, "apple"), { files: [candidates[0]], skipped: 2 });
     assert.deepEqual(sendableTo(candidates, "rockbox"), { files: candidates.slice(0, 2), skipped: 1 });

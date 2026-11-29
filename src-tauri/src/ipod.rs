@@ -413,18 +413,19 @@ pub async fn ipod_send(
     .await
 }
 
-/// A file of one of the app's open folders, to send to Rockbox's library: where it goes under its
-/// format's folder of `Music/` (`helpers/ipod.ts` `rockboxPath`).
+/// A file of one of the app's open folders, to send to Rockbox's library: the folder of the drive
+/// it goes in (`Music/%format%`) and where in it (`helpers/ipod.ts` `rockboxPath`).
 #[derive(Deserialize)]
 pub struct RockboxFileRef {
     root: String,
     path: String,
+    folder: String,
     to: String,
 }
 
 /// Sends files of the app's open folders (or the installed service's) to the Rockbox library of
 /// the iPod at `path` (C2, RECORD/2026-11-14.ipod-sync.WIP.md): each copied as it is into its
-/// format's folder of `Music/`, no database written. All or nothing.
+/// folder (its format's folder of `Music/` by default), no database written. All or nothing.
 #[tauri::command]
 pub async fn ipod_rockbox_send(
     roots: State<'_, Roots>,
@@ -445,11 +446,15 @@ pub async fn ipod_rockbox_send(
             Err(refused) => return Err(refused),
         };
         let from = root.resolve(&file.path).map_err(Failure::from)?;
-        songs.push(jackbird_ipod_sync::rockbox::Outgoing { from, to: file.to });
+        songs.push(jackbird_ipod_sync::rockbox::Outgoing {
+            from,
+            root: file.folder,
+            to: file.to,
+        });
         names.push(file.path);
     }
     blocking(move || {
-        let placed = jackbird_ipod_sync::rockbox::send(&drive, "Music", &songs).map_err(sync_failure)?;
+        let placed = jackbird_ipod_sync::rockbox::send(&drive, &songs).map_err(sync_failure)?;
         Ok(names
             .into_iter()
             .zip(placed)

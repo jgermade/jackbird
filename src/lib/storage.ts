@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   peakFall: "jackbird.peakFall",
   /** Each iPod's library last shown, Apple's or Rockbox's, by its name (W7, RECORD/2026-11-14.ipod-sync.WIP.md): a JSON object. */
   ipodLibraries: "jackbird.ipodLibraries",
+  /** Where songs sent to Rockbox's library go: the root folders and patterns, everyone's and the compilations' (a JSON object: helpers/ipod.ts `RockboxLayout`). */
+  rockboxLayout: "jackbird.rockboxLayout",
   /** Where the rename tab looks an album up: musicbrainz, discogs or both, comma-separated (lib/lookup.ts). */
   lookupSources: "jackbird.lookupSources",
   /** Discogs' personal token, optional (lib/lookup.ts): sent to api.discogs.com alone. */

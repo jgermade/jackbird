@@ -6,7 +6,8 @@
 import { showToast } from "./toast";
 import { $reactive, $toRaw } from "jq79";
 import { parseSaved } from "../helpers/instance";
-import { isRockboxSendable, isSendable, likelyDuplicates, rockboxPath, sendableTo, type SendCandidate, type SendLibrary } from "../helpers/ipod";
+import { DEFAULT_ROCKBOX_LAYOUT, isRockboxSendable, isSendable, likelyDuplicates, rockboxPlace, rockboxShown, sendableTo, type RockboxLayout, type SendCandidate, type SendLibrary } from "../helpers/ipod";
+import { isCompilation } from "../helpers/metadata";
 import type { RootWorkspace } from "../types";
 import { t, tn } from "./i18n";
 import { library } from "./library";
@@ -14,6 +15,7 @@ import { isDesktop, isPhone } from "./platform";
 import { closeRoot, hydrateRoot, updateRoots } from "./roots";
 import { libraryShownFor, loadIpodInfo, preferredLibrary } from "./ipod-info";
 import type { IpodInfo } from "./sources/ipod";
+import { readStored, STORAGE_KEYS, writeStored } from "./storage";
 
 /** What the iPod dialog asks. */
 export type IpodDialog =
@@ -36,9 +38,22 @@ export type IpodDialog =
     }
   | { mode: "remove"; rootId: string; paths: string[]; label: string };
 
+/** The Rockbox layout kept from last time: each field stored, else its default (a blank one stays blank). */
+function storedLayout(): RockboxLayout {
+  try {
+    const stored = JSON.parse(readStored(STORAGE_KEYS.rockboxLayout) ?? "{}") as Partial<Record<keyof RockboxLayout, unknown>>;
+    const field = (key: keyof RockboxLayout): string => (typeof stored[key] === "string" ? stored[key] : DEFAULT_ROCKBOX_LAYOUT[key]);
+    return { root: field("root"), pattern: field("pattern"), compilationRoot: field("compilationRoot"), compilationPattern: field("compilationPattern") };
+  } catch {
+    return { ...DEFAULT_ROCKBOX_LAYOUT };
+  }
+}
+
 export const ipods = $reactive({
   /** The iPods plugged in, as last looked for. */
   found: [] as IpodInfo[],
+  /** Where songs sent to Rockbox's library go (the person's, kept for the next time). */
+  rockbox: storedLayout(),
   dialog: null as IpodDialog | null,
   busy: false,
   error: "",
@@ -199,8 +214,10 @@ export async function askSend(rootId: string, trackIds: string[]): Promise<void>
       path: track.relativePath,
       title: track.metadata.title || track.name,
       artist: track.metadata.artist,
+      name: track.name,
+      metadata: track.metadata,
       apple: isSendable(track.relativePath, track.audio),
-      rockbox: isRockboxSendable(track.relativePath) ? rockboxPath(track.name, track.metadata) : null
+      rockbox: isRockboxSendable(track.relativePath)
     }));
   ipods.error = "";
   ipods.dialog = { mode: "send", targets, candidates, keepDuplicates: false, ...sendingTo(targets[0], candidates) };
@@ -234,6 +251,24 @@ export function filesToSend(dialog: Extract<IpodDialog, { mode: "send" }>): Send
   return dialog.files.filter((_, index) => !leftOut.has(index));
 }
 
+/** Changes one of the Rockbox layout's fields, kept for the next time. */
+export function setRockboxLayout(key: keyof RockboxLayout, value: string): void {
+  ipods.rockbox = { ...ipods.rockbox, [key]: value };
+  writeStored(STORAGE_KEYS.rockboxLayout, JSON.stringify(ipods.rockbox));
+}
+
+/** Where a song goes in Rockbox's library, by the layout. */
+export const rockboxPlaceOf = (song: SendCandidate) => rockboxPlace(song.name, song.metadata, ipods.rockbox);
+
+/** Where a song goes in Rockbox's library, from the drive's root, as the dialog lists it. */
+export const rockboxShownOf = (song: SendCandidate): string => rockboxShown(rockboxPlaceOf(song));
+
+/** Whether a send's songs include a compilation: the dialog then shows the compilations' root and pattern too. */
+export const sendsCompilations = (files: readonly SendCandidate[]): boolean => files.some((song) => isCompilation({ compilation: String(song.metadata.compilation ?? "") }));
+
+/** Whether a root folder of the layout that these songs go by is refused (none of Rockbox's): nothing is sent until it is mended. */
+export const rockboxRootRefused = (files: readonly SendCandidate[]): boolean => files.some((song) => rockboxPlaceOf(song).folder === "");
+
 /** Sends what the dialog lists. */
 export async function confirmSend(): Promise<void> {
   const dialog = ipods.dialog;
@@ -243,6 +278,7 @@ export async function confirmSend(): Promise<void> {
     ipods.dialog = null;
     return;
   }
+  if (dialog.library === "rockbox" && rockboxRootRefused(files)) return;
   ipods.busy = true;
   ipods.error = "";
   try {
@@ -250,7 +286,10 @@ export async function confirmSend(): Promise<void> {
     if (dialog.library === "rockbox") {
       const sent = await sendToRockbox(
         dialog.target,
-        files.map(({ root, path, rockbox }) => ({ root, path, to: rockbox ?? "" }))
+        files.map((song) => {
+          const place = rockboxPlaceOf(song);
+          return { root: song.root, path: song.path, folder: place.folder, to: place.path };
+        })
       );
       ipods.done = tn("ipod.sentRockbox", sent.length);
     } else {
