@@ -387,7 +387,7 @@ pub async fn ipod_send(
         let offset = jackbird_ipod_sync::local_offset(now);
         let mut sent = Vec::new();
         for (name, file) in resolved {
-            let song = jackbird_ipod_sync::read_mp3(&file, &jackbird_ipod_sync::local_offset).map_err(sync_failure)?;
+            let song = jackbird_ipod_sync::read_song(&file, &jackbird_ipod_sync::local_offset).map_err(sync_failure)?;
             let cover = jackbird_ipod_sync::read_cover(&file);
             let added = device
                 .add(

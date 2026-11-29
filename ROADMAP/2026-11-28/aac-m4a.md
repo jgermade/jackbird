@@ -39,7 +39,8 @@ gantt
     V Checks by hand on the Mac       :active, v, 2026-11-29, 1d
     R Pull requests                   :done, r, 2026-11-28, 1d
     N Tags after the audio (NeedTail) :done, n, 2026-11-28, 1d
-    S Sending AAC to an iPod          :s, after r, 3d
+    S Sending AAC to an iPod          :active, s, 2026-11-28, 1d
+    G Gapless data for AAC on an iPod  :g, after s, 2d
 ```
 
 | Step | Done when |
@@ -61,4 +62,5 @@ gantt
 | R | Pull requests: `fix/copy-to-library-server`, then `feat/aac-m4a`. | merged |
 | N | `layout` asks for a range at a file's end (`NeedRange`), so an `.m4a` with `moov` after its audio is read and saved without holding it whole (`crates/tags`, `crates/core`'s and the web's loops, the wire). | an `ffmpeg`-made `.m4a` saved with only its `moov` read |
 | S | Sending AAC to an iPod: its database entries for an `.m4a` (file type, codec), with ROADMAP/2026-11-14/ipod-sync.md. | an AAC song sent from jackbird plays on the nano |
+| G | Gapless data for the AAC songs jackbird sends: the delay and drain from the file (iTunSMPB, the edit list), and the fourth number (`0xf8`, "last frame resync") once its rule is found on the nano's 1468 songs. | an album sent from jackbird plays without gaps on the nano |
 | Small | The codec mark from the engine (AAC or ALAC) rather than by bit rate for a folder's `.m4a`; the landing page's "MP3 · FLAC"; a gapless run of songs converted for a shared device (each reopens today). | each done |

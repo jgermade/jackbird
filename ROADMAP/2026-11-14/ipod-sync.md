@@ -15,7 +15,7 @@ own devices.
 **2026-11-28.** The nano's AAC songs (1468 of its 1759, re-encoded by Music on sync, their tags
 only in its database) are copied with their tags and covers to My music and to folders, and play in
 the desktop app's native output: ROADMAP/2026-11-28/aac-m4a.md. Sending AAC to an iPod is still to
-come (step S there). The classic's writing (`hash58`), sending to Rockbox's library, the classic's
+come (step S there), done the same day: AAC songs go to the nano 6G and 7G as Apple writes its own. The classic's writing (`hash58`), sending to Rockbox's library, the classic's
 FamilyID and the web's writing are as below.
 
 **Progress (2026-11-15, end of the cloud session).**
@@ -98,6 +98,7 @@ gantt
 - **Rockbox.** It answers no vendor request, so `SysInfoExtended` is read with the iPod in Apple's
   firmware, once.
 
-**Not in it.** Play counts shown in jackbird, podcasts, writing AAC and ALAC, FLAC conversion,
-the shuffle, the iPod touch and the iPhone. Reading AAC works: Apple's library lists them, and
-the app's tag engine does not read them, so Rockbox's library leaves them out.
+**Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
+shuffle, the iPod touch and the iPhone. AAC (`.m4a`) is read, listed in both libraries, and sent
+to the nano 6G and 7G since 2026-11-28 (ROADMAP/2026-11-28/aac-m4a.md, S), without gapless data
+yet.

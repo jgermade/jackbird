@@ -280,3 +280,46 @@ fn an_ipod_without_its_sections() {
         Err(AddError::Missing("track list"))
     );
 }
+
+#[test]
+fn an_aac_song_gets_its_own_kind_and_the_next_one_shares_it() {
+    use crate::song::FileType;
+    let mut ipod = ipod();
+    let mut random = counter();
+    let col = |t: &Table, c: &str| -> Vec<Value> { t.rows.iter().map(|r| t.get(r, c)).collect() };
+    let aac = |title: &str, path: &str| Song {
+        file_type: FileType::Aac,
+        ..song(title, path)
+    };
+    let mp3 = add(&mut ipod, song("One", "F01/AAAA.mp3"), None, NOW, &mut random).unwrap();
+    let a = add(&mut ipod, aac("Two", "F01/BBBB.m4a"), None, NOW, &mut random).unwrap();
+    let b = add(&mut ipod, aac("Three", "F02/CCCC.m4a"), None, NOW, &mut random).unwrap();
+    assert_eq!(
+        (mp3.kind.as_str(), a.kind.as_str(), b.kind.as_str()),
+        (MP3_KIND, AAC_KIND, AAC_KIND)
+    );
+    let kinds = rows(&ipod, "Library.itdb", "location_kind_map");
+    assert_eq!(
+        col(kinds, "kind"),
+        [Value::Text(MP3_KIND.into()), Value::Text(AAC_KIND.into())]
+    );
+    let locations = rows(&ipod, "Locations.itdb", "location");
+    let extensions = col(locations, "extension");
+    let kind_ids = col(locations, "kind_id");
+    assert_eq!(
+        extensions,
+        [
+            Value::Integer(i64::from(crate::song::MP3)),
+            Value::Integer(i64::from(crate::song::M4A)),
+            Value::Integer(i64::from(crate::song::M4A))
+        ]
+    );
+    assert_ne!(kind_ids[0], kind_ids[1]);
+    assert_eq!(kind_ids[1], kind_ids[2]);
+    let formats = col(rows(&ipod, "Library.itdb", "avformat_info"), "audio_format");
+    assert_eq!(formats, [Value::Integer(301), Value::Integer(502), Value::Integer(502)]);
+    // Listed back from the tree as the device's songs are.
+    let db = crate::db::parse(&ipod.tree.write().unwrap()).unwrap();
+    assert_eq!(db.tracks[1].file_type.as_deref(), Some(AAC_KIND));
+    assert_eq!(db.tracks[1].path().as_deref(), Some("iPod_Control/Music/F01/BBBB.m4a"));
+}

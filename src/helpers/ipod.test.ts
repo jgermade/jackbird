@@ -43,6 +43,10 @@ describe("sending to an iPod", () => {
     assert.equal(isSendable("Rock/Song.MP3"), true);
     assert.equal(isSendable("Rock/Song.flac"), false);
     assert.equal(isSendable("Rock/mp3"), false);
+    assert.equal(isSendable("Rock/Song.m4a"), true);
+    assert.equal(isSendable("Rock/Song.M4A", { bits: 0 }), true);
+    assert.equal(isSendable("Rock/Lossless.m4a", { bits: 16 }), false);
+    assert.equal(isSendable("Rock/Song.mp3", { bits: 16 }), true);
   });
 });
 

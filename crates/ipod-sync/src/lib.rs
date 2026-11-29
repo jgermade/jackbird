@@ -1,18 +1,19 @@
-//! Adding MP3s to a mounted iPod nano 6G or 7G (N4c of
-//! `RECORD/2026-11-14.ipod-sync.WIP.md`).
+//! Adding MP3 and AAC songs to a mounted iPod nano 6G or 7G (N4c of
+//! `RECORD/2026-11-14.ipod-sync.WIP.md`; AAC, S of `RECORD/2026-11-28.aac-m4a.WIP.md`).
 //!
 //! - [`open`] reads the iPod's databases, and its `SysInfoExtended` from the
 //!   copy on its disk (`ipod-info --save-sysinfo` writes it).
-//! - [`read_mp3`] makes a [`Song`] of a file: its tags (`jackbird-tags`), its
-//!   audio ([`mpeg`]), its size and date.
+//! - [`read_song`] makes a [`Song`] of a file: its tags (`jackbird-tags`), its
+//!   audio (an MP3's from [`mpeg`], an AAC file's from its sound track,
+//!   `jackbird-mp4`), its size and date.
 //! - [`Device::add`] places each song under `iPod_Control/Music/Fnn/` and adds it
 //!   to the databases in memory ([`jackbird_ipod::add`]), with its cover when it
 //!   has one ([`jackbird_ipod::artwork`]).
 //! - [`Device::remove`] takes a song out of them ([`jackbird_ipod::remove`]).
 //! - [`Device::commit`] writes it all: the new databases are made in a staging
-//!   folder and checked, the MP3s copied, then each database is swapped in,
+//!   folder and checked, the songs copied, then each database is swapped in,
 //!   its old file kept, the `iTunesCDB` last. A failure at
-//!   any step puts the old files back and removes the copied MP3s. The old
+//!   any step puts the old files back and removes the copied songs. The old
 //!   files are kept in `iPod_Control/iTunes/.jackbird-backups/<when>/`.
 
 pub mod cover;
@@ -27,7 +28,7 @@ use jackbird_ipod::add::{self, Ipod};
 use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
 use jackbird_ipod::device::{Guid, find_guid};
 use jackbird_ipod::library::{self, schema::FILES};
-use jackbird_ipod::song::{Song, Stamp};
+use jackbird_ipod::song::{FileType, Song, Stamp};
 use jackbird_ipod::{cdb, chunk, db, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
@@ -217,17 +218,108 @@ pub fn read_cover(path: &Path) -> Option<Cover> {
     cover::decode(&cover.data)
 }
 
-/// A song of an MP3 file: its tags, its audio, its size, and when it was last
-/// changed (with the local offset `offset_at` gives for that moment). Its
-/// place on the iPod, IDs and the rest are set when it is added.
-pub fn read_mp3(path: &Path, offset_at: &dyn Fn(i64) -> i32) -> Result<Song, Error> {
+/// What the iPod's databases keep of a song's audio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SongAudio {
+    /// Its file type.
+    pub file_type: FileType,
+    /// Its length in samples (an AAC song's without its priming and padding).
+    pub samples: u64,
+    /// Its length in milliseconds.
+    pub length_ms: u32,
+    /// Its bit rate, kbit/s.
+    pub bitrate: u32,
+    /// Its sample rate, Hz.
+    pub sample_rate: u32,
+    /// Whether its bit rate varies.
+    pub vbr: bool,
+}
+
+/// An MP3's audio, from its MPEG frames.
+fn mp3_audio(bytes: &[u8]) -> Result<SongAudio, String> {
+    let audio = mpeg::audio(bytes).ok_or("no MPEG audio in it")?;
+    Ok(SongAudio {
+        file_type: FileType::Mp3,
+        samples: audio.samples,
+        length_ms: audio.length_ms,
+        bitrate: audio.bitrate,
+        sample_rate: audio.first.sample_rate,
+        vbr: audio.first.vbr.is_some(),
+    })
+}
+
+/// An AAC file's audio, from its sound track: its frames without the priming and padding
+/// (iTunes' `iTunSMPB`, else the edit list, else the whole track), the length in milliseconds from
+/// them, the bit rate its description gives (else its audio's bytes over its length), and a
+/// constant bit rate, as Apple marks them. Apple Lossless is refused: no song on the owner's devices shows what Apple writes for
+/// it.
+pub fn aac_audio(bytes: &[u8]) -> Result<SongAudio, String> {
+    let (boxes, _) = jackbird_mp4::top_level(bytes, bytes.len() as u64).map_err(|e| e.to_string())?;
+    let content = |kind: &[u8; 4]| {
+        boxes
+            .iter()
+            .find(|placed| placed.header.kind == *kind)
+            .map(|placed| placed.content())
+    };
+    let moov = content(b"moov").ok_or("no moov")?;
+    let moov = bytes
+        .get(moov.start as usize..moov.end as usize)
+        .ok_or("moov is cut short")?;
+    let track = jackbird_mp4::audio_track(moov)
+        .map_err(|e| e.to_string())?
+        .ok_or("no sound track")?;
+    match track.codec {
+        jackbird_mp4::Codec::Aac => {}
+        jackbird_mp4::Codec::Alac => return Err("Apple Lossless is not sent to an iPod yet".into()),
+        _ => return Err("its audio is not AAC".into()),
+    }
+    if track.sample_rate == 0 || track.timescale == 0 {
+        return Err("its length cannot be read".into());
+    }
+    let whole = track.duration * u64::from(track.sample_rate) / u64::from(track.timescale);
+    let samples = match jackbird_mp4::trim(moov).map_err(|e| e.to_string())? {
+        Some(jackbird_mp4::Trim {
+            frames: Some(frames), ..
+        }) => frames,
+        Some(jackbird_mp4::Trim { delay, frames: None }) => whole.saturating_sub(delay),
+        None => whole,
+    };
+    let length_ms = samples * 1000 / u64::from(track.sample_rate);
+    let audio_bytes = content(b"mdat").map_or(0, |mdat| mdat.end - mdat.start);
+    let bitrate = if track.avg_bitrate > 0 {
+        (u64::from(track.avg_bitrate) + 500) / 1000
+    } else {
+        (audio_bytes * 8).checked_div(length_ms).unwrap_or(0)
+    };
+    Ok(SongAudio {
+        file_type: FileType::Aac,
+        samples,
+        length_ms: u32::try_from(length_ms).map_err(|_| "too long")?,
+        bitrate: u32::try_from(bitrate).map_err(|_| "its bit rate cannot be read")?,
+        sample_rate: track.sample_rate,
+        // Apple marks its AAC songs as of a constant bit rate (1465 of the nano's 1468, whatever
+        // their esds says; `ipod-check`, 2026-11-28).
+        vbr: false,
+    })
+}
+
+/// A song's audio, by its format as the tag engine reads it: an MP3's, or an AAC file's.
+pub fn song_audio(bytes: &[u8], format: jackbird_tags::Format) -> Result<SongAudio, String> {
+    match format {
+        jackbird_tags::Format::Mp3 => mp3_audio(bytes),
+        jackbird_tags::Format::Mp4 => aac_audio(bytes),
+        jackbird_tags::Format::Flac => Err("FLAC is not sent to an iPod".into()),
+    }
+}
+
+/// A song of an MP3 or AAC file: its tags, its audio, its size, and when it was last changed
+/// (with the local offset `offset_at` gives for that moment). Its place on the iPod, IDs and the
+/// rest are set when it is added.
+pub fn read_song(path: &Path, offset_at: &dyn Fn(i64) -> i32) -> Result<Song, Error> {
     let bytes = std::fs::read(path).map_err(io(path))?;
     let size = u32::try_from(bytes.len()).map_err(|_| err(format!("{}: larger than 4 GB", path.display())))?;
-    let tags = jackbird_tags::read(&bytes).map_err(|e| err(format!("{}: {e:?}", path.display())))?;
-    if tags.format != jackbird_tags::Format::Mp3 {
-        return Err(err(format!("{}: not an MP3", path.display())));
-    }
-    let audio = mpeg::audio(&bytes).ok_or_else(|| err(format!("{}: no MPEG audio in it", path.display())))?;
+    let tags = jackbird_tags::read(&bytes).map_err(|e| err(format!("{}: {e}", path.display())))?;
+    let audio = song_audio(&bytes, tags.format).map_err(|why| err(format!("{}: {why}", path.display())))?;
     if audio.samples == 0 {
         return Err(err(format!("{}: its length cannot be read", path.display())));
     }
@@ -243,12 +335,13 @@ pub fn read_mp3(path: &Path, offset_at: &dyn Fn(i64) -> i32) -> Result<Song, Err
         album: some(&f.album),
         album_artist: some(&f.album_artist),
         genre: some(&f.genre).map(|g| genres::name(&g)),
+        file_type: audio.file_type,
         size,
         length_ms: audio.length_ms,
         samples: audio.samples,
         bitrate: audio.bitrate,
-        sample_rate: audio.first.sample_rate,
-        vbr: audio.first.vbr.is_some(),
+        sample_rate: audio.sample_rate,
+        vbr: audio.vbr,
         track_number: number(&f.track),
         track_count: total(&f.track),
         disc_number: number(&f.disc),
@@ -312,7 +405,7 @@ impl Device {
         }
     }
 
-    /// Adds an MP3 to the databases in memory, into the master playlist and
+    /// Adds a song (an MP3 or an AAC file) to the databases in memory, into the master playlist and
     /// `playlist` when one is named; the file is copied on [`Device::commit`].
     /// `now` is when it is added, with its local offset.
     /// With a `cover`, the song shows it: its album's image when another of
@@ -326,7 +419,7 @@ impl Device {
         now: Stamp,
         cover: Option<&Cover>,
     ) -> Result<Song, Error> {
-        let path = self.place("mp3")?;
+        let path = self.place(song.file_type.extension())?;
         let song = Song {
             path: path.clone(),
             ..song
@@ -645,6 +738,48 @@ mod tests {
         }
         assert_eq!(read_cover(&fixtures.join("mp3-no-tag.mp3")), None);
         assert_eq!(read_cover(Path::new("/nonexistent.mp3")), None);
+    }
+
+    #[test]
+    fn aac_songs_have_their_frames_without_priming_and_padding() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tags");
+        // The valid frames macOS's `afinfo` gives a file made by a tool (2026-11-28): afconvert's
+        // own iTunSMPB, ffmpeg's edit list; the length in ms from them. The built fixtures carry an
+        // iTunSMPB of make-m4a.mjs' own (`0x2C40`, 11,328 frames), which iTunes' rule puts first, as
+        // jackbird's player does; `afinfo` goes by their edit list (11,025) instead.
+        for (name, frames, ms) in [
+            ("m4a-faststart-padded", 11_328, 513),
+            ("m4a-moov-last", 11_328, 513),
+            ("m4a-made-by-afconvert", 11_025, 500),
+            ("m4a-made-by-ffmpeg-long", 661_500, 30_000),
+        ] {
+            let song =
+                read_song(&fixtures.join(format!("{name}.m4a")), &|_| 0).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(song.file_type, FileType::Aac, "{name}");
+            assert_eq!((song.samples, song.length_ms), (frames, ms), "{name}");
+            assert_eq!(song.sample_rate, 22_050, "{name}");
+            assert!((10..=40).contains(&song.bitrate), "{name}: {} kbit/s", song.bitrate);
+        }
+        let long = read_song(&fixtures.join("m4a-made-by-ffmpeg-long.m4a"), &|_| 0).unwrap();
+        assert_eq!(
+            (
+                long.title.as_deref(),
+                long.artist.as_deref(),
+                long.year,
+                long.track_number,
+                long.track_count
+            ),
+            (Some("Long"), Some("Artist"), 2001, 3, 12)
+        );
+        let padded = read_song(&fixtures.join("m4a-faststart-padded.m4a"), &|_| 0).unwrap();
+        assert_eq!(padded.title.as_deref(), Some("Before"));
+        assert!(read_cover(&fixtures.join("m4a-faststart-padded.m4a")).is_some());
+        // Apple Lossless and FLAC are not sent; an MP3 still is.
+        let refused = |name: &str| read_song(&fixtures.join(name), &|_| 0).unwrap_err().0;
+        assert!(refused("m4a-alac-png.m4a").contains("Apple Lossless is not sent"));
+        assert!(refused("flac-full.flac").contains("FLAC is not sent"));
+        let mp3 = read_song(&fixtures.join("mp3-v23-padded.mp3"), &|_| 0).unwrap();
+        assert_eq!(mp3.file_type, FileType::Mp3);
     }
 
     #[test]

@@ -1,8 +1,8 @@
-//! `ipod-add`: copies MP3s onto a mounted iPod nano 6G or 7G and adds them to
+//! `ipod-add`: copies MP3 and AAC songs onto a mounted iPod nano 6G or 7G and adds them to
 //! its databases, into the master playlist and a playlist when one is named.
 //!
 //! ```text
-//! cargo run -p jackbird-ipod-sync --bin ipod-add -- <the iPod's root> <file.mp3>… [--playlist <name>]
+//! cargo run -p jackbird-ipod-sync --bin ipod-add -- <the iPod's root> <file.mp3|file.m4a>… [--playlist <name>]
 //! ```
 //!
 //! The root may be a copy of an iPod (a folder holding its `iPod_Control/`):
@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use jackbird_ipod::song::Stamp;
-use jackbird_ipod_sync::{local_offset, open, read_cover, read_mp3};
+use jackbird_ipod_sync::{local_offset, open, read_cover, read_song};
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
@@ -30,7 +30,7 @@ fn main() -> ExitCode {
         }
     }
     let (Some(root), false) = (root, files.is_empty()) else {
-        eprintln!("usage: ipod-add <the iPod's root> <file.mp3>… [--playlist <name>]");
+        eprintln!("usage: ipod-add <the iPod's root> <file.mp3|file.m4a>… [--playlist <name>]");
         return ExitCode::from(2);
     };
     match run(&root, &files, playlist.as_deref()) {
@@ -49,7 +49,7 @@ fn run(root: &std::path::Path, files: &[PathBuf], playlist: Option<&str>) -> Res
         .map_or(0, |d| d.as_secs() as i64);
     let offset = local_offset(now);
     for file in files {
-        let song = read_mp3(file, &local_offset).map_err(|e| e.to_string())?;
+        let song = read_song(file, &local_offset).map_err(|e| e.to_string())?;
         let added = device
             .add(
                 file,
