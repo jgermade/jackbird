@@ -7,8 +7,9 @@
 //! - **The player** ([`Player`]): a thread that decodes ahead into a [`Pipe`], from which the
 //!   output takes what it plays. The next song is decoded into the same pipe when its format is
 //!   the same (gapless); another format reopens the output once the first has played, unless
-//!   the person chose gapless or crossfade in the shared mode: then it is converted to the open
-//!   output's format ([`Converter`], `rubato`'s resampler) and follows in the same opening.
+//!   the person chose gapless or crossfade in the shared mode, or the output would open again at
+//!   the format it has (a shared device that takes neither song's rate): then it is converted to
+//!   the open output's format ([`Converter`], `rubato`'s resampler) and follows in the same opening.
 //! - **Outputs** ([`Output`]): a device, shared (the system's mixer) or exclusive (macOS's hog
 //!   mode, WASAPI's exclusive mode, ALSA's `hw:` devices), behind the `device` feature; and a
 //!   capture output, which records what a device would have been given (the tests).
