@@ -389,6 +389,15 @@ fn check_songs(tree: &chunk::Chunk, rows: &[library::Rows]) -> bool {
             size: int(get(&loc, l, "file_size")) as u32,
             length_ms: int(g("total_time_ms")) as u32,
             samples: int(get(&av, a, "duration")) as u64,
+            gapless: match get(&av, a, "gapless_heuristic_info") {
+                Value::Integer(heuristic) if heuristic != 0 => Some(song::Gapless {
+                    delay: int(get(&av, a, "gapless_encoding_delay")) as u32,
+                    drain: int(get(&av, a, "gapless_encoding_drain")) as u32,
+                    resync: int(get(&av, a, "gapless_last_frame_resynch")) as u64,
+                    heuristic: heuristic as u32,
+                }),
+                _ => None,
+            },
             bitrate: int(get(&av, a, "bit_rate")) as u32,
             sample_rate: int(get(&av, a, "sample_rate")) as u32,
             vbr: h[0x1c] == 1,
