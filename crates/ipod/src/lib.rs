@@ -28,6 +28,7 @@ pub mod chunk;
 pub mod collate;
 pub mod db;
 pub mod device;
+pub mod hash58;
 pub mod hashab;
 pub mod itunesdb;
 pub mod library;

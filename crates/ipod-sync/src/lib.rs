@@ -31,7 +31,7 @@ use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
 use jackbird_ipod::device::{Guid, find_guid};
 use jackbird_ipod::library::{self, schema::FILES};
 use jackbird_ipod::song::{FileType, GAPLESS_FROM_THE_FILE, Gapless, Song, Stamp};
-use jackbird_ipod::{cdb, chunk, db, hashab, sysinfo};
+use jackbird_ipod::{cdb, chunk, db, hash58, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
 /// Why the iPod could not be read or written: what failed, in words.
@@ -107,8 +107,52 @@ pub enum Kind {
         /// Its `SysInfoExtended`, for the library's post-process.
         extended: String,
     },
-    /// The iPod video 5G: an `iTunesDB` alone, with no checksum.
-    Plain,
+    /// The iPod video 5G, the classic 6G/7G and the nano 3G/4G: an `iTunesDB` alone, with no
+    /// checksum (the 5G's), or signed with `hash58` for its GUID (the others').
+    Plain {
+        /// The GUID its `hash58` is keyed on; `None` when it has no checksum.
+        hash58: Option<Guid>,
+    },
+}
+
+/// The FireWire GUID an iPod's disk names: its copy of `SysInfoExtended`, else its `SysInfo`'s
+/// `FirewireGuid`.
+pub fn guid_on_disk(root: &Path) -> Option<Guid> {
+    let device = root.join("iPod_Control").join("Device");
+    let read = |name: &str| {
+        std::fs::read(device.join(name))
+            .ok()
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+    };
+    let extended = read("SysInfoExtended")
+        .map(|x| sysinfo::extended_values(&x))
+        .unwrap_or_default();
+    let plain = read("SysInfo").map(|x| sysinfo::parse_sysinfo(&x)).unwrap_or_default();
+    find_guid(&extended, &plain, None).map(|(guid, _)| guid)
+}
+
+/// Whether jackbird may write an `iTunesDB` that names checksum `scheme`, and with which `hash58`
+/// GUID: none for no checksum; for `hash58`, the GUID on the disk, only when the database's present
+/// signature verifies with it (so a wrong key refuses before anything changes). `hash72` and the
+/// rest are refused.
+pub fn plain_signing(root: &Path, raw: &[u8], scheme: u16) -> Result<Option<Guid>, Error> {
+    match scheme {
+        0 => Ok(None),
+        hash58::SCHEME => {
+            let guid = guid_on_disk(root).ok_or_else(|| {
+                err("the iTunesDB is signed with hash58, and the iPod names no GUID on its disk (run `ipod-info --save-sysinfo` with it plugged in first)")
+            })?;
+            if !hash58::verify_database(raw, &guid.0) {
+                return Err(err(
+                    "the iTunesDB's hash58 signature does not verify for the iPod's GUID; jackbird leaves it alone",
+                ));
+            }
+            Ok(Some(guid))
+        }
+        _ => Err(err(
+            "the iTunesDB is signed with hash72 (an iPod nano 5G) or a scheme jackbird does not know: it does not write it yet",
+        )),
+    }
 }
 
 /// A mounted iPod, its databases in memory.
@@ -157,7 +201,8 @@ pub fn itunes(root: &Path) -> PathBuf {
     root.join("iPod_Control").join("iTunes")
 }
 
-/// Reads a mounted iPod nano 6G or 7G, or an iPod video 5G (an `iTunesDB` with no checksum).
+/// Reads a mounted iPod nano 6G or 7G, an iPod video 5G (an `iTunesDB` with no checksum), or an
+/// iPod whose `iTunesDB` is signed with `hash58` (the classic 6G/7G, the nano 3G/4G).
 pub fn open(root: &Path) -> Result<Device, Error> {
     if !itunes(root).join("iTunesCDB").exists() && itunes(root).join("iTunesDB").exists() {
         return open_plain(root);
@@ -212,21 +257,17 @@ pub fn open(root: &Path) -> Result<Device, Error> {
     })
 }
 
-/// Reads a mounted iPod video 5G: its `iTunesDB`, which must name no checksum and be laid out as
-/// the 5G's ([`jackbird_ipod::itunesdb::is_plain_database`]), and its `ArtworkDB`, whose images
-/// give the cover sizes.
+/// Reads a mounted iPod with an `iTunesDB` alone: it must name no checksum, or `hash58` signed for
+/// its GUID ([`plain_signing`]), and be laid out as the 5G's
+/// ([`jackbird_ipod::itunesdb::is_plain_database`]); and its `ArtworkDB`, whose images give the
+/// cover sizes.
 fn open_plain(root: &Path) -> Result<Device, Error> {
     let path = itunes(root).join("iTunesDB");
     let raw = std::fs::read(&path).map_err(io(&path))?;
-    if db::parse(&raw)
+    let scheme = db::parse(&raw)
         .map_err(|e| err(format!("iTunesDB: {e}")))?
-        .checksum_scheme
-        != 0
-    {
-        return Err(err(
-            "the iTunesDB is signed (an iPod classic or nano with hash58 or hash72): jackbird does not write it yet",
-        ));
-    }
+        .checksum_scheme;
+    let hash58 = plain_signing(root, &raw, scheme)?;
     let tree = chunk::parse(&raw).map_err(|e| err(format!("iTunesDB: {e}")))?;
     if !jackbird_ipod::itunesdb::is_plain_database(&tree) {
         return Err(err(
@@ -242,7 +283,7 @@ fn open_plain(root: &Path) -> Result<Device, Error> {
     let formats = artwork::formats_in(&artwork);
     Ok(Device {
         root: root.to_path_buf(),
-        kind: Kind::Plain,
+        kind: Kind::Plain { hash58 },
         ipod: Ipod { tree, rows: Vec::new() },
         copies: Vec::new(),
         removals: Vec::new(),
@@ -520,7 +561,7 @@ impl Device {
         };
         let mut added = match self.kind {
             Kind::Signed { .. } => add::add(&mut self.ipod, song, playlist, now, &mut random_u64).map_err(err)?,
-            Kind::Plain => {
+            Kind::Plain { .. } => {
                 jackbird_ipod::itunesdb::add(&mut self.ipod.tree, song, playlist, now, &mut random_u64).map_err(err)?
             }
         };
@@ -579,7 +620,7 @@ impl Device {
         let image = artwork::image_of(&self.ipod, pid);
         let removed = match self.kind {
             Kind::Signed { .. } => jackbird_ipod::remove::remove(&mut self.ipod, pid).map_err(err)?,
-            Kind::Plain => jackbird_ipod::itunesdb::remove(&mut self.ipod.tree, pid).map_err(err)?,
+            Kind::Plain { .. } => jackbird_ipod::itunesdb::remove(&mut self.ipod.tree, pid).map_err(err)?,
         };
         if let Some(id) = image {
             let other = artwork::other_song_of(&self.ipod, id, pid);
@@ -627,7 +668,7 @@ impl Device {
         }
         let database = match self.kind {
             Kind::Signed { .. } => "iTunesCDB",
-            Kind::Plain => "iTunesDB",
+            Kind::Plain { .. } => "iTunesDB",
         };
         targets.push((staging.join(database), itunes.join(database)));
         // The old files go to a folder of this sync's own, outside the
@@ -707,19 +748,32 @@ impl Device {
         Ok(())
     }
 
-    /// The 5G's: the new `iTunesDB` (and `ArtworkDB`) in `staging`, each read back as the iPod will
-    /// before anything on it changes. No library, no checksum.
+    /// The 5G's (and the `hash58` iPods'): the new `iTunesDB` (and `ArtworkDB`) in `staging`, each
+    /// read back as the iPod will before anything on it changes. No library; the `iTunesDB` signed
+    /// with `hash58` for the iPod's GUID, and that verified, when it was signed so.
     fn stage_plain(&self, staging: &Path) -> Result<(), Error> {
+        let Kind::Plain { hash58: guid } = &self.kind else {
+            return Err(err("not an iPod with an iTunesDB alone"));
+        };
         std::fs::create_dir_all(staging).map_err(io(staging))?;
         if self.artwork_changed {
             let bytes = self.artwork.write().map_err(|e| err(format!("ArtworkDB: {e}")))?;
             ArtworkDb::parse(&bytes).map_err(|e| err(format!("the new ArtworkDB: {e}")))?;
             write_synced(&staging.join("ArtworkDB"), &bytes)?;
         }
-        let bytes = self.ipod.tree.write().map_err(|e| err(format!("iTunesDB: {e}")))?;
+        let mut bytes = self.ipod.tree.write().map_err(|e| err(format!("iTunesDB: {e}")))?;
+        if let Some(guid) = guid {
+            if !hash58::sign_database(&mut bytes, &guid.0) {
+                return Err(err("the iTunesDB is too short to sign"));
+            }
+            if !hash58::verify_database(&bytes, &guid.0) {
+                return Err(err("the new hash58 signature does not verify"));
+            }
+        }
         let back = db::parse(&bytes).map_err(|e| err(format!("the new iTunesDB: {e}")))?;
-        if back.checksum_scheme != 0 {
-            return Err(err("the new iTunesDB names a checksum"));
+        let expected = if guid.is_some() { hash58::SCHEME } else { 0 };
+        if back.checksum_scheme != expected {
+            return Err(err("the new iTunesDB names another checksum"));
         }
         write_synced(&staging.join("iTunesDB"), &bytes)
     }
@@ -850,6 +904,35 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_itunesdb_is_written_unsigned_or_with_a_hash58_that_verifies_for_the_guid_on_its_disk() {
+        let root = std::env::temp_dir().join(format!("jackbird-hash58-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let device = root.join("iPod_Control").join("Device");
+        std::fs::create_dir_all(&device).unwrap();
+        let guid = [0x00, 0x0A, 0x27, 0x00, 0x13, 0x9B, 0x5E, 0x1F];
+        let mut raw: Vec<u8> = (0..0x200u32).map(|i| (i * 13) as u8).collect();
+        // No checksum: nothing to sign with, whatever the disk says.
+        assert_eq!(plain_signing(&root, &raw, 0).unwrap(), None);
+        // hash58 with no GUID on the disk: refused.
+        assert!(hash58::sign_database(&mut raw, &guid));
+        assert!(plain_signing(&root, &raw, 1).unwrap_err().0.contains("no GUID"));
+        // With SysInfo's GUID, and the signature its own: that GUID.
+        std::fs::write(
+            device.join("SysInfo"),
+            "ModelNumStr: xB150\nFirewireGuid: 0x000A2700139B5E1F\n",
+        )
+        .unwrap();
+        assert_eq!(plain_signing(&root, &raw, 1).unwrap(), Some(Guid(guid)));
+        // A signature that does not verify (another GUID's, or the database changed): refused.
+        std::fs::write(device.join("SysInfo"), "FirewireGuid: 0x000A2700139B5E1E\n").unwrap();
+        assert!(plain_signing(&root, &raw, 1).unwrap_err().0.contains("does not verify"));
+        // hash72, and schemes not known: refused.
+        assert!(plain_signing(&root, &raw, 2).unwrap_err().0.contains("hash72"));
+        assert!(plain_signing(&root, &raw, 9).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn covers_of_files() {
