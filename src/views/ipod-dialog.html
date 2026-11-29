@@ -38,7 +38,8 @@
           </li>
         </ul>
       </div>
-      <p class="warning">{{ t("ipod.macWarning") }}</p>
+      <p :if="send()?.library === 'apple'" class="warning">{{ t("ipod.macWarning") }}</p>
+      <p :if="send()?.library === 'rockbox'" class="hint">{{ t("ipod.rockboxHint") }}</p>
       <div :if="duplicateTitles().length > 0" class="duplicates">
         <p class="hint">{{ tn("ipod.duplicates", duplicateTitles().length) }}</p>
         <ul class="names">
@@ -46,7 +47,7 @@
         </ul>
         <Checkbox :model="keeping()" @change="keep($event.detail)">{{ t("ipod.keepDuplicates") }}</Checkbox>
       </div>
-      <p :if="(send()?.skipped ?? 0) > 0" class="hint">{{ tn("ipod.skipped", send()?.skipped ?? 0) }}</p>
+      <p :if="(send()?.skipped ?? 0) > 0" class="hint">{{ tn(send()?.library === "rockbox" ? "ipod.skippedRockbox" : "ipod.skipped", send()?.skipped ?? 0) }}</p>
       <p :if="toSend() === 0" class="hint">{{ t("ipod.nothing") }}</p>
     </div>
     <div :if="ipods.dialog?.mode === 'remove'" class="body">

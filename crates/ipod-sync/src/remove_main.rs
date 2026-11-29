@@ -64,6 +64,34 @@ fn find(root: &std::path::Path, needle: &str) -> Result<(), String> {
     let (items, locations) = (table("Library.itdb", "item"), table("Locations.itdb", "location"));
     let needle = folded(needle);
     let mut found = 0;
+    // An iPod video 5G has no library: its songs' own records say it all (their dates in local time).
+    if device.ipod.rows.is_empty() {
+        for song in jackbird_ipod::itunesdb::songs(&device.ipod.tree) {
+            let field = |f: &Option<String>| f.clone().unwrap_or_default();
+            let (title, artist, album) = (field(&song.title), field(&song.artist), field(&song.album));
+            if ![&title, &artist, &album].iter().any(|f| folded(f).contains(&needle)) {
+                continue;
+            }
+            found += 1;
+            let added = if song.added.unix > 0 {
+                format_utc(song.added.unix)
+            } else {
+                "?".into()
+            };
+            println!(
+                "{}  {title} — {artist} — {album}  [{}, added {added} local{}]",
+                song.pid,
+                song.path,
+                if song.artwork_id.is_some() {
+                    ", with artwork"
+                } else {
+                    ", no artwork"
+                }
+            );
+        }
+        println!("{found} found");
+        return Ok(());
+    }
     for row in &items.rows {
         let (title, artist, album) = (
             text(&items, row, "title"),

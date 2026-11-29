@@ -23,7 +23,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 /** An iPod mounted on this machine. */
-export type IpodInfo = { path: string; name: string; writable: boolean; reason: string | null; needsSysinfo: boolean };
+export type IpodInfo = { path: string; name: string; writable: boolean; reason: string | null; needsSysinfo: boolean; rockbox: boolean };
 
 /** A song sent: its path in the folder, where it went, and whether its cover went with it. */
 export type Sent = { path: string; to: string; cover: boolean };
@@ -44,6 +44,10 @@ export const saveSysinfo = (path: string): Promise<void> => call<void>("ipod_sav
 /** Sends files of the app's open folders to an iPod: into its master playlist, and `playlist` when named. */
 export const sendFiles = (path: string, files: { root: string; path: string }[], playlist?: string): Promise<Sent[]> =>
   call<Sent[]>("ipod_send", { path, files, playlist: playlist ?? null });
+
+/** Sends files to an iPod's Rockbox library (C2): each copied into `Music/`, at `to` under its format's folder. */
+export const sendToRockbox = (path: string, files: { root: string; path: string; to: string }[]): Promise<Sent[]> =>
+  call<Sent[]>("ipod_rockbox_send", { path, files });
 
 /** Ejects an iPod: the system asked to let its drive go (W6). */
 export const ejectDrive = (path: string): Promise<void> => call<void>("ipod_eject", { path });

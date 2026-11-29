@@ -146,7 +146,7 @@ pub fn highest_id(tree: &Chunk) -> u32 {
 /// An album's `mhia`: its name (200), its artist as the album shows it (201)
 /// and its album artist when it has one (202); compilations have `0x102` at
 /// `0x1C`, and `0x20` is an ID of its own.
-fn mhia(id: u32, pid: i64, song: &Song, extra_id: u64) -> Chunk {
+pub(crate) fn mhia(id: u32, pid: i64, song: &Song, extra_id: u64) -> Chunk {
     let mut h = vec![0u8; 0x58];
     put(&mut h, 0, b"mhia");
     put(&mut h, 4, &0x58u32.to_le_bytes());
@@ -199,7 +199,7 @@ fn mhii(id: u32, pid: i64, name: Option<&str>, sort: Option<&str>) -> Chunk {
 
 /// A playlist item: the song's ID and pid, when it was added, an ID of its own
 /// (`0x14`, and again in its position `mhod`, type 100) and a 64-bit one (`0x3C`).
-fn mhip(id: u32, song: &Song, added: Stamp, extra_id: u64) -> Chunk {
+pub(crate) fn mhip(id: u32, song: &Song, added: Stamp, extra_id: u64) -> Chunk {
     let mut h = vec![0u8; 0x4c];
     put(&mut h, 0, b"mhip");
     put(&mut h, 4, &0x4cu32.to_le_bytes());

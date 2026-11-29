@@ -4,7 +4,7 @@
 use super::*;
 use crate::library::{Table, columns, schema::FILES};
 
-fn chunk(name: &[u8; 4], header_len: usize, fill: impl FnOnce(&mut [u8]), body: Body) -> Chunk {
+pub(crate) fn chunk(name: &[u8; 4], header_len: usize, fill: impl FnOnce(&mut [u8]), body: Body) -> Chunk {
     let mut header = vec![0u8; header_len];
     header[..4].copy_from_slice(name);
     header[4..8].copy_from_slice(&(header_len as u32).to_le_bytes());
@@ -12,7 +12,7 @@ fn chunk(name: &[u8; 4], header_len: usize, fill: impl FnOnce(&mut [u8]), body: 
     Chunk { header, body }
 }
 
-fn section(kind: u32, list_name: &[u8; 4], items: Vec<Chunk>) -> Chunk {
+pub(crate) fn section(kind: u32, list_name: &[u8; 4], items: Vec<Chunk>) -> Chunk {
     let list = chunk(list_name, 0x5c, |_| {}, Body::List(items));
     chunk(
         b"mhsd",
@@ -22,7 +22,7 @@ fn section(kind: u32, list_name: &[u8; 4], items: Vec<Chunk>) -> Chunk {
     )
 }
 
-fn playlist(pid: i64, master: bool, name: &str) -> Chunk {
+pub(crate) fn playlist(pid: i64, master: bool, name: &str) -> Chunk {
     chunk(
         b"mhyp",
         0xb8,

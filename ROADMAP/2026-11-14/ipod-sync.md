@@ -66,9 +66,9 @@ gantt
   section Next
     Web writing (SysInfoExtended, SQLite in wasm) :x1, after v1, 5d
     classic 7G (hash58)                :x2, after v1, 3d
-    Sending to Rockbox's library       :x3, after x2, 2d
+    Sending to Rockbox's library       :done, x3, 2026-11-28, 1d
     nano 6G                            :b1, after x2, 2d
-    iPod video 5G                      :b2, after b1, 2d
+    iPod video 5G (the owner's classic) :active, b2, 2026-11-28, 2d
     nano 5G (hash72)                   :b4, after b2, 5d
 ```
 
@@ -97,6 +97,11 @@ gantt
   iPod (WebUSB is an experiment), and run the same SQL with SQLite compiled to WebAssembly.
 - **Rockbox.** It answers no vendor request, so `SysInfoExtended` is read with the iPod in Apple's
   firmware, once.
+
+**2026-11-28, the owner's classic (an iPod video 5G with Rockbox).** Rockbox's library timed on it
+(C1); songs sent to Rockbox's library (C2: copied into `Music/<format>/<Artist> - <Album>/`, no
+database); Apple's `iTunesDB` of the 5G (C3: no checksum) under way, on copies. See the record's
+entries of 2026-11-28 21:40 and after.
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
 shuffle, the iPod touch and the iPhone. AAC (`.m4a`) is read, listed in both libraries, and sent

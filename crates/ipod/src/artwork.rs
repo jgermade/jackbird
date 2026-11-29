@@ -380,6 +380,46 @@ impl ArtworkDb {
     }
 }
 
+/// The cover sizes an `ArtworkDB` already holds images at, by what its images' thumbnails take:
+/// for an iPod that names none in a `SysInfoExtended` (the iPod video 5G, C3 of
+/// RECORD/2026-11-14.ipod-sync.WIP.md). Each format's size is its largest thumbnail's.
+pub fn formats_in(artwork: &ArtworkDb) -> Vec<Format> {
+    let mut out: Vec<Format> = Vec::new();
+    for thumb in artwork.images().iter().flat_map(|image| image.thumbs.iter()) {
+        match out.iter_mut().find(|f| f.id == thumb.format) {
+            Some(f) => {
+                f.width = f.width.max(thumb.width);
+                f.height = f.height.max(thumb.height);
+            }
+            None => out.push(Format {
+                id: thumb.format,
+                width: thumb.width,
+                height: thumb.height,
+            }),
+        }
+    }
+    out.sort_by_key(|f| f.id);
+    out
+}
+
+/// The `mhit` of song `pid`, for a database with no library (the 5G's).
+fn mhit_of(ipod: &crate::add::Ipod, pid: i64) -> Option<&Chunk> {
+    crate::add::list(&ipod.tree, crate::add::SECTION_TRACKS)
+        .iter()
+        .find(|t| crate::add::i64_at(&t.header, 0x70) == pid)
+}
+
+/// The image an `mhit` shows, if any.
+fn image_in(mhit: &Chunk) -> Option<u32> {
+    let id = crate::add::u32_at(&mhit.header, 0x160);
+    (mhit.header.get(0xa4) == Some(&1) && id > 0).then_some(id)
+}
+
+/// Whether the iPod has no SQLite library: its `mhit`s are all there is.
+fn plain(ipod: &crate::add::Ipod) -> bool {
+    !ipod.rows.iter().any(|r| r.file == "Library.itdb")
+}
+
 fn item_value(ipod: &crate::add::Ipod, pid: i64, column: &str) -> Option<crate::library::Value> {
     let items = ipod.rows.iter().find(|r| r.file == "Library.itdb")?.table("item")?;
     let key = crate::library::Value::Integer(pid);
@@ -390,6 +430,9 @@ fn item_value(ipod: &crate::add::Ipod, pid: i64, column: &str) -> Option<crate::
 /// The image song `pid` shows, if any.
 pub fn image_of(ipod: &crate::add::Ipod, pid: i64) -> Option<u32> {
     use crate::library::Value;
+    if plain(ipod) {
+        return mhit_of(ipod, pid).and_then(image_in);
+    }
     match (
         item_value(ipod, pid, "artwork_status")?,
         item_value(ipod, pid, "artwork_cache_id")?,
@@ -402,6 +445,13 @@ pub fn image_of(ipod: &crate::add::Ipod, pid: i64) -> Option<u32> {
 /// The image another song of `pid`'s album shows, so that `pid` can share it.
 pub fn album_image(ipod: &crate::add::Ipod, pid: i64) -> Option<u32> {
     use crate::library::Value;
+    if plain(ipod) {
+        let album = crate::add::u32_at(&mhit_of(ipod, pid)?.header, 0x120);
+        return crate::add::list(&ipod.tree, crate::add::SECTION_TRACKS)
+            .iter()
+            .filter(|t| crate::add::i64_at(&t.header, 0x70) != pid && crate::add::u32_at(&t.header, 0x120) == album)
+            .find_map(image_in);
+    }
     let album = item_value(ipod, pid, "album_pid").filter(|a| *a != Value::Null)?;
     let items = ipod.rows.iter().find(|r| r.file == "Library.itdb")?.table("item")?;
     items
@@ -416,6 +466,12 @@ pub fn album_image(ipod: &crate::add::Ipod, pid: i64) -> Option<u32> {
 /// A song other than `pid` that shows image `id`.
 pub fn other_song_of(ipod: &crate::add::Ipod, id: u32, pid: i64) -> Option<i64> {
     use crate::library::Value;
+    if plain(ipod) {
+        return crate::add::list(&ipod.tree, crate::add::SECTION_TRACKS)
+            .iter()
+            .find(|t| crate::add::i64_at(&t.header, 0x70) != pid && image_in(t) == Some(id))
+            .map(|t| crate::add::i64_at(&t.header, 0x70));
+    }
     let items = ipod.rows.iter().find(|r| r.file == "Library.itdb")?.table("item")?;
     let key = Value::Integer(i64::from(id));
     items
@@ -440,7 +496,8 @@ pub fn set_image(ipod: &mut crate::add::Ipod, pid: i64, id: u32) -> bool {
     mhit.header[0xa4] = 1;
     put(&mut mhit.header, 0x160, &id.to_le_bytes());
     let Some(library) = ipod.rows.iter_mut().find(|r| r.file == "Library.itdb") else {
-        return false;
+        // No library (the 5G's database): the mhit is all there is.
+        return true;
     };
     let mut album = Value::Null;
     if let Some(items) = library.table_mut("item")

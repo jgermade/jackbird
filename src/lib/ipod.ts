@@ -6,13 +6,13 @@
 import { showToast } from "./toast";
 import { $reactive, $toRaw } from "jq79";
 import { parseSaved } from "../helpers/instance";
-import { isSendable, likelyDuplicates } from "../helpers/ipod";
+import { isRockboxSendable, isSendable, likelyDuplicates, rockboxPath, sendableTo, type SendCandidate, type SendLibrary } from "../helpers/ipod";
 import type { RootWorkspace } from "../types";
 import { t, tn } from "./i18n";
 import { library } from "./library";
 import { isDesktop, isPhone } from "./platform";
 import { closeRoot, hydrateRoot, updateRoots } from "./roots";
-import { loadIpodInfo, preferredLibrary } from "./ipod-info";
+import { libraryShownFor, loadIpodInfo, preferredLibrary } from "./ipod-info";
 import type { IpodInfo } from "./sources/ipod";
 
 /** What the iPod dialog asks. */
@@ -22,12 +22,16 @@ export type IpodDialog =
       /** The iPods it can go to, the first chosen. */
       targets: IpodInfo[];
       target: string;
-      /** The files, of the app's open folders. */
-      files: { root: string; path: string; title: string; artist: string }[];
+      /** The library of the chosen iPod they go to: the one its root shows (Rockbox's: C2). */
+      library: SendLibrary;
+      /** Every song of the selection, with where each library would take it. */
+      candidates: SendCandidate[];
+      /** The files that go to the chosen iPod's library, of the app's open folders. */
+      files: SendCandidate[];
       /** The positions of those that look like songs the iPod has (left out unless the person keeps them). */
       duplicates: number[];
       keepDuplicates: boolean;
-      /** Songs of the selection that cannot go (not MP3s). */
+      /** Songs of the selection that cannot go to that library. */
       skipped: number;
     }
   | { mode: "remove"; rootId: string; paths: string[]; label: string };
@@ -166,39 +170,47 @@ function localFolder(root: RootWorkspace): string | null {
   return root.source.kind === "service" && saved.server === null ? saved.path : null;
 }
 
+/**
+ * The library songs go to on an iPod: Rockbox's when its root last showed it and Rockbox is on
+ * its drive; else Apple's when jackbird can write that; else none.
+ */
+export function sendLibraryOf(info: IpodInfo): SendLibrary | null {
+  if (info.rockbox && libraryShownFor(info.path) === "rockbox") return "rockbox";
+  return info.writable ? "apple" : null;
+}
+
 /** Whether "Send to iPod" is offered for the active root's songs: an iPod can take them, and they are in a folder of this machine. */
 export function canSendFrom(root: RootWorkspace | null): boolean {
-  return !!root && localFolder(root) !== null && ipods.found.some((one) => one.writable);
+  return !!root && localFolder(root) !== null && ipods.found.some((one) => sendLibraryOf(one) !== null);
 }
 
 /** Asks before sending songs of a root to an iPod. */
 export async function askSend(rootId: string, trackIds: string[]): Promise<void> {
   await lookForIpods();
   const root = $toRaw(library).roots.find((one) => one.id === rootId);
-  const targets = ipods.found.filter((one) => one.writable);
+  const targets = ipods.found.filter((one) => sendLibraryOf(one) !== null);
   const folder = root ? localFolder(root) : null;
   if (!root || folder === null || targets.length === 0) return;
-  const tracks = trackIds
+  const candidates: SendCandidate[] = trackIds
     .map((id) => root.tracks.find((track) => track.id === id))
-    .filter((track) => !!track);
-  const sendable = tracks.filter((track) => isSendable(track.relativePath, track.audio));
-  const target = targets[0].path;
-  const files = sendable.map((track) => ({
-    root: folder,
-    path: track.relativePath,
-    title: track.metadata.title || track.name,
-    artist: track.metadata.artist
-  }));
+    .filter((track) => !!track)
+    .map((track) => ({
+      root: folder,
+      path: track.relativePath,
+      title: track.metadata.title || track.name,
+      artist: track.metadata.artist,
+      apple: isSendable(track.relativePath, track.audio),
+      rockbox: isRockboxSendable(track.relativePath) ? rockboxPath(track.name, track.metadata) : null
+    }));
   ipods.error = "";
-  ipods.dialog = {
-    mode: "send",
-    targets,
-    target,
-    files,
-    duplicates: duplicatesOn(target, files),
-    keepDuplicates: false,
-    skipped: tracks.length - sendable.length
-  };
+  ipods.dialog = { mode: "send", targets, candidates, keepDuplicates: false, ...sendingTo(targets[0], candidates) };
+}
+
+/** What a send to `target` takes of `candidates`: its library, the files, the ones it seems to have already, and how many stay out. */
+function sendingTo(target: IpodInfo, candidates: SendCandidate[]) {
+  const library = sendLibraryOf(target) ?? "apple";
+  const { files, skipped } = sendableTo(candidates, library);
+  return { target: target.path, library, files, skipped, duplicates: duplicatesOn(target.path, files) };
 }
 
 /** The positions of the songs that look like ones on the iPod at `path`, by what its open root lists. */
@@ -212,13 +224,14 @@ function duplicatesOn(path: string, songs: { title: string; artist: string }[]):
 export function chooseTarget(path: string): void {
   const dialog = ipods.dialog;
   if (dialog?.mode !== "send") return;
-  ipods.dialog = { ...dialog, target: path, duplicates: duplicatesOn(path, dialog.files) };
+  const target = dialog.targets.find((one) => one.path === path);
+  if (target) ipods.dialog = { ...dialog, ...sendingTo(target, dialog.candidates) };
 }
 
 /** The files a send will take, the duplicates left out unless kept. */
-export function filesToSend(dialog: Extract<IpodDialog, { mode: "send" }>): { root: string; path: string }[] {
+export function filesToSend(dialog: Extract<IpodDialog, { mode: "send" }>): SendCandidate[] {
   const leftOut = new Set(dialog.keepDuplicates ? [] : dialog.duplicates);
-  return dialog.files.filter((_, index) => !leftOut.has(index)).map(({ root, path }) => ({ root, path }));
+  return dialog.files.filter((_, index) => !leftOut.has(index));
 }
 
 /** Sends what the dialog lists. */
@@ -233,10 +246,18 @@ export async function confirmSend(): Promise<void> {
   ipods.busy = true;
   ipods.error = "";
   try {
-    const { sendFiles } = await import("./sources/ipod");
-    const sent = await sendFiles(dialog.target, files);
-    const covers = sent.filter((one) => one.cover).length;
-    ipods.done = tn("ipod.sent", sent.length, { covers });
+    const { sendFiles, sendToRockbox } = await import("./sources/ipod");
+    if (dialog.library === "rockbox") {
+      const sent = await sendToRockbox(
+        dialog.target,
+        files.map(({ root, path, rockbox }) => ({ root, path, to: rockbox ?? "" }))
+      );
+      ipods.done = tn("ipod.sentRockbox", sent.length);
+    } else {
+      const sent = await sendFiles(dialog.target, files.map(({ root, path }) => ({ root, path })));
+      const covers = sent.filter((one) => one.cover).length;
+      ipods.done = tn("ipod.sent", sent.length, { covers });
+    }
     library.infoMessage = ipods.done;
     ipods.dialog = null;
     await reloadIpod(dialog.target);

@@ -27,6 +27,8 @@ pub struct IpodJson {
     reason: Option<String>,
     /// Whether it lacks only its `SysInfoExtended`, which the app can read over USB.
     needs_sysinfo: bool,
+    /// Whether Rockbox is on its drive (a `.rockbox` folder): songs can be sent to Rockbox's library.
+    rockbox: bool,
 }
 
 fn json(found: Found) -> IpodJson {
@@ -36,6 +38,7 @@ fn json(found: Found) -> IpodJson {
         name: found.name,
         writable: reason.is_none(),
         needs_sysinfo: reason.as_deref().is_some_and(|r| r.contains("SysInfoExtended")),
+        rockbox: found.root.join(".rockbox").is_dir(),
         reason,
     }
 }
@@ -406,6 +409,52 @@ pub async fn ipod_send(
         }
         device.commit().map_err(sync_failure)?;
         Ok(sent)
+    })
+    .await
+}
+
+/// A file of one of the app's open folders, to send to Rockbox's library: where it goes under its
+/// format's folder of `Music/` (`helpers/ipod.ts` `rockboxPath`).
+#[derive(Deserialize)]
+pub struct RockboxFileRef {
+    root: String,
+    path: String,
+    to: String,
+}
+
+/// Sends files of the app's open folders (or the installed service's) to the Rockbox library of
+/// the iPod at `path` (C2, RECORD/2026-11-14.ipod-sync.WIP.md): each copied as it is into its
+/// format's folder of `Music/`, no database written. All or nothing.
+#[tauri::command]
+pub async fn ipod_rockbox_send(
+    roots: State<'_, Roots>,
+    path: String,
+    files: Vec<RockboxFileRef>,
+) -> Answer<Vec<SentJson>> {
+    let drive = ipod_at(&path)?;
+    if !drive.join(".rockbox").is_dir() {
+        return Err(failure("ipod", format!("{path:?} has no Rockbox")));
+    }
+    let served = service_roots();
+    let mut songs = Vec::new();
+    let mut names = Vec::new();
+    for file in files {
+        let root = match root_of(&roots, &file.root) {
+            Ok(root) => root,
+            Err(_) if served.contains(&file.root) => jackbird_core::Root::open(&file.root).map_err(Failure::from)?,
+            Err(refused) => return Err(refused),
+        };
+        let from = root.resolve(&file.path).map_err(Failure::from)?;
+        songs.push(jackbird_ipod_sync::rockbox::Outgoing { from, to: file.to });
+        names.push(file.path);
+    }
+    blocking(move || {
+        let placed = jackbird_ipod_sync::rockbox::send(&drive, "Music", &songs).map_err(sync_failure)?;
+        Ok(names
+            .into_iter()
+            .zip(placed)
+            .map(|(path, to)| SentJson { path, to, cover: false })
+            .collect())
     })
     .await
 }
