@@ -37,7 +37,7 @@ fn json(found: Found) -> IpodJson {
         path: found.root.to_string_lossy().into_owned(),
         name: found.name,
         writable: reason.is_none(),
-        needs_sysinfo: reason.as_deref().is_some_and(|r| r.contains("SysInfoExtended")),
+        needs_sysinfo: reason.as_deref().is_some_and(|r| r.contains(listing::NO_SYSINFO)),
         rockbox: found.root.join(".rockbox").is_dir(),
         reason,
     }

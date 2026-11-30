@@ -85,6 +85,12 @@ pub fn find_in(places: impl IntoIterator<Item = PathBuf>) -> Vec<Found> {
         .collect()
 }
 
+/// What [`writable`] says, among its reasons, when all the iPod lacks is its `SysInfoExtended` on
+/// its disk: the desktop app then offers to read it over USB (`ipod_save_sysinfo`). A nano 6G or 7G
+/// needs it for `hashAB` and SQLite; an iPod with `hash58` (the classic, the nano 3G/4G) for its
+/// GUID, when its `SysInfo` names none.
+pub const NO_SYSINFO: &str = "no SysInfoExtended on the iPod yet";
+
 /// Whether jackbird can write to the iPod at `root`: a nano 6G or 7G (an
 /// `iTunesCDB` signed with `hashAB`) whose `SysInfoExtended` is on its disk, or
 /// an iPod with an `iTunesDB` laid out as the 5G's that names no checksum (the
@@ -107,7 +113,7 @@ pub fn writable(root: &Path) -> Result<(), String> {
         return Err("jackbird writes only to an iPod nano 6G or 7G (hashAB)".into());
     }
     let extended = root.join("iPod_Control").join("Device").join("SysInfoExtended");
-    let text = std::fs::read_to_string(&extended).map_err(|_| "no SysInfoExtended on the iPod yet".to_string())?;
+    let text = std::fs::read_to_string(&extended).map_err(|_| NO_SYSINFO.to_string())?;
     if sysinfo::extended_values(&text).is_empty() {
         return Err("its SysInfoExtended is empty".into());
     }

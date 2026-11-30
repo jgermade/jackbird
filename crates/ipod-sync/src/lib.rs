@@ -140,7 +140,10 @@ pub fn plain_signing(root: &Path, raw: &[u8], scheme: u16) -> Result<Option<Guid
         0 => Ok(None),
         hash58::SCHEME => {
             let guid = guid_on_disk(root).ok_or_else(|| {
-                err("the iTunesDB is signed with hash58, and the iPod names no GUID on its disk (run `ipod-info --save-sysinfo` with it plugged in first)")
+                err(format!(
+                    "the iTunesDB is signed with hash58, and the iPod names no GUID on its disk: {} (the app reads it over USB, as `ipod-info --save-sysinfo` does)",
+                    listing::NO_SYSINFO
+                ))
             })?;
             if !hash58::verify_database(raw, &guid.0) {
                 return Err(err(
@@ -944,7 +947,9 @@ mod tests {
         assert_eq!(plain_signing(&root, &raw, 0).unwrap(), None);
         // hash58 with no GUID on the disk: refused.
         assert!(hash58::sign_database(&mut raw, &guid));
-        assert!(plain_signing(&root, &raw, 1).unwrap_err().0.contains("no GUID"));
+        // Its reason is the one the desktop app offers to read SysInfoExtended over USB for.
+        let reason = plain_signing(&root, &raw, 1).unwrap_err().0;
+        assert!(reason.contains("no GUID") && reason.contains(listing::NO_SYSINFO));
         // With SysInfo's GUID, and the signature its own: that GUID.
         std::fs::write(
             device.join("SysInfo"),
