@@ -121,7 +121,7 @@ no macOS `._` files beside what jackbird writes (#69).
 | iPod video 5G (Rockbox) | The send dialog's root folder and pattern (#65) in the desktop app; Rockbox lists the songs after its database update. | the classic at hand |
 | iPod video 5G (Rockbox) | V1 step 7: a song sent with Rockbox's library shown appears in Apple's after switching back. | the first check |
 | classic 7G, nano 4G | A send from the desktop app itself, with covers; no `._` files left. Checked so far with `ipod-add`, which shares its code. | — |
-| classic 7G or nano 4G | The app reads `SysInfoExtended` over USB for a `hash58` iPod without one (#68): its copy set aside first. | #68 merged |
+| classic 7G or nano 4G | The app reads `SysInfoExtended` over USB for a `hash58` iPod without one (#68): its copy set aside first. | — |
 | nano 6G | Read, sent on a copy, then sent (MP3 and AAC), as the nano 7G. Never connected yet. | the nano at hand |
 | nano 7G | Gapless by ear: an album sent from jackbird plays without gaps (ROADMAP/2026-11-28/aac-m4a.md, G). | — |
 | nano 7G | V1 step 5's leftover: eject while Music holds it, to see the system's refusal in the message. | — |
