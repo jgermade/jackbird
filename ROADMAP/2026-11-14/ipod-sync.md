@@ -66,7 +66,7 @@ gantt
     V1 Check W0-W7 in the desktop app  :active, v1, 2026-11-16, 1d
   section Next
     Web writing (SysInfoExtended, SQLite in wasm) :x1, after v1, 5d
-    classic 7G (hash58)                :x2, after v1, 3d
+    classic 7G and nano 4G (hash58)    :done, x2, 2026-11-29, 2d
     Sending to Rockbox's library       :done, x3, 2026-11-28, 1d
     nano 6G                            :b1, after x2, 2d
     iPod video 5G (the owner's classic) :active, b2, 2026-11-28, 2d
@@ -86,7 +86,7 @@ gantt
 | W7 (done) | Apple's library or Rockbox's (the drive as Rockbox's database lists it), switched from the foot, remembered per iPod; nothing written to the drive. | checked in Chromium; the desktop and a real classic are V1 |
 | V1 | The owner's checks on the Mac, listed in the record's handoff entry (2026-11-15 19:00 UTC). | each passes, or is fixed |
 | Web writing | Sending from the web: `SysInfoExtended` from its copy on the iPod (or WebUSB, an experiment), the SQL run with SQLite compiled to WebAssembly. | a song sent from Chrome plays on the nano |
-| classic 7G (`hash58` done in code, 2026-11-29; checked on the owner's classic 7G 2026-11-30: songs sent appear and play, with their covers in Albums and Cover Flow; the nano 4G pending) | `hash58` (keyed on the FireWire GUID), the classic's `iTunesDB`, written from the desktop app; the same for the nano 4G. Written only when the database's present signature verifies for the GUID. | a song sent plays on the owner's classic in Apple's firmware |
+| classic 7G (`hash58` done in code, 2026-11-29; checked 2026-11-30 on the owner's classic 7G and nano 4G: songs sent appear and play, with their covers, in Albums and Cover Flow too) | `hash58` (keyed on the FireWire GUID), the classic's `iTunesDB`, written from the desktop app; the same for the nano 4G. Written only when the database's present signature verifies for the GUID. | a song sent plays on the owner's classic in Apple's firmware |
 | Rockbox sending (done, 2026-11-28; its layout the person's, 2026-11-29) | With Rockbox's library shown, songs copied into a root folder by a pattern (`Music/%format%`, `Artist - Album/Track - Title` by default; a pair for compilations), no database. | Rockbox lists them after its database update |
 | Then | The nano 6G (same `hashAB` and SQLite), the iPod video 5G (no checksum), the nano 5G (`hash72`). | each plays on the owner's device |
 
@@ -105,7 +105,8 @@ database); Apple's `iTunesDB` of the 5G (C3: no checksum) under way, on copies. 
 entries of 2026-11-28 21:40 and after. Since 2026-11-29 where songs go in Rockbox's library is the
 person's: a root folder and a pattern, and a pair for the compilations, set in the send dialog
 (`Music/%format%` and the owner's patterns by default). `hash58` (the classic 7G and the nano 4G)
-is done in code the same day, its check on those two pending; `hash72` (the nano 5G) waits for
+is done in code the same day, and checked on both on 2026-11-30: songs sent appear and play in
+Apple's firmware, with their covers in Albums and Cover Flow too. `hash72` (the nano 5G) waits for
 that nano.
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
