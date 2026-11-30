@@ -297,6 +297,31 @@ fn open_plain(root: &Path) -> Result<Device, Error> {
     })
 }
 
+/// A new folder of its own in `dir` for one write's backups, named by the second it starts:
+/// `stamp`, else `stamp-2`, `stamp-3`… for writes in the same second (a removal then a send, run
+/// one after the other, took the same name; RECORD/2026-11-14.ipod-sync.WIP.md, 2026-11-30). Each
+/// name is claimed by creating it, so two writes never share one.
+fn claim_backups(dir: &Path, stamp: u64) -> Result<PathBuf, Error> {
+    std::fs::create_dir_all(dir).map_err(io(dir))?;
+    for n in 1..=100u32 {
+        let name = if n == 1 {
+            stamp.to_string()
+        } else {
+            format!("{stamp}-{n}")
+        };
+        let path = dir.join(name);
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(io(&path)(e)),
+        }
+    }
+    Err(err(format!(
+        "{}: no free name for this second's backups",
+        dir.display()
+    )))
+}
+
 /// The leading number of `text`, such as `3` in `3/12` or `1999` in `1999-05-01`.
 fn number(text: &str) -> u32 {
     let digits: String = text.trim().chars().take_while(char::is_ascii_digit).collect();
@@ -679,11 +704,10 @@ impl Device {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let backups = itunes.join(".jackbird-backups").join(stamp.to_string());
-        if backups.exists() {
-            return Err(err(format!("{} is there already; try again", backups.display())));
+        let backups = claim_backups(&itunes.join(".jackbird-backups"), stamp)?;
+        if let Kind::Signed { .. } = self.kind {
+            std::fs::create_dir_all(backups.join("iTunes Library.itlp")).map_err(io(&backups))?;
         }
-        std::fs::create_dir_all(backups.join("iTunes Library.itlp")).map_err(io(&backups))?;
         let control = self.root.join("iPod_Control");
         let backup = |live: &Path| {
             let relative = live.strip_prefix(&itunes).or_else(|_| live.strip_prefix(&control));
@@ -935,6 +959,22 @@ mod tests {
         assert!(plain_signing(&root, &raw, 2).unwrap_err().0.contains("hash72"));
         assert!(plain_signing(&root, &raw, 9).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn writes_in_the_same_second_keep_their_backups_apart() {
+        let dir = std::env::temp_dir().join(format!("jackbird-backups-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = claim_backups(&dir, 1796037345).unwrap();
+        let second = claim_backups(&dir, 1796037345).unwrap();
+        let third = claim_backups(&dir, 1796037345).unwrap();
+        assert_eq!(first, dir.join("1796037345"));
+        assert_eq!(second, dir.join("1796037345-2"));
+        assert_eq!(third, dir.join("1796037345-3"));
+        assert!(first.is_dir() && second.is_dir() && third.is_dir());
+        // The next second starts again from its own name.
+        assert_eq!(claim_backups(&dir, 1796037346).unwrap(), dir.join("1796037346"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
