@@ -189,6 +189,9 @@ pub struct Cover {
     pub height: u32,
     /// The pixels.
     pub rgb: Vec<u8>,
+    /// The embedded image's length in bytes, which the song's `mhit` names at `0x80` as Apple's
+    /// do ([`jackbird_ipod::artwork::set_image`]).
+    pub bytes: u32,
 }
 
 /// The folder of the iPod's artwork.
@@ -571,7 +574,7 @@ impl Device {
                 Some(id) if self.artwork.share(id) => id,
                 _ => self.add_image(added.pid, cover)?,
             };
-            artwork::set_image(&mut self.ipod, added.pid, id);
+            artwork::set_image(&mut self.ipod, added.pid, id, cover.bytes);
             added.artwork_id = Some(id);
             self.artwork_changed = true;
         }
@@ -947,6 +950,7 @@ mod tests {
             let c = cover::decode(&bytes).unwrap_or_else(|| panic!("{name}"));
             assert_eq!((c.width, c.height), (side, side), "{name}");
             assert_eq!(c.rgb.len(), (side * side * 3) as usize, "{name}");
+            assert_eq!(c.bytes as usize, bytes.len(), "{name}");
         }
         assert_eq!(read_cover(&fixtures.join("mp3-no-tag.mp3")), None);
         assert_eq!(read_cover(Path::new("/nonexistent.mp3")), None);
