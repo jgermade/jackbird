@@ -98,6 +98,9 @@ gantt
   iPod (WebUSB is an experiment), and run the same SQL with SQLite compiled to WebAssembly.
 - **Rockbox.** It answers no vendor request, so `SysInfoExtended` is read with the iPod in Apple's
   firmware, once.
+- **`hash58`** (the classic 6G/7G, the nano 3G/4G) needs the GUID on the disk. When `SysInfo` names
+  none (both of the owner's had it empty), the desktop app reads `SysInfoExtended` over USB as it
+  does for the nano (since 2026-11-30, #68).
 
 **2026-11-28, the owner's classic (an iPod video 5G with Rockbox).** Rockbox's library timed on it
 (C1); songs sent to Rockbox's library (C2: copied into `Music/<format>/<Artist> - <Album>/`, no
