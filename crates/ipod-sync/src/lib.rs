@@ -31,7 +31,7 @@ use jackbird_ipod::artwork::{self, ArtworkDb, Format, Thumb};
 use jackbird_ipod::device::{Guid, find_guid};
 use jackbird_ipod::library::{self, schema::FILES};
 use jackbird_ipod::song::{FileType, GAPLESS_FROM_THE_FILE, Gapless, Song, Stamp};
-use jackbird_ipod::{cdb, chunk, db, hash58, hashab, sysinfo};
+use jackbird_ipod::{appledouble, cdb, chunk, db, hash58, hashab, sysinfo};
 use jackbird_ipod_sqlite as sqlite;
 
 /// Why the iPod could not be read or written: what failed, in words.
@@ -728,6 +728,19 @@ impl Device {
         result?;
         // The removed songs' files, kept until all was in place: now gone.
         let _ = std::fs::remove_dir_all(backups.join("Music"));
+        // On a FAT32 drive, the AppleDouble files macOS left beside what this write made or changed.
+        let music = control.join("Music");
+        let art = artwork_dir(&self.root);
+        let written = self.copies.iter().map(|(_, to)| music.join(to));
+        let grown = self.appends.iter().map(|(name, _)| art.join(name));
+        for path in written.chain(grown).chain(targets.iter().map(|(_, live)| live.clone())) {
+            appledouble::remove_beside(&path);
+        }
+        appledouble::remove_beside(&art);
+        appledouble::remove_under(&backups);
+        if let Some(all) = backups.parent() {
+            appledouble::remove_beside(all);
+        }
         Ok(targets
             .iter()
             .map(|(_, live)| backup(live))

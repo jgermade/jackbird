@@ -370,6 +370,8 @@ fn save_extended(device_dir: &Path, xml: Option<&str>, exists: bool) -> Result<(
         (Some(xml), false) => {
             std::fs::create_dir_all(device_dir).map_err(|e| e.to_string())?;
             std::fs::write(&path, xml).map_err(|e| format!("writing {}: {e}", path.display()))?;
+            // On a FAT32 drive, the AppleDouble file macOS leaves beside it.
+            jackbird_ipod::appledouble::remove_beside(&path);
             println!("--save-sysinfo: saved {}", path.display());
         }
     }

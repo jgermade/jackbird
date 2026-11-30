@@ -44,11 +44,10 @@ pub fn format_folder(music: &Path, extension: &str) -> String {
 
 /// Removes the AppleDouble file macOS leaves beside `path` on a FAT drive (`._<name>`, where it
 /// keeps the extended attributes it gives every new file and folder): the owner's drive is FAT32,
-/// and Rockbox would see them. Removing it drops those attributes for good. Nothing elsewhere.
+/// and Rockbox would see them. Only one holding attributes macOS adds by itself
+/// ([`jackbird_ipod::appledouble`]).
 fn drop_apple_double(path: &Path) {
-    if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
-        let _ = std::fs::remove_file(parent.join(format!("._{}", name.to_string_lossy())));
-    }
+    jackbird_ipod::appledouble::remove_beside(path);
 }
 
 /// Whether `path` is a plain relative path of named parts, none hidden: no `..`, no root, no

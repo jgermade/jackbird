@@ -505,7 +505,10 @@ pub async fn ipod_save_sysinfo(path: String) -> Answer<()> {
         if xml.trim().is_empty() {
             return Err(failure("ipod", "the iPod sent an empty SysInfoExtended"));
         }
-        std::fs::write(&target, xml).map_err(|e| failure("io", e.to_string()))
+        std::fs::write(&target, xml).map_err(|e| failure("io", e.to_string()))?;
+        // On a FAT32 drive, the AppleDouble file macOS leaves beside it.
+        jackbird_ipod::appledouble::remove_beside(&target);
+        Ok(())
     })
     .await
 }

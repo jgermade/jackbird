@@ -22,6 +22,7 @@
 //! See `RECORD/2026-11-14.ipod-sync.WIP.md`.
 
 pub mod add;
+pub mod appledouble;
 pub mod artwork;
 pub mod cdb;
 pub mod chunk;
