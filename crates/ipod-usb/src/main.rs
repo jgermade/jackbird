@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use jackbird_ipod::device::{Checksum, Generation, GuidSource, find_guid};
-use jackbird_ipod::{cdb, db, hashab, sysinfo};
+use jackbird_ipod::{cdb, chunk, db, hash58, hashab, sysinfo};
 use jackbird_ipod_usb::{UsbIpod, list_apple_devices, read_sysinfo_extended};
 
 struct Args {
@@ -230,6 +230,30 @@ fn run(args: &Args) -> Result<(), String> {
             None => println!("hashAB: no GUID to check the signatures with"),
             Some((guid, _)) => check_hashab(&itunes, &raw, &data, &guid.0),
         }
+    }
+    if scheme == Some(Checksum::Hash58) || generation.is_some_and(|g| g.checksum() == Checksum::Hash58) {
+        match found_guid {
+            None => println!("hash58: no GUID to check the signature with"),
+            Some((guid, _)) => println!(
+                "hash58: the database's signature is {} for this GUID",
+                if hash58::verify_database(&data, &guid.0) {
+                    "valid"
+                } else {
+                    "NOT valid"
+                }
+            ),
+        }
+    }
+    // Whether jackbird's writer of an `iTunesDB` (the 5G's) knows its layout.
+    if !compressed && let Ok(tree) = chunk::parse(&data) {
+        println!(
+            "Layout: {}",
+            if jackbird_ipod::itunesdb::is_plain_database(&tree) {
+                "as the iPod video 5G's (jackbird can write it)"
+            } else {
+                "not the iPod video 5G's"
+            }
+        );
     }
 
     // Tracks.

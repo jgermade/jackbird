@@ -15,13 +15,17 @@ pub const MAX_SIDE: usize = 8192;
 /// The cover's pixels, or `None` when the bytes are neither a JPEG nor a PNG
 /// jackbird can read.
 pub fn decode(bytes: &[u8]) -> Option<Cover> {
-    if bytes.starts_with(&[0xff, 0xd8]) {
+    let cover = if bytes.starts_with(&[0xff, 0xd8]) {
         jpeg(bytes)
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png(bytes)
     } else {
         None
-    }
+    }?;
+    Some(Cover {
+        bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX),
+        ..cover
+    })
 }
 
 fn jpeg(bytes: &[u8]) -> Option<Cover> {
@@ -72,7 +76,12 @@ fn rgb_of(pixels: Vec<u8>, width: u32, height: u32, components: usize) -> Option
         4 => pixels.chunks(4).take(count).flat_map(|p| [p[0], p[1], p[2]]).collect(),
         _ => return None,
     };
-    Some(Cover { width, height, rgb })
+    Some(Cover {
+        width,
+        height,
+        rgb,
+        bytes: 0,
+    })
 }
 
 #[cfg(test)]
@@ -100,7 +109,8 @@ mod tests {
             Some(Cover {
                 width: 2,
                 height: 1,
-                rgb: vec![255, 0, 0, 0, 0, 255]
+                rgb: vec![255, 0, 0, 0, 0, 255],
+                bytes: rgb.len() as u32
             })
         );
         let rgba = small_png(png::ColorType::Rgba, &[255, 0, 0, 9, 0, 0, 255, 9]);

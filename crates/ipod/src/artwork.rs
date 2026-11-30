@@ -482,10 +482,15 @@ pub fn other_song_of(ipod: &crate::add::Ipod, id: u32, pid: i64) -> Option<i64> 
         })
 }
 
-/// Makes song `pid` show image `id`: its `mhit` (`0xA4` = 1, `0x160`), its
-/// `item` row (`artwork_status`, `artwork_cache_id`), and its album's
-/// `artwork_item_pid` when the album has none. False when there is no such song.
-pub fn set_image(ipod: &mut crate::add::Ipod, pid: i64, id: u32) -> bool {
+/// Makes song `pid` show image `id`: its `mhit` (`0x7C`, the count of its covers, 1; `0x80`,
+/// `bytes`, the embedded image's length; `0xA4` = 1; `0x160`, the image), its `item` row
+/// (`artwork_status`, `artwork_cache_id`), and its album's `artwork_item_pid` when the album has
+/// none. False when there is no such song.
+///
+/// Apple's songs with a cover have all four (libgpod sets the same when it gives a song one). The
+/// classic 7G showed a cover without `0x7C` and `0x80` while it played, but not in its Albums
+/// list or Cover Flow (RECORD/2026-11-14.ipod-sync.WIP.md, 2026-11-30).
+pub fn set_image(ipod: &mut crate::add::Ipod, pid: i64, id: u32, bytes: u32) -> bool {
     use crate::library::Value;
     let Ok(tracks) = crate::add::list_mut(&mut ipod.tree, crate::add::SECTION_TRACKS, "track list") else {
         return false;
@@ -493,6 +498,8 @@ pub fn set_image(ipod: &mut crate::add::Ipod, pid: i64, id: u32) -> bool {
     let Some(mhit) = tracks.iter_mut().find(|t| crate::add::i64_at(&t.header, 0x70) == pid) else {
         return false;
     };
+    put(&mut mhit.header, 0x7c, &1u16.to_le_bytes());
+    put(&mut mhit.header, 0x80, &bytes.to_le_bytes());
     mhit.header[0xa4] = 1;
     put(&mut mhit.header, 0x160, &id.to_le_bytes());
     let Some(library) = ipod.rows.iter_mut().find(|r| r.file == "Library.itdb") else {
@@ -709,8 +716,8 @@ mod tests {
         let b = crate::add::add(&mut ipod, song("B", "F01/B.mp3"), None, NOW, &mut random).unwrap();
         assert_eq!(image_of(&ipod, a.pid), None);
         assert_eq!(album_image(&ipod, b.pid), None);
-        assert!(set_image(&mut ipod, a.pid, 7));
-        assert!(!set_image(&mut ipod, 12345, 7));
+        assert!(set_image(&mut ipod, a.pid, 7, 9208));
+        assert!(!set_image(&mut ipod, 12345, 7, 9208));
         assert_eq!(image_of(&ipod, a.pid), Some(7));
         assert_eq!(album_image(&ipod, b.pid), Some(7));
         assert_eq!(other_song_of(&ipod, 7, b.pid), Some(a.pid));
@@ -722,6 +729,14 @@ mod tests {
         let at = db.windows(8).position(|w| w == a.pid.to_le_bytes()).unwrap() - 0x70;
         assert_eq!(db[at + 0xa4], 1);
         assert_eq!(u32_at(&db, at + 0x160), 7);
+        // The count of covers and the embedded image's length, as Apple's songs have them; the
+        // two bytes after the count left as they were.
+        assert_eq!(db[at + 0x7c..at + 0x7e], [1, 0]);
+        assert_eq!(u32_at(&db, at + 0x80), 9208);
+        // A song without one keeps 0 in both.
+        let at_b = db.windows(8).position(|w| w == b.pid.to_le_bytes()).unwrap() - 0x70;
+        assert_eq!(db[at_b + 0x7c..at_b + 0x7e], [0, 0]);
+        assert_eq!(u32_at(&db, at_b + 0x80), 0);
     }
 
     #[test]
