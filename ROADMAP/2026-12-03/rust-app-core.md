@@ -23,7 +23,7 @@ gantt
     P4 Playback (queue, transitions, session)          :p4, after p3, 10d
     P5 The service's people                            :p5, after p4, 7d
   section Flutter
-    F0 Empty app on FRB (with P0)                      :f0, 2026-12-07, 7d
+    F0 Empty app on FRB, phone and desktop (with P0)   :f0, 2026-12-07, 7d
     F1 Library and album sheet                         :f1, after p2, 14d
     F2 Editing dialogs                                 :f2, after p3, 14d
     F3 Deck, queue, Media3 shared with Tauri           :f3, after p4, 14d
