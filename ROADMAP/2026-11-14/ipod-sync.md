@@ -112,20 +112,33 @@ is done in code the same day, and checked on both on 2026-11-30: songs sent appe
 Apple's firmware, with their covers in Albums and Cover Flow too. `hash72` (the nano 5G) waits for
 that nano.
 
-**Checks left on the owner's iPods (2026-11-30).** Since 2026-11-30, writing to a FAT32 iPod leaves
-no macOS `._` files beside what jackbird writes (#69).
+**Checks on the owner's iPods (listed 2026-11-30, updated 2026-12-03).** Since 2026-11-30, writing
+to a FAT32 iPod leaves no macOS `._` files beside what jackbird writes (#69), checked on the classic
+7G and the nano 4G on 2026-12-02. The classic 7G, the nano 4G and the nano 7G have no check left;
+the iPod video 5G, the nano 6G and the nano 5G do. The next session starts here: see the record's
+handoff entry of 2026-12-03.
 
 | iPod | Check | Waits for |
 | --- | --- | --- |
 | iPod video 5G (Rockbox) | Songs sent to Apple's library from the desktop app play in Apple's firmware (C3, on copies only so far). | the owner's yes to write its Apple library |
 | iPod video 5G (Rockbox) | The send dialog's root folder and pattern (#65) in the desktop app; Rockbox lists the songs after its database update. | the classic at hand |
 | iPod video 5G (Rockbox) | V1 step 7: a song sent with Rockbox's library shown appears in Apple's after switching back. | the first check |
-| classic 7G, nano 4G | A send from the desktop app itself, with covers; no `._` files left. Checked so far with `ipod-add`, which shares its code. | — |
-| classic 7G or nano 4G | The app reads `SysInfoExtended` over USB for a `hash58` iPod without one (#68): its copy set aside first. | — |
+| classic 7G, nano 4G (done, 2026-12-02) | A send from the desktop app itself, with covers; no `._` files left. An album sent to each (*Progress*, *Random Access Memories*): it shows with its cover, the signature verifies, no `._` file. | — |
+| classic 7G (done, 2026-12-03) | The app reads `SysInfoExtended` over USB for a `hash58` iPod without one (#68): its copy set aside, the one read back is the same, byte for byte. | — |
 | nano 6G | Read, sent on a copy, then sent (MP3 and AAC), as the nano 7G. Never connected yet. | the nano at hand |
-| nano 7G | Gapless by ear: an album sent from jackbird plays without gaps (ROADMAP/2026-11-28/aac-m4a.md, G). | — |
-| nano 7G | V1 step 5's leftover: eject while Music holds it, to see the system's refusal in the message. | — |
+| nano 7G (done, 2026-12-03) | Gapless by ear: an album sent from jackbird plays without gaps (ROADMAP/2026-11-28/aac-m4a.md, G). *Smash* (The Offspring, LAME MP3s) played in order: no gap heard. | — |
+| nano 7G (done, 2026-12-03) | V1 step 5's leftover: eject while Music holds it. Music lets it go: the eject succeeds, so no refusal to see. | — |
 | nano 5G | `hash72`, from a database Music signed on that nano. | the nano at hand |
+
+**Noted, not planned** (2026-12-03):
+
+- Removing a song leaves its cover's slots in the `.ithmb` files (about 240 KB a cover on the
+  classic 7G); nothing reclaims them yet.
+- Whether a song sent without a cover takes its album's: Apple's firmware shows an album's cover
+  from its first song by title, and Music gives none. The owner's call.
+- `ipod-add --playlist` only adds to a playlist that is there; jackbird does not make one.
+- The `._` files earlier writes left on the owner's iPods (the classic 7G's `._.jackbird-backups`
+  and two in its backup `1796027309`), which may be removed by hand.
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
 shuffle, the iPod touch and the iPhone. AAC (`.m4a`) is read, listed in both libraries, and sent
