@@ -1,0 +1,31 @@
+# The app's logic in Rust: one core for the web, Tauri and Flutter
+
+The state and the rules of the interface move from TypeScript (`src/helpers/`, `src/lib/`) to a
+sans-IO Rust core (`crates/app`), run natively by the desktop app, Tauri's phones and a Flutter app,
+and as WebAssembly by the browser's page. Each UI keeps only drawing, layout, gestures and the
+platform's own pickers and audio outputs.
+
+- **The plan and its reasons.** [RECORD/2026-12-03.rust-app-core.WIP.md](../../RECORD/2026-12-03.rust-app-core.WIP.md).
+- **Status (2026-12-03).** Proposed; awaiting the owner's approval and answers. The dates below are
+  an estimate from the day of approval, to be redone after P0's measurements.
+
+```mermaid
+gantt
+  title The app's logic in Rust
+  dateFormat YYYY-MM-DD
+  axisFormat %d %b
+  section Contract
+    P0 Core loop, types, FRB, one slice on three hosts :p0, 2026-12-07, 7d
+  section Core
+    P1 Pure helpers to crates/app                      :p1, after p0, 10d
+    P2 Library (roots, tree, views, search, .meta)     :p2, after p1, 14d
+    P3 Editing (editor, rename, playlists, drops)      :p3, after p2, 14d
+    P4 Playback (queue, transitions, session)          :p4, after p3, 10d
+    P5 The service's people                            :p5, after p4, 7d
+  section Flutter
+    F0 Empty app on FRB (with P0)                      :f0, 2026-12-07, 7d
+    F1 Library and album sheet                         :f1, after p2, 14d
+    F2 Editing dialogs                                 :f2, after p3, 14d
+    F3 Deck, queue, Media3 shared with Tauri           :f3, after p4, 14d
+    F4 iOS                                             :f4, after f3, 14d
+```
