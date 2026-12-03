@@ -2075,6 +2075,8 @@ dependencies = [
  "jackbird-ipod",
  "jackbird-ipod-sync",
  "jackbird-ipod-usb",
+ "jackbird-ui-engine",
+ "jackbird-ui-engine-host",
  "serde",
  "serde_json",
  "tauri",
