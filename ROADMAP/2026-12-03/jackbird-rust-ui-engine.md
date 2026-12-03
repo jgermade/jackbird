@@ -5,7 +5,7 @@ sans-IO Rust core (`crates/app`), run natively by the desktop app, Tauri's phone
 and as WebAssembly by the browser's page. Each UI keeps only drawing, layout, gestures and the
 platform's own pickers and audio outputs.
 
-- **The plan and its reasons.** [RECORD/2026-12-03.rust-app-core.WIP.md](../../RECORD/2026-12-03.rust-app-core.WIP.md).
+- **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
 - **Status (2026-12-03).** Proposed; awaiting the owner's approval and answers. The dates below are
   an estimate from the day of approval, to be redone after P0's measurements.
 
