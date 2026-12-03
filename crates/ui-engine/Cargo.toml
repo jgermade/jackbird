@@ -1,0 +1,16 @@
+[package]
+name = "jackbird-ui-engine"
+description = "jackbird's interface as logic and state, drawing nothing: intents in, effects and view models out, with no I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.145"
+# The wire's TypeScript, generated from these types (src/lib/ui-engine/wire.ts).
+ts-rs = "=12.0.1"
+
+[lints]
+workspace = true
