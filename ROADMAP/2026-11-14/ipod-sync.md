@@ -123,8 +123,8 @@ no macOS `._` files beside what jackbird writes (#69), checked on the classic 7G
 | classic 7G, nano 4G (done, 2026-12-02) | A send from the desktop app itself, with covers; no `._` files left. An album sent to each (*Progress*, *Random Access Memories*): it shows with its cover, the signature verifies, no `._` file. | — |
 | classic 7G (done, 2026-12-03) | The app reads `SysInfoExtended` over USB for a `hash58` iPod without one (#68): its copy set aside, the one read back is the same, byte for byte. | — |
 | nano 6G | Read, sent on a copy, then sent (MP3 and AAC), as the nano 7G. Never connected yet. | the nano at hand |
-| nano 7G | Gapless by ear: an album sent from jackbird plays without gaps (ROADMAP/2026-11-28/aac-m4a.md, G). | — |
-| nano 7G | V1 step 5's leftover: eject while Music holds it, to see the system's refusal in the message. | — |
+| nano 7G (done, 2026-12-03) | Gapless by ear: an album sent from jackbird plays without gaps (ROADMAP/2026-11-28/aac-m4a.md, G). *Smash* (The Offspring, LAME MP3s) played in order: no gap heard. | — |
+| nano 7G (done, 2026-12-03) | V1 step 5's leftover: eject while Music holds it. Music lets it go: the eject succeeds, so no refusal to see. | — |
 | nano 5G | `hash72`, from a database Music signed on that nano. | the nano at hand |
 
 **Not in it.** Play counts shown in jackbird, podcasts, writing ALAC, FLAC conversion, the
