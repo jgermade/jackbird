@@ -24,7 +24,8 @@
   },
   "include": [
     "src",
-    "theme"
+    "theme",
+    "spike"
   ],
   "exclude": [
     "src/**/*.test.ts",

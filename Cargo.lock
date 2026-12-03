@@ -2259,6 +2259,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jackbird-ui-engine-wasm"
+version = "0.1.0"
+dependencies = [
+ "jackbird-ui-engine",
+ "serde_json",
+]
+
+[[package]]
 name = "javascriptcore-rs"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

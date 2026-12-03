@@ -1,0 +1,124 @@
+<script :setup lang="ts">
+  // The spike's one view: tabs, the tree's rows on screen and the track picked, all from the
+  // engine's view models (lib/ui-engine), and every click an intent. It decides nothing: which rows,
+  // which are open or picked, and the counts come from the engine.
+  const { dispatch, engineView } = await import("../../src/lib/ui-engine")
+
+  const ROW_REM = 2
+  const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const rowPx = (): number => ROW_REM * rootPx()
+
+  // The rows that fit, asked for again as the list scrolls or changes size.
+  let asked = ""
+  const askRows = () => {
+    const list = $self(".rows") as HTMLElement | null
+    if (!list) return
+    const start = Math.floor(list.scrollTop / rowPx())
+    const count = Math.ceil(list.clientHeight / rowPx()) + 2
+    const key = `${start}:${count}`
+    if (key === asked) return
+    asked = key
+    dispatch({ type: "showRows", start, count })
+  }
+  let frame = 0
+  const onScroll = () => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(askRows)
+  }
+  $mounted(() => {
+    askRows()
+    window.addEventListener("resize", onScroll)
+  })
+  $destroyed(() => window.removeEventListener("resize", onScroll))
+
+  const openFolder = () => dispatch({ type: "openFolder" })
+  const select = (root: string) => {
+    asked = ""
+    dispatch({ type: "selectRoot", root })
+    requestAnimationFrame(askRows)
+  }
+  const close = (root: string) => dispatch({ type: "closeRoot", root })
+  const press = (row: { kind: string; folder: string | null; track: string | null }) => {
+    if (row.kind === "folder" && row.folder) dispatch({ type: "toggleFolder", path: row.folder })
+    if (row.kind === "track" && row.track) dispatch({ type: "pickTrack", track: row.track })
+  }
+  const minutes = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`
+  // The spike's texts are English and inline: the catalogues move in P1 (D6).
+  const notice = (): string => {
+    const text = engineView.notice
+    if (!text) return ""
+    if (text.key === "library.unread") return `${text.n} files could not be read`
+    return `${text.key}: ${text.params.message ?? ""}`
+  }
+</script>
+
+<main class="spike">
+  <header class="bar">
+    <button type="button" class="open" @click="openFolder()">Open folder</button>
+    <nav class="tabs">
+      <span :each="tab in engineView.tabs" :key="tab.id" class="tab" :class.active="tab.active">
+        <button type="button" @click="select(tab.id)">{{ tab.label }} <small>{{ tab.loaded }}/{{ tab.total }}</small></button>
+        <button type="button" class="close" aria-label="Close" @click="close(tab.id)">×</button>
+      </span>
+    </nav>
+    <span class="runtime" :data-runtime="engineView.runtime">{{ engineView.runtime }}</span>
+  </header>
+  <p :if="notice()" class="notice">{{ notice() }}</p>
+  <div class="panes">
+    <div class="rows" @scroll="onScroll()">
+      <div class="space" :style="`height: ${engineView.rows.count * ROW_REM}rem`">
+        <button :each="row, at in engineView.rows.rows" :key="row.key" type="button" class="row"
+          :class.folder="row.kind === 'folder'" :class.picked="row.picked" :class.pending="row.pending"
+          :style="`top: ${(engineView.rows.start + at) * ROW_REM}rem; padding-left: ${0.75 + row.depth * 1.25}rem`"
+          @click="press(row)">
+          <span class="mark">{{ row.kind === "folder" ? (row.expanded ? "▾" : "▸") : row.trackNumber }}</span>
+          <span class="label">{{ row.label }}</span>
+          <span class="meta">{{ row.artist }}</span>
+          <span class="format">{{ row.format }}</span>
+        </button>
+      </div>
+    </div>
+    <aside class="details">
+      <div :if="engineView.details">
+        <h2>{{ engineView.details.metadata?.title || engineView.details.path }}</h2>
+        <dl>
+          <dt>Artist</dt><dd>{{ engineView.details.metadata?.artist }}</dd>
+          <dt>Album</dt><dd>{{ engineView.details.metadata?.album }}</dd>
+          <dt>Year</dt><dd>{{ engineView.details.metadata?.year }}</dd>
+          <dt>Track</dt><dd>{{ engineView.details.metadata?.trackNumber }}</dd>
+          <dt>Format</dt><dd>{{ engineView.details.format }}</dd>
+          <dt>Length</dt><dd>{{ engineView.details.audio ? minutes(engineView.details.audio.durationMs) : "" }}</dd>
+          <dt>Path</dt><dd>{{ engineView.details.path }}</dd>
+        </dl>
+      </div>
+      <p :if="!engineView.details" class="empty">Pick a track</p>
+    </aside>
+  </div>
+</main>
+
+<style scoped>
+  .spike { display: grid; grid-template-rows: auto auto 1fr; height: 100vh; font: var(--mm-text-sm) / 1.3 var(--mm-font-sans); }
+  .bar { display: flex; gap: var(--mm-space-2); align-items: center; padding: var(--mm-space-2); border-bottom: 1px solid var(--mm-border); }
+  .tabs { display: flex; gap: var(--mm-space-1); flex: 1; overflow-x: auto; }
+  .tab { display: inline-flex; border: 1px solid var(--mm-border); border-radius: var(--mm-radius-md); }
+  .tab.active { border-color: var(--mm-accent); }
+  .tab button, .open { border: 0; background: none; color: inherit; font: inherit; padding: 0.25rem 0.5rem; cursor: pointer; }
+  .open { border: 1px solid var(--mm-border-strong); border-radius: var(--mm-radius-md); }
+  .runtime { font-family: var(--mm-font-mono); opacity: 0.6; }
+  .notice { margin: 0; padding: var(--mm-space-1) var(--mm-space-2); background: var(--mm-surface); }
+  .panes { display: grid; grid-template-columns: 1fr 20rem; min-height: 0; }
+  .rows { overflow-y: auto; position: relative; }
+  .space { position: relative; }
+  .row { position: absolute; left: 0; right: 0; height: 2rem; display: grid; grid-template-columns: 2rem 1fr 10rem 3rem; gap: 0.5rem; align-items: center; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .row.folder .label { font-weight: 600; }
+  .row.picked { background: var(--mm-surface); }
+  .row.pending .meta { opacity: 0.4; }
+  .label, .meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .format { font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); }
+  .details { border-left: 1px solid var(--mm-border); padding: var(--mm-space-3); overflow-y: auto; }
+  .details dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; }
+  .details dd { margin: 0; overflow-wrap: anywhere; }
+  .empty { opacity: 0.6; }
+  @media (hover: hover) { .row:hover { background: var(--mm-surface); } }
+  @media (max-width: 720px) { .panes { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .details { border-left: 0; border-top: 1px solid var(--mm-border); } }
+</style>
