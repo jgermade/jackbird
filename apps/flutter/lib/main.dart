@@ -19,12 +19,16 @@ Future<void> main() async {
   final view = EngineView();
   await view.start();
   runApp(JackbirdApp(view: view));
-  if (Platform.environment.containsKey('JACKBIRD_SPIKE_FOLDER')) {
+  // With no dialog (`JACKBIRD_SPIKE_FOLDER`, the host's): that folder opened at once, and measured
+  // with `JACKBIRD_SPIKE_MEASURE`.
+  if (Platform.environment.containsKey('JACKBIRD_SPIKE_MEASURE')) {
     unawaited(measure(view));
+  } else if (Platform.environment.containsKey('JACKBIRD_SPIKE_FOLDER')) {
+    view.send({'type': 'openFolder'});
   }
 }
 
-/// The unattended measure (`JACKBIRD_SPIKE_FOLDER`, as the desktop app's): the folder opened by
+/// The unattended measure (`JACKBIRD_SPIKE_MEASURE`, with `JACKBIRD_SPIKE_FOLDER`): the folder opened by
 /// itself; the first rows, every tag read, and the rows' round trips, printed; then it quits.
 Future<void> measure(EngineView view) async {
   Future<int> until(bool Function() ready, Stopwatch clock) async {

@@ -17,4 +17,5 @@ Linux needs GTK 3's headers, clang, CMake and Ninja; Android its SDK and NDK.
 flutter run -d linux
 ```
 
-`JACKBIRD_SPIKE_FOLDER=<folder>` opens that folder with no dialog, measures and prints the times.
+`JACKBIRD_SPIKE_FOLDER=<folder>` opens that folder at once, with no dialog; with `JACKBIRD_SPIKE_MEASURE=1` too, the
+app measures itself on it, prints the times and quits.
