@@ -28,10 +28,11 @@ export function normal(value: unknown): unknown {
   return value;
 }
 
-/** An argument as the function takes it: `{ "$date": iso }` is that `Date`. */
+/** An argument as the function takes it: `{ "$date": iso }` is that `Date`, `{ "$bytes": base64 }` those bytes. */
 function argument(value: unknown): unknown {
-  if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1 && "$date" in value) {
-    return new Date(String((value as { $date: unknown }).$date));
+  if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1) {
+    if ("$date" in value) return new Date(String((value as { $date: unknown }).$date));
+    if ("$bytes" in value) return new Uint8Array(Buffer.from(String((value as { $bytes: unknown }).$bytes), "base64"));
   }
   return value;
 }

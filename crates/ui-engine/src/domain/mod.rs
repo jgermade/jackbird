@@ -5,14 +5,23 @@
 
 pub mod folders;
 pub mod follow;
+pub mod formats;
 pub mod js;
+pub mod levels;
+pub mod meta_in;
+pub mod metadata;
 pub mod namediff;
+pub mod order;
 pub mod plays;
 pub mod quarantine;
 pub mod roles;
 pub mod samples;
+pub mod scope;
+pub mod selection;
 pub mod shown_views;
 pub mod split;
+pub mod stream_info;
 pub mod track_id;
+pub mod transition;
 pub mod types;
 pub mod version;

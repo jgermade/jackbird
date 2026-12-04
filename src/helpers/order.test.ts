@@ -41,7 +41,7 @@ test("shuffledOrder puts the first first and every index once", () => {
   assert.equal(isOrderOf(order, 6), true);
   assert.deepEqual(shuffledOrder(1, 0), [0]);
   assert.deepEqual(shuffledOrder(0, 0), []);
-  assert.equal(isOrderOf(shuffledOrder(3, -1), 3), true);
+  assert.equal(isOrderOf(shuffledOrder(3, -1, random), 3), true);
   assert.equal(isOrderOf([0, 0, 1], 3), false);
   assert.equal(isOrderOf([0, 1], 3), false);
   assert.equal(isOrderOf([0, 1, 3], 3), false);

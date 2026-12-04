@@ -113,3 +113,176 @@ pub struct TreeRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<bool>,
 }
+
+/// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
+/// A field a record kept before it existed reads as empty.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TrackMetadata {
+    /// The title.
+    pub title: String,
+    /// The artist.
+    pub artist: String,
+    /// The album.
+    pub album: String,
+    /// The year.
+    pub year: String,
+    /// The genre.
+    pub genre: String,
+    /// The track, `n` or `n/total`.
+    pub track_number: String,
+    /// The disc, `n` or `n/total`.
+    pub disc_number: String,
+    /// The album's artist, when it is not each track's.
+    pub album_artist: String,
+    /// Part of a compilation: "1" (or as the file holds it); "" when not.
+    pub compilation: String,
+    /// Who wrote the music.
+    pub composer: String,
+    /// The comment.
+    pub comment: String,
+    /// The lyrics, unsynchronised.
+    pub lyrics: String,
+    /// Beats per minute, a whole number as text; "" when not known.
+    pub bpm: String,
+    /// The cover, as a data URL; none without one.
+    pub cover_data_url: Option<String>,
+    /// MusicBrainz' release.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mb_album_id: Option<String>,
+    /// MusicBrainz' release group.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mb_release_group_id: Option<String>,
+    /// MusicBrainz' album artist.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mb_album_artist_id: Option<String>,
+    /// MusicBrainz' release track.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mb_release_track_id: Option<String>,
+    /// MusicBrainz' recording.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mb_recording_id: Option<String>,
+    /// Discogs' release.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discogs_release_id: Option<String>,
+    /// jackbird's own identity of the song.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jackbird_track_id: Option<String>,
+}
+
+/// A text field of the tags (every field but the cover and the ids).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+#[allow(missing_docs)]
+pub enum TextField {
+    Title,
+    Artist,
+    Album,
+    Year,
+    Genre,
+    TrackNumber,
+    DiscNumber,
+    AlbumArtist,
+    Compilation,
+    Composer,
+    Comment,
+    Lyrics,
+    Bpm,
+}
+
+impl TrackMetadata {
+    /// A text field's value.
+    pub fn get(&self, field: TextField) -> &str {
+        match field {
+            TextField::Title => &self.title,
+            TextField::Artist => &self.artist,
+            TextField::Album => &self.album,
+            TextField::Year => &self.year,
+            TextField::Genre => &self.genre,
+            TextField::TrackNumber => &self.track_number,
+            TextField::DiscNumber => &self.disc_number,
+            TextField::AlbumArtist => &self.album_artist,
+            TextField::Compilation => &self.compilation,
+            TextField::Composer => &self.composer,
+            TextField::Comment => &self.comment,
+            TextField::Lyrics => &self.lyrics,
+            TextField::Bpm => &self.bpm,
+        }
+    }
+
+    /// A text field, to change.
+    pub fn get_mut(&mut self, field: TextField) -> &mut String {
+        match field {
+            TextField::Title => &mut self.title,
+            TextField::Artist => &mut self.artist,
+            TextField::Album => &mut self.album,
+            TextField::Year => &mut self.year,
+            TextField::Genre => &mut self.genre,
+            TextField::TrackNumber => &mut self.track_number,
+            TextField::DiscNumber => &mut self.disc_number,
+            TextField::AlbumArtist => &mut self.album_artist,
+            TextField::Compilation => &mut self.compilation,
+            TextField::Composer => &mut self.composer,
+            TextField::Comment => &mut self.comment,
+            TextField::Lyrics => &mut self.lyrics,
+            TextField::Bpm => &mut self.bpm,
+        }
+    }
+}
+
+/// A file's audio (`AudioProps`, crates/tags' `Audio`): its length, rates, channels and depth.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AudioProps {
+    /// Its length.
+    pub duration_ms: f64,
+    /// kbit/s; its average for a variable one.
+    pub bitrate: f64,
+    /// Hz; 0 where it is not known.
+    pub sample_rate: f64,
+    /// Its channels.
+    pub channels: f64,
+    /// Bits per sample; 0 for MP3.
+    pub bits: f64,
+    /// A variable bitrate.
+    pub vbr: bool,
+    /// Its type as an iPod's database names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+}
+
+/// A track of a root (`Track`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Track {
+    /// Its id.
+    pub id: String,
+    /// Its file's name.
+    pub name: String,
+    /// Its path in the root.
+    pub relative_path: String,
+    /// Its size in bytes.
+    pub size: f64,
+    /// Its checksum.
+    pub checksum: String,
+    /// The whole file's checksum.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub full_checksum: Option<String>,
+    /// Its audio's checksum.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_checksum: Option<String>,
+    /// When it was last changed (ms).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_modified: Option<f64>,
+    /// When it was last verified.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_verified_at: Option<String>,
+    /// Its tags.
+    pub metadata: TrackMetadata,
+    /// Its audio, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioProps>,
+    /// Its tags not read yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending: Option<bool>,
+}

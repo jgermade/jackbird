@@ -3,15 +3,18 @@
 
 import type { VFSAdapter } from "@cloudauthn/vfs-sync";
 
+/** Where a path of `.meta/` lives when it is kept in `dir`; null for a path elsewhere. */
+export function metaPath(path: string, dir: string): string | null {
+  const clean = path.replace(/^\/+/, "");
+  return clean === ".meta" || clean.startsWith(".meta/") ? `${dir}${clean.slice(".meta".length)}` : null;
+}
+
 /**
  * A folder's small-file adapter whose `.meta/` lives in `dir` instead; it writes nothing else (a
  * write, removal or rename elsewhere is refused), and reads anything as the folder does.
  */
 export function metaIn(vfs: VFSAdapter, dir: string): VFSAdapter {
-  const meta = (path: string): string | null => {
-    const clean = path.replace(/^\/+/, "");
-    return clean === ".meta" || clean.startsWith(".meta/") ? `${dir}${clean.slice(".meta".length)}` : null;
-  };
+  const meta = (path: string): string | null => metaPath(path, dir);
   const writable = (path: string): string => {
     const mapped = meta(path);
     if (mapped === null) throw new DOMException(`Read-only: ${path}`, "NoModificationAllowedError");

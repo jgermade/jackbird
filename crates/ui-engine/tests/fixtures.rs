@@ -30,6 +30,30 @@ fn date(args: &[Value], at: usize) -> i64 {
     start + seconds * 1000 + format!("{millis:0<3}")[..3].parse::<i64>().expect("milliseconds")
 }
 
+/// A `{ "$bytes": "<base64>" }` argument.
+fn bytes(args: &[Value], at: usize) -> Vec<u8> {
+    let text = args[at]["$bytes"].as_str().expect("$bytes");
+    let digit = |c: u8| match c {
+        b'A'..=b'Z' => c - b'A',
+        b'a'..=b'z' => c - b'a' + 26,
+        b'0'..=b'9' => c - b'0' + 52,
+        b'+' => 62,
+        _ => 63,
+    };
+    let digits: Vec<u8> = text.bytes().filter(|&c| c != b'=').map(digit).collect();
+    digits
+        .chunks(4)
+        .flat_map(|chunk| {
+            let n = chunk
+                .iter()
+                .enumerate()
+                .fold(0u32, |n, (at, &d)| n | u32::from(d) << (18 - 6 * at));
+            let [_, a, b, c] = n.to_be_bytes();
+            [a, b, c].into_iter().take(chunk.len() - 1)
+        })
+        .collect()
+}
+
 fn out(value: impl serde::Serialize) -> Result<Value, String> {
     Ok(serde_json::to_value(value).expect("a result as JSON"))
 }
@@ -133,6 +157,180 @@ fn functions() -> BTreeMap<&'static str, Call> {
             days,
         ))
     });
+    map.insert("formats.audioFormatOf", |a| {
+        out(formats::audio_format_of(&arg::<String>(a, 0)))
+    });
+    map.insert("formats.isAudioFile", |a| {
+        out(formats::is_audio_file(&arg::<String>(a, 0)))
+    });
+    map.insert("formats.audioMimeType", |a| {
+        out(formats::audio_mime_type(&arg::<String>(a, 0)))
+    });
+    map.insert("formats.formatLabel", |a| {
+        out(formats::format_label(&arg::<String>(a, 0)))
+    });
+    map.insert("formats.codecOfKind", |a| {
+        out(formats::codec_of_kind(&arg::<String>(a, 0)))
+    });
+    map.insert("formats.codecLabel", |a| {
+        out(formats::codec_label(
+            &arg::<String>(a, 0),
+            arg::<Option<types::AudioProps>>(a, 1).as_ref(),
+        ))
+    });
+    map.insert("formats.codecFamily", |a| {
+        out(formats::codec_family(&arg::<String>(a, 0)))
+    });
+    map.insert("metadata.emptyMetadata", |_| out(metadata::empty_metadata()));
+    map.insert("metadata.readsEveryField", |a| {
+        out(metadata::reads_every_field(&arg(a, 0)))
+    });
+    map.insert("metadata.withEveryField", |a| {
+        out(metadata::with_every_field(&arg(a, 0)))
+    });
+    map.insert("metadata.isCompilation", |a| out(metadata::is_compilation(&arg(a, 0))));
+    map.insert("metadata.computeCommonMetadata", |a| {
+        out(metadata::compute_common_metadata(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("metadata.getVariedFields", |a| {
+        out(metadata::get_varied_fields(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("metadata.mergeDraft", |a| {
+        let varied = metadata::VariedFields(arg(a, 2));
+        let confirmed = arg::<Option<Vec<String>>>(a, 3).unwrap_or_default();
+        out(metadata::merge_draft(&arg(a, 0), &arg(a, 1), &varied, &confirmed))
+    });
+    map.insert("stream-info.audioStart", |a| {
+        out(stream_info::audio_start(&bytes(a, 0)))
+    });
+    map.insert("stream-info.streamInfoNeeds", |a| {
+        out(stream_info::stream_info_needs(&bytes(a, 0)))
+    });
+    map.insert("stream-info.streamInfo", |a| {
+        out(stream_info::stream_info(&bytes(a, 0)))
+    });
+    map.insert("stream-info.kilohertz", |a| out(stream_info::kilohertz(arg(a, 0))));
+    map.insert("stream-info.streamQuality", |a| {
+        let info: Value = arg(a, 0);
+        let rate = info["rate"].as_u64().unwrap_or(0) as u32;
+        let number = |key: &str| info[key].as_u64().unwrap_or(0) as u32;
+        let channels = number("channels");
+        out(stream_info::stream_quality(&match info["codec"].as_str() {
+            Some("FLAC") => stream_info::StreamInfo::Flac {
+                rate,
+                bits: number("bits"),
+                channels,
+            },
+            _ => stream_info::StreamInfo::Mp3 {
+                rate,
+                kbps: number("kbps"),
+                vbr: info["vbr"] == true,
+                channels,
+            },
+        }))
+    });
+    map.insert("levels.levelsOf", |a| {
+        out(levels::levels_of(&arg::<Vec<types::TreeRow>>(a, 0)))
+    });
+    map.insert("levels.openOnEntering", |a| {
+        out(levels::open_on_entering(
+            &arg::<Vec<types::TreeRow>>(a, 0),
+            &arg::<Vec<String>>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("levels.openOnLeaving", |a| {
+        out(levels::open_on_leaving(
+            &arg::<Vec<types::TreeRow>>(a, 0),
+            &arg::<Vec<String>>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("levels.levelAbove", |a| {
+        out(levels::level_above(&arg::<Vec<types::TreeRow>>(a, 0)))
+    });
+    map.insert("order.isOrderOf", |a| {
+        out(order::is_order_of(&arg::<Vec<f64>>(a, 0), arg(a, 1)))
+    });
+    map.insert("order.shuffledOrder", |a| {
+        out(order::shuffled_order(arg(a, 0), arg(a, 1), || 0.0))
+    });
+    map.insert("order.upcoming", |a| {
+        let queued = arg::<Option<i64>>(a, 3).unwrap_or(0);
+        out(order::upcoming(arg(a, 0), arg(a, 1), &arg(a, 2), queued))
+    });
+    map.insert("order.nextIndex", |a| {
+        let queued = arg::<Option<i64>>(a, 3).unwrap_or(0);
+        out(order::next_index(arg(a, 0), arg(a, 1), &arg(a, 2), queued))
+    });
+    map.insert("order.previousIndex", |a| {
+        out(order::previous_index(arg(a, 0), arg(a, 1), &arg(a, 2)))
+    });
+    map.insert("order.nextRepeat", |a| out(order::next_repeat(arg(a, 0))));
+    map.insert("transition.transitionOf", |a| {
+        out(transition::transition_of(&arg(a, 0)))
+    });
+    map.insert("transition.crossfadeSecondsOf", |a| {
+        out(transition::crossfade_seconds_of(&arg(a, 0)))
+    });
+    map.insert("transition.overlapOf", |a| {
+        out(transition::overlap_of(arg(a, 0), arg(a, 1), arg(a, 2)))
+    });
+    map.insert("transition.fadeLevels", |a| out(transition::fade_levels(arg(a, 0))));
+    map.insert("transition.transitionStep", |a| {
+        out(transition::transition_step(
+            arg(a, 0),
+            arg(a, 1),
+            arg(a, 2),
+            arg(a, 3),
+            arg(a, 4),
+        ))
+    });
+    map.insert("selection.nextSelection", |a| {
+        out(selection::next_selection(
+            &arg(a, 0),
+            &arg::<String>(a, 1),
+            arg(a, 2),
+            &arg::<Vec<String>>(a, 3),
+        ))
+    });
+    map.insert("selection.selectMany", |a| {
+        out(selection::select_many(&arg(a, 0), &arg::<Vec<String>>(a, 1), arg(a, 2)))
+    });
+    map.insert("selection.chosenState", |a| {
+        out(selection::chosen_state(
+            &arg::<Vec<String>>(a, 0),
+            &arg::<Vec<String>>(a, 1),
+        ))
+    });
+    map.insert("selection.menuDialogTargets", |a| {
+        out(selection::menu_dialog_targets(
+            &arg::<Vec<String>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("selection.dialogTrackIds", |a| {
+        let targets = arg::<Option<Vec<String>>>(a, 1);
+        out(selection::dialog_track_ids(
+            &arg::<Vec<String>>(a, 0),
+            targets.as_deref(),
+        ))
+    });
+    map.insert("scope.detailScope", |a| {
+        out(scope::detail_scope(
+            arg::<Option<scope::ScopedRoot>>(a, 0).as_ref(),
+            &arg::<Vec<types::TreeRow>>(a, 1),
+        ))
+    });
+    map.insert("scope.scopeCrumbs", |a| {
+        out(scope::scope_crumbs(
+            arg::<Option<scope::ScopedRoot>>(a, 0).as_ref(),
+            &arg::<Vec<types::TreeRow>>(a, 1),
+        ))
+    });
+    map.insert("meta-in.metaPath", |a| {
+        out(meta_in::meta_path(&arg::<String>(a, 0), &arg::<String>(a, 1)))
+    });
     map
 }
 
@@ -154,6 +352,27 @@ fn normal(value: Value) -> Value {
             _ => Value::Number(number),
         },
         other => other,
+    }
+}
+
+/// Equal, a number within a rounding's error of another (a cosine computed twice may differ in its
+/// last bit between JavaScript's and Rust's maths).
+fn same(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => match (left.as_f64(), right.as_f64()) {
+            (Some(left), Some(right)) => (left - right).abs() <= 1e-12 * left.abs().max(right.abs()).max(1.0),
+            _ => left == right,
+        },
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len() && left.iter().zip(right).all(|(left, right)| same(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .all(|(key, value)| right.get(key).is_some_and(|other| same(value, other)))
+        }
+        _ => left == right,
     }
 }
 
@@ -195,7 +414,7 @@ fn every_fixture_holds() {
                     (Err(error), false) => failures.push(format!("{name}({}): the error {error}", call[0])),
                     (Ok(got), false) => {
                         let (got, expected) = (normal(got), normal(call[1].clone()));
-                        if got != expected {
+                        if !same(&got, &expected) {
                             failures.push(format!(
                                 "{name}({}): {got}, expected {expected} ({})",
                                 call[0], case["name"]
