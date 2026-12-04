@@ -3,4 +3,16 @@
 //! against the TypeScript by the shared fixtures (`fixtures/helpers/`, D7). Nothing here does I/O
 //! or keeps state; the engine (P2 on) builds on them.
 
+pub mod folders;
+pub mod follow;
+pub mod js;
+pub mod namediff;
+pub mod plays;
+pub mod quarantine;
+pub mod roles;
+pub mod samples;
+pub mod shown_views;
+pub mod split;
+pub mod track_id;
+pub mod types;
 pub mod version;

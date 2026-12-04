@@ -1,0 +1,186 @@
+{
+  "module": "namediff",
+  "cases": [
+    {
+      "name": "marks what is added at the end",
+      "fn": "nameDiff",
+      "calls": [
+        [
+          [
+            "01 - A Little Love.mp3",
+            "01 - A Little Love ssa.mp3"
+          ],
+          {
+            "before": [
+              {
+                "text": "01 - A Little Love.mp3",
+                "changed": false
+              }
+            ],
+            "after": [
+              {
+                "text": "01 - A Little Love",
+                "changed": false
+              },
+              {
+                "text": " ssa",
+                "changed": true
+              },
+              {
+                "text": ".mp3",
+                "changed": false
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks what is removed and what replaces it",
+      "fn": "nameDiff",
+      "calls": [
+        [
+          [
+            "01 - Goodbye.mp3",
+            "Biffy Clyro - Goodbye.mp3"
+          ],
+          {
+            "before": [
+              {
+                "text": "01",
+                "changed": true
+              },
+              {
+                "text": " - Goodbye.mp3",
+                "changed": false
+              }
+            ],
+            "after": [
+              {
+                "text": "Biffy Clyro ",
+                "changed": true
+              },
+              {
+                "text": "- Goodbye.mp3",
+                "changed": false
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "of the same name, and of nothing",
+      "fn": "nameDiff",
+      "calls": [
+        [
+          [
+            "a.mp3",
+            "a.mp3"
+          ],
+          {
+            "before": [
+              {
+                "text": "a.mp3",
+                "changed": false
+              }
+            ],
+            "after": [
+              {
+                "text": "a.mp3",
+                "changed": false
+              }
+            ]
+          }
+        ],
+        [
+          [
+            "",
+            "b.mp3"
+          ],
+          {
+            "before": [],
+            "after": [
+              {
+                "text": "b.mp3",
+                "changed": true
+              }
+            ]
+          }
+        ],
+        [
+          [
+            "Café",
+            "café"
+          ],
+          {
+            "before": [
+              {
+                "text": "Café",
+                "changed": true
+              }
+            ],
+            "after": [
+              {
+                "text": "café",
+                "changed": true
+              }
+            ]
+          }
+        ],
+        [
+          [
+            "",
+            ""
+          ],
+          {
+            "before": [],
+            "after": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "of names in other scripts and with runs of marks",
+      "fn": "nameDiff",
+      "calls": [
+        [
+          [
+            "日本 -- 01.flac",
+            "日本 — 02.flac"
+          ],
+          {
+            "before": [
+              {
+                "text": "日本 ",
+                "changed": false
+              },
+              {
+                "text": "-- 01",
+                "changed": true
+              },
+              {
+                "text": ".flac",
+                "changed": false
+              }
+            ],
+            "after": [
+              {
+                "text": "日本 ",
+                "changed": false
+              },
+              {
+                "text": "— 02",
+                "changed": true
+              },
+              {
+                "text": ".flac",
+                "changed": false
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}

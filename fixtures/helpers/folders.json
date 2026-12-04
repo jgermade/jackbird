@@ -1,0 +1,226 @@
+{
+  "module": "folders",
+  "cases": [
+    {
+      "name": "keeps the folders only, a folder with none under it a leaf, closed",
+      "fn": "withoutSongs",
+      "calls": [
+        [
+          [
+            [
+              {
+                "key": "Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "parentKey": null,
+                "depth": 0,
+                "expanded": true
+              },
+              {
+                "key": "Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Jazz/Miles",
+                "parentKey": null,
+                "depth": 1,
+                "expanded": true
+              },
+              {
+                "key": "Jazz/Miles/Kind of Blue",
+                "kind": "album",
+                "album": "Jazz/Miles/Kind of Blue",
+                "label": "Jazz/Miles/Kind of Blue",
+                "parentKey": null,
+                "depth": 2,
+                "expanded": true
+              },
+              {
+                "key": "disc",
+                "kind": "disc",
+                "album": "Jazz/Miles/Kind of Blue",
+                "label": "Disc 1",
+                "parentKey": null,
+                "depth": 3
+              },
+              {
+                "key": "Jazz/Miles/Kind of Blue/01.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "Jazz/Miles/Kind of Blue/01.mp3",
+                "parentKey": null,
+                "depth": 3,
+                "trackId": "Jazz/Miles/Kind of Blue/01.mp3"
+              },
+              {
+                "key": "Jazz/Miles/02.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "Jazz/Miles/02.mp3",
+                "parentKey": null,
+                "depth": 2,
+                "trackId": "Jazz/Miles/02.mp3"
+              }
+            ],
+            "files",
+            [
+              {
+                "relativePath": "Jazz/Miles/Kind of Blue/01.mp3"
+              },
+              {
+                "relativePath": "Jazz/Miles/02.mp3"
+              }
+            ]
+          ],
+          [
+            {
+              "key": "Jazz",
+              "kind": "album",
+              "album": "Jazz",
+              "label": "Jazz",
+              "parentKey": null,
+              "depth": 0,
+              "expanded": true,
+              "leaf": false
+            },
+            {
+              "key": "Jazz/Miles",
+              "kind": "album",
+              "album": "Jazz/Miles",
+              "label": "Jazz/Miles",
+              "parentKey": null,
+              "depth": 1,
+              "expanded": true,
+              "leaf": false
+            },
+            {
+              "key": "Jazz/Miles/Kind of Blue",
+              "kind": "album",
+              "album": "Jazz/Miles/Kind of Blue",
+              "label": "Jazz/Miles/Kind of Blue",
+              "parentKey": null,
+              "depth": 2,
+              "expanded": false,
+              "leaf": true
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "makes an artist of Album artists hold its albums, and every other view's group a leaf",
+      "fn": "withoutSongs",
+      "calls": [
+        [
+          [
+            [
+              {
+                "key": "@aba:Miles",
+                "kind": "album",
+                "album": "@aba:Miles",
+                "label": "@aba:Miles",
+                "parentKey": null,
+                "depth": 0,
+                "expanded": true
+              },
+              {
+                "key": "@aba:Miles::Kind of Blue",
+                "kind": "album",
+                "album": "@aba:Miles::Kind of Blue",
+                "label": "@aba:Miles::Kind of Blue",
+                "parentKey": null,
+                "depth": 1,
+                "expanded": true
+              },
+              {
+                "key": "01.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "01.mp3",
+                "parentKey": null,
+                "depth": 2,
+                "trackId": "01.mp3"
+              }
+            ],
+            "albumsByArtist",
+            [
+              {
+                "relativePath": "Jazz/Miles/Kind of Blue/01.mp3"
+              },
+              {
+                "relativePath": "Jazz/Miles/02.mp3"
+              }
+            ]
+          ],
+          [
+            {
+              "key": "@aba:Miles",
+              "kind": "album",
+              "album": "@aba:Miles",
+              "label": "@aba:Miles",
+              "parentKey": null,
+              "depth": 0,
+              "expanded": true,
+              "leaf": false
+            },
+            {
+              "key": "@aba:Miles::Kind of Blue",
+              "kind": "album",
+              "album": "@aba:Miles::Kind of Blue",
+              "label": "@aba:Miles::Kind of Blue",
+              "parentKey": null,
+              "depth": 1,
+              "expanded": false,
+              "leaf": true
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "key": "@album:Kind of Blue",
+                "kind": "album",
+                "album": "@album:Kind of Blue",
+                "label": "@album:Kind of Blue",
+                "parentKey": null,
+                "depth": 0,
+                "expanded": true
+              },
+              {
+                "key": "01.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "01.mp3",
+                "parentKey": null,
+                "depth": 1,
+                "trackId": "01.mp3"
+              }
+            ],
+            "albums",
+            [
+              {
+                "relativePath": "Jazz/Miles/Kind of Blue/01.mp3"
+              },
+              {
+                "relativePath": "Jazz/Miles/02.mp3"
+              }
+            ]
+          ],
+          [
+            {
+              "key": "@album:Kind of Blue",
+              "kind": "album",
+              "album": "@album:Kind of Blue",
+              "label": "@album:Kind of Blue",
+              "parentKey": null,
+              "depth": 0,
+              "expanded": false,
+              "leaf": true
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

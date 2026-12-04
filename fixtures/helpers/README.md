@@ -18,8 +18,13 @@ One file per module, named as it:
 ```
 
 - `fn` is the TypeScript export's name; the Rust runner maps it to its function.
-- Each call is `[arguments, expected]`. `null` stands for `null` and `undefined` alike, and an
-  object's field that is `null` or missing is the same.
+- `"throws": true` on a case: each call must throw in TypeScript and return an error in Rust
+  (its expected value is `null`).
+- Each call is `[arguments, expected]`. An argument left out (`undefined`, a default) is left off
+  the end of the list; `null` is `null`. In a result, `undefined` and `null` are the same, and so
+  are an object's field that is `null` and one that is missing, and 30 and 30.0.
+- An argument `{ "$date": "2026-11-25T15:00:00Z" }` is that `Date` in TypeScript, its milliseconds
+  since 1970 in Rust.
 - A function that takes a closure, a random source or a clock keeps its tests in each language,
   written the same (beside the module, as before).
 - A function named here that a side lacks fails that side's runner.

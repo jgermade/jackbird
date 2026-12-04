@@ -1,0 +1,194 @@
+{
+  "module": "samples",
+  "cases": [
+    {
+      "name": "reads a label and its tracks",
+      "fn": "parseSampleList",
+      "calls": [
+        [
+          [
+            {
+              "label": " Sample music ",
+              "files": [
+                "One.mp3",
+                "Two.flac"
+              ]
+            }
+          ],
+          {
+            "label": "Sample music",
+            "files": [
+              "One.mp3",
+              "Two.flac"
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "label": "M",
+              "files": [
+                "LOUD.MP3"
+              ]
+            }
+          ],
+          {
+            "label": "M",
+            "files": [
+              "LOUD.MP3"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is null for anything that is not a list of tracks",
+      "fn": "parseSampleList",
+      "calls": [
+        [
+          [
+            null
+          ],
+          null
+        ],
+        [
+          [
+            "samples"
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "files": [
+                "One.mp3"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "",
+              "files": [
+                "One.mp3"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "  ",
+              "files": [
+                "One.mp3"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": []
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": "One.mp3"
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": [
+                "notes.txt"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": [
+                3
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": [
+                " "
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            [
+              1,
+              2
+            ]
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "takes no path, in the label or the files",
+      "fn": "parseSampleList",
+      "calls": [
+        [
+          [
+            {
+              "label": "a/b",
+              "files": [
+                "One.mp3"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": [
+                "../One.mp3"
+              ]
+            }
+          ],
+          null
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "files": [
+                "sub\\One.mp3"
+              ]
+            }
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

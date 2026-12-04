@@ -1,0 +1,150 @@
+{
+  "module": "shown-views",
+  "cases": [
+    {
+      "name": "shows every view but Artists until chosen",
+      "fn": "shownViewsOf",
+      "calls": [
+        [
+          [
+            null
+          ],
+          [
+            "files",
+            "playlists",
+            "albumsByArtist",
+            "albums",
+            "compilations"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "reads the ones kept, known only, in their order; none reads as the default",
+      "fn": "shownViewsOf",
+      "calls": [
+        [
+          [
+            "albums, artists,songs,files"
+          ],
+          [
+            "files",
+            "artists",
+            "albums"
+          ]
+        ],
+        [
+          [
+            ""
+          ],
+          [
+            "files",
+            "playlists",
+            "albumsByArtist",
+            "albums",
+            "compilations"
+          ]
+        ],
+        [
+          [
+            "songs"
+          ],
+          [
+            "files",
+            "playlists",
+            "albumsByArtist",
+            "albums",
+            "compilations"
+          ]
+        ],
+        [
+          [
+            "compilations"
+          ],
+          [
+            "compilations"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "turns one on or off, never the last one off",
+      "fn": "toggledView",
+      "calls": [
+        [
+          [
+            [
+              "files",
+              "albums"
+            ],
+            "artists",
+            true
+          ],
+          [
+            "files",
+            "artists",
+            "albums"
+          ]
+        ],
+        [
+          [
+            [
+              "files",
+              "albums"
+            ],
+            "files",
+            false
+          ],
+          [
+            "albums"
+          ]
+        ],
+        [
+          [
+            [
+              "albums"
+            ],
+            "albums",
+            false
+          ],
+          [
+            "albums"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "lists a root in its view if shown, else the first shown",
+      "fn": "viewShown",
+      "calls": [
+        [
+          [
+            "albums",
+            [
+              "files",
+              "albums"
+            ]
+          ],
+          "albums"
+        ],
+        [
+          [
+            "artists",
+            [
+              "playlists",
+              "albums"
+            ]
+          ],
+          "playlists"
+        ],
+        [
+          [
+            "artists",
+            []
+          ],
+          "artists"
+        ]
+      ]
+    }
+  ]
+}

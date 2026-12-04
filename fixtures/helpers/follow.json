@@ -1,0 +1,223 @@
+{
+  "module": "follow",
+  "cases": [
+    {
+      "name": "a click opens a folder, as opened by a click",
+      "fn": "followFolder",
+      "calls": [
+        [
+          [
+            {
+              "expanded": [],
+              "auto": []
+            },
+            "Jazz",
+            []
+          ],
+          {
+            "expanded": [
+              "Jazz"
+            ],
+            "auto": [
+              "Jazz"
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "expanded": [
+                "Jazz"
+              ],
+              "auto": []
+            },
+            "Jazz",
+            []
+          ],
+          {
+            "expanded": [
+              "Jazz"
+            ],
+            "auto": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "the folders a click opened close once the current row leaves them",
+      "fn": "followFolder",
+      "calls": [
+        [
+          [
+            {
+              "expanded": [
+                "Jazz",
+                "Rock"
+              ],
+              "auto": [
+                "Jazz"
+              ]
+            },
+            "Pop",
+            []
+          ],
+          {
+            "expanded": [
+              "Rock",
+              "Pop"
+            ],
+            "auto": [
+              "Pop"
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "expanded": [
+                "Jazz",
+                "Rock"
+              ],
+              "auto": [
+                "Jazz"
+              ]
+            },
+            "Jazz/Miles",
+            [
+              "Jazz"
+            ]
+          ],
+          {
+            "expanded": [
+              "Jazz",
+              "Rock",
+              "Jazz/Miles"
+            ],
+            "auto": [
+              "Jazz",
+              "Jazz/Miles"
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "expanded": [
+                "Jazz",
+                "Rock"
+              ],
+              "auto": [
+                "Jazz"
+              ]
+            },
+            null,
+            [
+              "Jazz"
+            ]
+          ],
+          {
+            "expanded": [
+              "Jazz",
+              "Rock"
+            ],
+            "auto": [
+              "Jazz"
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "expanded": [
+                "Jazz",
+                "Rock"
+              ],
+              "auto": [
+                "Jazz"
+              ]
+            },
+            null,
+            [
+              "Rock"
+            ]
+          ],
+          {
+            "expanded": [
+              "Rock"
+            ],
+            "auto": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "byCaret makes a folder the person's",
+      "fn": "byCaret",
+      "calls": [
+        [
+          [
+            [
+              "Jazz",
+              "Pop"
+            ],
+            "Jazz"
+          ],
+          [
+            "Pop"
+          ]
+        ],
+        [
+          [
+            [],
+            "Jazz"
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "Albums by artist keeps the one artist holding the current row open",
+      "fn": "oneTopOpen",
+      "calls": [
+        [
+          [
+            [
+              "a",
+              "a/1",
+              "b",
+              "b/1",
+              "c"
+            ],
+            [
+              "a",
+              "b",
+              "c"
+            ],
+            "b"
+          ],
+          [
+            "a/1",
+            "b",
+            "b/1"
+          ]
+        ],
+        [
+          [
+            [
+              "a",
+              "x"
+            ],
+            [
+              "a",
+              "b"
+            ],
+            null
+          ],
+          [
+            "x"
+          ]
+        ]
+      ]
+    }
+  ]
+}

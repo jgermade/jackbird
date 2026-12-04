@@ -1,0 +1,228 @@
+{
+  "module": "split",
+  "cases": [
+    {
+      "name": "keeps a width that fits",
+      "fn": "clampSplit",
+      "calls": [
+        [
+          [
+            30,
+            70
+          ],
+          30
+        ]
+      ]
+    },
+    {
+      "name": "keeps the library and the sheet at their least",
+      "fn": "clampSplit",
+      "calls": [
+        [
+          [
+            4,
+            70
+          ],
+          16
+        ],
+        [
+          [
+            65,
+            70
+          ],
+          50
+        ]
+      ]
+    },
+    {
+      "name": "gives the library its least when the panes are too narrow for both",
+      "fn": "clampSplit",
+      "calls": [
+        [
+          [
+            30,
+            30
+          ],
+          16
+        ],
+        [
+          [
+            30,
+            0
+          ],
+          16
+        ]
+      ]
+    },
+    {
+      "name": "reads a stored width",
+      "fn": "parseSplit",
+      "calls": [
+        [
+          [
+            "28.5"
+          ],
+          28.5
+        ],
+        [
+          [
+            " 20 "
+          ],
+          20
+        ],
+        [
+          [
+            "1e1"
+          ],
+          10
+        ],
+        [
+          [
+            "0x10"
+          ],
+          16
+        ]
+      ]
+    },
+    {
+      "name": "is null for none, or anything not a width",
+      "fn": "parseSplit",
+      "calls": [
+        [
+          [
+            null
+          ],
+          null
+        ],
+        [
+          [
+            ""
+          ],
+          null
+        ],
+        [
+          [
+            "  "
+          ],
+          null
+        ],
+        [
+          [
+            "wide"
+          ],
+          null
+        ],
+        [
+          [
+            "-3"
+          ],
+          null
+        ],
+        [
+          [
+            "0"
+          ],
+          null
+        ],
+        [
+          [
+            "Infinity"
+          ],
+          null
+        ],
+        [
+          [
+            "inf"
+          ],
+          null
+        ],
+        [
+          [
+            "NaN"
+          ],
+          null
+        ],
+        [
+          [
+            "12px"
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "moves a rem with the arrows, to the ends with Home and End",
+      "fn": "splitByKey",
+      "calls": [
+        [
+          [
+            "ArrowLeft",
+            25,
+            70
+          ],
+          24
+        ],
+        [
+          [
+            "ArrowRight",
+            25,
+            70
+          ],
+          26
+        ],
+        [
+          [
+            "Home",
+            25,
+            70
+          ],
+          16
+        ],
+        [
+          [
+            "End",
+            25,
+            70
+          ],
+          50
+        ]
+      ]
+    },
+    {
+      "name": "stays within the room",
+      "fn": "splitByKey",
+      "calls": [
+        [
+          [
+            "ArrowLeft",
+            16,
+            70
+          ],
+          16
+        ],
+        [
+          [
+            "ArrowRight",
+            50,
+            70
+          ],
+          50
+        ]
+      ]
+    },
+    {
+      "name": "is null for any other key",
+      "fn": "splitByKey",
+      "calls": [
+        [
+          [
+            "Enter",
+            25,
+            70
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

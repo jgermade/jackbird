@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 
-type Fixture = { module: string; cases: { name: string; fn: string; calls: [unknown[], unknown][] }[] };
+type Fixture = {
+  module: string;
+  cases: { name: string; fn: string; throws?: boolean; calls: [unknown[], unknown][] }[];
+};
 
 const folder = new URL("../../fixtures/helpers/", import.meta.url);
 
@@ -21,6 +24,14 @@ export function normal(value: unknown): unknown {
       if (kept !== null) out[key] = kept;
     }
     return out;
+  }
+  return value;
+}
+
+/** An argument as the function takes it: `{ "$date": iso }` is that `Date`. */
+function argument(value: unknown): unknown {
+  if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1 && "$date" in value) {
+    return new Date(String((value as { $date: unknown }).$date));
   }
   return value;
 }
@@ -40,8 +51,10 @@ describe("the shared fixtures", () => {
           const fn = module[testCase.fn];
           assert.equal(typeof fn, "function", `${fixture.module}.${testCase.fn} is not exported`);
           for (const [args, expected] of testCase.calls) {
-            const got = (fn as (...args: unknown[]) => unknown)(...args.map((arg) => (arg === null ? undefined : arg)));
-            assert.deepEqual(normal(got), normal(expected), `${testCase.fn}(${JSON.stringify(args).slice(1, -1)})`);
+            const call = () => (fn as (...args: unknown[]) => unknown)(...args.map(argument));
+            const named = `${testCase.fn}(${JSON.stringify(args).slice(1, -1)})`;
+            if (testCase.throws) assert.throws(call, named);
+            else assert.deepEqual(normal(call()), normal(expected), named);
           }
         });
       }
