@@ -10,11 +10,13 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-jackbird-ui-engine = { path = "../ui-engine" }
+# Without ICU4X: the page sorts text for the engine, with its own `Intl.Collator`.
+jackbird-ui-engine = { path = "../ui-engine", default-features = false }
 serde_json = "=1.0.145"
 
 # As crates/tags-wasm: `unsafe_code` is "deny", not "forbid", since an export needs
-# `#[unsafe(no_mangle)]`; each export allows it alone, and the crate has no unsafe block.
+# `#[unsafe(no_mangle)]`, and the one import (the page's collator) an `unsafe extern` block; each
+# allows it alone, and the crate has no unsafe block (the import is declared `safe`).
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"

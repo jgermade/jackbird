@@ -17,6 +17,7 @@ pub mod tree;
 pub mod wire;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use text::Collator;
 use tree::Entry;
 pub use wire::*;
 
@@ -61,11 +62,11 @@ impl Root {
         !self.walked || self.reading > 0 || !self.unasked.is_empty()
     }
 
-    fn order(&mut self) -> &[Entry] {
+    fn order(&mut self, collator: &dyn Collator) -> &[Entry] {
         let tracks = &self.tracks;
         let expanded = &self.expanded;
         self.order
-            .get_or_insert_with(|| tree::order(tracks.keys().map(String::as_str), expanded))
+            .get_or_insert_with(|| tree::order(tracks.keys().map(String::as_str), expanded, collator))
     }
 }
 
@@ -96,8 +97,10 @@ pub struct Engine {
     window: (u32, u32),
     notice: Option<Text>,
     sent: Sent,
+    collator: Box<dyn Collator>,
 }
 
+#[cfg(feature = "icu")]
 impl Default for Engine {
     fn default() -> Self {
         Self::new()
@@ -105,8 +108,14 @@ impl Default for Engine {
 }
 
 impl Engine {
-    /// An engine with nothing open.
+    /// An engine with nothing open, sorting text with ICU4X's collation (the native hosts).
+    #[cfg(feature = "icu")]
     pub fn new() -> Self {
+        Self::with_collator(Box::new(text::Icu::new()))
+    }
+
+    /// An engine with nothing open, sorting text with this collator (the browser's: its page's).
+    pub fn with_collator(collator: Box<dyn Collator>) -> Self {
         Engine {
             roots: Vec::new(),
             active: None,
@@ -116,6 +125,7 @@ impl Engine {
             window: (0, FIRST_WINDOW),
             notice: None,
             sent: Sent::default(),
+            collator,
         }
     }
 
@@ -246,7 +256,7 @@ impl Engine {
                             .collect::<Vec<_>>()
                     })
                     .collect();
-                root.unasked = tree::order(root.tracks.keys().map(String::as_str), &folders)
+                root.unasked = tree::order(root.tracks.keys().map(String::as_str), &folders, &*self.collator)
                     .into_iter()
                     .filter_map(|entry| match entry {
                         Entry::Track { path, .. } => Some(path),
@@ -342,7 +352,7 @@ impl Engine {
         };
         let root = &mut self.roots[index];
         let picked = root.picked.clone();
-        let total = root.order().len() as u32;
+        let total = root.order(&*self.collator).len() as u32;
         let start = start.min(total);
         let end = start.saturating_add(count).min(total);
         let order = root.order.as_deref().unwrap_or_default();
@@ -430,5 +440,5 @@ impl Engine {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "icu"))]
 mod tests;

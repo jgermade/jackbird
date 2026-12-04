@@ -3,7 +3,7 @@
 //! open. The tree's order is kept apart from its rows' content, so tags read while a folder loads
 //! do not sort it again: only the rows on screen are made (`Engine`'s window).
 
-use crate::text::compare;
+use crate::text::Collator;
 use crate::wire::Audio;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,8 +34,13 @@ struct Node<'a> {
     tracks: Vec<&'a str>,
 }
 
-/// The tree's order over these paths, with these folders open.
-pub fn order<'a>(paths: impl IntoIterator<Item = &'a str>, expanded: &BTreeSet<String>) -> Vec<Entry> {
+/// The tree's order over these paths, with these folders open, in Spanish's order whatever the
+/// person's language (as `tree.ts` sorts it).
+pub fn order<'a>(
+    paths: impl IntoIterator<Item = &'a str>,
+    expanded: &BTreeSet<String>,
+    collator: &dyn Collator,
+) -> Vec<Entry> {
     let mut root = Node::default();
     for path in paths {
         let mut node = &mut root;
@@ -47,13 +52,20 @@ pub fn order<'a>(paths: impl IntoIterator<Item = &'a str>, expanded: &BTreeSet<S
         node.tracks.push(path);
     }
     let mut entries = Vec::new();
-    append(&root, "", 0, expanded, &mut entries);
+    append(&root, "", 0, expanded, collator, &mut entries);
     entries
 }
 
-fn append(node: &Node<'_>, parent: &str, depth: u32, expanded: &BTreeSet<String>, entries: &mut Vec<Entry>) {
+fn append(
+    node: &Node<'_>,
+    parent: &str,
+    depth: u32,
+    expanded: &BTreeSet<String>,
+    collator: &dyn Collator,
+    entries: &mut Vec<Entry>,
+) {
     let mut folders: Vec<_> = node.folders.iter().collect();
-    folders.sort_by(|(left, _), (right, _)| compare(left, right));
+    folders.sort_by(|(left, _), (right, _)| collator.compare(left, right, "es"));
     for (name, child) in folders {
         let path = if parent.is_empty() {
             (*name).to_string()
@@ -67,11 +79,11 @@ fn append(node: &Node<'_>, parent: &str, depth: u32, expanded: &BTreeSet<String>
             expanded: open,
         });
         if open {
-            append(child, &path, depth + 1, expanded, entries);
+            append(child, &path, depth + 1, expanded, collator, entries);
         }
     }
     let mut tracks = node.tracks.clone();
-    tracks.sort_by(|left, right| compare(left, right));
+    tracks.sort_by(|left, right| collator.compare(left, right, "es"));
     entries.extend(tracks.into_iter().map(|path| Entry::Track {
         path: path.to_string(),
         depth,
@@ -117,9 +129,10 @@ pub fn is_audio(path: &str) -> bool {
         .any(|extension| lower.ends_with(extension))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "icu"))]
 mod tests {
     use super::*;
+    use crate::text::Icu;
 
     fn open(paths: &[&str]) -> BTreeSet<String> {
         paths.iter().map(|path| path.to_string()).collect()
@@ -129,7 +142,7 @@ mod tests {
     fn folders_first_sorted_then_files() {
         let paths = ["b.mp3", "Zeta/1.mp3", "alpha/2.mp3", "alpha/1.mp3", "a.mp3"];
         assert_eq!(
-            order(paths, &open(&[])),
+            order(paths, &open(&[]), &Icu::new()),
             vec![
                 Entry::Folder {
                     path: "alpha".into(),
@@ -157,7 +170,7 @@ mod tests {
     fn an_open_folder_shows_its_content_nested() {
         let paths = ["A/CD1/2.flac", "A/CD1/1.flac", "A/x.mp3"];
         assert_eq!(
-            order(paths, &open(&["A", "A/CD1"])),
+            order(paths, &open(&["A", "A/CD1"]), &Icu::new()),
             vec![
                 Entry::Folder {
                     path: "A".into(),
@@ -184,7 +197,7 @@ mod tests {
             ]
         );
         // A folder open inside a closed one stays hidden.
-        assert_eq!(order(paths, &open(&["A/CD1"])).len(), 1);
+        assert_eq!(order(paths, &open(&["A/CD1"]), &Icu::new()).len(), 1);
     }
 
     #[test]

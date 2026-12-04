@@ -26,6 +26,37 @@ export type WasmEngine = {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+/**
+ * The module's one import (P1): text compared by the page's `Intl.Collator`, CLDR's collation as
+ * ICU4X's is in the native engine. `memory` is the instance's, known once it exists.
+ */
+function importsFor(instance: () => WebAssembly.Instance): WebAssembly.Imports {
+  const collators = [new Intl.Collator("en"), new Intl.Collator("es")];
+  const text = (at: number, length: number): string =>
+    decoder.decode(new Uint8Array((instance().exports as unknown as Exports).memory.buffer, at, length));
+  return {
+    jackbird: {
+      compare: (left: number, leftLength: number, right: number, rightLength: number, locale: number): number =>
+        collators[locale].compare(text(left, leftLength), text(right, rightLength))
+    }
+  };
+}
+
+/** Instantiates the module with its import. */
+async function instantiateWith(
+  make: (imports: WebAssembly.Imports) => Promise<WebAssembly.WebAssemblyInstantiatedSource>
+): Promise<WasmEngine> {
+  let made: WebAssembly.Instance | null = null;
+  const { instance } = await make(
+    importsFor(() => {
+      if (!made) throw new Error("the UI engine is not instantiated yet");
+      return made;
+    })
+  );
+  made = instance;
+  return engineOf(instance);
+}
+
 /** The engine over an instance of the module. */
 export function engineOf(instance: WebAssembly.Instance): WasmEngine {
   const exports = instance.exports as unknown as Exports;
@@ -53,9 +84,8 @@ export function engineOf(instance: WebAssembly.Instance): WasmEngine {
 }
 
 /** The engine from the module's bytes (tests and measures, which read `engine.wasm` from disk). */
-export async function instantiate(module: BufferSource): Promise<WasmEngine> {
-  const { instance } = await WebAssembly.instantiate(module, {});
-  return engineOf(instance);
+export function instantiate(module: BufferSource): Promise<WasmEngine> {
+  return instantiateWith((imports) => WebAssembly.instantiate(module, imports));
 }
 
 /** The engine in the page: the module fetched next to this file, compiled while it downloads. */
@@ -63,8 +93,7 @@ export async function load(): Promise<WasmEngine> {
   const response = await fetch(new URL("./engine.wasm", import.meta.url));
   if (!response.ok) throw new Error(`the UI engine could not be loaded (${response.status})`);
   try {
-    const { instance } = await WebAssembly.instantiateStreaming(response.clone(), {});
-    return engineOf(instance);
+    return await instantiateWith((imports) => WebAssembly.instantiateStreaming(response.clone(), imports));
   } catch {
     // A server that does not say application/wasm: compiled from the bytes instead.
     return instantiate(await response.arrayBuffer());

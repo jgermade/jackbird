@@ -9,12 +9,51 @@
 //! as text); `engine_snapshot` puts every view model in the output; `engine_output_ptr` and
 //! `engine_output_len` say where the answer is, and `engine_release` drops it. The page's effects
 //! (its folders, its files) are run by the page, which gives their outcomes back as inputs.
+//!
+//! Text is sorted by the page (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1): the module's
+//! one import, `jackbird.compare`, is the page's `Intl.Collator`, CLDR's collation as ICU4X's is
+//! natively, so the module carries no collation data of its own.
 
+use jackbird_ui_engine::text::Collator;
 use jackbird_ui_engine::{Engine, Input};
 use std::cell::RefCell;
+use std::cmp::Ordering;
+
+#[cfg(target_arch = "wasm32")]
+#[allow(unsafe_code)]
+#[link(wasm_import_module = "jackbird")]
+unsafe extern "C" {
+    /// The page's `Intl.Collator`: the two texts (UTF-8 in the module's memory) compared in a
+    /// language (0: English, 1: Spanish), as -1, 0 or 1. It only reads the memory it is given.
+    safe fn compare(left: usize, left_len: usize, right: usize, right_len: usize, locale: u32) -> i32;
+}
+
+/// Text compared by the page.
+struct Page;
+
+impl Collator for Page {
+    #[cfg(target_arch = "wasm32")]
+    fn compare(&self, left: &str, right: &str, locale: &str) -> Ordering {
+        let locale = u32::from(locale == "es");
+        let order = compare(
+            left.as_ptr() as usize,
+            left.len(),
+            right.as_ptr() as usize,
+            right.len(),
+            locale,
+        );
+        order.cmp(&0)
+    }
+
+    /// The crate's own tests run natively, with no page: the texts' bytes.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn compare(&self, left: &str, right: &str, _locale: &str) -> Ordering {
+        left.cmp(right)
+    }
+}
 
 thread_local! {
-    static ENGINE: RefCell<Engine> = RefCell::new(Engine::new());
+    static ENGINE: RefCell<Engine> = RefCell::new(Engine::with_collator(Box::new(Page)));
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }

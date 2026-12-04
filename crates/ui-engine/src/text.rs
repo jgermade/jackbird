@@ -1,52 +1,89 @@
-//! Text sorted as the interface sorts it (`src/helpers/compare.ts`, `Intl.Collator("es")`), near
-//! enough for P0: case and accents folded first, `ñ` after `n`, then the text as it is to break
-//! ties. P1 decides between this fold and a real collator (RECORD/2026-12-03.
-//! jackbird-rust-ui-engine.WIP.md, 23:30, "Sorting text").
+//! Text sorted as the interface sorts it (`src/helpers/compare.ts`: `Intl.Collator(locale)`), by
+//! CLDR's collation on every platform (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1): ICU4X's
+//! natively (feature `icu`), the page's own `Intl.Collator` in the browser (`crates/ui-engine-wasm`
+//! brings it). Both follow CLDR, so a list sorts the same everywhere, and as it does today.
 
 use std::cmp::Ordering;
 
-/// The letter a character sorts as, and whether it sorts after that letter (`ñ`, `ç`).
-fn fold(c: char) -> (char, bool) {
-    match c {
-        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'Á' | 'À' | 'Â' | 'Ä' | 'Ã' | 'Å' => ('a', false),
-        'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => ('e', false),
-        'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => ('i', false),
-        'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'Ó' | 'Ò' | 'Ô' | 'Ö' | 'Õ' => ('o', false),
-        'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => ('u', false),
-        'ñ' | 'Ñ' => ('n', true),
-        'ç' | 'Ç' => ('c', false),
-        _ => (c.to_lowercase().next().unwrap_or(c), false),
+/// Compares texts as a language sorts them.
+pub trait Collator: Send {
+    /// `left` against `right` in `locale` ("en", "es"; another falls back to CLDR's root order).
+    fn compare(&self, left: &str, right: &str, locale: &str) -> Ordering;
+}
+
+/// CLDR's collation from ICU4X's built-in data: English's (CLDR's root) and Spanish's.
+#[cfg(feature = "icu")]
+pub struct Icu {
+    en: icu_collator::CollatorBorrowed<'static>,
+    es: icu_collator::CollatorBorrowed<'static>,
+}
+
+#[cfg(feature = "icu")]
+impl Icu {
+    /// The collators, made once.
+    pub fn new() -> Self {
+        use icu_collator::{Collator as IcuCollator, options::CollatorOptions};
+        use icu_locale_core::locale;
+        // ICU4X's data is built in: making a collator for a locale it has cannot fail.
+        let make = |locale: icu_locale_core::Locale| {
+            IcuCollator::try_new(locale.into(), CollatorOptions::default()).expect("ICU4X's built-in collation data")
+        };
+        Icu {
+            en: make(locale!("en")),
+            es: make(locale!("es")),
+        }
     }
 }
 
-/// Compares two texts as the interface's lists sort them.
-pub fn compare(left: &str, right: &str) -> Ordering {
-    let folded = left.chars().map(fold).cmp(right.chars().map(fold));
-    folded.then_with(|| left.cmp(right))
+#[cfg(feature = "icu")]
+impl Default for Icu {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
-#[cfg(test)]
+#[cfg(feature = "icu")]
+impl Collator for Icu {
+    fn compare(&self, left: &str, right: &str, locale: &str) -> Ordering {
+        match locale {
+            "es" => self.es.compare(left, right),
+            _ => self.en.compare(left, right),
+        }
+    }
+}
+
+#[cfg(all(test, feature = "icu"))]
 mod tests {
-    use super::compare;
+    use super::{Collator, Icu};
     use std::cmp::Ordering::*;
 
-    #[test]
-    fn case_and_accents_are_folded() {
-        assert_eq!(compare("abba", "Beatles"), Less);
-        assert_eq!(compare("Álbum", "album b"), Less);
-        assert_eq!(compare("éxito", "Exodo"), Less);
-        assert_eq!(compare("Éxodo", "exodo"), Greater);
+    fn es(left: &str, right: &str) -> std::cmp::Ordering {
+        Icu::new().compare(left, right, "es")
     }
 
     #[test]
-    fn enye_sorts_after_n() {
-        assert_eq!(compare("nz", "ña"), Less);
-        assert_eq!(compare("ña", "o"), Less);
+    fn case_and_accents_come_after_the_letters() {
+        assert_eq!(es("abba", "Beatles"), Less);
+        assert_eq!(es("Álbum", "album b"), Less);
+        assert_eq!(es("éxito", "Exodo"), Less);
+        // Same letters: the accent decides, then the case (lower first).
+        assert_eq!(es("Éxodo", "exodo"), Greater);
+        assert_eq!(es("a", "A"), Less);
+        assert_eq!(es("same", "same"), Equal);
     }
 
     #[test]
-    fn ties_break_on_the_text() {
-        assert_eq!(compare("a", "A"), Greater);
-        assert_eq!(compare("same", "same"), Equal);
+    fn enye_is_a_letter_in_spanish_alone() {
+        assert_eq!(es("nz", "ña"), Less);
+        assert_eq!(es("ña", "o"), Less);
+        // In English, ñ is an n with a tilde.
+        assert_eq!(Icu::new().compare("ña", "nz", "en"), Less);
+    }
+
+    #[test]
+    fn numbers_and_punctuation_as_cldr_has_them() {
+        assert_eq!(es("10 Track", "2 Track"), Less);
+        assert_eq!(es("_Intro", "Abba"), Less);
+        assert_eq!(es("Abba", "abba/x"), Less);
     }
 }
