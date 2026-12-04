@@ -9,10 +9,12 @@
 //! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
 //! root is closed.
 
+mod find;
 mod shelf;
 #[cfg(test)]
 mod tests;
 
+pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
 
 use crate::domain::cover::ref_name;
@@ -213,6 +215,11 @@ pub enum Intent {
         track: String,
         /// Which.
         group: Group,
+    },
+    /// What the search looks for in the active root (empty: nothing).
+    Search {
+        /// What was typed.
+        query: String,
     },
     /// A key on the tree.
     TreeKey {
@@ -552,6 +559,8 @@ pub enum Patch {
     },
     /// What the library says.
     Notice(Notice),
+    /// What the search finds in the active root.
+    Search(SearchView),
     /// The active root as the tree and Details show it: what changed.
     Shelf(Box<ShelfPatch>),
     /// Tracks to play or queue, as the interface's queue takes them (P4 moves it).
@@ -732,6 +741,10 @@ pub struct Library {
     shelf_sent: Option<shelf::Shelf>,
     /// Patches an intent sent (what plays), before the views'.
     events: Vec<Patch>,
+    /// What the search looks for, each root's songs folded for it, and what it last sent.
+    query: String,
+    indexes: HashMap<String, find::Index>,
+    search_sent: Option<SearchView>,
 }
 
 impl Library {
@@ -753,6 +766,9 @@ impl Library {
             shelf_at: f64::NEG_INFINITY,
             shelf_sent: None,
             events: Vec::new(),
+            query: String::new(),
+            indexes: HashMap::new(),
+            search_sent: None,
         }
     }
 
@@ -760,6 +776,7 @@ impl Library {
     pub fn snapshot(&mut self) -> Vec<Patch> {
         self.sent = Sent::default();
         self.shelf_sent = None;
+        self.search_sent = None;
         self.shelf_dirty = true;
         self.shelf_urgent = true;
         for root in &mut self.roots {
@@ -910,6 +927,7 @@ impl Library {
                     return;
                 };
                 self.roots.remove(index);
+                self.indexes.remove(&root);
                 self.waiting.retain(|_, wait| wait.root != root);
                 if self.active.as_deref() == Some(root.as_str()) {
                     self.active = self
@@ -933,6 +951,7 @@ impl Library {
                 if let Some(place) = place {
                     self.place(&root, place);
                 }
+                self.indexes.remove(&root);
                 let Some(item) = self.root_mut(&root) else { return };
                 let gone: HashSet<&str> = removed.iter().map(String::as_str).collect();
                 item.tracks.retain(|track| !gone.contains(track.id.as_str()));
@@ -968,6 +987,7 @@ impl Library {
             Intent::LeaveLevel { row } => self.leave_level(&row),
             Intent::SetView { view } => self.set_view(view),
             Intent::GoToGroup { track, group } => self.go_to_group(&track, group),
+            Intent::Search { query } => self.query = query,
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
         }
@@ -1622,6 +1642,7 @@ impl Library {
                 self.shelf_dirty = true;
             }
             if root.reset || !root.put.is_empty() || !root.removed.is_empty() {
+                self.indexes.remove(&root.id);
                 let put: Vec<Track> = if root.reset {
                     root.tracks.clone()
                 } else {
@@ -1668,7 +1689,10 @@ impl Library {
             self.sent.notice = Some(self.notice.clone());
             patches.push(Patch::Notice(self.notice.clone()));
         }
-        patches.extend(self.shelf_patch());
+        if self.layout_due() {
+            patches.extend(self.shelf_patch());
+            patches.extend(self.search_patch());
+        }
         patches.append(&mut self.events);
         patches
     }

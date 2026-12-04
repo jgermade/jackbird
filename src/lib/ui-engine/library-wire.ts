@@ -53,6 +53,7 @@ export type LibraryIntent =
   | { type: "leaveLevel"; row: string }
   | { type: "setView"; view: LibraryView }
   | { type: "goToGroup"; track: string; group: "album" | "artist" }
+  | { type: "search"; query: string }
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
   | { type: "play"; row?: string | null; track?: string | null; how: How };
 
@@ -133,6 +134,15 @@ export type ScopeView = { label: string; trackIds: string[]; ordered: boolean; w
 /** An album of Details, its discs' tracks by id. */
 export type AlbumView = { key: string; title: string; artist: string; year: string; genre: string; coverDataUrl: string | null; discs: { number: number; trackIds: string[] }[] };
 
+/** A song found, as the queue draws a track. */
+export type SearchResult = { id: string; title: string; artist: string; album: string; duration: string; codec: string; cover: string | null };
+
+/** An artist or an album found: its name, what goes under it, a song of it (to go to it), a cover. */
+export type SearchGroup = { key: string; kind: "artist" | "album"; title: string; sub: string; trackId: string; cover: string | null; count: number };
+
+/** What the search finds in the active root (library/find.rs). */
+export type SearchView = { query: string; artists: SearchGroup[]; albums: SearchGroup[]; results: SearchResult[]; total: number };
+
 /** What changed of the active root's shelf (a part left out is as it was; another root, every part). */
 export type ShelfPatch = {
   root: string | null;
@@ -160,6 +170,7 @@ export type LibraryPatch =
   | { part: "playlists"; root: string; playlists: Playlist[] }
   | ({ part: "notice" } & Notice)
   | ({ part: "shelf" } & ShelfPatch)
+  | ({ part: "search" } & SearchView)
   | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

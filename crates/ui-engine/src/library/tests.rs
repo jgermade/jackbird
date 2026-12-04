@@ -1538,3 +1538,88 @@ fn while_a_root_is_read_the_shelf_waits_between_layouts() {
     );
     assert!(shelf(&output).is_some(), "laid out again once due");
 }
+
+// The search (P2, step 4).
+
+fn searched(output: &Output) -> Option<&SearchView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Search(view) => Some(view),
+        _ => None,
+    })
+}
+
+fn search(library: &mut Library, query: &str) -> Output {
+    library.input(intent(Intent::Search { query: query.into() }))
+}
+
+#[test]
+fn the_search_finds_songs_artists_and_albums_in_the_active_root() {
+    let mut library = library();
+    shelf_root(&mut library);
+    // A/a and A/b by AC/DC, on Back in Black.
+    let tagged: Vec<Track> = library.tracks("r").unwrap()[..2]
+        .iter()
+        .map(|track| {
+            let mut track = track.clone();
+            track.metadata.artist = "AC/DC".into();
+            track.metadata.album = "Back in Black".into();
+            track
+        })
+        .collect();
+    library.input(intent(Intent::Record {
+        root: "r".into(),
+        put: tagged,
+        removed: vec![],
+        records: Ordered::default(),
+        records_removed: vec![],
+        artists: None,
+        playlists: None,
+        place: None,
+    }));
+    let output = search(&mut library, "acdc");
+    let view = searched(&output).expect("what it finds");
+    assert_eq!(view.query, "acdc");
+    assert_eq!(view.total, 2);
+    assert_eq!(view.artists.len(), 1);
+    assert_eq!((view.artists[0].title.as_str(), view.artists[0].count), ("AC/DC", 2));
+    assert_eq!(view.artists[0].kind, GroupKind::Artist);
+    assert_eq!(view.albums.len(), 1, "an album is searched by its artist too");
+    let output = search(&mut library, "back");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.albums.len(), 1);
+    assert_eq!(view.albums[0].sub, "AC/DC");
+    assert_eq!(view.albums[0].kind, GroupKind::Album);
+    // Titles beginning with it first: "top.mp3" before those that only have it.
+    let output = search(&mut library, "top");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.results[0].id, "top.mp3");
+    assert_eq!(view.results[0].codec, "mp3");
+    // The same again: nothing sent. Nothing typed: nothing found.
+    assert!(searched(&search(&mut library, "top")).is_none());
+    let output = search(&mut library, "  ");
+    let view = searched(&output).unwrap();
+    assert!(view.results.is_empty() && view.total == 0);
+}
+
+#[test]
+fn the_search_follows_the_roots_tracks() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let view = searched(&search(&mut library, "mp3")).unwrap().clone();
+    assert_eq!(view.total, 4);
+    library.input(intent(Intent::Record {
+        root: "r".into(),
+        put: vec![],
+        removed: vec!["top.mp3".into()],
+        records: Ordered::default(),
+        records_removed: vec![],
+        artists: None,
+        playlists: None,
+        place: None,
+    }));
+    let view = &library.search_sent.as_ref().unwrap();
+    assert_eq!(view.total, 3, "found again without it");
+    // No root in front: nothing.
+    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    assert_eq!(library.search_sent.as_ref().unwrap().total, 0);
+}

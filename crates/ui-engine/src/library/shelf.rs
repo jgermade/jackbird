@@ -364,20 +364,25 @@ impl Library {
         }
     }
 
-    /// The shelf's patch, if it changed and is due: at once after an intent, at a reading's pace
-    /// while the active root is read.
-    pub(super) fn shelf_patch(&mut self) -> Option<Patch> {
+    /// Whether the shelf (and the search) are to be laid out again now: at once after an intent,
+    /// at a reading's pace while the active root is read.
+    pub(super) fn layout_due(&mut self) -> bool {
         if !self.shelf_dirty {
-            return None;
+            return false;
         }
         let now = self.now();
         let reading = self.active_root().is_some_and(|root| root.loading);
         if !self.shelf_urgent && reading && now - self.shelf_at < LAYOUT_EVERY_MS {
-            return None;
+            return false;
         }
         self.shelf_dirty = false;
         self.shelf_urgent = false;
         self.shelf_at = now;
+        true
+    }
+
+    /// The shelf's patch, if it changed.
+    pub(super) fn shelf_patch(&mut self) -> Option<Patch> {
         let shelf = self.shelf_of();
         let sent = self.shelf_sent.take();
         let before = sent.filter(|sent| sent.root == shelf.root);

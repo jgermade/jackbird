@@ -24,7 +24,7 @@ import { coverFrom, coversIn, internSnapshot } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView } from "./library-wire";
+import type { AlbumView, Caps, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
 import type { WasmEngine } from "./wasm";
 import { refName } from "../../helpers/cover";
 
@@ -59,7 +59,9 @@ export const shelf = $reactive({
   scope: new Opaque<ScopeView>({ label: "", trackIds: [], ordered: false, whole: true }),
   crumbs: new Opaque<Crumb[]>([]),
   albums: new Opaque<AlbumView[]>([]),
-  lists: new Opaque<ListCard[]>([])
+  lists: new Opaque<ListCard[]>([]),
+  /** What the search finds (library/find.rs). */
+  found: new Opaque<SearchView>({ query: "", artists: [], albums: [], results: [], total: 0 })
 });
 
 type Play = Extract<LibraryPatch, { part: "play" }>;
@@ -203,6 +205,11 @@ function apply(patch: LibraryPatch): void {
       if (patch.crumbs) shelf.crumbs = new Opaque(patch.crumbs);
       if (patch.albums) shelf.albums = new Opaque(patch.albums);
       if (patch.lists) shelf.lists = new Opaque(patch.lists);
+      break;
+    }
+    case "search": {
+      const { part: _, ...found } = patch;
+      shelf.found = new Opaque(found);
       break;
     }
     case "play":
