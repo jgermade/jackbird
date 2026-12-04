@@ -307,6 +307,10 @@ sealed class LibraryPatch with _$LibraryPatch {
     required List<Moved> moved,
   }) = LibraryPatch_Renamed;
 
+  /// The playlist dialog (F2 draws it).
+  const factory LibraryPatch.playlistDialog(PlaylistDialogView field0) =
+      LibraryPatch_PlaylistDialog;
+
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({
     /// Its number.

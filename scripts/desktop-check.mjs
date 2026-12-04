@@ -56,6 +56,8 @@ if (!engineSave?.ok || engineSave.title !== "Saved by the engine" || engineSave.
 else if ((process.env.JACKBIRD_CHECK_KIND ?? "desktop") === "desktop" && !engineSave.native) problems.push("the engine's save did not run natively");
 const engineRename = report.engineRename;
 if (!engineRename?.ok || !engineRename.moved || !engineRename.gone || !engineRename.held) problems.push(`the engine's rename: ${JSON.stringify(engineRename)}`);
+const enginePlaylist = report.enginePlaylist;
+if (!enginePlaylist?.made || !enginePlaylist.liked || !enginePlaylist.written || !enginePlaylist.likedFile || !enginePlaylist.read) problems.push(`the engine's playlists: ${JSON.stringify(enginePlaylist)}`);
 for (const extension of [".mp3", ".flac"]) {
   const played = report.played?.[extension];
   if (!played || played.error || !(played.played > 0)) problems.push(`${extension} did not play: ${JSON.stringify(played)}`);

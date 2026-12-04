@@ -51,6 +51,27 @@ export type RenameView = {
   example: Text | null;
 };
 
+/** What the playlist dialog asks. */
+export type PlaylistMode = "add" | "queue" | "delete" | "rename";
+
+/** The playlist dialog (library/playlist.rs); the name typed is the page's. */
+export type PlaylistDialogView = {
+  open: boolean;
+  mode: PlaylistMode;
+  root: string | null;
+  path: string | null;
+  name: string;
+  label: string;
+  sub: boolean;
+  choices: { path: string; name: string; count: number }[];
+  problem: Text | null;
+  error: Text | null;
+  hint: Text | null;
+  title: Text | null;
+  busy: boolean;
+  ready: boolean;
+};
+
 /** A file renamed. */
 export type Moved = { from: string; to: string };
 
@@ -118,7 +139,20 @@ export type LibraryIntent =
   | { type: "renamePattern"; pattern: string }
   | { type: "renameDirection"; direction: Direction }
   | { type: "renameTracks"; job: number }
-  | { type: "readNames"; job: number };
+  | { type: "readNames"; job: number }
+  | { type: "loadPlaylists"; root: string; files: string[] }
+  | { type: "createPlaylist"; job?: number | null; root: string; name: string; tracks: string[] }
+  | { type: "addToPlaylist"; job?: number | null; root: string; path: string; tracks: string[] }
+  | { type: "movePlaylistEntry"; job?: number | null; root: string; path: string; from: number; to: number }
+  | { type: "removePlaylistEntry"; job?: number | null; root: string; path: string; index: number }
+  | { type: "toggleLike"; job?: number | null; root: string; track: string }
+  | { type: "exportList"; root: string; name: string; tracks: string[] }
+  | { type: "openPlaylistDialog"; mode: PlaylistMode; root?: string | null; tracks?: string[]; path?: string | null; name?: string; label?: string; sub?: boolean }
+  | { type: "closePlaylistDialog" }
+  | { type: "playlistName"; name: string }
+  | { type: "playlistRoot"; root: string }
+  | { type: "submitPlaylist"; job: number; tracks?: string[] }
+  | { type: "addToChosenPlaylist"; job: number; path: string };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
 export type Settings = {
@@ -149,7 +183,10 @@ export type LibraryEffect =
   | { type: "scanTags"; root: string; paths: string[] }
   | { type: "writeMeta"; root: string; text: string }
   | { type: "delete"; root: string; paths: string[] }
-  | { type: "loadPlaylists"; root: string; files: string[] }
+  | { type: "readPlaylists"; root: string; paths: string[] }
+  | { type: "writePlaylist"; root: string; path: string; text: string }
+  | { type: "deletePlaylist"; root: string; path: string }
+  | { type: "export"; name: string; text: string }
   | { type: "wait"; root: string; ms: number }
   | { type: "sums"; root: string; paths: string[] }
   | { type: "release"; root: string }
@@ -182,7 +219,7 @@ export type LibraryOutcome =
       unread?: { path: string; message: string }[];
     }
   | { type: "sums"; done: boolean; sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[]; unread?: { path: string; message: string }[] }
-  | { type: "playlists"; playlists: Playlist[] }
+  | { type: "texts"; texts: { path: string; text: string }[] }
   | { type: "saved"; inspection: Inspection }
   | { type: "stat"; found: boolean }
   | { type: "failed"; code: string; message: string }
@@ -256,6 +293,7 @@ export type LibraryPatch =
   | ({ part: "dialogForm" } & TrackMetadata)
   | ({ part: "rename" } & RenameView)
   | { part: "renamed"; root: string; moved: Moved[] }
+  | ({ part: "playlistDialog" } & PlaylistDialogView)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

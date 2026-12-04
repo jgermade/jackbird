@@ -10,8 +10,9 @@
 //! - `LibraryIntent`: what an interface sends. Opening a folder is `open_library_folder`; what the
 //!   modules P3–P5 move (`record`, `saving`, the session's `restored`) is not offered yet.
 //!
-//! The effects the host hands to an interface are answered here: a folder's playlists as none
-//! (P3 reads them natively), the session kept nowhere yet (F1), a server's library not listed.
+//! The effects the host hands to an interface are answered here: the session kept nowhere yet (F1),
+//! a list exported nowhere yet (F2 saves it), a server's library not listed. A folder's playlists
+//! are read and written natively (P3's step 4).
 
 use crate::frb_generated::StreamSink;
 use jackbird_ui_engine::Text;
@@ -19,8 +20,8 @@ use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch, RootView, Scope,
-    SearchView, Settings, ShelfPatch, Writing,
+    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch, PlaylistDialogView,
+    RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -120,6 +121,8 @@ pub enum LibraryPatch {
         /// Each file's path before and after.
         moved: Vec<Moved>,
     },
+    /// The playlist dialog (F2 draws it).
+    PlaylistDialog(PlaylistDialogView),
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -213,6 +216,7 @@ impl From<Patch> for LibraryPatch {
                 example: view.example,
             },
             Patch::Renamed { root, moved } => LibraryPatch::Renamed { root, moved },
+            Patch::PlaylistDialog(view) => LibraryPatch::PlaylistDialog(*view),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }
@@ -410,7 +414,7 @@ impl Bridge {
 fn answer(effect: &Effect) -> Option<Outcome> {
     match effect {
         Effect::Keep { .. } | Effect::Release { .. } => None,
-        Effect::LoadPlaylists { .. } => Some(Outcome::Playlists { playlists: vec![] }),
+        Effect::Export { .. } => None,
         _ => Some(Outcome::Failed {
             code: "unsupported".into(),
             message: "only a folder of this device can be opened here".into(),

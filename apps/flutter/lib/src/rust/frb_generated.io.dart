@@ -97,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notice dco_decode_box_autoadd_notice(dynamic raw);
 
   @protected
+  PlaylistDialogView dco_decode_box_autoadd_playlist_dialog_view(dynamic raw);
+
+  @protected
   RowsView dco_decode_box_autoadd_rows_view(dynamic raw);
 
   @protected
@@ -220,6 +223,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Playlist> dco_decode_list_playlist(dynamic raw);
 
   @protected
+  List<PlaylistChoice> dco_decode_list_playlist_choice(dynamic raw);
+
+  @protected
   List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw);
 
   @protected
@@ -325,7 +331,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Playlist dco_decode_playlist(dynamic raw);
 
   @protected
+  PlaylistChoice dco_decode_playlist_choice(dynamic raw);
+
+  @protected
+  PlaylistDialogView dco_decode_playlist_dialog_view(dynamic raw);
+
+  @protected
   PlaylistEntry dco_decode_playlist_entry(dynamic raw);
+
+  @protected
+  PlaylistMode dco_decode_playlist_mode(dynamic raw);
 
   @protected
   ReadStatus dco_decode_read_status(dynamic raw);
@@ -490,6 +505,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer);
 
   @protected
+  PlaylistDialogView sse_decode_box_autoadd_playlist_dialog_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RowsView sse_decode_box_autoadd_rows_view(SseDeserializer deserializer);
 
   @protected
@@ -619,6 +639,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Playlist> sse_decode_list_playlist(SseDeserializer deserializer);
 
   @protected
+  List<PlaylistChoice> sse_decode_list_playlist_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PlaylistEntry> sse_decode_list_playlist_entry(
     SseDeserializer deserializer,
   );
@@ -740,7 +765,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Playlist sse_decode_playlist(SseDeserializer deserializer);
 
   @protected
+  PlaylistChoice sse_decode_playlist_choice(SseDeserializer deserializer);
+
+  @protected
+  PlaylistDialogView sse_decode_playlist_dialog_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlaylistEntry sse_decode_playlist_entry(SseDeserializer deserializer);
+
+  @protected
+  PlaylistMode sse_decode_playlist_mode(SseDeserializer deserializer);
 
   @protected
   ReadStatus sse_decode_read_status(SseDeserializer deserializer);
@@ -928,6 +964,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_playlist_dialog_view(
+    PlaylistDialogView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_rows_view(
     RowsView self,
     SseSerializer serializer,
@@ -1079,6 +1121,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_playlist(List<Playlist> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_playlist_choice(
+    List<PlaylistChoice> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_playlist_entry(
@@ -1237,7 +1285,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_playlist(Playlist self, SseSerializer serializer);
 
   @protected
+  void sse_encode_playlist_choice(
+    PlaylistChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_playlist_dialog_view(
+    PlaylistDialogView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_playlist_entry(PlaylistEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playlist_mode(PlaylistMode self, SseSerializer serializer);
 
   @protected
   void sse_encode_read_status(ReadStatus self, SseSerializer serializer);

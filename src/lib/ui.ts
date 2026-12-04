@@ -19,6 +19,9 @@ export type PlaylistDialog =
   | { mode: "delete"; rootId: string; path: string; name: string }
   | { mode: "rename"; rootId: string; path: string; name: string };
 
+/** The playlist dialog as it shows (the engine's, lib/ui-engine/library.ts): what it asks, of which root and playlist. */
+export type ShownPlaylistDialog = { mode: PlaylistDialog["mode"]; rootId: string; path: string; name: string; label: string; sub: boolean };
+
 export type Pane = "library" | "details";
 
 export const ui = $reactive({
@@ -33,7 +36,7 @@ export const ui = $reactive({
    * (the engine's `menu_dialog_targets`, library/dialog.rs; this is its mirror): the selection is left as it is. Null: the selection.
    */
   selectionTargets: null as string[] | null,
-  playlist: null as PlaylistDialog | null,
+  playlist: null as ShownPlaylistDialog | null,
   pane: "library" as Pane,
   /** Bumped when a track is shown in the library (lib/workspace.ts `revealTrack`): the list scrolls to its row. */
   revealed: 0,

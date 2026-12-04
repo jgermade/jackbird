@@ -587,6 +587,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlaylistDialogView dco_decode_box_autoadd_playlist_dialog_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_playlist_dialog_view(raw);
+  }
+
+  @protected
   RowsView dco_decode_box_autoadd_rows_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_rows_view(raw);
@@ -917,6 +923,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           moved: dco_decode_list_moved(raw[2]),
         );
       case 12:
+        return LibraryPatch_PlaylistDialog(
+          dco_decode_box_autoadd_playlist_dialog_view(raw[1]),
+        );
+      case 13:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
@@ -1051,6 +1061,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<Playlist> dco_decode_list_playlist(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_playlist).toList();
+  }
+
+  @protected
+  List<PlaylistChoice> dco_decode_list_playlist_choice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_playlist_choice).toList();
   }
 
   @protected
@@ -1306,6 +1322,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlaylistChoice dco_decode_playlist_choice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PlaylistChoice(
+      path: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      count: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  PlaylistDialogView dco_decode_playlist_dialog_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    return PlaylistDialogView(
+      open: dco_decode_bool(arr[0]),
+      mode: dco_decode_playlist_mode(arr[1]),
+      root: dco_decode_opt_String(arr[2]),
+      path: dco_decode_opt_String(arr[3]),
+      name: dco_decode_String(arr[4]),
+      label: dco_decode_String(arr[5]),
+      sub: dco_decode_bool(arr[6]),
+      choices: dco_decode_list_playlist_choice(arr[7]),
+      problem: dco_decode_opt_box_autoadd_text(arr[8]),
+      error: dco_decode_opt_box_autoadd_text(arr[9]),
+      hint: dco_decode_opt_box_autoadd_text(arr[10]),
+      title: dco_decode_opt_box_autoadd_text(arr[11]),
+      busy: dco_decode_bool(arr[12]),
+      ready: dco_decode_bool(arr[13]),
+    );
+  }
+
+  @protected
   PlaylistEntry dco_decode_playlist_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1317,6 +1370,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       title: dco_decode_opt_String(arr[2]),
       duration: dco_decode_opt_box_autoadd_f_64(arr[3]),
     );
+  }
+
+  @protected
+  PlaylistMode dco_decode_playlist_mode(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PlaylistMode.values[raw as int];
   }
 
   @protected
@@ -1905,6 +1964,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlaylistDialogView sse_decode_box_autoadd_playlist_dialog_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_playlist_dialog_view(deserializer));
+  }
+
+  @protected
   RowsView sse_decode_box_autoadd_rows_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_rows_view(deserializer));
@@ -2289,6 +2356,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_moved = sse_decode_list_moved(deserializer);
         return LibraryPatch_Renamed(root: var_root, moved: var_moved);
       case 12:
+        var var_field0 = sse_decode_box_autoadd_playlist_dialog_view(
+          deserializer,
+        );
+        return LibraryPatch_PlaylistDialog(var_field0);
+      case 13:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
@@ -2499,6 +2571,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <Playlist>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_playlist(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PlaylistChoice> sse_decode_list_playlist_choice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PlaylistChoice>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_playlist_choice(deserializer));
     }
     return ans_;
   }
@@ -2930,6 +3016,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlaylistChoice sse_decode_playlist_choice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_count = sse_decode_u_32(deserializer);
+    return PlaylistChoice(path: var_path, name: var_name, count: var_count);
+  }
+
+  @protected
+  PlaylistDialogView sse_decode_playlist_dialog_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_open = sse_decode_bool(deserializer);
+    var var_mode = sse_decode_playlist_mode(deserializer);
+    var var_root = sse_decode_opt_String(deserializer);
+    var var_path = sse_decode_opt_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_sub = sse_decode_bool(deserializer);
+    var var_choices = sse_decode_list_playlist_choice(deserializer);
+    var var_problem = sse_decode_opt_box_autoadd_text(deserializer);
+    var var_error = sse_decode_opt_box_autoadd_text(deserializer);
+    var var_hint = sse_decode_opt_box_autoadd_text(deserializer);
+    var var_title = sse_decode_opt_box_autoadd_text(deserializer);
+    var var_busy = sse_decode_bool(deserializer);
+    var var_ready = sse_decode_bool(deserializer);
+    return PlaylistDialogView(
+      open: var_open,
+      mode: var_mode,
+      root: var_root,
+      path: var_path,
+      name: var_name,
+      label: var_label,
+      sub: var_sub,
+      choices: var_choices,
+      problem: var_problem,
+      error: var_error,
+      hint: var_hint,
+      title: var_title,
+      busy: var_busy,
+      ready: var_ready,
+    );
+  }
+
+  @protected
   PlaylistEntry sse_decode_playlist_entry(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_path = sse_decode_opt_String(deserializer);
@@ -2942,6 +3074,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       title: var_title,
       duration: var_duration,
     );
+  }
+
+  @protected
+  PlaylistMode sse_decode_playlist_mode(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PlaylistMode.values[inner];
   }
 
   @protected
@@ -3646,6 +3785,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_playlist_dialog_view(
+    PlaylistDialogView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_playlist_dialog_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_rows_view(
     RowsView self,
     SseSerializer serializer,
@@ -4015,12 +4163,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(11, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_moved(moved, serializer);
+      case LibraryPatch_PlaylistDialog(field0: final field0):
+        sse_encode_i_32(12, serializer);
+        sse_encode_box_autoadd_playlist_dialog_view(field0, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(12, serializer);
+        sse_encode_i_32(13, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);
@@ -4186,6 +4337,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_playlist(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_playlist_choice(
+    List<PlaylistChoice> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_playlist_choice(item, serializer);
     }
   }
 
@@ -4587,12 +4750,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_playlist_choice(
+    PlaylistChoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_32(self.count, serializer);
+  }
+
+  @protected
+  void sse_encode_playlist_dialog_view(
+    PlaylistDialogView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.open, serializer);
+    sse_encode_playlist_mode(self.mode, serializer);
+    sse_encode_opt_String(self.root, serializer);
+    sse_encode_opt_String(self.path, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_bool(self.sub, serializer);
+    sse_encode_list_playlist_choice(self.choices, serializer);
+    sse_encode_opt_box_autoadd_text(self.problem, serializer);
+    sse_encode_opt_box_autoadd_text(self.error, serializer);
+    sse_encode_opt_box_autoadd_text(self.hint, serializer);
+    sse_encode_opt_box_autoadd_text(self.title, serializer);
+    sse_encode_bool(self.busy, serializer);
+    sse_encode_bool(self.ready, serializer);
+  }
+
+  @protected
   void sse_encode_playlist_entry(PlaylistEntry self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_opt_String(self.path, serializer);
     sse_encode_String(self.raw, serializer);
     sse_encode_opt_String(self.title, serializer);
     sse_encode_opt_box_autoadd_f_64(self.duration, serializer);
+  }
+
+  @protected
+  void sse_encode_playlist_mode(PlaylistMode self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

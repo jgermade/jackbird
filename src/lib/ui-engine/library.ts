@@ -32,12 +32,13 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, DialogView, Kept, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, DialogView, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
 import { TagError } from "../tags";
 import { fromBase64, refName } from "../../helpers/cover";
+import { decodePlaylist } from "../../helpers/playlists";
 import { isDesktop, isPhone } from "../platform";
 import type { Session, SessionRoot } from "../../helpers/session";
 
@@ -152,6 +153,22 @@ export const renaming = $reactive({
   count: 0,
   readCount: 0,
   example: ""
+});
+
+/**
+ * The playlist dialog as the engine keeps it (library/playlist.rs), its texts said. The name typed
+ * is the page's (`name`), sent as typed and not sent back; `ui.playlist` says what it asks.
+ */
+export const playlistForm = $reactive({
+  name: "",
+  rootId: "",
+  choices: new Opaque<{ path: string; name: string; count: number }[]>([]),
+  problem: "",
+  error: "",
+  hint: "",
+  title: "",
+  busy: false,
+  ready: false
 });
 
 type Play = Extract<LibraryPatch, { part: "play" }>;
@@ -375,6 +392,20 @@ function apply(patch: LibraryPatch): void {
       follower(patch.root, renames);
       break;
     }
+    case "playlistDialog": {
+      const view: PlaylistDialogView = patch;
+      const shown = view.open ? { mode: view.mode, rootId: view.root ?? "", path: view.path ?? "", name: view.name, label: view.label, sub: view.sub } : null;
+      if (!same(ui.playlist, shown)) ui.playlist = shown;
+      if (playlistForm.rootId !== (view.root ?? "")) playlistForm.rootId = view.root ?? "";
+      if (!same(playlistForm.choices.data, view.choices)) playlistForm.choices = new Opaque(view.choices);
+      playlistForm.problem = view.problem ? say(view.problem) : "";
+      playlistForm.error = view.error ? say(view.error) : "";
+      playlistForm.hint = view.hint ? say(view.hint) : "";
+      playlistForm.title = view.title ? say(view.title) : "";
+      playlistForm.busy = view.busy;
+      playlistForm.ready = view.ready;
+      break;
+    }
     case "jobDone": {
       const done = jobs.get(patch.job);
       jobs.delete(patch.job);
@@ -415,7 +446,7 @@ export function readNames(): Promise<{ ok: boolean; stale: boolean }> {
 }
 
 /** Starts a job (its intent made with its number) and waits for its end. */
-function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolean; stale: boolean }> {
+export function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolean; stale: boolean }> {
   const id = nextJob++;
   return new Promise((resolve) => {
     jobs.set(id, resolve);
@@ -682,6 +713,18 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
     keepSession(effect.session);
     return;
   }
+  if (effect.type === "export") {
+    // A file for the person to keep (an exported list).
+    const url = URL.createObjectURL(new Blob([effect.text], { type: "audio/x-mpegurl;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = effect.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
   const keep = held.get(effect.root);
   if (effect.type === "release") {
     release(effect.root);
@@ -796,16 +839,26 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         await source.vfs.rename(effect.from, effect.to);
         give({ type: "finished" });
         return;
-      case "loadPlaylists": {
-        // The store must have the root (playlists.ts reads it there).
-        flushNow();
-        const { loadPlaylists } = await import("../playlists");
-        await loadPlaylists(effect.root, effect.files).catch((error: unknown) => console.error(`jackbird: could not read the playlists of ${effect.root}`, error));
-        flushNow();
-        const root = $toRaw(library).roots.find((item) => item.id === effect.root);
-        give({ type: "playlists", playlists: root?.playlists ?? [] });
+      case "readPlaylists": {
+        const texts: { path: string; text: string }[] = [];
+        for (const path of effect.paths) {
+          try {
+            texts.push({ path, text: decodePlaylist(await source.vfs.read(path), path) });
+          } catch (error) {
+            console.error(`jackbird: could not read the playlist ${path}`, error);
+          }
+        }
+        give({ type: "texts", texts });
         return;
       }
+      case "writePlaylist":
+        await source.vfs.write(effect.path, new TextEncoder().encode(effect.text));
+        give({ type: "finished" });
+        return;
+      case "deletePlaylist":
+        await source.vfs.delete(effect.path);
+        give({ type: "finished" });
+        return;
     }
   } catch (error) {
     if (effect.type !== "writeMeta") console.error(`jackbird: ${effect.type} failed for ${effect.root}`, error);

@@ -256,6 +256,17 @@ export async function runCheckIfAsked(): Promise<void> {
       const to = `Renamed/${track.name.replace(/\.mp3$/, "")} (engine).mp3`;
       const ids = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
       report.engineRename = { ...renamed, to, moved: !!(await source.vfs.stat(to)), gone: !(await source.vfs.stat(track.relativePath)), held: ids.includes(to) };
+      // A playlist made and a track liked (P3, step 4): written natively, then read back natively
+      // when the folder is read again.
+      const made = await engine.job((id) => ({ type: "createPlaylist", job: id, root: root.id, name: "Engine", tracks: [to] }));
+      const liked = await engine.job((id) => ({ type: "toggleLike", job: id, root: root.id, track: to }));
+      const text = async (path: string) => new TextDecoder().decode(await source.vfs.read(path).catch(() => new Uint8Array()));
+      const written = await text("Playlists/Engine.m3u8");
+      await engine.dispatch({ type: "refreshRoot", root: root.id });
+      await settled();
+      const lists = library.roots.find((one) => one.id === root.id)?.playlists ?? [];
+      const read = lists.find((one) => one.path === "Playlists/Engine.m3u8")?.entries.map((one) => one.path) ?? [];
+      report.enginePlaylist = { made: made.ok, liked: liked.ok, written: written.includes(`../${to}`), likedFile: (await text("Liked.m3u8")).includes(to), read: read.join() === to };
     }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);

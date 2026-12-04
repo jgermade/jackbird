@@ -13,7 +13,8 @@
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
-use jackbird_ui_engine::library::{Clock, Done, Effect, Input, Inspection, Library, Outcome, Patch, Request};
+use jackbird_ui_engine::domain::playlists::decode_playlist;
+use jackbird_ui_engine::library::{Clock, Done, Effect, FileText, Input, Inspection, Library, Outcome, Patch, Request};
 use jackbird_ui_engine::text::Icu;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -192,7 +193,7 @@ impl LibraryHost {
                         state.native.remove(root);
                         sent.requests.push(request);
                     }
-                    Effect::Keep { .. } | Effect::LoadPlaylists { .. } | Effect::ListTracks { .. } => {
+                    Effect::Keep { .. } | Effect::Export { .. } | Effect::ListTracks { .. } => {
                         sent.requests.push(request);
                     }
                     effect => {
@@ -373,6 +374,32 @@ impl LibraryHost {
                 let outcome = root.rename(&from, &to).map_or_else(failed, |()| Outcome::Finished);
                 self.give(id, outcome, Sent::default());
             }
+            Effect::ReadPlaylists { paths, .. } => {
+                let texts = paths
+                    .into_iter()
+                    .filter_map(|path| match root.read(&path) {
+                        Ok(bytes) => Some(FileText {
+                            text: decode_playlist(&bytes, &path),
+                            path,
+                        }),
+                        Err(error) => {
+                            eprintln!("jackbird: could not read the playlist {path}: {error}");
+                            None
+                        }
+                    })
+                    .collect();
+                self.give(id, Outcome::Texts { texts }, Sent::default());
+            }
+            Effect::WritePlaylist { path, text, .. } => {
+                let outcome = root
+                    .write(&path, text.as_bytes())
+                    .map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::DeletePlaylist { path, .. } => {
+                let outcome = root.delete(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
             Effect::Delete { paths, .. } => {
                 for path in paths {
                     if let Err(error) = root.delete(&path) {
@@ -382,7 +409,7 @@ impl LibraryHost {
             }
             // Handed to the page, or run on a thread of their own (`take`).
             Effect::ListTracks { .. }
-            | Effect::LoadPlaylists { .. }
+            | Effect::Export { .. }
             | Effect::Wait { .. }
             | Effect::Release { .. }
             | Effect::Keep { .. } => {}
@@ -401,7 +428,9 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::ScanTags { root, .. }
         | Effect::WriteMeta { root, .. }
         | Effect::Delete { root, .. }
-        | Effect::LoadPlaylists { root, .. }
+        | Effect::ReadPlaylists { root, .. }
+        | Effect::WritePlaylist { root, .. }
+        | Effect::DeletePlaylist { root, .. }
         | Effect::Wait { root, .. }
         | Effect::Sums { root, .. }
         | Effect::SaveTags { root, .. }
@@ -409,7 +438,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::Mkdir { root, .. }
         | Effect::Rename { root, .. }
         | Effect::Release { root } => Some(root),
-        Effect::Keep { .. } => None,
+        Effect::Keep { .. } | Effect::Export { .. } => None,
     }
 }
 
@@ -693,7 +722,7 @@ mod tests {
             written.extend(one.written);
             for request in one.requests {
                 let outcome = match request.effect {
-                    Effect::LoadPlaylists { .. } => Outcome::Playlists { playlists: vec![] },
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
                     _ => Outcome::Finished,
                 };
                 next.push(host.input(Input::Done(Done {
@@ -979,7 +1008,7 @@ mod bench {
             bytes += serde_json::to_string(&one).unwrap().len();
             for request in one.requests {
                 let outcome = match request.effect {
-                    Effect::LoadPlaylists { .. } => Outcome::Playlists { playlists: vec![] },
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
                     _ => Outcome::Finished,
                 };
                 pending.push(host.input(Input::Done(Done {

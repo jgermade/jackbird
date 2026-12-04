@@ -458,6 +458,29 @@ const _: fn() = || {
         let _: Vec<crate::api::library_wire::PlaylistEntry> = Playlist.entries;
     }
     {
+        let PlaylistChoice = None::<crate::api::library_wire::PlaylistChoice>.unwrap();
+        let _: String = PlaylistChoice.path;
+        let _: String = PlaylistChoice.name;
+        let _: u32 = PlaylistChoice.count;
+    }
+    {
+        let PlaylistDialogView = None::<crate::api::library_wire::PlaylistDialogView>.unwrap();
+        let _: bool = PlaylistDialogView.open;
+        let _: crate::api::library_wire::PlaylistMode = PlaylistDialogView.mode;
+        let _: Option<String> = PlaylistDialogView.root;
+        let _: Option<String> = PlaylistDialogView.path;
+        let _: String = PlaylistDialogView.name;
+        let _: String = PlaylistDialogView.label;
+        let _: bool = PlaylistDialogView.sub;
+        let _: Vec<crate::api::library_wire::PlaylistChoice> = PlaylistDialogView.choices;
+        let _: Option<crate::api::wire::Text> = PlaylistDialogView.problem;
+        let _: Option<crate::api::wire::Text> = PlaylistDialogView.error;
+        let _: Option<crate::api::wire::Text> = PlaylistDialogView.hint;
+        let _: Option<crate::api::wire::Text> = PlaylistDialogView.title;
+        let _: bool = PlaylistDialogView.busy;
+        let _: bool = PlaylistDialogView.ready;
+    }
+    {
         let PlaylistEntry = None::<crate::api::library_wire::PlaylistEntry>.unwrap();
         let _: Option<String> = PlaylistEntry.path;
         let _: String = PlaylistEntry.raw;
@@ -1242,6 +1265,10 @@ impl SseDecode for crate::api::library::LibraryPatch {
                 };
             }
             12 => {
+                let mut var_field0 = <crate::api::library_wire::PlaylistDialogView>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::PlaylistDialog(var_field0);
+            }
+            13 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 let mut var_ok = <bool>::sse_decode(deserializer);
                 let mut var_stale = <bool>::sse_decode(deserializer);
@@ -1474,6 +1501,18 @@ impl SseDecode for Vec<crate::api::library_wire::Playlist> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library_wire::Playlist>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library_wire::PlaylistChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library_wire::PlaylistChoice>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1911,6 +1950,56 @@ impl SseDecode for crate::api::library_wire::Playlist {
     }
 }
 
+impl SseDecode for crate::api::library_wire::PlaylistChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_count = <u32>::sse_decode(deserializer);
+        return crate::api::library_wire::PlaylistChoice {
+            path: var_path,
+            name: var_name,
+            count: var_count,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::PlaylistDialogView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_open = <bool>::sse_decode(deserializer);
+        let mut var_mode = <crate::api::library_wire::PlaylistMode>::sse_decode(deserializer);
+        let mut var_root = <Option<String>>::sse_decode(deserializer);
+        let mut var_path = <Option<String>>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_sub = <bool>::sse_decode(deserializer);
+        let mut var_choices = <Vec<crate::api::library_wire::PlaylistChoice>>::sse_decode(deserializer);
+        let mut var_problem = <Option<crate::api::wire::Text>>::sse_decode(deserializer);
+        let mut var_error = <Option<crate::api::wire::Text>>::sse_decode(deserializer);
+        let mut var_hint = <Option<crate::api::wire::Text>>::sse_decode(deserializer);
+        let mut var_title = <Option<crate::api::wire::Text>>::sse_decode(deserializer);
+        let mut var_busy = <bool>::sse_decode(deserializer);
+        let mut var_ready = <bool>::sse_decode(deserializer);
+        return crate::api::library_wire::PlaylistDialogView {
+            open: var_open,
+            mode: var_mode,
+            root: var_root,
+            path: var_path,
+            name: var_name,
+            label: var_label,
+            sub: var_sub,
+            choices: var_choices,
+            problem: var_problem,
+            error: var_error,
+            hint: var_hint,
+            title: var_title,
+            busy: var_busy,
+            ready: var_ready,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::PlaylistEntry {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1923,6 +2012,20 @@ impl SseDecode for crate::api::library_wire::PlaylistEntry {
             raw: var_raw,
             title: var_title,
             duration: var_duration,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::PlaylistMode {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::PlaylistMode::Add,
+            1 => crate::api::library_wire::PlaylistMode::Queue,
+            2 => crate::api::library_wire::PlaylistMode::Delete,
+            3 => crate::api::library_wire::PlaylistMode::Rename,
+            _ => unreachable!("Invalid variant for PlaylistMode: {}", inner),
         };
     }
 }
@@ -2977,8 +3080,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 moved.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
+                [12.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::library::LibraryPatch::JobDone { job, ok, stale } => [
-                12.into_dart(),
+                13.into_dart(),
                 job.into_into_dart().into_dart(),
                 ok.into_into_dart().into_dart(),
                 stale.into_into_dart().into_dart(),
@@ -3201,6 +3307,61 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Play
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PlaylistChoice> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.path.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::PlaylistChoice>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::PlaylistChoice>>
+    for crate::api::library_wire::PlaylistChoice
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PlaylistChoice> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PlaylistDialogView> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.open.into_into_dart().into_dart(),
+            self.0.mode.into_into_dart().into_dart(),
+            self.0.root.into_into_dart().into_dart(),
+            self.0.path.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.label.into_into_dart().into_dart(),
+            self.0.sub.into_into_dart().into_dart(),
+            self.0.choices.into_into_dart().into_dart(),
+            self.0.problem.into_into_dart().into_dart(),
+            self.0.error.into_into_dart().into_dart(),
+            self.0.hint.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.busy.into_into_dart().into_dart(),
+            self.0.ready.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::PlaylistDialogView>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::PlaylistDialogView>>
+    for crate::api::library_wire::PlaylistDialogView
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PlaylistDialogView> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PlaylistEntry> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3220,6 +3381,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Play
     for crate::api::library_wire::PlaylistEntry
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PlaylistEntry> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PlaylistMode> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::PlaylistMode::Add => 0.into_dart(),
+            crate::api::library_wire::PlaylistMode::Queue => 1.into_dart(),
+            crate::api::library_wire::PlaylistMode::Delete => 2.into_dart(),
+            crate::api::library_wire::PlaylistMode::Rename => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::PlaylistMode>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::PlaylistMode>>
+    for crate::api::library_wire::PlaylistMode
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PlaylistMode> {
         self.into()
     }
 }
@@ -4205,8 +4389,12 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <String>::sse_encode(root, serializer);
                 <Vec<crate::api::library_wire::Moved>>::sse_encode(moved, serializer);
             }
-            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
+            crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
                 <i32>::sse_encode(12, serializer);
+                <crate::api::library_wire::PlaylistDialogView>::sse_encode(field0, serializer);
+            }
+            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
+                <i32>::sse_encode(13, serializer);
                 <u64>::sse_encode(job, serializer);
                 <bool>::sse_encode(ok, serializer);
                 <bool>::sse_encode(stale, serializer);
@@ -4397,6 +4585,16 @@ impl SseEncode for Vec<crate::api::library_wire::Playlist> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library_wire::Playlist>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library_wire::PlaylistChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library_wire::PlaylistChoice>::sse_encode(item, serializer);
         }
     }
 }
@@ -4767,6 +4965,35 @@ impl SseEncode for crate::api::library_wire::Playlist {
     }
 }
 
+impl SseEncode for crate::api::library_wire::PlaylistChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u32>::sse_encode(self.count, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::PlaylistDialogView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.open, serializer);
+        <crate::api::library_wire::PlaylistMode>::sse_encode(self.mode, serializer);
+        <Option<String>>::sse_encode(self.root, serializer);
+        <Option<String>>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.label, serializer);
+        <bool>::sse_encode(self.sub, serializer);
+        <Vec<crate::api::library_wire::PlaylistChoice>>::sse_encode(self.choices, serializer);
+        <Option<crate::api::wire::Text>>::sse_encode(self.problem, serializer);
+        <Option<crate::api::wire::Text>>::sse_encode(self.error, serializer);
+        <Option<crate::api::wire::Text>>::sse_encode(self.hint, serializer);
+        <Option<crate::api::wire::Text>>::sse_encode(self.title, serializer);
+        <bool>::sse_encode(self.busy, serializer);
+        <bool>::sse_encode(self.ready, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::PlaylistEntry {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4774,6 +5001,24 @@ impl SseEncode for crate::api::library_wire::PlaylistEntry {
         <String>::sse_encode(self.raw, serializer);
         <Option<String>>::sse_encode(self.title, serializer);
         <Option<f64>>::sse_encode(self.duration, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::PlaylistMode {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::PlaylistMode::Add => 0,
+                crate::api::library_wire::PlaylistMode::Queue => 1,
+                crate::api::library_wire::PlaylistMode::Delete => 2,
+                crate::api::library_wire::PlaylistMode::Rename => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

@@ -11,9 +11,9 @@ import { $reactive, $toRaw } from "jq79";
 import { ownPlaylistPaths } from "../helpers/plays";
 import { account } from "./account";
 import { library } from "./library";
-import { loadPlaylists } from "./playlists";
 import { preferences, setLanguage, setTheme } from "./preferences";
 import { refreshRoot } from "./roots";
+import { dispatch } from "./ui-engine/library";
 import {
   applySuggestion as applyToFamily,
   currentServer,
@@ -69,7 +69,8 @@ async function reloadOwnPlaylists(): Promise<void> {
   const root = rootInView();
   if (!root) return;
   const walked = await root.source.walk();
-  await loadPlaylists(root.id, walked.map((entry) => entry.path));
+  // The engine reads the playlists among them.
+  await dispatch({ type: "loadPlaylists", root: root.id, files: walked.map((entry) => entry.path) });
 }
 
 /**

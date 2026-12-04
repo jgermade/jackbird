@@ -205,14 +205,9 @@ fn a_folder_with_no_meta_lists_its_files_at_once_then_reads_each() {
     let root = root_view(&output).unwrap();
     assert_eq!((root.loaded, root.total), (0, Some(2)));
     // The playlists among every file; each track inspected, none known.
-    assert!(effects(&output).contains(&&Effect::LoadPlaylists {
+    assert!(effects(&output).contains(&&Effect::ReadPlaylists {
         root: "r".into(),
-        files: vec![
-            "A/01 - So What.mp3".into(),
-            "A/cover.jpg".into(),
-            "A/notes.m3u8".into(),
-            "A/02 - Blue in Green.flac".into(),
-        ],
+        paths: vec!["A/notes.m3u8".into()],
     }));
     let inspects: Vec<&Effect> = effects(&output)
         .into_iter()
@@ -306,9 +301,9 @@ fn a_folder_its_meta_knows_shows_at_once_and_reads_nothing() {
             .into_iter()
             .filter(|effect| !matches!(effect, Effect::Wait { .. }))
             .collect::<Vec<_>>(),
-        vec![&Effect::LoadPlaylists {
+        vec![&Effect::ReadPlaylists {
             root: "r".into(),
-            files: vec!["a.mp3".into()],
+            paths: vec![],
         }],
         "nothing read, nothing written"
     );
@@ -845,8 +840,8 @@ fn settled(library: &mut Library) {
             files: vec![file("A/a.mp3", 10.0, 5.0)],
         },
     );
-    let lists = id_of(&output, |effect| matches!(effect, Effect::LoadPlaylists { .. }));
-    done(library, lists, Outcome::Playlists { playlists: vec![] });
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(library, lists, Outcome::Texts { texts: vec![] });
 }
 
 #[test]
@@ -886,7 +881,7 @@ fn a_tab_chosen_is_read_again_only_when_its_tracks_changed() {
     assert!(
         effects(&output)
             .iter()
-            .any(|effect| matches!(effect, Effect::LoadPlaylists { .. }))
+            .any(|effect| matches!(effect, Effect::ReadPlaylists { .. }))
     );
     // While it is read, neither a rescan nor another check.
     let output = library.input(Input::Intent(Intent::RescanRoot { root: "r".into() }));
@@ -1223,8 +1218,8 @@ fn shelf_root(library: &mut Library) {
             files: paths.iter().map(|path| file(path, 10.0, 5.0)).collect(),
         },
     );
-    let lists = id_of(&output, |effect| matches!(effect, Effect::LoadPlaylists { .. }));
-    done(library, lists, Outcome::Playlists { playlists: vec![] });
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(library, lists, Outcome::Texts { texts: vec![] });
     library.input(intent(Intent::SetView {
         view: LibraryView::Files,
     }));
@@ -1673,8 +1668,8 @@ fn ready_root(library: &mut Library, caps: Caps) -> Output {
             files: paths.iter().map(|path| file(path, 10.0, 5.0)).collect(),
         },
     );
-    let lists = id_of(&output, |effect| matches!(effect, Effect::LoadPlaylists { .. }));
-    let after = done(library, lists, Outcome::Playlists { playlists: vec![] });
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    let after = done(library, lists, Outcome::Texts { texts: vec![] });
     // Ready once walked: the verifier's first pause asked for then.
     if wait_of(&output).is_some() { output } else { after }
 }
@@ -2626,4 +2621,257 @@ fn the_names_give_the_tags_through_a_save() {
         panic!("a save")
     };
     assert_eq!((path.as_str(), metadata.title.as_str()), ("A/a.mp3", "a"));
+}
+
+fn playlists_patch(output: &Output) -> Option<&Vec<Playlist>> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Playlists { playlists, .. } => Some(playlists),
+        _ => None,
+    })
+}
+
+fn playlist_dialog(output: &Output) -> Option<&PlaylistDialogView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::PlaylistDialog(view) => Some(&**view),
+        _ => None,
+    })
+}
+
+/// The shelf's root with one playlist, `Mine.m3u8`: its two first tracks.
+fn listed_root(library: &mut Library) {
+    shelf_root(library);
+    let files = ["Mine.m3u8", "A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"];
+    let output = library.input(intent(Intent::LoadPlaylists {
+        root: "r".into(),
+        files: files.iter().map(|one| (*one).into()).collect(),
+    }));
+    let read = id_of(
+        &output,
+        |effect| matches!(effect, Effect::ReadPlaylists { paths, .. } if paths == &vec!["Mine.m3u8".to_string()]),
+    );
+    let output = done(
+        library,
+        read,
+        Outcome::Texts {
+            texts: vec![FileText {
+                path: "Mine.m3u8".into(),
+                text: "#EXTM3U\nA/a.mp3\nA/b.mp3\n".into(),
+            }],
+        },
+    );
+    let lists = playlists_patch(&output).unwrap();
+    assert_eq!(lists[0].name, "Mine");
+    assert_eq!(
+        lists[0]
+            .entries
+            .iter()
+            .map(|entry| entry.path.clone())
+            .collect::<Vec<_>>(),
+        vec![Some("A/a.mp3".to_string()), Some("A/b.mp3".to_string())]
+    );
+}
+
+fn written_playlist(output: &Output) -> Option<(u64, String, String)> {
+    output.requests.iter().find_map(|request| match &request.effect {
+        Effect::WritePlaylist { path, text, .. } => Some((request.id, path.clone(), text.clone())),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_dialog_makes_a_playlist_after_its_name_is_found_free() {
+    let mut library = library();
+    listed_root(&mut library);
+    let output = library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Add,
+        root: None,
+        tracks: vec!["top.mp3".into(), "B/c.mp3".into()],
+        path: None,
+        name: String::new(),
+        label: "2 tracks".into(),
+        sub: false,
+    }));
+    let view = playlist_dialog(&output).unwrap();
+    assert_eq!((view.root.as_deref(), view.ready), (Some("r"), false));
+    assert_eq!(view.choices[0].count, 2);
+    assert_eq!(view.title, Some(Text::new("playlist.addTitle")));
+    let output = library.input(intent(Intent::PlaylistName { name: "Road".into() }));
+    let view = playlist_dialog(&output).unwrap();
+    assert!(view.ready && view.problem.is_none());
+    assert_eq!(view.hint.as_ref().unwrap().params["path"], "Playlists/Road.m3u8");
+
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 8, tracks: vec![] }));
+    assert!(playlist_dialog(&output).unwrap().busy);
+    let stat = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Stat { path, .. } if path == "Playlists/Road.m3u8"),
+    );
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let (write, path, text) = written_playlist(&output).unwrap();
+    assert_eq!(path, "Playlists/Road.m3u8");
+    assert!(text.contains("../top.mp3") && text.contains("../B/c.mp3"), "{text}");
+    assert_eq!(playlists_patch(&output).unwrap().len(), 2, "shown at once");
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((8, true, false)));
+    assert!(!playlist_dialog(&output).unwrap().open);
+    let info = notice(&output).unwrap().info.clone().unwrap();
+    assert_eq!((info.key.as_str(), info.n), ("message.playlistMade", Some(2)));
+
+    // A file the library does not list has the name: the dialog says so, nothing is made.
+    library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Queue,
+        root: Some("r".into()),
+        tracks: vec![],
+        path: None,
+        name: String::new(),
+        label: String::new(),
+        sub: true,
+    }));
+    let output = library.input(intent(Intent::PlaylistName { name: "road".into() }));
+    assert_eq!(
+        playlist_dialog(&output).unwrap().problem,
+        Some(Text::new("playlist.nameTaken"))
+    );
+    library.input(intent(Intent::PlaylistName { name: "Else".into() }));
+    let output = library.input(intent(Intent::SubmitPlaylist {
+        job: 9,
+        tracks: vec!["A/a.mp3".into()],
+    }));
+    let stat = id_of(&output, |effect| matches!(effect, Effect::Stat { .. }));
+    let output = done(&mut library, stat, Outcome::Stat { found: true });
+    assert_eq!(job_done(&output), Some((9, false, false)));
+    let view = playlist_dialog(&output).unwrap();
+    assert!(view.open && !view.busy);
+    assert_eq!(view.error, Some(Text::new("playlist.nameTaken")));
+    assert_eq!(library.root("r").unwrap().playlists.len(), 2);
+}
+
+#[test]
+fn changes_are_written_one_at_a_time_and_a_like_not_written_is_taken_back() {
+    let mut library = library();
+    listed_root(&mut library);
+    let output = library.input(intent(Intent::ToggleLike {
+        job: Some(1),
+        root: "r".into(),
+        track: "top.mp3".into(),
+    }));
+    let (like, path, _) = written_playlist(&output).unwrap();
+    assert_eq!(path, "Liked.m3u8");
+    // Another change waits for it.
+    let output = library.input(intent(Intent::MovePlaylistEntry {
+        job: Some(2),
+        root: "r".into(),
+        path: "Mine.m3u8".into(),
+        from: 0,
+        to: 1,
+    }));
+    assert!(written_playlist(&output).is_none());
+    let output = done(
+        &mut library,
+        like,
+        Outcome::Failed {
+            code: "io".into(),
+            message: "read-only".into(),
+        },
+    );
+    assert_eq!(job_done(&output), Some((1, false, false)));
+    let error = notice(&output).unwrap().error.clone().unwrap();
+    assert_eq!(
+        (error.key.as_str(), error.params["name"].as_str()),
+        ("message.playlistFailed", "Liked")
+    );
+    let (moving, path, text) = written_playlist(&output).unwrap();
+    assert_eq!(path, "Mine.m3u8");
+    assert!(text.find("A/b.mp3") < text.find("A/a.mp3"));
+    let lists = &library.root("r").unwrap().playlists;
+    assert!(lists.iter().all(|one| one.path != "Liked.m3u8"), "the like taken back");
+    let output = done(&mut library, moving, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((2, true, false)));
+
+    // Exported: a file for the person.
+    let output = library.input(intent(Intent::ExportList {
+        root: "r".into(),
+        name: "Out".into(),
+        tracks: vec!["A/a.mp3".into()],
+    }));
+    let Effect::Export { name, text } = effects(&output)[0] else {
+        panic!("an export")
+    };
+    assert_eq!(name, "Out.m3u8");
+    assert!(text.contains("A/a.mp3"));
+}
+
+#[test]
+fn a_playlist_renamed_is_written_anew_and_the_old_file_deleted() {
+    let mut library = library();
+    listed_root(&mut library);
+    library.input(intent(Intent::CurrentRow {
+        row: Some("@pl:Mine.m3u8#0".into()),
+    }));
+    library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Rename,
+        root: Some("r".into()),
+        tracks: vec![],
+        path: Some("Mine.m3u8".into()),
+        name: "Mine".into(),
+        label: String::new(),
+        sub: false,
+    }));
+    library.input(intent(Intent::PlaylistName { name: "Ours".into() }));
+    assert!(library.playlist_dialog_view().ready);
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 3, tracks: vec![] }));
+    let stat = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Stat { path, .. } if path == "Ours.m3u8"),
+    );
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let (write, path, _) = written_playlist(&output).unwrap();
+    assert_eq!(path, "Ours.m3u8");
+    let output = done(&mut library, write, Outcome::Finished);
+    let delete = id_of(
+        &output,
+        |effect| matches!(effect, Effect::DeletePlaylist { path, .. } if path == "Mine.m3u8"),
+    );
+    let output = done(&mut library, delete, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((3, true, false)));
+    assert_eq!(playlists_patch(&output).unwrap()[0].path, "Ours.m3u8");
+    assert_eq!(
+        library.root("r").unwrap().active_row_key.as_deref(),
+        Some("@pl:Ours.m3u8#0")
+    );
+
+    // Deleted.
+    library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Delete,
+        root: Some("r".into()),
+        tracks: vec![],
+        path: Some("Ours.m3u8".into()),
+        name: "Ours".into(),
+        label: String::new(),
+        sub: false,
+    }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 4, tracks: vec![] }));
+    let delete = id_of(&output, |effect| matches!(effect, Effect::DeletePlaylist { .. }));
+    let output = done(&mut library, delete, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((4, true, false)));
+    assert!(playlists_patch(&output).unwrap().is_empty());
+    assert_eq!(
+        notice(&output).unwrap().info,
+        Some(Text::new("message.playlistDeleted").with("name", "Ours"))
+    );
+}
+
+#[test]
+fn a_playlist_follows_its_tracks_renamed() {
+    let mut library = library();
+    listed_root(&mut library);
+    rename_on(&mut library, &["A/a.mp3"], "new %filename%", Direction::ToName);
+    let output = library.input(intent(Intent::RenameTracks { job: 5 }));
+    let stat = id_of(&output, |effect| matches!(effect, Effect::Stat { .. }));
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let moving = id_of(&output, |effect| matches!(effect, Effect::Rename { .. }));
+    let output = done(&mut library, moving, Outcome::Finished);
+    let (_, path, text) = written_playlist(&output).unwrap();
+    assert_eq!(path, "Mine.m3u8");
+    assert!(text.contains("A/new a.mp3") && !text.contains("A/a.mp3"), "{text}");
 }

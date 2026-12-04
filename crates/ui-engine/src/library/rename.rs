@@ -7,8 +7,8 @@
 //! may find a file the library does not list), the folder the pattern names made (`Mkdir`), then
 //! moved (`Rename`). The first failure stops it and says which file and why; those done stay done.
 //! Then the root follows at once: its tracks, records, selection and current row, and the dialog's
-//! tracks. The queue, the player and the playlists follow through [`Patch::Renamed`] (P4 and step
-//! 4 move them), and `.meta/` is written. "Name → tags" is step 1's save.
+//! tracks, and the root's playlists, each written (step 4). The queue and the player follow through
+//! [`Patch::Renamed`] (P4 moves them), and `.meta/` is written. "Name → tags" is step 1's save.
 
 use super::{Effect, Kind, Library, Notice, Outcome, Patch, Request, Track, Writing};
 use crate::domain::rename::{
@@ -356,7 +356,7 @@ impl Library {
         job.flushing = true;
         let root = job.root.clone();
         let moved = job.done.clone();
-        self.follow_renames(&root, &moved);
+        self.follow_renames(&root, &moved, requests);
         self.events.push(Patch::Renamed {
             root: root.clone(),
             moved,
@@ -410,7 +410,7 @@ impl Library {
 
     /// A root's tracks renamed: their ids, paths and names, their records, the selection, the
     /// current row and the dialog's tracks follow.
-    fn follow_renames(&mut self, id: &str, moved: &[Moved]) {
+    fn follow_renames(&mut self, id: &str, moved: &[Moved], requests: &mut Vec<Request>) {
         let renames: HashMap<&str, &str> = moved.iter().map(|one| (one.from.as_str(), one.to.as_str())).collect();
         let follow = |id: &str| renames.get(id).map_or_else(|| id.to_string(), |to| to.to_string());
         self.indexes.remove(id);
@@ -419,6 +419,8 @@ impl Library {
                 *target = follow(target);
             }
         }
+        let owned: HashMap<String, String> = moved.iter().map(|one| (one.from.clone(), one.to.clone())).collect();
+        self.follow_in_playlists(id, &owned, requests);
         let Some(root) = self.root_mut(id) else { return };
         let mut put = Vec::new();
         for track in &mut root.tracks {

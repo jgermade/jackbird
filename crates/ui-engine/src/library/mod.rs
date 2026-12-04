@@ -11,6 +11,7 @@
 
 mod dialog;
 mod find;
+mod playlist;
 mod rename;
 mod save;
 mod session;
@@ -21,6 +22,7 @@ mod verify;
 
 pub use dialog::{DialogTab, DialogView};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
+pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
 pub use session::{Kept, KeptRoot};
@@ -30,6 +32,7 @@ pub use verify::SumFound;
 use crate::domain::cover::ref_name;
 use crate::domain::formats::is_audio_file;
 use crate::domain::js;
+use crate::domain::m3u::{parse_m3u, playlist_name};
 use crate::domain::metadata::reads_every_field;
 use crate::domain::quarantine::{QUARANTINE_DAYS, expired_in_quarantine, in_quarantine};
 use crate::domain::rename::inferred_metadata;
@@ -358,6 +361,129 @@ pub enum Intent {
         /// Its number.
         job: u64,
     },
+    /// A root's playlists read again among these files (a module's walk).
+    LoadPlaylists {
+        /// The root.
+        root: String,
+        /// Every file walked.
+        files: Vec<String>,
+    },
+    /// A playlist made in a root from its tracks, in this order (none: refused when the name is
+    /// empty or taken).
+    CreatePlaylist {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// Its name.
+        name: String,
+        /// The tracks it holds.
+        tracks: Vec<String>,
+    },
+    /// Tracks added at the end of a playlist.
+    AddToPlaylist {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// The tracks.
+        tracks: Vec<String>,
+    },
+    /// A playlist's entry moved.
+    MovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// From where.
+        from: i64,
+        /// To where.
+        to: i64,
+    },
+    /// A playlist's entry taken out (its file stays).
+    RemovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// Which.
+        index: i64,
+    },
+    /// A track liked, or no longer: at the end of the root's liked songs (made on the first), or
+    /// out of them.
+    ToggleLike {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+    },
+    /// A list exported as a `.m3u8` file for the person.
+    ExportList {
+        /// The root.
+        root: String,
+        /// The file's name, without its extension.
+        name: String,
+        /// The tracks, in order.
+        tracks: Vec<String>,
+    },
+    /// The playlist dialog opened.
+    OpenPlaylistDialog {
+        /// What it asks.
+        mode: PlaylistMode,
+        /// The root (saving the queue: the one offered; none: the active one).
+        #[serde(default)]
+        root: Option<String>,
+        /// Adding: the tracks.
+        #[serde(default)]
+        tracks: Vec<String>,
+        /// Renaming or deleting: the playlist.
+        #[serde(default)]
+        path: Option<String>,
+        /// Its name.
+        #[serde(default)]
+        name: String,
+        /// What the tracks are.
+        #[serde(default)]
+        label: String,
+        /// In the queue's dialog.
+        #[serde(default)]
+        sub: bool,
+    },
+    /// The playlist dialog closed.
+    ClosePlaylistDialog,
+    /// The name typed in it (not sent back).
+    PlaylistName {
+        /// The name.
+        name: String,
+    },
+    /// Saving the queue: the root chosen.
+    PlaylistRoot {
+        /// The root.
+        root: String,
+    },
+    /// Its main key: a job; it closes when it went.
+    SubmitPlaylist {
+        /// Its number.
+        job: u64,
+        /// Saving the queue: the queue's tracks of the root, in order (the page's until P4).
+        #[serde(default)]
+        tracks: Vec<String>,
+    },
+    /// Adding: one of the root's playlists chosen.
+    AddToChosenPlaylist {
+        /// Its number.
+        job: u64,
+        /// The playlist.
+        path: String,
+    },
     /// The form saved to the dialog's tracks: a job, as [`Intent::SaveTags`].
     SaveDialog {
         /// The page's number for it.
@@ -450,12 +576,36 @@ pub enum Effect {
         /// The files.
         paths: Vec<String>,
     },
-    /// Read the root's playlists among its files: [`Outcome::Playlists`].
-    LoadPlaylists {
+    /// Read these playlist files as text: [`Outcome::Texts`], those that could not be read left
+    /// out.
+    ReadPlaylists {
         /// The root.
         root: String,
-        /// Every file walked.
-        files: Vec<String>,
+        /// The playlists' files.
+        paths: Vec<String>,
+    },
+    /// Write a playlist's file (UTF-8 text): [`Outcome::Finished`].
+    WritePlaylist {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+        /// What it holds.
+        text: String,
+    },
+    /// Delete a playlist's file: [`Outcome::Finished`].
+    DeletePlaylist {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+    },
+    /// A file for the person to keep (an exported list). No outcome is waited for.
+    Export {
+        /// Its name.
+        name: String,
+        /// What it holds.
+        text: String,
     },
     /// Wait this long: [`Outcome::Finished`] (the verifier's pauses).
     Wait {
@@ -661,10 +811,10 @@ pub enum Outcome {
         #[serde(default)]
         unread: Vec<Unread>,
     },
-    /// The root's playlists.
-    Playlists {
-        /// Each one.
-        playlists: Vec<Playlist>,
+    /// Files read as text.
+    Texts {
+        /// Each one read.
+        texts: Vec<FileText>,
     },
     /// A file's tags written: the file as it is now.
     Saved {
@@ -685,6 +835,16 @@ pub enum Outcome {
     },
     /// Nothing to say.
     Finished,
+}
+
+/// A file read as text.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileText {
+    /// Its path in the root.
+    pub path: String,
+    /// What it holds.
+    pub text: String,
 }
 
 /// One input.
@@ -800,14 +960,16 @@ pub enum Patch {
     /// The selection dialog's Rename tab, while it shows.
     Rename(RenameView),
     /// Files of a root renamed, sent before the tracks patch that has them under their new ids
-    /// (an interface renames its tracks in place first): the queue, the player and the playlists
-    /// follow (P4 and step 4 move them).
+    /// (an interface renames its tracks in place first): the queue and the player follow (P4
+    /// moves them).
     Renamed {
         /// The root.
         root: String,
         /// Each file's path before and after.
         moved: Vec<Moved>,
     },
+    /// The playlist dialog.
+    PlaylistDialog(Box<PlaylistDialogView>),
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -949,7 +1111,12 @@ enum Kind {
     },
     Scan,
     Write,
-    Playlists,
+    /// The root's playlists read, the audio files walked beside them.
+    Playlists {
+        audio: Vec<String>,
+    },
+    /// A step of a change to the playlists.
+    List(playlist::Step),
     Resync,
     /// A save's file written.
     Save,
@@ -977,6 +1144,7 @@ struct Sent {
     writing: Option<Writing>,
     dialog: Option<DialogView>,
     rename: Option<RenameView>,
+    playlist: Option<PlaylistDialogView>,
 }
 
 /// The open roots and their reading.
@@ -1013,6 +1181,8 @@ pub struct Library {
     dialog: dialog::Dialog,
     /// The Rename tab, and a renaming under way.
     renamer: rename::Renamer,
+    /// The playlists' changes, one at a time, and the playlist dialog.
+    lists: playlist::Lists,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1049,6 +1219,7 @@ impl Library {
             writing: Writing::default(),
             dialog: dialog::Dialog::default(),
             renamer: rename::Renamer::default(),
+            lists: playlist::Lists::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1229,6 +1400,7 @@ impl Library {
                 if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
                     self.rename_closed();
                 }
+                self.lists_closed(&root);
                 self.request(Effect::Release { root }, None, requests);
             }
             Intent::Record {
@@ -1307,7 +1479,61 @@ impl Library {
             Intent::RenameDirection { direction } => self.rename_direction(direction),
             Intent::RenameTracks { job } => self.rename_tracks(job, requests),
             Intent::ReadNames { job } => self.read_names(job, requests),
+            Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
+            Intent::CreatePlaylist {
+                job,
+                root,
+                name,
+                tracks,
+            } => self.change_playlists(job, root, playlist::Change::Create { name, tracks }, requests),
+            Intent::AddToPlaylist {
+                job,
+                root,
+                path,
+                tracks,
+            } => self.change_playlists(job, root, playlist::Change::Add { path, tracks }, requests),
+            Intent::MovePlaylistEntry {
+                job,
+                root,
+                path,
+                from,
+                to,
+            } => self.change_playlists(job, root, playlist::Change::Move { path, from, to }, requests),
+            Intent::RemovePlaylistEntry { job, root, path, index } => {
+                self.change_playlists(job, root, playlist::Change::Remove { path, index }, requests)
+            }
+            Intent::ToggleLike { job, root, track } => {
+                self.change_playlists(job, root, playlist::Change::Like { track }, requests)
+            }
+            Intent::ExportList { root, name, tracks } => self.export_list(&root, &name, &tracks, requests),
+            Intent::OpenPlaylistDialog {
+                mode,
+                root,
+                tracks,
+                path,
+                name,
+                label,
+                sub,
+            } => self.open_playlist_dialog(mode, root, tracks, path, name, label, sub),
+            Intent::ClosePlaylistDialog => self.close_playlist_dialog(),
+            Intent::PlaylistName { name } => self.playlist_name_typed(name),
+            Intent::PlaylistRoot { root } => self.playlist_root(root),
+            Intent::SubmitPlaylist { job, tracks } => self.submit_playlist(job, tracks, requests),
+            Intent::AddToChosenPlaylist { job, path } => self.add_to_chosen(job, path, requests),
         }
+    }
+
+    /// Reads a root's playlists among the files its walk found.
+    fn read_playlists(&mut self, id: &str, files: &[String], requests: &mut Vec<Request>) {
+        let paths = files
+            .iter()
+            .filter(|path| crate::domain::playlists::is_playlist_file(path))
+            .cloned()
+            .collect();
+        // What a path written outside the folder (VLC's absolute ones) may be.
+        let audio = files.iter().filter(|path| is_audio_file(path)).cloned().collect();
+        let effect = Effect::ReadPlaylists { root: id.into(), paths };
+        self.ask(id, Kind::Playlists { audio }, effect, requests);
     }
 
     /// Reads a root (again): `.meta/` first, then its files.
@@ -1366,9 +1592,17 @@ impl Library {
             (Kind::Save, outcome) => self.saved(outcome, requests),
             (Kind::Reread, outcome) => self.reread(outcome, requests),
             (Kind::Rename(step), outcome) => self.rename_step(step, outcome, requests),
-            (Kind::Playlists, Outcome::Playlists { playlists }) => {
+            (Kind::List(step), outcome) => self.list_done(step, outcome, requests),
+            (Kind::Playlists { audio }, Outcome::Texts { texts }) => {
                 if let Some(root) = self.root_mut(&root) {
-                    root.playlists = playlists;
+                    root.playlists = texts
+                        .into_iter()
+                        .map(|file| Playlist {
+                            name: playlist_name(&file.path),
+                            entries: parse_m3u(&file.text, &file.path, &audio),
+                            path: file.path,
+                        })
+                        .collect();
                     root.playlists_changed = true;
                 }
             }
@@ -1643,15 +1877,7 @@ impl Library {
                 requests,
             );
         }
-        self.ask(
-            &root_id,
-            Kind::Playlists,
-            Effect::LoadPlaylists {
-                root: root_id.clone(),
-                files,
-            },
-            requests,
-        );
+        self.read_playlists(&root_id, &files, requests);
 
         if fully_cached {
             if older {
@@ -1950,13 +2176,7 @@ impl Library {
         let same = same_track_files(&paths, |path| root.is_track(path), &root.tracks);
         let label = root.label.clone();
         if reread_lists {
-            let files = paths.clone();
-            self.ask(
-                id,
-                Kind::Playlists,
-                Effect::LoadPlaylists { root: id.into(), files },
-                requests,
-            );
+            self.read_playlists(id, &paths, requests);
         }
         if !same {
             self.notice.info = Some(Text::new("message.resyncing").with("name", label));
@@ -2042,6 +2262,11 @@ impl Library {
         if self.sent.rename.as_ref() != Some(&rename) {
             self.sent.rename = Some(rename.clone());
             patches.push(Patch::Rename(rename));
+        }
+        let playlist = self.playlist_dialog_view();
+        if self.sent.playlist.as_ref() != Some(&playlist) {
+            self.sent.playlist = Some(playlist.clone());
+            patches.push(Patch::PlaylistDialog(Box::new(playlist)));
         }
         if let Some(form) = self.dialog_form() {
             patches.push(Patch::DialogForm(Box::new(form)));

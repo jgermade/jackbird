@@ -528,6 +528,136 @@ class Playlist {
           entries == other.entries;
 }
 
+/// One of the root's playlists, to add to.
+class PlaylistChoice {
+  /// Its path.
+  final String path;
+
+  /// Its name.
+  final String name;
+
+  /// How many entries it has.
+  final int count;
+
+  const PlaylistChoice({
+    required this.path,
+    required this.name,
+    required this.count,
+  });
+
+  @override
+  int get hashCode => path.hashCode ^ name.hashCode ^ count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaylistChoice &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          name == other.name &&
+          count == other.count;
+}
+
+/// The playlist dialog as the interface draws it. The name typed is the interface's: it is not
+/// sent back.
+class PlaylistDialogView {
+  /// Shown.
+  final bool open;
+
+  /// What it asks.
+  final PlaylistMode mode;
+
+  /// The root it is for (saving the queue: the one chosen).
+  final String? root;
+
+  /// The playlist renamed or deleted.
+  final String? path;
+
+  /// Its name.
+  final String name;
+
+  /// What the tracks added are (a menu's words).
+  final String label;
+
+  /// In the queue's dialog.
+  final bool sub;
+
+  /// Adding: the root's playlists, by name.
+  final List<PlaylistChoice> choices;
+
+  /// Why the name typed cannot be used (once something is typed).
+  final Text? problem;
+
+  /// Why it failed.
+  final Text? error;
+
+  /// Where a new playlist goes.
+  final Text? hint;
+
+  /// Its heading.
+  final Text? title;
+
+  /// Working.
+  final bool busy;
+
+  /// Its main key can run.
+  final bool ready;
+
+  const PlaylistDialogView({
+    required this.open,
+    required this.mode,
+    this.root,
+    this.path,
+    required this.name,
+    required this.label,
+    required this.sub,
+    required this.choices,
+    this.problem,
+    this.error,
+    this.hint,
+    this.title,
+    required this.busy,
+    required this.ready,
+  });
+
+  @override
+  int get hashCode =>
+      open.hashCode ^
+      mode.hashCode ^
+      root.hashCode ^
+      path.hashCode ^
+      name.hashCode ^
+      label.hashCode ^
+      sub.hashCode ^
+      choices.hashCode ^
+      problem.hashCode ^
+      error.hashCode ^
+      hint.hashCode ^
+      title.hashCode ^
+      busy.hashCode ^
+      ready.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaylistDialogView &&
+          runtimeType == other.runtimeType &&
+          open == other.open &&
+          mode == other.mode &&
+          root == other.root &&
+          path == other.path &&
+          name == other.name &&
+          label == other.label &&
+          sub == other.sub &&
+          choices == other.choices &&
+          problem == other.problem &&
+          error == other.error &&
+          hint == other.hint &&
+          title == other.title &&
+          busy == other.busy &&
+          ready == other.ready;
+}
+
 /// One entry of a playlist (`PlaylistEntry`).
 class PlaylistEntry {
   /// The track's path in the root; none when it cannot be resolved.
@@ -562,6 +692,21 @@ class PlaylistEntry {
           raw == other.raw &&
           title == other.title &&
           duration == other.duration;
+}
+
+/// What the playlist dialog asks.
+enum PlaylistMode {
+  /// Add tracks to a playlist (one of the root's, or a new one).
+  add,
+
+  /// Save the queue as a playlist.
+  queue,
+
+  /// Delete a playlist.
+  delete,
+
+  /// Rename a playlist.
+  rename,
 }
 
 /// What reading a track's name would do.

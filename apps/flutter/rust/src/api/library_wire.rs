@@ -37,6 +37,9 @@ pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
 pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
+pub use jackbird_ui_engine::library::PlaylistChoice;
+pub use jackbird_ui_engine::library::PlaylistDialogView;
+pub use jackbird_ui_engine::library::PlaylistMode;
 pub use jackbird_ui_engine::library::RootView;
 pub use jackbird_ui_engine::library::Scope;
 pub use jackbird_ui_engine::library::ScopeView;
@@ -655,4 +658,62 @@ pub enum _ReadStatus {
     Same,
     /// The name does not match.
     Nomatch,
+}
+
+/// What the playlist dialog asks.
+#[frb(mirror(PlaylistMode))]
+pub enum _PlaylistMode {
+    /// Add tracks to a playlist (one of the root's, or a new one).
+    Add,
+    /// Save the queue as a playlist.
+    Queue,
+    /// Delete a playlist.
+    Delete,
+    /// Rename a playlist.
+    Rename,
+}
+
+/// One of the root's playlists, to add to.
+#[frb(mirror(PlaylistChoice))]
+pub struct _PlaylistChoice {
+    /// Its path.
+    pub path: String,
+    /// Its name.
+    pub name: String,
+    /// How many entries it has.
+    pub count: u32,
+}
+
+/// The playlist dialog as the interface draws it. The name typed is the interface's: it is not
+/// sent back.
+#[frb(mirror(PlaylistDialogView))]
+pub struct _PlaylistDialogView {
+    /// Shown.
+    pub open: bool,
+    /// What it asks.
+    pub mode: PlaylistMode,
+    /// The root it is for (saving the queue: the one chosen).
+    pub root: Option<String>,
+    /// The playlist renamed or deleted.
+    pub path: Option<String>,
+    /// Its name.
+    pub name: String,
+    /// What the tracks added are (a menu's words).
+    pub label: String,
+    /// In the queue's dialog.
+    pub sub: bool,
+    /// Adding: the root's playlists, by name.
+    pub choices: Vec<PlaylistChoice>,
+    /// Why the name typed cannot be used (once something is typed).
+    pub problem: Option<Text>,
+    /// Why it failed.
+    pub error: Option<Text>,
+    /// Where a new playlist goes.
+    pub hint: Option<Text>,
+    /// Its heading.
+    pub title: Option<Text>,
+    /// Working.
+    pub busy: bool,
+    /// Its main key can run.
+    pub ready: bool,
 }

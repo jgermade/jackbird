@@ -47,13 +47,14 @@ jackbird runs entirely in the browser: there is no backend. This page gives the 
 
 ## Playlists
 
-`src/lib/playlists.ts` is what the library does with a root's playlists (make one, add to it, move
-and take out its entries, delete it, save the queue as one), over one interface, `PlaylistStore`
-(list, exists, save, delete), so the views do not know where a playlist lives. In a folder, local
-or in the cloud, it is an M3U file over the root's `VFSAdapter` (`m3uPlaylists`): read and written
-by `src/helpers/m3u.ts`, its entries' paths relative to its own folder. On the family instance it
-will be rows of its database, behind the same interface. A playlist's change shows at once and its
-file is written after the writes before it, so the last one written is what the library shows.
+A root's playlists (make one, add to it, move and take out its entries, like a track, rename, delete
+and export it, save the queue as one) are the engine's (`crates/ui-engine/src/library/playlist.rs`):
+it parses and writes their M3U text (`domain/m3u.rs`, each entry's path relative to the file's own
+folder), runs their changes one at a time, and keeps the playlist dialog. The files themselves are
+effects (`ReadPlaylists`, `WritePlaylist`, `DeletePlaylist`) run over the root's source, natively on
+the desktop. A change shows at once and is then written; a new playlist or a like that cannot be
+written is taken back. `src/lib/playlists.ts` tells the engine what the person did, and gives it
+the queue's tracks when the queue is saved (the queue is still the page's).
 
 Beside that flow, `src/main.ts` starts three things:
 
