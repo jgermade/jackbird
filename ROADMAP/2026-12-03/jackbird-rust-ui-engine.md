@@ -6,8 +6,9 @@ and as WebAssembly by the browser's page. Each UI keeps only drawing, layout, ge
 platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-03).** P0 done (the record's 22:45 UTC entry): the engine, its native and wasm hosts, the desktop app and a Flutter app over one slice, measured. The dates below are
-  an estimate from the day of approval, to be redone after P0's measurements.
+- **Status (2026-12-04).** P0 done (the record's 22:45 UTC entry): the engine, its native and wasm hosts, the desktop app and a Flutter app over one slice, measured. P1 done (the record's
+  2026-12-04 04:10 UTC entry): every pure helper, the iPod's included, has its Rust twin on shared fixtures, and the Flutter slice
+  is drawn with the Deck. The dates below are an estimate from the day of approval.
 
 ```mermaid
 gantt
@@ -17,7 +18,7 @@ gantt
   section Contract
     P0 Core loop, types, FRB, one slice on three hosts :done, p0, 2026-12-03, 1d
   section Core
-    P1 Pure helpers to crates/app                      :p1, after p0, 10d
+    P1 Pure helpers to crates/app                      :done, p1, 2026-12-04, 1d
     P2 Library (roots, tree, views, search, .meta)     :p2, after p1, 14d
     P3 Editing (editor, rename, playlists, drops)      :p3, after p2, 14d
     P4 Playback (queue, transitions, session)          :p4, after p3, 10d

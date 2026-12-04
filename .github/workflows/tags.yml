@@ -46,6 +46,11 @@ jobs:
 
       - run: cargo test --workspace --exclude jackbird --exclude tauri-plugin-jackbird-player --locked
 
+      # The UI engine's rules, ported from src/helpers/, keep 90% of their lines covered (D7 in
+      # RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md): the shared fixtures and the unit tests.
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo llvm-cov -p jackbird-ui-engine --locked --summary-only --fail-under-lines 90
+
       - run: cargo clippy -p jackbird-tags-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 
       - run: cargo build -p jackbird-tags-wasm --profile wasm --target wasm32-unknown-unknown --locked

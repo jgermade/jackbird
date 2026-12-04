@@ -57,6 +57,27 @@ each file is built). Run `cargo fmt --all --check`, `cargo clippy --workspace --
 -D warnings` and `cargo test --workspace` (or `make test-crates`, and `make desktop-test` for the
 desktop app, which needs WebKitGTK on Linux) before committing a change to them.
 
+`crates/ui-engine` is the interface's logic in Rust, drawing nothing, shared by the web (its
+WebAssembly build, `crates/ui-engine-wasm`, which `scripts/build-wasm.mjs` builds into
+`src/lib/ui-engine/engine.wasm`), the desktop app and the Flutter app (`apps/flutter/`). Its
+`domain/` holds the rules of `src/helpers/`, one module per helper and under the same name; each
+pair is held to the same cases by the shared fixtures in `fixtures/helpers/` (see its README),
+which `npm test` runs against the TypeScript and `cargo test -p jackbird-ui-engine` against the
+Rust. A change to a helper that has a twin changes both, and its fixture is recorded again
+(`node scripts/record-fixtures.mjs <module>`). Collation (sorting by name) goes through its
+`Collator`: ICU4X's in the native hosts, the page's `Intl.Collator` in the browser; search folds
+text with ICU4X's NFKD and general categories on every platform (`icu_normalizer`,
+`icu_properties`). The crate keeps 90% of its lines covered (`cargo llvm-cov -p
+jackbird-ui-engine --fail-under-lines 90`). Times are formatted by the host, and a handle a host
+keeps (a folder's) is a string, so the fixtures carry it.
+
+The Flutter app draws with the Deck (`apps/flutter/lib/deck/`): its `tokens.dart` is generated
+from `theme/default/tokens.css` by `node scripts/deck-tokens.mjs` (never edited; `npm test` fails
+when it is stale), and its components draw only from it, as the web's draw only from the CSS. A
+change to the theme's look is made in the CSS and in the Flutter component beside it, and checked
+in `apps/flutter/test/goldens/` (`flutter test --update-goldens`) against the web's
+(`node scripts/deck-screens.mjs`).
+
 jq79 pitfalls found here (details in `RECORD/2026-11-03.deck-design-system.WIP.md`):
 
 - A prop can't be called `value`, `checked`, `selected`, `text`, `html` or `class`: those are
