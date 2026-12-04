@@ -11,6 +11,7 @@ jackbird-ui-engine = { path = "../ui-engine" }
 jackbird-core = { path = "../core" }
 jackbird-api = { path = "../api" }
 jackbird-tags = { path = "../tags" }
+getrandom = "=0.3.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "=1.0.145"
 

@@ -9,7 +9,16 @@ import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
-export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean };
+export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean; family?: boolean };
+
+/** Whose tags a save changes in the family library: everyone's, or one's own version. */
+export type Scope = "family" | "mine";
+
+/** A track and the tags it is to have. */
+export type SaveItem = { track: string; metadata: TrackMetadata };
+
+/** Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is. */
+export type Writing = { at: number; total: number; name: string };
 
 export type LibraryIntent =
   | {
@@ -55,7 +64,8 @@ export type LibraryIntent =
   | { type: "saving"; on: boolean }
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
   | { type: "restored"; active: string | null }
-  | { type: "play"; row?: string | null; track?: string | null; how: How };
+  | { type: "play"; row?: string | null; track?: string | null; how: How }
+  | { type: "saveTags"; job: number; root: string; items: SaveItem[]; scope?: Scope };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
 export type Settings = {
@@ -90,7 +100,8 @@ export type LibraryEffect =
   | { type: "wait"; root: string; ms: number }
   | { type: "sums"; root: string; paths: string[] }
   | { type: "release"; root: string }
-  | { type: "keep"; session: Kept };
+  | { type: "keep"; session: Kept }
+  | { type: "saveTags"; root: string; path: string; previous: TrackMetadata; metadata: TrackMetadata; scope: Scope; expected: string | null };
 
 export type Inspection = {
   size: number;
@@ -116,6 +127,7 @@ export type LibraryOutcome =
     }
   | { type: "sums"; done: boolean; sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[]; unread?: { path: string; message: string }[] }
   | { type: "playlists"; playlists: Playlist[] }
+  | { type: "saved"; inspection: Inspection }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
@@ -181,6 +193,8 @@ export type LibraryPatch =
   | ({ part: "notice" } & Notice)
   | ({ part: "shelf" } & ShelfPatch)
   | ({ part: "search" } & SearchView)
-  | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null };
+  | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null }
+  | ({ part: "writing" } & Writing)
+  | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

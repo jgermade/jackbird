@@ -58,6 +58,9 @@ pub fn say(text: Text, language: String) -> String {
         .iter()
         .map(|(name, value)| (name.as_str(), value.clone()))
         .collect();
+    for (name, inner) in &text.texts {
+        params.push((name.as_str(), say(inner.clone(), language.clone())));
+    }
     let message = match text.n {
         None => lookup(&language, &text.key),
         Some(n) => {

@@ -68,6 +68,8 @@ pub struct _Text {
     pub n: Option<u32>,
     /// The `{placeholders}`.
     pub params: HashMap<String, String>,
+    /// The `{placeholders}` filled with texts of their own, said first.
+    pub texts: HashMap<String, Text>,
 }
 
 /// An open folder's tab.

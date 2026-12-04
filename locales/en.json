@@ -819,6 +819,8 @@
   "message.saveFailedFor": "Could not save {name}: {reason}.",
   "message.savedBefore.one": "{count} file was saved before it.",
   "message.savedBefore.other": "{count} files were saved before it.",
+  "message.saveFailedAfter.one": "Could not save {name}: {reason}. {count} file was saved before it.",
+  "message.saveFailedAfter.other": "Could not save {name}: {reason}. {count} files were saved before it.",
   "tags.error.not-supported": "it is not an MP3, FLAC or M4A file",
   "tags.error.stale": "it was changed since you opened it; its tags are shown as they are now, to apply yours again",
   "tags.error.unreadable": "its tags cannot be read cleanly, and saving could lose what could not be read",

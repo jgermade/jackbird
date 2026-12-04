@@ -50,6 +50,10 @@ if (report.error) problems.push(`error: ${report.error}`);
 if (report.tracks !== audio.length) problems.push(`tracks: ${report.tracks} of ${audio.length}`);
 if (report.titles?.["mp3-v23-padded.mp3"] !== "Before") problems.push("mp3-v23-padded.mp3 does not read as Before");
 if (report.save?.title !== "Checked by the desktop app" || !report.save?.audioKept) problems.push("the save did not read back, or changed the audio");
+// The editor's save, the engine's job (P3, step 1): a desktop folder's run natively.
+const engineSave = report.engineSave;
+if (!engineSave?.ok || engineSave.title !== "Saved by the engine" || engineSave.held !== engineSave.title || !engineSave.id) problems.push(`the engine's save: ${JSON.stringify(engineSave)}`);
+else if ((process.env.JACKBIRD_CHECK_KIND ?? "desktop") === "desktop" && !engineSave.native) problems.push("the engine's save did not run natively");
 for (const extension of [".mp3", ".flac"]) {
   const played = report.played?.[extension];
   if (!played || played.error || !(played.played > 0)) problems.push(`${extension} did not play: ${JSON.stringify(played)}`);

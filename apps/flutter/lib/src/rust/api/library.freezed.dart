@@ -1700,7 +1700,7 @@ extension LibraryPatchPatterns on LibraryPatch {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_JobDone value)?  jobDone,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1710,7 +1710,9 @@ return playlists(_that);case LibraryPatch_Notice() when notice != null:
 return notice(_that);case LibraryPatch_Search() when search != null:
 return search(_that);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that);case LibraryPatch_Play() when play != null:
-return play(_that);case _:
+return play(_that);case LibraryPatch_Writing() when writing != null:
+return writing(_that);case LibraryPatch_JobDone() when jobDone != null:
+return jobDone(_that);case _:
   return orElse();
 
 }
@@ -1728,7 +1730,7 @@ return play(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_JobDone value)  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
@@ -1738,7 +1740,9 @@ return playlists(_that);case LibraryPatch_Notice():
 return notice(_that);case LibraryPatch_Search():
 return search(_that);case LibraryPatch_Shelf():
 return shelf(_that);case LibraryPatch_Play():
-return play(_that);}
+return play(_that);case LibraryPatch_Writing():
+return writing(_that);case LibraryPatch_JobDone():
+return jobDone(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -1752,7 +1756,7 @@ return play(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_JobDone value)?  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1762,7 +1766,9 @@ return playlists(_that);case LibraryPatch_Notice() when notice != null:
 return notice(_that);case LibraryPatch_Search() when search != null:
 return search(_that);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that);case LibraryPatch_Play() when play != null:
-return play(_that);case _:
+return play(_that);case LibraryPatch_Writing() when writing != null:
+return writing(_that);case LibraryPatch_JobDone() when jobDone != null:
+return jobDone(_that);case _:
   return null;
 
 }
@@ -1779,7 +1785,7 @@ return play(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult Function( Writing field0)?  writing,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1788,7 +1794,9 @@ return playlists(_that.root,_that.playlists);case LibraryPatch_Notice() when not
 return notice(_that.field0);case LibraryPatch_Search() when search != null:
 return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that.field0);case LibraryPatch_Play() when play != null:
-return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case _:
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing() when writing != null:
+return writing(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return jobDone(_that.job,_that.ok,_that.stale);case _:
   return orElse();
 
 }
@@ -1806,7 +1814,7 @@ return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.to
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,required TResult Function( Writing field0)  writing,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
 return roots(_that.roots);case LibraryPatch_Tracks():
@@ -1815,7 +1823,9 @@ return playlists(_that.root,_that.playlists);case LibraryPatch_Notice():
 return notice(_that.field0);case LibraryPatch_Search():
 return search(_that.field0);case LibraryPatch_Shelf():
 return shelf(_that.field0);case LibraryPatch_Play():
-return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);}
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing():
+return writing(_that.field0);case LibraryPatch_JobDone():
+return jobDone(_that.job,_that.ok,_that.stale);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1829,7 +1839,7 @@ return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.to
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult? Function( Writing field0)?  writing,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1838,7 +1848,9 @@ return playlists(_that.root,_that.playlists);case LibraryPatch_Notice() when not
 return notice(_that.field0);case LibraryPatch_Search() when search != null:
 return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that.field0);case LibraryPatch_Play() when play != null:
-return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case _:
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing() when writing != null:
+return writing(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return jobDone(_that.job,_that.ok,_that.stale);case _:
   return null;
 
 }
@@ -2382,6 +2394,149 @@ as int,label: null == label ? _self.label : label // ignore: cast_nullable_to_no
 as String,how: null == how ? _self.how : how // ignore: cast_nullable_to_non_nullable
 as How,toggle: freezed == toggle ? _self.toggle : toggle // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Writing extends LibraryPatch {
+  const LibraryPatch_Writing(this.field0): super._();
+  
+
+ final  Writing field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_WritingCopyWith<LibraryPatch_Writing> get copyWith => _$LibraryPatch_WritingCopyWithImpl<LibraryPatch_Writing>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Writing&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.writing(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_WritingCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_WritingCopyWith(LibraryPatch_Writing value, $Res Function(LibraryPatch_Writing) _then) = _$LibraryPatch_WritingCopyWithImpl;
+@useResult
+$Res call({
+ Writing field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_WritingCopyWithImpl<$Res>
+    implements $LibraryPatch_WritingCopyWith<$Res> {
+  _$LibraryPatch_WritingCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Writing _self;
+  final $Res Function(LibraryPatch_Writing) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_Writing(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as Writing,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_JobDone extends LibraryPatch {
+  const LibraryPatch_JobDone({required this.job, required this.ok, required this.stale}): super._();
+  
+
+/// Its number.
+ final  BigInt job;
+/// Everything done.
+ final  bool ok;
+/// A song someone else saved meanwhile was read again.
+ final  bool stale;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_JobDoneCopyWith<LibraryPatch_JobDone> get copyWith => _$LibraryPatch_JobDoneCopyWithImpl<LibraryPatch_JobDone>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_JobDone&&(identical(other.job, job) || other.job == job)&&(identical(other.ok, ok) || other.ok == ok)&&(identical(other.stale, stale) || other.stale == stale));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,job,ok,stale);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.jobDone(job: $job, ok: $ok, stale: $stale)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_JobDoneCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_JobDoneCopyWith(LibraryPatch_JobDone value, $Res Function(LibraryPatch_JobDone) _then) = _$LibraryPatch_JobDoneCopyWithImpl;
+@useResult
+$Res call({
+ BigInt job, bool ok, bool stale
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_JobDoneCopyWithImpl<$Res>
+    implements $LibraryPatch_JobDoneCopyWith<$Res> {
+  _$LibraryPatch_JobDoneCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_JobDone _self;
+  final $Res Function(LibraryPatch_JobDone) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? job = null,Object? ok = null,Object? stale = null,}) {
+  return _then(LibraryPatch_JobDone(
+job: null == job ? _self.job : job // ignore: cast_nullable_to_non_nullable
+as BigInt,ok: null == ok ? _self.ok : ok // ignore: cast_nullable_to_non_nullable
+as bool,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

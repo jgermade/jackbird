@@ -1,6 +1,6 @@
 //! jackbird's own identity of a song (the owner, 2026-11-25): a UUID v4, given once, the first time
 //! jackbird writes a file's tags, and kept through renames and later edits (`TXXX:jackbird
-//! track_id`, `JACKBIRD_TRACK_ID`). From `src/helpers/track-id.ts`.
+//! track_id`, `JACKBIRD_TRACK_ID`). Was `src/helpers/track-id.ts`; writing tags gives it (`library/save.rs`).
 
 /// A UUID v4 from 16 random bytes (the first 16 of `bytes`); an error with fewer.
 pub fn uuid_of(bytes: &[u8]) -> Result<String, String> {

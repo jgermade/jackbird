@@ -211,7 +211,12 @@ n: number | null,
 /**
  * The `{placeholders}`.
  */
-params: { [key in string]: string }, };
+params: { [key in string]: string }, 
+/**
+ * The `{placeholders}` filled with texts of their own, said first (a reason inside a
+ * sentence).
+ */
+texts: { [key in string]: Text }, };
 
 export type Tab = { 
 /**

@@ -17,6 +17,11 @@
 // Step 3: the engine also lays the active root out (its tree's rows, what Details shows, the
 // selection), sent as `shelf` patches into the `shelf` store, and says what plays (`play`), which
 // the queue (still this page's, P4) runs at once.
+//
+// P3, step 1: a save of tags is the engine's job (`saveTags`, library/save.rs): it asks for each
+// file's write (`saveTags` effect, run here with the root's source, or natively for a desktop
+// folder), says which file is being written (`writing`, into lib/progress.ts) and ends with
+// `jobDone`, which the page that started it waits for.
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
@@ -27,7 +32,9 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import { doneWriting, writingFile } from "../progress";
+import { TagError } from "../tags";
 import { fromBase64, refName } from "../../helpers/cover";
 import { isDesktop, isPhone } from "../platform";
 import type { Session, SessionRoot } from "../../helpers/session";
@@ -285,21 +292,54 @@ function apply(patch: LibraryPatch): void {
       shelf.found = new Opaque(found);
       break;
     }
+    case "writing":
+      if (patch.total > 0) writingFile(patch.at, patch.total, patch.name);
+      else doneWriting();
+      break;
+    case "jobDone": {
+      const done = jobs.get(patch.job);
+      jobs.delete(patch.job);
+      done?.({ ok: patch.ok, stale: patch.stale });
+      break;
+    }
     case "play":
       break;
   }
 }
 
+/** The jobs the page started (a save), waited for by their number. */
+const jobs = new Map<number, (end: { ok: boolean; stale: boolean }) => void>();
+let nextJob = 1;
+
+/**
+ * Writes tags into a root's files (library/save.rs): each track's file in turn, the library and
+ * `.meta/` following. Resolves once the job ended (`ok`: every file written; `stale`: a song saved
+ * by someone else meanwhile was read again), with what it changed in the store.
+ */
+export function saveTags(root: string, items: SaveItem[], scope: Scope): Promise<{ ok: boolean; stale: boolean }> {
+  const job = nextJob++;
+  return new Promise((resolve) => {
+    jobs.set(job, resolve);
+    void dispatch({ type: "saveTags", job, root, items, scope });
+  });
+}
+
 /** Queues what the engine sent, runs the effects it asks of this page, and gives what plays. */
 function handle(sent: Sent): Play[] {
   const plays: Play[] = [];
+  let ended = false;
   for (const patch of sent.patches) {
     if (patch.part === "play") plays.push(patch);
+    // Which file is being written: shown at once, not at a reading's pace.
+    else if (patch.part === "writing") apply(patch);
     else queued.push(patch);
+    ended ||= patch.part === "jobDone";
     // A desktop folder's covers are in its `.meta/covers/`, where the app keeps them: read from there when shown.
     if (patch.part === "tracks" && nativeRoots.has(patch.root)) coversOf(patch);
   }
-  if (queued.length > 0) schedule();
+  // A job's end is waited for: the store has what it changed at once.
+  if (ended) flushNow();
+  else if (queued.length > 0) schedule();
   for (const cover of sent.covers ?? []) {
     const data = fromBase64(cover.data);
     if (data) keepCover(cover.name, data);
@@ -328,6 +368,9 @@ function handle(sent: Sent): Play[] {
 function coversOf(patch: Extract<LibraryPatch, { part: "tracks" }>): void {
   const vfs = held.get(patch.root)?.source.vfs;
   if (!vfs) return;
+  // A picture the page has that the folder lacks (one the editor set): written there, as the page's
+  // own writing of `.meta/` did.
+  if (Object.keys(patch.records).length > 0) void writeCovers(vfs, { version: 1, tracks: patch.records });
   for (const track of patch.put) {
     const name = refName(track.metadata.coverDataUrl);
     if (name) coverAt(name, vfs);
@@ -392,7 +435,8 @@ function capsOf(source: RootSource): Caps {
     readOnly: !!source.readOnly,
     sums: !!source.scanSums,
     ipod: !!source.ipod,
-    allTracks: !!source.isTrack
+    allTracks: !!source.isTrack,
+    family: source.kind === "library"
   };
 }
 
@@ -628,6 +672,18 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
           await source.vfs.delete(path).catch((error: unknown) => console.error(`jackbird: could not delete ${path} from the quarantine`, error));
         }
         return;
+      case "saveTags": {
+        let outcome: LibraryOutcome;
+        try {
+          const written = await source.save(effect.path, effect.previous, effect.metadata, effect.scope, effect.expected ?? undefined);
+          const { size, lastModified, fullChecksum, audioChecksum } = written;
+          outcome = { type: "saved", inspection: { size, lastModified: lastModified ?? null, fullChecksum, audioChecksum } };
+        } catch (error) {
+          outcome = error instanceof TagError ? { type: "failed", code: error.code, message: error.message } : failed(error);
+        }
+        give(outcome);
+        return;
+      }
       case "loadPlaylists": {
         // The store must have the root (playlists.ts reads it there).
         flushNow();

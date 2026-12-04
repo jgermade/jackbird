@@ -144,6 +144,10 @@ class Caps {
   /// Every file walked is a track, whatever its name (an iPod's database's songs).
   final bool allTracks;
 
+  /// The family library (F3): each saves their own version of a song, and a save names the
+  /// version it read (one changed since is refused).
+  final bool family;
+
   const Caps({
     required this.bulk,
     required this.listed,
@@ -151,6 +155,7 @@ class Caps {
     required this.sums,
     required this.ipod,
     required this.allTracks,
+    required this.family,
   });
 
   @override
@@ -160,7 +165,8 @@ class Caps {
       readOnly.hashCode ^
       sums.hashCode ^
       ipod.hashCode ^
-      allTracks.hashCode;
+      allTracks.hashCode ^
+      family.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -172,7 +178,8 @@ class Caps {
           readOnly == other.readOnly &&
           sums == other.sums &&
           ipod == other.ipod &&
-          allTracks == other.allTracks;
+          allTracks == other.allTracks &&
+          family == other.family;
 }
 
 /// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
@@ -1363,4 +1370,30 @@ class ViewLabels {
           liked == other.liked &&
           allSongs == other.allSongs &&
           locale == other.locale;
+}
+
+/// Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is.
+class Writing {
+  /// Which, from 1.
+  final int at;
+
+  /// Of how many.
+  final int total;
+
+  /// Its file's name.
+  final String name;
+
+  const Writing({required this.at, required this.total, required this.name});
+
+  @override
+  int get hashCode => at.hashCode ^ total.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Writing &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          total == other.total &&
+          name == other.name;
 }

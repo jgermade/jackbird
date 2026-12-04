@@ -38,6 +38,7 @@ pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
 pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShelfPatch;
+pub use jackbird_ui_engine::library::Writing;
 
 /// What a root's source can do, as the host tells it when the root is added.
 #[frb(mirror(Caps))]
@@ -55,6 +56,9 @@ pub struct _Caps {
     pub ipod: bool,
     /// Every file walked is a track, whatever its name (an iPod's database's songs).
     pub all_tracks: bool,
+    /// The family library (F3): each saves their own version of a song, and a save names the
+    /// version it read (one changed since is refused).
+    pub family: bool,
 }
 
 /// A root as its tab and the library around it show it.
@@ -545,4 +549,15 @@ pub struct _SearchView {
     pub results: Vec<SearchResult>,
     /// How many songs answer.
     pub total: u32,
+}
+
+/// Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is.
+#[frb(mirror(Writing))]
+pub struct _Writing {
+    /// Which, from 1.
+    pub at: u32,
+    /// Of how many.
+    pub total: u32,
+    /// Its file's name.
+    pub name: String,
 }

@@ -10,6 +10,7 @@
 //! root is closed.
 
 mod find;
+mod save;
 mod session;
 mod shelf;
 #[cfg(test)]
@@ -17,6 +18,7 @@ mod tests;
 mod verify;
 
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
+pub use save::{SaveItem, Scope, Writing};
 pub use session::{Kept, KeptRoot};
 pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
 pub use verify::SumFound;
@@ -43,11 +45,13 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 /// How many files are inspected at once, where a source reads them one by one.
 pub const READ_CONCURRENCY: usize = 6;
 
-/// The time, which the engine cannot read itself: `Date.now()` in the browser, the system's clock
-/// natively.
+/// The time and chance, which the engine cannot read itself: `Date.now()` and
+/// `crypto.getRandomValues` in the browser, the system's clock and random numbers natively.
 pub trait Clock: Send {
     /// Milliseconds since 1970.
     fn now(&self) -> f64;
+    /// Random bytes (a new track id's).
+    fn random(&self, bytes: &mut [u8; 16]);
 }
 
 /// What a root's source can do, as the host tells it when the root is added.
@@ -67,6 +71,9 @@ pub struct Caps {
     pub ipod: bool,
     /// Every file walked is a track, whatever its name (an iPod's database's songs).
     pub all_tracks: bool,
+    /// The family library (F3): each saves their own version of a song, and a save names the
+    /// version it read (one changed since is refused).
+    pub family: bool,
 }
 
 /// What the person did, or the host on their behalf.
@@ -250,6 +257,19 @@ pub enum Intent {
         #[serde(default)]
         active: Option<String>,
     },
+    /// Tags written into a root's files (`saveMetadata`): a job, which ends with
+    /// [`Patch::JobDone`] under `job`.
+    SaveTags {
+        /// The page's number for it.
+        job: u64,
+        /// The root.
+        root: String,
+        /// Each track and the tags it is to have, in the order they are written.
+        items: Vec<SaveItem>,
+        /// In the family library: whose tags.
+        #[serde(default)]
+        scope: Scope,
+    },
     /// Something played or queued: a tree row's, or what Details shows (from `track`).
     Play {
         /// The row.
@@ -278,6 +298,8 @@ pub struct Request {
 }
 
 /// What the engine asks a host to do with a root's source.
+/// Made, sent and dropped: its variants' sizes do not matter.
+#[allow(clippy::large_enum_variant)]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Effect {
@@ -366,6 +388,23 @@ pub enum Effect {
     Keep {
         /// What to keep.
         session: Kept,
+    },
+    /// Write new tags into a file: [`Outcome::Saved`], the file as it is after, or
+    /// [`Outcome::Failed`] with the tag engine's code.
+    SaveTags {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+        /// Its tags as the library holds them (only what changed is written).
+        previous: TrackMetadata,
+        /// Its tags as they are to be.
+        metadata: TrackMetadata,
+        /// In the family library: whose tags.
+        scope: Scope,
+        /// In the family library: the full checksum of the version read (a song changed since is
+        /// refused, `stale`).
+        expected: Option<String>,
     },
 }
 
@@ -511,6 +550,11 @@ pub enum Outcome {
         /// Each one.
         playlists: Vec<Playlist>,
     },
+    /// A file's tags written: the file as it is now.
+    Saved {
+        /// What it is now (its tags are those asked for).
+        inspection: Inspection,
+    },
     /// The effect failed.
     Failed {
         /// A stable code.
@@ -625,6 +669,17 @@ pub enum Patch {
         how: How,
         /// The track clicked: if it is the one playing, it pauses or resumes instead.
         toggle: Option<String>,
+    },
+    /// Which file is being written (a save's).
+    Writing(Writing),
+    /// A job the page started ended.
+    JobDone {
+        /// Its number.
+        job: u64,
+        /// Everything done.
+        ok: bool,
+        /// A song someone else saved meanwhile was read again (its tags as they are now).
+        stale: bool,
     },
 }
 
@@ -760,6 +815,10 @@ enum Kind {
     Write,
     Playlists,
     Resync,
+    /// A save's file written.
+    Save,
+    /// A save's song read again.
+    Reread,
     /// The verifier's, for its run.
     Verify {
         run: u64,
@@ -777,6 +836,7 @@ struct Wait {
 struct Sent {
     roots: Option<Vec<RootView>>,
     notice: Option<Notice>,
+    writing: Option<Writing>,
 }
 
 /// The open roots and their reading.
@@ -806,6 +866,9 @@ pub struct Library {
     verifier: Option<verify::Run>,
     next_run: u64,
     saving: bool,
+    /// The save under way, and which of its files is being written.
+    save: Option<save::Job>,
+    writing: Writing,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -838,6 +901,8 @@ impl Library {
             verifier: None,
             next_run: 0,
             saving: false,
+            save: None,
+            writing: Writing::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1011,6 +1076,9 @@ impl Library {
                         .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
                         .map(|next| next.id.clone());
                 }
+                if self.save.as_ref().is_some_and(|job| job.root == root) {
+                    self.save_closed();
+                }
                 self.request(Effect::Release { root }, None, requests);
             }
             Intent::Record {
@@ -1067,6 +1135,12 @@ impl Library {
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Restored { active } => self.restored(active),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
+            Intent::SaveTags {
+                job,
+                root,
+                items,
+                scope,
+            } => self.save_tags(job, &root, items, scope, requests),
         }
     }
 
@@ -1116,7 +1190,15 @@ impl Library {
         let Some(current) = self.root(&root) else { return };
         let stale = current.generation != generation;
         match (kind, done.outcome) {
-            (Kind::Write, _) => self.written(&root, requests),
+            (Kind::Write, outcome) => {
+                let failed = match outcome {
+                    Outcome::Failed { message, .. } => Some(message),
+                    _ => None,
+                };
+                self.written(&root, failed, requests)
+            }
+            (Kind::Save, outcome) => self.saved(outcome, requests),
+            (Kind::Reread, outcome) => self.reread(outcome, requests),
             (Kind::Playlists, Outcome::Playlists { playlists }) => {
                 if let Some(root) = self.root_mut(&root) {
                     root.playlists = playlists;
@@ -1666,11 +1748,13 @@ impl Library {
         self.ask(id, Kind::Write, effect, requests);
     }
 
-    fn written(&mut self, id: &str, requests: &mut Vec<Request>) {
+    fn written(&mut self, id: &str, failed: Option<String>, requests: &mut Vec<Request>) {
         let Some(root) = self.root_mut(id) else { return };
         root.writing = false;
         if std::mem::take(&mut root.write_again) {
             self.write_meta(id, requests);
+        } else {
+            self.meta_written(id, failed);
         }
     }
 
@@ -1775,6 +1859,10 @@ impl Library {
         if self.sent.notice.as_ref() != Some(&self.notice) {
             self.sent.notice = Some(self.notice.clone());
             patches.push(Patch::Notice(self.notice.clone()));
+        }
+        if self.sent.writing.as_ref() != Some(&self.writing) {
+            self.sent.writing = Some(self.writing.clone());
+            patches.push(Patch::Writing(self.writing.clone()));
         }
         if self.layout_due() {
             patches.extend(self.shelf_patch());

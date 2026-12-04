@@ -244,6 +244,9 @@ pub struct Text {
     pub n: Option<u32>,
     /// The `{placeholders}`.
     pub params: HashMap<String, String>,
+    /// The `{placeholders}` filled with texts of their own, said first (a reason inside a
+    /// sentence).
+    pub texts: HashMap<String, Text>,
 }
 
 impl Text {
@@ -253,7 +256,14 @@ impl Text {
             key: key.into(),
             n: None,
             params: HashMap::new(),
+            texts: HashMap::new(),
         }
+    }
+
+    /// Words said as they are (a file's name, an error as it came): a key in no catalogue,
+    /// which is shown as it is, filled.
+    pub fn plain(words: &str) -> Self {
+        Text::new("{text}").with("text", words)
     }
 
     /// A counted text (its `.one` and `.other` forms), `{count}` filled with `n`.
@@ -267,6 +277,12 @@ impl Text {
     /// With a placeholder.
     pub fn with(mut self, name: &str, value: impl ToString) -> Self {
         self.params.insert(name.into(), value.to_string());
+        self
+    }
+
+    /// With a placeholder filled by another text.
+    pub fn with_text(mut self, name: &str, text: Text) -> Self {
+        self.texts.insert(name.into(), text);
         self
     }
 }

@@ -3,8 +3,8 @@
 // source the app uses, inspects every track, saves a title into one of them
 // and reads it back, plays one MP3 and one FLAC for a few seconds through a
 // Web Audio analyser and a 24/96 FLAC through the native player (E5), then opens the folder in the library as a person would
-// (so the session keeps it), turns the window compact and back (C2), and reports what it found as JSON; then the app
-// quits. Started again with JACKBIRD_CHECK_RESTORE, it reports what the
+// (so the session keeps it), saves a title as the editor does (the engine's job, P3), turns the window compact and back
+// (C2), and reports what it found as JSON; then the app quits. Started again with JACKBIRD_CHECK_RESTORE, it reports what the
 // session reopened. Nothing happens otherwise. See RECORD/2026-08-11.musikmatch-rust-migration.WIP.md.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -236,6 +236,16 @@ export async function runCheckIfAsked(): Promise<void> {
     await hydrateRoot(source, {});
     await settled();
     report.library = holding();
+    // A save as the editor makes it (P3, step 1): the engine's job, run natively for a desktop folder.
+    const root = library.roots.find((one) => one.source.saved === folder);
+    const track = root?.tracks.find((one) => /padded\.mp3$/.test(one.relativePath));
+    if (root && track) {
+      const { saveTags } = await import("../ui-engine/library");
+      const end = await saveTags(root.id, [{ track: track.id, metadata: { ...track.metadata, title: "Saved by the engine" } }], "family");
+      const after = await source.inspect(track.relativePath);
+      const held = library.roots.find((one) => one.id === root.id)?.tracks.find((one) => one.id === track.id);
+      report.engineSave = { ...end, title: after.metadata?.title, held: held?.metadata.title, id: !!after.metadata?.jackbirdTrackId, native: isNativeRoot(root.id) };
+    }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);
   } catch (error) {

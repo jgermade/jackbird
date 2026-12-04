@@ -39,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
 
   @protected
+  Map<String, Text> dco_decode_Map_String_text_None(dynamic raw);
+
+  @protected
   RustStreamSink<List<LibraryPatch>>
   dco_decode_StreamSink_list_library_patch_Sse(dynamic raw);
 
@@ -116,6 +119,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  Writing dco_decode_box_autoadd_writing(dynamic raw);
 
   @protected
   Caps dco_decode_caps(dynamic raw);
@@ -206,6 +212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
+  List<(String, Text)> dco_decode_list_record_string_text(dynamic raw);
 
   @protected
   List<RootView> dco_decode_list_root_view(dynamic raw);
@@ -301,6 +310,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
+  (String, Text) dco_decode_record_string_text(dynamic raw);
+
+  @protected
   RootView dco_decode_root_view(dynamic raw);
 
   @protected
@@ -367,6 +379,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ViewLabels dco_decode_view_labels(dynamic raw);
 
   @protected
+  Writing dco_decode_writing(dynamic raw);
+
+  @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
@@ -374,6 +389,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Map<String, Text> sse_decode_Map_String_text_None(
     SseDeserializer deserializer,
   );
 
@@ -461,6 +481,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  Writing sse_decode_box_autoadd_writing(SseDeserializer deserializer);
 
   @protected
   Caps sse_decode_caps(SseDeserializer deserializer);
@@ -555,6 +578,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<(String, Text)> sse_decode_list_record_string_text(
     SseDeserializer deserializer,
   );
 
@@ -664,6 +692,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  (String, Text) sse_decode_record_string_text(SseDeserializer deserializer);
+
+  @protected
   RootView sse_decode_root_view(SseDeserializer deserializer);
 
   @protected
@@ -730,6 +761,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ViewLabels sse_decode_view_labels(SseDeserializer deserializer);
 
   @protected
+  Writing sse_decode_writing(SseDeserializer deserializer);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -747,6 +781,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_Map_String_String_None(
     Map<String, String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_Map_String_text_None(
+    Map<String, Text> self,
     SseSerializer serializer,
   );
 
@@ -859,6 +899,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_writing(Writing self, SseSerializer serializer);
+
+  @protected
   void sse_encode_caps(Caps self, SseSerializer serializer);
 
   @protected
@@ -963,6 +1006,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_record_string_string(
     List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_record_string_text(
+    List<(String, Text)> self,
     SseSerializer serializer,
   );
 
@@ -1099,6 +1148,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_record_string_text(
+    (String, Text) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_root_view(RootView self, SseSerializer serializer);
 
   @protected
@@ -1163,6 +1218,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_view_labels(ViewLabels self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_writing(Writing self, SseSerializer serializer);
 }
 
 // Section: wire_class

@@ -34,6 +34,9 @@ class LibraryModel extends ChangeNotifier {
   List<AlbumView> albums = const [];
   List<ListCard> lists = const [];
 
+  /// Which file is being written (a save's); `total` 0 when none is.
+  Writing writing = const Writing(at: 0, total: 0, name: '');
+
   /// Tracks to play, as the engine says (P4 moves the queue): the app's player takes them.
   void Function(engine.LibraryPatch_Play play)? onPlay;
 
@@ -88,6 +91,11 @@ class LibraryModel extends ChangeNotifier {
           if (field0.lists case final sent?) lists = sent;
         case engine.LibraryPatch_Play():
           onPlay?.call(patch);
+        case engine.LibraryPatch_Writing(:final field0):
+          writing = field0;
+        // No job is started from here yet (F2's dialogs).
+        case engine.LibraryPatch_JobDone():
+          break;
       }
     }
     notifyListeners();

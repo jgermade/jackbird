@@ -36,7 +36,7 @@ const decoder = new TextDecoder();
 
 /**
  * The module's imports: text compared by the page's `Intl.Collator` (P1), CLDR's collation as
- * ICU4X's is in the native engine, and the page's clock (P2). `memory` is the instance's, known
+ * ICU4X's is in the native engine, the page's clock (P2) and its random numbers (P3). `memory` is the instance's, known
  * once it exists.
  */
 function importsFor(instance: () => WebAssembly.Instance): WebAssembly.Imports {
@@ -47,7 +47,10 @@ function importsFor(instance: () => WebAssembly.Instance): WebAssembly.Imports {
     jackbird: {
       compare: (left: number, leftLength: number, right: number, rightLength: number, locale: number): number =>
         collators[locale].compare(text(left, leftLength), text(right, rightLength)),
-      now: (): number => Date.now()
+      now: (): number => Date.now(),
+      random: (at: number): void => {
+        crypto.getRandomValues(new Uint8Array((instance().exports as unknown as Exports).memory.buffer, at, 16));
+      }
     }
   };
 }

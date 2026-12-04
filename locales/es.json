@@ -819,6 +819,8 @@
   "message.saveFailedFor": "No se pudo guardar {name}: {reason}.",
   "message.savedBefore.one": "Antes se guardó {count} archivo.",
   "message.savedBefore.other": "Antes se guardaron {count} archivos.",
+  "message.saveFailedAfter.one": "No se pudo guardar {name}: {reason}. Antes se guardó {count} archivo.",
+  "message.saveFailedAfter.other": "No se pudo guardar {name}: {reason}. Antes se guardaron {count} archivos.",
   "tags.error.not-supported": "no es un archivo MP3, FLAC ni M4A",
   "tags.error.stale": "cambió desde que lo abriste; se muestran sus etiquetas tal como están ahora, para aplicar las tuyas de nuevo",
   "tags.error.unreadable": "sus etiquetas no se pueden leer bien, y guardar podría perder lo que no se pudo leer",

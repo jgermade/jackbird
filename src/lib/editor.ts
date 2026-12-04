@@ -1,25 +1,18 @@
 // The metadata editor: the form being typed into, opening it on the
-// selection, and saving it to the files, the library and `.meta/`. The save
-// is the former React view's `handleSave`, except that it records into the
-// root as it is when the save ends, not as it was when it began (the
-// verifier may have recorded other tracks meanwhile). See
-// RECORD/2026-11-03.deck-design-system.WIP.md (steps 6 and 7, and the
-// verifier fix).
+// selection, and saving it to the files, the library and `.meta/`. The save is
+// the engine's (crates/ui-engine/src/library/save.rs, P3 step 1 of
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md); it was the former React
+// view's `handleSave` (RECORD/2026-11-03.deck-design-system.WIP.md, steps 6
+// and 7, and the verifier fix).
 
 import { $reactive, $toRaw } from "jq79";
 import { computeCommonMetadata, emptyMetadata, getVariedFields, mergeDraft } from "../helpers/metadata";
 import { menuDialogTargets } from "../helpers/selection";
-import { withTrackId } from "../helpers/track-id";
-import type { EditableMetadata, MetaRecord, Track } from "../types";
+import type { EditableMetadata, Track } from "../types";
 import { can } from "./account";
 import { computeBpms } from "./bpm";
-import { t, tn, type MessageKey } from "./i18n";
-import { en } from "./locales/en";
-import { TagError } from "./tags";
+import { tn } from "./i18n";
 import { library } from "./library";
-import { flushMeta } from "./meta";
-import { doneWriting, writingFile } from "./progress";
-import { updateRoots } from "./roots";
 import { ui, type SelectionTab } from "./ui";
 import { activeRoot, dialogTracks } from "./workspace";
 
@@ -111,42 +104,14 @@ export function setCompilation(on: boolean): void {
   editor.form = { ...editor.form, compilation: on ? "1" : "" };
 }
 
-/** Why a track could not be saved, in the interface's language. */
-function reasonOf(error: unknown, metadata: EditableMetadata): string {
-  if (error instanceof TagError) {
-    const key = `tags.error.${error.code}`;
-    if (key in en) {
-      return t(key as MessageKey, { year: metadata.year });
-    }
-    return error.message;
-  }
-  return error instanceof Error ? error.message : t("message.saveFailed");
-}
-
 /**
- * A song someone else saved since it was read (F4): its tags as they are now, in the library and
- * in the form, for the person to apply theirs again.
- */
-async function showAsItIsNow(rootId: string, track: Track): Promise<void> {
-  const root = $toRaw(library).roots.find((item) => item.id === rootId);
-  const now = await root?.source.inspect(track.relativePath).catch(() => null);
-  if (!now?.metadata) return;
-  const fresh: Track = { ...track, metadata: now.metadata, checksum: now.fullChecksum, fullChecksum: now.fullChecksum, audioChecksum: now.audioChecksum };
-  updateRoots((roots) =>
-    roots.map((item) => (item.id === rootId ? { ...item, tracks: item.tracks.map((one) => (one.id === track.id ? fresh : one)) } : item))
-  );
-  editor.form = computeCommonMetadata(dialogTracks.value.data);
-  editor.confirmed = [];
-}
-
-/**
- * Writes `items` (each track with the tags it is to have) to the active root's files, one at a time
- * (the progress at the dialog's foot, lib/progress.ts): each file gets its new tags and checksums;
- * then the library takes the new tracks and records, merged into the root as it is now, and
- * `.meta/` is written from it (flushMeta). `library.saving` is set throughout, which holds the
- * verifier off. A track the engine refuses stops there: the ones before it stay saved and are
- * recorded, and the message names it and why. Resolves to whether every track was written. The
- * edit dialog's save and the rename tab's "name → tags" (lib/rename.ts) both write through it.
+ * Writes `items` (each track with the tags it is to have) to the active root's files: a job of the
+ * engine's (library/save.rs), which writes each file in turn (the progress at the dialog's foot,
+ * lib/progress.ts), records each one into the library, writes `.meta/` once, and says what went
+ * well or which file it stopped at and why. A song someone else saved meanwhile (the family
+ * library's) is read again, and the form shows it as it is now. `library.saving` is set
+ * throughout. Resolves to whether every track was written. The edit dialog's save and the rename
+ * tab's "name → tags" (lib/rename.ts) both write through it.
  */
 export async function saveMetadata(items: readonly { track: Track; metadata: Track["metadata"] }[]): Promise<boolean> {
   const root = activeRoot.value.data;
@@ -154,72 +119,19 @@ export async function saveMetadata(items: readonly { track: Track; metadata: Tra
     return false;
   }
   library.saving = true;
-  library.errorMessage = null;
-  library.infoMessage = null;
-
   try {
-    const records: Record<string, MetaRecord> = {};
-    const saved = new Map<string, Track>();
-    // The track that could not be saved, and why: the ones before it are saved and recorded.
-    let failed: { track: Track; reason: string; stale?: boolean } | null = null;
-
-    for (const [index, item] of items.entries()) {
-      const track = item.track;
-      // jackbird's own id, given the first time it writes the file's tags, kept after (helpers/track-id.ts);
-      // not in one's own version of a family library's song, which is no file's.
-      const own = inLibrary() && $toRaw(editor).scope === "mine";
-      const metadata = own ? item.metadata : withTrackId(item.metadata, track.metadata);
-      writingFile(index + 1, items.length, track.name);
-      try {
-        // In the family library (F4), the version read goes with it: a song changed since is refused.
-        const expected = inLibrary() ? track.fullChecksum : undefined;
-        const written = await root.source.save(track.relativePath, track.metadata, metadata, $toRaw(editor).scope, expected);
-        const { fullChecksum, audioChecksum } = written;
-        const nowIso = new Date().toISOString();
-        // The date the disk gave the file, which the next load compares with:
-        // one of our own would make it read every edited file again.
-        const lastModified = written.lastModified ?? Date.now();
-        const checked = { checksum: fullChecksum, fullChecksum, audioChecksum, size: written.size, lastModified, lastVerifiedAt: nowIso, metadata };
-
-        // Its audio, unchanged by a tag's write, kept in the record (none there would read it again).
-        records[track.relativePath] = { ...checked, audio: track.audio ?? null, updatedAt: nowIso };
-        saved.set(track.id, { ...track, ...checked });
-      } catch (error) {
-        failed = { track, reason: reasonOf(error, metadata), stale: error instanceof TagError && error.code === "stale" };
-        break;
-      }
+    const { saveTags } = await import("./ui-engine/library");
+    const end = await saveTags(
+      root.id,
+      items.map((item) => ({ track: item.track.id, metadata: item.metadata })),
+      $toRaw(editor).scope
+    );
+    if (end.stale) {
+      editor.form = computeCommonMetadata(dialogTracks.value.data);
+      editor.confirmed = [];
     }
-
-    if (saved.size > 0) {
-      // The files are written: the library shows them even if `.meta/` fails.
-      updateRoots((roots) =>
-        roots.map((item) =>
-          item.id === root.id
-            ? {
-                ...item,
-                tracks: item.tracks.map((one) => saved.get(one.id) ?? one),
-                metaSnapshot: { ...item.metaSnapshot, tracks: { ...item.metaSnapshot.tracks, ...records } }
-              }
-            : item
-        )
-      );
-      await flushMeta(root.id);
-    }
-
-    if (failed) {
-      const message = t("message.saveFailedFor", { name: failed.track.name, reason: failed.reason });
-      library.errorMessage = saved.size > 0 ? `${message} ${tn("message.savedBefore", saved.size)}` : message;
-      if (failed.stale) await showAsItIsNow(root.id, failed.track);
-      return false;
-    }
-    const target = items.length === 1 ? items[0].track.name : tn("tracks.count", items.length);
-    library.infoMessage = t("message.saved", { target });
-    return true;
-  } catch (error) {
-    library.errorMessage = error instanceof Error ? error.message : t("message.saveFailed");
-    return false;
+    return end.ok;
   } finally {
-    doneWriting();
     library.saving = false;
   }
 }

@@ -408,10 +408,19 @@ class Text {
   /// The `{placeholders}`.
   final Map<String, String> params;
 
-  const Text({required this.key, this.n, required this.params});
+  /// The `{placeholders}` filled with texts of their own, said first.
+  final Map<String, Text> texts;
+
+  const Text({
+    required this.key,
+    this.n,
+    required this.params,
+    required this.texts,
+  });
 
   @override
-  int get hashCode => key.hashCode ^ n.hashCode ^ params.hashCode;
+  int get hashCode =>
+      key.hashCode ^ n.hashCode ^ params.hashCode ^ texts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -420,5 +429,6 @@ class Text {
           runtimeType == other.runtimeType &&
           key == other.key &&
           n == other.n &&
-          params == other.params;
+          params == other.params &&
+          texts == other.texts;
 }

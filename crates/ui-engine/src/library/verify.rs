@@ -178,7 +178,7 @@ impl Library {
                     return self.verify_end(requests);
                 };
                 // Not while a save is under way.
-                if self.saving {
+                if self.busy() {
                     return self.pause(PAUSE_MS, requests);
                 }
                 let Some(track) = root.tracks.iter().find(|track| &track.id == id) else {
@@ -229,7 +229,7 @@ impl Library {
     fn summed(&mut self, done: bool, sums: Vec<SumFound>, requests: &mut Vec<Request>) {
         let now = self.now();
         let now_iso = self.now_iso();
-        let saving = self.saving;
+        let saving = self.busy();
         let Some(run) = &mut self.verifier else { return };
         let Phase::Sums {
             read_from,
@@ -282,7 +282,7 @@ impl Library {
     /// One track read again: recorded unless a save started meanwhile (it is read again, up to
     /// three times) or something else recorded it since it was read.
     fn verified(&mut self, track: &str, read_from: &str, found: Option<Inspection>, requests: &mut Vec<Request>) {
-        let saving = self.saving;
+        let saving = self.busy();
         let now_iso = self.now_iso();
         let Some(run) = &mut self.verifier else { return };
         let Phase::One {

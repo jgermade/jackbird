@@ -17,6 +17,7 @@ use crate::frb_generated::StreamSink;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track};
 use jackbird_ui_engine::library::{
     Caps, Done, Effect, Group, How, Input, Intent, Notice, Outcome, Patch, RootView, SearchView, Settings, ShelfPatch,
+    Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::BTreeMap;
@@ -70,6 +71,17 @@ pub enum LibraryPatch {
         /// The track clicked: if it is the one playing, it pauses or resumes instead.
         toggle: Option<String>,
     },
+    /// Which file is being written (a save's).
+    Writing(Writing),
+    /// A job ended (none is started from here yet: F2's dialogs).
+    JobDone {
+        /// Its number.
+        job: u64,
+        /// Everything done.
+        ok: bool,
+        /// A song someone else saved meanwhile was read again.
+        stale: bool,
+    },
 }
 
 impl From<Patch> for LibraryPatch {
@@ -108,6 +120,8 @@ impl From<Patch> for LibraryPatch {
                 how,
                 toggle,
             },
+            Patch::Writing(writing) => LibraryPatch::Writing(writing),
+            Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }
 }

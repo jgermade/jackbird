@@ -11,7 +11,7 @@
 //! in either order, and it applies them in theirs.
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
-use jackbird_api::{CoverJson, cover_name, cover_of, cover_ref, metadata_of};
+use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
 use jackbird_ui_engine::library::{Clock, Done, Effect, Input, Inspection, Library, Outcome, Patch, Request};
 use jackbird_ui_engine::text::Icu;
@@ -64,6 +64,16 @@ impl Clock for SystemClock {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0.0, |since| since.as_millis() as f64)
+    }
+
+    fn random(&self, bytes: &mut [u8; 16]) {
+        // The system's random numbers; failing that (never seen), the clock's nanoseconds.
+        if getrandom::fill(bytes).is_err() {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos());
+            bytes.copy_from_slice(&nanos.to_le_bytes());
+        }
     }
 }
 
@@ -186,7 +196,12 @@ impl LibraryHost {
                         sent.requests.push(request);
                     }
                     effect => {
-                        match root_of(effect).and_then(|root| state.native.get(root).map(|found| (root, found))) {
+                        let native = root_of(effect).and_then(|root| state.native.get(root).map(|found| (root, found)));
+                        // A cover the page set by reference, which the folder does not have yet:
+                        // only the page has its picture, and writes the tags itself.
+                        let native =
+                            native.filter(|(_, root)| new_cover(effect).is_none_or(|name| covered(root, name)));
+                        match native {
                             Some((root_id, root)) => jobs.push(Job {
                                 id: request.id,
                                 root_id: root_id.to_string(),
@@ -334,6 +349,15 @@ impl LibraryHost {
                 };
                 self.give(id, outcome, extra);
             }
+            Effect::SaveTags {
+                path,
+                previous,
+                metadata,
+                ..
+            } => {
+                let outcome = save(&root, &path, &previous, &metadata);
+                self.give(id, outcome, Sent::default());
+            }
             Effect::Delete { paths, .. } => {
                 for path in paths {
                     if let Err(error) = root.delete(&path) {
@@ -365,6 +389,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::LoadPlaylists { root, .. }
         | Effect::Wait { root, .. }
         | Effect::Sums { root, .. }
+        | Effect::SaveTags { root, .. }
         | Effect::Release { root } => Some(root),
         Effect::Keep { .. } => None,
     }
@@ -381,6 +406,77 @@ fn failed(error: jackbird_core::Error) -> Outcome {
     Outcome::Failed {
         code: error.code().into(),
         message: error.to_string(),
+    }
+}
+
+/// The cover a save sets by reference (one the page interned), by its name.
+fn new_cover(effect: &Effect) -> Option<&str> {
+    let Effect::SaveTags { previous, metadata, .. } = effect else {
+        return None;
+    };
+    let now = metadata.cover_data_url.as_deref()?;
+    (previous.cover_data_url.as_deref() != Some(now))
+        .then(|| now.strip_prefix("jackbird-cover:"))
+        .flatten()
+}
+
+/// Whether a folder keeps a cover in its `.meta/covers/`.
+fn covered(root: &Root, name: &str) -> bool {
+    matches!(root.stat(&format!("{COVERS_DIR}/{name}")), Ok(Some(_)))
+}
+
+/// A cover kept in the folder's `.meta/covers/`, by its name.
+fn kept_cover(root: &Root, name: &str) -> Option<jackbird_tags::Cover> {
+    let data = root.read(&format!("{COVERS_DIR}/{name}")).ok()?;
+    let mime = match name.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        _ => "image/jpeg",
+    };
+    Some(jackbird_tags::Cover {
+        data,
+        mime: mime.into(),
+    })
+}
+
+/// New tags written into a file (`jackbird_core::save`, as the app's `save` command): the file as
+/// it is after. A cover set by reference is the folder's own (`.meta/covers/`).
+fn save(
+    root: &Root,
+    path: &str,
+    previous: &jackbird_ui_engine::domain::types::TrackMetadata,
+    metadata: &jackbird_ui_engine::domain::types::TrackMetadata,
+) -> Outcome {
+    let (Some(before), Some(after)) = (convert::<_, Metadata>(previous), convert::<_, Metadata>(metadata)) else {
+        return Outcome::Failed {
+            code: "engine-failed".into(),
+            message: "the tags could not be read".into(),
+        };
+    };
+    let cover = metadata
+        .cover_data_url
+        .as_deref()
+        .filter(|now| previous.cover_data_url.as_deref() != Some(*now))
+        .and_then(|now| now.strip_prefix("jackbird-cover:"))
+        .and_then(|name| kept_cover(root, name));
+    let mut edit = edit_for(&before, after);
+    if let Some(cover) = cover {
+        edit.cover = jackbird_tags::CoverEdit::Set(cover);
+    }
+    match jackbird_core::save(root, path, &edit) {
+        Ok(found) => Outcome::Saved {
+            inspection: Inspection {
+                size: found.stat.size as f64,
+                last_modified: Some(found.stat.mtime as f64),
+                full_checksum: found.full_checksum,
+                audio_checksum: found.audio_checksum,
+                metadata: None,
+                audio: None,
+            },
+        },
+        Err(error) => failed(error),
     }
 }
 
@@ -643,6 +739,69 @@ mod tests {
             }
         }
         assert_eq!(count, files);
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn tags_are_written_here_and_the_library_follows() {
+        let at = folder("save");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        let mut metadata = track.metadata.clone();
+        metadata.title = "Written Natively".into();
+        let mut next = Some(host.input(Input::Intent(Intent::SaveTags {
+            job: 9,
+            root: "r".into(),
+            items: vec![jackbird_ui_engine::library::SaveItem {
+                track: track.id.clone(),
+                metadata,
+            }],
+            scope: jackbird_ui_engine::library::Scope::Family,
+        })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the save's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (9, true));
+        let file = jackbird_core::inspect(&Root::open(&at).unwrap(), &track.relative_path, None).unwrap();
+        let (fields, _) = file.tags.expect("its tags");
+        assert_eq!(fields.title, "Written Natively");
+        assert_eq!(fields.jackbird_track_id.len(), 36, "jackbird's own id given");
+        let held = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|one| one.id == track.id)
+            .cloned()
+            .unwrap();
+        assert_eq!(held.full_checksum.as_deref(), Some(file.full_checksum.as_str()));
+        let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
+        assert!(meta.contains("Written Natively"));
         let _ = std::fs::remove_dir_all(&at);
     }
 

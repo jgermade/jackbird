@@ -242,4 +242,19 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// The track clicked: if it is the one playing, it pauses or resumes instead.
     String? toggle,
   }) = LibraryPatch_Play;
+
+  /// Which file is being written (a save's).
+  const factory LibraryPatch.writing(Writing field0) = LibraryPatch_Writing;
+
+  /// A job ended (none is started from here yet: F2's dialogs).
+  const factory LibraryPatch.jobDone({
+    /// Its number.
+    required BigInt job,
+
+    /// Everything done.
+    required bool ok,
+
+    /// A song someone else saved meanwhile was read again.
+    required bool stale,
+  }) = LibraryPatch_JobDone;
 }

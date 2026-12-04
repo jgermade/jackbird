@@ -11,6 +11,10 @@ impl Clock for Fixed {
     fn now(&self) -> f64 {
         *self.0.lock().unwrap()
     }
+
+    fn random(&self, bytes: &mut [u8; 16]) {
+        bytes.fill(0xab);
+    }
 }
 
 /// 2026-12-04T09:00:00.000Z.
@@ -1086,6 +1090,30 @@ fn the_wire_reads_as_the_executor_writes_it() {
     })
     .unwrap();
     assert_eq!(effect, r#"{"type":"inspect","root":"r","path":"a","known":null}"#);
+    let intent: Intent = serde_json::from_str(
+        r#"{"type":"saveTags","job":4,"root":"r","items":[{"track":"t","metadata":{"title":"T","artist":"","album":"","year":"","genre":"","trackNumber":"","coverDataUrl":null}}],"scope":"mine"}"#,
+    )
+    .unwrap();
+    assert!(
+        matches!(intent, Intent::SaveTags { job: 4, scope: Scope::Mine, ref items, .. } if items[0].metadata.title == "T")
+    );
+    let patches = serde_json::to_string(&[
+        Patch::Writing(Writing {
+            at: 1,
+            total: 2,
+            name: "a.mp3".into(),
+        }),
+        Patch::JobDone {
+            job: 4,
+            ok: true,
+            stale: false,
+        },
+    ])
+    .unwrap();
+    assert_eq!(
+        patches,
+        r#"[{"part":"writing","at":1,"total":2,"name":"a.mp3"},{"part":"jobDone","job":4,"ok":true,"stale":false}]"#
+    );
 }
 
 #[test]
@@ -1976,4 +2004,271 @@ fn nothing_is_kept_before_the_session_is_restored() {
     assert!(kept(&output).is_none());
     let output = library.input(intent(Intent::Restored { active: None }));
     assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("r"));
+}
+
+fn job_done(output: &Output) -> Option<(u64, bool, bool)> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::JobDone { job, ok, stale } => Some((*job, *ok, *stale)),
+        _ => None,
+    })
+}
+
+fn writing(output: &Output) -> Option<&Writing> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Writing(writing) => Some(writing),
+        _ => None,
+    })
+}
+
+fn titled(title: &str) -> TrackMetadata {
+    TrackMetadata {
+        title: title.into(),
+        year: "1959".into(),
+        ..TrackMetadata::default()
+    }
+}
+
+fn save(library: &mut Library, job: u64, items: &[(&str, &str)], scope: Scope) -> Output {
+    library.input(intent(Intent::SaveTags {
+        job,
+        root: "r".into(),
+        items: items
+            .iter()
+            .map(|(track, title)| SaveItem {
+                track: (*track).into(),
+                metadata: titled(title),
+            })
+            .collect(),
+        scope,
+    }))
+}
+
+fn save_id(output: &Output) -> u64 {
+    id_of(output, |effect| matches!(effect, Effect::SaveTags { .. }))
+}
+
+#[test]
+fn tags_are_written_one_file_at_a_time_then_recorded_and_meta_written_once() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = save(
+        &mut library,
+        7,
+        &[("A/a.mp3", "One"), ("A/b.mp3", "Two")],
+        Scope::Family,
+    );
+    let Effect::SaveTags {
+        path,
+        previous,
+        metadata,
+        expected,
+        ..
+    } = effects(&output)[0]
+    else {
+        panic!("the first file written")
+    };
+    assert_eq!(path, "A/a.mp3");
+    assert_eq!(previous.title, "A/a.mp3");
+    assert_eq!(metadata.title, "One");
+    // jackbird's own id, the first time it writes the file's tags.
+    assert_eq!(
+        metadata.jackbird_track_id.as_deref(),
+        Some("abababab-abab-4bab-abab-abababababab")
+    );
+    assert_eq!(*expected, None, "not the family library");
+    assert_eq!(
+        writing(&output),
+        Some(&Writing {
+            at: 1,
+            total: 2,
+            name: "a.mp3".into()
+        })
+    );
+    assert!(library.busy());
+
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Saved {
+            inspection: inspection("n1", "One"),
+        },
+    );
+    // Recorded at once, the next file asked for.
+    assert_eq!(tracks_patch(&output).unwrap().1, vec!["A/a.mp3"]);
+    let track = &library.tracks("r").unwrap()[0];
+    assert_eq!((track.checksum.as_str(), track.metadata.title.as_str()), ("n1", "One"));
+    assert_eq!(track.last_modified, Some(5.0));
+    let snapshot = library.meta_snapshot("r").unwrap();
+    assert_eq!(
+        snapshot.tracks.get("A/a.mp3").unwrap().audio_checksum.as_deref(),
+        Some("an1")
+    );
+    assert_eq!(writing(&output).map(|writing| writing.at), Some(2));
+    assert!(
+        !effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
+    );
+
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Saved {
+            inspection: inspection("n2", "Two"),
+        },
+    );
+    assert_eq!(writing(&output), Some(&Writing::default()));
+    let write = id_of(&output, |effect| matches!(effect, Effect::WriteMeta { .. }));
+    assert_eq!(job_done(&output), None, "not before `.meta/` is written");
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((7, true, false)));
+    let info = notice(&output).unwrap().info.clone().unwrap();
+    assert_eq!(info.key, "message.saved");
+    assert_eq!(info.texts["target"], Text::counted("tracks.count", 2));
+    assert!(!library.busy());
+}
+
+#[test]
+fn a_refusal_stops_the_save_and_says_which_file_and_why() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = save(
+        &mut library,
+        1,
+        &[("A/a.mp3", "One"), ("A/b.mp3", "Two"), ("B/c.mp3", "Three")],
+        Scope::Family,
+    );
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Saved {
+            inspection: inspection("n1", "One"),
+        },
+    );
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Failed {
+            code: "invalid-year".into(),
+            message: "bad year".into(),
+        },
+    );
+    assert!(
+        !effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::SaveTags { .. }))
+    );
+    // The one saved before it is kept: `.meta/` written.
+    let write = id_of(&output, |effect| matches!(effect, Effect::WriteMeta { .. }));
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((1, false, false)));
+    let error = notice(&output).unwrap().error.clone().unwrap();
+    assert_eq!(
+        error,
+        Text::counted("message.saveFailedAfter", 1)
+            .with("name", "b.mp3")
+            .with_text("reason", Text::new("tags.error.invalid-year").with("year", "1959"))
+    );
+    assert_eq!(library.tracks("r").unwrap()[1].metadata.title, "A/b.mp3");
+
+    // An error of another kind is said as it came.
+    let output = save(&mut library, 2, &[("top.mp3", "Top")], Scope::Family);
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Failed {
+            code: "io".into(),
+            message: "disk full".into(),
+        },
+    );
+    assert_eq!(job_done(&output), Some((2, false, false)));
+    assert_eq!(
+        notice(&output).unwrap().error,
+        Some(
+            Text::new("message.saveFailedFor")
+                .with("name", "top.mp3")
+                .with_text("reason", Text::plain("disk full"))
+        )
+    );
+}
+
+#[test]
+fn one_save_at_a_time() {
+    let mut library = library();
+    shelf_root(&mut library);
+    save(&mut library, 1, &[("A/a.mp3", "One")], Scope::Family);
+    let output = save(&mut library, 2, &[("A/b.mp3", "Two")], Scope::Family);
+    assert_eq!(job_done(&output), Some((2, false, false)));
+    assert!(output.requests.is_empty());
+    // Closing its root ends it.
+    let output = library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    assert_eq!(job_done(&output), Some((1, false, false)));
+    assert!(!library.busy());
+}
+
+#[test]
+fn in_the_family_library_the_version_read_goes_with_it_and_a_stale_one_is_read_again() {
+    let mut library = library();
+    let paths = ["a.mp3"];
+    let records: Vec<(&str, MetaRecord)> = paths
+        .iter()
+        .map(|path| (*path, record("s1", 10.0, 5.0, "Old")))
+        .collect();
+    let caps = Caps {
+        family: true,
+        ..Caps::default()
+    };
+    let output = opened(&mut library, caps, Some(meta_text(&records)));
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    done(
+        &mut library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: vec![file("a.mp3", 10.0, 5.0)],
+        },
+    );
+    // One's own version gets no id of jackbird's.
+    let output = save(&mut library, 3, &[("a.mp3", "Mine")], Scope::Mine);
+    let Effect::SaveTags {
+        metadata,
+        expected,
+        scope,
+        ..
+    } = effects(&output)[0]
+    else {
+        panic!("the file written")
+    };
+    assert_eq!(
+        (metadata.jackbird_track_id.as_deref(), expected.as_deref(), *scope),
+        (None, Some("s1"), Scope::Mine)
+    );
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Failed {
+            code: "stale".into(),
+            message: "changed".into(),
+        },
+    );
+    let read = id_of(&output, |effect| matches!(effect, Effect::Inspect { known: None, .. }));
+    let output = done(
+        &mut library,
+        read,
+        Outcome::Inspected {
+            inspection: inspection("s9", "Theirs"),
+        },
+    );
+    assert_eq!(job_done(&output), Some((3, false, true)));
+    assert!(
+        !effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteMeta { .. })),
+        "nothing saved"
+    );
+    let track = &library.tracks("r").unwrap()[0];
+    assert_eq!(
+        (track.metadata.title.as_str(), track.full_checksum.as_deref()),
+        ("Theirs", Some("s9"))
+    );
+    assert_eq!(tracks_patch(&output).unwrap().1, vec!["a.mp3"]);
 }

@@ -29,6 +29,9 @@ unsafe extern "C" {
     safe fn compare(left: usize, left_len: usize, right: usize, right_len: usize, locale: u32) -> i32;
     /// `Date.now()`.
     safe fn now() -> f64;
+    /// `crypto.getRandomValues` over 16 bytes of the module's memory, from `at`. It only writes
+    /// the memory it is given.
+    safe fn random(at: usize);
 }
 
 /// The page's clock (`Date.now()`), the library's time (P2).
@@ -43,6 +46,16 @@ impl Clock for PageClock {
     #[cfg(not(target_arch = "wasm32"))]
     fn now(&self) -> f64 {
         0.0
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn random(&self, bytes: &mut [u8; 16]) {
+        random(bytes.as_mut_ptr() as usize);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn random(&self, bytes: &mut [u8; 16]) {
+        bytes.fill(0);
     }
 }
 
@@ -96,13 +109,14 @@ pub extern "C" fn engine_run() -> u32 {
     let request = INPUT.with_borrow_mut(std::mem::take);
     // Read as text, as `.meta/` is: one JSON reader in the module, not two (P2 step 8's measure).
     let read = std::str::from_utf8(&request).map_err(|error| error.to_string());
-    let (status, answer) = match read.and_then(|text| serde_json::from_str::<Input>(text).map_err(|error| error.to_string())) {
-        Ok(input) => {
-            let output = ENGINE.with_borrow_mut(|engine| engine.input(input));
-            (0, serde_json::to_vec(&output).unwrap_or_default())
-        }
-        Err(error) => (1, format!("the input: {error}").into_bytes()),
-    };
+    let (status, answer) =
+        match read.and_then(|text| serde_json::from_str::<Input>(text).map_err(|error| error.to_string())) {
+            Ok(input) => {
+                let output = ENGINE.with_borrow_mut(|engine| engine.input(input));
+                (0, serde_json::to_vec(&output).unwrap_or_default())
+            }
+            Err(error) => (1, format!("the input: {error}").into_bytes()),
+        };
     OUTPUT.with_borrow_mut(|output| *output = answer);
     status
 }
@@ -124,13 +138,14 @@ pub extern "C" fn library_run() -> u32 {
     let request = INPUT.with_borrow_mut(std::mem::take);
     // Read as text, as `.meta/` is: one JSON reader in the module, not two (P2 step 8's measure).
     let read = std::str::from_utf8(&request).map_err(|error| error.to_string());
-    let (status, answer) = match read.and_then(|text| serde_json::from_str::<library::Input>(text).map_err(|error| error.to_string())) {
-        Ok(input) => {
-            let output = LIBRARY.with_borrow_mut(|library| library.input(input));
-            (0, serde_json::to_vec(&output).unwrap_or_default())
-        }
-        Err(error) => (1, format!("the input: {error}").into_bytes()),
-    };
+    let (status, answer) =
+        match read.and_then(|text| serde_json::from_str::<library::Input>(text).map_err(|error| error.to_string())) {
+            Ok(input) => {
+                let output = LIBRARY.with_borrow_mut(|library| library.input(input));
+                (0, serde_json::to_vec(&output).unwrap_or_default())
+            }
+            Err(error) => (1, format!("the input: {error}").into_bytes()),
+        };
     OUTPUT.with_borrow_mut(|output| *output = answer);
     status
 }
