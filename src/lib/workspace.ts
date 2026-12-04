@@ -266,7 +266,7 @@ export function dropTracks(trackIds: readonly string[]): void {
     return { ...item, selectedTrackIds: selected, selectedTrackId: keep(item.selectedTrackId), selectionAnchorTrackId: keep(item.selectionAnchorTrackId) };
   };
   updateActive((item) => ({ ...kept(item), tracks: item.tracks.filter((track) => !gone.has(track.id)) }));
-  ui.selectionTargets = null;
+  act({ type: "dialogTargets", targets: null });
 }
 
 

@@ -2272,3 +2272,177 @@ fn in_the_family_library_the_version_read_goes_with_it_and_a_stale_one_is_read_a
     );
     assert_eq!(tracks_patch(&output).unwrap().1, vec!["a.mp3"]);
 }
+
+fn dialog(output: &Output) -> Option<&DialogView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Dialog(view) => Some(view),
+        _ => None,
+    })
+}
+
+fn dialog_form(output: &Output) -> Option<&TrackMetadata> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::DialogForm(form) => Some(&**form),
+        _ => None,
+    })
+}
+
+fn open_dialog(library: &mut Library, tab: DialogTab, track: Option<&str>, editor: bool) -> Output {
+    library.input(intent(Intent::OpenDialog {
+        tab,
+        track: track.map(Into::into),
+        editor,
+    }))
+}
+
+#[test]
+fn the_dialog_opens_on_the_selection_or_a_menus_track_with_what_they_share() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = open_dialog(&mut library, DialogTab::Edit, None, true);
+    assert_eq!(dialog(&output), None, "nothing selected: nothing opens");
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into()],
+        on: true,
+    }));
+    let output = open_dialog(&mut library, DialogTab::Edit, None, true);
+    let view = dialog(&output).unwrap();
+    assert!(view.open);
+    assert_eq!(
+        (view.tab, view.targets.clone(), view.scope),
+        (DialogTab::Edit, None, Scope::Family)
+    );
+    assert_eq!(view.varied, vec!["title".to_string()]);
+    assert_eq!(dialog_form(&output).unwrap().title, "", "the titles differ");
+
+    // A listener sees the info only, and saves their own version.
+    let output = open_dialog(&mut library, DialogTab::Edit, None, false);
+    assert_eq!(
+        (dialog(&output).unwrap().tab, dialog(&output).unwrap().scope),
+        (DialogTab::Info, Scope::Mine)
+    );
+
+    // A menu's track not selected: that track alone, the selection kept.
+    let output = open_dialog(&mut library, DialogTab::Rename, Some("top.mp3"), true);
+    let view = dialog(&output).unwrap();
+    assert_eq!(
+        (view.tab, view.targets.clone()),
+        (DialogTab::Rename, Some(vec!["top.mp3".into()]))
+    );
+    assert!(view.varied.is_empty());
+    assert_eq!(dialog_form(&output).unwrap().title, "top.mp3");
+    // One selected: the selection.
+    let output = open_dialog(&mut library, DialogTab::Edit, Some("A/a.mp3"), true);
+    assert_eq!(dialog(&output).unwrap().targets, None);
+
+    let output = library.input(intent(Intent::DialogTab { tab: DialogTab::Danger }));
+    assert_eq!(dialog(&output).unwrap().tab, DialogTab::Danger);
+    let output = library.input(intent(Intent::CloseDialog));
+    assert!(!dialog(&output).unwrap().open);
+}
+
+#[test]
+fn what_is_typed_is_not_sent_back_but_the_engines_changes_are() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into()],
+        on: true,
+    }));
+    open_dialog(&mut library, DialogTab::Edit, None, true);
+    let output = library.input(intent(Intent::EditField {
+        field: "artist".into(),
+        value: "Miles".into(),
+    }));
+    assert_eq!(dialog_form(&output), None);
+    assert_eq!(dialog(&output), None);
+    let output = library.input(intent(Intent::ConfirmField {
+        field: "title".into(),
+        on: true,
+    }));
+    assert_eq!(dialog(&output).unwrap().confirmed, vec!["title".to_string()]);
+    assert_eq!(dialog_form(&output), None);
+    let output = library.input(intent(Intent::ConfirmField {
+        field: "artist".into(),
+        on: false,
+    }));
+    assert_eq!(dialog_form(&output).unwrap().artist, "", "unticked: emptied");
+    let output = library.input(intent(Intent::SetCompilation { on: true }));
+    assert_eq!(dialog_form(&output).unwrap().compilation, "1");
+    let output = library.input(intent(Intent::SetCompilation { on: false }));
+    assert!(dialog(&output).unwrap().confirmed.contains(&"compilation".to_string()));
+    let output = library.input(intent(Intent::SetCover { cover: None }));
+    assert!(dialog(&output).unwrap().confirmed.contains(&"coverDataUrl".to_string()));
+    let output = library.input(intent(Intent::SetScope { scope: Scope::Mine }));
+    assert_eq!(dialog(&output).unwrap().scope, Scope::Mine);
+}
+
+#[test]
+fn the_form_is_merged_into_each_track_and_the_dialog_closes_when_saved() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into()],
+        on: true,
+    }));
+    open_dialog(&mut library, DialogTab::Edit, None, true);
+    library.input(intent(Intent::EditField {
+        field: "genre".into(),
+        value: "Jazz".into(),
+    }));
+    // Their BPMs worked out, each its own.
+    library.input(intent(Intent::ClearBpms));
+    library.input(intent(Intent::BpmFound {
+        track: "A/a.mp3".into(),
+        bpm: "120".into(),
+    }));
+    let output = library.input(intent(Intent::BpmFound {
+        track: "A/b.mp3".into(),
+        bpm: "90".into(),
+    }));
+    assert_eq!(
+        dialog(&output).unwrap().bpms.get("A/b.mp3").map(String::as_str),
+        Some("90")
+    );
+
+    let output = library.input(intent(Intent::SaveDialog { job: 5 }));
+    let Effect::SaveTags { metadata, .. } = effects(&output)[0] else {
+        panic!("the first written")
+    };
+    // The title varied and was left empty: each keeps its own.
+    assert_eq!(
+        (metadata.title.as_str(), metadata.genre.as_str(), metadata.bpm.as_str()),
+        ("A/a.mp3", "Jazz", "120")
+    );
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Saved {
+            inspection: inspection("n1", "x"),
+        },
+    );
+    let Effect::SaveTags { metadata, .. } = effects(&output)[0] else {
+        panic!("the second written")
+    };
+    assert_eq!((metadata.title.as_str(), metadata.bpm.as_str()), ("A/b.mp3", "90"));
+    let output = done(
+        &mut library,
+        save_id(&output),
+        Outcome::Saved {
+            inspection: inspection("n2", "x"),
+        },
+    );
+    let write = id_of(&output, |effect| matches!(effect, Effect::WriteMeta { .. }));
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((5, true, false)));
+    assert!(!dialog(&output).unwrap().open, "closed once saved");
+
+    // One track: its BPM goes into the form.
+    library.input(intent(Intent::ClearSelection));
+    open_dialog(&mut library, DialogTab::Edit, Some("top.mp3"), true);
+    let output = library.input(intent(Intent::BpmFound {
+        track: "top.mp3".into(),
+        bpm: "100".into(),
+    }));
+    assert_eq!(dialog_form(&output).unwrap().bpm, "100");
+}

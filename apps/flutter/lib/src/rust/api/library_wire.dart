@@ -148,6 +148,9 @@ class Caps {
   /// version it read (one changed since is refused).
   final bool family;
 
+  /// Someone's music shared with one (SH-D6): one saves one's own version there.
+  final bool shared;
+
   const Caps({
     required this.bulk,
     required this.listed,
@@ -156,6 +159,7 @@ class Caps {
     required this.ipod,
     required this.allTracks,
     required this.family,
+    required this.shared,
   });
 
   @override
@@ -166,7 +170,8 @@ class Caps {
       sums.hashCode ^
       ipod.hashCode ^
       allTracks.hashCode ^
-      family.hashCode;
+      family.hashCode ^
+      shared.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -179,7 +184,8 @@ class Caps {
           sums == other.sums &&
           ipod == other.ipod &&
           allTracks == other.allTracks &&
-          family == other.family;
+          family == other.family &&
+          shared == other.shared;
 }
 
 /// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
@@ -202,6 +208,21 @@ class Crumb {
           runtimeType == other.runtimeType &&
           key == other.key &&
           label == other.label;
+}
+
+/// The dialog's tabs.
+enum DialogTab {
+  /// The files' info.
+  info,
+
+  /// Their tags.
+  edit,
+
+  /// Their names.
+  rename,
+
+  /// Removing them.
+  danger,
 }
 
 /// A disc of an album of Details.
@@ -604,6 +625,16 @@ class RootView {
           activeRowKey == other.activeRowKey &&
           selected == other.selected &&
           anchor == other.anchor;
+}
+
+/// Whose tags a save changes in the family library: everyone's (an editor's) or one's own version.
+/// Elsewhere it is always the file's.
+enum Scope {
+  /// The file's, for everyone.
+  family,
+
+  /// One's own version.
+  mine,
 }
 
 /// What Details shows: a label and its tracks, by id.

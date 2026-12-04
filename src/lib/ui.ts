@@ -30,7 +30,7 @@ export const ui = $reactive({
   selectionTab: "edit" as SelectionTab,
   /**
    * The tracks the selection dialog works on when a track's menu opened it on a track not selected
-   * (helpers/selection.ts `menuDialogTargets`): the selection is left as it is. Null: the selection.
+   * (the engine's `menu_dialog_targets`, library/dialog.rs; this is its mirror): the selection is left as it is. Null: the selection.
    */
   selectionTargets: null as string[] | null,
   playlist: null as PlaylistDialog | null,

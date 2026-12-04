@@ -26,14 +26,16 @@
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
 import { emptySnapshot } from "../../helpers/snapshot";
-import type { Crumb, GroupingMode, ListCard, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, WizardTreeRow } from "../../types";
+import type { Crumb, GroupingMode, ListCard, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import { Opaque } from "../opaque";
 import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, DialogView, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
+import { ui } from "../ui";
+import { emptyMetadata } from "../../helpers/metadata";
 import { TagError } from "../tags";
 import { fromBase64, refName } from "../../helpers/cover";
 import { isDesktop, isPhone } from "../platform";
@@ -124,6 +126,21 @@ export const shelf = $reactive({
   lists: new Opaque<ListCard[]>([]),
   /** What the search finds (library/find.rs). */
   found: new Opaque<SearchView>({ query: "", artists: [], albums: [], results: [], total: 0 })
+});
+
+/**
+ * The selection dialog's edit tab as the engine keeps it (library/dialog.rs): the form, the varied
+ * fields ticked, whose tags a save changes, the BPMs found, and the fields its tracks differ in. The
+ * dialog's being open, its tab and its tracks go into `ui` (`selectionOpen`, `selectionTab`,
+ * `selectionTargets`). What is typed goes into the form here at once, and to the engine, which does
+ * not send it back.
+ */
+export const editor = $reactive({
+  form: emptyMetadata() as TrackMetadata,
+  confirmed: [] as string[],
+  scope: "family" as Scope,
+  bpms: {} as Record<string, string>,
+  varied: [] as string[]
 });
 
 type Play = Extract<LibraryPatch, { part: "play" }>;
@@ -296,6 +313,22 @@ function apply(patch: LibraryPatch): void {
       if (patch.total > 0) writingFile(patch.at, patch.total, patch.name);
       else doneWriting();
       break;
+    case "dialog": {
+      const view: DialogView = patch;
+      if (ui.selectionOpen !== view.open) ui.selectionOpen = view.open;
+      if (ui.selectionTab !== view.tab) ui.selectionTab = view.tab;
+      if (!same(ui.selectionTargets, view.targets)) ui.selectionTargets = view.targets;
+      if (!same(editor.confirmed, view.confirmed)) editor.confirmed = view.confirmed;
+      if (editor.scope !== view.scope) editor.scope = view.scope;
+      if (!same(editor.bpms, view.bpms)) editor.bpms = view.bpms;
+      if (!same(editor.varied, view.varied)) editor.varied = view.varied;
+      break;
+    }
+    case "dialogForm": {
+      const { part: _, ...form } = patch;
+      editor.form = form;
+      break;
+    }
     case "jobDone": {
       const done = jobs.get(patch.job);
       jobs.delete(patch.job);
@@ -317,10 +350,20 @@ let nextJob = 1;
  * by someone else meanwhile was read again), with what it changed in the store.
  */
 export function saveTags(root: string, items: SaveItem[], scope: Scope): Promise<{ ok: boolean; stale: boolean }> {
-  const job = nextJob++;
+  return job((id) => ({ type: "saveTags", job: id, root, items, scope }));
+}
+
+/** Saves the selection dialog's form to its tracks (library/dialog.rs), which closes it when every file was written. */
+export function saveDialog(): Promise<{ ok: boolean; stale: boolean }> {
+  return job((id) => ({ type: "saveDialog", job: id }));
+}
+
+/** Starts a job (its intent made with its number) and waits for its end. */
+function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolean; stale: boolean }> {
+  const id = nextJob++;
   return new Promise((resolve) => {
-    jobs.set(job, resolve);
-    void dispatch({ type: "saveTags", job, root, items, scope });
+    jobs.set(id, resolve);
+    void dispatch(intent(id));
   });
 }
 
@@ -436,7 +479,8 @@ function capsOf(source: RootSource): Caps {
     sums: !!source.scanSums,
     ipod: !!source.ipod,
     allTracks: !!source.isTrack,
-    family: source.kind === "library"
+    family: source.kind === "library",
+    shared: source.shelf !== undefined
   };
 }
 

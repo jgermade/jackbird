@@ -250,7 +250,7 @@ fn place_of(row: &TreeRow, rows: &[TreeRow], ids: &[String]) -> Option<usize> {
 }
 
 impl Library {
-    fn active_root(&self) -> Option<&Root> {
+    pub(super) fn active_root(&self) -> Option<&Root> {
         self.active.as_deref().and_then(|id| self.root(id))
     }
 

@@ -623,6 +623,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TrackMetadata dco_decode_box_autoadd_track_metadata(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_track_metadata(raw);
+  }
+
+  @protected
   TreeRowKind dco_decode_box_autoadd_tree_row_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_tree_row_kind(raw);
@@ -644,8 +650,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Caps dco_decode_caps(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return Caps(
       bulk: dco_decode_bool(arr[0]),
       listed: dco_decode_bool(arr[1]),
@@ -654,6 +660,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ipod: dco_decode_bool(arr[4]),
       allTracks: dco_decode_bool(arr[5]),
       family: dco_decode_bool(arr[6]),
+      shared: dco_decode_bool(arr[7]),
     );
   }
 
@@ -683,6 +690,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: dco_decode_opt_box_autoadd_metadata(arr[4]),
       audio: dco_decode_opt_box_autoadd_audio(arr[5]),
     );
+  }
+
+  @protected
+  DialogTab dco_decode_dialog_tab(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DialogTab.values[raw as int];
   }
 
   @protected
@@ -875,6 +888,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 7:
         return LibraryPatch_Writing(dco_decode_box_autoadd_writing(raw[1]));
       case 8:
+        return LibraryPatch_Dialog(
+          open: dco_decode_bool(raw[1]),
+          tab: dco_decode_dialog_tab(raw[2]),
+          targets: dco_decode_opt_list_String(raw[3]),
+          confirmed: dco_decode_list_String(raw[4]),
+          scope: dco_decode_scope(raw[5]),
+          bpms: dco_decode_Map_String_String_None(raw[6]),
+          varied: dco_decode_list_String(raw[7]),
+        );
+      case 9:
+        return LibraryPatch_DialogForm(
+          dco_decode_box_autoadd_track_metadata(raw[1]),
+        );
+      case 10:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
@@ -1314,6 +1341,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       start: dco_decode_u_32(arr[1]),
       rows: dco_decode_list_row(arr[2]),
     );
+  }
+
+  @protected
+  Scope dco_decode_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Scope.values[raw as int];
   }
 
   @protected
@@ -1820,6 +1853,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TrackMetadata sse_decode_box_autoadd_track_metadata(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_track_metadata(deserializer));
+  }
+
+  @protected
   TreeRowKind sse_decode_box_autoadd_tree_row_kind(
     SseDeserializer deserializer,
   ) {
@@ -1849,6 +1890,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_ipod = sse_decode_bool(deserializer);
     var var_allTracks = sse_decode_bool(deserializer);
     var var_family = sse_decode_bool(deserializer);
+    var var_shared = sse_decode_bool(deserializer);
     return Caps(
       bulk: var_bulk,
       listed: var_listed,
@@ -1857,6 +1899,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ipod: var_ipod,
       allTracks: var_allTracks,
       family: var_family,
+      shared: var_shared,
     );
   }
 
@@ -1885,6 +1928,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: var_metadata,
       audio: var_audio,
     );
+  }
+
+  @protected
+  DialogTab sse_decode_dialog_tab(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DialogTab.values[inner];
   }
 
   @protected
@@ -2110,6 +2160,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_box_autoadd_writing(deserializer);
         return LibraryPatch_Writing(var_field0);
       case 8:
+        var var_open = sse_decode_bool(deserializer);
+        var var_tab = sse_decode_dialog_tab(deserializer);
+        var var_targets = sse_decode_opt_list_String(deserializer);
+        var var_confirmed = sse_decode_list_String(deserializer);
+        var var_scope = sse_decode_scope(deserializer);
+        var var_bpms = sse_decode_Map_String_String_None(deserializer);
+        var var_varied = sse_decode_list_String(deserializer);
+        return LibraryPatch_Dialog(
+          open: var_open,
+          tab: var_tab,
+          targets: var_targets,
+          confirmed: var_confirmed,
+          scope: var_scope,
+          bpms: var_bpms,
+          varied: var_varied,
+        );
+      case 9:
+        var var_field0 = sse_decode_box_autoadd_track_metadata(deserializer);
+        return LibraryPatch_DialogForm(var_field0);
+      case 10:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
@@ -2803,6 +2873,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Scope sse_decode_scope(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Scope.values[inner];
+  }
+
+  @protected
   ScopeView sse_decode_scope_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_label = sse_decode_String(deserializer);
@@ -3417,6 +3494,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_track_metadata(
+    TrackMetadata self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_track_metadata(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_tree_row_kind(
     TreeRowKind self,
     SseSerializer serializer,
@@ -3447,6 +3533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.ipod, serializer);
     sse_encode_bool(self.allTracks, serializer);
     sse_encode_bool(self.family, serializer);
+    sse_encode_bool(self.shared, serializer);
   }
 
   @protected
@@ -3465,6 +3552,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.size, serializer);
     sse_encode_opt_box_autoadd_metadata(self.metadata, serializer);
     sse_encode_opt_box_autoadd_audio(self.audio, serializer);
+  }
+
+  @protected
+  void sse_encode_dialog_tab(DialogTab self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -3678,12 +3771,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryPatch_Writing(field0: final field0):
         sse_encode_i_32(7, serializer);
         sse_encode_box_autoadd_writing(field0, serializer);
+      case LibraryPatch_Dialog(
+        open: final open,
+        tab: final tab,
+        targets: final targets,
+        confirmed: final confirmed,
+        scope: final scope,
+        bpms: final bpms,
+        varied: final varied,
+      ):
+        sse_encode_i_32(8, serializer);
+        sse_encode_bool(open, serializer);
+        sse_encode_dialog_tab(tab, serializer);
+        sse_encode_opt_list_String(targets, serializer);
+        sse_encode_list_String(confirmed, serializer);
+        sse_encode_scope(scope, serializer);
+        sse_encode_Map_String_String_None(bpms, serializer);
+        sse_encode_list_String(varied, serializer);
+      case LibraryPatch_DialogForm(field0: final field0):
+        sse_encode_i_32(9, serializer);
+        sse_encode_box_autoadd_track_metadata(field0, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(8, serializer);
+        sse_encode_i_32(10, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);
@@ -4275,6 +4388,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.count, serializer);
     sse_encode_u_32(self.start, serializer);
     sse_encode_list_row(self.rows, serializer);
+  }
+
+  @protected
+  void sse_encode_scope(Scope self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

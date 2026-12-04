@@ -9,13 +9,27 @@ import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
-export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean; family?: boolean };
+export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean; family?: boolean; shared?: boolean };
 
 /** Whose tags a save changes in the family library: everyone's, or one's own version. */
 export type Scope = "family" | "mine";
 
 /** A track and the tags it is to have. */
 export type SaveItem = { track: string; metadata: TrackMetadata };
+
+/** The selection dialog's tabs. */
+export type Tab = "info" | "edit" | "rename" | "danger";
+
+/** The selection's dialog as the engine keeps it (library/dialog.rs); its form comes apart (`dialogForm`). */
+export type DialogView = {
+  open: boolean;
+  tab: Tab;
+  targets: string[] | null;
+  confirmed: string[];
+  scope: Scope;
+  bpms: Record<string, string>;
+  varied: string[];
+};
 
 /** Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is. */
 export type Writing = { at: number; total: number; name: string };
@@ -65,7 +79,19 @@ export type LibraryIntent =
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
   | { type: "restored"; active: string | null }
   | { type: "play"; row?: string | null; track?: string | null; how: How }
-  | { type: "saveTags"; job: number; root: string; items: SaveItem[]; scope?: Scope };
+  | { type: "saveTags"; job: number; root: string; items: SaveItem[]; scope?: Scope }
+  | { type: "openDialog"; tab: Tab; track?: string | null; editor: boolean }
+  | { type: "closeDialog" }
+  | { type: "dialogTab"; tab: Tab }
+  | { type: "dialogTargets"; targets: string[] | null }
+  | { type: "editField"; field: string; value: string }
+  | { type: "confirmField"; field: string; on: boolean }
+  | { type: "setCompilation"; on: boolean }
+  | { type: "setCover"; cover: string | null }
+  | { type: "setScope"; scope: Scope }
+  | { type: "clearBpms" }
+  | { type: "bpmFound"; track: string; bpm: string }
+  | { type: "saveDialog"; job: number };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
 export type Settings = {
@@ -195,6 +221,8 @@ export type LibraryPatch =
   | ({ part: "search" } & SearchView)
   | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null }
   | ({ part: "writing" } & Writing)
+  | ({ part: "dialog" } & DialogView)
+  | ({ part: "dialogForm" } & TrackMetadata)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

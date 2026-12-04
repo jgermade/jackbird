@@ -26,12 +26,14 @@ pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::DiscView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::RootView;
+pub use jackbird_ui_engine::library::Scope;
 pub use jackbird_ui_engine::library::ScopeView;
 pub use jackbird_ui_engine::library::SearchGroup;
 pub use jackbird_ui_engine::library::SearchResult;
@@ -59,6 +61,8 @@ pub struct _Caps {
     /// The family library (F3): each saves their own version of a song, and a save names the
     /// version it read (one changed since is refused).
     pub family: bool,
+    /// Someone's music shared with one (SH-D6): one saves one's own version there.
+    pub shared: bool,
 }
 
 /// A root as its tab and the library around it show it.
@@ -560,4 +564,27 @@ pub struct _Writing {
     pub total: u32,
     /// Its file's name.
     pub name: String,
+}
+
+/// Whose tags a save changes in the family library: everyone's (an editor's) or one's own version.
+/// Elsewhere it is always the file's.
+#[frb(mirror(Scope))]
+pub enum _Scope {
+    /// The file's, for everyone.
+    Family,
+    /// One's own version.
+    Mine,
+}
+
+/// The dialog's tabs.
+#[frb(mirror(DialogTab))]
+pub enum _DialogTab {
+    /// The files' info.
+    Info,
+    /// Their tags.
+    Edit,
+    /// Their names.
+    Rename,
+    /// Removing them.
+    Danger,
 }

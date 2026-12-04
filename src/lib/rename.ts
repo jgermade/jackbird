@@ -20,6 +20,7 @@ import { followRenameInPlaylists } from "./playlists";
 import { updateRoots } from "./roots";
 import { STORAGE_KEYS, readStored, writeStored } from "./storage";
 import { ui } from "./ui";
+import { act } from "./ui-engine/library";
 
 /**
  * Which way the rename tab works: the tags give the file's name, the name (and its folders) gives
@@ -136,7 +137,7 @@ export async function renameSelected(): Promise<boolean> {
       followRename(root.id, done);
       followRenameInPlaylists(root.id, done);
       const targets = $toRaw(ui).selectionTargets;
-      if (targets) ui.selectionTargets = targets.map((id) => done.get(id) ?? id);
+      if (targets) act({ type: "dialogTargets", targets: targets.map((id) => done.get(id) ?? id) });
       await flushMeta(root.id).catch(() => undefined);
     }
     library.saving = false;

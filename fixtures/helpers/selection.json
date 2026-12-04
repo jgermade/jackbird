@@ -57,22 +57,6 @@
     },
     {
       "name": "follows the selection when the menu's track is in it",
-      "fn": "menuDialogTargets",
-      "calls": [
-        [
-          [
-            [
-              "a",
-              "b"
-            ],
-            "b"
-          ],
-          null
-        ]
-      ]
-    },
-    {
-      "name": "follows the selection when the menu's track is in it",
       "fn": "dialogTrackIds",
       "calls": [
         [
@@ -86,24 +70,6 @@
           [
             "a",
             "b"
-          ]
-        ]
-      ]
-    },
-    {
-      "name": "works on the menu's track alone when it is not, the selection left as it is",
-      "fn": "menuDialogTargets",
-      "calls": [
-        [
-          [
-            [
-              "a",
-              "b"
-            ],
-            "c"
-          ],
-          [
-            "c"
           ]
         ]
       ]

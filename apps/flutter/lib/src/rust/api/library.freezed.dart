@@ -1700,7 +1700,7 @@ extension LibraryPatchPatterns on LibraryPatch {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_JobDone value)?  jobDone,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_Dialog value)?  dialog,TResult Function( LibraryPatch_DialogForm value)?  dialogForm,TResult Function( LibraryPatch_JobDone value)?  jobDone,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1711,7 +1711,9 @@ return notice(_that);case LibraryPatch_Search() when search != null:
 return search(_that);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that);case LibraryPatch_Play() when play != null:
 return play(_that);case LibraryPatch_Writing() when writing != null:
-return writing(_that);case LibraryPatch_JobDone() when jobDone != null:
+return writing(_that);case LibraryPatch_Dialog() when dialog != null:
+return dialog(_that);case LibraryPatch_DialogForm() when dialogForm != null:
+return dialogForm(_that);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that);case _:
   return orElse();
 
@@ -1730,7 +1732,7 @@ return jobDone(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_JobDone value)  jobDone,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_Dialog value)  dialog,required TResult Function( LibraryPatch_DialogForm value)  dialogForm,required TResult Function( LibraryPatch_JobDone value)  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
@@ -1741,7 +1743,9 @@ return notice(_that);case LibraryPatch_Search():
 return search(_that);case LibraryPatch_Shelf():
 return shelf(_that);case LibraryPatch_Play():
 return play(_that);case LibraryPatch_Writing():
-return writing(_that);case LibraryPatch_JobDone():
+return writing(_that);case LibraryPatch_Dialog():
+return dialog(_that);case LibraryPatch_DialogForm():
+return dialogForm(_that);case LibraryPatch_JobDone():
 return jobDone(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -1756,7 +1760,7 @@ return jobDone(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_JobDone value)?  jobDone,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_Dialog value)?  dialog,TResult? Function( LibraryPatch_DialogForm value)?  dialogForm,TResult? Function( LibraryPatch_JobDone value)?  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1767,7 +1771,9 @@ return notice(_that);case LibraryPatch_Search() when search != null:
 return search(_that);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that);case LibraryPatch_Play() when play != null:
 return play(_that);case LibraryPatch_Writing() when writing != null:
-return writing(_that);case LibraryPatch_JobDone() when jobDone != null:
+return writing(_that);case LibraryPatch_Dialog() when dialog != null:
+return dialog(_that);case LibraryPatch_DialogForm() when dialogForm != null:
+return dialogForm(_that);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that);case _:
   return null;
 
@@ -1785,7 +1791,7 @@ return jobDone(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult Function( Writing field0)?  writing,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult Function( Writing field0)?  writing,TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied)?  dialog,TResult Function( TrackMetadata field0)?  dialogForm,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1795,7 +1801,9 @@ return notice(_that.field0);case LibraryPatch_Search() when search != null:
 return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that.field0);case LibraryPatch_Play() when play != null:
 return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing() when writing != null:
-return writing(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return writing(_that.field0);case LibraryPatch_Dialog() when dialog != null:
+return dialog(_that.open,_that.tab,_that.targets,_that.confirmed,_that.scope,_that.bpms,_that.varied);case LibraryPatch_DialogForm() when dialogForm != null:
+return dialogForm(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that.job,_that.ok,_that.stale);case _:
   return orElse();
 
@@ -1814,7 +1822,7 @@ return jobDone(_that.job,_that.ok,_that.stale);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,required TResult Function( Writing field0)  writing,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,required TResult Function( Writing field0)  writing,required TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied)  dialog,required TResult Function( TrackMetadata field0)  dialogForm,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
 return roots(_that.roots);case LibraryPatch_Tracks():
@@ -1824,7 +1832,9 @@ return notice(_that.field0);case LibraryPatch_Search():
 return search(_that.field0);case LibraryPatch_Shelf():
 return shelf(_that.field0);case LibraryPatch_Play():
 return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing():
-return writing(_that.field0);case LibraryPatch_JobDone():
+return writing(_that.field0);case LibraryPatch_Dialog():
+return dialog(_that.open,_that.tab,_that.targets,_that.confirmed,_that.scope,_that.bpms,_that.varied);case LibraryPatch_DialogForm():
+return dialogForm(_that.field0);case LibraryPatch_JobDone():
 return jobDone(_that.job,_that.ok,_that.stale);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -1839,7 +1849,7 @@ return jobDone(_that.job,_that.ok,_that.stale);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult? Function( Writing field0)?  writing,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult? Function( Writing field0)?  writing,TResult? Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied)?  dialog,TResult? Function( TrackMetadata field0)?  dialogForm,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1849,7 +1859,9 @@ return notice(_that.field0);case LibraryPatch_Search() when search != null:
 return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
 return shelf(_that.field0);case LibraryPatch_Play() when play != null:
 return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case LibraryPatch_Writing() when writing != null:
-return writing(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return writing(_that.field0);case LibraryPatch_Dialog() when dialog != null:
+return dialog(_that.open,_that.tab,_that.targets,_that.confirmed,_that.scope,_that.bpms,_that.varied);case LibraryPatch_DialogForm() when dialogForm != null:
+return dialogForm(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that.job,_that.ok,_that.stale);case _:
   return null;
 
@@ -2462,6 +2474,191 @@ class _$LibraryPatch_WritingCopyWithImpl<$Res>
   return _then(LibraryPatch_Writing(
 null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
 as Writing,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Dialog extends LibraryPatch {
+  const LibraryPatch_Dialog({required this.open, required this.tab,  List<String>? targets, required  List<String> confirmed, required this.scope, required  Map<String, String> bpms, required  List<String> varied}): _targets = targets,_confirmed = confirmed,_bpms = bpms,_varied = varied,super._();
+  
+
+/// Shown.
+ final  bool open;
+/// The tab shown.
+ final  DialogTab tab;
+/// The tracks a track's menu opened it on; none: the selection.
+ final  List<String>? _targets;
+/// The tracks a track's menu opened it on; none: the selection.
+ List<String>? get targets {
+  final value = _targets;
+  if (value == null) return null;
+  if (_targets is EqualUnmodifiableListView) return _targets;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+/// The varied fields emptied on every track.
+ final  List<String> _confirmed;
+/// The varied fields emptied on every track.
+ List<String> get confirmed {
+  if (_confirmed is EqualUnmodifiableListView) return _confirmed;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_confirmed);
+}
+
+/// Whose tags a save changes, in the family library.
+ final  Scope scope;
+/// The BPM found for each of several tracks, by id.
+ final  Map<String, String> _bpms;
+/// The BPM found for each of several tracks, by id.
+ Map<String, String> get bpms {
+  if (_bpms is EqualUnmodifiableMapView) return _bpms;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_bpms);
+}
+
+/// The fields its tracks differ in.
+ final  List<String> _varied;
+/// The fields its tracks differ in.
+ List<String> get varied {
+  if (_varied is EqualUnmodifiableListView) return _varied;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_varied);
+}
+
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_DialogCopyWith<LibraryPatch_Dialog> get copyWith => _$LibraryPatch_DialogCopyWithImpl<LibraryPatch_Dialog>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Dialog&&(identical(other.open, open) || other.open == open)&&(identical(other.tab, tab) || other.tab == tab)&&const DeepCollectionEquality().equals(other.targets, _targets)&&const DeepCollectionEquality().equals(other.confirmed, _confirmed)&&(identical(other.scope, scope) || other.scope == scope)&&const DeepCollectionEquality().equals(other.bpms, _bpms)&&const DeepCollectionEquality().equals(other.varied, _varied));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,open,tab,const DeepCollectionEquality().hash(_targets),const DeepCollectionEquality().hash(_confirmed),scope,const DeepCollectionEquality().hash(_bpms),const DeepCollectionEquality().hash(_varied));
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.dialog(open: $open, tab: $tab, targets: $targets, confirmed: $confirmed, scope: $scope, bpms: $bpms, varied: $varied)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_DialogCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_DialogCopyWith(LibraryPatch_Dialog value, $Res Function(LibraryPatch_Dialog) _then) = _$LibraryPatch_DialogCopyWithImpl;
+@useResult
+$Res call({
+ bool open, DialogTab tab, List<String>? targets, List<String> confirmed, Scope scope, Map<String, String> bpms, List<String> varied
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_DialogCopyWithImpl<$Res>
+    implements $LibraryPatch_DialogCopyWith<$Res> {
+  _$LibraryPatch_DialogCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Dialog _self;
+  final $Res Function(LibraryPatch_Dialog) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? open = null,Object? tab = null,Object? targets = freezed,Object? confirmed = null,Object? scope = null,Object? bpms = null,Object? varied = null,}) {
+  return _then(LibraryPatch_Dialog(
+open: null == open ? _self.open : open // ignore: cast_nullable_to_non_nullable
+as bool,tab: null == tab ? _self.tab : tab // ignore: cast_nullable_to_non_nullable
+as DialogTab,targets: freezed == targets ? _self._targets : targets // ignore: cast_nullable_to_non_nullable
+as List<String>?,confirmed: null == confirmed ? _self._confirmed : confirmed // ignore: cast_nullable_to_non_nullable
+as List<String>,scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
+as Scope,bpms: null == bpms ? _self._bpms : bpms // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,varied: null == varied ? _self._varied : varied // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_DialogForm extends LibraryPatch {
+  const LibraryPatch_DialogForm(this.field0): super._();
+  
+
+ final  TrackMetadata field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_DialogFormCopyWith<LibraryPatch_DialogForm> get copyWith => _$LibraryPatch_DialogFormCopyWithImpl<LibraryPatch_DialogForm>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_DialogForm&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.dialogForm(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_DialogFormCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_DialogFormCopyWith(LibraryPatch_DialogForm value, $Res Function(LibraryPatch_DialogForm) _then) = _$LibraryPatch_DialogFormCopyWithImpl;
+@useResult
+$Res call({
+ TrackMetadata field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_DialogFormCopyWithImpl<$Res>
+    implements $LibraryPatch_DialogFormCopyWith<$Res> {
+  _$LibraryPatch_DialogFormCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_DialogForm _self;
+  final $Res Function(LibraryPatch_DialogForm) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_DialogForm(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as TrackMetadata,
   ));
 }
 

@@ -117,6 +117,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Text dco_decode_box_autoadd_text(dynamic raw);
 
   @protected
+  TrackMetadata dco_decode_box_autoadd_track_metadata(dynamic raw);
+
+  @protected
   TreeRowKind dco_decode_box_autoadd_tree_row_kind(dynamic raw);
 
   @protected
@@ -133,6 +136,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Details dco_decode_details(dynamic raw);
+
+  @protected
+  DialogTab dco_decode_dialog_tab(dynamic raw);
 
   @protected
   DiscView dco_decode_disc_view(dynamic raw);
@@ -327,6 +333,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RowsView dco_decode_rows_view(dynamic raw);
 
   @protected
+  Scope dco_decode_scope(dynamic raw);
+
+  @protected
   ScopeView dco_decode_scope_view(dynamic raw);
 
   @protected
@@ -477,6 +486,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Text sse_decode_box_autoadd_text(SseDeserializer deserializer);
 
   @protected
+  TrackMetadata sse_decode_box_autoadd_track_metadata(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TreeRowKind sse_decode_box_autoadd_tree_row_kind(
     SseDeserializer deserializer,
   );
@@ -495,6 +509,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Details sse_decode_details(SseDeserializer deserializer);
+
+  @protected
+  DialogTab sse_decode_dialog_tab(SseDeserializer deserializer);
 
   @protected
   DiscView sse_decode_disc_view(SseDeserializer deserializer);
@@ -709,6 +726,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RowsView sse_decode_rows_view(SseDeserializer deserializer);
 
   @protected
+  Scope sse_decode_scope(SseDeserializer deserializer);
+
+  @protected
   ScopeView sse_decode_scope_view(SseDeserializer deserializer);
 
   @protected
@@ -892,6 +912,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_text(Text self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_track_metadata(
+    TrackMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_tree_row_kind(
     TreeRowKind self,
     SseSerializer serializer,
@@ -911,6 +937,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_details(Details self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_dialog_tab(DialogTab self, SseSerializer serializer);
 
   @protected
   void sse_encode_disc_view(DiscView self, SseSerializer serializer);
@@ -1166,6 +1195,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_rows_view(RowsView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_scope(Scope self, SseSerializer serializer);
 
   @protected
   void sse_encode_scope_view(ScopeView self, SseSerializer serializer);

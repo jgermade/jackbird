@@ -9,6 +9,7 @@
 //! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
 //! root is closed.
 
+mod dialog;
 mod find;
 mod save;
 mod session;
@@ -17,6 +18,7 @@ mod shelf;
 mod tests;
 mod verify;
 
+pub use dialog::{DialogTab, DialogView};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use save::{SaveItem, Scope, Writing};
 pub use session::{Kept, KeptRoot};
@@ -74,6 +76,8 @@ pub struct Caps {
     /// The family library (F3): each saves their own version of a song, and a save names the
     /// version it read (one changed since is refused).
     pub family: bool,
+    /// Someone's music shared with one (SH-D6): one saves one's own version there.
+    pub shared: bool,
 }
 
 /// What the person did, or the host on their behalf.
@@ -269,6 +273,73 @@ pub enum Intent {
         /// In the family library: whose tags.
         #[serde(default)]
         scope: Scope,
+    },
+    /// The selection's dialog opened on a tab: on a track's menu's `track` when it is not
+    /// selected, else on the selection; its form filled with what the tracks share.
+    OpenDialog {
+        /// The tab.
+        tab: DialogTab,
+        /// The track whose menu opened it.
+        #[serde(default)]
+        track: Option<String>,
+        /// The person may change files (an editor, S3).
+        #[serde(default)]
+        editor: bool,
+    },
+    /// The dialog closed.
+    CloseDialog,
+    /// Another of its tabs.
+    DialogTab {
+        /// The tab.
+        tab: DialogTab,
+    },
+    /// The tracks it works on, given anew (renamed, or gone: none, the selection).
+    DialogTargets {
+        /// Their ids.
+        targets: Option<Vec<String>>,
+    },
+    /// A field of the form typed into.
+    EditField {
+        /// Its name (`title`, `albumArtist`…).
+        field: String,
+        /// What it holds now.
+        value: String,
+    },
+    /// A varied field's "Override" box.
+    ConfirmField {
+        /// Its name.
+        field: String,
+        /// Ticked.
+        on: bool,
+    },
+    /// The "Compilation" box.
+    SetCompilation {
+        /// Ticked.
+        on: bool,
+    },
+    /// The cover chosen (a data URL or a reference), or removed.
+    SetCover {
+        /// The picture.
+        cover: Option<String>,
+    },
+    /// Whose tags a save changes, in the family library.
+    SetScope {
+        /// Whose.
+        scope: Scope,
+    },
+    /// The BPMs to be worked out afresh.
+    ClearBpms,
+    /// A track's BPM worked out (by the audio: the host's).
+    BpmFound {
+        /// The track.
+        track: String,
+        /// Its BPM.
+        bpm: String,
+    },
+    /// The form saved to the dialog's tracks: a job, as [`Intent::SaveTags`].
+    SaveDialog {
+        /// The page's number for it.
+        job: u64,
     },
     /// Something played or queued: a tree row's, or what Details shows (from `track`).
     Play {
@@ -672,6 +743,10 @@ pub enum Patch {
     },
     /// Which file is being written (a save's).
     Writing(Writing),
+    /// The selection's dialog.
+    Dialog(DialogView),
+    /// Its form, as the engine changed it (what is typed is not sent back).
+    DialogForm(Box<TrackMetadata>),
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -837,6 +912,7 @@ struct Sent {
     roots: Option<Vec<RootView>>,
     notice: Option<Notice>,
     writing: Option<Writing>,
+    dialog: Option<DialogView>,
 }
 
 /// The open roots and their reading.
@@ -869,6 +945,8 @@ pub struct Library {
     /// The save under way, and which of its files is being written.
     save: Option<save::Job>,
     writing: Writing,
+    /// The selection's dialog.
+    dialog: dialog::Dialog,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -903,6 +981,7 @@ impl Library {
             saving: false,
             save: None,
             writing: Writing::default(),
+            dialog: dialog::Dialog::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -912,6 +991,7 @@ impl Library {
     /// Every view model as it is, as for an interface that just started.
     pub fn snapshot(&mut self) -> Vec<Patch> {
         self.sent = Sent::default();
+        self.dialog.form_changed = true;
         self.shelf_sent = None;
         self.search_sent = None;
         self.shelf_dirty = true;
@@ -1141,6 +1221,18 @@ impl Library {
                 items,
                 scope,
             } => self.save_tags(job, &root, items, scope, requests),
+            Intent::OpenDialog { tab, track, editor } => self.open_dialog(tab, track.as_deref(), editor),
+            Intent::CloseDialog => self.close_dialog(),
+            Intent::DialogTab { tab } => self.dialog_tab(tab),
+            Intent::DialogTargets { targets } => self.dialog_targets(targets),
+            Intent::EditField { field, value } => self.edit_field(&field, value),
+            Intent::ConfirmField { field, on } => self.confirm_field(&field, on),
+            Intent::SetCompilation { on } => self.set_compilation(on),
+            Intent::SetCover { cover } => self.set_cover(cover),
+            Intent::SetScope { scope } => self.set_scope(scope),
+            Intent::ClearBpms => self.clear_bpms(),
+            Intent::BpmFound { track, bpm } => self.bpm_found(&track, bpm),
+            Intent::SaveDialog { job } => self.save_dialog(job, requests),
         }
     }
 
@@ -1859,6 +1951,14 @@ impl Library {
         if self.sent.notice.as_ref() != Some(&self.notice) {
             self.sent.notice = Some(self.notice.clone());
             patches.push(Patch::Notice(self.notice.clone()));
+        }
+        let dialog = self.dialog_view();
+        if self.sent.dialog.as_ref() != Some(&dialog) {
+            self.sent.dialog = Some(dialog.clone());
+            patches.push(Patch::Dialog(dialog));
+        }
+        if let Some(form) = self.dialog_form() {
+            patches.push(Patch::DialogForm(Box::new(form)));
         }
         if self.sent.writing.as_ref() != Some(&self.writing) {
             self.sent.writing = Some(self.writing.clone());

@@ -34,6 +34,10 @@ class LibraryModel extends ChangeNotifier {
   List<AlbumView> albums = const [];
   List<ListCard> lists = const [];
 
+  /// The selection's dialog, as the engine keeps it (F2 draws it), and its form.
+  engine.LibraryPatch_Dialog? dialog;
+  TrackMetadata? dialogForm;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -93,6 +97,10 @@ class LibraryModel extends ChangeNotifier {
           onPlay?.call(patch);
         case engine.LibraryPatch_Writing(:final field0):
           writing = field0;
+        case engine.LibraryPatch_Dialog():
+          dialog = patch;
+        case engine.LibraryPatch_DialogForm(:final field0):
+          dialogForm = field0;
         // No job is started from here yet (F2's dialogs).
         case engine.LibraryPatch_JobDone():
           break;

@@ -14,18 +14,19 @@
 //! (P3 reads them natively), the session kept nowhere yet (F1), a server's library not listed.
 
 use crate::frb_generated::StreamSink;
-use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track};
+use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, Done, Effect, Group, How, Input, Intent, Notice, Outcome, Patch, RootView, SearchView, Settings, ShelfPatch,
-    Writing,
+    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Notice, Outcome, Patch, RootView, Scope, SearchView,
+    Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// What changed, for the interface.
+/// What changed, for the interface. Made, sent and dropped: its variants' sizes do not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum LibraryPatch {
     /// The roots, in their tabs' order.
     Roots {
@@ -73,6 +74,25 @@ pub enum LibraryPatch {
     },
     /// Which file is being written (a save's).
     Writing(Writing),
+    /// The selection's dialog (F2 draws it).
+    Dialog {
+        /// Shown.
+        open: bool,
+        /// The tab shown.
+        tab: DialogTab,
+        /// The tracks a track's menu opened it on; none: the selection.
+        targets: Option<Vec<String>>,
+        /// The varied fields emptied on every track.
+        confirmed: Vec<String>,
+        /// Whose tags a save changes, in the family library.
+        scope: Scope,
+        /// The BPM found for each of several tracks, by id.
+        bpms: HashMap<String, String>,
+        /// The fields its tracks differ in.
+        varied: Vec<String>,
+    },
+    /// The dialog's form, as the engine changed it.
+    DialogForm(TrackMetadata),
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -121,6 +141,16 @@ impl From<Patch> for LibraryPatch {
                 toggle,
             },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
+            Patch::Dialog(view) => LibraryPatch::Dialog {
+                open: view.open,
+                tab: view.tab,
+                targets: view.targets,
+                confirmed: view.confirmed,
+                scope: view.scope,
+                bpms: view.bpms.into_iter().collect(),
+                varied: view.varied,
+            },
+            Patch::DialogForm(form) => LibraryPatch::DialogForm(*form),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }

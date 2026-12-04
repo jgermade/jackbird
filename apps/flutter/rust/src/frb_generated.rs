@@ -351,6 +351,7 @@ const _: fn() = || {
         let _: bool = Caps.ipod;
         let _: bool = Caps.all_tracks;
         let _: bool = Caps.family;
+        let _: bool = Caps.shared;
     }
     {
         let Crumb = None::<crate::api::library_wire::Crumb>.unwrap();
@@ -812,6 +813,7 @@ impl SseDecode for crate::api::library_wire::Caps {
         let mut var_ipod = <bool>::sse_decode(deserializer);
         let mut var_allTracks = <bool>::sse_decode(deserializer);
         let mut var_family = <bool>::sse_decode(deserializer);
+        let mut var_shared = <bool>::sse_decode(deserializer);
         return crate::api::library_wire::Caps {
             bulk: var_bulk,
             listed: var_listed,
@@ -820,6 +822,7 @@ impl SseDecode for crate::api::library_wire::Caps {
             ipod: var_ipod,
             all_tracks: var_allTracks,
             family: var_family,
+            shared: var_shared,
         };
     }
 }
@@ -852,6 +855,20 @@ impl SseDecode for crate::api::wire::Details {
             size: var_size,
             metadata: var_metadata,
             audio: var_audio,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::DialogTab {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::DialogTab::Info,
+            1 => crate::api::library_wire::DialogTab::Edit,
+            2 => crate::api::library_wire::DialogTab::Rename,
+            3 => crate::api::library_wire::DialogTab::Danger,
+            _ => unreachable!("Invalid variant for DialogTab: {}", inner),
         };
     }
 }
@@ -1162,6 +1179,28 @@ impl SseDecode for crate::api::library::LibraryPatch {
                 return crate::api::library::LibraryPatch::Writing(var_field0);
             }
             8 => {
+                let mut var_open = <bool>::sse_decode(deserializer);
+                let mut var_tab = <crate::api::library_wire::DialogTab>::sse_decode(deserializer);
+                let mut var_targets = <Option<Vec<String>>>::sse_decode(deserializer);
+                let mut var_confirmed = <Vec<String>>::sse_decode(deserializer);
+                let mut var_scope = <crate::api::library_wire::Scope>::sse_decode(deserializer);
+                let mut var_bpms = <std::collections::HashMap<String, String>>::sse_decode(deserializer);
+                let mut var_varied = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::Dialog {
+                    open: var_open,
+                    tab: var_tab,
+                    targets: var_targets,
+                    confirmed: var_confirmed,
+                    scope: var_scope,
+                    bpms: var_bpms,
+                    varied: var_varied,
+                };
+            }
+            9 => {
+                let mut var_field0 = <crate::api::library_wire::TrackMetadata>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::DialogForm(var_field0);
+            }
+            10 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 let mut var_ok = <bool>::sse_decode(deserializer);
                 let mut var_stale = <bool>::sse_decode(deserializer);
@@ -1891,6 +1930,18 @@ impl SseDecode for crate::api::wire::RowsView {
     }
 }
 
+impl SseDecode for crate::api::library_wire::Scope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::Scope::Family,
+            1 => crate::api::library_wire::Scope::Mine,
+            _ => unreachable!("Invalid variant for Scope: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::ScopeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2380,6 +2431,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Caps
             self.0.ipod.into_into_dart().into_dart(),
             self.0.all_tracks.into_into_dart().into_dart(),
             self.0.family.into_into_dart().into_dart(),
+            self.0.shared.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2425,6 +2477,26 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::wire::Details> {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::wire::Details> {}
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::wire::Details>> for crate::api::wire::Details {
     fn into_into_dart(self) -> FrbWrapper<crate::api::wire::Details> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::DialogTab> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::DialogTab::Info => 0.into_dart(),
+            crate::api::library_wire::DialogTab::Edit => 1.into_dart(),
+            crate::api::library_wire::DialogTab::Rename => 2.into_dart(),
+            crate::api::library_wire::DialogTab::Danger => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::library_wire::DialogTab> {}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::DialogTab>>
+    for crate::api::library_wire::DialogTab
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::DialogTab> {
         self.into()
     }
 }
@@ -2704,8 +2776,30 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
             crate::api::library::LibraryPatch::Writing(field0) => {
                 [7.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => [
+            crate::api::library::LibraryPatch::Dialog {
+                open,
+                tab,
+                targets,
+                confirmed,
+                scope,
+                bpms,
+                varied,
+            } => [
                 8.into_dart(),
+                open.into_into_dart().into_dart(),
+                tab.into_into_dart().into_dart(),
+                targets.into_into_dart().into_dart(),
+                confirmed.into_into_dart().into_dart(),
+                scope.into_into_dart().into_dart(),
+                bpms.into_into_dart().into_dart(),
+                varied.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::LibraryPatch::DialogForm(field0) => {
+                [9.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => [
+                10.into_dart(),
                 job.into_into_dart().into_dart(),
                 ok.into_into_dart().into_dart(),
                 stale.into_into_dart().into_dart(),
@@ -2998,6 +3092,24 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::wire::RowsView> {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::wire::RowsView> {}
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::wire::RowsView>> for crate::api::wire::RowsView {
     fn into_into_dart(self) -> FrbWrapper<crate::api::wire::RowsView> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Scope> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::Scope::Family => 0.into_dart(),
+            crate::api::library_wire::Scope::Mine => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::library_wire::Scope> {}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Scope>>
+    for crate::api::library_wire::Scope
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::Scope> {
         self.into()
     }
 }
@@ -3447,6 +3559,7 @@ impl SseEncode for crate::api::library_wire::Caps {
         <bool>::sse_encode(self.ipod, serializer);
         <bool>::sse_encode(self.all_tracks, serializer);
         <bool>::sse_encode(self.family, serializer);
+        <bool>::sse_encode(self.shared, serializer);
     }
 }
 
@@ -3467,6 +3580,24 @@ impl SseEncode for crate::api::wire::Details {
         <u64>::sse_encode(self.size, serializer);
         <Option<crate::api::wire::Metadata>>::sse_encode(self.metadata, serializer);
         <Option<crate::api::wire::Audio>>::sse_encode(self.audio, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::DialogTab {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::DialogTab::Info => 0,
+                crate::api::library_wire::DialogTab::Edit => 1,
+                crate::api::library_wire::DialogTab::Rename => 2,
+                crate::api::library_wire::DialogTab::Danger => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -3749,8 +3880,30 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <i32>::sse_encode(7, serializer);
                 <crate::api::library_wire::Writing>::sse_encode(field0, serializer);
             }
-            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
+            crate::api::library::LibraryPatch::Dialog {
+                open,
+                tab,
+                targets,
+                confirmed,
+                scope,
+                bpms,
+                varied,
+            } => {
                 <i32>::sse_encode(8, serializer);
+                <bool>::sse_encode(open, serializer);
+                <crate::api::library_wire::DialogTab>::sse_encode(tab, serializer);
+                <Option<Vec<String>>>::sse_encode(targets, serializer);
+                <Vec<String>>::sse_encode(confirmed, serializer);
+                <crate::api::library_wire::Scope>::sse_encode(scope, serializer);
+                <std::collections::HashMap<String, String>>::sse_encode(bpms, serializer);
+                <Vec<String>>::sse_encode(varied, serializer);
+            }
+            crate::api::library::LibraryPatch::DialogForm(field0) => {
+                <i32>::sse_encode(9, serializer);
+                <crate::api::library_wire::TrackMetadata>::sse_encode(field0, serializer);
+            }
+            crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
+                <i32>::sse_encode(10, serializer);
                 <u64>::sse_encode(job, serializer);
                 <bool>::sse_encode(ok, serializer);
                 <bool>::sse_encode(stale, serializer);
@@ -4347,6 +4500,22 @@ impl SseEncode for crate::api::wire::RowsView {
         <u32>::sse_encode(self.count, serializer);
         <u32>::sse_encode(self.start, serializer);
         <Vec<crate::api::wire::Row>>::sse_encode(self.rows, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::Scope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::Scope::Family => 0,
+                crate::api::library_wire::Scope::Mine => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

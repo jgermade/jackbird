@@ -1,9 +1,10 @@
 //! A track's tags as the editor and the library handle them: empty ones, ones kept before some
-//! fields came, and a batch's shared values and merged drafts. From `src/helpers/metadata.ts`.
+//! fields came, and a batch's shared values and merged drafts. From `src/helpers/metadata.ts` (the batch's only here since P3, step 2: `library/dialog.rs`).
 
 use super::types::{TextField, TextField::*, Track, TrackMetadata};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
 
 /// The text fields, the six the tags started with first.
@@ -59,12 +60,13 @@ pub fn is_compilation(metadata: &TrackMetadata) -> bool {
 
 /// The values a set of tracks share, for a batch editor: a field that differs between any two
 /// tracks comes back empty (and the cover none).
-pub fn compute_common_metadata(tracks: &[Track]) -> TrackMetadata {
+pub fn compute_common_metadata<T: Borrow<Track>>(tracks: &[T]) -> TrackMetadata {
     let Some((first, rest)) = tracks.split_first() else {
         return empty_metadata();
     };
-    let mut result = first.metadata.clone();
+    let mut result = first.borrow().metadata.clone();
     for track in rest {
+        let track = track.borrow();
         for field in TEXT_FIELDS {
             if track.metadata.get(field) != result.get(field) {
                 result.get_mut(field).clear();
@@ -91,20 +93,20 @@ impl VariedFields {
 }
 
 /// Which fields differ across a set of tracks.
-pub fn get_varied_fields(tracks: &[Track]) -> VariedFields {
+pub fn get_varied_fields<T: Borrow<Track>>(tracks: &[T]) -> VariedFields {
     let many = tracks.len() > 1;
     let mut varied = BTreeMap::new();
-    let first = tracks.first().map(|track| &track.metadata);
+    let first = tracks.first().map(|track| &track.borrow().metadata);
     let cover = many
         && tracks
             .iter()
-            .any(|track| Some(&track.metadata.cover_data_url) != first.map(|first| &first.cover_data_url));
+            .any(|track| Some(&track.borrow().metadata.cover_data_url) != first.map(|first| &first.cover_data_url));
     varied.insert("coverDataUrl".into(), cover);
     for field in TEXT_FIELDS {
         let differs = many
             && tracks
                 .iter()
-                .any(|track| Some(track.metadata.get(field)) != first.map(|first| first.get(field)));
+                .any(|track| Some(track.borrow().metadata.get(field)) != first.map(|first| first.get(field)));
         varied.insert(field_name(field), differs);
     }
     VariedFields(varied)

@@ -304,6 +304,7 @@ impl Library {
             };
             self.notice.info = Some(Text::new("message.saved").with_text("target", target));
         }
+        self.dialog_saved(job.id, ok, job.stale);
         self.events.push(Patch::JobDone {
             job: job.id,
             ok,

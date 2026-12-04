@@ -246,6 +246,34 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// Which file is being written (a save's).
   const factory LibraryPatch.writing(Writing field0) = LibraryPatch_Writing;
 
+  /// The selection's dialog (F2 draws it).
+  const factory LibraryPatch.dialog({
+    /// Shown.
+    required bool open,
+
+    /// The tab shown.
+    required DialogTab tab,
+
+    /// The tracks a track's menu opened it on; none: the selection.
+    List<String>? targets,
+
+    /// The varied fields emptied on every track.
+    required List<String> confirmed,
+
+    /// Whose tags a save changes, in the family library.
+    required Scope scope,
+
+    /// The BPM found for each of several tracks, by id.
+    required Map<String, String> bpms,
+
+    /// The fields its tracks differ in.
+    required List<String> varied,
+  }) = LibraryPatch_Dialog;
+
+  /// The dialog's form, as the engine changed it.
+  const factory LibraryPatch.dialogForm(TrackMetadata field0) =
+      LibraryPatch_DialogForm;
+
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({
     /// Its number.
