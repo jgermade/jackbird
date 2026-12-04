@@ -16,6 +16,9 @@ jackbird-ui-engine-host = { path = "../../../crates/ui-engine-host" }
 serde_json = "=1.0.145"
 
 # Not the workspace's lints: flutter_rust_bridge's generated code (src/frb_generated.rs) is not
-# written to them, and its expansion needs `frb_expand`.
+# written to them, and its expansion needs `frb_expand`. `unsafe_code` is "deny": the generated
+# module decodes what Dart sends with unsafe blocks, as any bridge over `dart:ffi` must, and is
+# the only place allowed it (approved by the owner on 2026-12-04); the code written here has none.
 [lints.rust]
+unsafe_code = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

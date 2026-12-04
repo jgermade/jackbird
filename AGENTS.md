@@ -45,8 +45,12 @@ tests only. `crates/tags-wasm` is the web app's WebAssembly module, built by
 workspace allows, and it has no unsafe block. The only other is one block in `src-tauri`
 (`phone::take`, Android only, approved by the owner on 2026-11-12): it takes a file descriptor
 Android's document provider opened for a folder the person chose (E6b-D9), handed to Rust by the
-app's plugin and never by the page. Both crates set `unsafe_code` to "deny" instead of the
-workspace's "forbid", and allow it only where it is. They are written from the formats' specifications; other libraries are references for
+app's plugin and never by the page. The third is flutter_rust_bridge's generated module in the
+Flutter app's bridge (`apps/flutter/rust/src/frb_generated.rs`, approved by the owner on
+2026-12-04): its blocks decode what Dart sends, as any bridge over `dart:ffi` must; the generator
+is pinned (`=2.13.0`) and its output read again at each upgrade, and the crate's own code has none.
+The three crates set `unsafe_code` to "deny" instead of the workspace's "forbid", and allow it only
+where it is. They are written from the formats' specifications; other libraries are references for
 behaviour and edge cases, and no code is copied from GPL or LGPL ones. Tests run on the shared
 fixtures in `fixtures/tags/` (made by `fixtures/tags/make.mjs`, whose expectations come from how
 each file is built). Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --
