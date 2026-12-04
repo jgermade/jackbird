@@ -9,7 +9,6 @@
 import { $toRaw } from "jq79";
 import { library } from "./library";
 import { playback } from "./playback";
-import { queueNotSaved, queueSaved } from "./player";
 import { ui, type PlaylistDialog } from "./ui";
 import { act, job, playlistForm } from "./ui-engine/library";
 
@@ -71,7 +70,6 @@ export function openPlaylistDialog(dialog: PlaylistDialog): void {
 }
 
 export function closePlaylistDialog(): void {
-  if ($toRaw(ui).playlist?.mode === "queue") queueNotSaved();
   act({ type: "closePlaylistDialog" });
 }
 
@@ -108,12 +106,9 @@ export function playlistReady(): boolean {
 export async function submitPlaylistDialog(): Promise<void> {
   const shown = $toRaw(ui).playlist;
   if (!shown || !playlistReady()) return;
-  // Saving the queue: its tracks of the folder chosen, in its order (the page's until P4).
-  const tracks =
-    shown.mode === "queue" ? ($toRaw(playback).queue?.items ?? []).filter((item) => item.rootId === playlistForm.rootId).map((item) => item.trackId) : [];
-  const end = await job((id) => ({ type: "submitPlaylist", job: id, tracks }));
-  // Saved, a disc waiting for it replaces the queue (lib/player.ts playTracks).
-  if (end.ok && shown.mode === "queue") queueSaved();
+  // Saving the queue, the engine takes its tracks of the folder chosen; saved, a disc waiting for
+  // it replaces the queue (library/player.rs).
+  await job((id) => ({ type: "submitPlaylist", job: id }));
 }
 
 /** Adds the dialog's tracks to one of the root's playlists. */

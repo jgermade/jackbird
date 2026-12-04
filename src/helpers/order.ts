@@ -33,7 +33,7 @@ function sequence(total: number, mode: PlayMode): number[] {
  * The tracks after `index`, in the order they play: to the end, and round again from the start
  * with repeat on (each once, the current one last). Repeating one, none: the same plays again,
  * which the player does itself. The `queued` tracks right after `index` (queued on purpose, see
- * helpers/queue.ts) play first, in their order, shuffled or not; the rest after them.
+ * the engine's queue) play first, in their order, shuffled or not; the rest after them.
  */
 export function upcoming(index: number, total: number, mode: PlayMode, queued = 0): number[] {
   if (total <= 0 || mode.repeat === "one") return [];

@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::domain::lists::ListKind;
+use crate::domain::order::Repeat;
+use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::types::{Ordered, TreeRow};
 use std::sync::{Arc, Mutex};
 
@@ -1242,17 +1244,31 @@ fn keys(rows: &[TreeRow]) -> Vec<&str> {
     rows.iter().map(|row| row.key.as_str()).collect()
 }
 
-fn played(output: &Output) -> Option<(Vec<String>, u32, How, Option<String>)> {
+/// The queue an output sent: its tracks' ids and the current one's place.
+fn played(output: &Output) -> Option<(Vec<String>, u32)> {
     output.patches.iter().find_map(|patch| match patch {
-        Patch::Play {
-            track_ids,
-            index,
-            how,
-            toggle,
-            ..
-        } => Some((track_ids.clone(), *index, *how, toggle.clone())),
+        Patch::Queue(view) => Some((
+            view.queue
+                .iter()
+                .flat_map(|queue| &queue.items)
+                .map(|item| item.track_id.clone())
+                .collect(),
+            view.index,
+        )),
         _ => None,
     })
+}
+
+/// What an output asked of the interface's player.
+fn player_acts(output: &Output) -> Vec<PlayerAct> {
+    output
+        .patches
+        .iter()
+        .filter_map(|patch| match patch {
+            Patch::Player { act } => Some(*act),
+            _ => None,
+        })
+        .collect()
 }
 
 fn selected(library: &Library) -> (Vec<String>, Option<String>) {
@@ -1367,9 +1383,9 @@ fn the_trees_keys_move_open_pick_and_play() {
     assert_eq!(selected(&library).0, vec!["A/a.mp3"]);
     key(&mut library, "ArrowDown", false);
     let output = key(&mut library, "Enter", false);
-    let (ids, index, how, toggle) = played(&output).expect("its folder played from it");
-    assert_eq!(ids, vec!["A/a.mp3", "A/b.mp3"]);
-    assert_eq!((index, how, toggle.as_deref()), (1, How::Play, Some("A/b.mp3")));
+    let (ids, index) = played(&output).expect("its folder played from it");
+    assert_eq!((ids, index), (vec!["A/b.mp3".to_string()], 0));
+    assert_eq!(player_acts(&output), vec![PlayerAct::Play]);
     // On a phone's levels: the arrow into a folder enters it.
     let mut library = self::library();
     shelf_root(&mut library);
@@ -1391,27 +1407,255 @@ fn the_trees_keys_move_open_pick_and_play() {
 }
 
 #[test]
-fn what_plays_is_sent_for_the_queue() {
+fn what_plays_becomes_the_queue() {
     let mut library = library();
     shelf_root(&mut library);
     let play = |library: &mut Library, row: Option<&str>, track: Option<&str>, how| {
-        let output = library.input(intent(Intent::Play {
+        library.input(intent(Intent::Play {
             row: row.map(String::from),
             track: track.map(String::from),
             how,
-        }));
-        played(&output)
+        }))
     };
-    let (ids, index, _, toggle) = play(&mut library, Some("folder:A"), None, How::Next).unwrap();
-    assert_eq!((ids.len(), index, toggle), (2, 0, None));
-    // What Details shows, from a track of it.
-    let (ids, index, how, toggle) = play(&mut library, None, Some("B/c.mp3"), How::Play).unwrap();
-    assert_eq!(ids.len(), 4);
+    // Queued into an empty queue: it becomes the queue, its first track loaded paused.
+    let output = play(&mut library, Some("folder:A"), None, How::Next);
+    assert_eq!(played(&output), Some((vec!["A/a.mp3".into(), "A/b.mp3".into()], 0)));
+    let view = library.queue_view();
+    assert_eq!(view.cue.as_deref(), Some("r:A/a.mp3"));
+    assert_eq!(view.label, Some(Text::plain("A")));
+    assert_eq!(view.upcoming, vec![1]);
+    assert!(view.has_next && !view.has_previous);
+    // At the end, after the ones queued; the queue keeps its name.
+    play(&mut library, Some("folder:B"), None, How::End);
+    let view = library.queue_view();
+    let ids: Vec<&str> = view
+        .queue
+        .as_ref()
+        .unwrap()
+        .items
+        .iter()
+        .map(|item| item.track_id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["A/a.mp3", "A/b.mp3", "B/c.mp3"]);
+    assert_eq!(view.label, Some(Text::plain("A")));
+    assert_eq!(
+        view.cue.as_deref(),
+        Some("r:A/a.mp3"),
+        "still paused: two additions do not start it"
+    );
+    // Details' track played while tracks are queued on purpose: the person is asked first.
+    let output = play(&mut library, None, Some("B/c.mp3"), How::Play);
+    assert_eq!(
+        played(&output).map(|(ids, _)| ids.len()),
+        Some(3),
+        "the queue as it was"
+    );
+    assert!(library.queue_view().asking);
+    // Kept: the disc comes in as the track playing, the queued ones still next.
+    let output = library.input(intent(Intent::AnswerReplace {
+        choice: Some(Replace::Keep),
+    }));
+    let (ids, index) = played(&output).unwrap();
     assert_eq!(ids[index as usize], "B/c.mp3");
-    assert_eq!((how, toggle.as_deref()), (How::Play, Some("B/c.mp3")));
+    assert_eq!(index, 1, "after the track that was current");
+    assert_eq!(player_acts(&output), vec![PlayerAct::Play]);
+    let view = library.queue_view();
+    assert!(!view.asking && view.cue.is_none());
+    // The track playing clicked again: it pauses or resumes.
+    let output = play(&mut library, None, Some("B/c.mp3"), How::Play);
+    assert_eq!(player_acts(&output), vec![PlayerAct::Toggle]);
     // A row it does not show, a track not in it: nothing.
-    assert!(play(&mut library, Some("track:A/a.mp3"), None, How::Play).is_none());
-    assert!(play(&mut library, None, Some("nope"), How::Play).is_none());
+    let before = library.queue_view();
+    play(&mut library, Some("track:A/a.mp3"), None, How::Play);
+    play(&mut library, None, Some("nope"), How::Play);
+    assert_eq!(library.queue_view(), before);
+}
+
+#[test]
+fn the_queue_goes_on_in_its_order_and_repeats() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let tracks: Vec<String> = ["A/a.mp3", "A/b.mp3", "B/c.mp3"].map(String::from).to_vec();
+    let output = library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: tracks.clone(),
+        at: 0,
+        label: "Mine".into(),
+        toggle: true,
+    }));
+    assert_eq!(played(&output), Some((tracks.clone(), 0)));
+    assert_eq!(library.queue_view().label, Some(Text::plain("Mine")));
+    library.input(intent(Intent::Playing { on: true }));
+    library.input(intent(Intent::QueueNext));
+    assert_eq!(library.queue_view().index, 1);
+    library.input(intent(Intent::QueuePrevious));
+    assert_eq!(library.queue_view().index, 0);
+    // A track ended: the next one; the last one ended: the music stops there.
+    library.input(intent(Intent::TrackEnded));
+    assert_eq!(library.queue_view().index, 1);
+    library.input(intent(Intent::QueueAt { at: 2 }));
+    let view = library.queue_view();
+    assert!(view.index == 2 && !view.has_next && view.upcoming.is_empty());
+    let output = library.input(intent(Intent::TrackEnded));
+    assert!(player_acts(&output).is_empty() && library.queue_view().index == 2);
+    // Repeating all: round to the first; repeating one: the same again.
+    library.input(intent(Intent::TurnRepeat));
+    let view = library.queue_view();
+    // Round again: the first, the second, then the last once more.
+    assert_eq!(
+        (view.repeat, view.upcoming.clone(), view.has_next),
+        (Repeat::All, vec![0, 1, 2], true)
+    );
+    library.input(intent(Intent::TrackEnded));
+    assert_eq!(library.queue_view().index, 0);
+    library.input(intent(Intent::TurnRepeat));
+    let output = library.input(intent(Intent::TrackEnded));
+    assert_eq!(player_acts(&output), vec![PlayerAct::Restart]);
+    // The next key still moves on, repeating one.
+    library.input(intent(Intent::QueueNext));
+    assert_eq!(library.queue_view().index, 1);
+    // The current one chosen: it pauses or resumes; another plays.
+    let output = library.input(intent(Intent::QueueAt { at: 1 }));
+    assert_eq!(player_acts(&output), vec![PlayerAct::Toggle]);
+    // The player went on by itself to the next one it had.
+    library.input(intent(Intent::QueueAdvanced { at: 2 }));
+    assert_eq!(library.queue_view().index, 2);
+}
+
+#[test]
+fn the_queue_is_edited_and_follows_the_library() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let tracks: Vec<String> = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"].map(String::from).to_vec();
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks,
+        at: 0,
+        label: String::new(),
+        toggle: false,
+    }));
+    assert_eq!(library.queue_view().label, None);
+    let ids = |library: &Library| -> Vec<String> {
+        library.queue_view().queue.map_or(Vec::new(), |queue| {
+            queue.items.into_iter().map(|item| item.track_id).collect()
+        })
+    };
+    library.input(intent(Intent::MoveInQueue {
+        from: 3,
+        to: 1,
+        queued: Some(true),
+    }));
+    assert_eq!(ids(&library), vec!["A/a.mp3", "top.mp3", "A/b.mp3", "B/c.mp3"]);
+    library.input(intent(Intent::RemoveFromQueue { at: 2 }));
+    assert_eq!(ids(&library), vec!["A/a.mp3", "top.mp3", "B/c.mp3"]);
+    library.input(intent(Intent::MarkInQueue { at: 1, queued: false }));
+    assert_eq!(library.queue_view().queue.unwrap().items[1].queued, None);
+    library.input(intent(Intent::QueueAt { at: 1 }));
+    library.input(intent(Intent::ClearPlayed));
+    assert_eq!(ids(&library), vec!["top.mp3", "B/c.mp3"]);
+    // A track deleted from the library leaves the queue; the current one gone, the next is
+    // current, paused as the music was.
+    library.input(intent(Intent::TracksGone {
+        root: "r".into(),
+        tracks: vec!["top.mp3".into()],
+    }));
+    let view = library.queue_view();
+    assert_eq!(ids(&library), vec!["B/c.mp3"]);
+    assert_eq!(view.cue.as_deref(), Some("r:B/c.mp3"));
+    // Mixed: the queue loses its name; emptied: nothing plays.
+    library.input(intent(Intent::ShuffleQueue));
+    assert_eq!(library.queue_view().label, None);
+    library.input(intent(Intent::ClearQueue));
+    assert!(library.queue_view().queue.is_none());
+    // Another frame's queue, then a closed root's tracks leave it.
+    library.input(intent(Intent::SetQueue {
+        queue: Some(PlaybackQueue {
+            items: vec![QueueItem {
+                root_id: "r".into(),
+                track_id: "A/a.mp3".into(),
+                ..QueueItem::default()
+            }],
+            source_label: "Theirs".into(),
+        }),
+        index: 0,
+        repeat: Repeat::One,
+    }));
+    let view = library.queue_view();
+    assert_eq!((view.label, view.repeat), (Some(Text::plain("Theirs")), Repeat::One));
+    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    assert!(library.queue_view().queue.is_none());
+}
+
+#[test]
+fn a_disc_waiting_replaces_the_queue_once_it_is_saved() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::Play {
+        row: Some("folder:A".into()),
+        track: None,
+        how: How::End,
+    }));
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: vec!["B/c.mp3".into()],
+        at: 0,
+        label: "B".into(),
+        toggle: false,
+    }));
+    assert!(library.queue_view().asking);
+    // Saved first: the dialog closed unsaved, nothing plays.
+    library.input(intent(Intent::AnswerReplace {
+        choice: Some(Replace::Save),
+    }));
+    library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Queue,
+        root: Some("r".into()),
+        tracks: Vec::new(),
+        path: None,
+        name: String::new(),
+        label: String::new(),
+        sub: false,
+    }));
+    library.input(intent(Intent::ClosePlaylistDialog));
+    assert_eq!(library.queue_view().label, Some(Text::plain("A")));
+    // Asked again, saved: the playlist holds the queue's songs, then the disc plays.
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: vec!["B/c.mp3".into()],
+        at: 0,
+        label: "B".into(),
+        toggle: false,
+    }));
+    library.input(intent(Intent::AnswerReplace {
+        choice: Some(Replace::Save),
+    }));
+    library.input(intent(Intent::OpenPlaylistDialog {
+        mode: PlaylistMode::Queue,
+        root: Some("r".into()),
+        tracks: Vec::new(),
+        path: None,
+        name: String::new(),
+        label: String::new(),
+        sub: false,
+    }));
+    library.input(intent(Intent::PlaylistName { name: "Saved".into() }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 5 }));
+    let stat = id_of(&output, |effect| matches!(effect, Effect::Stat { .. }));
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let write = output
+        .requests
+        .iter()
+        .find_map(|request| match &request.effect {
+            Effect::WritePlaylist { text, .. } => Some((request.id, text.clone())),
+            _ => None,
+        })
+        .expect("the playlist written");
+    assert!(write.1.contains("A/a.mp3") && write.1.contains("A/b.mp3"));
+    let output = done(&mut library, write.0, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((5, true, false)));
+    let view = library.queue_view();
+    assert_eq!(view.label, Some(Text::plain("B")));
+    assert_eq!(played(&output).map(|(ids, _)| ids), Some(vec!["B/c.mp3".to_string()]));
 }
 
 #[test]
@@ -2653,7 +2897,7 @@ fn the_dialog_makes_a_playlist_after_its_name_is_found_free() {
     assert!(view.ready && view.problem.is_none());
     assert_eq!(view.hint.as_ref().unwrap().params["path"], "Playlists/Road.m3u8");
 
-    let output = library.input(intent(Intent::SubmitPlaylist { job: 8, tracks: vec![] }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 8 }));
     assert!(playlist_dialog(&output).unwrap().busy);
     let stat = id_of(
         &output,
@@ -2686,10 +2930,7 @@ fn the_dialog_makes_a_playlist_after_its_name_is_found_free() {
         Some(Text::new("playlist.nameTaken"))
     );
     library.input(intent(Intent::PlaylistName { name: "Else".into() }));
-    let output = library.input(intent(Intent::SubmitPlaylist {
-        job: 9,
-        tracks: vec!["A/a.mp3".into()],
-    }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 9 }));
     let stat = id_of(&output, |effect| matches!(effect, Effect::Stat { .. }));
     let output = done(&mut library, stat, Outcome::Stat { found: true });
     assert_eq!(job_done(&output), Some((9, false, false)));
@@ -2772,7 +3013,7 @@ fn a_playlist_renamed_is_written_anew_and_the_old_file_deleted() {
     }));
     library.input(intent(Intent::PlaylistName { name: "Ours".into() }));
     assert!(library.playlist_dialog_view().ready);
-    let output = library.input(intent(Intent::SubmitPlaylist { job: 3, tracks: vec![] }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 3 }));
     let stat = id_of(
         &output,
         |effect| matches!(effect, Effect::Stat { path, .. } if path == "Ours.m3u8"),
@@ -2803,7 +3044,7 @@ fn a_playlist_renamed_is_written_anew_and_the_old_file_deleted() {
         label: String::new(),
         sub: false,
     }));
-    let output = library.input(intent(Intent::SubmitPlaylist { job: 4, tracks: vec![] }));
+    let output = library.input(intent(Intent::SubmitPlaylist { job: 4 }));
     let delete = id_of(&output, |effect| matches!(effect, Effect::DeletePlaylist { .. }));
     let output = done(&mut library, delete, Outcome::Finished);
     assert_eq!(job_done(&output), Some((4, true, false)));
@@ -3531,25 +3772,15 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
     // Queued next: the selection, in the order it plays, and what to say.
     menu(&mut library, row.clone(), editor());
     let output = library.input(intent(Intent::ChooseMenu { id: "next".into() }));
-    let (tracks, how) = output
-        .patches
-        .iter()
-        .find_map(|patch| match patch {
-            Patch::Play { track_ids, how, .. } => Some((track_ids.clone(), *how)),
-            _ => None,
-        })
-        .unwrap();
-    assert_eq!(
-        (tracks, how),
-        (vec!["A/a.mp3".to_string(), "B/c.mp3".into()], How::Next)
-    );
+    let (tracks, _) = played(&output).unwrap();
+    assert_eq!(tracks, vec!["A/a.mp3".to_string(), "B/c.mp3".into()]);
     assert!(output.patches.iter().any(|patch| matches!(
         patch,
         Patch::Toast(text) if *text == Text::counted("message.playNext", 2).with_text("title", Text::counted("tracks.count", 2))
     )));
     // Chosen again without a menu open: nothing.
     let output = library.input(intent(Intent::ChooseMenu { id: "next".into() }));
-    assert!(!output.patches.iter().any(|patch| matches!(patch, Patch::Play { .. })));
+    assert!(played(&output).is_none());
 
     // Rename: the dialog on the selection.
     menu(&mut library, row.clone(), editor());
@@ -3629,6 +3860,26 @@ fn the_menus_patches_go_as_json() {
             }],
         },
         Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }),
+        Patch::Player { act: PlayerAct::Toggle },
+        Patch::Queue(Box::new(QueueView {
+            queue: Some(PlaybackQueue {
+                items: vec![QueueItem {
+                    root_id: "r".into(),
+                    track_id: "a.mp3".into(),
+                    queued: Some(true),
+                    mixed: None,
+                }],
+                source_label: String::new(),
+            }),
+            label: Some(Text::plain("A")),
+            index: 0,
+            repeat: Repeat::All,
+            upcoming: vec![0],
+            has_next: true,
+            has_previous: true,
+            cue: Some("r:a.mp3".into()),
+            asking: false,
+        })),
     ];
     for patch in patches {
         let json = serde_json::to_value(&patch).unwrap();
@@ -3639,4 +3890,9 @@ fn the_menus_patches_go_as_json() {
         json,
         serde_json::json!({ "part": "menuAct", "type": "pane", "pane": "details" })
     );
+    let json = serde_json::to_value(Patch::Player {
+        act: PlayerAct::Restart,
+    })
+    .unwrap();
+    assert_eq!(json, serde_json::json!({ "part": "player", "act": "restart" }));
 }

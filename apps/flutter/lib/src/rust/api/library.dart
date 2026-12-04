@@ -178,6 +178,39 @@ sealed class LibraryIntent with _$LibraryIntent {
     required How how,
   }) = LibraryIntent_Play;
 
+  /// A track of the queue chosen: it plays (the current one pauses or resumes).
+  const factory LibraryIntent.queueAt({
+    /// Its place.
+    required int at,
+  }) = LibraryIntent_QueueAt;
+
+  /// The next key.
+  const factory LibraryIntent.queueNext() = LibraryIntent_QueueNext;
+
+  /// The previous key.
+  const factory LibraryIntent.queuePrevious() = LibraryIntent_QueuePrevious;
+
+  /// The current track ended.
+  const factory LibraryIntent.trackEnded() = LibraryIntent_TrackEnded;
+
+  /// Whether the music plays, as the app's player says.
+  const factory LibraryIntent.playing({
+    /// It plays.
+    required bool on_,
+  }) = LibraryIntent_Playing;
+
+  /// The repeat key.
+  const factory LibraryIntent.turnRepeat() = LibraryIntent_TurnRepeat;
+
+  /// The answer about a disc waiting to replace the queue (none: nothing changes).
+  const factory LibraryIntent.answerReplace({
+    /// Keep, save first, or replace.
+    Replace? choice,
+  }) = LibraryIntent_AnswerReplace;
+
+  /// The queue emptied.
+  const factory LibraryIntent.clearQueue() = LibraryIntent_ClearQueue;
+
   /// A menu opened: its items come as a `Menu` patch.
   const factory LibraryIntent.openMenu({
     /// What it is for.
@@ -237,26 +270,14 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// The active root as the tree and Details show it: what changed.
   const factory LibraryPatch.shelf(ShelfPatch field0) = LibraryPatch_Shelf;
 
-  /// Tracks to play or queue (P4 moves the queue).
-  const factory LibraryPatch.play({
-    /// Their root.
-    required String root,
+  /// The queue, as it changed: the app's player loads its current track.
+  const factory LibraryPatch.queue(QueueView field0) = LibraryPatch_Queue;
 
-    /// The tracks, in the order they play.
-    required List<String> trackIds,
-
-    /// The one to start from.
-    required int index,
-
-    /// The queue's name.
-    required Text label,
-
-    /// What to do with them.
-    required How how,
-
-    /// The track clicked: if it is the one playing, it pauses or resumes instead.
-    String? toggle,
-  }) = LibraryPatch_Play;
+  /// What the app's player is asked to do with the track it holds.
+  const factory LibraryPatch.player({
+    /// Play, pause or resume, or again from the start.
+    required PlayerAct act,
+  }) = LibraryPatch_Player;
 
   /// Which file is being written (a save's).
   const factory LibraryPatch.writing(Writing field0) = LibraryPatch_Writing;

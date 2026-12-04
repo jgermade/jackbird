@@ -527,6 +527,10 @@ impl Library {
             dialog.job = None;
             if ok {
                 dialog.open = false;
+                // The queue saved: a disc waiting for it now replaces it.
+                if dialog.mode == PlaylistMode::Queue {
+                    self.queue_saved();
+                }
             } else {
                 dialog.error = failure.map(|(text, _)| text);
             }
@@ -631,7 +635,12 @@ impl Library {
     }
 
     pub(super) fn close_playlist_dialog(&mut self) {
-        self.lists.dialog.open = false;
+        let dialog = &mut self.lists.dialog;
+        let unsaved = dialog.open && dialog.mode == PlaylistMode::Queue;
+        dialog.open = false;
+        if unsaved {
+            self.queue_not_saved();
+        }
     }
 
     pub(super) fn playlist_name_typed(&mut self, name: String) {
@@ -668,9 +677,9 @@ impl Library {
             && dialog.root.as_deref().is_some_and(|root| self.root(root).is_some())
     }
 
-    /// The dialog's main key: make the playlist named (with the tracks, or the queue's `tracks`),
+    /// The dialog's main key: make the playlist named (with the tracks, or the queue's of the root),
     /// rename or delete the one asked about. It closes when it went.
-    pub(super) fn submit_playlist(&mut self, job: u64, tracks: Vec<String>, requests: &mut Vec<Request>) {
+    pub(super) fn submit_playlist(&mut self, job: u64, requests: &mut Vec<Request>) {
         let dialog = &self.lists.dialog;
         let (Some(root), true) = (dialog.root.clone(), self.playlist_ready()) else {
             self.events.push(Patch::JobDone {
@@ -684,7 +693,10 @@ impl Library {
         let change = match (dialog.mode, dialog.path.clone()) {
             (PlaylistMode::Delete, Some(path)) => Change::Delete { path },
             (PlaylistMode::Rename, Some(path)) => Change::Rename { path, name },
-            (PlaylistMode::Queue, _) => Change::Create { name, tracks },
+            (PlaylistMode::Queue, _) => Change::Create {
+                tracks: self.queue_tracks_of(&root),
+                name,
+            },
             _ => Change::Create {
                 name,
                 tracks: dialog.tracks.clone(),

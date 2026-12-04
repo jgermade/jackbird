@@ -19,6 +19,9 @@ pub use jackbird_ui_engine::domain::lookup::LookupField;
 pub use jackbird_ui_engine::domain::lookup::LookupSource;
 pub use jackbird_ui_engine::domain::lookup::Release;
 pub use jackbird_ui_engine::domain::lookup::ReleaseTrack;
+pub use jackbird_ui_engine::domain::order::Repeat;
+pub use jackbird_ui_engine::domain::queue::PlaybackQueue;
+pub use jackbird_ui_engine::domain::queue::QueueItem;
 pub use jackbird_ui_engine::domain::rename::ReadStatus;
 pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
@@ -63,9 +66,12 @@ pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::Pane;
 pub use jackbird_ui_engine::library::PlanView;
+pub use jackbird_ui_engine::library::PlayerAct;
 pub use jackbird_ui_engine::library::PlaylistChoice;
 pub use jackbird_ui_engine::library::PlaylistDialogView;
 pub use jackbird_ui_engine::library::PlaylistMode;
+pub use jackbird_ui_engine::library::QueueView;
+pub use jackbird_ui_engine::library::Replace;
 pub use jackbird_ui_engine::library::RootView;
 pub use jackbird_ui_engine::library::Scope;
 pub use jackbird_ui_engine::library::ScopeView;
@@ -1203,4 +1209,83 @@ pub enum _MenuAct {
         /// The artist.
         artist: String,
     },
+}
+
+/// One track of the queue: which open root it is in, and its id there.
+#[frb(mirror(QueueItem))]
+pub struct _QueueItem {
+    /// Its root.
+    pub root_id: String,
+    /// Its id in the root.
+    pub track_id: String,
+    /// Put in the queue on purpose.
+    pub queued: Option<bool>,
+    /// Queued by Shuffle, not by the person.
+    pub mixed: Option<bool>,
+}
+
+/// What is playing, and where it came from.
+#[frb(mirror(PlaybackQueue))]
+pub struct _PlaybackQueue {
+    /// Its tracks.
+    pub items: Vec<QueueItem>,
+    /// Where they came from.
+    pub source_label: String,
+}
+
+/// Repeat: off, the whole queue, or this track.
+#[frb(mirror(Repeat))]
+pub enum _Repeat {
+    /// Off.
+    Off,
+    /// The whole queue.
+    All,
+    /// This track.
+    One,
+}
+
+/// The queue as the interfaces draw and play it.
+#[frb(mirror(QueueView))]
+pub struct _QueueView {
+    /// The queue (its `sourceLabel` empty: its name is `label`); none when empty.
+    pub queue: Option<PlaybackQueue>,
+    /// Its name: the list it came from; none once mixed, or for a queue of no list.
+    pub label: Option<Text>,
+    /// The current track's place.
+    pub index: u32,
+    /// Repeat.
+    pub repeat: Repeat,
+    /// The places of the tracks after the current one, in the order they play (up to [`AHEAD`]).
+    pub upcoming: Vec<u32>,
+    /// The next key has a track to go to.
+    pub has_next: bool,
+    /// The previous key has a track to go to.
+    pub has_previous: bool,
+    /// The track (`root:track`) to load without playing it: the first one queued into an empty
+    /// queue, or the one that became current while the music was paused.
+    pub cue: Option<String>,
+    /// Asking whether a disc played replaces the tracks queued on purpose.
+    pub asking: bool,
+}
+
+/// What the interface's player is asked to do with the track it holds.
+#[frb(mirror(PlayerAct))]
+pub enum _PlayerAct {
+    /// Play the current track: resumed if it is the one loaded, paused (else it plays once loaded).
+    Play,
+    /// Pause or resume the current track.
+    Toggle,
+    /// The current track again, from its start (repeating it).
+    Restart,
+}
+
+/// The person's answer about a disc waiting to replace the queue.
+#[frb(mirror(Replace))]
+pub enum _Replace {
+    /// Keep the queue: the disc comes in as the track playing, the queued ones still next.
+    Keep,
+    /// Save the queue as a playlist first, then replace it.
+    Save,
+    /// Replace it now.
+    Replace,
 }

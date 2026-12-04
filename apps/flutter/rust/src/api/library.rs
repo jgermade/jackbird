@@ -21,8 +21,8 @@ use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, MenuAct,
-    MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlaylistDialogView, RootView, Scope, SearchView,
-    Settings, ShelfPatch, Writing,
+    MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlayerAct, PlaylistDialogView, QueueView, Replace,
+    RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -62,20 +62,12 @@ pub enum LibraryPatch {
     Search(SearchView),
     /// The active root as the tree and Details show it: what changed.
     Shelf(ShelfPatch),
-    /// Tracks to play or queue (P4 moves the queue).
-    Play {
-        /// Their root.
-        root: String,
-        /// The tracks, in the order they play.
-        track_ids: Vec<String>,
-        /// The one to start from.
-        index: u32,
-        /// The queue's name.
-        label: Text,
-        /// What to do with them.
-        how: How,
-        /// The track clicked: if it is the one playing, it pauses or resumes instead.
-        toggle: Option<String>,
+    /// The queue, as it changed: the app's player loads its current track.
+    Queue(QueueView),
+    /// What the app's player is asked to do with the track it holds.
+    Player {
+        /// Play, pause or resume, or again from the start.
+        act: PlayerAct,
     },
     /// Which file is being written (a save's).
     Writing(Writing),
@@ -199,21 +191,8 @@ impl From<Patch> for LibraryPatch {
             Patch::Notice(notice) => LibraryPatch::Notice(notice),
             Patch::Search(found) => LibraryPatch::Search(found),
             Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
-            Patch::Play {
-                root,
-                track_ids,
-                index,
-                label,
-                how,
-                toggle,
-            } => LibraryPatch::Play {
-                root,
-                track_ids,
-                index,
-                label,
-                how,
-                toggle,
-            },
+            Patch::Queue(view) => LibraryPatch::Queue(*view),
+            Patch::Player { act } => LibraryPatch::Player { act },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
             Patch::Dialog(view) => LibraryPatch::Dialog {
                 open: view.open,
@@ -380,6 +359,31 @@ pub enum LibraryIntent {
         /// What to do.
         how: How,
     },
+    /// A track of the queue chosen: it plays (the current one pauses or resumes).
+    QueueAt {
+        /// Its place.
+        at: u32,
+    },
+    /// The next key.
+    QueueNext,
+    /// The previous key.
+    QueuePrevious,
+    /// The current track ended.
+    TrackEnded,
+    /// Whether the music plays, as the app's player says.
+    Playing {
+        /// It plays.
+        on: bool,
+    },
+    /// The repeat key.
+    TurnRepeat,
+    /// The answer about a disc waiting to replace the queue (none: nothing changes).
+    AnswerReplace {
+        /// Keep, save first, or replace.
+        choice: Option<Replace>,
+    },
+    /// The queue emptied.
+    ClearQueue,
     /// A menu opened: its items come as a `Menu` patch.
     OpenMenu {
         /// What it is for.
@@ -417,6 +421,14 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::Search { query } => Intent::Search { query },
             LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
             LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
+            LibraryIntent::QueueAt { at } => Intent::QueueAt { at },
+            LibraryIntent::QueueNext => Intent::QueueNext,
+            LibraryIntent::QueuePrevious => Intent::QueuePrevious,
+            LibraryIntent::TrackEnded => Intent::TrackEnded,
+            LibraryIntent::Playing { on } => Intent::Playing { on },
+            LibraryIntent::TurnRepeat => Intent::TurnRepeat,
+            LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
+            LibraryIntent::ClearQueue => Intent::ClearQueue,
             LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
             LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
         }

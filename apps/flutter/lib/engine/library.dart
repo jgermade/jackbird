@@ -58,8 +58,11 @@ class LibraryModel extends ChangeNotifier {
   /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
   List<MenuItem> menu = const [];
 
-  /// Tracks to play, as the engine says (P4 moves the queue): the app's player takes them.
-  void Function(engine.LibraryPatch_Play play)? onPlay;
+  /// The queue, as the engine keeps it (its current track, what follows, the keys); null before any.
+  QueueView? queue;
+
+  /// What the engine asks of the app's player (play, pause or resume, again from the start).
+  void Function(PlayerAct act)? onPlayerAct;
 
   /// A short word to show for a while (tracks queued): the app shows it as a toast.
   void Function(Text text)? onToast;
@@ -116,8 +119,10 @@ class LibraryModel extends ChangeNotifier {
           if (field0.crumbs case final sent?) crumbs = sent;
           if (field0.albums case final sent?) albums = sent;
           if (field0.lists case final sent?) lists = sent;
-        case engine.LibraryPatch_Play():
-          onPlay?.call(patch);
+        case engine.LibraryPatch_Queue(:final field0):
+          queue = field0;
+        case engine.LibraryPatch_Player(:final act):
+          onPlayerAct?.call(act);
         case engine.LibraryPatch_Writing(:final field0):
           writing = field0;
         case engine.LibraryPatch_Dialog():
@@ -140,8 +145,8 @@ class LibraryModel extends ChangeNotifier {
           onToast?.call(field0);
         case engine.LibraryPatch_MenuAct(:final field0):
           onMenuAct?.call(field0);
-        // No queue of its own follows a rename or a deletion yet (P4; the playlists follow in the engine), and
-        // no job is started from here yet (F2's dialogs).
+        // The queue and the playlists follow a rename or a deletion in the engine, and no job is
+        // started from here yet (F2's dialogs).
         // No artist's picture is drawn here yet (F1).
         case engine.LibraryPatch_Artists():
         case engine.LibraryPatch_Renamed():

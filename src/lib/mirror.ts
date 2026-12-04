@@ -9,6 +9,9 @@
 import { $batch, $reactive, $toRaw } from "jq79";
 import { embedKind } from "./platform";
 import { playback } from "./playback";
+import { act } from "./ui-engine/library";
+import type { Repeat } from "./ui-engine/library-wire";
+import type { PlaybackQueue } from "../types";
 
 const CHANNEL = "jackbird:embed";
 /** How long the phone waits for the windows before playing by itself. */
@@ -51,16 +54,15 @@ export async function startMirror(): Promise<boolean> {
   const leading = embedKind === "windows";
   channel = new BroadcastChannel(CHANNEL);
 
-  // The order (queue, track, repeat, shuffle) goes both ways, whole: its fields are written in one
-  // $batch on both sides, so the effect below sees it once; what was just received is not sent back.
+  // The order (queue, track, repeat, shuffle) goes both ways, whole; what was just received is not
+  // sent back.
   let seen = "";
   let joined = leading;
-  let applying = false;
+  // The queue is the engine's (library/player.rs): what comes in is told to it, and comes back as
+  // the same order, not sent again (the engine may answer later: the desktop app's).
   const applyOrder = (order: Order) => {
-    applying = true;
-    $batch(() => Object.assign(playback, { queue: order.queue, index: order.index, repeat: order.repeat, shuffle: order.shuffle, order: order.order }));
-    applying = false;
-    seen = JSON.stringify(orderNow());
+    seen = JSON.stringify(plain(order));
+    act({ type: "setQueue", queue: order.queue as PlaybackQueue | null, index: order.index, repeat: order.repeat as Repeat });
   };
   const sendOrder = () => {
     const order = orderNow();
@@ -75,7 +77,6 @@ export async function startMirror(): Promise<boolean> {
     void playback.repeat;
     void playback.shuffle;
     void playback.order;
-    if (applying) return;
     sendOrder();
   });
 

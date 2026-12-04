@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // The library's model (lib/engine/library.dart, P2 step 8): what the engine sends, put in place.
 // No engine here: the patches are made as the bridge gives them.
 
@@ -80,11 +82,24 @@ void main() {
     expect(model.crumbs.map((crumb) => crumb.label), ['a', 'A']);
   });
 
-  test('what plays goes to the player', () {
+  test('the queue is kept, and what the player is asked goes to it', () {
     final model = LibraryModel();
-    LibraryPatch_Play? played;
-    model.onPlay = (play) => played = play;
-    model.apply([const LibraryPatch.play(root: 'a', trackIds: ['x.mp3'], index: 0, label: Text(key: '{text}', params: {'text': 'A'}, texts: {}), how: How.play)]);
-    expect(played?.trackIds, ['x.mp3']);
+    final acts = <PlayerAct>[];
+    model.onPlayerAct = acts.add;
+    model.apply([
+      LibraryPatch.queue(QueueView(
+        queue: PlaybackQueue(items: [QueueItem(rootId: 'a', trackId: 'x.mp3')], sourceLabel: ''),
+        label: Text(key: '{text}', params: {'text': 'A'}, texts: {}),
+        index: 0,
+        repeat: Repeat.off,
+        upcoming: Uint32List(0),
+        hasNext: false,
+        hasPrevious: false,
+        asking: false,
+      )),
+      const LibraryPatch.player(act: PlayerAct.play),
+    ]);
+    expect(model.queue?.queue?.items.single.trackId, 'x.mp3');
+    expect(acts, [PlayerAct.play]);
   });
 }

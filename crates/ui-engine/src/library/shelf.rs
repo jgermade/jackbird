@@ -693,14 +693,7 @@ impl Library {
             How::End => Some(Text::counted("message.queued", n).with_text("title", found.label.clone())),
             _ => None,
         };
-        self.events.push(Patch::Play {
-            root: found.root,
-            track_ids: found.track_ids,
-            index: found.index,
-            label: found.label,
-            how,
-            toggle: found.toggle,
-        });
+        self.queue_found(found, how);
         if let Some(said) = said {
             self.events.push(Patch::Toast(said));
         }

@@ -92,6 +92,24 @@ as a `MenuAct`: a pane in view, the list scrolled to a track, the iPod's and the
 `src/lib/menus.ts` draws each item's glyph and does those acts; the theme's `Menu` says `open`
 before it draws, so the items are asked for only then.
 
+## Playback
+
+The queue is the engine's (`crates/ui-engine/src/library/player.rs`, its list rules in
+`domain/queue.rs` and its order in `domain/order.rs`): what plays, what is queued on purpose and
+what is suggested, the current track, repeat, and the question asked when a disc played would
+replace tracks queued on purpose. Playing a row, the keys, a queue row clicked, a track that ended
+and the queue's edits are intents. The engine sends the queue as a `queue` patch (its tracks, the
+current one, the places of the ones that follow in the order they play, whether the keys have a
+track to go to, the track to load paused) and asks the player to `play`, `toggle` or `restart`
+(`player`).
+
+The sound stays each interface's: `src/lib/player.ts` drives the browser's elements, the desktop
+app's native player and the phone's, loads the current track, hands the next ones ahead from the
+queue's `upcoming`, and tells the engine what happened (`playing`, `trackEnded`, `queueAdvanced`
+when a player began the next one by itself). The queue's patch is applied at once, not at a
+reading's pace, after any patch waiting before it (a rename's new ids), so the player never sees a
+track missing.
+
 Nothing but the engine writes the library's store: a module tells it what happened (an artist's
 picture chosen, songs taken off an iPod) and its patches bring the change back.
 

@@ -133,10 +133,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notice dco_decode_box_autoadd_notice(dynamic raw);
 
   @protected
+  PlaybackQueue dco_decode_box_autoadd_playback_queue(dynamic raw);
+
+  @protected
   PlaylistDialogView dco_decode_box_autoadd_playlist_dialog_view(dynamic raw);
 
   @protected
+  QueueView dco_decode_box_autoadd_queue_view(dynamic raw);
+
+  @protected
   ReleaseTrack dco_decode_box_autoadd_release_track(dynamic raw);
+
+  @protected
+  Replace dco_decode_box_autoadd_replace(dynamic raw);
 
   @protected
   RowsView dco_decode_box_autoadd_rows_view(dynamic raw);
@@ -334,7 +343,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw);
 
   @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<QueueItem> dco_decode_list_queue_item(dynamic raw);
 
   @protected
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
@@ -463,7 +478,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata? dco_decode_opt_box_autoadd_metadata(dynamic raw);
 
   @protected
+  PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
+
+  @protected
   ReleaseTrack? dco_decode_opt_box_autoadd_release_track(dynamic raw);
+
+  @protected
+  Replace? dco_decode_opt_box_autoadd_replace(dynamic raw);
 
   @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw);
@@ -505,6 +526,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlanView dco_decode_plan_view(dynamic raw);
 
   @protected
+  PlaybackQueue dco_decode_playback_queue(dynamic raw);
+
+  @protected
+  PlayerAct dco_decode_player_act(dynamic raw);
+
+  @protected
   Playlist dco_decode_playlist(dynamic raw);
 
   @protected
@@ -518,6 +545,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlaylistMode dco_decode_playlist_mode(dynamic raw);
+
+  @protected
+  QueueItem dco_decode_queue_item(dynamic raw);
+
+  @protected
+  QueueView dco_decode_queue_view(dynamic raw);
 
   @protected
   ReadStatus dco_decode_read_status(dynamic raw);
@@ -539,6 +572,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RenameStatus dco_decode_rename_status(dynamic raw);
+
+  @protected
+  Repeat dco_decode_repeat(dynamic raw);
+
+  @protected
+  Replace dco_decode_replace(dynamic raw);
 
   @protected
   RootView dco_decode_root_view(dynamic raw);
@@ -730,14 +769,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer);
 
   @protected
+  PlaybackQueue sse_decode_box_autoadd_playback_queue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlaylistDialogView sse_decode_box_autoadd_playlist_dialog_view(
     SseDeserializer deserializer,
   );
 
   @protected
+  QueueView sse_decode_box_autoadd_queue_view(SseDeserializer deserializer);
+
+  @protected
   ReleaseTrack sse_decode_box_autoadd_release_track(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Replace sse_decode_box_autoadd_replace(SseDeserializer deserializer);
 
   @protected
   RowsView sse_decode_box_autoadd_rows_view(SseDeserializer deserializer);
@@ -951,7 +1001,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<QueueItem> sse_decode_list_queue_item(SseDeserializer deserializer);
 
   @protected
   List<(String, String)> sse_decode_list_record_string_string(
@@ -1104,9 +1160,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata? sse_decode_opt_box_autoadd_metadata(SseDeserializer deserializer);
 
   @protected
+  PlaybackQueue? sse_decode_opt_box_autoadd_playback_queue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReleaseTrack? sse_decode_opt_box_autoadd_release_track(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Replace? sse_decode_opt_box_autoadd_replace(SseDeserializer deserializer);
 
   @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
@@ -1154,6 +1218,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlanView sse_decode_plan_view(SseDeserializer deserializer);
 
   @protected
+  PlaybackQueue sse_decode_playback_queue(SseDeserializer deserializer);
+
+  @protected
+  PlayerAct sse_decode_player_act(SseDeserializer deserializer);
+
+  @protected
   Playlist sse_decode_playlist(SseDeserializer deserializer);
 
   @protected
@@ -1169,6 +1239,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlaylistMode sse_decode_playlist_mode(SseDeserializer deserializer);
+
+  @protected
+  QueueItem sse_decode_queue_item(SseDeserializer deserializer);
+
+  @protected
+  QueueView sse_decode_queue_view(SseDeserializer deserializer);
 
   @protected
   ReadStatus sse_decode_read_status(SseDeserializer deserializer);
@@ -1192,6 +1268,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RenameStatus sse_decode_rename_status(SseDeserializer deserializer);
+
+  @protected
+  Repeat sse_decode_repeat(SseDeserializer deserializer);
+
+  @protected
+  Replace sse_decode_replace(SseDeserializer deserializer);
 
   @protected
   RootView sse_decode_root_view(SseDeserializer deserializer);
@@ -1434,8 +1516,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_playback_queue(
+    PlaybackQueue self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_playlist_dialog_view(
     PlaylistDialogView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_queue_view(
+    QueueView self,
     SseSerializer serializer,
   );
 
@@ -1444,6 +1538,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ReleaseTrack self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_replace(Replace self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_rows_view(
@@ -1698,8 +1795,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_queue_item(
+    List<QueueItem> self,
     SseSerializer serializer,
   );
 
@@ -1887,8 +1996,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_playback_queue(
+    PlaybackQueue? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_release_track(
     ReleaseTrack? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_replace(
+    Replace? self,
     SseSerializer serializer,
   );
 
@@ -1950,6 +2071,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_plan_view(PlanView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_playback_queue(PlaybackQueue self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_player_act(PlayerAct self, SseSerializer serializer);
+
+  @protected
   void sse_encode_playlist(Playlist self, SseSerializer serializer);
 
   @protected
@@ -1969,6 +2096,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_playlist_mode(PlaylistMode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_queue_item(QueueItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_queue_view(QueueView self, SseSerializer serializer);
 
   @protected
   void sse_encode_read_status(ReadStatus self, SseSerializer serializer);
@@ -1996,6 +2129,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_rename_status(RenameStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_repeat(Repeat self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_replace(Replace self, SseSerializer serializer);
 
   @protected
   void sse_encode_root_view(RootView self, SseSerializer serializer);

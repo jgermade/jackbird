@@ -357,6 +357,8 @@ impl Library {
         let root = job.root.clone();
         let moved = job.done.clone();
         self.follow_renames(&root, &moved, requests);
+        let renames: Vec<(String, String)> = moved.iter().map(|one| (one.from.clone(), one.to.clone())).collect();
+        self.queue_renamed(&root, &renames);
         self.events.push(Patch::Renamed {
             root: root.clone(),
             moved,

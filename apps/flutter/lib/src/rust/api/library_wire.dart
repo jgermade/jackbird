@@ -1311,6 +1311,40 @@ class PlanView {
           changes == other.changes;
 }
 
+/// What is playing, and where it came from.
+class PlaybackQueue {
+  /// Its tracks.
+  final List<QueueItem> items;
+
+  /// Where they came from.
+  final String sourceLabel;
+
+  const PlaybackQueue({required this.items, required this.sourceLabel});
+
+  @override
+  int get hashCode => items.hashCode ^ sourceLabel.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaybackQueue &&
+          runtimeType == other.runtimeType &&
+          items == other.items &&
+          sourceLabel == other.sourceLabel;
+}
+
+/// What the interface's player is asked to do with the track it holds.
+enum PlayerAct {
+  /// Play the current track: resumed if it is the one loaded, paused (else it plays once loaded).
+  play,
+
+  /// Pause or resume the current track.
+  toggle,
+
+  /// The current track again, from its start (repeating it).
+  restart,
+}
+
 /// A playlist of a root (`Playlist`).
 class Playlist {
   /// Its path in the root.
@@ -1520,6 +1554,112 @@ enum PlaylistMode {
 
   /// Rename a playlist.
   rename,
+}
+
+/// One track of the queue: which open root it is in, and its id there.
+class QueueItem {
+  /// Its root.
+  final String rootId;
+
+  /// Its id in the root.
+  final String trackId;
+
+  /// Put in the queue on purpose.
+  final bool? queued;
+
+  /// Queued by Shuffle, not by the person.
+  final bool? mixed;
+
+  const QueueItem({
+    required this.rootId,
+    required this.trackId,
+    this.queued,
+    this.mixed,
+  });
+
+  @override
+  int get hashCode =>
+      rootId.hashCode ^ trackId.hashCode ^ queued.hashCode ^ mixed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QueueItem &&
+          runtimeType == other.runtimeType &&
+          rootId == other.rootId &&
+          trackId == other.trackId &&
+          queued == other.queued &&
+          mixed == other.mixed;
+}
+
+/// The queue as the interfaces draw and play it.
+class QueueView {
+  /// The queue (its `sourceLabel` empty: its name is `label`); none when empty.
+  final PlaybackQueue? queue;
+
+  /// Its name: the list it came from; none once mixed, or for a queue of no list.
+  final Text? label;
+
+  /// The current track's place.
+  final int index;
+
+  /// Repeat.
+  final Repeat repeat;
+
+  /// The places of the tracks after the current one, in the order they play (up to [`AHEAD`]).
+  final Uint32List upcoming;
+
+  /// The next key has a track to go to.
+  final bool hasNext;
+
+  /// The previous key has a track to go to.
+  final bool hasPrevious;
+
+  /// The track (`root:track`) to load without playing it: the first one queued into an empty
+  /// queue, or the one that became current while the music was paused.
+  final String? cue;
+
+  /// Asking whether a disc played replaces the tracks queued on purpose.
+  final bool asking;
+
+  const QueueView({
+    this.queue,
+    this.label,
+    required this.index,
+    required this.repeat,
+    required this.upcoming,
+    required this.hasNext,
+    required this.hasPrevious,
+    this.cue,
+    required this.asking,
+  });
+
+  @override
+  int get hashCode =>
+      queue.hashCode ^
+      label.hashCode ^
+      index.hashCode ^
+      repeat.hashCode ^
+      upcoming.hashCode ^
+      hasNext.hashCode ^
+      hasPrevious.hashCode ^
+      cue.hashCode ^
+      asking.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QueueView &&
+          runtimeType == other.runtimeType &&
+          queue == other.queue &&
+          label == other.label &&
+          index == other.index &&
+          repeat == other.repeat &&
+          upcoming == other.upcoming &&
+          hasNext == other.hasNext &&
+          hasPrevious == other.hasPrevious &&
+          cue == other.cue &&
+          asking == other.asking;
 }
 
 /// What reading a track's name would do.
@@ -1754,6 +1894,30 @@ enum RenameStatus {
 
   /// A name taken.
   clash,
+}
+
+/// Repeat: off, the whole queue, or this track.
+enum Repeat {
+  /// Off.
+  off,
+
+  /// The whole queue.
+  all,
+
+  /// This track.
+  one,
+}
+
+/// The person's answer about a disc waiting to replace the queue.
+enum Replace {
+  /// Keep the queue: the disc comes in as the track playing, the queued ones still next.
+  keep,
+
+  /// Save the queue as a playlist first, then replace it.
+  save,
+
+  /// Replace it now.
+  replace,
 }
 
 /// A root as its tab and the library around it show it.

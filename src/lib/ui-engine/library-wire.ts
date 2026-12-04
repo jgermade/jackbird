@@ -5,7 +5,7 @@
 // writes_it`) and by this app's use.
 
 import type { Levels } from "../../helpers/levels";
-import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
@@ -192,6 +192,26 @@ export type LibraryIntent =
   | { type: "tracksGone"; root: string; tracks: string[] }
   | { type: "openMenu"; target: MenuFor; facts?: MenuFacts }
   | { type: "chooseMenu"; id: string }
+  | { type: "playTracks"; root: string; tracks: string[]; at?: number; label?: string; toggle?: boolean }
+  | { type: "queueAt"; at: number }
+  | { type: "queueAdvanced"; at: number }
+  | { type: "queueNext" }
+  | { type: "queuePrevious" }
+  | { type: "trackEnded" }
+  | { type: "turnRepeat" }
+  | { type: "shuffleQueue" }
+  | { type: "removeFromQueue"; at: number }
+  | { type: "moveInQueue"; from: number; to: number; queued?: boolean | null }
+  | { type: "markInQueue"; at: number; queued: boolean }
+  | { type: "clearUpcoming" }
+  | { type: "clearPlayed" }
+  | { type: "clearQueue" }
+  | { type: "answerReplace"; choice?: Replace | null }
+  | { type: "playing"; on: boolean }
+  | { type: "resumeQueue" }
+  | { type: "cueCurrent" }
+  | { type: "setQueue"; queue?: PlaybackQueue | null; index?: number; repeat?: Repeat }
+  | { type: "restoreQueue"; queue: PlaybackQueue; index: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
   | ({ type: "settings" } & Settings)
@@ -260,7 +280,7 @@ export type LibraryIntent =
   | { type: "closePlaylistDialog" }
   | { type: "playlistName"; name: string }
   | { type: "playlistRoot"; root: string }
-  | { type: "submitPlaylist"; job: number; tracks?: string[] }
+  | { type: "submitPlaylist"; job: number }
   | { type: "addToChosenPlaylist"; job: number; path: string };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
@@ -404,7 +424,8 @@ export type LibraryPatch =
   | ({ part: "notice" } & Notice)
   | ({ part: "shelf" } & ShelfPatch)
   | ({ part: "search" } & SearchView)
-  | { part: "play"; root: string; trackIds: string[]; index: number; label: Text; how: How; toggle: string | null }
+  | ({ part: "queue" } & QueueView)
+  | { part: "player"; act: PlayerAct }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
   | ({ part: "toast" } & Text)
   | { part: "menu"; items: MenuItem[] }
@@ -449,3 +470,28 @@ export type MenuAct =
   | { type: "sendToIpod"; root: string; tracks: string[] }
   | { type: "removeFromIpod"; root: string; tracks: string[] }
   | { type: "artistPicture"; artist: string };
+
+/** Repeat: off, the whole queue, or this track. */
+export type Repeat = "off" | "all" | "one";
+
+/** The queue (library/player.rs): its `sourceLabel` empty, its name `label`. */
+export type QueueView = {
+  queue: PlaybackQueue | null;
+  label: Text | null;
+  index: number;
+  repeat: Repeat;
+  /** The places of the tracks after the current one, in the order they play. */
+  upcoming: number[];
+  hasNext: boolean;
+  hasPrevious: boolean;
+  /** The track (`root:track`) to load without playing it. */
+  cue: string | null;
+  /** Asking whether a disc played replaces the tracks queued on purpose. */
+  asking: boolean;
+};
+
+/** What the player is asked to do with the track it holds. */
+export type PlayerAct = "play" | "toggle" | "restart";
+
+/** The answer about a disc waiting to replace the queue. */
+export type Replace = "keep" | "save" | "replace";

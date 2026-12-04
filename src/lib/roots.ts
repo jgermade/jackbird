@@ -11,7 +11,6 @@ import type { GroupingMode, LibraryView, RootSource, RootWorkspace, Track } from
 import { withCovers } from "./covers";
 import { t } from "./i18n";
 import { library } from "./library";
-import { dropFromQueue } from "./player";
 import { forgetRecent, rememberClosed } from "./recent";
 import { pickSource } from "./sources";
 import type { ServiceClient } from "./sources/service";
@@ -141,7 +140,7 @@ export async function rescanRoot(rootId: string): Promise<void> {
 
 /**
  * Closes a root, and its neighbour becomes active. Its tracks leave the
- * queue; if the one playing was one of them, the next one left plays.
+ * queue (the engine's); if the one playing was one of them, the next one left plays.
  */
 export function closeRoot(rootId: string): void {
   const { roots, activeRootId } = $toRaw(library);
@@ -150,7 +149,6 @@ export function closeRoot(rootId: string): void {
     return;
   }
 
-  dropFromQueue((item) => item.rootId === rootId);
   // Offered again in "Open"'s Folder tab; not a folder read only, which cannot be reopened.
   if (!roots[index].source.readOnly) rememberClosed({ label: roots[index].label, saved: roots[index].source.saved });
 

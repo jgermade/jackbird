@@ -14,8 +14,8 @@
 // numbered, as the command's answer or as an event, and are applied in their order.
 //
 // Step 3: the engine also lays the active root out (its tree's rows, what Details shows, the
-// selection), sent as `shelf` patches into the `shelf` store, and says what plays (`play`), which
-// the queue (still this page's, P4) runs at once.
+// selection), sent as `shelf` patches into the `shelf` store, and says what plays, which
+// P4 made the engine's own queue (`queue`, `player`: lib/player.ts).
 //
 // P3, step 1: a save of tags is the engine's job (`saveTags`, library/save.rs): it asks for each
 // file's write (`saveTags` effect, run here with the root's source, or natively for a desktop
@@ -35,7 +35,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -67,7 +67,7 @@ type Sent = LibraryOutput & {
 };
 
 /** Gives the engine one input; what it gives is handled (`handle`) before this resolves. */
-type Send = (input: LibraryInput) => Play[] | Promise<Play[]>;
+type Send = (input: LibraryInput) => void | Promise<void>;
 
 /** Whether the engine runs in the desktop app's process (P2, step 7); not on a phone, which keeps the page's. */
 const native = isDesktop && !isPhone;
@@ -94,14 +94,15 @@ async function startWasm(): Promise<Send> {
 async function startNative(): Promise<Send> {
   const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
   let next = 1;
-  const pending = new Map<number, { sent: Sent; done: (plays: Play[]) => void }>();
-  const receive = (sent: Sent): Promise<Play[]> =>
+  const pending = new Map<number, { sent: Sent; done: () => void }>();
+  const receive = (sent: Sent): Promise<void> =>
     new Promise((done) => {
       pending.set(sent.seq ?? next, { sent, done });
       for (let at = pending.get(next); at; at = pending.get(next)) {
         pending.delete(next);
         next += 1;
-        at.done(handle(at.sent));
+        handle(at.sent);
+        at.done();
       }
     });
   await invoke("library_reset");
@@ -252,27 +253,23 @@ export function onLand(run: (effect: Land) => Promise<LibraryOutcome>): void {
   lander = run;
 }
 
-type Play = Extract<LibraryPatch, { part: "play" }>;
-
-/** Follows files renamed outside the engine's own state (the queue, the player, the playlists: lib/rename.ts). */
+/** Follows files renamed outside the engine's own state (the track the player holds: lib/rename.ts). */
 let follower: (root: string, renames: ReadonlyMap<string, string>) => void = () => undefined;
 
 export function onRenamed(follow: (root: string, renames: ReadonlyMap<string, string>) => void): void {
   follower = follow;
 }
 
-/** Follows tracks deleted outside the engine's own state (the queue: lib/workspace.ts, until P4). */
-let remover: (root: string, tracks: readonly string[]) => void = () => undefined;
+/** The queue as the engine keeps it (library/player.rs), and what it asks of the player: lib/player.ts. */
+let queueFollower: (view: QueueView) => void = () => undefined;
+let playerActor: (act: PlayerAct) => void = () => undefined;
 
-export function onRemoved(follow: (root: string, tracks: readonly string[]) => void): void {
-  remover = follow;
+export function onQueue(follow: (view: QueueView) => void): void {
+  queueFollower = follow;
 }
 
-/** Runs what the engine says plays (lib/workspace.ts gives it the queue). */
-let player: (play: Play) => void = () => undefined;
-
-export function onPlay(run: (play: Play) => void): void {
-  player = run;
+export function onPlayerAct(run: (act: PlayerAct) => void): void {
+  playerActor = run;
 }
 
 /** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
@@ -501,8 +498,7 @@ function apply(patch: LibraryPatch): void {
       break;
     }
     case "removed":
-      // After the tracks patch without them.
-      remover(patch.root, patch.tracks);
+      // The queue followed in the engine.
       break;
     case "playlistDialog": {
       const view: PlaylistDialogView = patch;
@@ -545,7 +541,13 @@ function apply(patch: LibraryPatch): void {
       menuActor(asked);
       break;
     }
-    case "play":
+    case "queue": {
+      const { part: _, ...view } = patch;
+      queueFollower(view);
+      break;
+    }
+    case "player":
+      playerActor(patch.act);
       break;
   }
 }
@@ -592,14 +594,15 @@ export function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolea
   });
 }
 
-/** Queues what the engine sent, runs the effects it asks of this page, and gives what plays. */
-function handle(sent: Sent): Play[] {
-  const plays: Play[] = [];
+/** Queues what the engine sent and runs the effects it asks of this page. */
+function handle(sent: Sent): void {
   let ended = false;
   for (const patch of sent.patches) {
-    if (patch.part === "play") plays.push(patch);
-    // Which file is being written: shown at once, not at a reading's pace.
-    else if (patch.part === "writing") apply(patch);
+    // Which file is being written: shown at once, not at a reading's pace. So are the queue and
+    // what the player is asked (the queue is sent before it), unless patches wait before them (a
+    // rename's new ids): then after those, in order, so the player never sees a track missing.
+    if (patch.part === "writing") apply(patch);
+    else if ((patch.part === "queue" || patch.part === "player") && queued.length === 0) apply(patch);
     else queued.push(patch);
     ended ||= patch.part === "jobDone";
     // A desktop folder's covers are in its `.meta/covers/`, where the app keeps them: read from there when shown.
@@ -629,7 +632,6 @@ function handle(sent: Sent): Play[] {
   for (const request of sent.requests) {
     void run(request.effect, (outcome) => void send({ done: { id: request.id, outcome } }));
   }
-  return plays;
 }
 
 /** The covers a desktop folder's tracks patch names, found in its `.meta/covers/`. */
@@ -653,14 +655,14 @@ function coversOf(patch: Extract<LibraryPatch, { part: "tracks" }>): void {
 export const isNativeRoot = (id: string): boolean => nativeRoots.has(id);
 
 /** Gives the engine one input, once it has started. */
-function send(input: LibraryInput): Promise<Play[]> {
+function send(input: LibraryInput): Promise<void> {
   if (ready) return Promise.resolve(ready(input));
   return started().then((go) => go(input));
 }
 
 /** Something done to the library: given to the engine once it has started. */
 export function dispatch(intent: LibraryIntent): Promise<void> {
-  return send({ intent }).then((plays) => plays.forEach((play) => (play.how === "list" ? undefined : player(play))));
+  return send({ intent });
 }
 
 /**

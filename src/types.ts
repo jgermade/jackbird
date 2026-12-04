@@ -216,7 +216,7 @@ export type QueueItem = {
   /** Put in the queue on purpose (Play next, Add to queue), not suggested by a disc played. */
   queued?: boolean;
   /**
-   * Queued by Shuffle, not by the person (helpers/queue.ts `shuffleUpcoming`): shown with the queued
+   * Queued by Shuffle, not by the person (crates/ui-engine/src/domain/queue.rs `shuffle_upcoming`): shown with the queued
    * ones, mixed again by the next Shuffle, where the ones put there on purpose keep their place.
    */
   mixed?: boolean;
@@ -225,7 +225,7 @@ export type QueueItem = {
 /**
  * What is playing: tracks of any open roots, in order, and where they came from. Before the
  * current one, the tracks played; right after it, the ones queued on purpose (`queued`), then the
- * ones suggested (helpers/queue.ts keeps that order).
+ * ones suggested (crates/ui-engine/src/domain/queue.rs keeps that order).
  */
 export type PlaybackQueue = {
   items: QueueItem[];

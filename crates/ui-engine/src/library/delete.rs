@@ -279,6 +279,8 @@ impl Library {
         {
             root.active_row_key = None;
         }
+        let root_id = id.to_string();
+        self.drop_from_queue(|item| item.root_id == root_id && gone.contains(item.track_id.as_str()));
         self.events.push(Patch::Removed {
             root: id.into(),
             tracks: ids.to_vec(),

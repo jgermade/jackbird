@@ -4,32 +4,14 @@
 // belongs to (a queue spans the open roots), and writes back whether it
 // plays, where it is and how long the track is. It plays the file itself
 // (the root's source: lib/sources/), not a copy of its bytes, and opens it again when it is
-// rewritten (see refresh). The queue's actions (play next, add, move,
-// remove…) are here too; their list logic is helpers/queue.ts. On the desktop it may play through
+// rewritten (see refresh). The queue is the engine's (crates/ui-engine/src/library/player.rs, P4):
+// its actions here are its intents, and its view comes back into `playback`, with what it asks of
+// the player (play, pause or resume, again from the start). On the desktop it may play through
 // the app's native output (E5, lib/native-audio.ts); on a phone, through the phone's native player
 // (E6b, lib/phone-audio.ts), handed the queue's next tracks ahead so it goes on in the background.
 
 import { $batch, $computed, $reactive, $toRaw } from "jq79";
-import {
-  addTo,
-  clearPlayed as clearBeforeCurrent,
-  clearUpcoming as clearAfterCurrent,
-  dropItems,
-  hasQueued,
-  jumpTo,
-  markQueued,
-  moveTo,
-  playFrom,
-  playNextIn,
-  queuedCount,
-  removeAt,
-  replaceWith,
-  restoreQueue,
-  shuffleUpcoming,
-  type QueuePosition
-} from "../helpers/queue";
 import { bufferedTo, rangesOf } from "../helpers/buffered";
-import { isOrderOf, nextIndex, nextRepeat, previousIndex, shuffledOrder, upcoming as upcomingIndices, type PlayMode } from "../helpers/order";
 import { fileUrl } from "../helpers/output";
 import { formatDuration } from "../helpers/format";
 import { codecFamily, codecLabel, type CodecFamily } from "../helpers/formats";
@@ -37,7 +19,7 @@ import { countsAsPlayed } from "../helpers/plays";
 import { parsePlaybackState } from "../helpers/session";
 import { DISPLAY_BANDS, SPECTRUM_DECIBELS, SPECTRUM_FFT, SPECTRUM_RANGE, SPECTRUM_SMOOTHING, SPECTRUM_TILT, foldBands, spectrumBands } from "../helpers/spectrum";
 import { streamInfo, streamInfoNeeds, type StreamInfo } from "../helpers/stream-info";
-import type { MediaHandle, PlaybackQueue, QueueItem, RootWorkspace, Track } from "../types";
+import type { MediaHandle, QueueItem, RootWorkspace, Track } from "../types";
 import { NativeAudio, type Sounding } from "./native-audio";
 import { PhoneAudio, phoneAudioAvailable, type PhoneSong } from "./phone-audio";
 import { TwinAudio } from "./twin-audio";
@@ -50,7 +32,9 @@ import { t } from "./i18n";
 import { library } from "./library";
 import { Opaque } from "./opaque";
 import { playback } from "./playback";
-import { ui } from "./ui";
+import { say } from "./ui-engine";
+import { act, dispatch, onPlayerAct, onQueue } from "./ui-engine/library";
+import type { PlayerAct, QueueView } from "./ui-engine/library-wire";
 import { SESSION_KEYS, readSession, writeSession } from "./storage";
 
 /** The current track of the queue, as the display shows it; null when nothing is queued. */
@@ -114,6 +98,26 @@ function interrupted(error: unknown): boolean {
 function keyOf(item: QueueItem): string {
   return `${item.rootId}:${item.trackId}`;
 }
+
+/** The queue as the engine sent it last (library/player.rs): what plays after the current track, and the keys. */
+let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false };
+
+/** Whether the keys have a track to go to; and whether a disc waits for the person's answer (views/replace-queue-dialog.html). */
+export const queueKeys = $reactive({ hasNext: false, hasPrevious: false, asking: false });
+
+// The engine's queue into the store: the queue and its index together, once (the track is worked
+// out once, never the old index's in the new queue), its name said here.
+onQueue((next) => {
+  view = next;
+  $batch(() => {
+    playback.queue = next.queue ? { ...next.queue, sourceLabel: next.label ? say(next.label) : "" } : null;
+    playback.index = next.index;
+    playback.repeat = next.repeat;
+    Object.assign(queueKeys, { hasNext: next.hasNext, hasPrevious: next.hasPrevious, asking: next.asking });
+  });
+});
+
+onPlayerAct((asked) => obey(asked));
 
 /** One track of the queue, as its dialog lists it. */
 export type QueueEntry = {
@@ -204,10 +208,9 @@ let media: MediaHandle | null = null;
 // After a reload: the track to come back to, where in it, and whether it was
 // playing (see restorePlayback). Taken by the load of that track.
 let resumeAt: { key: string; position: number; play: boolean } | null = null;
-// A track to load without playing it: the first one added to an empty queue,
-// or the one that became current when the current one left the queue while
-// the music was paused. Taken by the load of that track.
-let startPaused: string | null = null;
+// A track to load without playing it (the first one added to an empty queue, or the one that
+// became current when the current one left the queue while the music was paused) is the engine's
+// `cue`, given up by it once something plays.
 // When the first interaction after a blocked restart played the music: the
 // ▶ that interaction may have been must not pause it again at once.
 let resumedAt = 0;
@@ -487,7 +490,7 @@ function songOf(opened: MediaHandle, key: string): PhoneSong {
 async function openAhead(count: number): Promise<Ahead[] | null> {
   const { queue, index } = $toRaw(playback);
   const roots = $toRaw(library).roots;
-  const items = queue ? upcomingIndices(index, queue.items.length, playMode(), queuedCount({ queue, index })).slice(0, count).map((at) => queue.items[at]) : [];
+  const items = queue ? view.upcoming.slice(0, count).map((at) => queue.items[at]) : [];
   const opened = await Promise.all(
     items.map(async (item): Promise<Ahead | null> => {
       const root = roots.find((one) => one.id === item.rootId);
@@ -541,8 +544,8 @@ async function sendNext(): Promise<void> {
     return;
   }
   if (!native) return;
-  const { queue, index } = $toRaw(playback);
-  const after = queue ? upcomingIndices(index, queue.items.length, playMode(), queuedCount({ queue, index }))[0] : undefined;
+  const queue = $toRaw(playback).queue;
+  const after = view.upcoming[0];
   const item = after === undefined ? undefined : queue?.items[after];
   const root = item ? $toRaw(library).roots.find((one) => one.id === item.rootId) : undefined;
   const track = item ? trackIn(root, item.trackId) : undefined;
@@ -620,10 +623,7 @@ async function load(current: NowPlaying | null): Promise<void> {
       }
       return;
     }
-    if (startPaused === key) {
-      startPaused = null;
-      return;
-    }
+    if (view.cue === key) return;
     await audio.play();
   } catch (error) {
     if (loadedKey === key && !interrupted(error)) {
@@ -643,23 +643,18 @@ function wire(element: TwinAudio | NativeAudio | PhoneAudio): void {
     if (element !== audio) return;
     if (element === embedded) routeThroughAnalyser(embedded);
     playback.playing = true;
+    void dispatch({ type: "playing", on: true });
   });
   element.addEventListener("pause", () => {
     if (element !== audio) return;
     playback.playing = false;
+    void dispatch({ type: "playing", on: false });
   });
+  // The engine says what follows: the same track again from its start (`restart`), or the next.
   element.addEventListener("ended", () => {
     if (element !== audio) return;
-    // Repeating one (or the whole of a queue of one): the same track again, from its start.
-    const total = $toRaw(playback).queue?.items.length ?? 0;
-    const after = nextIndex(playback.index, total, playMode(), queuedCount(position()));
-    if (after === playback.index && (playback.repeat === "one" || (playback.repeat === "all" && total > 0))) {
-      element.currentTime = 0;
-      void element.play().catch(() => undefined);
-      return;
-    }
     playback.playing = false;
-    if (after !== playback.index) goTo(after);
+    act({ type: "trackEnded" });
   });
   element.addEventListener("timeupdate", () => {
     if (element !== audio) return;
@@ -717,8 +712,8 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
   // or from the lock screen): it is the loaded one now, and the queue moves on to it.
   element.addEventListener("advance", (event) => {
     const key = (event as CustomEvent<string>).detail;
-    const { queue, index } = $toRaw(playback);
-    const at = queue ? (upcomingIndices(index, queue.items.length, playMode(), queuedCount({ queue, index })).find((place) => keyOf(queue.items[place]) === key) ?? -1) : -1;
+    const queue = $toRaw(playback).queue;
+    const at = queue ? (view.upcoming.find((place) => keyOf(queue.items[place]) === key) ?? -1) : -1;
     const taken = upcoming.findIndex((one) => one.key === key);
     if (element !== audio || taken < 0 || at < 0) return;
     const next = upcoming[taken];
@@ -735,7 +730,7 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
     loadedKey = key;
     loaded = { rootId: next.rootId, relativePath: next.relativePath, lastModified: next.lastModified };
     playback.position = 0;
-    goTo(at);
+    act({ type: "queueAdvanced", at });
     // The desktop's player has only the next one: it is given the one after. The phone's has the
     // rest, topped up once half of them are played (if the page can reach the instance now).
     if (element !== phone || upcoming.length < PHONE_AHEAD / 2) void sendNext();
@@ -787,8 +782,7 @@ if (embedded) {
     wireNative(phone);
   }
   // Once per change of the queue: a queue and its index are written together, in one $batch
-  // (playQueue, apply, lib/mirror.ts), so the track is worked out once, never the old index's in
-  // the new queue.
+  // (onQueue above), so the track is worked out once, never the old index's in the new queue.
   nowPlaying.$on("value", () => void load($toRaw(nowPlaying).value), { immediate: true });
   if (native) {
     output.$on("kind", switchOutput);
@@ -821,80 +815,36 @@ if (embedded) {
   preferences.$on("crossfadeSeconds", tellTransition);
 }
 
-/**
- * Plays `queue` from its `index`-th track; when that track is the one loaded
- * (paused, say, after it was added to an empty queue), it resumes.
- */
-export function playQueue(queue: PlaybackQueue, index: number): void {
-  startPaused = null;
-  // One change: the track loads once, never the old index's in the new queue.
-  $batch(() => {
-    playback.queue = queue;
-    playback.index = index;
-  });
-  if (mirror.following) {
-    sendCommand("play");
+/** What the engine asks of the player, once the queue it sent is in the store. */
+function obey(asked: PlayerAct): void {
+  if (asked === "toggle") {
+    togglePlay();
     return;
   }
-  const item = queue.items[index];
-  if (audio && audio.src && audio.paused && item && keyOf(item) === loadedKey) {
+  if (mirror.following) {
+    // The frame followed plays it.
+    if (asked === "play") sendCommand("play");
+    return;
+  }
+  if (!audio?.src) return;
+  if (asked === "restart") {
+    // Repeating one (or the whole of a queue of one): the same track again, from its start.
+    audio.currentTime = 0;
+    void audio.play().catch(() => undefined);
+    return;
+  }
+  // The current track, loaded paused (added to an empty queue): it resumes. Another one loads and plays.
+  const current = $toRaw(nowPlaying).value;
+  if (audio.paused && current && current.key === loadedKey) {
     void audio.play().catch((error: unknown) => {
       if (!interrupted(error)) playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
     });
   }
 }
 
-function position(): QueuePosition {
-  const { queue, index } = $toRaw(playback);
-  return { queue, index };
-}
-
-/**
- * Puts a new position in place; `paused`: its current track loads without
- * playing. A paused start still pending for the same current track stays
- * (two quick additions to an empty queue must not start the music).
- */
-function apply(next: QueuePosition, paused = false): void {
-  const item = next.queue?.items[next.index];
-  const key = item ? keyOf(item) : null;
-  if (paused && key) {
-    startPaused = key;
-  } else if (startPaused !== key) {
-    startPaused = null;
-  }
-  $batch(() => {
-    playback.queue = next.queue;
-    playback.index = next.index;
-  });
-}
-
-/**
- * Tracks to play right after the current one. With nothing queued they
- * become the queue, `sourceLabel` its name, and the first loads paused:
- * nothing starts by itself.
- */
-export function playNext(items: QueueItem[], sourceLabel: string): void {
-  const was = position();
-  apply(playNextIn(was, items, sourceLabel), !was.queue);
-}
-
-/**
- * Tracks as the queue, suggested (as a disc played is, not queued on purpose), `sourceLabel` its
- * name, the first loaded paused: nothing starts by itself (the landing page's demo).
- */
-export function cueTracks(items: QueueItem[], sourceLabel: string): void {
-  if (items.length > 0) apply(replaceWith(items, 0, sourceLabel), true);
-}
-
-/** Tracks at the end of the queue; with nothing queued, as `playNext`. */
-export function addToQueue(items: QueueItem[], sourceLabel: string): void {
-  const was = position();
-  apply(addTo(was, items, sourceLabel), !was.queue);
-}
-
 /** Removes the queue's `at`-th track; not the current one. */
 export function removeFromQueue(at: number): void {
-  apply(removeAt(position(), at));
+  act({ type: "removeFromQueue", at });
 }
 
 /**
@@ -902,156 +852,54 @@ export function removeFromQueue(at: number): void {
  * it is queued on purpose there, or suggested.
  */
 export function moveInQueue(from: number, to: number, queued?: boolean): void {
-  apply(moveTo(position(), from, to, queued));
+  act({ type: "moveInQueue", from, to, queued: queued ?? null });
 }
 
 /** The queue's `at`-th track (one after the current) queued on purpose, or suggested, where it is. */
 export function markInQueue(at: number, queued: boolean): void {
-  apply(markQueued(position(), at, queued));
-}
-
-/**
- * The queue's `at`-th track current, the queue put in order around it (helpers/queue.ts jumpTo):
- * the queue and the index written together, the queue only when it changed.
- */
-function goTo(at: number): void {
-  const was = position();
-  const next = jumpTo(was, at);
-  $batch(() => {
-    if (next.queue !== was.queue) playback.queue = next.queue;
-    if (next.index !== playback.index) playback.index = next.index;
-  });
-}
-
-/**
- * A disc (a folder, a playlist) to play from its `at`-th track, waiting for the person's answer:
- * the queue holds tracks put there on purpose, and starting the disc would replace it.
- */
-let waiting: { items: QueueItem[]; at: number; label: string } | null = null;
-/** Saving the queue as a playlist, to replace it with the disc waiting once saved. */
-let replaceOnSave = false;
-
-/**
- * Plays `items` (a disc, a folder, a playlist) from the `at`-th, in place of the queue: that track
- * plays, the ones after it are suggested, the ones before it are left out. A queue holding tracks
- * put there on purpose is not replaced at once: the person is asked (views/replace-queue-dialog.html).
- */
-export function playTracks(items: QueueItem[], at: number, label: string): void {
-  if (at < 0 || at >= items.length) return;
-  if (hasQueued(position())) {
-    waiting = { items, at, label };
-    replaceOnSave = false;
-    ui.replaceQueue = true;
-    return;
-  }
-  const next = replaceWith(items, at, label);
-  if (next.queue) playQueue(next.queue, next.index);
+  act({ type: "markInQueue", at, queued });
 }
 
 /** The person's answer about the disc waiting: keep the queue, or replace it (once saved, or now); `null` changes nothing. */
 export function answerReplace(choice: "keep" | "save" | "replace" | null): void {
-  ui.replaceQueue = false;
-  const disc = waiting;
-  if (!disc || choice === null) {
-    waiting = null;
-    return;
-  }
-  if (choice === "save") {
-    // Kept until the playlist is saved (queueSaved), or its dialog closed unsaved (queueNotSaved).
-    replaceOnSave = true;
-    return;
-  }
-  waiting = null;
-  const next = choice === "keep" ? playFrom(position(), disc.items, disc.at, disc.label) : replaceWith(disc.items, disc.at, disc.label);
-  if (next.queue) playQueue(next.queue, next.index);
-}
-
-/** The queue was saved as a playlist (lib/playlists.ts): a disc waiting for it now replaces it. */
-export function queueSaved(): void {
-  const disc = replaceOnSave ? waiting : null;
-  replaceOnSave = false;
-  waiting = null;
-  if (!disc) return;
-  const next = replaceWith(disc.items, disc.at, disc.label);
-  if (next.queue) playQueue(next.queue, next.index);
-}
-
-/** The playlist dialog closed without saving: a disc waiting for it does not play. */
-export function queueNotSaved(): void {
-  if (!replaceOnSave) return;
-  replaceOnSave = false;
-  waiting = null;
+  act({ type: "answerReplace", choice });
 }
 
 /** Removes every track after the current one. */
 export function clearUpcoming(): void {
-  apply(clearAfterCurrent(position()));
+  act({ type: "clearUpcoming" });
 }
 
 /** Removes every track before the current one. */
 export function clearPlayed(): void {
-  apply(clearBeforeCurrent(position()));
+  act({ type: "clearPlayed" });
 }
 
 /** Empties the queue, for a new one: the music stops. */
 export function clearQueue(): void {
-  apply({ queue: null, index: 0 });
+  act({ type: "clearQueue" });
 }
 
 /**
- * Follows tracks of `rootId` renamed (`renames`: old id to new id): the
- * queue keeps them, and the one loaded carries on from its new path, at the
- * same second. Call it in the same moment the library takes the new ids, so
- * the player never sees the track missing.
+ * Follows tracks of `rootId` renamed (`renames`: old id to new id): the one loaded carries on from
+ * its new path, at the same second (the engine's queue keeps them). Called in the same batch as the
+ * library takes the new ids, so the player never sees the track missing.
  */
 export function followRename(rootId: string, renames: ReadonlyMap<string, string>): void {
-  const queue = $toRaw(playback).queue;
-  if (queue && queue.items.some((item) => item.rootId === rootId && renames.has(item.trackId))) {
-    playback.queue = {
-      ...queue,
-      items: queue.items.map((item) => (item.rootId === rootId && renames.has(item.trackId) ? { rootId, trackId: renames.get(item.trackId) as string } : item))
-    };
-  }
   const trackId = loaded?.rootId === rootId && loadedKey ? loadedKey.slice(rootId.length + 1) : null;
   const renamed = trackId ? renames.get(trackId) : undefined;
   if (loaded && renamed) {
     loadedKey = keyOf({ rootId, trackId: renamed });
     loaded.relativePath = renamed;
-    if (startPaused === keyOf({ rootId, trackId: trackId as string })) {
-      startPaused = loadedKey;
-    }
     void refresh(true);
   }
 }
 
 /** Plays the queue's `at`-th track; the current one pauses or resumes. */
 export function playAt(at: number): void {
-  const { queue, index } = $toRaw(playback);
-  if (!queue || at < 0 || at >= queue.items.length) {
-    return;
-  }
-  if (at === index) {
-    togglePlay();
-    return;
-  }
-  startPaused = null;
-  goTo(at);
+  act({ type: "queueAt", at });
 }
 
-/**
- * Takes out of the queue the tracks `gone` matches (a closed root's, tracks
- * removed from the library). If the current one goes, the next one left
- * becomes current, playing if the music was.
- */
-export function dropFromQueue(gone: (item: QueueItem) => boolean): void {
-  const dropped = dropItems(position(), gone);
-  if (dropped.queue === $toRaw(playback).queue && !dropped.currentGone) {
-    return;
-  }
-  apply({ queue: dropped.queue, index: dropped.index }, dropped.currentGone && !$toRaw(playback).playing);
-}
-
-/** Pauses or resumes the loaded track. */
 /** Moves the loaded track to `seconds` (the display's meter: a tap or a drag, its arrows), whatever plays it. */
 export function seekTo(seconds: number): void {
   const duration = playback.duration;
@@ -1061,6 +909,7 @@ export function seekTo(seconds: number): void {
   playback.position = at;
 }
 
+/** Pauses or resumes the loaded track. */
 export function togglePlay(): void {
   if (mirror.following) {
     sendCommand("toggle");
@@ -1068,7 +917,7 @@ export function togglePlay(): void {
   }
   if (!audio?.src) {
     // Still loading a track meant to start paused: it plays once loaded.
-    startPaused = null;
+    act({ type: "resumeQueue" });
     return;
   }
   if (Date.now() - resumedAt < 1000) {
@@ -1086,76 +935,42 @@ export function togglePlay(): void {
 
 /** Plays the loaded track (or the one loading, once it is in): a following frame's play (lib/mirror.ts). */
 export function resume(): void {
-  startPaused = null;
-  if (audio?.src && audio.paused) {
-    void audio.play().catch((error: unknown) => {
-      if (!interrupted(error)) playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
-    });
-  }
+  act({ type: "resumeQueue" });
 }
 
 /** A frame that was to follow another one plays by itself after all: the current track loads, paused. */
 export function playHere(): void {
-  const current = $toRaw(nowPlaying).value;
-  if (current) startPaused = current.key;
-  void load(current);
-}
-
-/**
- * The order the queue plays in now: repeat, and shuffle with its order, made again (the track
- * playing first) when the queue has changed under it.
- */
-function playMode(): PlayMode {
-  const total = $toRaw(playback).queue?.items.length ?? 0;
-  if (playback.shuffle && !isOrderOf($toRaw(playback).order, total)) playback.order = shuffledOrder(total, playback.index);
-  return { repeat: playback.repeat, shuffle: playback.shuffle, order: $toRaw(playback).order };
-}
-
-/** The keys' next and previous: a track always changes (repeating one, they go round as repeating all does). */
-function keyMode(): PlayMode {
-  const mode = playMode();
-  return mode.repeat === "one" ? { ...mode, repeat: "all" } : mode;
+  void dispatch({ type: "cueCurrent" }).then(() => load($toRaw(nowPlaying).value));
 }
 
 export function next(): void {
-  const total = $toRaw(playback).queue?.items.length ?? 0;
-  goTo(nextIndex(playback.index, total, keyMode(), queuedCount(position())));
+  act({ type: "queueNext" });
 }
 
 export function previous(): void {
-  const total = $toRaw(playback).queue?.items.length ?? 0;
-  goTo(previousIndex(playback.index, total, keyMode()));
+  act({ type: "queuePrevious" });
 }
 
 /** Whether the next key has a track to go to, and the previous one. */
 export function hasNext(): boolean {
-  const total = playback.queue?.items.length ?? 0;
-  return total > 0 && nextIndex(playback.index, total, keyMode(), queuedCount(position())) !== playback.index;
+  return queueKeys.hasNext;
 }
 export function hasPrevious(): boolean {
-  const total = playback.queue?.items.length ?? 0;
-  return total > 0 && previousIndex(playback.index, total, keyMode()) !== playback.index;
+  return queueKeys.hasPrevious;
 }
 
-/** The repeat key: off, this track, the whole queue. What a native player was handed ahead follows. */
+/** The repeat key: off, this track, the whole queue (what a native player was handed ahead follows the queue's view). */
 export function turnRepeat(): void {
-  playback.repeat = nextRepeat(playback.repeat);
-  void sendNext();
+  act({ type: "turnRepeat" });
 }
 
 /**
  * The shuffle key, an action (the owner, 2026-11-25): what is left in the queue mixed, all of it
- * queued now and the queue no longer named after its list (helpers/queue.ts `shuffleUpcoming`).
- * Each press mixes again; no mode is left on (`playback.shuffle` stays off, its order empty).
+ * queued now and the queue no longer named after its list. Each press mixes again; no mode is
+ * left on (`playback.shuffle` stays off, its order empty).
  */
 export function shuffleQueue(): void {
-  const next = shuffleUpcoming(position());
-  $batch(() => {
-    playback.shuffle = false;
-    playback.order = [];
-  });
-  apply(next);
-  void sendNext();
+  act({ type: "shuffleQueue" });
 }
 
 /** The music as it is now, for this tab to come back to after a reload. */
@@ -1178,12 +993,12 @@ function savePlayback(): void {
  */
 export function restorePlayback(): void {
   const saved = parsePlaybackState(readSession(SESSION_KEYS.playback));
-  const back = saved && restoreQueue(saved, new Set($toRaw(library).roots.map((root) => root.id)));
-  if (!saved || !back?.queue) {
+  const item = saved?.queue.items[saved.index];
+  if (!saved || !item || !$toRaw(library).roots.some((root) => root.id === item.rootId)) {
     return;
   }
-  resumeAt = { key: keyOf(back.queue.items[back.index]), position: saved.position, play: saved.playing };
-  playQueue(back.queue, back.index);
+  resumeAt = { key: keyOf(item), position: saved.position, play: saved.playing };
+  act({ type: "restoreQueue", queue: saved.queue, index: saved.index });
 }
 
 /**

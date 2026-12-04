@@ -15,6 +15,7 @@ mod drops;
 mod find;
 mod lookup;
 mod menus;
+mod player;
 mod playlist;
 mod rename;
 mod save;
@@ -35,6 +36,7 @@ pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
+pub use player::{AHEAD, PlayerAct, QueueView, Replace, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
@@ -48,7 +50,9 @@ use crate::domain::js;
 use crate::domain::lookup::{LookupField, LookupSource};
 use crate::domain::m3u::{parse_m3u, playlist_name};
 use crate::domain::metadata::reads_every_field;
+use crate::domain::order::Repeat;
 use crate::domain::quarantine::{QUARANTINE_DAYS, expired_in_quarantine, in_quarantine};
+use crate::domain::queue::PlaybackQueue;
 use crate::domain::rename::inferred_metadata;
 use crate::domain::snapshot::{
     Covered, ScanResult, apply_covers_to, apply_scan_results_to, checksum_of, empty_snapshot, omit_records,
@@ -617,9 +621,6 @@ pub enum Intent {
     SubmitPlaylist {
         /// Its number.
         job: u64,
-        /// Saving the queue: the queue's tracks of the root, in order (the page's until P4).
-        #[serde(default)]
-        tracks: Vec<String>,
     },
     /// Adding: one of the root's playlists chosen.
     AddToChosenPlaylist {
@@ -643,6 +644,105 @@ pub enum Intent {
         track: Option<String>,
         /// What to do with it.
         how: How,
+    },
+    /// Tracks of a root played from the `at`-th, in place of the queue (an album or a list of
+    /// Details, or them mixed): with `toggle`, the one playing pauses or resumes instead.
+    PlayTracks {
+        /// Their root.
+        root: String,
+        /// The tracks, in the order they play.
+        tracks: Vec<String>,
+        /// The one to start from.
+        #[serde(default)]
+        at: u32,
+        /// The queue's name ("" for none).
+        #[serde(default)]
+        label: String,
+        /// The one playing pauses or resumes.
+        #[serde(default)]
+        toggle: bool,
+    },
+    /// A track of the queue chosen: it plays (the current one pauses or resumes).
+    QueueAt {
+        /// Its place.
+        at: u32,
+    },
+    /// The next track began by itself (the player had it ahead): its place is current.
+    QueueAdvanced {
+        /// Its place.
+        at: u32,
+    },
+    /// The next key.
+    QueueNext,
+    /// The previous key.
+    QueuePrevious,
+    /// The current track ended.
+    TrackEnded,
+    /// The repeat key: off, this track, the whole queue.
+    TurnRepeat,
+    /// The shuffle key: what is left mixed, all of it queued.
+    ShuffleQueue,
+    /// A track taken out of the queue (not the current one).
+    RemoveFromQueue {
+        /// Its place.
+        at: u32,
+    },
+    /// A track of the queue moved; `queued`, when given: queued on purpose there, or suggested.
+    MoveInQueue {
+        /// Its place.
+        from: u32,
+        /// Where to.
+        to: u32,
+        /// Queued on purpose there.
+        #[serde(default)]
+        queued: Option<bool>,
+    },
+    /// A track after the current one queued on purpose, or suggested, where it is.
+    MarkInQueue {
+        /// Its place.
+        at: u32,
+        /// Queued on purpose.
+        queued: bool,
+    },
+    /// Every track after the current one out.
+    ClearUpcoming,
+    /// Every track before the current one out.
+    ClearPlayed,
+    /// The queue emptied: the music stops.
+    ClearQueue,
+    /// The answer about the disc waiting (none: nothing changes).
+    AnswerReplace {
+        /// Keep, save first, or replace.
+        #[serde(default)]
+        choice: Option<Replace>,
+    },
+    /// Whether the music plays, as the interface's player says.
+    Playing {
+        /// It plays.
+        on: bool,
+    },
+    /// Play the loaded track (or the one loading, once in): no paused start is left.
+    ResumeQueue,
+    /// The current track loads paused.
+    CueCurrent,
+    /// The queue as another frame plays it.
+    SetQueue {
+        /// The queue (its name in `sourceLabel`).
+        #[serde(default)]
+        queue: Option<PlaybackQueue>,
+        /// Its current track.
+        #[serde(default)]
+        index: u32,
+        /// Repeat.
+        #[serde(default)]
+        repeat: Repeat,
+    },
+    /// The queue kept before a reload: it plays again, as far as its roots reopened.
+    RestoreQueue {
+        /// The queue (its name in `sourceLabel`).
+        queue: PlaybackQueue,
+        /// Its current track.
+        index: u32,
     },
 }
 
@@ -1156,20 +1256,12 @@ pub enum Patch {
     Search(SearchView),
     /// The active root as the tree and Details show it: what changed.
     Shelf(Box<ShelfPatch>),
-    /// Tracks to play or queue, as the interface's queue takes them (P4 moves it).
-    Play {
-        /// Their root.
-        root: String,
-        /// The tracks, in the order they play.
-        track_ids: Vec<String>,
-        /// The one to start from.
-        index: u32,
-        /// The queue's name.
-        label: Text,
-        /// What to do with them.
-        how: How,
-        /// The track clicked: if it is the one playing, it pauses or resumes instead.
-        toggle: Option<String>,
+    /// The queue, as it changed (sent at once: the interface's player loads its current track).
+    Queue(Box<QueueView>),
+    /// What the interface's player is asked to do with the track it holds.
+    Player {
+        /// Play, pause or resume, or again from the start.
+        act: PlayerAct,
     },
     /// Which file is being written (a save's).
     Writing(Writing),
@@ -1399,6 +1491,7 @@ struct Sent {
     drop: Option<DropView>,
     copy: Option<CopyView>,
     lookup: Option<LookupView>,
+    queue: Option<QueueView>,
 }
 
 /// The open roots and their reading.
@@ -1441,6 +1534,8 @@ pub struct Library {
     menu: menus::Menu,
     /// The playlists' changes, one at a time, and the playlist dialog.
     lists: playlist::Lists,
+    /// The queue and what plays next.
+    player: player::Player,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1482,6 +1577,7 @@ impl Library {
             lookup: lookup::Lookup::default(),
             menu: menus::Menu::default(),
             lists: playlist::Lists::default(),
+            player: player::Player::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1646,6 +1742,7 @@ impl Library {
                 let Some(index) = self.roots.iter().position(|item| item.id == root) else {
                     return;
                 };
+                self.drop_from_queue(|item| item.root_id == root);
                 self.roots.remove(index);
                 self.indexes.remove(&root);
                 self.waiting.retain(|_, wait| wait.root != root);
@@ -1691,6 +1788,32 @@ impl Library {
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Restored { active } => self.restored(active),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
+            Intent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+            } => self.play_tracks_at(&root, &tracks, at, &label, toggle),
+            Intent::QueueAt { at } => self.queue_at(at),
+            Intent::QueueAdvanced { at } => self.queue_advanced(at),
+            Intent::QueueNext => self.queue_next(),
+            Intent::QueuePrevious => self.queue_previous(),
+            Intent::TrackEnded => self.track_ended(),
+            Intent::TurnRepeat => self.turn_repeat(),
+            Intent::ShuffleQueue => self.shuffle_queue(),
+            Intent::RemoveFromQueue { at } => self.remove_from_queue(at),
+            Intent::MoveInQueue { from, to, queued } => self.move_in_queue(from, to, queued),
+            Intent::MarkInQueue { at, queued } => self.mark_in_queue(at, queued),
+            Intent::ClearUpcoming => self.clear_upcoming(),
+            Intent::ClearPlayed => self.clear_played(),
+            Intent::ClearQueue => self.clear_queue(),
+            Intent::AnswerReplace { choice } => self.answer_replace(choice),
+            Intent::Playing { on } => self.set_playing(on),
+            Intent::ResumeQueue => self.resume_queue(),
+            Intent::CueCurrent => self.cue_current(),
+            Intent::SetQueue { queue, index, repeat } => self.set_queue(queue, index, repeat),
+            Intent::RestoreQueue { queue, index } => self.restore_queue(queue, index),
             Intent::SaveTags {
                 job,
                 root,
@@ -1784,7 +1907,7 @@ impl Library {
             Intent::ClosePlaylistDialog => self.close_playlist_dialog(),
             Intent::PlaylistName { name } => self.playlist_name_typed(name),
             Intent::PlaylistRoot { root } => self.playlist_root(root),
-            Intent::SubmitPlaylist { job, tracks } => self.submit_playlist(job, tracks, requests),
+            Intent::SubmitPlaylist { job } => self.submit_playlist(job, requests),
             Intent::AddToChosenPlaylist { job, path } => self.add_to_chosen(job, path, requests),
         }
     }
@@ -2560,6 +2683,11 @@ impl Library {
         }
         if let Some(form) = self.dialog_form() {
             patches.push(Patch::DialogForm(Box::new(form)));
+        }
+        let queue = self.queue_view();
+        if self.sent.queue.as_ref() != Some(&queue) {
+            self.sent.queue = Some(queue.clone());
+            patches.push(Patch::Queue(Box::new(queue)));
         }
         if self.sent.writing.as_ref() != Some(&self.writing) {
             self.sent.writing = Some(self.writing.clone());

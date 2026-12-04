@@ -2,21 +2,19 @@
 // selection) and what can be done in it. The engine lays it out (crates/ui-engine/src/library/
 // shelf.rs, P2 step 3): its `shelf` patches fill the `shelf` store (lib/ui-engine/library.ts), and
 // the computed values here box them for the views, with the tracks found by id in the `library`
-// store. The actions are the engine's intents; what plays comes back as a `play` the queue runs.
+// store. The actions are the engine's intents; what plays becomes the engine's queue (lib/player.ts).
 
 import { $computed, $toRaw } from "jq79";
-import { queueOf } from "../helpers/queue";
 import type { Levels } from "../helpers/levels";
 import { shuffledOrder } from "../helpers/order";
 import { dialogTrackIds } from "../helpers/selection";
 import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Scope, WizardTreeRow } from "../types";
 import { t } from "./i18n";
 import { library } from "./library";
-import { addToQueue, cueTracks, dropFromQueue, nowPlaying, playNext, playTracks, togglePlay } from "./player";
+import { nowPlaying } from "./player";
 import { preferences } from "./preferences";
 import { ui } from "./ui";
-import { say } from "./ui-engine";
-import { act, dispatch, onPlay, onRemoved, shelf } from "./ui-engine/library";
+import { act, dispatch, shelf } from "./ui-engine/library";
 import type { How } from "./ui-engine/library-wire";
 
 import { Opaque } from "./opaque";
@@ -40,32 +38,6 @@ preferences.$effect(() => {
     songsInFolders: preferences.songsInFolders,
     songsInViews: preferences.songsInViews
   });
-});
-
-/** What the engine says plays, run by the queue (P4 moves it). */
-// Tracks the engine deleted (lib/deleting.ts) leave the queue; if the one playing goes, the next
-// one plays (P4 moves the queue).
-onRemoved((rootId, tracks) => {
-  const gone = new Set(tracks);
-  dropFromQueue((item) => item.rootId === rootId && gone.has(item.trackId));
-});
-
-// Queued next or at the end, the engine says so itself (a `toast`).
-onPlay((play) => {
-  const label = say(play.label);
-  const items = queueOf(play.root, play.trackIds, label).items;
-  if (play.how === "play") {
-    const playing = $toRaw(nowPlaying.value);
-    if (play.toggle && playing && playing.rootId === play.root && playing.trackId === play.toggle) togglePlay();
-    else playTracks(items, play.index, label);
-  } else if (play.how === "cue") {
-    // Suggested, as a disc played is: nothing of it was queued on purpose.
-    cueTracks(items, label);
-  } else if (play.how === "next") {
-    playNext(items, label);
-  } else if (play.how === "end") {
-    addToQueue(items, label);
-  }
 });
 
 /** The root the shelf is laid out for, as the store holds it (its tracks). */
@@ -246,7 +218,7 @@ export function playFromDetail(trackId: string): void {
   play({ type: "play", track: trackId, how: "play" });
 }
 
-/** Gives the engine a `play` (what it finds is run by the queue, `onPlay` above). */
+/** Gives the engine a `play` (what it finds becomes its queue). */
 function play(intent: { type: "play"; row?: string; track?: string; how: How }): void {
   void dispatch(intent);
 }
@@ -254,7 +226,7 @@ function play(intent: { type: "play"; row?: string; track?: string; how: How }):
 /** Plays `trackIds` of the active root (an album of the sheet), in that order, from the first. */
 export function playTrackIds(trackIds: readonly string[], label: string): void {
   const root = current();
-  if (root && trackIds.length > 0) playTracks(queueOf(root.id, [...trackIds], label).items, 0, label);
+  if (root && trackIds.length > 0) act({ type: "playTracks", root: root.id, tracks: [...trackIds], at: 0, label });
 }
 
 /** What Details shows (its scope), as it plays: its tracks' ids in the sheet's order, and its name. */
@@ -277,13 +249,8 @@ export function shuffleTrackIds(trackIds: readonly string[]): void {
 export function playFromList(trackIds: readonly string[], trackId: string, label: string): void {
   const root = current();
   if (!root) return;
-  const playing = $toRaw(nowPlaying.value);
-  if (playing && playing.rootId === root.id && playing.trackId === trackId) {
-    togglePlay();
-    return;
-  }
   const index = trackIds.indexOf(trackId);
-  if (index !== -1) playTracks(queueOf(root.id, [...trackIds], label).items, index, label);
+  if (index !== -1) act({ type: "playTracks", root: root.id, tracks: [...trackIds], at: index, label, toggle: true });
 }
 
 /**
