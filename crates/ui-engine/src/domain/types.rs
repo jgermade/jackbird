@@ -3,6 +3,23 @@
 
 use serde::{Deserialize, Serialize};
 
+/// A number as JavaScript writes it in JSON: a whole one without a point (`1000`, not `1000.0`).
+pub fn js_number<S: serde::Serializer>(number: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    if number.fract() == 0.0 && number.abs() < 9_007_199_254_740_992.0 {
+        serializer.serialize_i64(*number as i64)
+    } else {
+        serializer.serialize_f64(*number)
+    }
+}
+
+/// `js_number`, for a number that may be absent.
+pub fn js_number_option<S: serde::Serializer>(number: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+    match number {
+        Some(number) => js_number(number, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 /// How the library lists a root: its folders, or grouped by tags, or its playlists.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
@@ -235,14 +252,19 @@ impl TrackMetadata {
 #[serde(rename_all = "camelCase", default)]
 pub struct AudioProps {
     /// Its length.
+    #[serde(serialize_with = "js_number")]
     pub duration_ms: f64,
     /// kbit/s; its average for a variable one.
+    #[serde(serialize_with = "js_number")]
     pub bitrate: f64,
     /// Hz; 0 where it is not known.
+    #[serde(serialize_with = "js_number")]
     pub sample_rate: f64,
     /// Its channels.
+    #[serde(serialize_with = "js_number")]
     pub channels: f64,
     /// Bits per sample; 0 for MP3.
+    #[serde(serialize_with = "js_number")]
     pub bits: f64,
     /// A variable bitrate.
     pub vbr: bool,
@@ -262,6 +284,7 @@ pub struct Track {
     /// Its path in the root.
     pub relative_path: String,
     /// Its size in bytes.
+    #[serde(serialize_with = "js_number")]
     pub size: f64,
     /// Its checksum.
     pub checksum: String,
@@ -272,7 +295,7 @@ pub struct Track {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audio_checksum: Option<String>,
     /// When it was last changed (ms).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "js_number_option")]
     pub last_modified: Option<f64>,
     /// When it was last verified.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -312,4 +335,130 @@ pub struct Playlist {
     pub name: String,
     /// Its entries.
     pub entries: Vec<PlaylistEntry>,
+}
+
+/// A map that keeps its keys in the order they came, as a JavaScript object does: a key set again
+/// keeps its place, a new one goes last.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Ordered<V>(pub Vec<(String, V)>);
+
+impl<V> Ordered<V> {
+    /// The value of `key`.
+    pub fn get(&self, key: &str) -> Option<&V> {
+        self.0.iter().find(|(one, _)| one == key).map(|(_, value)| value)
+    }
+
+    /// Whether it has `key`.
+    pub fn contains(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    /// `key` set to `value`, in its place, or last.
+    pub fn set(&mut self, key: &str, value: V) {
+        match self.0.iter_mut().find(|(one, _)| one == key) {
+            Some((_, old)) => *old = value,
+            None => self.0.push((key.into(), value)),
+        }
+    }
+}
+
+impl<V: Serialize> Serialize for Ordered<V> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (key, value) in &self.0 {
+            map.serialize_entry(key, value)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de, V: Deserialize<'de>> Deserialize<'de> for Ordered<V> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor<V>(std::marker::PhantomData<V>);
+        impl<'de, V: Deserialize<'de>> serde::de::Visitor<'de> for Visitor<V> {
+            type Value = Ordered<V>;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("an object")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
+                let mut out = Ordered(Vec::new());
+                while let Some((key, value)) = access.next_entry::<String, V>()? {
+                    out.set(&key, value);
+                }
+                Ok(out)
+            }
+        }
+        deserializer.deserialize_map(Visitor(std::marker::PhantomData))
+    }
+}
+
+/// A value that may be absent, `null`, or set (`Option<Option<T>>` read so).
+pub mod maybe_null {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    /// `null` as `Some(None)`; absent is the field's default, `None`.
+    pub fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+        deserializer: D,
+    ) -> Result<Option<Option<T>>, D::Error> {
+        Option::<T>::deserialize(deserializer).map(Some)
+    }
+
+    /// `Some(None)` as `null` (`None` is skipped by the field).
+    pub fn serialize<S: Serializer, T: Serialize>(value: &Option<Option<T>>, serializer: S) -> Result<S::Ok, S::Error> {
+        match value {
+            Some(inner) => inner.serialize(serializer),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+/// What `.meta/mp3-manager.json` keeps about one track (`MetaRecord`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaRecord {
+    /// Its checksum.
+    pub checksum: String,
+    /// The whole file's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_checksum: Option<String>,
+    /// Its audio's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_checksum: Option<String>,
+    /// Its size.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "js_number_option"
+    )]
+    pub size: Option<f64>,
+    /// When it was last changed (ms).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "js_number_option"
+    )]
+    pub last_modified: Option<f64>,
+    /// When it was last verified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_verified_at: Option<String>,
+    /// Its tags.
+    pub metadata: TrackMetadata,
+    /// Its audio; `null` when it cannot be told; absent in a record kept before it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "maybe_null")]
+    pub audio: Option<Option<AudioProps>>,
+    /// When it was written.
+    pub updated_at: String,
+}
+
+/// The whole `.meta/mp3-manager.json` file (`MetaSnapshot`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct MetaSnapshot {
+    /// 1.
+    pub version: u32,
+    /// The records, by path.
+    pub tracks: Ordered<MetaRecord>,
+    /// Each artist's picture, by name without case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artists: Option<Ordered<String>>,
 }

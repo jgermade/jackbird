@@ -1,0 +1,4318 @@
+{
+  "module": "snapshot",
+  "cases": [
+    {
+      "name": "reads a version-1 snapshot",
+      "fn": "parseMetaSnapshot",
+      "calls": [
+        [
+          [
+            "{\"version\":1,\"tracks\":{\"Jazz/01.mp3\":{\"checksum\":\"abc\",\"size\":1000,\"metadata\":{\"title\":\"So What\",\"artist\":\"Miles Davis\",\"album\":\"Kind of Blue\",\"year\":\"1959\",\"genre\":\"Jazz\",\"trackNumber\":\"1\",\"discNumber\":\"\",\"albumArtist\":\"\",\"compilation\":\"\",\"composer\":\"\",\"comment\":\"\",\"lyrics\":\"\",\"bpm\":\"\",\"coverDataUrl\":null},\"updatedAt\":\"2026-11-03T19:00:00.000Z\"}}}"
+          ],
+          {
+            "version": 1,
+            "tracks": {
+              "Jazz/01.mp3": {
+                "checksum": "abc",
+                "size": 1000,
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "2026-11-03T19:00:00.000Z"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads an empty or blank file as empty",
+      "fn": "parseMetaSnapshot",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ],
+        [
+          [
+            "  \n "
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads an empty or blank file as empty",
+      "fn": "emptySnapshot",
+      "calls": [
+        [
+          [],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads broken JSON as empty",
+      "fn": "parseMetaSnapshot",
+      "calls": [
+        [
+          [
+            "{ \"version\": 1, "
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads broken JSON as empty",
+      "fn": "emptySnapshot",
+      "calls": [
+        [
+          [],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads anything that is not a version-1 snapshot with tracks as empty",
+      "fn": "parseMetaSnapshot",
+      "calls": [
+        [
+          [
+            "null"
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ],
+        [
+          [
+            "[]"
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ],
+        [
+          [
+            "{\"version\":2,\"tracks\":{}}"
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ],
+        [
+          [
+            "{\"version\":1}"
+          ],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads anything that is not a version-1 snapshot with tracks as empty",
+      "fn": "emptySnapshot",
+      "calls": [
+        [
+          [],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "writes JSON indented by two spaces that reads back the same",
+      "fn": "serializeMetaSnapshot",
+      "calls": [
+        [
+          [
+            {
+              "version": 1,
+              "tracks": {
+                "Jazz/01.mp3": {
+                  "checksum": "abc",
+                  "size": 1000,
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "Miles Davis",
+                    "album": "Kind of Blue",
+                    "year": "1959",
+                    "genre": "Jazz",
+                    "trackNumber": "1",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-03T19:00:00.000Z"
+                }
+              }
+            }
+          ],
+          "{\n  \"version\": 1,\n  \"tracks\": {\n    \"Jazz/01.mp3\": {\n      \"checksum\": \"abc\",\n      \"size\": 1000,\n      \"metadata\": {\n        \"title\": \"So What\",\n        \"artist\": \"Miles Davis\",\n        \"album\": \"Kind of Blue\",\n        \"year\": \"1959\",\n        \"genre\": \"Jazz\",\n        \"trackNumber\": \"1\",\n        \"discNumber\": \"\",\n        \"albumArtist\": \"\",\n        \"compilation\": \"\",\n        \"composer\": \"\",\n        \"comment\": \"\",\n        \"lyrics\": \"\",\n        \"bpm\": \"\",\n        \"coverDataUrl\": null\n      },\n      \"updatedAt\": \"2026-11-03T19:00:00.000Z\"\n    }\n  }\n}"
+        ]
+      ]
+    },
+    {
+      "name": "writes JSON indented by two spaces that reads back the same",
+      "fn": "parseMetaSnapshot",
+      "calls": [
+        [
+          [
+            "{\n  \"version\": 1,\n  \"tracks\": {\n    \"Jazz/01.mp3\": {\n      \"checksum\": \"abc\",\n      \"size\": 1000,\n      \"metadata\": {\n        \"title\": \"So What\",\n        \"artist\": \"Miles Davis\",\n        \"album\": \"Kind of Blue\",\n        \"year\": \"1959\",\n        \"genre\": \"Jazz\",\n        \"trackNumber\": \"1\",\n        \"discNumber\": \"\",\n        \"albumArtist\": \"\",\n        \"compilation\": \"\",\n        \"composer\": \"\",\n        \"comment\": \"\",\n        \"lyrics\": \"\",\n        \"bpm\": \"\",\n        \"coverDataUrl\": null\n      },\n      \"updatedAt\": \"2026-11-03T19:00:00.000Z\"\n    }\n  }\n}"
+          ],
+          {
+            "version": 1,
+            "tracks": {
+              "Jazz/01.mp3": {
+                "checksum": "abc",
+                "size": 1000,
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "2026-11-03T19:00:00.000Z"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is version 1 with no tracks, new each time",
+      "fn": "emptySnapshot",
+      "calls": [
+        [
+          [],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is the full checksum, else the legacy one",
+      "fn": "checksumOf",
+      "calls": [
+        [
+          [
+            {
+              "id": "a.mp3",
+              "name": "a.mp3",
+              "relativePath": "a.mp3",
+              "size": 1000,
+              "checksum": "old",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "fullChecksum": "full"
+            }
+          ],
+          "full"
+        ],
+        [
+          [
+            {
+              "id": "a.mp3",
+              "name": "a.mp3",
+              "relativePath": "a.mp3",
+              "size": 1000,
+              "checksum": "old",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "old"
+        ]
+      ]
+    },
+    {
+      "name": "records the checksums and the time on the track and its record, keeping the tags",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-So What",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "sum-So What",
+                    "fullChecksum": "sum-So What",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "sum-Hunter",
+                    "fullChecksum": "sum-Hunter",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "so-what.mp3",
+            "sum-So What",
+            {
+              "fullChecksum": "sum-So What",
+              "audioChecksum": "audio-2"
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "so-what.mp3",
+                "size": 1000,
+                "checksum": "sum-So What",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-So What",
+                "audioChecksum": "audio-2",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-04T01:00:00.000Z"
+              },
+              {
+                "id": "hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "hunter.mp3",
+                "size": 1000,
+                "checksum": "sum-Hunter",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-Hunter",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "so-what.mp3": {
+                  "checksum": "sum-So What",
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio-2",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-04T01:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-01T00:00:00.000Z"
+                },
+                "hunter.mp3": {
+                  "checksum": "sum-Hunter",
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-01T00:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "leaves everything else as it was, and changes nothing it was given",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-So What",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "sum-So What",
+                    "fullChecksum": "sum-So What",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "sum-Hunter",
+                    "fullChecksum": "sum-Hunter",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "so-what.mp3",
+            "sum-So What",
+            {
+              "fullChecksum": "sum-So What",
+              "audioChecksum": "audio"
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "so-what.mp3",
+                "size": 1000,
+                "checksum": "sum-So What",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-So What",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-04T01:00:00.000Z"
+              },
+              {
+                "id": "hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "hunter.mp3",
+                "size": 1000,
+                "checksum": "sum-Hunter",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-Hunter",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "so-what.mp3": {
+                  "checksum": "sum-So What",
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-04T01:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-01T00:00:00.000Z"
+                },
+                "hunter.mp3": {
+                  "checksum": "sum-Hunter",
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-01T00:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes the tags, size and date the file has now when it changed",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-So What",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "sum-So What",
+                    "fullChecksum": "sum-So What",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "sum-Hunter",
+                    "fullChecksum": "sum-Hunter",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "so-what.mp3",
+            "sum-So What",
+            {
+              "fullChecksum": "sum-new",
+              "audioChecksum": "audio-new",
+              "file": {
+                "metadata": {
+                  "title": "Edited elsewhere",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "size": 2000,
+                "lastModified": 222
+              }
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "so-what.mp3",
+                "size": 2000,
+                "checksum": "sum-new",
+                "metadata": {
+                  "title": "Edited elsewhere",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-new",
+                "audioChecksum": "audio-new",
+                "lastModified": 222,
+                "lastVerifiedAt": "2026-11-04T01:00:00.000Z"
+              },
+              {
+                "id": "hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "hunter.mp3",
+                "size": 1000,
+                "checksum": "sum-Hunter",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-Hunter",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "so-what.mp3": {
+                  "checksum": "sum-new",
+                  "fullChecksum": "sum-new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T01:00:00.000Z",
+                  "metadata": {
+                    "title": "Edited elsewhere",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T01:00:00.000Z"
+                },
+                "hunter.mp3": {
+                  "checksum": "sum-Hunter",
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-01T00:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "creates the record when the snapshot has none",
+      "fn": "emptySnapshot",
+      "calls": [
+        [
+          [],
+          {
+            "version": 1,
+            "tracks": {}
+          }
+        ]
+      ]
+    },
+    {
+      "name": "creates the record when the snapshot has none",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-So What",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {}
+              }
+            },
+            "hunter.mp3",
+            "sum-Hunter",
+            {
+              "fullChecksum": "sum-Hunter",
+              "audioChecksum": "audio"
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "so-what.mp3",
+                "size": 1000,
+                "checksum": "sum-So What",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-So What",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+              },
+              {
+                "id": "hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "hunter.mp3",
+                "size": 1000,
+                "checksum": "sum-Hunter",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "sum-Hunter",
+                "audioChecksum": "audio",
+                "lastModified": 111,
+                "lastVerifiedAt": "2026-11-04T01:00:00.000Z"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "hunter.mp3": {
+                  "checksum": "sum-Hunter",
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "size": 1000,
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-04T01:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T01:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "does not apply to a track that is gone",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-So What",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-So What",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "sum-So What",
+                    "fullChecksum": "sum-So What",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "sum-Hunter",
+                    "fullChecksum": "sum-Hunter",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "gone.mp3",
+            "sum-So What",
+            {
+              "fullChecksum": "x",
+              "audioChecksum": "y"
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "does not apply when the track was recorded again since its file was read",
+      "fn": "applyVerification",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "sum-saved",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-saved",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "sum-Hunter",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "sum-Hunter",
+                  "audioChecksum": "audio",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-01T00:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "sum-So What",
+                    "fullChecksum": "sum-So What",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "sum-Hunter",
+                    "fullChecksum": "sum-Hunter",
+                    "audioChecksum": "audio",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-01T00:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-01T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "so-what.mp3",
+            "sum-So What",
+            {
+              "fullChecksum": "sum-saved",
+              "audioChecksum": "audio"
+            },
+            "2026-11-04T01:00:00.000Z"
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "a track listed by its name loads no more once read",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "pending": true
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "old"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/so-what.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 2000,
+                "checksum": "new",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "new",
+                "audioChecksum": "audio-new",
+                "lastModified": 222,
+                "lastVerifiedAt": "2026-11-04T12:00:00.000Z"
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "old",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "old"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                },
+                "Jazz/so-what.mp3": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "sets each track read and its record, as new objects",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "old"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/so-what.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 2000,
+                "checksum": "new",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "new",
+                "audioChecksum": "audio-new",
+                "lastModified": 222,
+                "lastVerifiedAt": "2026-11-04T12:00:00.000Z"
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "old",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "old"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                },
+                "Jazz/so-what.mp3": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps a track's size when the record has none",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "old"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/so-what.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "new",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "new",
+                "audioChecksum": "audio-new",
+                "lastModified": 222,
+                "lastVerifiedAt": "2026-11-04T12:00:00.000Z"
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "old",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "old"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                },
+                "Jazz/so-what.mp3": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "adds no file it was not told is new, nor one read from a checksum",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "old"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/freddie.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "",
+                  "fullChecksum": "",
+                  "audioChecksum": "audio-",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "Freddie",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "old",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "old"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "leaves out a track saved since its file was read, and one that is gone",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "saved",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "saved"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/hunter.mp3",
+                "readFrom": "old",
+                "record": {
+                  "checksum": "old-read",
+                  "fullChecksum": "old-read",
+                  "audioChecksum": "audio-old-read",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter (old)",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              },
+              {
+                "trackId": "Jazz/gone.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "gone",
+                  "fullChecksum": "gone",
+                  "audioChecksum": "audio-gone",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "Gone",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "saved",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "saved"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "applies the results that still hold and skips the rest",
+      "fn": "applyScanResults",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "saved",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "saved"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/hunter.mp3": {
+                    "checksum": "old",
+                    "fullChecksum": "old",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "Jazz/so-what.mp3",
+                "readFrom": "",
+                "record": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              },
+              {
+                "trackId": "Jazz/hunter.mp3",
+                "readFrom": "old",
+                "record": {
+                  "checksum": "old-read",
+                  "fullChecksum": "old-read",
+                  "audioChecksum": "audio-old-read",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "Hunter (old)",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 2000,
+                "checksum": "new",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "new",
+                "audioChecksum": "audio-new",
+                "lastModified": 222,
+                "lastVerifiedAt": "2026-11-04T12:00:00.000Z"
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "saved",
+                "metadata": {
+                  "title": "Hunter",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "fullChecksum": "saved"
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/hunter.mp3": {
+                  "checksum": "old",
+                  "fullChecksum": "old",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                },
+                "Jazz/so-what.mp3": {
+                  "checksum": "new",
+                  "fullChecksum": "new",
+                  "audioChecksum": "audio-new",
+                  "size": 2000,
+                  "lastModified": 222,
+                  "lastVerifiedAt": "2026-11-04T12:00:00.000Z",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "2026-11-04T12:00:00.000Z"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "drops the records of the paths given, as a new snapshot",
+      "fn": "omitRecords",
+      "calls": [
+        [
+          [
+            {
+              "version": 1,
+              "tracks": {
+                "a.mp3": {
+                  "checksum": "a",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                },
+                "b.mp3": {
+                  "checksum": "b",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                }
+              }
+            },
+            [
+              "a.mp3",
+              "missing.mp3"
+            ]
+          ],
+          {
+            "version": 1,
+            "tracks": {
+              "b.mp3": {
+                "checksum": "b",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "t"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is the snapshot itself when none of the paths is in it",
+      "fn": "omitRecords",
+      "calls": [
+        [
+          [
+            {
+              "version": 1,
+              "tracks": {
+                "a.mp3": {
+                  "checksum": "a",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                },
+                "b.mp3": {
+                  "checksum": "b",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                }
+              }
+            },
+            [
+              "missing.mp3"
+            ]
+          ],
+          {
+            "version": 1,
+            "tracks": {
+              "a.mp3": {
+                "checksum": "a",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "t"
+              },
+              "b.mp3": {
+                "checksum": "b",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "t"
+              }
+            }
+          }
+        ],
+        [
+          [
+            {
+              "version": 1,
+              "tracks": {
+                "a.mp3": {
+                  "checksum": "a",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                },
+                "b.mp3": {
+                  "checksum": "b",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "t"
+                }
+              }
+            },
+            []
+          ],
+          {
+            "version": 1,
+            "tracks": {
+              "a.mp3": {
+                "checksum": "a",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "t"
+              },
+              "b.mp3": {
+                "checksum": "b",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "updatedAt": "t"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "records each track's checksums and time on it and its record, keeping its tags",
+      "fn": "applySums",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "so-what.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-so-what.mp3",
+                "audioChecksum": "audio-so-what.mp3",
+                "size": 1000,
+                "lastModified": 111
+              },
+              {
+                "trackId": "hunter.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-hunter.mp3",
+                "audioChecksum": "audio-hunter.mp3",
+                "size": 1000,
+                "lastModified": 111
+              }
+            ],
+            "2026-11-14T01:00:00.000Z"
+          ],
+          {
+            "root": {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "full-so-what.mp3",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "full-so-what.mp3",
+                  "audioChecksum": "audio-so-what.mp3",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-14T01:00:00.000Z"
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "full-hunter.mp3",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "full-hunter.mp3",
+                  "audioChecksum": "audio-hunter.mp3",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-14T01:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "full-so-what.mp3",
+                    "fullChecksum": "full-so-what.mp3",
+                    "audioChecksum": "audio-so-what.mp3",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-14T01:00:00.000Z",
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "full-hunter.mp3",
+                    "fullChecksum": "full-hunter.mp3",
+                    "audioChecksum": "audio-hunter.mp3",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-14T01:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "applied": [
+              "so-what.mp3",
+              "hunter.mp3"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "leaves out a track gone, saved since, or whose file changed since its tags were read",
+      "fn": "applySums",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "trackId": "gone.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-gone.mp3",
+                "audioChecksum": "audio-gone.mp3",
+                "size": 1000,
+                "lastModified": 111
+              },
+              {
+                "trackId": "so-what.mp3",
+                "readFrom": "saved-since",
+                "fullChecksum": "full-so-what.mp3",
+                "audioChecksum": "audio-so-what.mp3",
+                "size": 1000,
+                "lastModified": 111
+              },
+              {
+                "trackId": "hunter.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-hunter.mp3",
+                "audioChecksum": "audio-hunter.mp3",
+                "size": 2000,
+                "lastModified": 111
+              },
+              {
+                "trackId": "hunter.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-hunter.mp3",
+                "audioChecksum": "audio-hunter.mp3",
+                "size": 1000,
+                "lastModified": 222
+              }
+            ],
+            "2026-11-14T01:00:00.000Z"
+          ],
+          {
+            "root": {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "so-what.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "So What",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  },
+                  "hunter.mp3": {
+                    "checksum": "",
+                    "fullChecksum": "",
+                    "audioChecksum": "",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-13T00:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "applied": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "makes a record for a track the snapshot had none of",
+      "fn": "applySums",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {}
+              }
+            },
+            [
+              {
+                "trackId": "hunter.mp3",
+                "readFrom": "",
+                "fullChecksum": "full-hunter.mp3",
+                "audioChecksum": "audio-hunter.mp3",
+                "size": 1000,
+                "lastModified": 111
+              }
+            ],
+            "2026-11-14T01:00:00.000Z"
+          ],
+          {
+            "root": {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "So What",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "",
+                  "audioChecksum": "",
+                  "lastModified": 111
+                },
+                {
+                  "id": "hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "hunter.mp3",
+                  "size": 1000,
+                  "checksum": "full-hunter.mp3",
+                  "metadata": {
+                    "title": "Hunter",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "fullChecksum": "full-hunter.mp3",
+                  "audioChecksum": "audio-hunter.mp3",
+                  "lastModified": 111,
+                  "lastVerifiedAt": "2026-11-14T01:00:00.000Z"
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "hunter.mp3": {
+                    "checksum": "full-hunter.mp3",
+                    "fullChecksum": "full-hunter.mp3",
+                    "audioChecksum": "audio-hunter.mp3",
+                    "size": 1000,
+                    "lastModified": 111,
+                    "lastVerifiedAt": "2026-11-14T01:00:00.000Z",
+                    "metadata": {
+                      "title": "Hunter",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "2026-11-14T01:00:00.000Z"
+                  }
+                }
+              }
+            },
+            "applied": [
+              "hunter.mp3"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "gives a track and its record their cover, as new objects",
+      "fn": "applyCovers",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": "jackbird-cover:saved.jpg"
+                  }
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/so-what.mp3": {
+                    "checksum": "a",
+                    "metadata": {
+                      "title": "",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "path": "Jazz/so-what.mp3",
+                "cover": "jackbird-cover:a.jpg"
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:a.jpg"
+                }
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:saved.jpg"
+                }
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/so-what.mp3": {
+                  "checksum": "a",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": "jackbird-cover:a.jpg"
+                  },
+                  "updatedAt": "before"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "leaves a cover a save gave meanwhile, and a track gone",
+      "fn": "applyCovers",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": "jackbird-cover:saved.jpg"
+                  }
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {
+                  "Jazz/so-what.mp3": {
+                    "checksum": "a",
+                    "metadata": {
+                      "title": "",
+                      "artist": "",
+                      "album": "",
+                      "year": "",
+                      "genre": "",
+                      "trackNumber": "",
+                      "discNumber": "",
+                      "albumArtist": "",
+                      "compilation": "",
+                      "composer": "",
+                      "comment": "",
+                      "lyrics": "",
+                      "bpm": "",
+                      "coverDataUrl": null
+                    },
+                    "updatedAt": "before"
+                  }
+                }
+              }
+            },
+            [
+              {
+                "path": "Jazz/hunter.mp3",
+                "cover": "jackbird-cover:old.jpg"
+              },
+              {
+                "path": "gone.mp3",
+                "cover": "jackbird-cover:x.jpg"
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:saved.jpg"
+                }
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {
+                "Jazz/so-what.mp3": {
+                  "checksum": "a",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  },
+                  "updatedAt": "before"
+                }
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "gives a track without a record its cover alone",
+      "fn": "applyCovers",
+      "calls": [
+        [
+          [
+            {
+              "id": "root",
+              "tracks": [
+                {
+                  "id": "Jazz/so-what.mp3",
+                  "name": "so-what.mp3",
+                  "relativePath": "Jazz/so-what.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "Jazz/hunter.mp3",
+                  "name": "hunter.mp3",
+                  "relativePath": "Jazz/hunter.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": "jackbird-cover:saved.jpg"
+                  }
+                }
+              ],
+              "metaSnapshot": {
+                "version": 1,
+                "tracks": {}
+              }
+            },
+            [
+              {
+                "path": "Jazz/so-what.mp3",
+                "cover": "jackbird-cover:a.jpg"
+              }
+            ]
+          ],
+          {
+            "id": "root",
+            "tracks": [
+              {
+                "id": "Jazz/so-what.mp3",
+                "name": "so-what.mp3",
+                "relativePath": "Jazz/so-what.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:a.jpg"
+                }
+              },
+              {
+                "id": "Jazz/hunter.mp3",
+                "name": "hunter.mp3",
+                "relativePath": "Jazz/hunter.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:saved.jpg"
+                }
+              }
+            ],
+            "metaSnapshot": {
+              "version": 1,
+              "tracks": {}
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

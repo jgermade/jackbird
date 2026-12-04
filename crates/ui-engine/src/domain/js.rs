@@ -31,6 +31,42 @@ pub fn number(text: &str) -> f64 {
     text.parse().unwrap_or(f64::NAN)
 }
 
+/// `encodeURIComponent`: every byte of the text's UTF-8 escaped but letters, digits and
+/// `-_.!~*'()`.
+pub fn encode_uri_component(text: &str) -> String {
+    escape(text, b"-_.!~*'()", false)
+}
+
+/// A value as `URLSearchParams` writes it (`application/x-www-form-urlencoded`): a space as `+`,
+/// letters, digits and `*-._` as they are, every other byte escaped.
+pub fn form_encode(text: &str) -> String {
+    escape(text, b"*-._", true)
+}
+
+fn escape(text: &str, kept: &[u8], plus: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || kept.contains(&byte) {
+            out.push(char::from(byte));
+        } else if plus && byte == b' ' {
+            out.push('+');
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// A number as `String(number)` writes it, for the numbers JSON carries: whole ones without a
+/// point.
+pub fn number_text(number: f64) -> String {
+    if number.fract() == 0.0 && number.abs() < 1e21 {
+        format!("{}", number as i128)
+    } else {
+        format!("{number}")
+    }
+}
+
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// The day (`YYYY-MM-DD`, UTC) of a time in milliseconds since 1970.

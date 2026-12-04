@@ -67,19 +67,6 @@ pub struct TrackFacts {
     pub ids: Vec<Fact>,
 }
 
-/// `encodeURIComponent`.
-fn encode_uri_component(text: &str) -> String {
-    let mut out = String::new();
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
-
 /// The ids a track carries, and only those: a link to each one's page, jackbird's own without.
 pub fn id_facts(metadata: &TrackMetadata, t: &dyn Fn(&str) -> String) -> Vec<Fact> {
     let pages: [(&str, &Option<String>, Option<&str>); 7] = [
@@ -120,7 +107,7 @@ pub fn id_facts(metadata: &TrackMetadata, t: &dyn Fn(&str) -> String) -> Vec<Fac
         .filter_map(|(field, id, page)| {
             let id = id.as_deref()?.trim();
             (!id.is_empty()).then(|| Fact {
-                href: page.map(|page| format!("{page}{}", encode_uri_component(id))),
+                href: page.map(|page| format!("{page}{}", super::js::encode_uri_component(id))),
                 ..Fact::new(t(&format!("id.{field}")), id).mono()
             })
         })
@@ -420,6 +407,6 @@ mod tests {
             all_facts(&facts(&song)).last().map(|fact| fact.label.as_str()),
             Some("id.mbAlbumId")
         );
-        assert_eq!(encode_uri_component("a b/ü"), "a%20b%2F%C3%BC");
+        assert_eq!(super::super::js::encode_uri_component("a b/ü"), "a%20b%2F%C3%BC");
     }
 }

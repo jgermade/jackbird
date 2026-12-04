@@ -534,7 +534,324 @@ fn functions() -> BTreeMap<&'static str, Call> {
         ))
     });
     map.insert("track-facts.allFacts", |a| out(track_facts::all_facts(&arg(a, 0))));
+    map.insert("views.albumFolder", |a| out(views::album_folder(&arg(a, 0))));
+    map.insert("views.albumKey", |a| out(views::album_key(&arg(a, 0))));
+    map.insert("views.artistKey", |a| out(views::artist_key(&arg(a, 0))));
+    map.insert("views.artistName", |a| out(views::artist_name(&arg::<String>(a, 0))));
+    map.insert("views.artistOfKey", |a| out(views::artist_of_key(&arg::<String>(a, 0))));
+    map.insert("views.albumArtistOf", |a| {
+        out(views::album_artist_of(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("views.coverOfTracks", |a| {
+        out(views::cover_of_tracks(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("views.yearOfTracks", |a| {
+        out(views::year_of_tracks(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("views.trackPlace", |a| {
+        out(views::track_place(
+            &arg::<Vec<types::TreeRow>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("views.buildViewRows", |a| {
+        out(views::build_view_rows(
+            arg(a, 0),
+            &arg::<Vec<types::Track>>(a, 1),
+            &arg(a, 2),
+            &arg(a, 3),
+            &arg::<Option<Vec<types::Playlist>>>(a, 4).unwrap_or_default(),
+            &arg::<Option<std::collections::HashMap<String, String>>>(a, 5).unwrap_or_default(),
+            &icu(),
+        ))
+    });
+    map.insert("queue.queueOf", |a| {
+        out(queue::queue_of(
+            &arg::<String>(a, 0),
+            &arg::<Vec<String>>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("queue.sameItem", |a| out(queue::same_item(&arg(a, 0), &arg(a, 1))));
+    map.insert("queue.queuedCount", |a| out(queue::queued_count(&arg(a, 0))));
+    map.insert("queue.hasQueued", |a| out(queue::has_queued(&arg(a, 0))));
+    map.insert("queue.settle", |a| out(queue::settle(&arg(a, 0))));
+    map.insert("queue.jumpTo", |a| out(queue::jump_to(&arg(a, 0), arg(a, 1))));
+    map.insert("queue.playNextIn", |a| {
+        out(queue::play_next_in(
+            &arg(a, 0),
+            &arg::<Vec<queue::QueueItem>>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("queue.addTo", |a| {
+        out(queue::add_to(
+            &arg(a, 0),
+            &arg::<Vec<queue::QueueItem>>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("queue.replaceWith", |a| {
+        out(queue::replace_with(
+            &arg::<Vec<queue::QueueItem>>(a, 0),
+            arg(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("queue.playFrom", |a| {
+        out(queue::play_from(
+            &arg(a, 0),
+            &arg::<Vec<queue::QueueItem>>(a, 1),
+            arg(a, 2),
+            &arg::<String>(a, 3),
+        ))
+    });
+    map.insert("queue.markQueued", |a| {
+        out(queue::mark_queued(&arg(a, 0), arg(a, 1), arg(a, 2)))
+    });
+    map.insert("queue.removeAt", |a| out(queue::remove_at(&arg(a, 0), arg(a, 1))));
+    map.insert("queue.moveTo", |a| {
+        out(queue::move_to(&arg(a, 0), arg(a, 1), arg(a, 2), arg(a, 3)))
+    });
+    map.insert("queue.clearUpcoming", |a| out(queue::clear_upcoming(&arg(a, 0))));
+    map.insert("queue.clearPlayed", |a| out(queue::clear_played(&arg(a, 0))));
+    map.insert("queue.shuffleUpcoming", |a| {
+        out(queue::shuffle_upcoming(&arg(a, 0), || 0.0))
+    });
+    map.insert("session.knownView", |a| out(session::known_view(&arg(a, 0))));
+    map.insert("session.sessionOf", |a| {
+        out(session::session_of(
+            &arg::<Vec<session::OpenRoot<Value>>>(a, 0),
+            arg::<Option<String>>(a, 1).as_deref(),
+        ))
+    });
+    map.insert("session.sameSession", |a| {
+        out(session::same_session(
+            arg::<Option<session::Session<Value>>>(a, 0).as_ref(),
+            &arg(a, 1),
+        ))
+    });
+    map.insert("session.parsePlaybackState", |a| {
+        out(session::parse_playback_state(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("session.parseViewState", |a| {
+        out(session::parse_view_state(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("session.sessionTabsOf", |a| {
+        out(session::session_tabs_of(&arg::<session::Session<Value>>(a, 0)))
+    });
+    map.insert("session.parseSessionTabs", |a| {
+        out(session::parse_session_tabs(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("snapshot.emptySnapshot", |_| out(snapshot::empty_snapshot()));
+    map.insert("snapshot.parseMetaSnapshot", |a| {
+        out(snapshot::parse_meta_snapshot(&arg::<String>(a, 0)))
+    });
+    map.insert("snapshot.serializeMetaSnapshot", |a| {
+        out(snapshot::serialize_meta_snapshot(&arg(a, 0)))
+    });
+    map.insert("snapshot.checksumOf", |a| out(snapshot::checksum_of(&arg(a, 0))));
+    map.insert("snapshot.applyVerification", |a| {
+        let (tracks, meta) = root(a);
+        let found = snapshot::apply_verification(
+            &tracks,
+            &meta,
+            &arg::<String>(a, 1),
+            &arg::<String>(a, 2),
+            &arg(a, 3),
+            &arg::<String>(a, 4),
+        );
+        out(found.map(|recorded| with_root(a, recorded)))
+    });
+    map.insert("snapshot.applySums", |a| {
+        let (tracks, meta) = root(a);
+        out(
+            match snapshot::apply_sums(&tracks, &meta, &arg::<Vec<snapshot::Sums>>(a, 1), &arg::<String>(a, 2)) {
+                Some(summed) => serde_json::json!({ "root": with_root(a, summed.root), "applied": summed.applied }),
+                None => serde_json::json!({ "root": a[0], "applied": [] }),
+            },
+        )
+    });
+    map.insert("snapshot.applyScanResults", |a| {
+        let (tracks, meta) = root(a);
+        let found = snapshot::apply_scan_results(
+            &tracks,
+            &meta,
+            &arg::<Vec<snapshot::ScanResult>>(a, 1),
+            &Default::default(),
+        );
+        out(found.map_or_else(|| a[0].clone(), |recorded| with_root(a, recorded)))
+    });
+    map.insert("snapshot.applyCovers", |a| {
+        let (tracks, meta) = root(a);
+        let found = snapshot::apply_covers(&tracks, &meta, &arg::<Vec<snapshot::Covered>>(a, 1));
+        out(found.map_or_else(|| a[0].clone(), |recorded| with_root(a, recorded)))
+    });
+    map.insert("snapshot.omitRecords", |a| {
+        let given: types::MetaSnapshot = arg(a, 0);
+        out(snapshot::omit_records(&given, &arg::<Vec<String>>(a, 1)).unwrap_or(given))
+    });
+    map.insert("lookup.musicBrainzSearch", |a| out(lookup::music_brainz_search(&a[0])));
+    map.insert("lookup.musicBrainzRelease", |a| {
+        out(lookup::music_brainz_release(&a[0]))
+    });
+    map.insert("lookup.discogsSearch", |a| out(lookup::discogs_search(&a[0])));
+    map.insert("lookup.discogsRelease", |a| out(lookup::discogs_release(&a[0])));
+    map.insert("lookup.parseDiscogsPosition", |a| {
+        out(lookup::parse_discogs_position(&arg::<String>(a, 0)))
+    });
+    map.insert("lookup.parseDuration", |a| {
+        out(lookup::parse_duration(&arg::<String>(a, 0)))
+    });
+    map.insert("lookup.pairTracks", |a| {
+        let release: Value = arg(a, 1);
+        let tracks: Vec<lookup::ReleaseTrack> = serde_json::from_value(release["tracks"].clone()).expect("its tracks");
+        out(lookup::pair_tracks(&files(a), &tracks, &icu()))
+    });
+    map.insert("lookup.scoreRelease", |a| {
+        out(lookup::score_release(&files(a), &arg(a, 1), &icu()))
+    });
+    map.insert("lookup.lookupPlan", |a| {
+        let pairs: Vec<lookup::TrackPair<File>> = arg::<Vec<Value>>(a, 0)
+            .into_iter()
+            .map(|pair| lookup::TrackPair {
+                file: File::from(pair["file"].clone()),
+                track: serde_json::from_value(pair["track"].clone()).expect("a track"),
+                by: None,
+            })
+            .collect();
+        out(lookup::lookup_plan(&pairs, &arg(a, 1)))
+    });
+    map.insert("lookup.musicBrainzSearchUrl", |a| {
+        let limit = arg::<Option<f64>>(a, 2).unwrap_or(10.0);
+        out(lookup::music_brainz_search_url(
+            &arg::<String>(a, 0),
+            &arg::<String>(a, 1),
+            limit,
+        ))
+    });
+    map.insert("lookup.musicBrainzReleaseUrl", |a| {
+        out(lookup::music_brainz_release_url(&arg::<String>(a, 0)))
+    });
+    map.insert("lookup.lookupTerms", |a| {
+        out(lookup::lookup_terms(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("lookup.withChanges", |a| {
+        out(lookup::with_changes(
+            &arg(a, 0),
+            &arg::<Vec<lookup::LookupChange>>(a, 1),
+            &arg::<Vec<lookup::LookupField>>(a, 2),
+        ))
+    });
+    map.insert("lookup.changedFields", |a| {
+        let plans: Vec<Value> = arg(a, 0);
+        let plans: Vec<lookup::LookupPlan> = plans
+            .into_iter()
+            .map(|plan| lookup::LookupPlan {
+                track_id: plan["trackId"].as_str().unwrap_or_default().into(),
+                track: serde_json::from_value(plan["track"].clone()).unwrap_or(None),
+                changes: serde_json::from_value(plan["changes"].clone()).expect("its changes"),
+            })
+            .collect();
+        out(lookup::changed_fields(&plans))
+    });
+    map.insert("lookup.discogsSearchUrl", |a| {
+        let limit = arg::<Option<f64>>(a, 2).unwrap_or(10.0);
+        out(lookup::discogs_search_url(
+            &arg::<String>(a, 0),
+            &arg::<String>(a, 1),
+            limit,
+        ))
+    });
+    map.insert("lookup.discogsReleaseUrl", |a| {
+        out(lookup::discogs_release_url(&arg::<String>(a, 0)))
+    });
+    map.insert("lookup.discogsHeaders", |a| {
+        out(lookup::discogs_headers(&arg::<String>(a, 0)))
+    });
+    map.insert("lookup.paceOf", |a| {
+        out(lookup::pace_of(
+            arg(a, 0),
+            &arg::<Option<String>>(a, 1).unwrap_or_default(),
+        ))
+    });
+    map.insert("lookup.mergeCandidates", |a| {
+        out(lookup::merge_candidates(&arg::<Vec<Vec<Value>>>(a, 0), |item| {
+            item["fit"].as_f64().unwrap_or(0.0)
+        }))
+    });
+    map.insert("lookup.coverArtUrl", |a| {
+        out(lookup::cover_art_url(
+            &arg::<String>(a, 0),
+            arg::<Option<u32>>(a, 1).unwrap_or(1200),
+        ))
+    });
+    map.insert("lookup.coverWanted", |a| {
+        out(lookup::cover_wanted(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("lookup.scaledSize", |a| {
+        out(lookup::scaled_size(arg(a, 0), arg(a, 1), arg(a, 2)))
+    });
     map
+}
+
+/// A root's tracks and snapshot, from the first argument.
+fn root(args: &[Value]) -> (Vec<types::Track>, types::MetaSnapshot) {
+    let given = &args[0];
+    (
+        serde_json::from_value(given["tracks"].clone()).expect("its tracks"),
+        serde_json::from_value(given["metaSnapshot"].clone()).expect("its snapshot"),
+    )
+}
+
+/// The first argument, a root, with these tracks and snapshot: the rest of it as it was.
+fn with_root(args: &[Value], recorded: snapshot::Recorded) -> Value {
+    let mut root = args[0].clone();
+    root["tracks"] = serde_json::to_value(recorded.tracks).expect("tracks");
+    root["metaSnapshot"] = serde_json::to_value(recorded.meta_snapshot).expect("a snapshot");
+    root
+}
+
+/// A file as the fixture gives it, every field kept.
+#[derive(Clone, serde::Serialize)]
+#[serde(transparent)]
+struct File {
+    value: Value,
+    #[serde(skip)]
+    metadata: types::TrackMetadata,
+}
+
+impl From<Value> for File {
+    fn from(value: Value) -> Self {
+        let metadata = serde_json::from_value(value["metadata"].clone()).expect("its tags");
+        File { value, metadata }
+    }
+}
+
+impl lookup::LookupFile for File {
+    fn id(&self) -> &str {
+        self.value["id"].as_str().unwrap_or_default()
+    }
+    fn name(&self) -> &str {
+        self.value["name"].as_str().unwrap_or_default()
+    }
+    fn relative_path(&self) -> &str {
+        self.value["relativePath"].as_str().unwrap_or_default()
+    }
+    fn metadata(&self) -> &types::TrackMetadata {
+        &self.metadata
+    }
+    fn length(&self) -> Option<f64> {
+        self.value["audio"]["durationMs"].as_f64()
+    }
+}
+
+/// The files of the first argument.
+fn files(args: &[Value]) -> Vec<File> {
+    arg::<Vec<Value>>(args, 0).into_iter().map(File::from).collect()
 }
 
 /// A song as the fixture gives it, every field kept.

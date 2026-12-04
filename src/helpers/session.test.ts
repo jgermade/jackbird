@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { knownView, parsePlaybackState, parseSessionTabs, parseViewState, sameSession, sessionOf, sessionTabsOf } from "./session.ts";
 
-const music = { name: "Music" };
-const podcasts = { name: "Podcasts" };
+// Handles as a native host keeps them (a folder's path): a value, so that the shared fixture
+// (fixtures/helpers/session.json) carries them. A browser's, an object, is compared as itself below.
+const music = "/home/me/Music";
+const podcasts = "/home/me/Podcasts";
 const open = [
   { id: "1", label: "Music", source: { saved: music }, groupingMode: "wizard" as const, tracks: [], expandedAlbums: ["Jazz", "Jazz/Miles"], activeRowKey: "folder:Jazz/Miles", view: "files" as const },
   { id: "2", label: "Podcasts", source: { saved: podcasts }, groupingMode: "flat" as const, tracks: [], expandedAlbums: [], activeRowKey: null, view: "artists" as const }
@@ -53,7 +55,12 @@ describe("sameSession", () => {
   it("differs when the order, a label, a handle or the grouping changes", () => {
     assert.equal(sameSession(saved, sessionOf([open[1], open[0]], "1")), false);
     assert.equal(sameSession(saved, sessionOf([{ ...open[0], label: "Música" }, open[1]], "1")), false);
-    assert.equal(sameSession(saved, sessionOf([{ ...open[0], source: { saved: { name: "Music" } } }, open[1]], "1")), false);
+    // Another handle to the same folder, as the browser gives one (a class's object: compared as
+    // itself, which JSON cannot carry, so this case stays here).
+    class Handle {
+      name = "Music";
+    }
+    assert.equal(sameSession(saved, sessionOf([{ ...open[0], source: { saved: new Handle() as unknown as string } }, open[1]], "1")), false);
     assert.equal(sameSession(saved, sessionOf([open[0], { ...open[1], groupingMode: "wizard" as const }], "1")), false);
   });
 

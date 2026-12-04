@@ -55,15 +55,15 @@ impl Song for super::types::Track {
     }
 }
 
-fn category(c: char) -> GeneralCategory {
+pub(crate) fn category(c: char) -> GeneralCategory {
     CodePointMapData::<GeneralCategory>::new().get(c)
 }
 
-fn is_mark(c: char) -> bool {
+pub(crate) fn is_mark(c: char) -> bool {
     GeneralCategoryGroup::Mark.contains(category(c))
 }
 
-fn is_letter_or_number(c: char) -> bool {
+pub(crate) fn is_letter_or_number(c: char) -> bool {
     let general = category(c);
     GeneralCategoryGroup::Letter.contains(general) || GeneralCategoryGroup::Number.contains(general)
 }

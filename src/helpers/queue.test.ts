@@ -312,7 +312,7 @@ describe("shuffleUpcoming", () => {
   });
 
   it("keeps every track, and leaves no queue as none", () => {
-    const mixed = shuffleUpcoming(playing);
+    const mixed = shuffleUpcoming(playing, Math.random);
     assert.deepEqual([...ids(mixed)].sort(), [...ids(playing)].sort());
     assert.deepEqual(ids(mixed).slice(0, 2), ids(playing).slice(0, 2));
     assert.deepEqual(shuffleUpcoming({ queue: null, index: -1 }), { queue: null, index: -1 });
