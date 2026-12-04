@@ -1,0 +1,4 @@
+# ICU4X's data trimmed to English and Spanish (scripts/icu-data.mjs writes it): every icu_*_data
+# crate in the build reads it instead of its own, which holds every locale.
+[env]
+ICU4X_DATA_DIR = { value = "crates/ui-engine/icu-data", relative = true }

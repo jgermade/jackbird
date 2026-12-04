@@ -67,7 +67,11 @@ Rust. A change to a helper that has a twin changes both, and its fixture is reco
 (`node scripts/record-fixtures.mjs <module>`). Collation (sorting by name) goes through its
 `Collator`: ICU4X's in the native hosts, the page's `Intl.Collator` in the browser; search folds
 text with ICU4X's NFKD and general categories on every platform (`icu_normalizer`,
-`icu_properties`). The crate keeps 90% of its lines covered (`cargo llvm-cov -p
+`icu_properties`). ICU4X's data is built in from `crates/ui-engine/icu-data/`, English and
+Spanish alone (`.cargo/config.toml` sets `ICU4X_DATA_DIR`, which every `icu_*_data` crate reads):
+when the icu crates change version, or another locale is wanted, write it again with
+`node scripts/icu-data.mjs` (it needs `icu4x-datagen` of the same version); a stale one fails the
+build for a marker it lacks. The crate keeps 90% of its lines covered (`cargo llvm-cov -p
 jackbird-ui-engine --fail-under-lines 90`). Times are formatted by the host, and a handle a host
 keeps (a folder's) is a string, so the fixtures carry it.
 
