@@ -99,6 +99,7 @@ void main() {
         hasPrevious: false,
         asking: false,
         resume: Resume(at: 12.5, play: true),
+        sound: Sound(transition: Transition.gapless, crossfadeSeconds: 6),
       )),
       const LibraryPatch.player(act: PlayerAct.play),
       const LibraryPatch.played(root: 'a', path: 'x.mp3'),

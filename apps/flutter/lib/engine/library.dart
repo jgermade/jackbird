@@ -67,6 +67,9 @@ class LibraryModel extends ChangeNotifier {
   /// A play the engine counted (F3): the app counts it where its root counts plays.
   void Function(String root, String path)? onPlayed;
 
+  /// The music to keep across a restart (a JSON text, "" for none): given back with `restorePlayback`.
+  void Function(String saved)? onKeepPlayback;
+
   /// A short word to show for a while (tracks queued): the app shows it as a toast.
   void Function(Text text)? onToast;
 
@@ -128,6 +131,8 @@ class LibraryModel extends ChangeNotifier {
           onPlayerAct?.call(act);
         case engine.LibraryPatch_Played(:final root, :final path):
           onPlayed?.call(root, path);
+        case engine.LibraryPatch_KeepPlayback(:final saved):
+          onKeepPlayback?.call(saved);
         case engine.LibraryPatch_Writing(:final field0):
           writing = field0;
         case engine.LibraryPatch_Dialog():

@@ -110,7 +110,13 @@ when a player began the next one by itself, and `trackProgress`: where it is in 
 holds). From those reports the engine counts a play once the song played half its length or four
 minutes (`played`, F3: the page has it counted on the family library's server), and after a reload
 it gives back the current track with where to resume (`resume`) until the player has loaded it
-there. The queue's patch is applied at once, not at a
+there. What the tab keeps across a reload is the engine's too: it sends it as `keepPlayback` (the
+queue, its name as said, the track, the second, whether it played) when it changed or the music
+moved a second, the page writes it into `sessionStorage`, and gives it back as it is
+(`restorePlayback`). How one song follows another (normal, gapless, crossfade, and its length) is
+told to the engine by Preferences and comes back in the queue's view (`sound`), from which every
+player is configured; timing the fade stays each player's (`helpers/transition.ts`, `crates/audio`,
+the phone's). The queue's patch is applied at once, not at a
 reading's pace, after any patch waiting before it (a rename's new ids), so the player never sees a
 track missing.
 

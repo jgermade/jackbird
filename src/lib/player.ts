@@ -15,7 +15,6 @@ import { bufferedTo, rangesOf } from "../helpers/buffered";
 import { fileUrl } from "../helpers/output";
 import { formatDuration } from "../helpers/format";
 import { codecFamily, codecLabel, type CodecFamily } from "../helpers/formats";
-import { parsePlaybackState } from "../helpers/session";
 import { DISPLAY_BANDS, SPECTRUM_DECIBELS, SPECTRUM_FFT, SPECTRUM_RANGE, SPECTRUM_SMOOTHING, SPECTRUM_TILT, foldBands, spectrumBands } from "../helpers/spectrum";
 import { streamInfo, streamInfoNeeds, type StreamInfo } from "../helpers/stream-info";
 import type { MediaHandle, QueueItem, RootWorkspace, Track } from "../types";
@@ -32,7 +31,7 @@ import { library } from "./library";
 import { Opaque } from "./opaque";
 import { playback } from "./playback";
 import { say } from "./ui-engine";
-import { act, dispatch, onPlayed, onPlayerAct, onQueue } from "./ui-engine/library";
+import { act, dispatch, onKeepPlayback, onPlayed, onPlayerAct, onQueue } from "./ui-engine/library";
 import type { PlayerAct, QueueView } from "./ui-engine/library-wire";
 import { SESSION_KEYS, readSession, writeSession } from "./storage";
 
@@ -99,13 +98,16 @@ function keyOf(item: QueueItem): string {
 }
 
 /** The queue as the engine sent it last (library/player.rs): what plays after the current track, and the keys. */
-let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false, resume: null };
+let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false, resume: null, sound: { transition: "gapless", crossfadeSeconds: 6 } };
 
 /** Whether the keys have a track to go to; and whether a disc waits for the person's answer (views/replace-queue-dialog.html). */
 export const queueKeys = $reactive({ hasNext: false, hasPrevious: false, asking: false });
 
 // The engine's queue into the store: the queue and its index together, once (the track is worked
 // out once, never the old index's in the new queue), its name said here.
+/** The players told how one song follows another, when the engine's `sound` changed. */
+let onSound: () => void = () => undefined;
+
 onQueue((next) => {
   view = next;
   $batch(() => {
@@ -114,12 +116,22 @@ onQueue((next) => {
     playback.repeat = next.repeat;
     Object.assign(queueKeys, { hasNext: next.hasNext, hasPrevious: next.hasPrevious, asking: next.asking });
   });
+  onSound();
 });
 
 onPlayerAct((asked) => obey(asked));
 
 // A play counted by the engine (F3): where its root counts plays (the family library's server).
 onPlayed((root, path) => played(root, path));
+
+// The music as the engine keeps it for this tab across a reload: when the queue, the track or the
+// state changes, and each second it plays.
+onKeepPlayback((saved) => writeSession(SESSION_KEYS.playback, saved));
+
+// How one song follows another, as Preferences keep it: the engine tells every player (`sound`).
+preferences.$effect(() => {
+  void dispatch({ type: "sound", transition: preferences.transition, crossfadeSeconds: preferences.crossfadeSeconds });
+});
 
 /** One track of the queue, as its dialog lists it. */
 export type QueueEntry = {
@@ -521,7 +533,7 @@ async function sendNext(): Promise<void> {
   }
   if (embedded && audio === embedded) {
     // As it always was, nothing is loaded ahead.
-    if (preferences.transition === "normal") {
+    if (view.sound.transition === "normal") {
       upcoming = [];
       embedded.setNext(null);
       return;
@@ -797,19 +809,20 @@ if (embedded) {
       void sendNext();
     });
   });
-  // How one song follows another, told to each player (helpers/transition.ts); the browser's next
-  // song is loaded ahead, or forgotten.
+  // How one song follows another, as the engine says (`sound`), told to each player
+  // (helpers/transition.ts times it); the browser's next song is loaded ahead, or forgotten.
+  let told = "";
   const tellTransition = () => {
-    const way = preferences.transition;
-    const seconds = preferences.crossfadeSeconds;
+    const { transition: way, crossfadeSeconds: seconds } = view.sound;
+    if (told === `${way}:${seconds}`) return;
+    told = `${way}:${seconds}`;
     embedded.configure(way, seconds);
     native?.setTransition(way, seconds);
     if (phone) phone.setTransition(way, seconds);
     void sendNext();
   };
   tellTransition();
-  preferences.$on("transition", tellTransition);
-  preferences.$on("crossfadeSeconds", tellTransition);
+  onSound = tellTransition;
 }
 
 /** What the engine asks of the player, once the queue it sent is in the store. */
@@ -970,50 +983,12 @@ export function shuffleQueue(): void {
   act({ type: "shuffleQueue" });
 }
 
-/** The music as it is now, for this tab to come back to after a reload. */
-function savePlayback(): void {
-  const { queue, index, playing } = $toRaw(playback);
-  if (!queue) {
-    writeSession(SESSION_KEYS.playback, "");
-    return;
-  }
-  // A track still coming back after a reload is where it is coming back to.
-  const position = switchAt ? switchAt.position : view.resume ? view.resume.at : audio && audio.src ? audio.currentTime : $toRaw(playback).position;
-  writeSession(SESSION_KEYS.playback, JSON.stringify({ queue, index, position, playing }));
-}
-
 /**
- * Comes back to the music saved before a reload, once the roots have
- * reopened: the same queue and track, at the same second, playing again if it
- * was (see load). Tracks of roots that did not reopen leave the queue; nothing
- * comes back when the current track's root did not.
+ * Comes back to the music this tab kept before a reload, once the roots have reopened: the engine
+ * reads what it kept (`keepPlayback` above) and gives back the same queue and track, at the same
+ * second, playing again if it was (see load). Tracks of roots that did not reopen leave the queue;
+ * nothing comes back when the current track's root did not.
  */
 export function restorePlayback(): void {
-  const saved = parsePlaybackState(readSession(SESSION_KEYS.playback));
-  if (saved) act({ type: "restoreQueue", queue: saved.queue, index: saved.index, resume: { at: saved.position, play: saved.playing } });
-}
-
-/**
- * Keeps the music saved for this tab: when the queue, the track or the state
- * changes, every second while it plays, and when the page goes away. Start it
- * after restorePlayback, or it would save over what is to be restored.
- */
-export function keepPlaybackSaved(): void {
-  let last = 0;
-  playback.$effect(() => {
-    // Read, so the effect wakes on each.
-    void playback.queue;
-    void playback.index;
-    void playback.playing;
-    savePlayback();
-  });
-  for (const element of [embedded, native, phone]) {
-    element?.addEventListener("timeupdate", () => {
-      if (element === audio && Date.now() - last > 1000) {
-        last = Date.now();
-        savePlayback();
-      }
-    });
-  }
-  window.addEventListener("pagehide", savePlayback);
+  act({ type: "restorePlayback", saved: readSession(SESSION_KEYS.playback) });
 }

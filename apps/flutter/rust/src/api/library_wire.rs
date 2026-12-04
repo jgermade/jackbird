@@ -26,6 +26,7 @@ pub use jackbird_ui_engine::domain::rename::ReadStatus;
 pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
 pub use jackbird_ui_engine::domain::scope::Crumb;
+pub use jackbird_ui_engine::domain::transition::Transition;
 pub use jackbird_ui_engine::domain::types::AudioProps;
 pub use jackbird_ui_engine::domain::types::LibraryView;
 pub use jackbird_ui_engine::domain::types::Playlist;
@@ -81,6 +82,7 @@ pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
 pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShelfPatch;
+pub use jackbird_ui_engine::library::Sound;
 pub use jackbird_ui_engine::library::TargetKind;
 pub use jackbird_ui_engine::library::Writing;
 
@@ -1269,6 +1271,8 @@ pub struct _QueueView {
     pub asking: bool,
     /// Where the current track comes back to after a reload, until it is loaded there.
     pub resume: Option<Resume>,
+    /// How one song follows another, as every player is told.
+    pub sound: Sound,
 }
 
 /// What the interface's player is asked to do with the track it holds.
@@ -1300,4 +1304,24 @@ pub struct _Resume {
     pub at: f64,
     /// It plays again.
     pub play: bool,
+}
+
+/// How one song follows another (Preferences › Sound), as every player is told.
+#[frb(mirror(Sound))]
+pub struct _Sound {
+    /// As it always did, without a pause, or crossfaded.
+    pub transition: Transition,
+    /// The crossfade's length, in whole seconds from 1 to 12.
+    pub crossfade_seconds: f64,
+}
+
+/// The way one song follows another.
+#[frb(mirror(Transition))]
+pub enum _Transition {
+    /// As it always did.
+    Normal,
+    /// With no pause.
+    Gapless,
+    /// Crossfaded.
+    Crossfade,
 }

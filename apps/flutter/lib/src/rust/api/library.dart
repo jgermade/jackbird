@@ -215,6 +215,21 @@ sealed class LibraryIntent with _$LibraryIntent {
   /// The repeat key.
   const factory LibraryIntent.turnRepeat() = LibraryIntent_TurnRepeat;
 
+  /// The music kept before a restart (a `KeepPlayback` patch's text): it plays again from there.
+  const factory LibraryIntent.restorePlayback({
+    /// The text kept.
+    String? saved,
+  }) = LibraryIntent_RestorePlayback;
+
+  /// How one song follows another.
+  const factory LibraryIntent.sound({
+    /// The way.
+    required Transition transition,
+
+    /// The crossfade's length, in seconds.
+    required double crossfadeSeconds,
+  }) = LibraryIntent_Sound;
+
   /// The answer about a disc waiting to replace the queue (none: nothing changes).
   const factory LibraryIntent.answerReplace({
     /// Keep, save first, or replace.
@@ -291,6 +306,12 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// Play, pause or resume, or again from the start.
     required PlayerAct act,
   }) = LibraryPatch_Player;
+
+  /// The music to keep across a restart, as JSON ("" for none): given back by `RestorePlayback`.
+  const factory LibraryPatch.keepPlayback({
+    /// What to keep.
+    required String saved,
+  }) = LibraryPatch_KeepPlayback;
 
   /// A track played (past half of it, or four minutes): counted where its root counts plays.
   const factory LibraryPatch.played({

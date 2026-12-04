@@ -622,6 +622,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ShelfPatch dco_decode_shelf_patch(dynamic raw);
 
   @protected
+  Sound dco_decode_sound(dynamic raw);
+
+  @protected
   Tab dco_decode_tab(dynamic raw);
 
   @protected
@@ -638,6 +641,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TrackMetadata dco_decode_track_metadata(dynamic raw);
+
+  @protected
+  Transition dco_decode_transition(dynamic raw);
 
   @protected
   TreeRow dco_decode_tree_row(dynamic raw);
@@ -1327,6 +1333,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ShelfPatch sse_decode_shelf_patch(SseDeserializer deserializer);
 
   @protected
+  Sound sse_decode_sound(SseDeserializer deserializer);
+
+  @protected
   Tab sse_decode_tab(SseDeserializer deserializer);
 
   @protected
@@ -1343,6 +1352,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TrackMetadata sse_decode_track_metadata(SseDeserializer deserializer);
+
+  @protected
+  Transition sse_decode_transition(SseDeserializer deserializer);
 
   @protected
   TreeRow sse_decode_tree_row(SseDeserializer deserializer);
@@ -2200,6 +2212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_shelf_patch(ShelfPatch self, SseSerializer serializer);
 
   @protected
+  void sse_encode_sound(Sound self, SseSerializer serializer);
+
+  @protected
   void sse_encode_tab(Tab self, SseSerializer serializer);
 
   @protected
@@ -2216,6 +2231,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_track_metadata(TrackMetadata self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_transition(Transition self, SseSerializer serializer);
 
   @protected
   void sse_encode_tree_row(TreeRow self, SseSerializer serializer);

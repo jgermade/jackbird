@@ -5,7 +5,7 @@
 // writes_it`) and by this app's use.
 
 import type { Levels } from "../../helpers/levels";
-import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Transition, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
@@ -211,7 +211,8 @@ export type LibraryIntent =
   | { type: "resumeQueue" }
   | { type: "cueCurrent" }
   | { type: "setQueue"; queue?: PlaybackQueue | null; index?: number; repeat?: Repeat }
-  | { type: "restoreQueue"; queue: PlaybackQueue; index: number; resume?: Resume }
+  | { type: "restorePlayback"; saved?: string | null }
+  | { type: "sound"; transition?: unknown; crossfadeSeconds?: unknown }
   | { type: "trackProgress"; key: string; at: number; length: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
@@ -428,6 +429,7 @@ export type LibraryPatch =
   | ({ part: "queue" } & QueueView)
   | { part: "player"; act: PlayerAct }
   | { part: "played"; root: string; path: string }
+  | { part: "keepPlayback"; saved: string }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
   | ({ part: "toast" } & Text)
   | { part: "menu"; items: MenuItem[] }
@@ -492,6 +494,8 @@ export type QueueView = {
   asking: boolean;
   /** Where the current track comes back to after a reload, until it is loaded there. */
   resume: Resume | null;
+  /** How one song follows another, as every player is told. */
+  sound: { transition: Transition; crossfadeSeconds: number };
 };
 
 /** Where a track comes back to: the second, and whether it plays. */

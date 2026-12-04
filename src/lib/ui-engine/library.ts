@@ -272,6 +272,13 @@ export function onPlayerAct(run: (act: PlayerAct) => void): void {
   playerActor = run;
 }
 
+/** The music the engine keeps for this tab across a reload (lib/player.ts writes it to `sessionStorage`). */
+let playbackKeeper: (saved: string) => void = () => undefined;
+
+export function onKeepPlayback(keep: (saved: string) => void): void {
+  playbackKeeper = keep;
+}
+
 /** A play the engine counted (F3): lib/player.ts has it counted where its root counts plays. */
 let playCounter: (root: string, path: string) => void = () => undefined;
 
@@ -558,6 +565,9 @@ function apply(patch: LibraryPatch): void {
       break;
     case "played":
       playCounter(patch.root, patch.path);
+      break;
+    case "keepPlayback":
+      playbackKeeper(patch.saved);
       break;
   }
 }

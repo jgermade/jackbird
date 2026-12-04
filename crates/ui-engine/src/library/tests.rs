@@ -3880,6 +3880,7 @@ fn the_menus_patches_go_as_json() {
             cue: Some("r:a.mp3".into()),
             asking: false,
             resume: Some(Resume { at: 12.5, play: true }),
+            sound: Sound::default(),
         })),
     ];
     for patch in patches {
@@ -3946,27 +3947,10 @@ fn a_play_counts_once_and_a_reload_comes_back_where_it_was() {
     // After a reload: the queue as far as its roots reopened, the current track where it was.
     let mut library = self::library();
     shelf_root(&mut library);
-    let queue = PlaybackQueue {
-        items: vec![
-            QueueItem {
-                root_id: "gone".into(),
-                track_id: "x.mp3".into(),
-                queued: None,
-                mixed: None,
-            },
-            QueueItem {
-                root_id: "r".into(),
-                track_id: "A/b.mp3".into(),
-                queued: None,
-                mixed: None,
-            },
-        ],
-        source_label: "Mine".into(),
-    };
-    let output = library.input(intent(Intent::RestoreQueue {
-        queue,
-        index: 1,
-        resume: Resume { at: 42.0, play: true },
+    // As the page kept it before the engine did: its name in `sourceLabel` only.
+    let saved = r#"{"queue":{"items":[{"rootId":"gone","trackId":"x.mp3"},{"rootId":"r","trackId":"A/b.mp3"}],"sourceLabel":"Mine"},"index":1,"position":42,"playing":true}"#;
+    let output = library.input(intent(Intent::RestorePlayback {
+        saved: Some(saved.into()),
     }));
     assert_eq!(played(&output), Some((vec!["A/b.mp3".into()], 0)));
     assert!(player_acts(&output).is_empty(), "the player plays it there itself");
@@ -3976,4 +3960,76 @@ fn a_play_counts_once_and_a_reload_comes_back_where_it_was() {
     // Loaded there, it is not resumed again.
     progress(&mut library, "r:A/b.mp3", 42.0);
     assert_eq!(library.queue_view().resume, None);
+}
+
+#[test]
+fn the_music_is_kept_for_a_reload_and_comes_back_as_kept() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let kept = |output: &Output| {
+        output.patches.iter().find_map(|patch| match patch {
+            Patch::KeepPlayback { saved } => Some(saved.clone()),
+            _ => None,
+        })
+    };
+    let output = library.input(intent(Intent::Play {
+        row: Some("folder:A".into()),
+        track: None,
+        how: How::Play,
+    }));
+    let saved = kept(&output).expect("kept as it starts");
+    let value: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(value["index"], 0);
+    assert_eq!(value["queue"]["sourceLabel"], "A");
+    assert_eq!(value["playing"], false, "not yet playing: the player says when it does");
+    library.input(intent(Intent::Playing { on: true }));
+    let progress = |library: &mut Library, at: f64| {
+        library.input(intent(Intent::TrackProgress {
+            key: "r:A/a.mp3".into(),
+            at,
+            length: 100.0,
+        }))
+    };
+    assert!(kept(&progress(&mut library, 0.4)).is_none(), "less than a second on");
+    let saved = kept(&progress(&mut library, 1.2)).expect("a second on");
+    // A name the interface says (not a list's own words) is kept as a text, and comes back so.
+    let mut value: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    value["label"] = serde_json::to_value(Text::new("lists.allSongs")).unwrap();
+    value["queue"]["sourceLabel"] = "".into();
+    let mut other = self::library();
+    shelf_root(&mut other);
+    other.input(intent(Intent::RestorePlayback {
+        saved: Some(value.to_string()),
+    }));
+    let view = other.queue_view();
+    assert_eq!(view.label, Some(Text::new("lists.allSongs")));
+    assert_eq!(view.resume, Some(Resume { at: 1.2, play: true }));
+    let restored = other.kept_playback().unwrap();
+    assert_eq!(
+        (restored.position, restored.playing),
+        (1.2, true),
+        "kept as it comes back"
+    );
+    // Emptied: kept as nothing.
+    assert_eq!(kept(&library.input(intent(Intent::ClearQueue))).as_deref(), Some(""));
+    // Nothing kept, nothing restored.
+    other.input(intent(Intent::RestorePlayback { saved: None }));
+}
+
+#[test]
+fn the_sound_is_told_as_preferences_keep_it() {
+    let mut library = library();
+    assert_eq!(library.queue_view().sound, Sound::default());
+    library.input(intent(Intent::Sound {
+        transition: "crossfade".into(),
+        crossfade_seconds: "30".into(),
+    }));
+    let sound = library.queue_view().sound;
+    assert_eq!(sound.transition, crate::domain::transition::Transition::Crossfade);
+    assert_eq!(sound.crossfade_seconds, 12.0, "at most twelve seconds");
+    library.input(intent(Intent::Sound {
+        transition: "loud".into(),
+        crossfade_seconds: serde_json::Value::Null,
+    }));
+    assert_eq!(library.queue_view().sound, Sound::default());
 }

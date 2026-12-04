@@ -1,54 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { knownView, parsePlaybackState, parseSessionTabs, parseViewState, sessionTabsOf } from "./session.ts";
-
-
-describe("parsePlaybackState", () => {
-  const queue = { items: [{ rootId: "1", trackId: "a.mp3" }, { rootId: "2", trackId: "b.mp3" }], sourceLabel: "Jazz" };
-  const saved = { queue, index: 1, position: 12.5, playing: true };
-
-  it("reads what was saved", () => {
-    assert.deepEqual(parsePlaybackState(JSON.stringify(saved)), saved);
-  });
-
-  it("keeps which tracks were queued on purpose", () => {
-    const marked = { ...saved, queue: { ...queue, items: [{ rootId: "1", trackId: "a.mp3", queued: true }, { rootId: "2", trackId: "b.mp3", queued: "yes" }] } };
-    assert.deepEqual(parsePlaybackState(JSON.stringify(marked))?.queue.items, [{ rootId: "1", trackId: "a.mp3", queued: true }, { rootId: "2", trackId: "b.mp3" }]);
-  });
-
-  it("reads a queue saved before queues spanned roots, as that root's tracks", () => {
-    const old = { queue: { rootId: "1", trackIds: ["a.mp3", "b.mp3"], sourceLabel: "Jazz" }, index: 1, position: 3, playing: false };
-    assert.deepEqual(parsePlaybackState(JSON.stringify(old)), {
-      queue: { items: [{ rootId: "1", trackId: "a.mp3" }, { rootId: "1", trackId: "b.mp3" }], sourceLabel: "Jazz" },
-      index: 1,
-      position: 3,
-      playing: false
-    });
-  });
-
-  it("is null for nothing, broken JSON, or something that is not a saved playback", () => {
-    const old = { rootId: "1", trackIds: ["a.mp3"], sourceLabel: "Jazz" };
-    assert.equal(parsePlaybackState(null), null);
-    assert.equal(parsePlaybackState(""), null);
-    assert.equal(parsePlaybackState("{"), null);
-    assert.equal(parsePlaybackState("[]"), null);
-    assert.equal(parsePlaybackState("3"), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: null })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...queue, sourceLabel: 1 } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...queue, items: [] } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...queue, items: [{ rootId: "1" }, { rootId: "2", trackId: "b" }] } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...queue, items: ["a"] } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...old, trackIds: [] } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...old, trackIds: [1] } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, queue: { ...old, rootId: 1 } })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, index: 2 })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, index: -1 })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, index: 0.5 })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, position: -1 })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, position: "12" })), null);
-    assert.equal(parsePlaybackState(JSON.stringify({ ...saved, playing: "yes" })), null);
-  });
-});
+import { knownView, parseSessionTabs, parseViewState, sessionTabsOf } from "./session.ts";
 
 describe("parseViewState", () => {
   it("reads the panel and the scroll positions", () => {

@@ -15,8 +15,13 @@ use crate::domain::queue::{
     mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
     shuffle_upcoming,
 };
+use crate::domain::session::parse_playback_state;
+use crate::domain::transition::{
+    CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transition, crossfade_seconds_of, transition_of,
+};
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::HashSet;
 
 /// How many of the tracks after the current one the view lists, in the order they play (a phone's
@@ -52,6 +57,59 @@ pub struct QueueView {
     pub asking: bool,
     /// Where the current track comes back to after a reload, until it is loaded there.
     pub resume: Option<Resume>,
+    /// How one song follows another, as every player is told.
+    pub sound: Sound,
+}
+
+/// How one song follows another (Preferences › Sound), as every player is told.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Sound {
+    /// As it always did, without a pause, or crossfaded.
+    pub transition: Transition,
+    /// The crossfade's length, in whole seconds from 1 to 12.
+    pub crossfade_seconds: f64,
+}
+
+impl Default for Sound {
+    fn default() -> Self {
+        Sound {
+            transition: DEFAULT_TRANSITION,
+            crossfade_seconds: CROSSFADE_DEFAULT,
+        }
+    }
+}
+
+/// The music as a tab keeps it across a reload (`sessionStorage`): the queue (its name in
+/// `sourceLabel` when it is a list's own words, and as said in `label`), the current track, where
+/// in it, and whether it played. Read back by [`parse_playback_state`].
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptPlayback {
+    /// The queue.
+    pub queue: PlaybackQueue,
+    /// Its current track.
+    pub index: u32,
+    /// Seconds into it.
+    pub position: f64,
+    /// Whether it played.
+    pub playing: bool,
+    /// The queue's name, as the interface says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<Text>,
+}
+
+impl KeptPlayback {
+    /// Whether keeping `self` again is worth it after `last`: anything but the position changed,
+    /// or the position moved by a second or more.
+    pub(super) fn moved_from(&self, last: Option<&KeptPlayback>) -> bool {
+        let Some(last) = last else { return true };
+        self.queue != last.queue
+            || self.index != last.index
+            || self.playing != last.playing
+            || self.label != last.label
+            || (self.position - last.position).abs() >= 1.0
+    }
 }
 
 /// Where a track comes back to: the second, and whether it plays.
@@ -114,6 +172,7 @@ pub(super) struct Player {
     /// Where the player is in the current track, and its length, as it says.
     at: f64,
     length: f64,
+    sound: Sound,
 }
 
 /// What a queue's item is keyed on: its root and its id.
@@ -498,9 +557,25 @@ impl Library {
     }
 
     /// The queue kept before a reload, as far as its roots reopened: it plays from where it was.
-    pub(super) fn restore_queue(&mut self, queue: PlaybackQueue, index: u32, resume: Resume) {
+    /// The music a tab kept before a reload (its text, as [`KeptPlayback`] wrote it, or as the page
+    /// did before): the queue as far as its roots reopened, the current track where it was.
+    pub(super) fn restore_playback(&mut self, saved: Option<&str>) {
+        let Some(back) = parse_playback_state(saved) else {
+            return;
+        };
+        let label = saved
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            .and_then(|value| serde_json::from_value::<Text>(value.get("label")?.clone()).ok())
+            .or_else(|| (!back.queue.source_label.is_empty()).then(|| Text::plain(&back.queue.source_label)));
+        let resume = Resume {
+            at: back.position,
+            play: back.playing,
+        };
+        self.restore_queue(back.queue, back.index as u32, label, resume);
+    }
+
+    fn restore_queue(&mut self, queue: PlaybackQueue, index: u32, label: Option<Text>, resume: Resume) {
         let open: HashSet<String> = self.roots.iter().map(|root| root.id.clone()).collect();
-        let label = (!queue.source_label.is_empty()).then(|| Text::plain(&queue.source_label));
         let saved = QueuePosition {
             queue: Some(PlaybackQueue {
                 source_label: named(&label).into(),
@@ -556,6 +631,41 @@ impl Library {
         }
     }
 
+    /// How one song follows another, as Preferences keep it (any value it does not name: the
+    /// default).
+    pub(super) fn set_sound(&mut self, transition: &Value, crossfade_seconds: &Value) {
+        self.player.sound = Sound {
+            transition: transition_of(transition),
+            crossfade_seconds: crossfade_seconds_of(crossfade_seconds),
+        };
+    }
+
+    /// The music as the tab keeps it now; none with no queue. A track still coming back after a
+    /// reload is where, and as, it is coming back.
+    pub(super) fn kept_playback(&self) -> Option<KeptPlayback> {
+        let player = &self.player;
+        let queue = player.position.queue.as_ref()?;
+        let (position, playing) = match &player.resume {
+            Some((_, resume)) => (resume.at, resume.play),
+            None => (player.at, player.playing),
+        };
+        let plain = player
+            .label
+            .as_ref()
+            .filter(|label| label.key == "{text}")
+            .and_then(|label| label.params.get("text").cloned());
+        Some(KeptPlayback {
+            queue: PlaybackQueue {
+                items: queue.items.clone(),
+                source_label: plain.unwrap_or_default(),
+            },
+            index: player.position.index.max(0) as u32,
+            position,
+            playing,
+            label: player.label.clone(),
+        })
+    }
+
     pub(super) fn queue_view(&self) -> QueueView {
         let player = &self.player;
         let total = self.total();
@@ -581,6 +691,7 @@ impl Library {
             cue: player.cue.clone(),
             asking: player.asking,
             resume: player.resume.as_ref().map(|(_, resume)| *resume),
+            sound: player.sound,
         }
     }
 }

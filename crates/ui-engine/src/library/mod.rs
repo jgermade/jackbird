@@ -36,7 +36,7 @@ pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
-pub use player::{AHEAD, PlayerAct, QueueView, Replace, Resume, key_of};
+pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
@@ -737,15 +737,21 @@ pub enum Intent {
         #[serde(default)]
         repeat: Repeat,
     },
-    /// The queue kept before a reload: it plays again, as far as its roots reopened.
-    RestoreQueue {
-        /// The queue (its name in `sourceLabel`).
-        queue: PlaybackQueue,
-        /// Its current track.
-        index: u32,
-        /// Where in it, and whether it played.
+    /// The music the tab kept before a reload (the text a `keepPlayback` patch gave): it plays
+    /// again, as far as its roots reopened, from where it was.
+    RestorePlayback {
+        /// The text kept (none: nothing).
         #[serde(default)]
-        resume: Resume,
+        saved: Option<String>,
+    },
+    /// How one song follows another, as Preferences keep it (validated here).
+    Sound {
+        /// `normal`, `gapless` or `crossfade`.
+        #[serde(default)]
+        transition: serde_json::Value,
+        /// The crossfade's length, in seconds.
+        #[serde(default)]
+        crossfade_seconds: serde_json::Value,
     },
     /// Where the player is in the track it holds (`root:track`), and the track's length (0 while
     /// unknown): what counts a play, and where the music is.
@@ -1311,6 +1317,13 @@ pub enum Patch {
     Lookup(Box<LookupView>),
     /// A short word that comes and goes by itself (a toast): tracks queued.
     Toast(Text),
+    /// The music as the tab keeps it across a reload (`sessionStorage`), as JSON: sent when the
+    /// queue, its track or whether it plays changed, or the position moved a second; "" with no
+    /// queue.
+    KeepPlayback {
+        /// What to keep.
+        saved: String,
+    },
     /// A track played (past half of it, or four minutes): counted where its root counts plays (F3).
     Played {
         /// Its root.
@@ -1512,6 +1525,8 @@ struct Sent {
     copy: Option<CopyView>,
     lookup: Option<LookupView>,
     queue: Option<QueueView>,
+    /// The music kept last (`None`: nothing kept yet).
+    kept: Option<Option<KeptPlayback>>,
 }
 
 /// The open roots and their reading.
@@ -1833,7 +1848,11 @@ impl Library {
             Intent::ResumeQueue => self.resume_queue(),
             Intent::CueCurrent => self.cue_current(),
             Intent::SetQueue { queue, index, repeat } => self.set_queue(queue, index, repeat),
-            Intent::RestoreQueue { queue, index, resume } => self.restore_queue(queue, index, resume),
+            Intent::RestorePlayback { saved } => self.restore_playback(saved.as_deref()),
+            Intent::Sound {
+                transition,
+                crossfade_seconds,
+            } => self.set_sound(&transition, &crossfade_seconds),
             Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length),
             Intent::SaveTags {
                 job,
@@ -2709,6 +2728,19 @@ impl Library {
         if self.sent.queue.as_ref() != Some(&queue) {
             self.sent.queue = Some(queue.clone());
             patches.push(Patch::Queue(Box::new(queue)));
+        }
+        let kept = self.kept_playback();
+        let keep = match (&kept, &self.sent.kept) {
+            (Some(now), last) => now.moved_from(last.as_ref().and_then(Option::as_ref)),
+            (None, last) => last.as_ref().is_some_and(Option::is_some),
+        };
+        if keep {
+            let saved = kept
+                .as_ref()
+                .map(|kept| serde_json::to_string(kept).unwrap_or_default())
+                .unwrap_or_default();
+            self.sent.kept = Some(kept);
+            patches.push(Patch::KeepPlayback { saved });
         }
         if self.sent.writing.as_ref() != Some(&self.writing) {
             self.sent.writing = Some(self.writing.clone());

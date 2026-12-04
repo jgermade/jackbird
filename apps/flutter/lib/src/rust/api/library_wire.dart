@@ -1625,6 +1625,9 @@ class QueueView {
   /// Where the current track comes back to after a reload, until it is loaded there.
   final Resume? resume;
 
+  /// How one song follows another, as every player is told.
+  final Sound sound;
+
   const QueueView({
     this.queue,
     this.label,
@@ -1636,6 +1639,7 @@ class QueueView {
     this.cue,
     required this.asking,
     this.resume,
+    required this.sound,
   });
 
   @override
@@ -1649,7 +1653,8 @@ class QueueView {
       hasPrevious.hashCode ^
       cue.hashCode ^
       asking.hashCode ^
-      resume.hashCode;
+      resume.hashCode ^
+      sound.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1665,7 +1670,8 @@ class QueueView {
           hasPrevious == other.hasPrevious &&
           cue == other.cue &&
           asking == other.asking &&
-          resume == other.resume;
+          resume == other.resume &&
+          sound == other.sound;
 }
 
 /// What reading a track's name would do.
@@ -2336,6 +2342,28 @@ class ShelfPatch {
           lists == other.lists;
 }
 
+/// How one song follows another (Preferences › Sound), as every player is told.
+class Sound {
+  /// As it always did, without a pause, or crossfaded.
+  final Transition transition;
+
+  /// The crossfade's length, in whole seconds from 1 to 12.
+  final double crossfadeSeconds;
+
+  const Sound({required this.transition, required this.crossfadeSeconds});
+
+  @override
+  int get hashCode => transition.hashCode ^ crossfadeSeconds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Sound &&
+          runtimeType == other.runtimeType &&
+          transition == other.transition &&
+          crossfadeSeconds == other.crossfadeSeconds;
+}
+
 /// What a drop's root is.
 enum TargetKind {
   /// One's own music on a server: uploaded.
@@ -2592,6 +2620,18 @@ class TrackMetadata {
           mbRecordingId == other.mbRecordingId &&
           discogsReleaseId == other.discogsReleaseId &&
           jackbirdTrackId == other.jackbirdTrackId;
+}
+
+/// The way one song follows another.
+enum Transition {
+  /// As it always did.
+  normal,
+
+  /// With no pause.
+  gapless,
+
+  /// Crossfaded.
+  crossfade,
 }
 
 /// One row of the library's tree (`WizardTreeRow`).

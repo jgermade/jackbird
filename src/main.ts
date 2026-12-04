@@ -14,7 +14,7 @@ import { startBack } from "./lib/back";
 import { startHotkeys } from "./lib/hotkeys";
 import { loadRecent } from "./lib/recent";
 import { loadFavourites, startMine } from "./lib/mine";
-import { keepPlaybackSaved, restorePlayback } from "./lib/player";
+import { restorePlayback } from "./lib/player";
 import { embedKind, isDesktop, isEmbed, isPhone } from "./lib/platform";
 import { followActiveRoot, keepSessionSaved, restoreSession } from "./lib/session";
 import App from "./views/app.html";
@@ -85,7 +85,6 @@ function startSession(): void {
       void loadFavourites();
       followActiveRoot();
       restorePlayback();
-      keepPlaybackSaved();
     });
 }
 // The desktop app's unattended check (desktop.yml), only when the app is started for it.

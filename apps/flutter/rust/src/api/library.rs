@@ -18,6 +18,7 @@ use crate::frb_generated::StreamSink;
 use jackbird_ui_engine::Text;
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
+use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, MenuAct,
@@ -68,6 +69,11 @@ pub enum LibraryPatch {
     Player {
         /// Play, pause or resume, or again from the start.
         act: PlayerAct,
+    },
+    /// The music to keep across a restart, as JSON ("" for none): given back by `RestorePlayback`.
+    KeepPlayback {
+        /// What to keep.
+        saved: String,
     },
     /// A track played (past half of it, or four minutes): counted where its root counts plays.
     Played {
@@ -201,6 +207,7 @@ impl From<Patch> for LibraryPatch {
             Patch::Queue(view) => LibraryPatch::Queue(*view),
             Patch::Player { act } => LibraryPatch::Player { act },
             Patch::Played { root, path } => LibraryPatch::Played { root, path },
+            Patch::KeepPlayback { saved } => LibraryPatch::KeepPlayback { saved },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
             Patch::Dialog(view) => LibraryPatch::Dialog {
                 open: view.open,
@@ -395,6 +402,18 @@ pub enum LibraryIntent {
     },
     /// The repeat key.
     TurnRepeat,
+    /// The music kept before a restart (a `KeepPlayback` patch's text): it plays again from there.
+    RestorePlayback {
+        /// The text kept.
+        saved: Option<String>,
+    },
+    /// How one song follows another.
+    Sound {
+        /// The way.
+        transition: Transition,
+        /// The crossfade's length, in seconds.
+        crossfade_seconds: f64,
+    },
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
     AnswerReplace {
         /// Keep, save first, or replace.
@@ -446,6 +465,14 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::Playing { on } => Intent::Playing { on },
             LibraryIntent::TrackProgress { key, at, length } => Intent::TrackProgress { key, at, length },
             LibraryIntent::TurnRepeat => Intent::TurnRepeat,
+            LibraryIntent::RestorePlayback { saved } => Intent::RestorePlayback { saved },
+            LibraryIntent::Sound {
+                transition,
+                crossfade_seconds,
+            } => Intent::Sound {
+                transition: serde_json::to_value(transition).unwrap_or_default(),
+                crossfade_seconds: crossfade_seconds.into(),
+            },
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::ClearQueue => Intent::ClearQueue,
             LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
