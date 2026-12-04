@@ -1,7 +1,8 @@
 // jackbird drawn by Flutter over the UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 // P0): the same slice as the jq79 spike (spike/ui-engine/), from the same engine's view models.
-// Phones and wide screens alike: two panes side by side when there is room, one above the other when
-// not. The look is plain for now (the Deck in Flutter is a later step).
+// Drawn with the Deck (lib/deck/, P1 step 7), in the system's tone: on a wide screen the tabs over the
+// tree and the track's panel; on a phone (720px and less) the faceplate's display on top, the tabs as
+// one with a drop-down, and the tree and the track as two panes a swipe apart.
 
 import 'dart:async';
 import 'dart:convert';
@@ -9,12 +10,11 @@ import 'dart:io' show Platform, exit;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'deck/deck.dart';
 import 'engine/view.dart';
 import 'src/rust/api/texts.dart' as texts;
 import 'src/rust/api/wire.dart' as wire;
 import 'src/rust/frb_generated.dart';
-
-const rowHeight = 36.0;
 
 /// The person's language, of those the catalogues have (locales/*.json): Spanish, else English.
 String language() =>
@@ -75,66 +75,199 @@ class JackbirdApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'jackbird',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE5532D)),
-    ),
-    home: ListenableBuilder(
-      listenable: view,
-      builder: (context, _) => Library(view: view),
+    debugShowCheckedModeBanner: false,
+    home: Builder(
+      builder: (context) {
+        // The system's tone, or `JACKBIRD_TONE` (silver, graphite: the Deck's screenshots).
+        final dark = switch (Platform.environment['JACKBIRD_TONE']) {
+          'graphite' => true,
+          'silver' => false,
+          _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+        };
+        final tone = dark ? DeckTone.graphite : DeckTone.silver;
+        return LayoutBuilder(
+          builder: (context, size) => Deck(
+            tone: tone,
+            root: rootFor(size.maxWidth),
+            child: ColoredBox(
+              color: tone.bg,
+              child: DefaultTextStyle(
+                style: TextStyle(fontFamily: DeckType.fontSans, color: tone.fg),
+                child: ListenableBuilder(
+                  listenable: view,
+                  builder: (context, _) => Library(view: view),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     ),
   );
 }
 
-class Library extends StatelessWidget {
-  const Library({super.key, required this.view});
+/// The open folders as tabs, each with its tracks read of all.
+List<TabItem> tabItems(EngineView view) => [
+  for (final tab in view.tabs)
+    TabItem(
+      id: tab.id,
+      label: tab.label,
+      meta: tab.loading ? '${tab.loaded}/${tab.total}' : '${tab.total}',
+    ),
+];
+
+String? activeTab(EngineView view) =>
+    view.tabs.where((tab) => tab.active).firstOrNull?.id;
+
+/// The key that opens a folder, as the Deck's keys look (key.html's small one).
+class OpenKey extends StatelessWidget {
+  const OpenKey({super.key, required this.view});
   final EngineView view;
 
   @override
   Widget build(BuildContext context) {
-    final notice = view.notice;
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            OutlinedButton(
-              onPressed: () => view.send(const wire.Intent.openFolder()),
-              child: const Text('Open folder'),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final tab in view.tabs) TabChip(tab: tab, view: view),
-                  ],
-                ),
-              ),
-            ),
-          ],
+    final tone = context.tone;
+    return GestureDetector(
+      onTap: () => view.send(const wire.Intent.openFolder()),
+      child: DeckBox(
+        height: context.rem(DeckRem.controlSm),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tone.keyTop, tone.keyBottom],
+        ),
+        radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+        border: Border.all(color: tone.borderStrong),
+        shadows: tone.keyShadow,
+        padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
+        child: Center(
+          child: Text(
+            'OPEN FOLDER',
+            style: DeckText.label(context, color: tone.fg),
+          ),
         ),
       ),
-      body: Column(
+    );
+  }
+}
+
+class Library extends StatefulWidget {
+  const Library({super.key, required this.view});
+  final EngineView view;
+
+  @override
+  State<Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends State<Library> {
+  final panes = PageController();
+
+  @override
+  void dispose() {
+    panes.dispose();
+    super.dispose();
+  }
+
+  /// On a phone, the tabs' drop-down: every tab, the open one ticked.
+  Future<void> pickTab(BuildContext context) async {
+    final view = widget.view;
+    final box = context.findRenderObject() as RenderBox;
+    final at = box.localToGlobal(Offset.zero);
+    final chosen = await showMenu<String>(
+      context: context,
+      color: context.tone.surface,
+      position: RelativeRect.fromLTRB(at.dx, at.dy + box.size.height, at.dx, 0),
+      items: [
+        for (final tab in view.tabs)
+          PopupMenuItem(
+            value: tab.id,
+            child: Text(
+              '${tab.active ? '✓ ' : ''}${tab.label}',
+              style: DeckText.sans(context, weight: DeckType.weightMedium),
+            ),
+          ),
+      ],
+    );
+    if (chosen != null) view.send(wire.Intent.selectRoot(root: chosen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final notice = view.notice;
+    final phone = MediaQuery.sizeOf(context).width <= 720;
+    final tree = Tree(
+      view: view,
+      onPicked: phone
+          ? () => panes.animateToPage(
+              1,
+              duration: DeckMotion.durationSlow,
+              curve: DeckMotion.ease,
+            )
+          : null,
+    );
+    final details = DetailsPane(details: view.details);
+    final tabs = Builder(
+      builder: (context) => Tabs(
+        items: tabItems(view),
+        active: activeTab(view),
+        compact: phone,
+        onPicker: () => pickTab(context),
+        onSelect: (root) => view.send(wire.Intent.selectRoot(root: root)),
+        onClose: (root) => view.send(wire.Intent.closeRoot(root: root)),
+        end: [OpenKey(view: view)],
+      ),
+    );
+    final tone = context.tone;
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (phone)
+            DecoratedBox(
+              decoration: BoxDecoration(color: tone.chassis),
+              child: Padding(
+                padding: EdgeInsets.all(context.rem(DeckRem.space3)),
+                child: NowShown(details: view.details),
+              ),
+            ),
+          tabs,
           if (notice != null)
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(texts.say(text: notice, language: language())),
+              padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+              child: Text(
+                texts.say(text: notice, language: language()),
+                style: DeckText.sans(context, color: tone.fgMuted),
+              ),
             ),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, size) {
-                final wide = size.maxWidth > 720;
-                final panes = [
-                  Expanded(flex: 3, child: Tree(view: view)),
-                  SizedBox(
-                    width: wide ? 320 : null,
-                    height: wide ? null : 220,
-                    child: DetailsPane(details: view.details),
-                  ),
-                ];
-                return wide ? Row(children: panes) : Column(children: panes);
-              },
+            child: ColoredBox(
+              color: tone.surface,
+              child: phone
+                  ? PageView(controller: panes, children: [tree, details])
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: tree),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(color: tone.border),
+                            ),
+                            color: tone.bg,
+                          ),
+                          child: SizedBox(
+                            width: context.rem(22),
+                            child: Padding(
+                              padding: EdgeInsets.all(
+                                context.rem(DeckRem.space3),
+                              ),
+                              child: details,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],
@@ -143,28 +276,47 @@ class Library extends StatelessWidget {
   }
 }
 
-class TabChip extends StatelessWidget {
-  const TabChip({super.key, required this.tab, required this.view});
-  final wire.Tab tab;
-  final EngineView view;
+/// The display: the track picked, its format and length; the app's name with none.
+class NowShown extends StatelessWidget {
+  const NowShown({super.key, required this.details});
+  final wire.Details? details;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 4),
-    child: InputChip(
-      selected: tab.active,
-      label: Text('${tab.label}  ${tab.loaded}/${tab.total}'),
-      onPressed: () => view.send(wire.Intent.selectRoot(root: tab.id)),
-      onDeleted: () => view.send(wire.Intent.closeRoot(root: tab.id)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final details = this.details;
+    final tags = details?.metadata;
+    final title = details == null
+        ? 'jackbird'
+        : [
+            (tags?.title ?? '').isEmpty ? details.path : tags!.title,
+            if ((tags?.artist ?? '').isNotEmpty) tags!.artist,
+          ].join(' — ');
+    final length = details?.audio?.durationMs;
+    return Display(
+      children: [
+        DisplayRow(
+          children: [
+            DisplayLabel(details == null ? '■ Stop' : details.format),
+            DisplayLabel(length == null ? '' : minutes(length)),
+          ],
+        ),
+        DisplayRow(children: [Expanded(child: DisplayTitle(title))]),
+      ],
+    );
+  }
 }
 
+String minutes(int ms) =>
+    '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
+
 /// The tree: as tall as all its rows, only the window the engine sent drawn; scrolling asks for
-/// the rows that fit.
+/// the rows that fit. Every row as tall as one with a line under its title.
 class Tree extends StatefulWidget {
-  const Tree({super.key, required this.view});
+  const Tree({super.key, required this.view, this.onPicked});
   final EngineView view;
+
+  /// A track picked (a phone slides to its pane).
+  final VoidCallback? onPicked;
 
   @override
   State<Tree> createState() => _TreeState();
@@ -174,7 +326,7 @@ class _TreeState extends State<Tree> {
   final scroll = ScrollController();
   String asked = '';
 
-  void ask(double height) {
+  void ask(double height, double rowHeight) {
     final start = scroll.hasClients ? (scroll.offset / rowHeight).floor() : 0;
     final count = (height / rowHeight).ceil() + 2;
     final key = '$start:$count';
@@ -186,14 +338,15 @@ class _TreeState extends State<Tree> {
   @override
   Widget build(BuildContext context) {
     final rows = widget.view.rows;
+    final rowHeight = context.rem(DeckRem.rowTwo);
     return LayoutBuilder(
       builder: (context, size) {
         WidgetsBinding.instance.addPostFrameCallback(
-          (_) => ask(size.maxHeight),
+          (_) => ask(size.maxHeight, rowHeight),
         );
         return NotificationListener<ScrollNotification>(
           onNotification: (_) {
-            ask(size.maxHeight);
+            ask(size.maxHeight, rowHeight);
             return false;
           },
           child: ListView.builder(
@@ -204,57 +357,28 @@ class _TreeState extends State<Tree> {
               final row = rows.at(index);
               if (row == null) return const SizedBox.shrink();
               final folder = row.kind == wire.RowKind.folder;
-              return InkWell(
-                onTap: () => widget.view.send(
-                  folder
-                      ? wire.Intent.toggleFolder(path: row.folder!)
-                      : wire.Intent.pickTrack(track: row.track!),
-                ),
-                child: Container(
-                  color: row.picked
-                      ? Theme.of(context).colorScheme.secondaryContainer
-                      : null,
-                  padding: EdgeInsets.only(
-                    left: 12 + row.depth * 20.0,
-                    right: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          folder ? (row.expanded ? '▾' : '▸') : row.trackNumber,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          row.label,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: folder ? FontWeight.w600 : null,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 160,
-                        child: Text(
-                          row.artist,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 48,
-                        child: Text(
-                          row.format,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              void press() {
+                if (folder) {
+                  widget.view.send(wire.Intent.toggleFolder(path: row.folder!));
+                } else {
+                  widget.view.send(wire.Intent.pickTrack(track: row.track!));
+                  widget.onPicked?.call();
+                }
+              }
+
+              return ListRow(
+                folder: folder,
+                depth: row.depth,
+                expanded: row.expanded,
+                chosen: row.picked,
+                muted: row.pending,
+                lead: folder ? '' : row.trackNumber,
+                label: row.label,
+                sub: folder ? '' : row.artist,
+                format: folder ? '' : row.format,
+                height: DeckRem.rowTwo,
+                onSelect: press,
+                onToggle: folder ? press : null,
               );
             },
           ),
@@ -264,6 +388,7 @@ class _TreeState extends State<Tree> {
   }
 }
 
+/// The track picked: its display, then its facts as a panel lists them.
 class DetailsPane extends StatelessWidget {
   const DetailsPane({super.key, required this.details});
   final wire.Details? details;
@@ -271,9 +396,10 @@ class DetailsPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = this.details;
-    if (details == null) return const Center(child: Text('Pick a track'));
-    String minutes(int ms) =>
-        '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
+    final tone = context.tone;
+    if (details == null) {
+      return Center(child: DeckText.legend(context, 'Pick a track'));
+    }
     final tags = details.metadata;
     final durationMs = details.audio?.durationMs;
     final facts = {
@@ -285,26 +411,49 @@ class DetailsPane extends StatelessWidget {
       'Length': durationMs == null ? '' : minutes(durationMs),
       'Path': details.path,
     };
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          (tags?.title ?? '').isEmpty ? details.path : tags!.title,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        for (final fact in facts.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 64, child: Text(fact.key)),
-                Expanded(child: Text(fact.value)),
-              ],
-            ),
+    return SingleChildScrollView(
+      child: Panel(
+        title: 'Track',
+        actions: [
+          CodecMark(
+            format: details.format,
+            em: context.rem(.5625),
+            size: 1.2,
+            tinted: true,
           ),
-      ],
+        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NowShown(details: details),
+            SizedBox(height: context.rem(DeckRem.space3)),
+            for (final fact in facts.entries)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  vertical: context.rem(DeckRem.space1),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    SizedBox(
+                      width: context.rem(4.5),
+                      child: DeckText.legend(context, fact.key),
+                    ),
+                    Expanded(
+                      child: Text(
+                        fact.value,
+                        style: fact.key == 'Path'
+                            ? DeckText.mono(context, color: tone.fgMuted)
+                            : DeckText.sans(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

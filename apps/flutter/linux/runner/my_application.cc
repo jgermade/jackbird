@@ -1,5 +1,7 @@
 #include "my_application.h"
 
+#include <cstdio>
+
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -22,7 +24,12 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  // `JACKBIRD_WINDOW=<width>x<height>`: the window that size (the Deck's screenshots at a phone's
+  // size, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1 step 7); 1280 × 720 otherwise.
+  int width = 1280, height = 720;
+  const char* size = g_getenv("JACKBIRD_WINDOW");
+  if (size != nullptr) sscanf(size, "%dx%d", &width, &height);
+  gtk_window_set_default_size(window, width, height);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
