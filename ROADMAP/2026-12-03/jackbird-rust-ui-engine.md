@@ -8,7 +8,7 @@ platform's own pickers and audio outputs.
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
 - **Status (2026-12-04).** P0 done (the record's 22:45 UTC entry): the engine, its native and wasm hosts, the desktop app and a Flutter app over one slice, measured. P1 done (the record's
   2026-12-04 04:10 UTC entry): every pure helper, the iPod's included, has its Rust twin on shared fixtures, and the Flutter slice
-  is drawn with the Deck. The dates below are an estimate from the day of approval.
+  is drawn with the Deck. P2 started (2026-12-04 09:00 UTC): its eight steps in the record. The dates below are an estimate from the day of approval.
 
 ```mermaid
 gantt
@@ -19,7 +19,7 @@ gantt
     P0 Core loop, types, FRB, one slice on three hosts :done, p0, 2026-12-03, 1d
   section Core
     P1 Pure helpers to crates/app                      :done, p1, 2026-12-04, 1d
-    P2 Library (roots, tree, views, search, .meta)     :p2, after p1, 14d
+    P2 Library (roots, tree, views, search, .meta)     :active, p2, 2026-12-04, 14d
     P3 Editing (editor, rename, playlists, drops)      :p3, after p2, 14d
     P4 Playback (queue, transitions, session)          :p4, after p3, 10d
     P5 The service's people                            :p5, after p4, 7d
