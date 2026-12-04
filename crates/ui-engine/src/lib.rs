@@ -277,7 +277,7 @@ impl Engine {
                     self.notice = Some(Text {
                         key: "library.unread".into(),
                         n: Some(unread.len() as u32),
-                        params: BTreeMap::new(),
+                        params: HashMap::new(),
                     });
                 }
                 self.ask_tags(index, requests);

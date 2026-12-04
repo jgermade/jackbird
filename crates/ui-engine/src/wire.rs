@@ -5,7 +5,7 @@
 //! out as a key and its parameters, translated by each interface (D4, D6).
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use ts_rs::TS;
 
 /// One input to the engine: something the person did, or an effect finished.
@@ -243,7 +243,7 @@ pub struct Text {
     /// The count, for a counted text (its `.one` and `.other` forms).
     pub n: Option<u32>,
     /// The `{placeholders}`.
-    pub params: BTreeMap<String, String>,
+    pub params: HashMap<String, String>,
 }
 
 impl Text {
@@ -252,7 +252,7 @@ impl Text {
         Text {
             key: key.into(),
             n: None,
-            params: BTreeMap::new(),
+            params: HashMap::new(),
         }
     }
 

@@ -270,7 +270,7 @@ fn failures_and_unread_files_say_so() {
     assert!(read.patches.contains(&Patch::Notice(Some(Text {
         key: "library.unread".into(),
         n: Some(1),
-        params: BTreeMap::new(),
+        params: HashMap::new(),
     }))));
 }
 

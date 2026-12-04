@@ -1,12 +1,13 @@
 //! The UI engine as the Flutter app reaches it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 //! D2 and P0): the same native host as the desktop app's (`jackbird-ui-engine-host`). Flutter starts
 //! it with a stream for the view models' changes and a function that asks the person for a folder
-//! (its own dialog); then it sends what the person does. For P0 the wire crosses as its JSON, the
-//! same as the webview's (`jackbird_ui_engine::wire`); typed Dart for it is P1's to decide.
+//! (its own dialog); then it sends what the person does. The wire's types cross as they are
+//! (`jackbird_ui_engine::wire`): flutter_rust_bridge generates their Dart classes from the engine's
+//! crate itself, so no JSON crosses here (P1; the webview and the wasm keep the wire's JSON).
 
 use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::DartFnFuture;
-use jackbird_ui_engine::Intent;
+use jackbird_ui_engine::{Intent, Patch};
 use jackbird_ui_engine_host::{Host, Platform};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -29,10 +30,9 @@ impl Platform for Flutter {
 }
 
 /// Starts the engine (once): every view model as it is goes to `patches` first, then every change
-/// to them, each as the wire's JSON (an array of patches). `pick_folder` asks the person for a
-/// folder: its path, or none.
+/// to them. `pick_folder` asks the person for a folder: its path, or none.
 pub fn start_engine(
-    patches: StreamSink<String>,
+    patches: StreamSink<Vec<Patch>>,
     pick_folder: impl Fn() -> DartFnFuture<Option<String>> + Send + Sync + 'static,
 ) {
     let platform = Arc::new(Flutter {
@@ -41,27 +41,21 @@ pub fn start_engine(
     let first = patches.clone();
     let host = HOST.get_or_init(|| {
         Host::start(platform, move |changed| {
-            if let Ok(json) = serde_json::to_string(&changed) {
-                let _ = patches.add(json);
-            }
+            let _ = patches.add(changed);
         })
     });
-    if let Ok(json) = serde_json::to_string(&host.snapshot()) {
-        let _ = first.add(json);
-    }
+    let _ = first.add(host.snapshot());
 }
 
-/// Something the person did, as the wire's JSON (`Intent`).
-pub fn dispatch(intent: String) -> Result<(), String> {
-    let intent: Intent = serde_json::from_str(&intent).map_err(|error| error.to_string())?;
+/// Something the person did.
+pub fn dispatch(intent: Intent) -> Result<(), String> {
     HOST.get().ok_or("the engine is not started")?.dispatch(intent);
     Ok(())
 }
 
-/// Every view model as it is, as the wire's JSON (an array of patches).
-pub fn snapshot() -> Result<String, String> {
-    let host = HOST.get().ok_or("the engine is not started")?;
-    serde_json::to_string(&host.snapshot()).map_err(|error| error.to_string())
+/// Every view model as it is.
+pub fn snapshot() -> Result<Vec<Patch>, String> {
+    Ok(HOST.get().ok_or("the engine is not started")?.snapshot())
 }
 
 /// flutter_rust_bridge's set-up, run when the library loads.

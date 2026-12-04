@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/engine.dart';
+import 'api/wire.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -34,19 +35,115 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Object dco_decode_DartOpaque(dynamic raw);
 
   @protected
-  RustStreamSink<String> dco_decode_StreamSink_String_Sse(dynamic raw);
+  Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
+
+  @protected
+  RustStreamSink<List<Patch>> dco_decode_StreamSink_list_patch_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
 
   @protected
+  Audio dco_decode_audio(dynamic raw);
+
+  @protected
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
+  Audio dco_decode_box_autoadd_audio(dynamic raw);
+
+  @protected
+  Details dco_decode_box_autoadd_details(dynamic raw);
+
+  @protected
+  Intent dco_decode_box_autoadd_intent(dynamic raw);
+
+  @protected
+  Metadata dco_decode_box_autoadd_metadata(dynamic raw);
+
+  @protected
+  RowsView dco_decode_box_autoadd_rows_view(dynamic raw);
+
+  @protected
+  Text dco_decode_box_autoadd_text(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  Details dco_decode_details(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  Intent dco_decode_intent(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_isize(dynamic raw);
+
+  @protected
+  List<Patch> dco_decode_list_patch(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
+  List<Row> dco_decode_list_row(dynamic raw);
+
+  @protected
+  List<Tab> dco_decode_list_tab(dynamic raw);
+
+  @protected
+  Metadata dco_decode_metadata(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  Audio? dco_decode_opt_box_autoadd_audio(dynamic raw);
+
+  @protected
+  Details? dco_decode_opt_box_autoadd_details(dynamic raw);
+
+  @protected
+  Metadata? dco_decode_opt_box_autoadd_metadata(dynamic raw);
+
+  @protected
+  Text? dco_decode_opt_box_autoadd_text(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  Patch dco_decode_patch(dynamic raw);
+
+  @protected
+  (String, String) dco_decode_record_string_string(dynamic raw);
+
+  @protected
+  Row dco_decode_row(dynamic raw);
+
+  @protected
+  RowKind dco_decode_row_kind(dynamic raw);
+
+  @protected
+  RowsView dco_decode_rows_view(dynamic raw);
+
+  @protected
+  Tab dco_decode_tab(dynamic raw);
+
+  @protected
+  Text dco_decode_text(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -64,7 +161,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Object sse_decode_DartOpaque(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<String> sse_decode_StreamSink_String_Sse(
+  Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<List<Patch>> sse_decode_StreamSink_list_patch_Sse(
     SseDeserializer deserializer,
   );
 
@@ -72,13 +174,110 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  Audio sse_decode_audio(SseDeserializer deserializer);
+
+  @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  Audio sse_decode_box_autoadd_audio(SseDeserializer deserializer);
+
+  @protected
+  Details sse_decode_box_autoadd_details(SseDeserializer deserializer);
+
+  @protected
+  Intent sse_decode_box_autoadd_intent(SseDeserializer deserializer);
+
+  @protected
+  Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer);
+
+  @protected
+  RowsView sse_decode_box_autoadd_rows_view(SseDeserializer deserializer);
+
+  @protected
+  Text sse_decode_box_autoadd_text(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  Details sse_decode_details(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  Intent sse_decode_intent(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
+
+  @protected
+  List<Patch> sse_decode_list_patch(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Row> sse_decode_list_row(SseDeserializer deserializer);
+
+  @protected
+  List<Tab> sse_decode_list_tab(SseDeserializer deserializer);
+
+  @protected
+  Metadata sse_decode_metadata(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  Audio? sse_decode_opt_box_autoadd_audio(SseDeserializer deserializer);
+
+  @protected
+  Details? sse_decode_opt_box_autoadd_details(SseDeserializer deserializer);
+
+  @protected
+  Metadata? sse_decode_opt_box_autoadd_metadata(SseDeserializer deserializer);
+
+  @protected
+  Text? sse_decode_opt_box_autoadd_text(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  Patch sse_decode_patch(SseDeserializer deserializer);
+
+  @protected
+  (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Row sse_decode_row(SseDeserializer deserializer);
+
+  @protected
+  RowKind sse_decode_row_kind(SseDeserializer deserializer);
+
+  @protected
+  RowsView sse_decode_rows_view(SseDeserializer deserializer);
+
+  @protected
+  Tab sse_decode_tab(SseDeserializer deserializer);
+
+  @protected
+  Text sse_decode_text(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -88,12 +287,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -111,8 +304,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_DartOpaque(Object self, SseSerializer serializer);
 
   @protected
-  void sse_encode_StreamSink_String_Sse(
-    RustStreamSink<String> self,
+  void sse_encode_Map_String_String_None(
+    Map<String, String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_list_patch_Sse(
+    RustStreamSink<List<Patch>> self,
     SseSerializer serializer,
   );
 
@@ -120,7 +319,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_audio(Audio self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_audio(Audio self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_details(Details self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_intent(Intent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_metadata(Metadata self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_rows_view(
+    RowsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_text(Text self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_details(Details self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_intent(Intent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_patch(List<Patch> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -129,7 +370,73 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_record_string_string(
+    List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_row(List<Row> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_tab(List<Tab> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_metadata(Metadata self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_audio(Audio? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_details(
+    Details? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_metadata(
+    Metadata? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_text(Text? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_patch(Patch self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record_string_string(
+    (String, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_row(Row self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_row_kind(RowKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rows_view(RowsView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tab(Tab self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_text(Text self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
@@ -139,12 +446,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class

@@ -10,6 +10,7 @@ import 'dart:io' show Platform, exit;
 import 'package:material_ui/material_ui.dart';
 
 import 'engine/view.dart';
+import 'src/rust/api/wire.dart' as wire;
 import 'src/rust/frb_generated.dart';
 
 const rowHeight = 36.0;
@@ -24,7 +25,7 @@ Future<void> main() async {
   if (Platform.environment.containsKey('JACKBIRD_SPIKE_MEASURE')) {
     unawaited(measure(view));
   } else if (Platform.environment.containsKey('JACKBIRD_SPIKE_FOLDER')) {
-    view.send({'type': 'openFolder'});
+    view.send(const wire.Intent.openFolder());
   }
 }
 
@@ -39,7 +40,7 @@ Future<void> measure(EngineView view) async {
   }
 
   final clock = Stopwatch()..start();
-  view.send({'type': 'openFolder'});
+  view.send(const wire.Intent.openFolder());
   final firstRows = await until(() => view.rows.rows.isNotEmpty, clock);
   final allTags = await until(
     () => view.tabs.any((tab) => !tab.loading && tab.total > 0),
@@ -49,7 +50,7 @@ Future<void> measure(EngineView view) async {
   for (var trip = 1; trip <= 100; trip++) {
     final start = trip % 2;
     final asked = clock.elapsedMicroseconds;
-    view.send({'type': 'showRows', 'start': start, 'count': 40});
+    view.send(wire.Intent.showRows(start: start, count: 40));
     trips.add(await until(() => view.rows.start == start, clock) - asked);
   }
   trips.sort();
@@ -89,7 +90,7 @@ class Library extends StatelessWidget {
         title: Row(
           children: [
             OutlinedButton(
-              onPressed: () => view.send({'type': 'openFolder'}),
+              onPressed: () => view.send(const wire.Intent.openFolder()),
               child: const Text('Open folder'),
             ),
             const SizedBox(width: 8),
@@ -111,7 +112,7 @@ class Library extends StatelessWidget {
           if (notice != null)
             Padding(
               padding: const EdgeInsets.all(8),
-              child: Text('${notice['key']} ${notice['n'] ?? ''}'),
+              child: Text('${notice.key} ${notice.n ?? ''}'),
             ),
           Expanded(
             child: LayoutBuilder(
@@ -137,7 +138,7 @@ class Library extends StatelessWidget {
 
 class TabChip extends StatelessWidget {
   const TabChip({super.key, required this.tab, required this.view});
-  final EngineTab tab;
+  final wire.Tab tab;
   final EngineView view;
 
   @override
@@ -146,8 +147,8 @@ class TabChip extends StatelessWidget {
     child: InputChip(
       selected: tab.active,
       label: Text('${tab.label}  ${tab.loaded}/${tab.total}'),
-      onPressed: () => view.send({'type': 'selectRoot', 'root': tab.id}),
-      onDeleted: () => view.send({'type': 'closeRoot', 'root': tab.id}),
+      onPressed: () => view.send(wire.Intent.selectRoot(root: tab.id)),
+      onDeleted: () => view.send(wire.Intent.closeRoot(root: tab.id)),
     ),
   );
 }
@@ -172,7 +173,7 @@ class _TreeState extends State<Tree> {
     final key = '$start:$count';
     if (key == asked) return;
     asked = key;
-    widget.view.send({'type': 'showRows', 'start': start, 'count': count});
+    widget.view.send(wire.Intent.showRows(start: start, count: count));
   }
 
   @override
@@ -195,11 +196,12 @@ class _TreeState extends State<Tree> {
             itemBuilder: (context, index) {
               final row = rows.at(index);
               if (row == null) return const SizedBox.shrink();
+              final folder = row.kind == wire.RowKind.folder;
               return InkWell(
                 onTap: () => widget.view.send(
-                  row.folder
-                      ? {'type': 'toggleFolder', 'path': row.folderPath}
-                      : {'type': 'pickTrack', 'track': row.track},
+                  folder
+                      ? wire.Intent.toggleFolder(path: row.folder!)
+                      : wire.Intent.pickTrack(track: row.track!),
                 ),
                 child: Container(
                   color: row.picked
@@ -214,9 +216,7 @@ class _TreeState extends State<Tree> {
                       SizedBox(
                         width: 40,
                         child: Text(
-                          row.folder
-                              ? (row.expanded ? '▾' : '▸')
-                              : row.trackNumber,
+                          folder ? (row.expanded ? '▾' : '▸') : row.trackNumber,
                         ),
                       ),
                       Expanded(
@@ -224,7 +224,7 @@ class _TreeState extends State<Tree> {
                           row.label,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontWeight: row.folder ? FontWeight.w600 : null,
+                            fontWeight: folder ? FontWeight.w600 : null,
                           ),
                         ),
                       ),
@@ -259,7 +259,7 @@ class _TreeState extends State<Tree> {
 
 class DetailsPane extends StatelessWidget {
   const DetailsPane({super.key, required this.details});
-  final Details? details;
+  final wire.Details? details;
 
   @override
   Widget build(BuildContext context) {
@@ -267,22 +267,22 @@ class DetailsPane extends StatelessWidget {
     if (details == null) return const Center(child: Text('Pick a track'));
     String minutes(int ms) =>
         '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
+    final tags = details.metadata;
+    final durationMs = details.audio?.durationMs;
     final facts = {
-      'Artist': details.field('artist'),
-      'Album': details.field('album'),
-      'Year': details.field('year'),
-      'Track': details.field('trackNumber'),
+      'Artist': tags?.artist ?? '',
+      'Album': tags?.album ?? '',
+      'Year': tags?.year ?? '',
+      'Track': tags?.trackNumber ?? '',
       'Format': details.format,
-      'Length': details.durationMs == null ? '' : minutes(details.durationMs!),
+      'Length': durationMs == null ? '' : minutes(durationMs),
       'Path': details.path,
     };
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          details.field('title').isEmpty
-              ? details.path
-              : details.field('title'),
+          (tags?.title ?? '').isEmpty ? details.path : tags!.title,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
