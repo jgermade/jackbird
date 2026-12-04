@@ -161,7 +161,7 @@ mp3-manager/
 │       ├── library.ts, playback.ts, ui.ts  # jq79 stores for the app's state
 │       ├── preferences.ts       # Theme and language: saved, else from the system
 │       ├── storage.ts           # Every localStorage key, in one place
-│       └── i18n.ts              # t(), tn(); locales/en.ts (source), locales/es.ts
+│       └── i18n.ts              # t(), tn() over locales/en.json (source), locales/es.json
 ├── theme/default/               # Deck design system (served at /theme/default/)
 │   ├── tokens.css               # Every --mm-* value, Silver and Graphite
 │   ├── fonts.css, fonts/        # Self-hosted woff2 + OFL licences

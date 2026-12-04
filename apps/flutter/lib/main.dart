@@ -10,10 +10,17 @@ import 'dart:io' show Platform, exit;
 import 'package:material_ui/material_ui.dart';
 
 import 'engine/view.dart';
+import 'src/rust/api/texts.dart' as texts;
 import 'src/rust/api/wire.dart' as wire;
 import 'src/rust/frb_generated.dart';
 
 const rowHeight = 36.0;
+
+/// The person's language, of those the catalogues have (locales/*.json): Spanish, else English.
+String language() =>
+    WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es'
+    ? 'es'
+    : 'en';
 
 Future<void> main() async {
   await RustLib.init();
@@ -112,7 +119,7 @@ class Library extends StatelessWidget {
           if (notice != null)
             Padding(
               padding: const EdgeInsets.all(8),
-              child: Text('${notice.key} ${notice.n ?? ''}'),
+              child: Text(texts.say(text: notice, language: language())),
             ),
           Expanded(
             child: LayoutBuilder(

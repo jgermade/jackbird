@@ -2,7 +2,7 @@
   // The spike's one view: tabs, the tree's rows on screen and the track picked, all from the
   // engine's view models (lib/ui-engine), and every click an intent. It decides nothing: which rows,
   // which are open or picked, and the counts come from the engine.
-  const { dispatch, engineView } = await import("../../src/lib/ui-engine")
+  const { dispatch, engineView, say } = await import("../../src/lib/ui-engine")
 
   const ROW_REM = 2
   const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -43,13 +43,8 @@
     if (row.kind === "track" && row.track) dispatch({ type: "pickTrack", track: row.track })
   }
   const minutes = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`
-  // The spike's texts are English and inline: the catalogues move in P1 (D6).
-  const notice = (): string => {
-    const text = engineView.notice
-    if (!text) return ""
-    if (text.key === "library.unread") return `${text.n} files could not be read`
-    return `${text.key}: ${text.params.message ?? ""}`
-  }
+  // The engine's words, from the catalogues (locales/*.json); the spike's own labels stay inline.
+  const notice = (): string => (engineView.notice ? say(engineView.notice) : "")
 </script>
 
 <main class="spike">

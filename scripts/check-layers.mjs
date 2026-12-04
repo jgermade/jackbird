@@ -78,6 +78,9 @@ for (const file of files) {
     // Assets (styles, fonts, images) are not code and belong to no layer,
     // with or without a Vite query (`logo.svg?url`).
     if (/\.(css|woff2?|svg|png|jpe?g)$/.test(specifier.split("?")[0])) continue;
+    // Nor are the texts' catalogues (`locales/*.json`), data every interface reads, the UI
+    // engine's and the Flutter app's too (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, D6).
+    if (relative(root, resolve(dirname(file), specifier)).split(sep).join("/").match(/^locales\/\w+\.json$/)) continue;
 
     if (!specifier.startsWith(".")) {
       const name = specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0];

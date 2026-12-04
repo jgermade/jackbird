@@ -238,7 +238,7 @@ pub enum Patch {
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Text {
-    /// The key (`locales/en.json`).
+    /// The key (`locales/en.json`); a counted text's without its `.one` or `.other`.
     pub key: String,
     /// The count, for a counted text (its `.one` and `.other` forms).
     pub n: Option<u32>,
@@ -253,6 +253,14 @@ impl Text {
             key: key.into(),
             n: None,
             params: HashMap::new(),
+        }
+    }
+
+    /// A counted text (its `.one` and `.other` forms), `{count}` filled with `n`.
+    pub fn counted(key: &str, n: u32) -> Self {
+        Text {
+            n: Some(n),
+            ..Text::new(key)
         }
     }
 

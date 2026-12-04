@@ -6,6 +6,7 @@
 // copied into the store as it comes, in one batch.
 
 import { $batch, $reactive } from "jq79";
+import { t, tn, type MessageKey, type PluralKey } from "../i18n";
 import { isDesktop } from "../platform";
 import type { Details, Input, Intent, Output, Patch, RowsView, Tab, Text } from "./wire";
 
@@ -18,6 +19,11 @@ export const engineView = $reactive({
   /** Where the engine runs, for the spike's own display. */
   runtime: "" as "" | "wasm" | "native"
 });
+
+/** A text the engine sent, in the person's language (locales/*.json, the catalogues it was written for). */
+export function say(text: Text): string {
+  return text.n == null ? t(text.key as MessageKey, text.params) : tn(text.key as PluralKey, text.n, text.params);
+}
 
 /** Copies patches into the store, in one batch. */
 export function apply(patches: Patch[]): void {

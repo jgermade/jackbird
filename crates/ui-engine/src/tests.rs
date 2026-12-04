@@ -249,7 +249,7 @@ fn failures_and_unread_files_say_so() {
     assert_eq!(
         failed.patches,
         vec![Patch::Notice(Some(
-            Text::new("library.openFailed").with("message", "denied")
+            Text::new("message.openFailed").with("reason", "denied")
         ))]
     );
     // An outcome nobody waits for is dropped.
@@ -267,11 +267,9 @@ fn failures_and_unread_files_say_so() {
             }],
         },
     );
-    assert!(read.patches.contains(&Patch::Notice(Some(Text {
-        key: "library.unread".into(),
-        n: Some(1),
-        params: HashMap::new(),
-    }))));
+    assert!(read.patches.contains(&Patch::Notice(Some(
+        Text::counted("message.readFailed", 1).with("name", "music")
+    ))));
 }
 
 #[test]

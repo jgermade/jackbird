@@ -10,7 +10,7 @@ The UI is built with [jq79](https://github.com/jgermade/jq79) components, and no
 other UI framework, and no app-wide stylesheet (each view and component styles itself over the
 Deck theme's tokens). Code lives in four layers, and an import that crosses them the wrong way fails
 `npm test` (`scripts/check-layers.mjs`; `import type` is exempt, since it is erased, and so are
-assets such as styles, fonts and images):
+assets such as styles, fonts and images, and the texts' catalogues in `locales/`):
 
 | Folder | What | May import |
 | --- | --- | --- |
@@ -96,10 +96,12 @@ The one exception is UI translations. The interface is available in English and 
 English as the source and the fallback: every string is written in English first, and its
 Spanish translation lives only in the Spanish translation file.
 
-So no UI text is written inline. Each one is a key in `src/lib/locales/en.ts`, with its Spanish in
-`src/lib/locales/es.ts`, and is read with `t("key", { param })`. A counted text has `.one` and
+So no UI text is written inline. Each one is a key in `locales/en.json`, with its Spanish in
+`locales/es.json` (data every interface reads: the web app through `src/lib/locales/`, the UI
+engine and the Flutter app), and is read with `t("key", { param })`. A counted text has `.one` and
 `.other` forms and is read with `t.n("key", count)`. The compiler rejects a Spanish catalogue
-missing a key, and `npm test` rejects one whose `{placeholders}` differ from the English. A view
+missing a key, and `cargo test -p jackbird-ui-engine` rejects one with a key English lacks or whose
+`{placeholders}` differ from the English, and a key the engine uses that English lacks. A view
 gets `t` from `src/lib/i18n.ts`; a component, which may not import `lib/`, receives it as a prop.
 The app's name is the `app.name` key.
 

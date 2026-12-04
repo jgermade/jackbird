@@ -46,6 +46,8 @@ struct Root {
     unasked: Vec<String>,
     /// `ReadTags` under way.
     reading: usize,
+    /// Files whose tags could not be read.
+    unread: u32,
     walked: bool,
     expanded: BTreeSet<String>,
     picked: Option<String>,
@@ -223,6 +225,7 @@ impl Engine {
                     tracks: BTreeMap::new(),
                     unasked: Vec::new(),
                     reading: 0,
+                    unread: 0,
                     walked: false,
                     expanded: BTreeSet::new(),
                     picked: None,
@@ -284,29 +287,29 @@ impl Engine {
                     }
                 }
                 if !unread.is_empty() {
-                    self.notice = Some(Text {
-                        key: "library.unread".into(),
-                        n: Some(unread.len() as u32),
-                        params: HashMap::new(),
-                    });
+                    root.unread += unread.len() as u32;
+                    self.notice = Some(Text::counted("message.readFailed", root.unread).with("name", &root.label));
                 }
                 self.ask_tags(index, requests);
             }
             (Waiting::Tags(id), Outcome::Failed { message, .. }) => {
                 if let Some(index) = self.root_index(&id) {
-                    self.roots[index].reading -= 1;
-                    self.notice = Some(Text::new("library.readFailed").with("message", message));
+                    let root = &mut self.roots[index];
+                    root.reading -= 1;
+                    let text = Text::new("message.tagsFailed").with("name", &root.label);
+                    self.notice = Some(text.with("reason", message));
                     self.ask_tags(index, requests);
                 }
             }
-            (Waiting::Walk(id), Outcome::Failed { message, .. }) => {
+            // The app's own words for it, which give no reason.
+            (Waiting::Walk(id), Outcome::Failed { .. }) => {
                 if let Some(index) = self.root_index(&id) {
                     self.roots[index].walked = true;
                 }
-                self.notice = Some(Text::new("library.walkFailed").with("message", message));
+                self.notice = Some(Text::new("message.scanFailed"));
             }
             (Waiting::Pick, Outcome::Failed { message, .. }) => {
-                self.notice = Some(Text::new("library.openFailed").with("message", message));
+                self.notice = Some(Text::new("message.openFailed").with("reason", message));
             }
             // A dialog closed, a folder released, an outcome for another effect: nothing changes.
             _ => {}

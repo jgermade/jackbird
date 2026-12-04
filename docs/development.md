@@ -94,10 +94,11 @@ embedded in a release binary (`npm run build` first) and served from the same or
 ## Translations
 
 The interface is in English (the source and the fallback) and Spanish. No text is written inline:
-each one is a key in `src/lib/locales/en.ts`, with its Spanish in `src/lib/locales/es.ts`, and is
-read with `t("key", { param })`, or `t.n("key", count)` for a counted text with `.one` and
-`.other` forms. The compiler rejects a Spanish catalogue that misses a key, and `npm test` rejects
-one whose `{placeholders}` differ from the English.
+each one is a key in `locales/en.json`, with its Spanish in `locales/es.json`, and is read with
+`t("key", { param })`, or `t.n("key", count)` for a counted text with `.one` and `.other` forms.
+The web app, the UI engine and the Flutter app read the same files. The compiler rejects a Spanish
+catalogue that misses a key, and `cargo test -p jackbird-ui-engine` rejects one with an extra key
+or whose `{placeholders}` differ from the English.
 
 ## The Deck theme
 

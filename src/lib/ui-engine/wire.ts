@@ -201,7 +201,7 @@ export type Patch = { "part": "tabs", "value": Array<Tab> } | { "part": "rows", 
 
 export type Text = { 
 /**
- * The key (`locales/en.json`).
+ * The key (`locales/en.json`); a counted text's without its `.one` or `.other`.
  */
 key: string, 
 /**
