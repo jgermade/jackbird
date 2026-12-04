@@ -36,7 +36,7 @@ pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
-pub use player::{AHEAD, PlayerAct, QueueView, Replace, key_of};
+pub use player::{AHEAD, PlayerAct, QueueView, Replace, Resume, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
@@ -743,6 +743,19 @@ pub enum Intent {
         queue: PlaybackQueue,
         /// Its current track.
         index: u32,
+        /// Where in it, and whether it played.
+        #[serde(default)]
+        resume: Resume,
+    },
+    /// Where the player is in the track it holds (`root:track`), and the track's length (0 while
+    /// unknown): what counts a play, and where the music is.
+    TrackProgress {
+        /// The track.
+        key: String,
+        /// Seconds into it.
+        at: f64,
+        /// Its length.
+        length: f64,
     },
 }
 
@@ -1298,6 +1311,13 @@ pub enum Patch {
     Lookup(Box<LookupView>),
     /// A short word that comes and goes by itself (a toast): tracks queued.
     Toast(Text),
+    /// A track played (past half of it, or four minutes): counted where its root counts plays (F3).
+    Played {
+        /// Its root.
+        root: String,
+        /// Its path.
+        path: String,
+    },
     /// The items of the menu open.
     Menu {
         /// Its items, in order.
@@ -1813,7 +1833,8 @@ impl Library {
             Intent::ResumeQueue => self.resume_queue(),
             Intent::CueCurrent => self.cue_current(),
             Intent::SetQueue { queue, index, repeat } => self.set_queue(queue, index, repeat),
-            Intent::RestoreQueue { queue, index } => self.restore_queue(queue, index),
+            Intent::RestoreQueue { queue, index, resume } => self.restore_queue(queue, index, resume),
+            Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length),
             Intent::SaveTags {
                 job,
                 root,

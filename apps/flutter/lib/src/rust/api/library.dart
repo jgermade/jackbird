@@ -199,6 +199,19 @@ sealed class LibraryIntent with _$LibraryIntent {
     required bool on_,
   }) = LibraryIntent_Playing;
 
+  /// Where the app's player is in the track it holds (`root:track`), and its length (0 while
+  /// unknown): what counts a play.
+  const factory LibraryIntent.trackProgress({
+    /// The track.
+    required String key,
+
+    /// Seconds into it.
+    required double at,
+
+    /// Its length.
+    required double length,
+  }) = LibraryIntent_TrackProgress;
+
   /// The repeat key.
   const factory LibraryIntent.turnRepeat() = LibraryIntent_TurnRepeat;
 
@@ -278,6 +291,15 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// Play, pause or resume, or again from the start.
     required PlayerAct act,
   }) = LibraryPatch_Player;
+
+  /// A track played (past half of it, or four minutes): counted where its root counts plays.
+  const factory LibraryPatch.played({
+    /// Its root.
+    required String root,
+
+    /// Its path.
+    required String path,
+  }) = LibraryPatch_Played;
 
   /// Which file is being written (a save's).
   const factory LibraryPatch.writing(Writing field0) = LibraryPatch_Writing;

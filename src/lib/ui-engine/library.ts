@@ -272,6 +272,13 @@ export function onPlayerAct(run: (act: PlayerAct) => void): void {
   playerActor = run;
 }
 
+/** A play the engine counted (F3): lib/player.ts has it counted where its root counts plays. */
+let playCounter: (root: string, path: string) => void = () => undefined;
+
+export function onPlayed(count: (root: string, path: string) => void): void {
+  playCounter = count;
+}
+
 /** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
 let keeper: (session: Session<FileSystemDirectoryHandle | string>) => void = () => undefined;
 
@@ -548,6 +555,9 @@ function apply(patch: LibraryPatch): void {
     }
     case "player":
       playerActor(patch.act);
+      break;
+    case "played":
+      playCounter(patch.root, patch.path);
       break;
   }
 }

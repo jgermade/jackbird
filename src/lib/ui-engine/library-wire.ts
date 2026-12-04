@@ -211,7 +211,8 @@ export type LibraryIntent =
   | { type: "resumeQueue" }
   | { type: "cueCurrent" }
   | { type: "setQueue"; queue?: PlaybackQueue | null; index?: number; repeat?: Repeat }
-  | { type: "restoreQueue"; queue: PlaybackQueue; index: number }
+  | { type: "restoreQueue"; queue: PlaybackQueue; index: number; resume?: Resume }
+  | { type: "trackProgress"; key: string; at: number; length: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
   | ({ type: "settings" } & Settings)
@@ -426,6 +427,7 @@ export type LibraryPatch =
   | ({ part: "search" } & SearchView)
   | ({ part: "queue" } & QueueView)
   | { part: "player"; act: PlayerAct }
+  | { part: "played"; root: string; path: string }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
   | ({ part: "toast" } & Text)
   | { part: "menu"; items: MenuItem[] }
@@ -488,7 +490,12 @@ export type QueueView = {
   cue: string | null;
   /** Asking whether a disc played replaces the tracks queued on purpose. */
   asking: boolean;
+  /** Where the current track comes back to after a reload, until it is loaded there. */
+  resume: Resume | null;
 };
+
+/** Where a track comes back to: the second, and whether it plays. */
+export type Resume = { at: number; play: boolean };
 
 /** What the player is asked to do with the track it holds. */
 export type PlayerAct = "play" | "toggle" | "restart";

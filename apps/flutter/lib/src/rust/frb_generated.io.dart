@@ -148,6 +148,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Replace dco_decode_box_autoadd_replace(dynamic raw);
 
   @protected
+  Resume dco_decode_box_autoadd_resume(dynamic raw);
+
+  @protected
   RowsView dco_decode_box_autoadd_rows_view(dynamic raw);
 
   @protected
@@ -487,6 +490,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Replace? dco_decode_opt_box_autoadd_replace(dynamic raw);
 
   @protected
+  Resume? dco_decode_opt_box_autoadd_resume(dynamic raw);
+
+  @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw);
 
   @protected
@@ -578,6 +584,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Replace dco_decode_replace(dynamic raw);
+
+  @protected
+  Resume dco_decode_resume(dynamic raw);
 
   @protected
   RootView dco_decode_root_view(dynamic raw);
@@ -788,6 +797,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Replace sse_decode_box_autoadd_replace(SseDeserializer deserializer);
+
+  @protected
+  Resume sse_decode_box_autoadd_resume(SseDeserializer deserializer);
 
   @protected
   RowsView sse_decode_box_autoadd_rows_view(SseDeserializer deserializer);
@@ -1173,6 +1185,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Replace? sse_decode_opt_box_autoadd_replace(SseDeserializer deserializer);
 
   @protected
+  Resume? sse_decode_opt_box_autoadd_resume(SseDeserializer deserializer);
+
+  @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
     SseDeserializer deserializer,
   );
@@ -1274,6 +1289,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Replace sse_decode_replace(SseDeserializer deserializer);
+
+  @protected
+  Resume sse_decode_resume(SseDeserializer deserializer);
 
   @protected
   RootView sse_decode_root_view(SseDeserializer deserializer);
@@ -1541,6 +1559,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_replace(Replace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_resume(Resume self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_rows_view(
@@ -2014,6 +2035,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_resume(
+    Resume? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_scope_view(
     ScopeView? self,
     SseSerializer serializer,
@@ -2135,6 +2162,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_replace(Replace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_resume(Resume self, SseSerializer serializer);
 
   @protected
   void sse_encode_root_view(RootView self, SseSerializer serializer);

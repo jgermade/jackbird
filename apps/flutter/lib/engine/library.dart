@@ -64,6 +64,9 @@ class LibraryModel extends ChangeNotifier {
   /// What the engine asks of the app's player (play, pause or resume, again from the start).
   void Function(PlayerAct act)? onPlayerAct;
 
+  /// A play the engine counted (F3): the app counts it where its root counts plays.
+  void Function(String root, String path)? onPlayed;
+
   /// A short word to show for a while (tracks queued): the app shows it as a toast.
   void Function(Text text)? onToast;
 
@@ -123,6 +126,8 @@ class LibraryModel extends ChangeNotifier {
           queue = field0;
         case engine.LibraryPatch_Player(:final act):
           onPlayerAct?.call(act);
+        case engine.LibraryPatch_Played(:final root, :final path):
+          onPlayed?.call(root, path);
         case engine.LibraryPatch_Writing(:final field0):
           writing = field0;
         case engine.LibraryPatch_Dialog():

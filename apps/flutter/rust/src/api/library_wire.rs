@@ -72,6 +72,7 @@ pub use jackbird_ui_engine::library::PlaylistDialogView;
 pub use jackbird_ui_engine::library::PlaylistMode;
 pub use jackbird_ui_engine::library::QueueView;
 pub use jackbird_ui_engine::library::Replace;
+pub use jackbird_ui_engine::library::Resume;
 pub use jackbird_ui_engine::library::RootView;
 pub use jackbird_ui_engine::library::Scope;
 pub use jackbird_ui_engine::library::ScopeView;
@@ -1266,6 +1267,8 @@ pub struct _QueueView {
     pub cue: Option<String>,
     /// Asking whether a disc played replaces the tracks queued on purpose.
     pub asking: bool,
+    /// Where the current track comes back to after a reload, until it is loaded there.
+    pub resume: Option<Resume>,
 }
 
 /// What the interface's player is asked to do with the track it holds.
@@ -1288,4 +1291,13 @@ pub enum _Replace {
     Save,
     /// Replace it now.
     Replace,
+}
+
+/// Where a track comes back to: the second, and whether it plays.
+#[frb(mirror(Resume))]
+pub struct _Resume {
+    /// Seconds into it.
+    pub at: f64,
+    /// It plays again.
+    pub play: bool,
 }

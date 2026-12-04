@@ -86,6 +86,8 @@ void main() {
     final model = LibraryModel();
     final acts = <PlayerAct>[];
     model.onPlayerAct = acts.add;
+    final plays = <String>[];
+    model.onPlayed = (root, path) => plays.add('$root:$path');
     model.apply([
       LibraryPatch.queue(QueueView(
         queue: PlaybackQueue(items: [QueueItem(rootId: 'a', trackId: 'x.mp3')], sourceLabel: ''),
@@ -96,10 +98,13 @@ void main() {
         hasNext: false,
         hasPrevious: false,
         asking: false,
+        resume: Resume(at: 12.5, play: true),
       )),
       const LibraryPatch.player(act: PlayerAct.play),
+      const LibraryPatch.played(root: 'a', path: 'x.mp3'),
     ]);
     expect(model.queue?.queue?.items.single.trackId, 'x.mp3');
     expect(acts, [PlayerAct.play]);
+    expect(plays, ['a:x.mp3']);
   });
 }

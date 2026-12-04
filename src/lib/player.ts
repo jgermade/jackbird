@@ -15,7 +15,6 @@ import { bufferedTo, rangesOf } from "../helpers/buffered";
 import { fileUrl } from "../helpers/output";
 import { formatDuration } from "../helpers/format";
 import { codecFamily, codecLabel, type CodecFamily } from "../helpers/formats";
-import { countsAsPlayed } from "../helpers/plays";
 import { parsePlaybackState } from "../helpers/session";
 import { DISPLAY_BANDS, SPECTRUM_DECIBELS, SPECTRUM_FFT, SPECTRUM_RANGE, SPECTRUM_SMOOTHING, SPECTRUM_TILT, foldBands, spectrumBands } from "../helpers/spectrum";
 import { streamInfo, streamInfoNeeds, type StreamInfo } from "../helpers/stream-info";
@@ -33,7 +32,7 @@ import { library } from "./library";
 import { Opaque } from "./opaque";
 import { playback } from "./playback";
 import { say } from "./ui-engine";
-import { act, dispatch, onPlayerAct, onQueue } from "./ui-engine/library";
+import { act, dispatch, onPlayed, onPlayerAct, onQueue } from "./ui-engine/library";
 import type { PlayerAct, QueueView } from "./ui-engine/library-wire";
 import { SESSION_KEYS, readSession, writeSession } from "./storage";
 
@@ -100,7 +99,7 @@ function keyOf(item: QueueItem): string {
 }
 
 /** The queue as the engine sent it last (library/player.rs): what plays after the current track, and the keys. */
-let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false };
+let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false, resume: null };
 
 /** Whether the keys have a track to go to; and whether a disc waits for the person's answer (views/replace-queue-dialog.html). */
 export const queueKeys = $reactive({ hasNext: false, hasPrevious: false, asking: false });
@@ -118,6 +117,9 @@ onQueue((next) => {
 });
 
 onPlayerAct((asked) => obey(asked));
+
+// A play counted by the engine (F3): where its root counts plays (the family library's server).
+onPlayed((root, path) => played(root, path));
 
 /** One track of the queue, as its dialog lists it. */
 export type QueueEntry = {
@@ -201,13 +203,11 @@ const PHONE_AHEAD = 50;
 // the file it opened, and the date the library gave it then.
 let loadedKey: string | null = null;
 let loaded: { rootId: string; relativePath: string; lastModified?: number } | null = null;
-/** The load whose play was counted (F3). */
-let countedFor: { rootId: string; relativePath: string; lastModified?: number } | null = null;
 let media: MediaHandle | null = null;
 
-// After a reload: the track to come back to, where in it, and whether it was
-// playing (see restorePlayback). Taken by the load of that track.
-let resumeAt: { key: string; position: number; play: boolean } | null = null;
+// The track to come back to in another output (switchOutput), where in it, and whether it was
+// playing. Taken by the load of that track. After a reload, the engine says it (`resume`).
+let switchAt: { key: string; position: number; play: boolean } | null = null;
 // A track to load without playing it (the first one added to an empty queue, or the one that
 // became current when the current one left the queue while the music was paused) is the engine's
 // `cue`, given up by it once something plays.
@@ -607,8 +607,8 @@ async function load(current: NowPlaying | null): Promise<void> {
     media = opened;
     setSource(opened, current.key);
     void sendNext();
-    const resume = resumeAt?.key === key ? resumeAt : null;
-    resumeAt = null;
+    const resume = switchAt?.key === key ? switchAt : view.resume ? { position: view.resume.at, play: view.resume.play } : null;
+    switchAt = null;
     if (resume) {
       // Back after a reload: at the same second, playing if it was.
       audio.currentTime = resume.position;
@@ -659,11 +659,8 @@ function wire(element: TwinAudio | NativeAudio | PhoneAudio): void {
   element.addEventListener("timeupdate", () => {
     if (element !== audio) return;
     playback.position = element.currentTime;
-    // A play of the family library's counts once (F3).
-    if (loaded && countedFor !== loaded && countsAsPlayed(element.currentTime, element.duration)) {
-      countedFor = loaded;
-      played(loaded.rootId, loaded.relativePath);
-    }
+    // Where it is: the engine counts a play (F3, `played` below) and knows where the music is.
+    if (loadedKey) void dispatch({ type: "trackProgress", key: loadedKey, at: element.currentTime, length: Number.isFinite(element.duration) ? element.duration : 0 });
   });
   element.addEventListener("durationchange", () => {
     if (element !== audio) return;
@@ -765,7 +762,7 @@ function switchOutput(): void {
   const current = $toRaw(nowPlaying).value;
   const target = native && output.kind !== "embedded" ? native : embedded;
   if (!audio || !current || !loadedKey || audio === target) return;
-  resumeAt = { key: loadedKey, position: audio.currentTime, play: !audio.paused };
+  switchAt = { key: loadedKey, position: audio.currentTime, play: !audio.paused };
   loadedKey = null;
   void load(current);
 }
@@ -981,7 +978,7 @@ function savePlayback(): void {
     return;
   }
   // A track still coming back after a reload is where it is coming back to.
-  const position = resumeAt ? resumeAt.position : audio && audio.src ? audio.currentTime : $toRaw(playback).position;
+  const position = switchAt ? switchAt.position : view.resume ? view.resume.at : audio && audio.src ? audio.currentTime : $toRaw(playback).position;
   writeSession(SESSION_KEYS.playback, JSON.stringify({ queue, index, position, playing }));
 }
 
@@ -993,12 +990,7 @@ function savePlayback(): void {
  */
 export function restorePlayback(): void {
   const saved = parsePlaybackState(readSession(SESSION_KEYS.playback));
-  const item = saved?.queue.items[saved.index];
-  if (!saved || !item || !$toRaw(library).roots.some((root) => root.id === item.rootId)) {
-    return;
-  }
-  resumeAt = { key: keyOf(item), position: saved.position, play: saved.playing };
-  act({ type: "restoreQueue", queue: saved.queue, index: saved.index });
+  if (saved) act({ type: "restoreQueue", queue: saved.queue, index: saved.index, resume: { at: saved.position, play: saved.playing } });
 }
 
 /**

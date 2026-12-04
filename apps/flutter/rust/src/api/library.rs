@@ -69,6 +69,13 @@ pub enum LibraryPatch {
         /// Play, pause or resume, or again from the start.
         act: PlayerAct,
     },
+    /// A track played (past half of it, or four minutes): counted where its root counts plays.
+    Played {
+        /// Its root.
+        root: String,
+        /// Its path.
+        path: String,
+    },
     /// Which file is being written (a save's).
     Writing(Writing),
     /// The selection's dialog (F2 draws it).
@@ -193,6 +200,7 @@ impl From<Patch> for LibraryPatch {
             Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
             Patch::Queue(view) => LibraryPatch::Queue(*view),
             Patch::Player { act } => LibraryPatch::Player { act },
+            Patch::Played { root, path } => LibraryPatch::Played { root, path },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
             Patch::Dialog(view) => LibraryPatch::Dialog {
                 open: view.open,
@@ -375,6 +383,16 @@ pub enum LibraryIntent {
         /// It plays.
         on: bool,
     },
+    /// Where the app's player is in the track it holds (`root:track`), and its length (0 while
+    /// unknown): what counts a play.
+    TrackProgress {
+        /// The track.
+        key: String,
+        /// Seconds into it.
+        at: f64,
+        /// Its length.
+        length: f64,
+    },
     /// The repeat key.
     TurnRepeat,
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
@@ -426,6 +444,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::QueuePrevious => Intent::QueuePrevious,
             LibraryIntent::TrackEnded => Intent::TrackEnded,
             LibraryIntent::Playing { on } => Intent::Playing { on },
+            LibraryIntent::TrackProgress { key, at, length } => Intent::TrackProgress { key, at, length },
             LibraryIntent::TurnRepeat => Intent::TurnRepeat,
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::ClearQueue => Intent::ClearQueue,

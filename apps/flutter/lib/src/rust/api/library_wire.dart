@@ -1622,6 +1622,9 @@ class QueueView {
   /// Asking whether a disc played replaces the tracks queued on purpose.
   final bool asking;
 
+  /// Where the current track comes back to after a reload, until it is loaded there.
+  final Resume? resume;
+
   const QueueView({
     this.queue,
     this.label,
@@ -1632,6 +1635,7 @@ class QueueView {
     required this.hasPrevious,
     this.cue,
     required this.asking,
+    this.resume,
   });
 
   @override
@@ -1644,7 +1648,8 @@ class QueueView {
       hasNext.hashCode ^
       hasPrevious.hashCode ^
       cue.hashCode ^
-      asking.hashCode;
+      asking.hashCode ^
+      resume.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1659,7 +1664,8 @@ class QueueView {
           hasNext == other.hasNext &&
           hasPrevious == other.hasPrevious &&
           cue == other.cue &&
-          asking == other.asking;
+          asking == other.asking &&
+          resume == other.resume;
 }
 
 /// What reading a track's name would do.
@@ -1918,6 +1924,28 @@ enum Replace {
 
   /// Replace it now.
   replace,
+}
+
+/// Where a track comes back to: the second, and whether it plays.
+class Resume {
+  /// Seconds into it.
+  final double at;
+
+  /// It plays again.
+  final bool play;
+
+  const Resume({required this.at, required this.play});
+
+  @override
+  int get hashCode => at.hashCode ^ play.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Resume &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          play == other.play;
 }
 
 /// A root as its tab and the library around it show it.

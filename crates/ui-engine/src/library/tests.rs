@@ -3879,6 +3879,7 @@ fn the_menus_patches_go_as_json() {
             has_previous: true,
             cue: Some("r:a.mp3".into()),
             asking: false,
+            resume: Some(Resume { at: 12.5, play: true }),
         })),
     ];
     for patch in patches {
@@ -3895,4 +3896,84 @@ fn the_menus_patches_go_as_json() {
     })
     .unwrap();
     assert_eq!(json, serde_json::json!({ "part": "player", "act": "restart" }));
+}
+
+#[test]
+fn a_play_counts_once_and_a_reload_comes_back_where_it_was() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into()],
+        at: 0,
+        label: "A".into(),
+        toggle: false,
+    }));
+    let progress = |library: &mut Library, key: &str, at: f64| {
+        library.input(intent(Intent::TrackProgress {
+            key: key.into(),
+            at,
+            length: 100.0,
+        }))
+    };
+    let plays = |output: &Output| {
+        output
+            .patches
+            .iter()
+            .filter_map(|patch| match patch {
+                Patch::Played { root, path } => Some(format!("{root}:{path}")),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        plays(&progress(&mut library, "r:A/a.mp3", 49.0)).is_empty(),
+        "not yet half"
+    );
+    assert_eq!(plays(&progress(&mut library, "r:A/a.mp3", 50.0)), vec!["r:A/a.mp3"]);
+    assert!(
+        plays(&progress(&mut library, "r:A/a.mp3", 70.0)).is_empty(),
+        "counted once"
+    );
+    // A report of another track (one the player let go) changes nothing.
+    assert!(plays(&progress(&mut library, "r:A/b.mp3", 70.0)).is_empty());
+    // The next track counts on its own; back to the first, it counts again.
+    library.input(intent(Intent::QueueNext));
+    assert_eq!(plays(&progress(&mut library, "r:A/b.mp3", 60.0)), vec!["r:A/b.mp3"]);
+    library.input(intent(Intent::QueuePrevious));
+    assert_eq!(plays(&progress(&mut library, "r:A/a.mp3", 60.0)), vec!["r:A/a.mp3"]);
+
+    // After a reload: the queue as far as its roots reopened, the current track where it was.
+    let mut library = self::library();
+    shelf_root(&mut library);
+    let queue = PlaybackQueue {
+        items: vec![
+            QueueItem {
+                root_id: "gone".into(),
+                track_id: "x.mp3".into(),
+                queued: None,
+                mixed: None,
+            },
+            QueueItem {
+                root_id: "r".into(),
+                track_id: "A/b.mp3".into(),
+                queued: None,
+                mixed: None,
+            },
+        ],
+        source_label: "Mine".into(),
+    };
+    let output = library.input(intent(Intent::RestoreQueue {
+        queue,
+        index: 1,
+        resume: Resume { at: 42.0, play: true },
+    }));
+    assert_eq!(played(&output), Some((vec!["A/b.mp3".into()], 0)));
+    assert!(player_acts(&output).is_empty(), "the player plays it there itself");
+    let view = library.queue_view();
+    assert_eq!(view.resume, Some(Resume { at: 42.0, play: true }));
+    assert_eq!(view.label, Some(Text::plain("Mine")));
+    // Loaded there, it is not resumed again.
+    progress(&mut library, "r:A/b.mp3", 42.0);
+    assert_eq!(library.queue_view().resume, None);
 }

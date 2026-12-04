@@ -2,67 +2,6 @@
   "module": "plays",
   "cases": [
     {
-      "name": "counts half a song, or four minutes of a long one",
-      "fn": "countsAsPlayed",
-      "calls": [
-        [
-          [
-            59,
-            120
-          ],
-          false
-        ],
-        [
-          [
-            60,
-            120
-          ],
-          true
-        ],
-        [
-          [
-            239,
-            1200
-          ],
-          false
-        ],
-        [
-          [
-            240,
-            1200
-          ],
-          true
-        ],
-        [
-          [
-            0.25,
-            0.5
-          ],
-          true
-        ]
-      ]
-    },
-    {
-      "name": "counts nothing without a duration",
-      "fn": "countsAsPlayed",
-      "calls": [
-        [
-          [
-            10,
-            0
-          ],
-          false
-        ],
-        [
-          [
-            10,
-            -5
-          ],
-          false
-        ]
-      ]
-    },
-    {
       "name": "reads the songs of a playlist of one's own folder",
       "fn": "ownPlaylistPaths",
       "calls": [

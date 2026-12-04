@@ -106,7 +106,11 @@ track to go to, the track to load paused) and asks the player to `play`, `toggle
 The sound stays each interface's: `src/lib/player.ts` drives the browser's elements, the desktop
 app's native player and the phone's, loads the current track, hands the next ones ahead from the
 queue's `upcoming`, and tells the engine what happened (`playing`, `trackEnded`, `queueAdvanced`
-when a player began the next one by itself). The queue's patch is applied at once, not at a
+when a player began the next one by itself, and `trackProgress`: where it is in the track it
+holds). From those reports the engine counts a play once the song played half its length or four
+minutes (`played`, F3: the page has it counted on the family library's server), and after a reload
+it gives back the current track with where to resume (`resume`) until the player has loaded it
+there. The queue's patch is applied at once, not at a
 reading's pace, after any patch waiting before it (a rename's new ids), so the player never sees a
 track missing.
 

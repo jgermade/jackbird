@@ -9,6 +9,7 @@
 use super::shelf::{How, ToPlay};
 use super::{Library, Patch};
 use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, upcoming};
+use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
     PlaybackQueue, QueueItem, QueuePosition, add_to, clear_played, clear_upcoming, drop_items, has_queued, jump_to,
     mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
@@ -49,6 +50,18 @@ pub struct QueueView {
     pub cue: Option<String>,
     /// Asking whether a disc played replaces the tracks queued on purpose.
     pub asking: bool,
+    /// Where the current track comes back to after a reload, until it is loaded there.
+    pub resume: Option<Resume>,
+}
+
+/// Where a track comes back to: the second, and whether it plays.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Resume {
+    /// Seconds into it.
+    pub at: f64,
+    /// It plays again.
+    pub play: bool,
 }
 
 /// What the interface's player is asked to do with the track it holds.
@@ -94,6 +107,13 @@ pub(super) struct Player {
     waiting: Option<Disc>,
     asking: bool,
     replace_on_save: bool,
+    /// Where the current track (by key) comes back to after a reload.
+    resume: Option<(String, Resume)>,
+    /// The track (by key) whose play was counted, while it stays current (F3).
+    counted: Option<String>,
+    /// Where the player is in the current track, and its length, as it says.
+    at: f64,
+    length: f64,
 }
 
 /// What a queue's item is keyed on: its root and its id.
@@ -163,10 +183,39 @@ impl Library {
         player.position = next;
         let key = self.current().map(key_of);
         let player = &mut self.player;
+        if player.resume.as_ref().map(|(at, _)| at) != key.as_ref() {
+            player.resume = None;
+        }
+        if player.counted != key {
+            player.counted = None;
+            player.at = 0.0;
+            player.length = 0.0;
+        }
         if paused && key.is_some() {
             player.cue = key;
         } else if player.cue != key {
             player.cue = None;
+        }
+    }
+
+    /// Where the player is in the track `key` (stale reports of another track are ignored): the
+    /// track it came back to after a reload is loaded there; past half of it (or four minutes),
+    /// its play counts once (`played`).
+    pub(super) fn track_progress(&mut self, key: &str, at: f64, length: f64) {
+        let Some(item) = self.current() else { return };
+        if key_of(item) != key {
+            return;
+        }
+        let (root, path) = (item.root_id.clone(), item.track_id.clone());
+        let player = &mut self.player;
+        player.at = at;
+        player.length = length;
+        if player.resume.as_ref().is_some_and(|(of, _)| of == key) {
+            player.resume = None;
+        }
+        if player.counted.as_deref() != Some(key) && counts_as_played(at, length) {
+            player.counted = Some(key.to_string());
+            self.events.push(Patch::Played { root, path });
         }
     }
 
@@ -449,7 +498,7 @@ impl Library {
     }
 
     /// The queue kept before a reload, as far as its roots reopened: it plays from where it was.
-    pub(super) fn restore_queue(&mut self, queue: PlaybackQueue, index: u32) {
+    pub(super) fn restore_queue(&mut self, queue: PlaybackQueue, index: u32, resume: Resume) {
         let open: HashSet<String> = self.roots.iter().map(|root| root.id.clone()).collect();
         let label = (!queue.source_label.is_empty()).then(|| Text::plain(&queue.source_label));
         let saved = QueuePosition {
@@ -460,7 +509,8 @@ impl Library {
             index: i64::from(index),
         };
         if let Some(back) = restore_queue(&saved, &open) {
-            self.play_position(back, label);
+            self.put_position(back, label, false);
+            self.player.resume = self.current().map(|item| (key_of(item), resume));
         }
     }
 
@@ -486,10 +536,23 @@ impl Library {
                 item.track_id = to.clone();
             }
         }
-        if let Some(cue) = &self.player.cue
-            && let Some((_, to)) = renames.iter().find(|(from, _)| format!("{root}:{from}") == *cue)
+        let player = &mut self.player;
+        let moved = |key: &str| {
+            renames
+                .iter()
+                .find(|(from, _)| format!("{root}:{from}") == key)
+                .map(|(_, to)| format!("{root}:{to}"))
+        };
+        if let Some(to) = player.cue.as_deref().and_then(moved) {
+            player.cue = Some(to);
+        }
+        if let Some(to) = player.counted.as_deref().and_then(moved) {
+            player.counted = Some(to);
+        }
+        if let Some((key, _)) = player.resume.as_mut()
+            && let Some(to) = moved(key)
         {
-            self.player.cue = Some(format!("{root}:{to}"));
+            *key = to;
         }
     }
 
@@ -517,6 +580,7 @@ impl Library {
             has_previous: total > 0 && previous != index,
             cue: player.cue.clone(),
             asking: player.asking,
+            resume: player.resume.as_ref().map(|(_, resume)| *resume),
         }
     }
 }
