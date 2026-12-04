@@ -12,6 +12,7 @@
 //! P0's slice: open folders as tabs, read their tags in batches, the tree of Files (opened and
 //! closed, a window of it on screen), and a track picked and its details.
 
+pub mod domain;
 pub mod text;
 pub mod tree;
 pub mod wire;

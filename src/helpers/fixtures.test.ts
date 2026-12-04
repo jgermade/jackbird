@@ -1,0 +1,56 @@
+// The shared fixtures (fixtures/helpers/*.json, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, D7):
+// every case run against the TypeScript helper it names. crates/ui-engine/tests/fixtures.rs runs the
+// same files against the Rust ones, so the two cannot drift. See fixtures/helpers/README.md.
+
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, it } from "node:test";
+
+type Fixture = { module: string; cases: { name: string; fn: string; calls: [unknown[], unknown][] }[] };
+
+const folder = new URL("../../fixtures/helpers/", import.meta.url);
+
+/** `undefined` as `null`, and an object's `null` or missing fields alike (dropped), as JSON has them. */
+export function normal(value: unknown): unknown {
+  if (value === undefined || value === null) return null;
+  if (Array.isArray(value)) return value.map(normal);
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(value)) {
+      const kept = normal(field);
+      if (kept !== null) out[key] = kept;
+    }
+    return out;
+  }
+  return value;
+}
+
+const files = readdirSync(folder).filter((name) => name.endsWith(".json")).sort();
+
+describe("the shared fixtures", () => {
+  it("are there", () => assert.ok(files.length > 0));
+
+  for (const file of files) {
+    const fixture = JSON.parse(readFileSync(new URL(file, folder), "utf8")) as Fixture;
+    describe(fixture.module, () => {
+      it("is named as its file", () => assert.equal(`${fixture.module}.json`, file));
+      for (const testCase of fixture.cases) {
+        it(`${testCase.fn}: ${testCase.name}`, async () => {
+          const module = (await import(`./${fixture.module}.ts`)) as Record<string, unknown>;
+          const fn = module[testCase.fn];
+          assert.equal(typeof fn, "function", `${fixture.module}.${testCase.fn} is not exported`);
+          for (const [args, expected] of testCase.calls) {
+            const got = (fn as (...args: unknown[]) => unknown)(...args.map((arg) => (arg === null ? undefined : arg)));
+            assert.deepEqual(normal(got), normal(expected), `${testCase.fn}(${JSON.stringify(args).slice(1, -1)})`);
+          }
+        });
+      }
+    });
+  }
+});
+
+describe("normal", () => {
+  it("drops null and undefined fields, deeply", () => {
+    assert.deepEqual(normal({ a: undefined, b: null, c: [undefined, { d: null, e: 1 }] }), { c: [null, { e: 1 }] });
+  });
+});
