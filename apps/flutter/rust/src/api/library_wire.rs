@@ -14,6 +14,9 @@ pub use jackbird_ui_engine::domain::levels::Levels;
 pub use jackbird_ui_engine::domain::lists::ListCard;
 pub use jackbird_ui_engine::domain::lists::ListEntry;
 pub use jackbird_ui_engine::domain::lists::ListKind;
+pub use jackbird_ui_engine::domain::rename::ReadStatus;
+pub use jackbird_ui_engine::domain::rename::RenamePlan;
+pub use jackbird_ui_engine::domain::rename::RenameStatus;
 pub use jackbird_ui_engine::domain::scope::Crumb;
 pub use jackbird_ui_engine::domain::types::AudioProps;
 pub use jackbird_ui_engine::domain::types::LibraryView;
@@ -27,10 +30,12 @@ pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Caps;
 pub use jackbird_ui_engine::library::DialogTab;
+pub use jackbird_ui_engine::library::Direction;
 pub use jackbird_ui_engine::library::DiscView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
+pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::RootView;
 pub use jackbird_ui_engine::library::Scope;
@@ -587,4 +592,67 @@ pub enum _DialogTab {
     Rename,
     /// Removing them.
     Danger,
+}
+
+/// Which way the Rename tab works.
+#[frb(mirror(Direction))]
+pub enum _Direction {
+    /// The tags give the file's name.
+    ToName,
+    /// The name (and its folders) gives the tags.
+    FromName,
+    /// A database gives them (lookup, step 7).
+    Lookup,
+}
+
+/// A file renamed: its path before and after.
+#[frb(mirror(Moved))]
+pub struct _Moved {
+    /// Its path before.
+    pub from: String,
+    /// And now.
+    pub to: String,
+}
+
+/// What a track's rename would do.
+#[frb(mirror(RenameStatus))]
+pub enum _RenameStatus {
+    /// A new name.
+    Ok,
+    /// Nothing.
+    Same,
+    /// No name left.
+    Empty,
+    /// A name taken.
+    Clash,
+}
+
+/// What renaming one track would do.
+#[frb(mirror(RenamePlan))]
+pub struct _RenamePlan {
+    /// The track.
+    pub track_id: String,
+    /// Its path.
+    pub from: String,
+    /// Its new path.
+    pub to: String,
+    /// The new file name, extension included.
+    pub name: String,
+    /// The part of the path the pattern names, before.
+    pub shown_from: String,
+    /// And after.
+    pub shown: String,
+    /// What it would do.
+    pub status: RenameStatus,
+}
+
+/// What reading a track's name would do.
+#[frb(mirror(ReadStatus))]
+pub enum _ReadStatus {
+    /// Set tags.
+    Ok,
+    /// Nothing new.
+    Same,
+    /// The name does not match.
+    Nomatch,
 }

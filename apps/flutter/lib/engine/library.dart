@@ -38,6 +38,9 @@ class LibraryModel extends ChangeNotifier {
   engine.LibraryPatch_Dialog? dialog;
   TrackMetadata? dialogForm;
 
+  /// The dialog's Rename tab, while it shows (F2 draws it).
+  engine.LibraryPatch_Rename? rename;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -101,7 +104,11 @@ class LibraryModel extends ChangeNotifier {
           dialog = patch;
         case engine.LibraryPatch_DialogForm(:final field0):
           dialogForm = field0;
-        // No job is started from here yet (F2's dialogs).
+        case engine.LibraryPatch_Rename():
+          rename = patch;
+        // No queue nor playlists of its own follow a rename yet (P4, P3's step 4), and no job is
+        // started from here yet (F2's dialogs).
+        case engine.LibraryPatch_Renamed():
         case engine.LibraryPatch_JobDone():
           break;
       }

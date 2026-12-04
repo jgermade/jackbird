@@ -245,6 +245,17 @@ export async function runCheckIfAsked(): Promise<void> {
       const after = await source.inspect(track.relativePath);
       const held = library.roots.find((one) => one.id === root.id)?.tracks.find((one) => one.id === track.id);
       report.engineSave = { ...end, title: after.metadata?.title, held: held?.metadata.title, id: !!after.metadata?.jackbirdTrackId, native: isNativeRoot(root.id) };
+      // A rename into a folder the pattern names (P3, step 3): the engine's job, natively too.
+      const engine = await import("../ui-engine/library");
+      engine.act({ type: "clearSelection" });
+      engine.act({ type: "pick", track: track.id });
+      await engine.dispatch({ type: "openDialog", tab: "rename", editor: true });
+      await engine.dispatch({ type: "renameDirection", direction: "toName" });
+      await engine.dispatch({ type: "renamePattern", pattern: "Renamed/%filename% (engine)" });
+      const renamed = await engine.renameTracks();
+      const to = `Renamed/${track.name.replace(/\.mp3$/, "")} (engine).mp3`;
+      const ids = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineRename = { ...renamed, to, moved: !!(await source.vfs.stat(to)), gone: !(await source.vfs.stat(track.relativePath)), held: ids.includes(to) };
     }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);

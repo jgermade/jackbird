@@ -11,6 +11,7 @@
 
 mod dialog;
 mod find;
+mod rename;
 mod save;
 mod session;
 mod shelf;
@@ -20,6 +21,7 @@ mod verify;
 
 pub use dialog::{DialogTab, DialogView};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
+pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
 pub use session::{Kept, KeptRoot};
 pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
@@ -336,6 +338,26 @@ pub enum Intent {
         /// Its BPM.
         bpm: String,
     },
+    /// The Rename tab's pattern, as typed (the interface keeps it, and is not sent it back).
+    RenamePattern {
+        /// The pattern.
+        pattern: String,
+    },
+    /// Which way the Rename tab works.
+    RenameDirection {
+        /// The way.
+        direction: Direction,
+    },
+    /// Renames the dialog's tracks by the pattern: a job, ended by [`Patch::JobDone`].
+    RenameTracks {
+        /// Its number.
+        job: u64,
+    },
+    /// Writes the tags the dialog's tracks' names give (step 1's save, under `job`).
+    ReadNames {
+        /// Its number.
+        job: u64,
+    },
     /// The form saved to the dialog's tracks: a job, as [`Intent::SaveTags`].
     SaveDialog {
         /// The page's number for it.
@@ -476,6 +498,29 @@ pub enum Effect {
         /// In the family library: the full checksum of the version read (a song changed since is
         /// refused, `stale`).
         expected: Option<String>,
+    },
+    /// Whether a file is there: [`Outcome::Stat`].
+    Stat {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+    },
+    /// Make a folder (and those above it), where the source can: [`Outcome::Finished`].
+    Mkdir {
+        /// The root.
+        root: String,
+        /// The folder.
+        path: String,
+    },
+    /// Move a file to a new path: [`Outcome::Finished`].
+    Rename {
+        /// The root.
+        root: String,
+        /// Its path.
+        from: String,
+        /// Its new path.
+        to: String,
     },
 }
 
@@ -626,6 +671,11 @@ pub enum Outcome {
         /// What it is now (its tags are those asked for).
         inspection: Inspection,
     },
+    /// Whether a file is there.
+    Stat {
+        /// It is.
+        found: bool,
+    },
     /// The effect failed.
     Failed {
         /// A stable code.
@@ -747,6 +797,17 @@ pub enum Patch {
     Dialog(DialogView),
     /// Its form, as the engine changed it (what is typed is not sent back).
     DialogForm(Box<TrackMetadata>),
+    /// The selection dialog's Rename tab, while it shows.
+    Rename(RenameView),
+    /// Files of a root renamed, sent before the tracks patch that has them under their new ids
+    /// (an interface renames its tracks in place first): the queue, the player and the playlists
+    /// follow (P4 and step 4 move them).
+    Renamed {
+        /// The root.
+        root: String,
+        /// Each file's path before and after.
+        moved: Vec<Moved>,
+    },
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -894,6 +955,8 @@ enum Kind {
     Save,
     /// A save's song read again.
     Reread,
+    /// A step of a file's renaming.
+    Rename(rename::Step),
     /// The verifier's, for its run.
     Verify {
         run: u64,
@@ -913,6 +976,7 @@ struct Sent {
     notice: Option<Notice>,
     writing: Option<Writing>,
     dialog: Option<DialogView>,
+    rename: Option<RenameView>,
 }
 
 /// The open roots and their reading.
@@ -947,6 +1011,8 @@ pub struct Library {
     writing: Writing,
     /// The selection's dialog.
     dialog: dialog::Dialog,
+    /// The Rename tab, and a renaming under way.
+    renamer: rename::Renamer,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -982,6 +1048,7 @@ impl Library {
             save: None,
             writing: Writing::default(),
             dialog: dialog::Dialog::default(),
+            renamer: rename::Renamer::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1159,6 +1226,9 @@ impl Library {
                 if self.save.as_ref().is_some_and(|job| job.root == root) {
                     self.save_closed();
                 }
+                if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
+                    self.rename_closed();
+                }
                 self.request(Effect::Release { root }, None, requests);
             }
             Intent::Record {
@@ -1233,6 +1303,10 @@ impl Library {
             Intent::ClearBpms => self.clear_bpms(),
             Intent::BpmFound { track, bpm } => self.bpm_found(&track, bpm),
             Intent::SaveDialog { job } => self.save_dialog(job, requests),
+            Intent::RenamePattern { pattern } => self.rename_pattern(pattern),
+            Intent::RenameDirection { direction } => self.rename_direction(direction),
+            Intent::RenameTracks { job } => self.rename_tracks(job, requests),
+            Intent::ReadNames { job } => self.read_names(job, requests),
         }
     }
 
@@ -1291,6 +1365,7 @@ impl Library {
             }
             (Kind::Save, outcome) => self.saved(outcome, requests),
             (Kind::Reread, outcome) => self.reread(outcome, requests),
+            (Kind::Rename(step), outcome) => self.rename_step(step, outcome, requests),
             (Kind::Playlists, Outcome::Playlists { playlists }) => {
                 if let Some(root) = self.root_mut(&root) {
                     root.playlists = playlists;
@@ -1847,6 +1922,7 @@ impl Library {
             self.write_meta(id, requests);
         } else {
             self.meta_written(id, failed);
+            self.rename_written(id);
         }
     }
 
@@ -1889,7 +1965,12 @@ impl Library {
     }
 
     fn patches(&mut self) -> Vec<Patch> {
-        let mut patches = Vec::new();
+        // Files renamed go first: an interface renames its tracks in place, and the tracks patch
+        // after it finds them so.
+        let (mut patches, events): (Vec<Patch>, Vec<Patch>) = std::mem::take(&mut self.events)
+            .into_iter()
+            .partition(|patch| matches!(patch, Patch::Renamed { .. }));
+        self.events = events;
         let active = self.active.clone();
         let roots: Vec<RootView> = self
             .roots
@@ -1956,6 +2037,11 @@ impl Library {
         if self.sent.dialog.as_ref() != Some(&dialog) {
             self.sent.dialog = Some(dialog.clone());
             patches.push(Patch::Dialog(dialog));
+        }
+        let rename = self.rename_view();
+        if self.sent.rename.as_ref() != Some(&rename) {
+            self.sent.rename = Some(rename.clone());
+            patches.push(Patch::Rename(rename));
         }
         if let Some(form) = self.dialog_form() {
             patches.push(Patch::DialogForm(Box::new(form)));

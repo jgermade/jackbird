@@ -60,20 +60,20 @@ pub struct DialogView {
 pub(super) struct Dialog {
     open: bool,
     tab: DialogTab,
-    targets: Option<Vec<String>>,
+    pub(super) targets: Option<Vec<String>>,
     form: TrackMetadata,
     confirmed: Vec<String>,
-    scope: Scope,
+    pub(super) scope: Scope,
     bpms: Ordered<String>,
-    /// The save it started.
-    job: Option<u64>,
+    /// The save (or renaming) it started.
+    pub(super) job: Option<u64>,
     /// The form changed by the engine: sent.
     pub(super) form_changed: bool,
 }
 
 impl Library {
     /// The tracks the dialog works on, in the library's order.
-    fn dialog_tracks(&self) -> Vec<&Track> {
+    pub(super) fn dialog_tracks(&self) -> Vec<&Track> {
         let Some(root) = self.active_root() else {
             return Vec::new();
         };
@@ -250,6 +250,11 @@ impl Library {
             self.dialog.confirmed.clear();
             self.dialog.form_changed = true;
         }
+    }
+
+    /// Whether the dialog shows its Rename tab.
+    pub(super) fn dialog_open_on_rename(&self) -> bool {
+        self.dialog.open && self.dialog.tab == DialogTab::Rename
     }
 
     /// What the dialog shows now (its varied fields read only while it is open).

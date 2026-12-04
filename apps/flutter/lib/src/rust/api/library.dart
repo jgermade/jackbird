@@ -274,6 +274,39 @@ sealed class LibraryPatch with _$LibraryPatch {
   const factory LibraryPatch.dialogForm(TrackMetadata field0) =
       LibraryPatch_DialogForm;
 
+  /// The dialog's Rename tab, while it shows (F2 draws it).
+  const factory LibraryPatch.rename({
+    /// What renaming each track would do.
+    required List<RenamePlan> plans,
+
+    /// What reading each track's name would set.
+    required List<LibraryRead> reads,
+
+    /// The fields the pattern reads, once each.
+    required List<String> fields,
+
+    /// The renaming can run.
+    required bool runnable,
+
+    /// How many files it renames.
+    required int count,
+
+    /// How many tracks reading their names changes.
+    required int readCount,
+
+    /// Examples from the first track.
+    Text? example,
+  }) = LibraryPatch_Rename;
+
+  /// Files of a root renamed (the queue and the playlists follow: P4 and step 4).
+  const factory LibraryPatch.renamed({
+    /// The root.
+    required String root,
+
+    /// Each file's path before and after.
+    required List<Moved> moved,
+  }) = LibraryPatch_Renamed;
+
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({
     /// Its number.
@@ -285,4 +318,40 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// A song someone else saved meanwhile was read again.
     required bool stale,
   }) = LibraryPatch_JobDone;
+}
+
+/// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
+class LibraryRead {
+  /// The track.
+  final String trackId;
+
+  /// The part of the path the pattern was matched against.
+  final String from;
+
+  /// The tags read, by field (`title`, `trackNumber`…).
+  final Map<String, String> tags;
+
+  /// What it would do.
+  final ReadStatus status;
+
+  const LibraryRead({
+    required this.trackId,
+    required this.from,
+    required this.tags,
+    required this.status,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^ from.hashCode ^ tags.hashCode ^ status.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LibraryRead &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          from == other.from &&
+          tags == other.tags &&
+          status == other.status;
 }

@@ -51,8 +51,8 @@
   const { ui } = await import("../lib/ui")
   const { activeRoot, dialogTracks } = await import("../lib/workspace")
   const { deleteDialogTracks, deleteWay } = await import("../lib/deleting")
-  const { canRename, readPlan, readSelected, renamePlan, renameSelected, renamer, setRenameDirection, setRenamePattern } = await import("../lib/rename")
-  const { RENAME_PRESETS, completeField, fieldQuery, fieldsFor, fillPattern, patternReader, readSubject } = await import("../helpers/rename")
+  const { readSelected, renameSelected, renamer, renaming, setRenameDirection, setRenamePattern } = await import("../lib/rename")
+  const { RENAME_PRESETS, completeField, fieldQuery, fieldsFor } = await import("../helpers/rename")
   const { nameDiff } = await import("../helpers/namediff")
 
   type Track = {
@@ -167,7 +167,8 @@
 
   // Rename: the pattern (typed, or a preset), its fields, the preview, and its key.
   type Plan = { trackId: string; from: string; name: string; shownFrom: string; shown: string; status: "ok" | "same" | "empty" | "clash" }
-  const plans = (): Plan[] => renamePlan.value.data
+  // The plans are the engine's (library/rename.rs), worked out while this tab shows.
+  const plans = (): Plan[] => renaming.plans.data
   const presetOptions = () => [{ value: "", label: t("rename.custom") }, ...RENAME_PRESETS.map((preset: string) => ({ value: preset, label: preset }))]
   const presetValue = (): string => ((RENAME_PRESETS as readonly string[]).includes(renamer.pattern) ? renamer.pattern : "")
   const pickPreset = (value: string) => {
@@ -175,22 +176,8 @@
   }
   // Under the pattern, examples made from the first track chosen (the fields themselves are offered
   // as a % is typed): what two patterns name it; the other way, the part of its path a pattern with
-  // folders reads.
-  // Patterns to show, the first two whose fields the track has all filled (no example with gaps).
-  const EXAMPLES = ["%track% - %title%", "%artist% - %album% (%year%)", "%artist% - %title%", "%artist% - %album%", "%title%"]
-  // The other way, the deepest its folders allow.
-  const READ_EXAMPLES = ["%artist%/%album%/%track% - %title%", "%album%/%title%", "%title%"]
-  const filled = (pattern: string, track: Track): boolean => (pattern.match(/%\w+%/g) ?? []).every((field) => fillPattern(field, track) !== "")
-  const examples = (): string => {
-    const track = tracks()[0]
-    if (!track) return ""
-    if (fromName()) {
-      const pattern = READ_EXAMPLES.find((one) => readSubject(track.relativePath, one.split("/").length) !== null) ?? "%title%"
-      return t("rename.exampleRead", { pattern, name: readSubject(track.relativePath, pattern.split("/").length) ?? track.name })
-    }
-    const shown = EXAMPLES.filter((pattern) => filled(pattern, track)).slice(0, 2)
-    return t("rename.examples", { examples: shown.map((pattern) => `${pattern} → ${fillPattern(pattern, track)}`).join(" · ") })
-  }
+  // folders reads. The engine's.
+  const examples = (): string => renaming.example
   const fileName = (path: string): string => path.split("/").pop() ?? path
   // The preview's names with what changes marked, when asked for (and when the name changes).
   let diffShown = false
@@ -205,7 +192,7 @@
   const inLibrary = (): boolean => activeRoot.value.data?.source.kind === "library"
   $: loadSongExtras(ui.selectionOpen && ui.selectionTab === "info" && inLibrary() && single() ? single().relativePath : null)
   $: loadLayers(ui.selectionOpen && ui.selectionTab === "info" && inLibrary() && single() ? single().relativePath : null)
-  const renameCount = (): number => plans().filter((plan) => plan.status === "ok").length
+  const renameCount = (): number => renaming.count
   const rename = async () => {
     if (await renameSelected()) closeSelection()
   }
@@ -223,7 +210,7 @@
   const writeLookup = async () => {
     if (await applyLookup()) setRenameDirection("toName")
   }
-  const reads = (): Read[] => readPlan.value.data
+  const reads = (): Read[] => renaming.reads.data
   // The pattern's fields, once each, as the preview's columns: the tag each sets, and its name.
   const READ_COLUMNS: Record<string, { tag: string; label: string }> = {
     track: { tag: "trackNumber", label: "field.track" },
@@ -236,8 +223,8 @@
     composer: { tag: "composer", label: "field.composer" },
     comment: { tag: "comment", label: "field.comment" }
   }
-  const readColumns = () => [...new Set(patternReader(renamer.pattern)?.fields ?? [])].flatMap((field: string) => (READ_COLUMNS[field] ? [READ_COLUMNS[field]] : []))
-  const readCount = (): number => reads().filter((read) => read.status === "ok").length
+  const readColumns = () => renaming.fields.flatMap((field: string) => (READ_COLUMNS[field] ? [READ_COLUMNS[field]] : []))
+  const readCount = (): number => renaming.readCount
   const readLabel = (read: Read): string => (read.status === "same" ? t("rename.same") : read.status === "nomatch" ? t("rename.nomatch") : "")
   const readNames = async () => {
     if (await readSelected()) closeSelection()
@@ -540,7 +527,7 @@
       </span>
       <span :elseif="ui.selectionTab === 'rename'" class="keys">
         <Key variant="ghost" :disabled="library.saving" @click="closeSelection()">{{ t("editor.cancel") }}</Key>
-        <Key variant="primary" :disabled="library.saving || reading() || !canRename(plans())" @click="rename()">{{ library.saving ? t("rename.renaming") : tn("rename.run", renameCount()) }}</Key>
+        <Key variant="primary" :disabled="library.saving || reading() || !renaming.runnable" @click="rename()">{{ library.saving ? t("rename.renaming") : tn("rename.run", renameCount()) }}</Key>
       </span>
       <span :elseif="ui.selectionTab === 'danger'" class="keys">
         <Key variant="ghost" @click="closeSelection()">{{ t("editor.cancel") }}</Key>

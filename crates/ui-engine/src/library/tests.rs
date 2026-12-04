@@ -2446,3 +2446,184 @@ fn the_form_is_merged_into_each_track_and_the_dialog_closes_when_saved() {
     }));
     assert_eq!(dialog_form(&output).unwrap().bpm, "100");
 }
+
+fn renamed_view(output: &Output) -> Option<&RenameView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Rename(view) => Some(view),
+        _ => None,
+    })
+}
+
+fn moved(output: &Output) -> Option<&Vec<Moved>> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Renamed { moved, .. } => Some(moved),
+        _ => None,
+    })
+}
+
+fn rename_on(library: &mut Library, tracks: &[&str], pattern: &str, direction: Direction) -> Output {
+    library.input(intent(Intent::PickMany {
+        tracks: tracks.iter().map(|one| (*one).into()).collect(),
+        on: true,
+    }));
+    open_dialog(library, DialogTab::Rename, None, true);
+    library.input(intent(Intent::RenameDirection { direction }));
+    library.input(intent(Intent::RenamePattern {
+        pattern: pattern.into(),
+    }))
+}
+
+#[test]
+fn the_rename_tab_plans_while_it_shows_and_renames_one_file_at_a_time() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::CurrentRow {
+        row: Some("track:A/b.mp3".into()),
+    }));
+    let output = rename_on(
+        &mut library,
+        &["A/a.mp3", "A/b.mp3"],
+        "new %filename%",
+        Direction::ToName,
+    );
+    let view = renamed_view(&output).unwrap();
+    assert_eq!(
+        view.plans.iter().map(|plan| plan.to.as_str()).collect::<Vec<_>>(),
+        vec!["A/new a.mp3", "A/new b.mp3"]
+    );
+    assert!(view.runnable);
+    assert_eq!(view.count, 2);
+    assert_eq!(view.example.as_ref().unwrap().key, "rename.examples");
+
+    let output = library.input(intent(Intent::RenameTracks { job: 3 }));
+    let stat = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Stat { path, .. } if path == "A/new a.mp3"),
+    );
+    assert_eq!(writing(&output).map(|writing| writing.at), Some(1));
+    assert!(library.busy());
+    // Free on disk; the same folder: moved at once.
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let moving = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Rename { from, to, .. } if from == "A/a.mp3" && to == "A/new a.mp3"),
+    );
+    let output = done(&mut library, moving, Outcome::Finished);
+    let stat = id_of(&output, |effect| matches!(effect, Effect::Stat { .. }));
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let moving = id_of(&output, |effect| matches!(effect, Effect::Rename { .. }));
+    let output = done(&mut library, moving, Outcome::Finished);
+
+    // The root follows at once: ids, records, selection, current row; the player is told, before
+    // the tracks patch (an interface renames them in place first).
+    assert_eq!(moved(&output).unwrap().len(), 2);
+    let at = |renamed: bool| {
+        output
+            .patches
+            .iter()
+            .position(|patch| {
+                matches!(patch, Patch::Renamed { .. }) == renamed
+                    && matches!(patch, Patch::Renamed { .. } | Patch::Tracks { .. })
+            })
+            .unwrap()
+    };
+    assert!(at(true) < at(false));
+    let ids: Vec<&str> = library
+        .tracks("r")
+        .unwrap()
+        .iter()
+        .map(|track| track.id.as_str())
+        .collect();
+    assert!(ids.contains(&"A/new a.mp3") && !ids.contains(&"A/a.mp3"));
+    let track = library
+        .tracks("r")
+        .unwrap()
+        .iter()
+        .find(|track| track.id == "A/new b.mp3")
+        .unwrap();
+    assert_eq!(
+        (track.relative_path.as_str(), track.name.as_str()),
+        ("A/new b.mp3", "new b.mp3")
+    );
+    assert!(library.meta_snapshot("r").unwrap().tracks.get("A/new b.mp3").is_some());
+    assert!(library.meta_snapshot("r").unwrap().tracks.get("A/b.mp3").is_none());
+    let (_, put, removed) = tracks_patch(&output).unwrap();
+    assert_eq!((put.len(), removed.len()), (2, 2));
+    let root = root_view(&output).unwrap();
+    assert_eq!(root.selected, vec!["A/new a.mp3".to_string(), "A/new b.mp3".into()]);
+    assert_eq!(root.active_row_key.as_deref(), Some("track:A/new b.mp3"));
+    assert_eq!(job_done(&output), None, "not before `.meta/` is written");
+
+    let write = id_of(&output, |effect| matches!(effect, Effect::WriteMeta { .. }));
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((3, true, false)));
+    assert_eq!(notice(&output).unwrap().info, Some(Text::counted("message.renamed", 2)));
+    assert!(!dialog(&output).unwrap().open, "closed once renamed");
+    assert!(!library.busy());
+}
+
+#[test]
+fn a_folder_is_made_and_a_name_taken_stops_the_renaming() {
+    let mut library = library();
+    shelf_root(&mut library);
+    rename_on(
+        &mut library,
+        &["B/c.mp3", "top.mp3"],
+        "made/%filename%",
+        Direction::ToName,
+    );
+    let output = library.input(intent(Intent::RenameTracks { job: 4 }));
+    let stat = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Stat { path, .. } if path == "made/c.mp3"),
+    );
+    let output = done(&mut library, stat, Outcome::Stat { found: false });
+    let mkdir = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Mkdir { path, .. } if path == "made"),
+    );
+    let output = done(&mut library, mkdir, Outcome::Finished);
+    let moving = id_of(&output, |effect| matches!(effect, Effect::Rename { .. }));
+    let output = done(&mut library, moving, Outcome::Finished);
+    let stat = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Stat { path, .. } if path == "made/top.mp3"),
+    );
+    // A file the library does not list has that name.
+    let output = done(&mut library, stat, Outcome::Stat { found: true });
+    assert_eq!(moved(&output).unwrap()[0].to, "made/c.mp3");
+    let write = id_of(&output, |effect| matches!(effect, Effect::WriteMeta { .. }));
+    let output = done(&mut library, write, Outcome::Finished);
+    assert_eq!(job_done(&output), Some((4, false, false)));
+    let error = notice(&output).unwrap().error.clone().unwrap();
+    assert_eq!((error.key.as_str(), error.n), ("message.renameFailedAfter", Some(1)));
+    let failure = &error.texts["failure"];
+    assert_eq!(failure.params["name"], "top.mp3");
+    assert_eq!(failure.texts["reason"], Text::new("rename.exists"));
+    assert!(dialog(&output).is_none_or(|view| view.open), "left open");
+
+    // A clash refuses it before anything is done.
+    library.input(intent(Intent::ClearSelection));
+    let output = rename_on(&mut library, &["A/a.mp3", "A/b.mp3"], "same", Direction::ToName);
+    assert!(!renamed_view(&output).unwrap().runnable);
+    let output = library.input(intent(Intent::RenameTracks { job: 5 }));
+    assert_eq!(job_done(&output), Some((5, false, false)));
+    assert!(effects(&output).is_empty());
+}
+
+#[test]
+fn the_names_give_the_tags_through_a_save() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = rename_on(&mut library, &["top.mp3", "A/a.mp3"], "%title%", Direction::FromName);
+    let view = renamed_view(&output).unwrap();
+    assert!(view.plans.is_empty());
+    assert_eq!(view.fields, vec!["title".to_string()]);
+    assert_eq!(view.read_count, 2);
+    assert_eq!(view.example.as_ref().unwrap().key, "rename.exampleRead");
+    let output = library.input(intent(Intent::ReadNames { job: 6 }));
+    let Effect::SaveTags { path, metadata, .. } = effects(&output)[0] else {
+        panic!("a save")
+    };
+    assert_eq!((path.as_str(), metadata.title.as_str()), ("A/a.mp3", "a"));
+}

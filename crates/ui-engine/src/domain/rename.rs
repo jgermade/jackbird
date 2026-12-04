@@ -5,7 +5,8 @@
 use super::metadata::empty_metadata;
 use super::tracks::{first_number, infer_disc_number};
 use super::types::{TextField, Track, TrackMetadata};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, HashMap};
 
 /// The fields a pattern can use.
@@ -32,7 +33,7 @@ pub const RENAME_PRESETS: [&str; 4] = [
 ];
 
 /// What a track's rename would do.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum RenameStatus {
     /// A new name.
@@ -46,7 +47,7 @@ pub enum RenameStatus {
 }
 
 /// What renaming one track would do.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RenamePlan {
     /// The track.
@@ -104,9 +105,10 @@ fn whole(number: f64) -> String {
 }
 
 /// How many digits `%track%` takes in each folder: its tracks' largest total or number, at least two.
-pub fn track_widths(tracks: &[Track]) -> HashMap<String, usize> {
+pub fn track_widths<T: Borrow<Track>>(tracks: &[T]) -> HashMap<String, usize> {
     let mut widths: HashMap<String, usize> = HashMap::new();
     for track in tracks {
+        let track = track.borrow();
         let tag = &track.metadata.track_number;
         let largest = track_total(tag).unwrap_or(0.0).max(track_number(tag).unwrap_or(0.0));
         let width = widths.entry(folder_of(&track.relative_path).into()).or_insert(2);
@@ -203,7 +205,7 @@ pub fn safe_name(name: &str) -> String {
 
 /// What renaming `tracks` by `pattern` would do; a new name clashes with another of the batch or
 /// a track of the library that is not the one renamed, compared without case.
-pub fn plan_renames(tracks: &[Track], pattern: &str, library_paths: &[String]) -> Vec<RenamePlan> {
+pub fn plan_renames<T: Borrow<Track>>(tracks: &[T], pattern: &str, library_paths: &[String]) -> Vec<RenamePlan> {
     let widths = track_widths(tracks);
     let segments: Vec<&str> = pattern.split('/').collect();
     let named = segments.len() - 1;
@@ -217,6 +219,7 @@ pub fn plan_renames(tracks: &[Track], pattern: &str, library_paths: &[String]) -
     let draft: Vec<Draft> = tracks
         .iter()
         .map(|track| {
+            let track = track.borrow();
             let width = widths.get(folder_of(&track.relative_path)).copied().unwrap_or(2);
             let parts: Vec<&str> = track.relative_path.split('/').collect();
             let folders = &parts[..parts.len() - 1];
@@ -301,7 +304,7 @@ pub fn plan_renames(tracks: &[Track], pattern: &str, library_paths: &[String]) -
 pub type ReadTags = BTreeMap<TextField, String>;
 
 /// What reading a track's name would do.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ReadStatus {
     /// Set tags.
@@ -313,7 +316,7 @@ pub enum ReadStatus {
 }
 
 /// What reading one track's name would do.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadPlan {
     /// The track.
@@ -508,11 +511,12 @@ pub fn read_tags(pattern: &str, track: &Track) -> Option<ReadTags> {
 }
 
 /// What reading each track's name by `pattern` would set.
-pub fn plan_reads(tracks: &[Track], pattern: &str) -> Vec<ReadPlan> {
+pub fn plan_reads<T: Borrow<Track>>(tracks: &[T], pattern: &str) -> Vec<ReadPlan> {
     let depth = pattern_reader(pattern).map_or(1, |reader| reader.depth);
     tracks
         .iter()
         .map(|track| {
+            let track = track.borrow();
             let tags = read_tags(pattern, track).unwrap_or_default();
             let from = read_subject(&track.relative_path, depth).unwrap_or_else(|| track.name.clone());
             let status = if tags.is_empty() {

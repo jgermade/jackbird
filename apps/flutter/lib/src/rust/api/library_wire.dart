@@ -9,6 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'wire.dart';
 
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Direction`
+
 /// An album of Details.
 class AlbumView {
   /// Who it is by and its title, without case.
@@ -452,6 +454,28 @@ enum ListKind {
   playlist,
 }
 
+/// A file renamed: its path before and after.
+class Moved {
+  /// Its path before.
+  final String from;
+
+  /// And now.
+  final String to;
+
+  const Moved({required this.from, required this.to});
+
+  @override
+  int get hashCode => from.hashCode ^ to.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Moved &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          to == other.to;
+}
+
 /// What the library says to the person: an error, and a word.
 class Notice {
   /// Something went wrong.
@@ -538,6 +562,90 @@ class PlaylistEntry {
           raw == other.raw &&
           title == other.title &&
           duration == other.duration;
+}
+
+/// What reading a track's name would do.
+enum ReadStatus {
+  /// Set tags.
+  ok,
+
+  /// Nothing new.
+  same,
+
+  /// The name does not match.
+  nomatch,
+}
+
+/// What renaming one track would do.
+class RenamePlan {
+  /// The track.
+  final String trackId;
+
+  /// Its path.
+  final String from;
+
+  /// Its new path.
+  final String to;
+
+  /// The new file name, extension included.
+  final String name;
+
+  /// The part of the path the pattern names, before.
+  final String shownFrom;
+
+  /// And after.
+  final String shown;
+
+  /// What it would do.
+  final RenameStatus status;
+
+  const RenamePlan({
+    required this.trackId,
+    required this.from,
+    required this.to,
+    required this.name,
+    required this.shownFrom,
+    required this.shown,
+    required this.status,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      from.hashCode ^
+      to.hashCode ^
+      name.hashCode ^
+      shownFrom.hashCode ^
+      shown.hashCode ^
+      status.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RenamePlan &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          from == other.from &&
+          to == other.to &&
+          name == other.name &&
+          shownFrom == other.shownFrom &&
+          shown == other.shown &&
+          status == other.status;
+}
+
+/// What a track's rename would do.
+enum RenameStatus {
+  /// A new name.
+  ok,
+
+  /// Nothing.
+  same,
+
+  /// No name left.
+  empty,
+
+  /// A name taken.
+  clash,
 }
 
 /// A root as its tab and the library around it show it.

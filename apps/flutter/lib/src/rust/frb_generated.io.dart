@@ -172,6 +172,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryPatch dco_decode_library_patch(dynamic raw);
 
   @protected
+  LibraryRead dco_decode_library_read(dynamic raw);
+
+  @protected
   LibraryView dco_decode_library_view(dynamic raw);
 
   @protected
@@ -199,10 +202,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LibraryPatch> dco_decode_list_library_patch(dynamic raw);
 
   @protected
+  List<LibraryRead> dco_decode_list_library_read(dynamic raw);
+
+  @protected
   List<ListCard> dco_decode_list_list_card(dynamic raw);
 
   @protected
   List<ListEntry> dco_decode_list_list_entry(dynamic raw);
+
+  @protected
+  List<Moved> dco_decode_list_moved(dynamic raw);
 
   @protected
   List<Patch> dco_decode_list_patch(dynamic raw);
@@ -221,6 +230,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<(String, Text)> dco_decode_list_record_string_text(dynamic raw);
+
+  @protected
+  List<RenamePlan> dco_decode_list_rename_plan(dynamic raw);
 
   @protected
   List<RootView> dco_decode_list_root_view(dynamic raw);
@@ -245,6 +257,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Metadata dco_decode_metadata(dynamic raw);
+
+  @protected
+  Moved dco_decode_moved(dynamic raw);
 
   @protected
   Notice dco_decode_notice(dynamic raw);
@@ -313,10 +328,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaylistEntry dco_decode_playlist_entry(dynamic raw);
 
   @protected
+  ReadStatus dco_decode_read_status(dynamic raw);
+
+  @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
   (String, Text) dco_decode_record_string_text(dynamic raw);
+
+  @protected
+  RenamePlan dco_decode_rename_plan(dynamic raw);
+
+  @protected
+  RenameStatus dco_decode_rename_status(dynamic raw);
 
   @protected
   RootView dco_decode_root_view(dynamic raw);
@@ -545,6 +569,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryPatch sse_decode_library_patch(SseDeserializer deserializer);
 
   @protected
+  LibraryRead sse_decode_library_read(SseDeserializer deserializer);
+
+  @protected
   LibraryView sse_decode_library_view(SseDeserializer deserializer);
 
   @protected
@@ -574,10 +601,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<LibraryRead> sse_decode_list_library_read(SseDeserializer deserializer);
+
+  @protected
   List<ListCard> sse_decode_list_list_card(SseDeserializer deserializer);
 
   @protected
   List<ListEntry> sse_decode_list_list_entry(SseDeserializer deserializer);
+
+  @protected
+  List<Moved> sse_decode_list_moved(SseDeserializer deserializer);
 
   @protected
   List<Patch> sse_decode_list_patch(SseDeserializer deserializer);
@@ -604,6 +637,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RenamePlan> sse_decode_list_rename_plan(SseDeserializer deserializer);
+
+  @protected
   List<RootView> sse_decode_list_root_view(SseDeserializer deserializer);
 
   @protected
@@ -628,6 +664,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Metadata sse_decode_metadata(SseDeserializer deserializer);
+
+  @protected
+  Moved sse_decode_moved(SseDeserializer deserializer);
 
   @protected
   Notice sse_decode_notice(SseDeserializer deserializer);
@@ -704,12 +743,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaylistEntry sse_decode_playlist_entry(SseDeserializer deserializer);
 
   @protected
+  ReadStatus sse_decode_read_status(SseDeserializer deserializer);
+
+  @protected
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   );
 
   @protected
   (String, Text) sse_decode_record_string_text(SseDeserializer deserializer);
+
+  @protected
+  RenamePlan sse_decode_rename_plan(SseDeserializer deserializer);
+
+  @protected
+  RenameStatus sse_decode_rename_status(SseDeserializer deserializer);
 
   @protected
   RootView sse_decode_root_view(SseDeserializer deserializer);
@@ -973,6 +1021,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_library_patch(LibraryPatch self, SseSerializer serializer);
 
   @protected
+  void sse_encode_library_read(LibraryRead self, SseSerializer serializer);
+
+  @protected
   void sse_encode_library_view(LibraryView self, SseSerializer serializer);
 
   @protected
@@ -1006,6 +1057,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_library_read(
+    List<LibraryRead> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_list_card(List<ListCard> self, SseSerializer serializer);
 
   @protected
@@ -1013,6 +1070,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<ListEntry> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_moved(List<Moved> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_patch(List<Patch> self, SseSerializer serializer);
@@ -1045,6 +1105,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_rename_plan(
+    List<RenamePlan> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_root_view(List<RootView> self, SseSerializer serializer);
 
   @protected
@@ -1073,6 +1139,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_metadata(Metadata self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_moved(Moved self, SseSerializer serializer);
 
   @protected
   void sse_encode_notice(Notice self, SseSerializer serializer);
@@ -1171,6 +1240,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_playlist_entry(PlaylistEntry self, SseSerializer serializer);
 
   @protected
+  void sse_encode_read_status(ReadStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_record_string_string(
     (String, String) self,
     SseSerializer serializer,
@@ -1181,6 +1253,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     (String, Text) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_rename_plan(RenamePlan self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rename_status(RenameStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_root_view(RootView self, SseSerializer serializer);

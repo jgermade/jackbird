@@ -14,10 +14,13 @@
 //! (P3 reads them natively), the session kept nowhere yet (F1), a server's library not listed.
 
 use crate::frb_generated::StreamSink;
+use jackbird_ui_engine::Text;
+use jackbird_ui_engine::domain::metadata::field_name;
+use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Notice, Outcome, Patch, RootView, Scope, SearchView,
-    Settings, ShelfPatch, Writing,
+    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch, RootView, Scope,
+    SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -93,6 +96,30 @@ pub enum LibraryPatch {
     },
     /// The dialog's form, as the engine changed it.
     DialogForm(TrackMetadata),
+    /// The dialog's Rename tab, while it shows (F2 draws it).
+    Rename {
+        /// What renaming each track would do.
+        plans: Vec<RenamePlan>,
+        /// What reading each track's name would set.
+        reads: Vec<LibraryRead>,
+        /// The fields the pattern reads, once each.
+        fields: Vec<String>,
+        /// The renaming can run.
+        runnable: bool,
+        /// How many files it renames.
+        count: u32,
+        /// How many tracks reading their names changes.
+        read_count: u32,
+        /// Examples from the first track.
+        example: Option<Text>,
+    },
+    /// Files of a root renamed (the queue and the playlists follow: P4 and step 4).
+    Renamed {
+        /// The root.
+        root: String,
+        /// Each file's path before and after.
+        moved: Vec<Moved>,
+    },
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -102,6 +129,18 @@ pub enum LibraryPatch {
         /// A song someone else saved meanwhile was read again.
         stale: bool,
     },
+}
+
+/// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
+pub struct LibraryRead {
+    /// The track.
+    pub track_id: String,
+    /// The part of the path the pattern was matched against.
+    pub from: String,
+    /// The tags read, by field (`title`, `trackNumber`…).
+    pub tags: HashMap<String, String>,
+    /// What it would do.
+    pub status: ReadStatus,
 }
 
 impl From<Patch> for LibraryPatch {
@@ -151,6 +190,29 @@ impl From<Patch> for LibraryPatch {
                 varied: view.varied,
             },
             Patch::DialogForm(form) => LibraryPatch::DialogForm(*form),
+            Patch::Rename(view) => LibraryPatch::Rename {
+                plans: view.plans,
+                reads: view
+                    .reads
+                    .into_iter()
+                    .map(|read| LibraryRead {
+                        track_id: read.track_id,
+                        from: read.from,
+                        tags: read
+                            .tags
+                            .into_iter()
+                            .map(|(field, value)| (field_name(field), value))
+                            .collect(),
+                        status: read.status,
+                    })
+                    .collect(),
+                fields: view.fields,
+                runnable: view.runnable,
+                count: view.count,
+                read_count: view.read_count,
+                example: view.example,
+            },
+            Patch::Renamed { root, moved } => LibraryPatch::Renamed { root, moved },
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }

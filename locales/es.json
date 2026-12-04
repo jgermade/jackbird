@@ -229,6 +229,8 @@
   "message.renamed.one": "{count} archivo renombrado.",
   "message.renamed.other": "{count} archivos renombrados.",
   "message.renameFailed": "No se pudo renombrar {name}: {reason}.",
+  "message.renameFailedAfter.one": "{failure} Antes se renombró {count} archivo.",
+  "message.renameFailedAfter.other": "{failure} Antes se renombraron {count} archivos.",
   "views.label": "Vistas de la biblioteca",
   "crumbs.label": "Dónde estás",
   "views.files": "Archivos",

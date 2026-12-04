@@ -358,6 +358,21 @@ impl LibraryHost {
                 let outcome = save(&root, &path, &previous, &metadata);
                 self.give(id, outcome, Sent::default());
             }
+            Effect::Stat { path, .. } => {
+                let outcome = match root.stat(&path) {
+                    Ok(found) => Outcome::Stat { found: found.is_some() },
+                    Err(error) => failed(error),
+                };
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Mkdir { path, .. } => {
+                let outcome = root.mkdir(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Rename { from, to, .. } => {
+                let outcome = root.rename(&from, &to).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
             Effect::Delete { paths, .. } => {
                 for path in paths {
                     if let Err(error) = root.delete(&path) {
@@ -390,6 +405,9 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::Wait { root, .. }
         | Effect::Sums { root, .. }
         | Effect::SaveTags { root, .. }
+        | Effect::Stat { root, .. }
+        | Effect::Mkdir { root, .. }
+        | Effect::Rename { root, .. }
         | Effect::Release { root } => Some(root),
         Effect::Keep { .. } => None,
     }
@@ -802,6 +820,70 @@ mod tests {
         assert_eq!(held.full_checksum.as_deref(), Some(file.full_checksum.as_str()));
         let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
         assert!(meta.contains("Written Natively"));
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn files_are_renamed_here_into_a_folder_the_pattern_names() {
+        let at = folder("rename");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        host.input(Input::Intent(Intent::PickMany {
+            tracks: vec![track.id.clone()],
+            on: true,
+        }));
+        host.input(Input::Intent(Intent::OpenDialog {
+            tab: jackbird_ui_engine::library::DialogTab::Rename,
+            track: None,
+            editor: true,
+        }));
+        host.input(Input::Intent(Intent::RenamePattern {
+            pattern: "Moved/%filename% (renamed)".into(),
+        }));
+        let mut next = Some(host.input(Input::Intent(Intent::RenameTracks { job: 4 })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the renaming's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (4, true));
+        let stem = track.name.trim_end_matches(".mp3");
+        let to = format!("Moved/{stem} (renamed).mp3");
+        assert!(at.join(&to).is_file(), "moved into the new folder");
+        assert!(!at.join(&track.relative_path).exists());
+        let ids: Vec<String> = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .map(|one| one.id.clone())
+            .collect();
+        assert!(ids.contains(&to));
+        let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
+        assert!(meta.contains(&to));
         let _ = std::fs::remove_dir_all(&at);
     }
 

@@ -32,7 +32,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, DialogView, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, DialogView, Kept, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
@@ -143,7 +143,25 @@ export const editor = $reactive({
   varied: [] as string[]
 });
 
+/** The selection dialog's Rename tab as the engine works it out (library/rename.rs), while it shows. */
+export const renaming = $reactive({
+  plans: new Opaque<RenamePlan[]>([]),
+  reads: new Opaque<ReadPlan[]>([]),
+  fields: [] as string[],
+  runnable: false,
+  count: 0,
+  readCount: 0,
+  example: ""
+});
+
 type Play = Extract<LibraryPatch, { part: "play" }>;
+
+/** Follows files renamed outside the engine's own state (the queue, the player, the playlists: lib/rename.ts). */
+let follower: (root: string, renames: ReadonlyMap<string, string>) => void = () => undefined;
+
+export function onRenamed(follow: (root: string, renames: ReadonlyMap<string, string>) => void): void {
+  follower = follow;
+}
 
 /** Runs what the engine says plays (lib/workspace.ts gives it the queue). */
 let player: (play: Play) => void = () => undefined;
@@ -329,6 +347,34 @@ function apply(patch: LibraryPatch): void {
       editor.form = form;
       break;
     }
+    case "rename": {
+      if (!same(renaming.plans.data, patch.plans)) renaming.plans = new Opaque(patch.plans);
+      if (!same(renaming.reads.data, patch.reads)) renaming.reads = new Opaque(patch.reads);
+      if (!same(renaming.fields, patch.fields)) renaming.fields = patch.fields;
+      renaming.runnable = patch.runnable;
+      renaming.count = patch.count;
+      renaming.readCount = patch.readCount;
+      renaming.example = patch.example ? say(patch.example) : "";
+      break;
+    }
+    case "renamed": {
+      // Before the tracks patch with their new ids: renamed in place, so each keeps its place (that
+      // patch then finds them so), and the player follows in the same batch, never seeing one missing.
+      const renames = new Map(patch.moved.map((one) => [one.from, one.to]));
+      const nameOf = (path: string): string => path.split("/").pop() ?? path;
+      library.roots = $toRaw(library).roots.map((root) => {
+        if (root.id !== patch.root) return root;
+        const tracks = root.tracks.map((track) => {
+          const to = renames.get(track.id);
+          return to ? { ...track, id: to, relativePath: to, name: nameOf(to) } : track;
+        });
+        const records: Record<string, MetaRecord> = {};
+        for (const [path, record] of Object.entries(root.metaSnapshot.tracks)) records[renames.get(path) ?? path] = record;
+        return { ...root, tracks, metaSnapshot: { ...root.metaSnapshot, tracks: records } };
+      });
+      follower(patch.root, renames);
+      break;
+    }
     case "jobDone": {
       const done = jobs.get(patch.job);
       jobs.delete(patch.job);
@@ -356,6 +402,16 @@ export function saveTags(root: string, items: SaveItem[], scope: Scope): Promise
 /** Saves the selection dialog's form to its tracks (library/dialog.rs), which closes it when every file was written. */
 export function saveDialog(): Promise<{ ok: boolean; stale: boolean }> {
   return job((id) => ({ type: "saveDialog", job: id }));
+}
+
+/** Renames the selection dialog's tracks by the Rename tab's pattern (library/rename.rs); resolves once it ended. */
+export function renameTracks(): Promise<{ ok: boolean; stale: boolean }> {
+  return job((id) => ({ type: "renameTracks", job: id }));
+}
+
+/** Writes the tags the selection dialog's tracks' names give (a save); resolves once it ended. */
+export function readNames(): Promise<{ ok: boolean; stale: boolean }> {
+  return job((id) => ({ type: "readNames", job: id }));
 }
 
 /** Starts a job (its intent made with its number) and waits for its end. */
@@ -728,6 +784,18 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         give(outcome);
         return;
       }
+      case "stat":
+        give({ type: "stat", found: !!(await source.vfs.stat(effect.path)) });
+        return;
+      case "mkdir":
+        // Where the source can make one; elsewhere the rename makes it, or says why not.
+        await source.vfs.mkdir?.(effect.path);
+        give({ type: "finished" });
+        return;
+      case "rename":
+        await source.vfs.rename(effect.from, effect.to);
+        give({ type: "finished" });
+        return;
       case "loadPlaylists": {
         // The store must have the root (playlists.ts reads it there).
         flushNow();

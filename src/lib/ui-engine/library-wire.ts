@@ -31,6 +31,29 @@ export type DialogView = {
   varied: string[];
 };
 
+/** Which way the Rename tab works: the tags give the name, the name gives the tags, or a database does. */
+export type Direction = "toName" | "fromName" | "lookup";
+
+/** What renaming a track would do (domain/rename.rs). */
+export type RenamePlan = { trackId: string; from: string; to: string; name: string; shownFrom: string; shown: string; status: "ok" | "same" | "empty" | "clash" };
+
+/** What reading a track's name would set. */
+export type ReadPlan = { trackId: string; from: string; tags: Record<string, string>; status: "ok" | "same" | "nomatch" };
+
+/** The Rename tab while it shows (library/rename.rs): the plans, the reading's columns, what can run, the examples. */
+export type RenameView = {
+  plans: RenamePlan[];
+  reads: ReadPlan[];
+  fields: string[];
+  runnable: boolean;
+  count: number;
+  readCount: number;
+  example: Text | null;
+};
+
+/** A file renamed. */
+export type Moved = { from: string; to: string };
+
 /** Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is. */
 export type Writing = { at: number; total: number; name: string };
 
@@ -91,7 +114,11 @@ export type LibraryIntent =
   | { type: "setScope"; scope: Scope }
   | { type: "clearBpms" }
   | { type: "bpmFound"; track: string; bpm: string }
-  | { type: "saveDialog"; job: number };
+  | { type: "saveDialog"; job: number }
+  | { type: "renamePattern"; pattern: string }
+  | { type: "renameDirection"; direction: Direction }
+  | { type: "renameTracks"; job: number }
+  | { type: "readNames"; job: number };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
 export type Settings = {
@@ -127,7 +154,10 @@ export type LibraryEffect =
   | { type: "sums"; root: string; paths: string[] }
   | { type: "release"; root: string }
   | { type: "keep"; session: Kept }
-  | { type: "saveTags"; root: string; path: string; previous: TrackMetadata; metadata: TrackMetadata; scope: Scope; expected: string | null };
+  | { type: "saveTags"; root: string; path: string; previous: TrackMetadata; metadata: TrackMetadata; scope: Scope; expected: string | null }
+  | { type: "stat"; root: string; path: string }
+  | { type: "mkdir"; root: string; path: string }
+  | { type: "rename"; root: string; from: string; to: string };
 
 export type Inspection = {
   size: number;
@@ -154,6 +184,7 @@ export type LibraryOutcome =
   | { type: "sums"; done: boolean; sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[]; unread?: { path: string; message: string }[] }
   | { type: "playlists"; playlists: Playlist[] }
   | { type: "saved"; inspection: Inspection }
+  | { type: "stat"; found: boolean }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
@@ -223,6 +254,8 @@ export type LibraryPatch =
   | ({ part: "writing" } & Writing)
   | ({ part: "dialog" } & DialogView)
   | ({ part: "dialogForm" } & TrackMetadata)
+  | ({ part: "rename" } & RenameView)
+  | { part: "renamed"; root: string; moved: Moved[] }
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

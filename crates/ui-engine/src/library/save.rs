@@ -94,7 +94,7 @@ pub(super) struct Job {
 impl Library {
     /// Whether tags are being written: the verifier records nothing meanwhile.
     pub(super) fn busy(&self) -> bool {
-        self.saving || self.save.is_some()
+        self.saving || self.save.is_some() || self.renaming()
     }
 
     /// A save asked for: refused (ended at once, not well) while another runs.
@@ -106,7 +106,7 @@ impl Library {
         scope: Scope,
         requests: &mut Vec<Request>,
     ) {
-        let busy = self.save.is_some();
+        let busy = self.save.is_some() || self.renaming();
         let Some(found) = self.root(root).filter(|_| !busy) else {
             self.events.push(Patch::JobDone {
                 job: id,

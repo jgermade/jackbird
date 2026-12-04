@@ -902,6 +902,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           dco_decode_box_autoadd_track_metadata(raw[1]),
         );
       case 10:
+        return LibraryPatch_Rename(
+          plans: dco_decode_list_rename_plan(raw[1]),
+          reads: dco_decode_list_library_read(raw[2]),
+          fields: dco_decode_list_String(raw[3]),
+          runnable: dco_decode_bool(raw[4]),
+          count: dco_decode_u_32(raw[5]),
+          readCount: dco_decode_u_32(raw[6]),
+          example: dco_decode_opt_box_autoadd_text(raw[7]),
+        );
+      case 11:
+        return LibraryPatch_Renamed(
+          root: dco_decode_String(raw[1]),
+          moved: dco_decode_list_moved(raw[2]),
+        );
+      case 12:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
@@ -910,6 +925,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  LibraryRead dco_decode_library_read(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return LibraryRead(
+      trackId: dco_decode_String(arr[0]),
+      from: dco_decode_String(arr[1]),
+      tags: dco_decode_Map_String_String_None(arr[2]),
+      status: dco_decode_read_status(arr[3]),
+    );
   }
 
   @protected
@@ -989,6 +1018,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<LibraryRead> dco_decode_list_library_read(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_library_read).toList();
+  }
+
+  @protected
   List<ListCard> dco_decode_list_list_card(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_list_card).toList();
@@ -998,6 +1033,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<ListEntry> dco_decode_list_list_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_list_entry).toList();
+  }
+
+  @protected
+  List<Moved> dco_decode_list_moved(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_moved).toList();
   }
 
   @protected
@@ -1034,6 +1075,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<(String, Text)> dco_decode_list_record_string_text(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_record_string_text).toList();
+  }
+
+  @protected
+  List<RenamePlan> dco_decode_list_rename_plan(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_rename_plan).toList();
   }
 
   @protected
@@ -1093,6 +1140,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       genre: dco_decode_String(arr[5]),
       trackNumber: dco_decode_String(arr[6]),
       discNumber: dco_decode_String(arr[7]),
+    );
+  }
+
+  @protected
+  Moved dco_decode_moved(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Moved(
+      from: dco_decode_String(arr[0]),
+      to: dco_decode_String(arr[1]),
     );
   }
 
@@ -1261,6 +1320,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ReadStatus dco_decode_read_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ReadStatus.values[raw as int];
+  }
+
+  @protected
   (String, String) dco_decode_record_string_string(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1278,6 +1343,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('Expected 2 elements, got ${arr.length}');
     }
     return (dco_decode_String(arr[0]), dco_decode_text(arr[1]));
+  }
+
+  @protected
+  RenamePlan dco_decode_rename_plan(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return RenamePlan(
+      trackId: dco_decode_String(arr[0]),
+      from: dco_decode_String(arr[1]),
+      to: dco_decode_String(arr[2]),
+      name: dco_decode_String(arr[3]),
+      shownFrom: dco_decode_String(arr[4]),
+      shown: dco_decode_String(arr[5]),
+      status: dco_decode_rename_status(arr[6]),
+    );
+  }
+
+  @protected
+  RenameStatus dco_decode_rename_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RenameStatus.values[raw as int];
   }
 
   @protected
@@ -2180,6 +2268,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_box_autoadd_track_metadata(deserializer);
         return LibraryPatch_DialogForm(var_field0);
       case 10:
+        var var_plans = sse_decode_list_rename_plan(deserializer);
+        var var_reads = sse_decode_list_library_read(deserializer);
+        var var_fields = sse_decode_list_String(deserializer);
+        var var_runnable = sse_decode_bool(deserializer);
+        var var_count = sse_decode_u_32(deserializer);
+        var var_readCount = sse_decode_u_32(deserializer);
+        var var_example = sse_decode_opt_box_autoadd_text(deserializer);
+        return LibraryPatch_Rename(
+          plans: var_plans,
+          reads: var_reads,
+          fields: var_fields,
+          runnable: var_runnable,
+          count: var_count,
+          readCount: var_readCount,
+          example: var_example,
+        );
+      case 11:
+        var var_root = sse_decode_String(deserializer);
+        var var_moved = sse_decode_list_moved(deserializer);
+        return LibraryPatch_Renamed(root: var_root, moved: var_moved);
+      case 12:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
@@ -2187,6 +2296,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  LibraryRead sse_decode_library_read(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_trackId = sse_decode_String(deserializer);
+    var var_from = sse_decode_String(deserializer);
+    var var_tags = sse_decode_Map_String_String_None(deserializer);
+    var var_status = sse_decode_read_status(deserializer);
+    return LibraryRead(
+      trackId: var_trackId,
+      from: var_from,
+      tags: var_tags,
+      status: var_status,
+    );
   }
 
   @protected
@@ -2308,6 +2432,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<LibraryRead> sse_decode_list_library_read(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <LibraryRead>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_library_read(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<ListCard> sse_decode_list_list_card(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2327,6 +2463,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <ListEntry>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_list_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Moved> sse_decode_list_moved(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Moved>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_moved(deserializer));
     }
     return ans_;
   }
@@ -2400,6 +2548,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <(String, Text)>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_record_string_text(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<RenamePlan> sse_decode_list_rename_plan(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RenamePlan>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_rename_plan(deserializer));
     }
     return ans_;
   }
@@ -2511,6 +2671,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       trackNumber: var_trackNumber,
       discNumber: var_discNumber,
     );
+  }
+
+  @protected
+  Moved sse_decode_moved(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_from = sse_decode_String(deserializer);
+    var var_to = sse_decode_String(deserializer);
+    return Moved(from: var_from, to: var_to);
   }
 
   @protected
@@ -2777,6 +2945,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ReadStatus sse_decode_read_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ReadStatus.values[inner];
+  }
+
+  @protected
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   ) {
@@ -2792,6 +2967,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_field0 = sse_decode_String(deserializer);
     var var_field1 = sse_decode_text(deserializer);
     return (var_field0, var_field1);
+  }
+
+  @protected
+  RenamePlan sse_decode_rename_plan(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_trackId = sse_decode_String(deserializer);
+    var var_from = sse_decode_String(deserializer);
+    var var_to = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_shownFrom = sse_decode_String(deserializer);
+    var var_shown = sse_decode_String(deserializer);
+    var var_status = sse_decode_rename_status(deserializer);
+    return RenamePlan(
+      trackId: var_trackId,
+      from: var_from,
+      to: var_to,
+      name: var_name,
+      shownFrom: var_shownFrom,
+      shown: var_shown,
+      status: var_status,
+    );
+  }
+
+  @protected
+  RenameStatus sse_decode_rename_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return RenameStatus.values[inner];
   }
 
   @protected
@@ -3791,16 +3994,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryPatch_DialogForm(field0: final field0):
         sse_encode_i_32(9, serializer);
         sse_encode_box_autoadd_track_metadata(field0, serializer);
+      case LibraryPatch_Rename(
+        plans: final plans,
+        reads: final reads,
+        fields: final fields,
+        runnable: final runnable,
+        count: final count,
+        readCount: final readCount,
+        example: final example,
+      ):
+        sse_encode_i_32(10, serializer);
+        sse_encode_list_rename_plan(plans, serializer);
+        sse_encode_list_library_read(reads, serializer);
+        sse_encode_list_String(fields, serializer);
+        sse_encode_bool(runnable, serializer);
+        sse_encode_u_32(count, serializer);
+        sse_encode_u_32(readCount, serializer);
+        sse_encode_opt_box_autoadd_text(example, serializer);
+      case LibraryPatch_Renamed(root: final root, moved: final moved):
+        sse_encode_i_32(11, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_moved(moved, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(10, serializer);
+        sse_encode_i_32(12, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_library_read(LibraryRead self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.trackId, serializer);
+    sse_encode_String(self.from, serializer);
+    sse_encode_Map_String_String_None(self.tags, serializer);
+    sse_encode_read_status(self.status, serializer);
   }
 
   @protected
@@ -3894,6 +4127,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_library_read(
+    List<LibraryRead> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_library_read(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_list_card(
     List<ListCard> self,
     SseSerializer serializer,
@@ -3914,6 +4159,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_list_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_moved(List<Moved> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_moved(item, serializer);
     }
   }
 
@@ -3978,6 +4232,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_record_string_text(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_rename_plan(
+    List<RenamePlan> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_rename_plan(item, serializer);
     }
   }
 
@@ -4064,6 +4330,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.genre, serializer);
     sse_encode_String(self.trackNumber, serializer);
     sse_encode_String(self.discNumber, serializer);
+  }
+
+  @protected
+  void sse_encode_moved(Moved self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.from, serializer);
+    sse_encode_String(self.to, serializer);
   }
 
   @protected
@@ -4323,6 +4596,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_read_status(ReadStatus self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_record_string_string(
     (String, String) self,
     SseSerializer serializer,
@@ -4340,6 +4619,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.$1, serializer);
     sse_encode_text(self.$2, serializer);
+  }
+
+  @protected
+  void sse_encode_rename_plan(RenamePlan self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.trackId, serializer);
+    sse_encode_String(self.from, serializer);
+    sse_encode_String(self.to, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.shownFrom, serializer);
+    sse_encode_String(self.shown, serializer);
+    sse_encode_rename_status(self.status, serializer);
+  }
+
+  @protected
+  void sse_encode_rename_status(RenameStatus self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
