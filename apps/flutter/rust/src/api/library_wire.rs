@@ -14,6 +14,11 @@ pub use jackbird_ui_engine::domain::levels::Levels;
 pub use jackbird_ui_engine::domain::lists::ListCard;
 pub use jackbird_ui_engine::domain::lists::ListEntry;
 pub use jackbird_ui_engine::domain::lists::ListKind;
+pub use jackbird_ui_engine::domain::lookup::LookupChange;
+pub use jackbird_ui_engine::domain::lookup::LookupField;
+pub use jackbird_ui_engine::domain::lookup::LookupSource;
+pub use jackbird_ui_engine::domain::lookup::Release;
+pub use jackbird_ui_engine::domain::lookup::ReleaseTrack;
 pub use jackbird_ui_engine::domain::rename::ReadStatus;
 pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
@@ -29,9 +34,12 @@ pub use jackbird_ui_engine::domain::types::TreeRow;
 pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AlbumView;
+pub use jackbird_ui_engine::library::Candidate;
 pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::ChosenView;
 pub use jackbird_ui_engine::library::CopyTab;
 pub use jackbird_ui_engine::library::CopyView;
+pub use jackbird_ui_engine::library::CoverState;
 pub use jackbird_ui_engine::library::DeleteWay;
 pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::Direction;
@@ -44,8 +52,12 @@ pub use jackbird_ui_engine::library::DropView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
+pub use jackbird_ui_engine::library::LookupBusy;
+pub use jackbird_ui_engine::library::LookupCover;
+pub use jackbird_ui_engine::library::LookupView;
 pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
+pub use jackbird_ui_engine::library::PlanView;
 pub use jackbird_ui_engine::library::PlaylistChoice;
 pub use jackbird_ui_engine::library::PlaylistDialogView;
 pub use jackbird_ui_engine::library::PlaylistMode;
@@ -746,6 +758,196 @@ pub struct _CopyView {
     pub label: String,
     /// The other tabs, in their order.
     pub tabs: Vec<CopyTab>,
+}
+
+/// Where a release comes from.
+#[frb(mirror(LookupSource))]
+pub enum _LookupSource {
+    /// MusicBrainz.
+    Musicbrainz,
+    /// Discogs.
+    Discogs,
+}
+
+/// The tags a release gives, and only those.
+#[frb(mirror(LookupField))]
+pub enum _LookupField {
+    Title,
+    Artist,
+    Album,
+    AlbumArtist,
+    TrackNumber,
+    DiscNumber,
+    Year,
+    Genre,
+    MbAlbumId,
+    MbReleaseGroupId,
+    MbAlbumArtistId,
+    MbReleaseTrackId,
+    MbRecordingId,
+    DiscogsReleaseId,
+}
+
+/// One track of a release, where it is on it.
+#[frb(mirror(ReleaseTrack))]
+pub struct _ReleaseTrack {
+    /// Its disc.
+    pub disc: i64,
+    /// Its number on it.
+    pub number: i64,
+    /// Its title.
+    pub title: String,
+    /// Its own artist, else the release's.
+    pub artist: String,
+    /// Its length.
+    pub length_ms: Option<f64>,
+    /// MusicBrainz's recording.
+    pub recording_id: Option<String>,
+    /// MusicBrainz's track of the release.
+    pub release_track_id: Option<String>,
+}
+
+/// A release as either source gives it: a search's summary (no tracks) or the whole of it.
+#[frb(mirror(Release))]
+pub struct _Release {
+    /// Its source.
+    pub source: LookupSource,
+    /// Its id there.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// Its artist.
+    pub artist: String,
+    /// "" when not known.
+    pub year: String,
+    /// Its country.
+    pub country: String,
+    /// "CD", "2×Vinyl", …
+    pub format: String,
+    /// How many tracks, when known.
+    pub track_count: Option<i64>,
+    /// How many discs.
+    pub disc_count: i64,
+    /// The genre most said.
+    pub genre: String,
+    /// Empty in a search's summary.
+    pub tracks: Vec<ReleaseTrack>,
+    /// MusicBrainz's release group.
+    pub release_group_id: Option<String>,
+    /// MusicBrainz's album artist.
+    pub artist_id: Option<String>,
+}
+
+/// One tag a release would change.
+#[frb(mirror(LookupChange))]
+pub struct _LookupChange {
+    /// The tag.
+    pub field: LookupField,
+    /// What the file has.
+    pub from: String,
+    /// What the release says.
+    pub to: String,
+}
+
+/// A release found, and how well it fits the files, 0 to 100.
+#[frb(mirror(Candidate))]
+pub struct _Candidate {
+    /// Its summary.
+    pub release: Release,
+    /// Its fit.
+    pub fit: u32,
+}
+
+/// What is being asked.
+#[frb(mirror(LookupBusy))]
+pub enum _LookupBusy {
+    /// The releases.
+    Search,
+    /// The one chosen, whole.
+    Release,
+}
+
+/// Where the chosen release's cover is.
+#[frb(mirror(CoverState))]
+pub enum _CoverState {
+    /// Being fetched.
+    Loading,
+    /// Here.
+    Ready,
+    /// It has none.
+    Missing,
+    /// Discogs' pictures cannot be read by a page (their server does not allow it).
+    Discogs,
+}
+
+/// The chosen release's cover.
+#[frb(mirror(LookupCover))]
+pub struct _LookupCover {
+    /// Where it is; none before a release is chosen.
+    pub state: Option<CoverState>,
+    /// The picture, scaled, as a data URL.
+    pub data_url: String,
+    /// Written with the fields.
+    pub on: bool,
+}
+
+/// One file of the chosen release's plan, as the table shows it.
+#[frb(mirror(PlanView))]
+pub struct _PlanView {
+    /// The file.
+    pub track_id: String,
+    /// Its file's name.
+    pub name: String,
+    /// The release's track it is.
+    pub track: Option<ReleaseTrack>,
+    /// What would change.
+    pub changes: Vec<LookupChange>,
+}
+
+/// The release chosen.
+#[frb(mirror(ChosenView))]
+pub struct _ChosenView {
+    /// It, whole.
+    pub release: Release,
+    /// Its fit.
+    pub fit: u32,
+    /// Per file, what would change.
+    pub plans: Vec<PlanView>,
+    /// The fields some file would change, as the table's columns (the ids apart).
+    pub columns: Vec<LookupField>,
+    /// The ids some file would change, under one box.
+    pub ids: Vec<LookupField>,
+    /// The files paired with none of its tracks.
+    pub unpaired: u32,
+}
+
+/// The lookup, as its panel shows it.
+#[frb(mirror(LookupView))]
+pub struct _LookupView {
+    /// The album looked for.
+    pub album: String,
+    /// Its artist.
+    pub artist: String,
+    /// Where to look.
+    pub sources: Vec<LookupSource>,
+    /// Whether Discogs' token is known.
+    pub token: bool,
+    /// What is being asked.
+    pub busy: Option<LookupBusy>,
+    /// What failed, each source's.
+    pub errors: Vec<Text>,
+    /// Searched at least once (an empty list then says nothing was found).
+    pub searched: bool,
+    /// The releases found, the best fit first.
+    pub candidates: Vec<Candidate>,
+    /// The one chosen.
+    pub chosen: Option<ChosenView>,
+    /// The fields ticked.
+    pub fields: Vec<LookupField>,
+    /// Its cover.
+    pub cover: LookupCover,
+    /// The files the fields ticked (and the cover) would change.
+    pub count: u32,
 }
 
 /// How a root's songs are deleted, for the Delete tab's text and its key.

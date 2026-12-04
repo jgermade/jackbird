@@ -329,6 +329,9 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// "Copy to…" (F2 draws it).
   const factory LibraryPatch.copy(CopyView field0) = LibraryPatch_Copy;
 
+  /// The album lookup (F2 draws it; its requests are not made here yet).
+  const factory LibraryPatch.lookup(LookupView field0) = LibraryPatch_Lookup;
+
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({
     /// Its number.

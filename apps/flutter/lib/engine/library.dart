@@ -48,6 +48,9 @@ class LibraryModel extends ChangeNotifier {
   DropView? drop;
   CopyView? copy;
 
+  /// The album lookup, as the engine keeps it (F2 draws it).
+  LookupView? lookup;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -119,6 +122,8 @@ class LibraryModel extends ChangeNotifier {
           drop = field0;
         case engine.LibraryPatch_Copy(:final field0):
           copy = field0;
+        case engine.LibraryPatch_Lookup(:final field0):
+          lookup = field0;
         // No queue of its own follows a rename or a deletion yet (P4; the playlists follow in the engine), and
         // no job is started from here yet (F2's dialogs).
         case engine.LibraryPatch_Renamed():

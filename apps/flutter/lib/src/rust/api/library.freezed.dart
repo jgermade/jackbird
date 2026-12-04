@@ -1700,7 +1700,7 @@ extension LibraryPatchPatterns on LibraryPatch {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_Dialog value)?  dialog,TResult Function( LibraryPatch_DialogForm value)?  dialogForm,TResult Function( LibraryPatch_Rename value)?  rename,TResult Function( LibraryPatch_Renamed value)?  renamed,TResult Function( LibraryPatch_Removed value)?  removed,TResult Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult Function( LibraryPatch_Drop value)?  drop,TResult Function( LibraryPatch_Copy value)?  copy,TResult Function( LibraryPatch_JobDone value)?  jobDone,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_Dialog value)?  dialog,TResult Function( LibraryPatch_DialogForm value)?  dialogForm,TResult Function( LibraryPatch_Rename value)?  rename,TResult Function( LibraryPatch_Renamed value)?  renamed,TResult Function( LibraryPatch_Removed value)?  removed,TResult Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult Function( LibraryPatch_Drop value)?  drop,TResult Function( LibraryPatch_Copy value)?  copy,TResult Function( LibraryPatch_Lookup value)?  lookup,TResult Function( LibraryPatch_JobDone value)?  jobDone,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1719,7 +1719,8 @@ return renamed(_that);case LibraryPatch_Removed() when removed != null:
 return removed(_that);case LibraryPatch_PlaylistDialog() when playlistDialog != null:
 return playlistDialog(_that);case LibraryPatch_Drop() when drop != null:
 return drop(_that);case LibraryPatch_Copy() when copy != null:
-return copy(_that);case LibraryPatch_JobDone() when jobDone != null:
+return copy(_that);case LibraryPatch_Lookup() when lookup != null:
+return lookup(_that);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that);case _:
   return orElse();
 
@@ -1738,7 +1739,7 @@ return jobDone(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_Dialog value)  dialog,required TResult Function( LibraryPatch_DialogForm value)  dialogForm,required TResult Function( LibraryPatch_Rename value)  rename,required TResult Function( LibraryPatch_Renamed value)  renamed,required TResult Function( LibraryPatch_Removed value)  removed,required TResult Function( LibraryPatch_PlaylistDialog value)  playlistDialog,required TResult Function( LibraryPatch_Drop value)  drop,required TResult Function( LibraryPatch_Copy value)  copy,required TResult Function( LibraryPatch_JobDone value)  jobDone,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_Dialog value)  dialog,required TResult Function( LibraryPatch_DialogForm value)  dialogForm,required TResult Function( LibraryPatch_Rename value)  rename,required TResult Function( LibraryPatch_Renamed value)  renamed,required TResult Function( LibraryPatch_Removed value)  removed,required TResult Function( LibraryPatch_PlaylistDialog value)  playlistDialog,required TResult Function( LibraryPatch_Drop value)  drop,required TResult Function( LibraryPatch_Copy value)  copy,required TResult Function( LibraryPatch_Lookup value)  lookup,required TResult Function( LibraryPatch_JobDone value)  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
@@ -1757,7 +1758,8 @@ return renamed(_that);case LibraryPatch_Removed():
 return removed(_that);case LibraryPatch_PlaylistDialog():
 return playlistDialog(_that);case LibraryPatch_Drop():
 return drop(_that);case LibraryPatch_Copy():
-return copy(_that);case LibraryPatch_JobDone():
+return copy(_that);case LibraryPatch_Lookup():
+return lookup(_that);case LibraryPatch_JobDone():
 return jobDone(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -1772,7 +1774,7 @@ return jobDone(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_Dialog value)?  dialog,TResult? Function( LibraryPatch_DialogForm value)?  dialogForm,TResult? Function( LibraryPatch_Rename value)?  rename,TResult? Function( LibraryPatch_Renamed value)?  renamed,TResult? Function( LibraryPatch_Removed value)?  removed,TResult? Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult? Function( LibraryPatch_Drop value)?  drop,TResult? Function( LibraryPatch_Copy value)?  copy,TResult? Function( LibraryPatch_JobDone value)?  jobDone,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_Dialog value)?  dialog,TResult? Function( LibraryPatch_DialogForm value)?  dialogForm,TResult? Function( LibraryPatch_Rename value)?  rename,TResult? Function( LibraryPatch_Renamed value)?  renamed,TResult? Function( LibraryPatch_Removed value)?  removed,TResult? Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult? Function( LibraryPatch_Drop value)?  drop,TResult? Function( LibraryPatch_Copy value)?  copy,TResult? Function( LibraryPatch_Lookup value)?  lookup,TResult? Function( LibraryPatch_JobDone value)?  jobDone,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -1791,7 +1793,8 @@ return renamed(_that);case LibraryPatch_Removed() when removed != null:
 return removed(_that);case LibraryPatch_PlaylistDialog() when playlistDialog != null:
 return playlistDialog(_that);case LibraryPatch_Drop() when drop != null:
 return drop(_that);case LibraryPatch_Copy() when copy != null:
-return copy(_that);case LibraryPatch_JobDone() when jobDone != null:
+return copy(_that);case LibraryPatch_Lookup() when lookup != null:
+return lookup(_that);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that);case _:
   return null;
 
@@ -1809,7 +1812,7 @@ return jobDone(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult Function( Writing field0)?  writing,TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult Function( TrackMetadata field0)?  dialogForm,TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult Function( String root,  List<Moved> moved)?  renamed,TResult Function( String root,  List<String> tracks)?  removed,TResult Function( PlaylistDialogView field0)?  playlistDialog,TResult Function( DropView field0)?  drop,TResult Function( CopyView field0)?  copy,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult Function( Writing field0)?  writing,TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult Function( TrackMetadata field0)?  dialogForm,TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult Function( String root,  List<Moved> moved)?  renamed,TResult Function( String root,  List<String> tracks)?  removed,TResult Function( PlaylistDialogView field0)?  playlistDialog,TResult Function( DropView field0)?  drop,TResult Function( CopyView field0)?  copy,TResult Function( LookupView field0)?  lookup,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1827,7 +1830,8 @@ return renamed(_that.root,_that.moved);case LibraryPatch_Removed() when removed 
 return removed(_that.root,_that.tracks);case LibraryPatch_PlaylistDialog() when playlistDialog != null:
 return playlistDialog(_that.field0);case LibraryPatch_Drop() when drop != null:
 return drop(_that.field0);case LibraryPatch_Copy() when copy != null:
-return copy(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return copy(_that.field0);case LibraryPatch_Lookup() when lookup != null:
+return lookup(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that.job,_that.ok,_that.stale);case _:
   return orElse();
 
@@ -1846,7 +1850,7 @@ return jobDone(_that.job,_that.ok,_that.stale);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,required TResult Function( Writing field0)  writing,required TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)  dialog,required TResult Function( TrackMetadata field0)  dialogForm,required TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)  rename,required TResult Function( String root,  List<Moved> moved)  renamed,required TResult Function( String root,  List<String> tracks)  removed,required TResult Function( PlaylistDialogView field0)  playlistDialog,required TResult Function( DropView field0)  drop,required TResult Function( CopyView field0)  copy,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,required TResult Function( Writing field0)  writing,required TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)  dialog,required TResult Function( TrackMetadata field0)  dialogForm,required TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)  rename,required TResult Function( String root,  List<Moved> moved)  renamed,required TResult Function( String root,  List<String> tracks)  removed,required TResult Function( PlaylistDialogView field0)  playlistDialog,required TResult Function( DropView field0)  drop,required TResult Function( CopyView field0)  copy,required TResult Function( LookupView field0)  lookup,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
 return roots(_that.roots);case LibraryPatch_Tracks():
@@ -1864,7 +1868,8 @@ return renamed(_that.root,_that.moved);case LibraryPatch_Removed():
 return removed(_that.root,_that.tracks);case LibraryPatch_PlaylistDialog():
 return playlistDialog(_that.field0);case LibraryPatch_Drop():
 return drop(_that.field0);case LibraryPatch_Copy():
-return copy(_that.field0);case LibraryPatch_JobDone():
+return copy(_that.field0);case LibraryPatch_Lookup():
+return lookup(_that.field0);case LibraryPatch_JobDone():
 return jobDone(_that.job,_that.ok,_that.stale);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -1879,7 +1884,7 @@ return jobDone(_that.job,_that.ok,_that.stale);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult? Function( Writing field0)?  writing,TResult? Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult? Function( TrackMetadata field0)?  dialogForm,TResult? Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult? Function( String root,  List<Moved> moved)?  renamed,TResult? Function( String root,  List<String> tracks)?  removed,TResult? Function( PlaylistDialogView field0)?  playlistDialog,TResult? Function( DropView field0)?  drop,TResult? Function( CopyView field0)?  copy,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,TResult? Function( Writing field0)?  writing,TResult? Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult? Function( TrackMetadata field0)?  dialogForm,TResult? Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult? Function( String root,  List<Moved> moved)?  renamed,TResult? Function( String root,  List<String> tracks)?  removed,TResult? Function( PlaylistDialogView field0)?  playlistDialog,TResult? Function( DropView field0)?  drop,TResult? Function( CopyView field0)?  copy,TResult? Function( LookupView field0)?  lookup,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -1897,7 +1902,8 @@ return renamed(_that.root,_that.moved);case LibraryPatch_Removed() when removed 
 return removed(_that.root,_that.tracks);case LibraryPatch_PlaylistDialog() when playlistDialog != null:
 return playlistDialog(_that.field0);case LibraryPatch_Drop() when drop != null:
 return drop(_that.field0);case LibraryPatch_Copy() when copy != null:
-return copy(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
+return copy(_that.field0);case LibraryPatch_Lookup() when lookup != null:
+return lookup(_that.field0);case LibraryPatch_JobDone() when jobDone != null:
 return jobDone(_that.job,_that.ok,_that.stale);case _:
   return null;
 
@@ -3168,6 +3174,74 @@ class _$LibraryPatch_CopyCopyWithImpl<$Res>
   return _then(LibraryPatch_Copy(
 null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
 as CopyView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Lookup extends LibraryPatch {
+  const LibraryPatch_Lookup(this.field0): super._();
+  
+
+ final  LookupView field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_LookupCopyWith<LibraryPatch_Lookup> get copyWith => _$LibraryPatch_LookupCopyWithImpl<LibraryPatch_Lookup>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Lookup&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.lookup(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_LookupCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_LookupCopyWith(LibraryPatch_Lookup value, $Res Function(LibraryPatch_Lookup) _then) = _$LibraryPatch_LookupCopyWithImpl;
+@useResult
+$Res call({
+ LookupView field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_LookupCopyWithImpl<$Res>
+    implements $LibraryPatch_LookupCopyWith<$Res> {
+  _$LibraryPatch_LookupCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Lookup _self;
+  final $Res Function(LibraryPatch_Lookup) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_Lookup(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as LookupView,
   ));
 }
 

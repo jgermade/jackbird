@@ -49,8 +49,8 @@
   // (the owner, 2026-11-25), not a list under the passkeys.
   let sessionsOpen = false
   // Discogs' token for the album lookup (lib/lookup.ts), optional: typed here, kept in this browser.
-  const { lookup: lookupState, setDiscogsToken } = await import("../lib/lookup")
-  let discogsDraft: string = lookupState.discogsToken
+  const { discogs, setDiscogsToken } = await import("../lib/lookup")
+  let discogsDraft: string = discogs.token
   const forgetDiscogs = () => {
     setDiscogsToken("")
     discogsDraft = ""
@@ -247,8 +247,8 @@
           <Field :label="t('preferences.discogsField')" control="discogs-token">
             <TextInput id="discogs-token" type="password" autocomplete="off" :model="discogsDraft" @input="discogsDraft = $event.detail" />
           </Field>
-          <Key size="sm" :disabled="discogsDraft.trim() === lookupState.discogsToken" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
-          <Key :if="lookupState.discogsToken" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
+          <Key size="sm" :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
+          <Key :if="discogs.token" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
         </div>
       </section>
     </div>

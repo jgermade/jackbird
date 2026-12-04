@@ -20,8 +20,8 @@ use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, Moved, Notice, Outcome,
-    Patch, PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, Moved, Notice,
+    Outcome, Patch, PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -136,6 +136,8 @@ pub enum LibraryPatch {
     Drop(DropView),
     /// "Copy to…" (F2 draws it).
     Copy(CopyView),
+    /// The album lookup (F2 draws it; its requests are not made here yet).
+    Lookup(LookupView),
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -234,6 +236,7 @@ impl From<Patch> for LibraryPatch {
             Patch::PlaylistDialog(view) => LibraryPatch::PlaylistDialog(*view),
             Patch::Drop(view) => LibraryPatch::Drop(*view),
             Patch::Copy(view) => LibraryPatch::Copy(view),
+            Patch::Lookup(view) => LibraryPatch::Lookup(*view),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }

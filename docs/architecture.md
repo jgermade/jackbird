@@ -68,6 +68,16 @@ each copy in (`CopyIn`, and `SendStaged` for an iPod) is an effect the page runs
 (`src/lib/dropping.ts`): an upload to a server, a write through the tab's VFS, or a file staged
 for the iPod.
 
+## The album lookup
+
+The rename tab's "From a database" is the engine's (`crates/ui-engine/src/library/lookup.rs`): the
+album and artist to look for, the releases MusicBrainz and Discogs find (best fit first), each
+source's pace and retries, the release chosen paired with the dialog's tracks, the fields ticked,
+and their writing as a save. Reading the databases' answers, pairing and planning are
+`domain/lookup.rs`. The requests are effects the page runs (`Fetch` after the wait the engine says,
+`FetchCover` scaled on a canvas: `src/lib/lookup.ts`), which keeps where to look and Discogs'
+token.
+
 Beside that flow, `src/main.ts` starts three things:
 
 - **The session** (`src/lib/session.ts`): the open roots and the active one, as the engine says to

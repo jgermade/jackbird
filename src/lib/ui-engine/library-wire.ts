@@ -52,6 +52,61 @@ export type CopyTab = { id: string; label: string; kind: TargetKind | null; why:
 export type CopyView = { open: boolean; label: string; tabs: CopyTab[] };
 export type CopyResult = "added" | "existing" | "failed";
 
+/** The album lookup (library/lookup.rs; its reading of the answers, domain/lookup.rs). */
+export type LookupSource = "musicbrainz" | "discogs";
+export type LookupField =
+  | "title"
+  | "artist"
+  | "album"
+  | "albumArtist"
+  | "trackNumber"
+  | "discNumber"
+  | "year"
+  | "genre"
+  | "mbAlbumId"
+  | "mbReleaseGroupId"
+  | "mbAlbumArtistId"
+  | "mbReleaseTrackId"
+  | "mbRecordingId"
+  | "discogsReleaseId";
+/** One track of a release, where it is on it. */
+export type ReleaseTrack = { disc: number; number: number; title: string; artist: string; lengthMs: number | null; recordingId?: string; releaseTrackId?: string };
+/** A release as either source gives it: a search's summary (no tracks) or the whole of it. */
+export type Release = {
+  source: LookupSource;
+  id: string;
+  title: string;
+  artist: string;
+  year: string;
+  country: string;
+  format: string;
+  trackCount: number | null;
+  discCount: number;
+  genre: string;
+  tracks: ReleaseTrack[];
+  releaseGroupId?: string;
+  artistId?: string;
+};
+export type Candidate = { release: Release; fit: number };
+export type LookupChange = { field: LookupField; from: string; to: string };
+export type LookupPlanView = { trackId: string; name: string; track: ReleaseTrack | null; changes: LookupChange[] };
+export type ChosenView = { release: Release; fit: number; plans: LookupPlanView[]; columns: LookupField[]; ids: LookupField[]; unpaired: number };
+export type CoverState = "loading" | "ready" | "none" | "discogs";
+export type LookupView = {
+  album: string;
+  artist: string;
+  sources: LookupSource[];
+  token: boolean;
+  busy: "search" | "release" | null;
+  errors: Text[];
+  searched: boolean;
+  candidates: Candidate[];
+  chosen: ChosenView | null;
+  fields: LookupField[];
+  cover: { state: CoverState | null; dataUrl: string; on: boolean };
+  count: number;
+};
+
 /** The selection dialog's tabs. */
 export type Tab = "info" | "edit" | "rename" | "danger";
 
@@ -190,6 +245,16 @@ export type LibraryIntent =
   | { type: "askCopy"; root: string; tracks: string[]; label: string }
   | { type: "closeCopy" }
   | { type: "copyTo"; root: string }
+  | { type: "lookupSettings"; sources: LookupSource[]; token: string }
+  | { type: "toggleLookupSource"; source: LookupSource; on: boolean }
+  | { type: "lookupTerms"; album?: string | null; artist?: string | null }
+  | { type: "searchReleases" }
+  | { type: "chooseRelease"; source: LookupSource; id: string }
+  | { type: "leaveRelease" }
+  | { type: "toggleLookupField"; field: LookupField; on: boolean }
+  | { type: "toggleLookupIds"; on: boolean }
+  | { type: "toggleLookupCover"; on: boolean }
+  | { type: "applyLookup"; job: number }
   | { type: "readNames"; job: number }
   | { type: "loadPlaylists"; root: string; files: string[] }
   | { type: "createPlaylist"; job?: number | null; root: string; name: string; tracks: string[] }
@@ -248,7 +313,9 @@ export type LibraryEffect =
   | { type: "rename"; root: string; from: string; to: string }
   | { type: "trash"; root: string; path: string }
   | { type: "copyIn"; root: string; song: SongSource; path: string; tags: TrackMetadata }
-  | { type: "sendStaged"; root: string; any: boolean };
+  | { type: "sendStaged"; root: string; any: boolean }
+  | { type: "fetch"; url: string; headers: Record<string, string>; delayMs: number }
+  | { type: "fetchCover"; url: string; max: number };
 
 export type Inspection = {
   size: number;
@@ -278,6 +345,8 @@ export type LibraryOutcome =
   | { type: "stat"; found: boolean }
   | { type: "copied"; result: CopyResult; why: string }
   | { type: "sent"; count: number }
+  | { type: "fetched"; status: number; text: string }
+  | { type: "picture"; dataUrl: string }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
@@ -352,6 +421,7 @@ export type LibraryPatch =
   | { part: "removed"; root: string; tracks: string[] }
   | ({ part: "drop" } & DropView)
   | ({ part: "copy" } & CopyView)
+  | ({ part: "lookup" } & LookupView)
   | ({ part: "playlistDialog" } & PlaylistDialogView)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 

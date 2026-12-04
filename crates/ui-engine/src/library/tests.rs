@@ -3233,3 +3233,266 @@ fn where_a_drop_cannot_go_is_said() {
     library.input(intent(Intent::DropStarted));
     assert!(!library.drop_view().open, "nothing opens where it cannot go");
 }
+
+fn lookup_view(output: &Output) -> Option<&LookupView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Lookup(view) => Some(&**view),
+        _ => None,
+    })
+}
+
+/// The fetches asked, by address: their ids, addresses and waits.
+fn fetches(output: &Output) -> Vec<(u64, String, f64, BTreeMap<String, String>)> {
+    output
+        .requests
+        .iter()
+        .filter_map(|request| match &request.effect {
+            Effect::Fetch { url, headers, delay_ms } => Some((request.id, url.clone(), *delay_ms, headers.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+fn fetched(status: u16, json: serde_json::Value) -> Outcome {
+    Outcome::Fetched {
+        status,
+        text: json.to_string(),
+    }
+}
+
+/// A/a and A/b in the dialog, on its Rename tab.
+fn looking(library: &mut Library) -> Output {
+    shelf_root(library);
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into()],
+        on: true,
+    }));
+    open_dialog(library, DialogTab::Rename, None, true)
+}
+
+fn musicbrainz_release() -> serde_json::Value {
+    serde_json::json!({
+        "id": "m1",
+        "title": "Album",
+        "date": "2001-02-03",
+        "artist-credit": [{ "name": "Band", "artist": { "id": "art" } }],
+        "release-group": { "id": "group" },
+        "media": [{ "position": 1, "format": "CD", "tracks": [
+            { "id": "t1", "position": 1, "title": "One", "recording": { "id": "rec1" } },
+            { "id": "t2", "position": 2, "title": "Two", "recording": { "id": "rec2" } }
+        ] }]
+    })
+}
+
+#[test]
+fn the_lookup_searches_both_sources_at_their_pace_and_merges_what_they_found() {
+    let mut library = library();
+    let output = looking(&mut library);
+    // What the tracks share: no album tag, so their folder's name.
+    let view = lookup_view(&output).unwrap();
+    assert_eq!((view.album.as_str(), view.artist.as_str()), ("A", ""));
+    assert_eq!(view.sources, SOURCES.to_vec());
+    library.input(intent(Intent::LookupSettings {
+        sources: vec![LookupSource::Discogs, LookupSource::Musicbrainz],
+        token: " secret ".into(),
+    }));
+    assert!(library.lookup_view().token);
+
+    let output = library.input(intent(Intent::SearchReleases));
+    assert_eq!(library.lookup_view().busy, Some(LookupBusy::Search));
+    let asked = fetches(&output);
+    assert_eq!(asked.len(), 2);
+    let (brainz, url, delay, headers) = asked[0].clone();
+    assert!(
+        url.starts_with("https://musicbrainz.org/ws/2/release/?query=release%3A%22A%22"),
+        "{url}"
+    );
+    assert_eq!((delay, headers.len()), (0.0, 0));
+    let (discogs, url, _, headers) = asked[1].clone();
+    assert!(url.starts_with("https://api.discogs.com/database/search?"), "{url}");
+    assert_eq!(
+        headers.get("Authorization").map(String::as_str),
+        Some("Discogs token=secret")
+    );
+
+    // Discogs busy: asked again, later (twice its pace).
+    let output = done(&mut library, discogs, fetched(429, serde_json::json!({})));
+    let again = fetches(&output);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].2, 2100.0);
+    done(
+        &mut library,
+        again[0].0,
+        fetched(
+            200,
+            serde_json::json!({ "results": [{ "id": 7, "type": "release", "title": "Band - A" }] }),
+        ),
+    );
+    assert_eq!(
+        library.lookup_view().busy,
+        Some(LookupBusy::Search),
+        "MusicBrainz still to answer"
+    );
+    let output = done(
+        &mut library,
+        brainz,
+        fetched(
+            200,
+            serde_json::json!({ "releases": [{ "id": "m1", "title": "A", "track-count": 2, "media": [{ "format": "CD" }] }] }),
+        ),
+    );
+    let view = lookup_view(&output).unwrap();
+    assert_eq!(view.busy, None);
+    assert!(view.searched && view.errors.is_empty());
+    let found: Vec<(&str, u32)> = view
+        .candidates
+        .iter()
+        .map(|candidate| (candidate.release.id.as_str(), candidate.fit))
+        .collect();
+    assert_eq!(found, vec![("m1", 100), ("7", 50)], "the best fit first");
+
+    // Searched again at once: MusicBrainz waits its pace.
+    let output = library.input(intent(Intent::SearchReleases));
+    assert_eq!(fetches(&output)[0].2, 1100.0);
+}
+
+#[test]
+fn a_release_chosen_is_planned_its_cover_fetched_and_the_fields_ticked_written() {
+    let mut library = library();
+    looking(&mut library);
+    let output = library.input(intent(Intent::ChooseRelease {
+        source: LookupSource::Musicbrainz,
+        id: "m1".into(),
+    }));
+    let (id, url, ..) = fetches(&output)[0].clone();
+    assert!(url.starts_with("https://musicbrainz.org/ws/2/release/m1?inc="), "{url}");
+    let output = done(&mut library, id, fetched(200, musicbrainz_release()));
+    let cover = id_of(
+        &output,
+        |effect| matches!(effect, Effect::FetchCover { url, max: 1000 } if url.ends_with("/release/m1/front-1200")),
+    );
+    let view = lookup_view(&output).unwrap();
+    assert_eq!(view.cover.state, Some(CoverState::Loading));
+    let chosen = view.chosen.as_ref().unwrap();
+    // Paired by their order (no numbers, titles or lengths to go by).
+    assert_eq!(chosen.plans[0].name, "a.mp3");
+    assert_eq!(
+        chosen.plans[0].track.as_ref().map(|track| track.title.as_str()),
+        Some("One")
+    );
+    assert_eq!(
+        chosen.columns,
+        vec![
+            LookupField::Title,
+            LookupField::Artist,
+            LookupField::Album,
+            LookupField::AlbumArtist,
+            LookupField::TrackNumber,
+            LookupField::Year
+        ]
+    );
+    assert_eq!(chosen.ids.len(), 5);
+    assert_eq!(chosen.unpaired, 0);
+    assert_eq!(view.fields.len(), 11, "every field that changes ticked");
+
+    let output = done(
+        &mut library,
+        cover,
+        Outcome::Picture {
+            data_url: "data:image/jpeg;base64,AA==".into(),
+        },
+    );
+    let view = lookup_view(&output).unwrap();
+    assert_eq!(
+        (view.cover.state, view.cover.on),
+        (Some(CoverState::Ready), true),
+        "no file has one"
+    );
+    library.input(intent(Intent::ToggleLookupIds { on: false }));
+    library.input(intent(Intent::ToggleLookupField {
+        field: LookupField::Title,
+        on: false,
+    }));
+    let view = library.lookup_view();
+    assert_eq!((view.fields.len(), view.count), (5, 2));
+
+    let output = library.input(intent(Intent::ApplyLookup { job: 5 }));
+    let Effect::SaveTags { path, metadata, .. } = effects(&output)[0] else {
+        panic!("saved")
+    };
+    assert_eq!(path, "A/a.mp3");
+    assert_eq!((metadata.title.as_str(), metadata.album.as_str()), ("A/a.mp3", "Album"));
+    assert_eq!(
+        (metadata.track_number.as_str(), metadata.year.as_str()),
+        ("1/2", "2001")
+    );
+    assert_eq!(metadata.cover_data_url.as_deref(), Some("data:image/jpeg;base64,AA=="));
+    assert_eq!(metadata.mb_album_id, None, "the ids unticked");
+
+    // Back to the releases found.
+    library.input(intent(Intent::LeaveRelease));
+    assert!(library.lookup_view().chosen.is_none());
+}
+
+#[test]
+fn a_source_that_fails_says_so_and_other_tracks_start_afresh() {
+    let mut library = library();
+    looking(&mut library);
+    library.input(intent(Intent::ToggleLookupSource {
+        source: LookupSource::Discogs,
+        on: false,
+    }));
+    library.input(intent(Intent::ToggleLookupSource {
+        source: LookupSource::Musicbrainz,
+        on: false,
+    }));
+    assert_eq!(
+        library.lookup_view().sources,
+        vec![LookupSource::Musicbrainz],
+        "one at least"
+    );
+    library.input(intent(Intent::LookupTerms {
+        album: Some("Typed".into()),
+        artist: None,
+    }));
+    let output = library.input(intent(Intent::SearchReleases));
+    let (id, url, ..) = fetches(&output)[0].clone();
+    assert!(url.contains("Typed"));
+    // Busy three times: given up after two more tries.
+    let output = done(&mut library, id, fetched(503, serde_json::json!({})));
+    let id = fetches(&output)[0].0;
+    let output = done(&mut library, id, fetched(503, serde_json::json!({})));
+    let id = fetches(&output)[0].0;
+    let output = done(&mut library, id, fetched(503, serde_json::json!({})));
+    assert!(fetches(&output).is_empty());
+    let view = lookup_view(&output).unwrap();
+    assert_eq!(
+        view.errors,
+        vec![
+            Text::new("lookup.failedStatus")
+                .with("source", "MusicBrainz")
+                .with("status", 503)
+        ]
+    );
+    assert!(!view.searched && view.busy.is_none());
+
+    let output = library.input(intent(Intent::SearchReleases));
+    let id = fetches(&output)[0].0;
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Failed {
+            code: "source".into(),
+            message: "offline".into(),
+        },
+    );
+    assert_eq!(lookup_view(&output).unwrap().errors, vec![Text::plain("offline")]);
+
+    // Another track picked: afresh, from its tags.
+    let output = library.input(intent(Intent::Pick {
+        track: "top.mp3".into(),
+        range: false,
+    }));
+    let view = lookup_view(&output).unwrap();
+    assert_eq!((view.album.as_str(), view.errors.len()), ("", 0));
+}

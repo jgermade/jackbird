@@ -10,13 +10,11 @@
   const TextInput = await import("../../theme/default/components/text-input.html")
   const Reel = await import("../../theme/default/components/reel.html")
   const { t, tn } = await import("../lib/i18n")
-  const { SOURCES, chooseRelease, leaveRelease, lookup, searchReleases, sourceName, syncLookup, toggleCover, toggleField, toggleSource } = await import("../lib/lookup")
-  const { changedFields, isLookupId } = await import("../helpers/lookup")
-  const { dialogTracks } = await import("../lib/workspace")
+  const { SOURCES, chooseRelease, discogs, leaveRelease, lookup, searchReleases, setAlbum, setArtist, sourceName, toggleCover, toggleField, toggleIds, toggleSource } = await import("../lib/lookup")
 
   type Field = "title" | "artist" | "album" | "albumArtist" | "trackNumber" | "discNumber" | "year" | "genre"
   type Candidate = { release: { source: "musicbrainz" | "discogs"; id: string; title: string; artist: string; year: string; country: string; format: string; trackCount: number | null }; fit: number }
-  type Plan = { trackId: string; track: { disc: number; number: number; title: string } | null; changes: { field: Field; from: string; to: string }[] }
+  type Plan = { trackId: string; name: string; track: { disc: number; number: number; title: string } | null; changes: { field: Field; from: string; to: string }[] }
   const LABELS: Record<Field, string> = {
     title: "field.title",
     artist: "field.artist",
@@ -28,38 +26,33 @@
     genre: "field.genre"
   }
 
-  // Afresh for other tracks than the last ones looked up for.
-  $: syncLookup(dialogTracks.value.data)
-  // Read through functions: the store's values are boxed (lib/opaque.ts).
+  // Read through functions: the store's values are boxed (lib/opaque.ts). The engine starts afresh
+  // for other tracks than the last ones looked up for.
   const candidates = (): Candidate[] => lookup.candidates.data
   const chosen = () => lookup.chosen?.data ?? null
   const plans = (): Plan[] => (chosen()?.plans ?? []) as Plan[]
   // The fields as columns; the ids (L5) under one box, not shown one by one: they travel in the files.
-  const fields = (): Field[] => changedFields(plans()).filter((field) => !isLookupId(field)) as Field[]
-  const ids = (): string[] => changedFields(plans()).filter((field) => isLookupId(field))
+  const fields = (): Field[] => (chosen()?.columns ?? []) as Field[]
+  const ids = (): string[] => chosen()?.ids ?? []
   const ticked = (field: Field): boolean => lookup.fields.includes(field)
   const idsTicked = (): boolean => ids().length > 0 && ids().every((id) => lookup.fields.includes(id as never))
-  const tickIds = (on: boolean) => {
-    for (const id of ids()) toggleField(id as never, on)
-  }
-  const nameOf = (trackId: string): string => dialogTracks.value.data.find((track) => track.id === trackId)?.name ?? trackId
   const changeOf = (plan: Plan, field: Field) => plan.changes.find((change) => change.field === field) ?? null
-  const unpaired = (): number => plans().filter((plan) => !plan.track).length
+  const unpaired = (): number => chosen()?.unpaired ?? 0
   const facts = (candidate: Candidate): string =>
     [candidate.release.artist, candidate.release.year, candidate.release.country, candidate.release.format, candidate.release.trackCount === null ? "" : tn("tracks.count", candidate.release.trackCount)].filter(Boolean).join(" · ")
   const search = (event: Event) => {
     event.preventDefault()
-    void searchReleases()
+    searchReleases()
   }
 </script>
 
 <div class="lookup">
   <form class="terms" @submit="search($event)">
     <Field :label="t('field.album')" control="lookup-album">
-      <TextInput id="lookup-album" autocomplete="off" :model="lookup.album" @input="lookup.album = $event.detail" />
+      <TextInput id="lookup-album" autocomplete="off" :model="lookup.album" @input="setAlbum($event.detail)" />
     </Field>
     <Field :label="t('field.artist')" control="lookup-artist">
-      <TextInput id="lookup-artist" autocomplete="off" :model="lookup.artist" @input="lookup.artist = $event.detail" />
+      <TextInput id="lookup-artist" autocomplete="off" :model="lookup.artist" @input="setArtist($event.detail)" />
     </Field>
     <span class="search-key">
       <Key type="submit" :disabled="!!lookup.busy || (!lookup.album.trim() && !lookup.artist.trim())">
@@ -74,7 +67,7 @@
     <span :each="source in SOURCES" :key="source"><Checkbox :id="`lookup-source-${source}`" :model="lookup.sources.includes(source)" :disabled="lookup.sources.length === 1 && lookup.sources.includes(source)" @change="toggleSource(source, $event.detail)">{{ sourceName(source) }}</Checkbox></span>
   </div>
   <p class="hint">{{ t("lookup.source") }}</p>
-  <p :if="lookup.sources.includes('discogs') && !lookup.discogsToken" class="hint">{{ t("lookup.discogsHint") }}</p>
+  <p :if="lookup.sources.includes('discogs') && !discogs.token" class="hint">{{ t("lookup.discogsHint") }}</p>
   <p :if="lookup.error" class="failure" role="alert">{{ lookup.error }}</p>
 
   <!-- The release chosen: per file what changes, a box per field. -->
@@ -95,7 +88,7 @@
     <p :if="fields().length === 0 && ids().length === 0 && lookup.cover.state !== 'ready'" class="hint">{{ t("lookup.nothing") }}</p>
     <div :elseif="fields().length > 0 || ids().length > 0" class="fields">
       <span :each="field in fields()" :key="field"><Checkbox :id="`lookup-field-${field}`" :model="ticked(field)" @change="toggleField(field, $event.detail)">{{ t(LABELS[field]) }}</Checkbox></span>
-      <span :if="ids().length > 0" :title="t('lookup.idsAbout', { source: sourceName(chosen().release.source) })"><Checkbox id="lookup-field-ids" :model="idsTicked()" @change="tickIds($event.detail)">{{ t("lookup.ids") }}</Checkbox></span>
+      <span :if="ids().length > 0" :title="t('lookup.idsAbout', { source: sourceName(chosen().release.source) })"><Checkbox id="lookup-field-ids" :model="idsTicked()" @change="toggleIds($event.detail)">{{ t("lookup.ids") }}</Checkbox></span>
     </div>
     <p :if="unpaired() > 0" class="hint">{{ tn("lookup.unpaired", unpaired()) }}</p>
     <div class="mm-table-wrap">
@@ -103,7 +96,7 @@
         <thead><tr><th>{{ t("rename.name") }}</th><th :each="field in fields()" :key="field" :class.off="!ticked(field)">{{ t(LABELS[field]) }}</th></tr></thead>
         <tbody>
           <tr :each="plan in plans()" :key="plan.trackId" :class.unchanged="!plan.track">
-            <td class="mono">{{ nameOf(plan.trackId) }}</td>
+            <td class="mono">{{ plan.name }}</td>
             <td :each="field in fields()" :key="field" :class.off="!ticked(field)">
               <span :if="changeOf(plan, field)" class="change"><span :if="changeOf(plan, field).from" class="removed">{{ changeOf(plan, field).from }}</span> <span class="added">{{ changeOf(plan, field).to }}</span></span>
               <span :else class="same">—</span>

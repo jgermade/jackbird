@@ -32,7 +32,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
@@ -201,6 +201,33 @@ export const copying = $reactive({
   label: "",
   tabs: new Opaque<{ id: string; label: string; kind: TargetKind | null; why: string }[]>([])
 });
+
+/** The album lookup as the engine keeps it (library/lookup.rs); its requests are the page's (lib/lookup.ts). */
+export const lookup = $reactive({
+  album: "",
+  artist: "",
+  sources: ["musicbrainz", "discogs"] as LookupSource[],
+  token: false,
+  busy: null as "search" | "release" | null,
+  /** What failed, said. */
+  error: "",
+  searched: false,
+  /** Boxed (see Opaque): the store never copies them field by field. */
+  candidates: new Opaque<Candidate[]>([]),
+  chosen: null as Opaque<ChosenView> | null,
+  fields: [] as LookupField[],
+  cover: { state: null as CoverState | null, dataUrl: "", on: false },
+  count: 0
+});
+
+type Fetch = Extract<LibraryEffect, { type: "fetch" | "fetchCover" }>;
+
+/** Asks a database (or the Cover Art Archive): lib/lookup.ts. */
+let fetcher: (effect: Fetch) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+
+export function onFetch(run: (effect: Fetch) => Promise<LibraryOutcome>): void {
+  fetcher = run;
+}
 
 type Land = Extract<LibraryEffect, { type: "copyIn" | "sendStaged" }>;
 
@@ -444,6 +471,13 @@ function apply(patch: LibraryPatch): void {
       const { part: _, songs, refusal, readNote, error, ...rest } = patch;
       if (!same(drops.songs.data, songs)) drops.songs = new Opaque(songs);
       Object.assign(drops, { ...rest, refusal: refusal ? say(refusal) : "", readNote: readNote ? say(readNote) : "", error: error ? say(error) : "" });
+      break;
+    }
+    case "lookup": {
+      const { part: _, candidates, chosen, errors, ...rest } = patch;
+      if (!same(lookup.candidates.data, candidates)) lookup.candidates = new Opaque(candidates);
+      if (!same(lookup.chosen?.data ?? null, chosen)) lookup.chosen = chosen ? new Opaque(chosen) : null;
+      Object.assign(lookup, { ...rest, error: errors.map(say).join(" ") });
       break;
     }
     case "copy": {
@@ -796,6 +830,10 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
   }
   if (effect.type === "copyIn" || effect.type === "sendStaged") {
     give(await lander(effect).catch(failed));
+    return;
+  }
+  if (effect.type === "fetch" || effect.type === "fetchCover") {
+    give(await fetcher(effect).catch(failed));
     return;
   }
   const keep = held.get(effect.root);

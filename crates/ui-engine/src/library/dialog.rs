@@ -88,7 +88,7 @@ impl Library {
         root.tracks.iter().filter(|track| ids.contains(&track.id)).collect()
     }
 
-    fn dialog_tracks_owned(&self) -> Vec<Track> {
+    pub(super) fn dialog_tracks_owned(&self) -> Vec<Track> {
         self.dialog_tracks().into_iter().cloned().collect()
     }
 

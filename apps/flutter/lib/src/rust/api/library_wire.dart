@@ -125,6 +125,28 @@ class AudioProps {
           kind == other.kind;
 }
 
+/// A release found, and how well it fits the files, 0 to 100.
+class Candidate {
+  /// Its summary.
+  final Release release;
+
+  /// Its fit.
+  final int fit;
+
+  const Candidate({required this.release, required this.fit});
+
+  @override
+  int get hashCode => release.hashCode ^ fit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Candidate &&
+          runtimeType == other.runtimeType &&
+          release == other.release &&
+          fit == other.fit;
+}
+
 /// What a root's source can do, as the host tells it when the root is added.
 class Caps {
   /// Tags in bulk, in batches (`scanTags`: the desktop app's, an iPod's): no file inspected alone.
@@ -190,6 +212,57 @@ class Caps {
           shared == other.shared;
 }
 
+/// The release chosen.
+class ChosenView {
+  /// It, whole.
+  final Release release;
+
+  /// Its fit.
+  final int fit;
+
+  /// Per file, what would change.
+  final List<PlanView> plans;
+
+  /// The fields some file would change, as the table's columns (the ids apart).
+  final List<LookupField> columns;
+
+  /// The ids some file would change, under one box.
+  final List<LookupField> ids;
+
+  /// The files paired with none of its tracks.
+  final int unpaired;
+
+  const ChosenView({
+    required this.release,
+    required this.fit,
+    required this.plans,
+    required this.columns,
+    required this.ids,
+    required this.unpaired,
+  });
+
+  @override
+  int get hashCode =>
+      release.hashCode ^
+      fit.hashCode ^
+      plans.hashCode ^
+      columns.hashCode ^
+      ids.hashCode ^
+      unpaired.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChosenView &&
+          runtimeType == other.runtimeType &&
+          release == other.release &&
+          fit == other.fit &&
+          plans == other.plans &&
+          columns == other.columns &&
+          ids == other.ids &&
+          unpaired == other.unpaired;
+}
+
 /// A tab "Copy to…" offers.
 class CopyTab {
   /// The root.
@@ -245,6 +318,21 @@ class CopyView {
           open == other.open &&
           label == other.label &&
           tabs == other.tabs;
+}
+
+/// Where the chosen release's cover is.
+enum CoverState {
+  /// Being fetched.
+  loading,
+
+  /// Here.
+  ready,
+
+  /// It has none.
+  missing,
+
+  /// Discogs' pictures cannot be read by a page (their server does not allow it).
+  discogs,
 }
 
 /// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
@@ -771,6 +859,185 @@ enum ListKind {
   playlist,
 }
 
+/// What is being asked.
+enum LookupBusy {
+  /// The releases.
+  search,
+
+  /// The one chosen, whole.
+  release,
+}
+
+/// One tag a release would change.
+class LookupChange {
+  /// The tag.
+  final LookupField field;
+
+  /// What the file has.
+  final String from;
+
+  /// What the release says.
+  final String to;
+
+  const LookupChange({
+    required this.field,
+    required this.from,
+    required this.to,
+  });
+
+  @override
+  int get hashCode => field.hashCode ^ from.hashCode ^ to.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LookupChange &&
+          runtimeType == other.runtimeType &&
+          field == other.field &&
+          from == other.from &&
+          to == other.to;
+}
+
+/// The chosen release's cover.
+class LookupCover {
+  /// Where it is; none before a release is chosen.
+  final CoverState? state;
+
+  /// The picture, scaled, as a data URL.
+  final String dataUrl;
+
+  /// Written with the fields.
+  final bool on_;
+
+  const LookupCover({this.state, required this.dataUrl, required this.on_});
+
+  @override
+  int get hashCode => state.hashCode ^ dataUrl.hashCode ^ on_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LookupCover &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          dataUrl == other.dataUrl &&
+          on_ == other.on_;
+}
+
+/// The tags a release gives, and only those.
+enum LookupField {
+  title,
+  artist,
+  album,
+  albumArtist,
+  trackNumber,
+  discNumber,
+  year,
+  genre,
+  mbAlbumId,
+  mbReleaseGroupId,
+  mbAlbumArtistId,
+  mbReleaseTrackId,
+  mbRecordingId,
+  discogsReleaseId,
+}
+
+/// Where a release comes from.
+enum LookupSource {
+  /// MusicBrainz.
+  musicbrainz,
+
+  /// Discogs.
+  discogs,
+}
+
+/// The lookup, as its panel shows it.
+class LookupView {
+  /// The album looked for.
+  final String album;
+
+  /// Its artist.
+  final String artist;
+
+  /// Where to look.
+  final List<LookupSource> sources;
+
+  /// Whether Discogs' token is known.
+  final bool token;
+
+  /// What is being asked.
+  final LookupBusy? busy;
+
+  /// What failed, each source's.
+  final List<Text> errors;
+
+  /// Searched at least once (an empty list then says nothing was found).
+  final bool searched;
+
+  /// The releases found, the best fit first.
+  final List<Candidate> candidates;
+
+  /// The one chosen.
+  final ChosenView? chosen;
+
+  /// The fields ticked.
+  final List<LookupField> fields;
+
+  /// Its cover.
+  final LookupCover cover;
+
+  /// The files the fields ticked (and the cover) would change.
+  final int count;
+
+  const LookupView({
+    required this.album,
+    required this.artist,
+    required this.sources,
+    required this.token,
+    this.busy,
+    required this.errors,
+    required this.searched,
+    required this.candidates,
+    this.chosen,
+    required this.fields,
+    required this.cover,
+    required this.count,
+  });
+
+  @override
+  int get hashCode =>
+      album.hashCode ^
+      artist.hashCode ^
+      sources.hashCode ^
+      token.hashCode ^
+      busy.hashCode ^
+      errors.hashCode ^
+      searched.hashCode ^
+      candidates.hashCode ^
+      chosen.hashCode ^
+      fields.hashCode ^
+      cover.hashCode ^
+      count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LookupView &&
+          runtimeType == other.runtimeType &&
+          album == other.album &&
+          artist == other.artist &&
+          sources == other.sources &&
+          token == other.token &&
+          busy == other.busy &&
+          errors == other.errors &&
+          searched == other.searched &&
+          candidates == other.candidates &&
+          chosen == other.chosen &&
+          fields == other.fields &&
+          cover == other.cover &&
+          count == other.count;
+}
+
 /// A file renamed: its path before and after.
 class Moved {
   /// Its path before.
@@ -813,6 +1080,42 @@ class Notice {
           runtimeType == other.runtimeType &&
           error == other.error &&
           info == other.info;
+}
+
+/// One file of the chosen release's plan, as the table shows it.
+class PlanView {
+  /// The file.
+  final String trackId;
+
+  /// Its file's name.
+  final String name;
+
+  /// The release's track it is.
+  final ReleaseTrack? track;
+
+  /// What would change.
+  final List<LookupChange> changes;
+
+  const PlanView({
+    required this.trackId,
+    required this.name,
+    this.track,
+    required this.changes,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^ name.hashCode ^ track.hashCode ^ changes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanView &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          name == other.name &&
+          track == other.track &&
+          changes == other.changes;
 }
 
 /// A playlist of a root (`Playlist`).
@@ -1036,6 +1339,156 @@ enum ReadStatus {
 
   /// The name does not match.
   nomatch,
+}
+
+/// A release as either source gives it: a search's summary (no tracks) or the whole of it.
+class Release {
+  /// Its source.
+  final LookupSource source;
+
+  /// Its id there.
+  final String id;
+
+  /// Its title.
+  final String title;
+
+  /// Its artist.
+  final String artist;
+
+  /// "" when not known.
+  final String year;
+
+  /// Its country.
+  final String country;
+
+  /// "CD", "2×Vinyl", …
+  final String format;
+
+  /// How many tracks, when known.
+  final PlatformInt64? trackCount;
+
+  /// How many discs.
+  final PlatformInt64 discCount;
+
+  /// The genre most said.
+  final String genre;
+
+  /// Empty in a search's summary.
+  final List<ReleaseTrack> tracks;
+
+  /// MusicBrainz's release group.
+  final String? releaseGroupId;
+
+  /// MusicBrainz's album artist.
+  final String? artistId;
+
+  const Release({
+    required this.source,
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.year,
+    required this.country,
+    required this.format,
+    this.trackCount,
+    required this.discCount,
+    required this.genre,
+    required this.tracks,
+    this.releaseGroupId,
+    this.artistId,
+  });
+
+  @override
+  int get hashCode =>
+      source.hashCode ^
+      id.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      year.hashCode ^
+      country.hashCode ^
+      format.hashCode ^
+      trackCount.hashCode ^
+      discCount.hashCode ^
+      genre.hashCode ^
+      tracks.hashCode ^
+      releaseGroupId.hashCode ^
+      artistId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Release &&
+          runtimeType == other.runtimeType &&
+          source == other.source &&
+          id == other.id &&
+          title == other.title &&
+          artist == other.artist &&
+          year == other.year &&
+          country == other.country &&
+          format == other.format &&
+          trackCount == other.trackCount &&
+          discCount == other.discCount &&
+          genre == other.genre &&
+          tracks == other.tracks &&
+          releaseGroupId == other.releaseGroupId &&
+          artistId == other.artistId;
+}
+
+/// One track of a release, where it is on it.
+class ReleaseTrack {
+  /// Its disc.
+  final PlatformInt64 disc;
+
+  /// Its number on it.
+  final PlatformInt64 number;
+
+  /// Its title.
+  final String title;
+
+  /// Its own artist, else the release's.
+  final String artist;
+
+  /// Its length.
+  final double? lengthMs;
+
+  /// MusicBrainz's recording.
+  final String? recordingId;
+
+  /// MusicBrainz's track of the release.
+  final String? releaseTrackId;
+
+  const ReleaseTrack({
+    required this.disc,
+    required this.number,
+    required this.title,
+    required this.artist,
+    this.lengthMs,
+    this.recordingId,
+    this.releaseTrackId,
+  });
+
+  @override
+  int get hashCode =>
+      disc.hashCode ^
+      number.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      lengthMs.hashCode ^
+      recordingId.hashCode ^
+      releaseTrackId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReleaseTrack &&
+          runtimeType == other.runtimeType &&
+          disc == other.disc &&
+          number == other.number &&
+          title == other.title &&
+          artist == other.artist &&
+          lengthMs == other.lengthMs &&
+          recordingId == other.recordingId &&
+          releaseTrackId == other.releaseTrackId;
 }
 
 /// What renaming one track would do.

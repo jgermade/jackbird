@@ -193,13 +193,17 @@ impl LibraryHost {
                         state.native.remove(root);
                         sent.requests.push(request);
                     }
-                    // The page's: a file for the person, a server's listing, and songs landing (their
-                    // bytes are the page's, dropped or read from another tab, and so is uploading).
+                    // The page's: a file for the person, a server's listing, songs landing (their
+                    // bytes are the page's, dropped or read from another tab, and so is uploading),
+                    // and the album lookup's requests (the page's `fetch`; a cover scaled on its
+                    // canvas).
                     Effect::Keep { .. }
                     | Effect::Export { .. }
                     | Effect::ListTracks { .. }
                     | Effect::CopyIn { .. }
-                    | Effect::SendStaged { .. } => {
+                    | Effect::SendStaged { .. }
+                    | Effect::Fetch { .. }
+                    | Effect::FetchCover { .. } => {
                         sent.requests.push(request);
                     }
                     effect => {
@@ -422,6 +426,8 @@ impl LibraryHost {
             | Effect::Export { .. }
             | Effect::CopyIn { .. }
             | Effect::SendStaged { .. }
+            | Effect::Fetch { .. }
+            | Effect::FetchCover { .. }
             | Effect::Wait { .. }
             | Effect::Release { .. }
             | Effect::Keep { .. } => {}
@@ -451,7 +457,12 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::Rename { root, .. }
         | Effect::Trash { root, .. }
         | Effect::Release { root } => Some(root),
-        Effect::Keep { .. } | Effect::Export { .. } | Effect::CopyIn { .. } | Effect::SendStaged { .. } => None,
+        Effect::Keep { .. }
+        | Effect::Export { .. }
+        | Effect::CopyIn { .. }
+        | Effect::SendStaged { .. }
+        | Effect::Fetch { .. }
+        | Effect::FetchCover { .. } => None,
     }
 }
 

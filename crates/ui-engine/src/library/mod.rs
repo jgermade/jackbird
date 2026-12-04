@@ -13,6 +13,7 @@ mod delete;
 mod dialog;
 mod drops;
 mod find;
+mod lookup;
 mod playlist;
 mod rename;
 mod save;
@@ -29,6 +30,9 @@ pub use drops::{
     SongSource, TargetKind,
 };
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
+pub use lookup::{
+    COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
+};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
@@ -39,6 +43,7 @@ pub use verify::SumFound;
 use crate::domain::cover::ref_name;
 use crate::domain::formats::is_audio_file;
 use crate::domain::js;
+use crate::domain::lookup::{LookupField, LookupSource};
 use crate::domain::m3u::{parse_m3u, playlist_name};
 use crate::domain::metadata::reads_every_field;
 use crate::domain::quarantine::{QUARANTINE_DAYS, expired_in_quarantine, in_quarantine};
@@ -54,7 +59,7 @@ use crate::domain::types::{
 use crate::text::Collator;
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 /// How many files are inspected at once, where a source reads them one by one.
 pub const READ_CONCURRENCY: usize = 6;
@@ -425,6 +430,62 @@ pub enum Intent {
         /// The root.
         root: String,
     },
+    /// Where the album lookup looks and Discogs' token, as kept (sent when they load and change).
+    LookupSettings {
+        /// The sources.
+        sources: Vec<LookupSource>,
+        /// Discogs' personal token, or "".
+        token: String,
+    },
+    /// The lookup looks in a source or not (one at least stays).
+    ToggleLookupSource {
+        /// The source.
+        source: LookupSource,
+        /// Looked in.
+        on: bool,
+    },
+    /// The album or the artist to look for, typed.
+    LookupTerms {
+        /// The album.
+        #[serde(default)]
+        album: Option<String>,
+        /// The artist.
+        #[serde(default)]
+        artist: Option<String>,
+    },
+    /// Looks the album up.
+    SearchReleases,
+    /// A release found chosen: read whole and planned for the dialog's tracks.
+    ChooseRelease {
+        /// Its source.
+        source: LookupSource,
+        /// Its id there.
+        id: String,
+    },
+    /// Back to the releases found.
+    LeaveRelease,
+    /// A field to write ticked or not.
+    ToggleLookupField {
+        /// The field.
+        field: LookupField,
+        /// Ticked.
+        on: bool,
+    },
+    /// The ids to write ticked or not, all together.
+    ToggleLookupIds {
+        /// Ticked.
+        on: bool,
+    },
+    /// The release's cover to write ticked or not.
+    ToggleLookupCover {
+        /// Ticked.
+        on: bool,
+    },
+    /// Writes the fields ticked (step 1's save, under `job`).
+    ApplyLookup {
+        /// Its number.
+        job: u64,
+    },
     /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
     /// [`Patch::JobDone`].
     DeleteTracks {
@@ -767,6 +828,23 @@ pub enum Effect {
         /// Any was staged.
         any: bool,
     },
+    /// Ask a database for JSON, after waiting `delay_ms` (its pace): [`Outcome::Fetched`].
+    Fetch {
+        /// The address.
+        url: String,
+        /// Its headers.
+        headers: BTreeMap<String, String>,
+        /// How long to wait first.
+        delay_ms: f64,
+    },
+    /// A picture, scaled down to `max` pixels on its longer side at most:
+    /// [`Outcome::Picture`].
+    FetchCover {
+        /// The address.
+        url: String,
+        /// The longer side's largest.
+        max: u32,
+    },
     /// Move a song to the server's trash (a family library's): [`Outcome::Finished`].
     Trash {
         /// The root.
@@ -941,6 +1019,18 @@ pub enum Outcome {
         /// How many.
         count: u32,
     },
+    /// What a server answered.
+    Fetched {
+        /// Its status.
+        status: u16,
+        /// Its body.
+        text: String,
+    },
+    /// A picture, as a data URL.
+    Picture {
+        /// The picture.
+        data_url: String,
+    },
     /// The effect failed.
     Failed {
         /// A stable code.
@@ -1097,6 +1187,8 @@ pub enum Patch {
     Drop(Box<DropView>),
     /// "Copy to…".
     Copy(CopyView),
+    /// The album lookup.
+    Lookup(Box<LookupView>),
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -1257,6 +1349,8 @@ enum Kind {
     Land,
     /// An iPod sent what was staged.
     Sent,
+    /// A request of the album lookup, and how many times it was asked again.
+    Lookup(lookup::Step, u32),
     /// The verifier's, for its run.
     Verify {
         run: u64,
@@ -1280,6 +1374,7 @@ struct Sent {
     playlist: Option<PlaylistDialogView>,
     drop: Option<DropView>,
     copy: Option<CopyView>,
+    lookup: Option<LookupView>,
 }
 
 /// The open roots and their reading.
@@ -1318,6 +1413,7 @@ pub struct Library {
     renamer: rename::Renamer,
     deleter: Option<delete::Job>,
     drops: drops::Drops,
+    lookup: lookup::Lookup,
     /// The playlists' changes, one at a time, and the playlist dialog.
     lists: playlist::Lists,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
@@ -1358,6 +1454,7 @@ impl Library {
             renamer: rename::Renamer::default(),
             deleter: None,
             drops: drops::Drops::default(),
+            lookup: lookup::Lookup::default(),
             lists: playlist::Lists::default(),
             keeping: false,
             kept: None,
@@ -1639,6 +1736,16 @@ impl Library {
             Intent::AskCopy { root, tracks, label } => self.ask_copy(root, tracks, label),
             Intent::CloseCopy => self.close_copy(),
             Intent::CopyTo { root } => self.copy_to(&root),
+            Intent::LookupSettings { sources, token } => self.lookup_settings(sources, token),
+            Intent::ToggleLookupSource { source, on } => self.toggle_lookup_source(source, on),
+            Intent::LookupTerms { album, artist } => self.lookup_terms(album, artist),
+            Intent::SearchReleases => self.search_releases(requests),
+            Intent::ChooseRelease { source, id } => self.choose_release(source, &id, requests),
+            Intent::LeaveRelease => self.leave_release(),
+            Intent::ToggleLookupField { field, on } => self.toggle_lookup_field(field, on),
+            Intent::ToggleLookupIds { on } => self.toggle_lookup_ids(on),
+            Intent::ToggleLookupCover { on } => self.toggle_lookup_cover(on),
+            Intent::ApplyLookup { job } => self.apply_lookup(job, requests),
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
             Intent::CreatePlaylist {
@@ -1740,6 +1847,11 @@ impl Library {
         let Some(Wait { root, generation, kind }) = wait else {
             return;
         };
+        // The album lookup's requests are no root's.
+        if let Kind::Lookup(step, attempt) = kind {
+            self.lookup_done(step, attempt, done.outcome, requests);
+            return;
+        }
         let Some(current) = self.root(&root) else { return };
         let stale = current.generation != generation;
         match (kind, done.outcome) {
@@ -2441,6 +2553,12 @@ impl Library {
         if self.sent.copy.as_ref() != Some(&copy) {
             self.sent.copy = Some(copy.clone());
             patches.push(Patch::Copy(copy));
+        }
+        self.lookup_follow();
+        let lookup = self.lookup_view();
+        if self.sent.lookup.as_ref() != Some(&lookup) {
+            self.sent.lookup = Some(lookup.clone());
+            patches.push(Patch::Lookup(Box::new(lookup)));
         }
         if let Some(form) = self.dialog_form() {
             patches.push(Patch::DialogForm(Box::new(form)));
