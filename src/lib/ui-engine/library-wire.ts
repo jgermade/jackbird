@@ -56,6 +56,7 @@ export type LibraryIntent =
   | { type: "search"; query: string }
   | { type: "saving"; on: boolean }
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
+  | { type: "restored"; active: string | null }
   | { type: "play"; row?: string | null; track?: string | null; how: How };
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
@@ -72,6 +73,12 @@ export type How = "play" | "next" | "end" | "cue" | "list";
 /** A root's view, open folders, current row and selection, as a module not moved yet left them. */
 export type Place = { view: LibraryView; expandedAlbums: string[]; activeRowKey: string | null; selected: string[]; anchor: string | null };
 
+/** What the session keeps of the open roots (library/session.rs): the host adds each one's handle and grouping. */
+export type Kept = {
+  roots: { id: string; label: string; view: LibraryView; expandedAlbums: string[]; activeRowKey: string | null }[];
+  activeRootId: string | null;
+};
+
 export type LibraryEffect =
   | { type: "readMeta"; root: string }
   | { type: "walk"; root: string }
@@ -84,7 +91,8 @@ export type LibraryEffect =
   | { type: "loadPlaylists"; root: string; files: string[] }
   | { type: "wait"; root: string; ms: number }
   | { type: "sums"; root: string; paths: string[] }
-  | { type: "release"; root: string };
+  | { type: "release"; root: string }
+  | { type: "keep"; session: Kept };
 
 export type Inspection = {
   size: number;

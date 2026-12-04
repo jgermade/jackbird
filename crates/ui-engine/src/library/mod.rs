@@ -10,12 +10,14 @@
 //! root is closed.
 
 mod find;
+mod session;
 mod shelf;
 #[cfg(test)]
 mod tests;
 mod verify;
 
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
+pub use session::{Kept, KeptRoot};
 pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
 pub use verify::SumFound;
 
@@ -241,6 +243,13 @@ pub enum Intent {
         #[serde(default)]
         levels: bool,
     },
+    /// The last session restored (its roots added): the one saved in front, put back there.
+    /// From now on the engine says what to keep (`keep`).
+    Restored {
+        /// The root that was active.
+        #[serde(default)]
+        active: Option<String>,
+    },
     /// Something played or queued: a tree row's, or what Details shows (from `track`).
     Play {
         /// The row.
@@ -351,6 +360,12 @@ pub enum Effect {
     Release {
         /// The root.
         root: String,
+    },
+    /// Keep the session (each root's handle and grouping beside it), for a reload to reopen. No
+    /// outcome is waited for.
+    Keep {
+        /// What to keep.
+        session: Kept,
     },
 }
 
@@ -791,6 +806,11 @@ pub struct Library {
     verifier: Option<verify::Run>,
     next_run: u64,
     saving: bool,
+    /// Whether the session is kept (once restored), what was kept last, and whether it is kept
+    /// again whatever changed (a root read from a new source).
+    keeping: bool,
+    kept: Option<Kept>,
+    keep_again: bool,
 }
 
 impl Library {
@@ -818,6 +838,9 @@ impl Library {
             verifier: None,
             next_run: 0,
             saving: false,
+            keeping: false,
+            kept: None,
+            keep_again: false,
         }
     }
 
@@ -847,6 +870,7 @@ impl Library {
             Input::Done(done) => self.done(done, &mut requests),
         }
         self.check_verifier(&mut requests);
+        self.keep(&mut requests);
         Output {
             requests,
             patches: self.patches(),
@@ -919,6 +943,7 @@ impl Library {
                     Some(root) => {
                         root.label = label;
                         root.caps = caps;
+                        self.keep_again = true;
                     }
                     None => self.roots.push(Root {
                         id: id.clone(),
@@ -1040,6 +1065,7 @@ impl Library {
             Intent::Search { query } => self.query = query,
             Intent::Saving { on } => self.saving = on,
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
+            Intent::Restored { active } => self.restored(active),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
         }
     }

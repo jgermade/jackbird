@@ -1872,3 +1872,109 @@ fn the_checksums_missing_are_worked_out_in_bulk_first() {
     );
     assert_eq!(wait_of(&output).map(|(_, ms)| ms), Some(300.0), "then one at a time");
 }
+
+fn kept(output: &Output) -> Option<&Kept> {
+    output.requests.iter().find_map(|request| match &request.effect {
+        Effect::Keep { session } => Some(session),
+        _ => None,
+    })
+}
+
+fn restore(library: &mut Library, id: &str, caps: Caps, meta: Option<String>) {
+    let output = library.input(intent(Intent::AddRoot {
+        id: Some(id.into()),
+        label: id.to_uppercase(),
+        caps,
+        view: Some(LibraryView::Albums),
+        expanded_albums: vec!["folder:A".into()],
+        active_row_key: Some("folder:A".into()),
+        activate: false,
+    }));
+    assert!(kept(&output).is_none(), "nothing kept while restoring");
+    let meta_id = id_of(&output, |effect| matches!(effect, Effect::ReadMeta { .. }));
+    let output = done(
+        library,
+        meta_id,
+        Outcome::Meta {
+            text: meta,
+            older: false,
+        },
+    );
+    assert!(kept(&output).is_none(), "nothing kept while restoring");
+}
+
+#[test]
+fn a_restored_session_puts_its_active_root_back_and_is_kept_as_it_changes() {
+    let mut library = library();
+    let songs = meta_text(&[("A/a.mp3", record("s", 10.0, 5.0, "a"))]);
+    restore(&mut library, "empty", Caps::default(), None);
+    restore(&mut library, "full", Caps::default(), Some(songs.clone()));
+    let picked = Caps {
+        read_only: true,
+        ..Caps::default()
+    };
+    restore(&mut library, "picked", picked, Some(songs));
+
+    // The saved one in front was not reopened: the first with songs, not the first.
+    let output = library.input(intent(Intent::Restored {
+        active: Some("gone".into()),
+    }));
+    let session = kept(&output).expect("the session kept once restored");
+    assert_eq!(session.active_root_id.as_deref(), Some("full"));
+    // A folder read only cannot be reopened: not kept.
+    let ids: Vec<&str> = session.roots.iter().map(|root| root.id.as_str()).collect();
+    assert_eq!(ids, vec!["empty", "full"]);
+    assert_eq!(session.roots[1].view, LibraryView::Albums);
+    assert_eq!(session.roots[1].expanded_albums, vec!["folder:A".to_string()]);
+    assert_eq!(session.roots[1].active_row_key.as_deref(), Some("folder:A"));
+
+    // Nothing changed: nothing kept again.
+    let output = library.input(intent(Intent::Search { query: "a".into() }));
+    assert!(kept(&output).is_none());
+
+    // Another view, another root in front, a tab closed: each kept.
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    assert_eq!(kept(&output).expect("kept").roots[1].view, LibraryView::Files);
+    let output = library.input(intent(Intent::ActivateRoot {
+        root: Some("empty".into()),
+    }));
+    assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("empty"));
+    let output = library.input(intent(Intent::CloseRoot { root: "empty".into() }));
+    let session = kept(&output).expect("kept");
+    assert_eq!(session.roots.len(), 1);
+    assert_eq!(session.active_root_id.as_deref(), Some("full"));
+}
+
+#[test]
+fn the_saved_active_root_comes_back_in_front_and_a_new_source_is_kept_again() {
+    let mut library = library();
+    restore(&mut library, "a", Caps::default(), None);
+    restore(&mut library, "b", Caps::default(), None);
+    let output = library.input(intent(Intent::Restored {
+        active: Some("b".into()),
+    }));
+    assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("b"));
+    // The same root read from a new source (an iPod's other library): its handle changed, so it is
+    // kept again though nothing the engine keeps did.
+    let output = library.input(intent(Intent::AddRoot {
+        id: Some("b".into()),
+        label: "B".into(),
+        caps: Caps::default(),
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: true,
+    }));
+    assert!(kept(&output).is_some());
+}
+
+#[test]
+fn nothing_is_kept_before_the_session_is_restored() {
+    let mut library = library();
+    let output = add(&mut library, Caps::default());
+    assert!(kept(&output).is_none());
+    let output = library.input(intent(Intent::Restored { active: None }));
+    assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("r"));
+}

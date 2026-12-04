@@ -24,9 +24,10 @@ import { coverFrom, coversIn, internSnapshot } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
 import type { WasmEngine } from "./wasm";
 import { refName } from "../../helpers/cover";
+import type { Session, SessionRoot } from "../../helpers/session";
 
 /** What the store keeps of a root's source, beside the engine's root. */
 type Held = { source: RootSource; groupingMode: GroupingMode };
@@ -71,6 +72,24 @@ let player: (play: Play) => void = () => undefined;
 
 export function onPlay(run: (play: Play) => void): void {
   player = run;
+}
+
+/** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
+let keeper: (session: Session<FileSystemDirectoryHandle | string>) => void = () => undefined;
+
+export function onKeep(keep: (session: Session<FileSystemDirectoryHandle | string>) => void): void {
+  keeper = keep;
+}
+
+/** The session the engine says to keep, each root's handle and grouping beside it (those it holds). */
+function keepSession(kept: Kept): void {
+  const roots: SessionRoot<FileSystemDirectoryHandle | string>[] = [];
+  for (const root of kept.roots) {
+    const keep = held.get(root.id);
+    if (!keep) continue;
+    roots.push({ ...root, handle: keep.source.saved, groupingMode: keep.groupingMode });
+  }
+  keeper({ roots, activeRootId: kept.activeRootId });
 }
 
 /** The patches not yet in the store, and when they were last put there. */
@@ -410,6 +429,10 @@ function failed(error: unknown): LibraryOutcome {
 
 /** Runs one effect with its root's source, and gives its outcome (or outcomes: a bulk scan's batches). */
 async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => void): Promise<void> {
+  if (effect.type === "keep") {
+    keepSession(effect.session);
+    return;
+  }
   const keep = held.get(effect.root);
   if (effect.type === "release") {
     release(effect.root);

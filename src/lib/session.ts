@@ -1,12 +1,11 @@
 // The session: the open roots (with their open folders and current row) and
 // the active one, kept in IndexedDB (rootSessionStore.ts) so that a reload
-// reopens them where they were. The former React
-// view's restore and save effects as they were, except that a save is skipped when
-// nothing it keeps has changed. See
-// RECORD/2026-11-03.deck-design-system.WIP.md (steps 6 and 7).
+// reopens them where they were. What to keep, and when, is the engine's
+// (library/session.rs, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P2,
+// step 6); reading it back and reopening each folder is this page's.
 
 import { $toRaw } from "jq79";
-import { knownView, parseSessionTabs, sameSession, sessionOf, sessionTabsOf, type Session, type SessionTab } from "../helpers/session";
+import { knownView, parseSessionTabs, sessionTabsOf, type SessionTab } from "../helpers/session";
 import { account, followServer } from "./account";
 import { importing } from "./importing";
 import { library } from "./library";
@@ -14,6 +13,7 @@ import { loadRootSession, saveRootSession } from "./rootSessionStore";
 import { hydrateRoot } from "./roots";
 import { restoreSource } from "./sources";
 import { currentServer } from "./sources/service";
+import { dispatch, flushNow, onKeep } from "./ui-engine/library";
 import { STORAGE_KEYS, readStored, writeStored } from "./storage";
 
 /**
@@ -31,9 +31,9 @@ export const lastTabs: readonly SessionTab[] = parseSessionTabs(readStored(STORA
  * Restoring is over when it returns.
  */
 export async function restoreSession(): Promise<void> {
+  let activeSaved: string | null = null;
   try {
     const session = await loadRootSession();
-    const reopened: string[] = [];
     const paths = new Set<string>();
 
     for (const saved of session.roots) {
@@ -51,7 +51,6 @@ export async function restoreSession(): Promise<void> {
         activeRowKey: saved.activeRowKey ?? null,
         view: knownView(saved.view)
       });
-      reopened.push(saved.id);
       if (typeof saved.handle === "string") paths.add(saved.handle);
     }
 
@@ -62,7 +61,6 @@ export async function restoreSession(): Promise<void> {
       for (const source of await serviceRoots().catch(() => [])) {
         if (typeof source.saved === "string" && !paths.has(source.saved)) {
           await hydrateRoot(source, { setActive: false });
-          reopened.push($toRaw(library).roots.at(-1)?.id ?? "");
         }
       }
     }
@@ -71,16 +69,14 @@ export async function restoreSession(): Promise<void> {
     // The music shared with one (SH-D6), offered among what can be added.
     if (account.active) void (await import("./adding")).loadShared();
 
-    if (session.activeRootId && reopened.includes(session.activeRootId)) {
-      library.activeRootId = session.activeRootId;
-    } else if (reopened.length > 0) {
-      // The first with songs (an empty library should not hide a folder that has them).
-      const roots = $toRaw(library).roots;
-      library.activeRootId = reopened.find((id) => (roots.find((root) => root.id === id)?.tracks.length ?? 0) > 0) ?? reopened[0];
-    }
+    // The root saved in front comes back there, else the first with songs (library/session.rs).
+    activeSaved = session.activeRootId;
   } catch {
     // Nothing to reopen: start clean.
   } finally {
+    // From now on the engine says what to keep (`keepSessionSaved`).
+    await dispatch({ type: "restored", active: activeSaved });
+    flushNow();
     library.restoring = false;
   }
 }
@@ -108,29 +104,14 @@ export function followActiveRoot(): void {
 }
 
 /**
- * Saves the session whenever the open roots or the active one change, once
- * restoring is over (so that it does not overwrite the session it is
- * reading). Returns the function that stops it.
+ * Saves the session the engine says to keep (library/session.rs: once restored, whenever the open
+ * roots, their view, open folders or current row, or the active one change; a folder read only is
+ * not kept), with each root's handle: in IndexedDB, and its tabs where the next start reads them at
+ * once.
  */
-export function keepSessionSaved(): () => void {
-  let last: Session<FileSystemDirectoryHandle | string> | null = null;
-
-  return library.$effect(() => {
-    // Read first, so the effect wakes on all three.
-    const roots = library.roots;
-    const activeRootId = library.activeRootId;
-    if (library.restoring) {
-      return;
-    }
-    // A folder read only (lib/sources/picked.ts) cannot be reopened: not kept.
-    const next = sessionOf($toRaw(roots).filter((root) => !root.source.readOnly), activeRootId);
-    if (sameSession(last, next)) {
-      return;
-    }
-    last = next;
-    writeStored(STORAGE_KEYS.sessionTabs, JSON.stringify(sessionTabsOf(next)));
-    saveRootSession(next).catch(() => {
-      last = null;
-    });
+export function keepSessionSaved(): void {
+  onKeep((session) => {
+    writeStored(STORAGE_KEYS.sessionTabs, JSON.stringify(sessionTabsOf(session)));
+    saveRootSession(session).catch(() => undefined);
   });
 }
