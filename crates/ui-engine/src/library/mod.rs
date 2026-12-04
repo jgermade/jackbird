@@ -23,7 +23,9 @@ use crate::domain::snapshot::{
     parse_meta_snapshot, serialize_meta_snapshot,
 };
 use crate::domain::tracks::{collect_folder_paths, same_track_files};
-use crate::domain::types::{AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata};
+use crate::domain::types::{
+    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, Track, TrackMetadata, maybe_null,
+};
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -46,10 +48,13 @@ pub struct Caps {
     pub bulk: bool,
     /// A server's library: every song listed at once (`tracks`), none inspected alone.
     pub listed: bool,
-    /// Read only (Safari's and Firefox's picked folders): nothing written to it.
+    /// Read only (an iPod, Safari's and Firefox's picked folders): its quarantine is not purged.
+    /// Whether `.meta/` can be written is the host's to find (the write fails, or is not tried).
     pub read_only: bool,
-    /// An iPod: every file walked is a track (its AAC songs too), and its quarantine is not purged.
+    /// An iPod: its quarantine is not purged.
     pub ipod: bool,
+    /// Every file walked is a track, whatever its name (an iPod's database's songs).
+    pub all_tracks: bool,
 }
 
 /// What the person did, or the host on their behalf.
@@ -85,6 +90,12 @@ pub enum Intent {
         /// The root.
         root: String,
     },
+    /// A root put in front, or none, with nothing read again (the interface chose it otherwise:
+    /// a session restored, a song shown).
+    ActivateRoot {
+        /// The root.
+        root: Option<String>,
+    },
     /// A root read again if its files changed (songs added from elsewhere).
     RefreshRoot {
         /// The root.
@@ -97,6 +108,36 @@ pub enum Intent {
     },
     /// A tab closed: its neighbour becomes active.
     CloseRoot {
+        /// The root.
+        root: String,
+    },
+    /// What the modules not moved yet (P3–P5) changed in a root, recorded as they say: an edit
+    /// saved, files renamed, sums verified, an artist's picture, its playlists. The interfaces have
+    /// it already: no patch says it again.
+    Record {
+        /// The root.
+        root: String,
+        /// Tracks new or changed.
+        #[serde(default)]
+        put: Vec<Track>,
+        /// Tracks gone, by id.
+        #[serde(default)]
+        removed: Vec<String>,
+        /// Records new or changed, by path.
+        #[serde(default)]
+        records: Ordered<MetaRecord>,
+        /// Records gone, by path.
+        #[serde(default)]
+        records_removed: Vec<String>,
+        /// The artists' pictures, when they changed (`null`: none).
+        #[serde(default, with = "maybe_null", skip_serializing_if = "Option::is_none")]
+        artists: Option<Option<Ordered<String>>>,
+        /// Its playlists, when they changed.
+        #[serde(default)]
+        playlists: Option<Vec<Playlist>>,
+    },
+    /// Write a root's `.meta/` as it is now (after any write under way).
+    FlushMeta {
         /// The root.
         root: String,
     },
@@ -403,8 +444,12 @@ pub enum Patch {
         reset: bool,
         /// Tracks new or changed.
         put: Vec<Track>,
-        /// Tracks gone, by id.
+        /// Tracks gone, by id (their records too, by path).
         removed: Vec<String>,
+        /// With `reset`, the whole snapshot `.meta/` is written from.
+        meta: Option<MetaSnapshot>,
+        /// The records of the tracks put, by path, as `.meta/` holds them.
+        records: Ordered<MetaRecord>,
     },
     /// A root's playlists.
     Playlists {
@@ -485,7 +530,7 @@ struct Root {
 
 impl Root {
     fn is_track(&self, path: &str) -> bool {
-        self.caps.ipod || is_audio_file(path)
+        self.caps.all_tracks || is_audio_file(path)
     }
 
     fn view(&self, active: bool) -> RootView {
@@ -706,6 +751,11 @@ impl Library {
                     self.resync(&root, requests);
                 }
             }
+            Intent::ActivateRoot { root } => {
+                if root.as_deref().is_none_or(|root| self.root(root).is_some()) {
+                    self.active = root;
+                }
+            }
             Intent::RefreshRoot { root } => self.resync(&root, requests),
             Intent::RescanRoot { root } => {
                 if self.root(&root).is_some_and(|root| !root.loading) {
@@ -728,6 +778,38 @@ impl Library {
                 }
                 self.request(Effect::Release { root }, None, requests);
             }
+            Intent::Record {
+                root,
+                put,
+                removed,
+                records,
+                records_removed,
+                artists,
+                playlists,
+            } => {
+                let Some(item) = self.root_mut(&root) else { return };
+                let gone: HashSet<&str> = removed.iter().map(String::as_str).collect();
+                item.tracks.retain(|track| !gone.contains(track.id.as_str()));
+                for track in put {
+                    match item.tracks.iter_mut().find(|one| one.id == track.id) {
+                        Some(one) => *one = track,
+                        None => item.tracks.push(track),
+                    }
+                }
+                if let Some(omitted) = omit_records(&item.snapshot, &records_removed) {
+                    item.snapshot = omitted;
+                }
+                for (path, record) in records.0 {
+                    item.snapshot.tracks.set(&path, record);
+                }
+                if let Some(artists) = artists {
+                    item.snapshot.artists = artists;
+                }
+                if let Some(playlists) = playlists {
+                    item.playlists = playlists;
+                }
+            }
+            Intent::FlushMeta { root } => self.write_meta(&root, requests),
             Intent::ShowTrack { root, track } => {
                 let Some(item) = self.root_mut(&root) else { return };
                 let Some(found) = item.tracks.iter().find(|one| one.id == track).cloned() else {
@@ -976,7 +1058,7 @@ impl Library {
         let caps = root.caps;
         let audio: Vec<&WalkedFile> = walked
             .iter()
-            .filter(|file| caps.ipod || is_audio_file(&file.path))
+            .filter(|file| caps.all_tracks || is_audio_file(&file.path))
             .collect();
         let on_disk: HashSet<&str> = audio.iter().map(|file| file.path.as_str()).collect();
         let removed: Vec<String> = root
@@ -1318,9 +1400,6 @@ impl Library {
     /// never overlap, and the last written is the latest.
     fn write_meta(&mut self, id: &str, requests: &mut Vec<Request>) {
         let Some(root) = self.root_mut(id) else { return };
-        if root.caps.read_only {
-            return;
-        }
         if root.writing {
             root.write_again = true;
             return;
@@ -1400,11 +1479,28 @@ impl Library {
                         .cloned()
                         .collect()
                 };
+                let records = if root.reset {
+                    Ordered::default()
+                } else {
+                    Ordered(
+                        put.iter()
+                            .filter_map(|track| {
+                                let path = &track.relative_path;
+                                root.snapshot
+                                    .tracks
+                                    .get(path)
+                                    .map(|record| (path.clone(), record.clone()))
+                            })
+                            .collect(),
+                    )
+                };
                 patches.push(Patch::Tracks {
                     root: root.id.clone(),
                     reset: root.reset,
                     put,
                     removed: std::mem::take(&mut root.removed),
+                    meta: root.reset.then(|| root.snapshot.clone()),
+                    records,
                 });
                 root.reset = false;
                 root.put.clear();

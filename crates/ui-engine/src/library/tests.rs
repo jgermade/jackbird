@@ -701,6 +701,7 @@ fn the_quarantine_is_left_out_and_its_expired_songs_deleted() {
     let mut library = self::library();
     let caps = Caps {
         ipod: true,
+        all_tracks: true,
         ..Caps::default()
     };
     let output = opened(&mut library, caps, None);
@@ -762,7 +763,7 @@ fn writes_of_meta_never_overlap() {
 }
 
 #[test]
-fn a_read_only_folder_is_never_written() {
+fn a_read_only_folders_quarantine_is_kept_and_its_meta_still_written() {
     let mut library = library();
     let caps = Caps {
         read_only: true,
@@ -774,8 +775,16 @@ fn a_read_only_folder_is_never_written() {
         &mut library,
         walk_id(&output),
         Outcome::Walked {
-            files: vec![file("a.mp3", 1.0, 1.0)],
+            files: vec![
+                file(".jackbird-trash/2026-10-01/old.mp3", 1.0, 1.0),
+                file("a.mp3", 1.0, 1.0),
+            ],
         },
+    );
+    assert!(
+        !effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::Delete { .. }))
     );
     let read = id_of(&output, |effect| matches!(effect, Effect::Inspect { .. }));
     let output = done(
@@ -786,7 +795,7 @@ fn a_read_only_folder_is_never_written() {
         },
     );
     assert!(
-        !effects(&output)
+        effects(&output)
             .iter()
             .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
     );
@@ -933,7 +942,11 @@ fn closing_a_tab_releases_its_source_and_its_neighbour_comes_forward() {
             activate: true,
         }));
     }
-    library.input(Input::Intent(Intent::SelectRoot { root: "b".into() }));
+    library.input(Input::Intent(Intent::ActivateRoot { root: Some("b".into()) }));
+    library.input(Input::Intent(Intent::ActivateRoot {
+        root: Some("nope".into()),
+    }));
+    assert_eq!(library.active.as_deref(), Some("b"));
     let output = library.input(Input::Intent(Intent::CloseRoot { root: "b".into() }));
     assert_eq!(effects(&output), vec![&Effect::Release { root: "b".into() }]);
     assert_eq!(library.active.as_deref(), Some("c"));
@@ -1043,4 +1056,88 @@ fn the_wire_reads_as_the_executor_writes_it() {
     })
     .unwrap();
     assert_eq!(effect, r#"{"type":"inspect","root":"r","path":"a","known":null}"#);
+}
+
+#[test]
+fn what_the_modules_not_moved_record_is_kept_and_written_when_asked() {
+    let mut library = library();
+    settled(&mut library);
+    let mut edited = library.tracks("r").unwrap()[0].clone();
+    edited.metadata.title = "Edited".into();
+    let added = Track {
+        id: "A/b.mp3".into(),
+        relative_path: "A/b.mp3".into(),
+        ..Track::default()
+    };
+    let mut records = Ordered::default();
+    records.set("A/a.mp3", record("s9", 10.0, 5.0, "Edited"));
+    let output = library.input(Input::Intent(Intent::Record {
+        root: "r".into(),
+        put: vec![edited, added],
+        removed: vec![],
+        records,
+        records_removed: vec![],
+        artists: Some(None),
+        playlists: Some(vec![]),
+    }));
+    assert!(output.patches.is_empty(), "the interfaces have it already");
+    let tracks = library.tracks("r").unwrap();
+    assert_eq!(tracks[0].metadata.title, "Edited");
+    assert_eq!(tracks.len(), 2);
+    library.input(Input::Intent(Intent::Record {
+        root: "r".into(),
+        put: vec![],
+        removed: vec!["A/b.mp3".into()],
+        records: Ordered::default(),
+        records_removed: vec!["A/a.mp3".into()],
+        artists: None,
+        playlists: None,
+    }));
+    assert_eq!(library.tracks("r").unwrap().len(), 1);
+    assert!(library.meta_snapshot("r").unwrap().tracks.0.is_empty());
+    let output = library.input(Input::Intent(Intent::FlushMeta { root: "r".into() }));
+    assert!(matches!(effects(&output)[..], [Effect::WriteMeta { .. }]));
+}
+
+#[test]
+fn a_tracks_patch_carries_their_records() {
+    let mut library = library();
+    let output = opened(&mut library, Caps::default(), None);
+    let Some(Patch::Tracks { meta, .. }) = output
+        .patches
+        .iter()
+        .find(|patch| matches!(patch, Patch::Tracks { .. }))
+    else {
+        panic!("the tracks");
+    };
+    assert_eq!(
+        meta.as_ref().map(|meta| meta.tracks.0.len()),
+        Some(0),
+        "the whole snapshot on a reset"
+    );
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        &mut library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: vec![file("a.mp3", 1.0, 1.0)],
+        },
+    );
+    let read = id_of(&output, |effect| matches!(effect, Effect::Inspect { .. }));
+    let output = done(
+        &mut library,
+        read,
+        Outcome::Inspected {
+            inspection: inspection("s1", "One"),
+        },
+    );
+    let Some(Patch::Tracks { records, meta, .. }) = output
+        .patches
+        .iter()
+        .find(|patch| matches!(patch, Patch::Tracks { .. }))
+    else {
+        panic!("the tracks");
+    };
+    assert!(meta.is_none());
+    assert_eq!(records.get("a.mp3").map(|record| record.checksum.as_str()), Some("s1"));
 }

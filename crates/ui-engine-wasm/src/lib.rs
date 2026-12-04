@@ -14,6 +14,7 @@
 //! one import, `jackbird.compare`, is the page's `Intl.Collator`, CLDR's collation as ICU4X's is
 //! natively, so the module carries no collation data of its own.
 
+use jackbird_ui_engine::library::{self, Clock, Library};
 use jackbird_ui_engine::text::Collator;
 use jackbird_ui_engine::{Engine, Input};
 use std::cell::RefCell;
@@ -26,6 +27,23 @@ unsafe extern "C" {
     /// The page's `Intl.Collator`: the two texts (UTF-8 in the module's memory) compared in a
     /// language (0: English, 1: Spanish), as -1, 0 or 1. It only reads the memory it is given.
     safe fn compare(left: usize, left_len: usize, right: usize, right_len: usize, locale: u32) -> i32;
+    /// `Date.now()`.
+    safe fn now() -> f64;
+}
+
+/// The page's clock (`Date.now()`), the library's time (P2).
+struct PageClock;
+
+impl Clock for PageClock {
+    #[cfg(target_arch = "wasm32")]
+    fn now(&self) -> f64 {
+        now()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn now(&self) -> f64 {
+        0.0
+    }
 }
 
 /// Text compared by the page.
@@ -54,6 +72,7 @@ impl Collator for Page {
 
 thread_local! {
     static ENGINE: RefCell<Engine> = RefCell::new(Engine::with_collator(Box::new(Page)));
+    static LIBRARY: RefCell<Library> = RefCell::new(Library::new(Box::new(PageClock)));
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -91,6 +110,32 @@ pub extern "C" fn engine_run() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn engine_snapshot() -> u32 {
     let patches = ENGINE.with_borrow_mut(Engine::snapshot);
+    OUTPUT.with_borrow_mut(|output| *output = serde_json::to_vec(&patches).unwrap_or_default());
+    0
+}
+
+/// The library's `engine_run` (P2, `jackbird_ui_engine::library`): its `Input` taken from the
+/// input buffer, 0 and its `Output`, or 1 and the error.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn library_run() -> u32 {
+    let request = INPUT.with_borrow_mut(std::mem::take);
+    let (status, answer) = match serde_json::from_slice::<library::Input>(&request) {
+        Ok(input) => {
+            let output = LIBRARY.with_borrow_mut(|library| library.input(input));
+            (0, serde_json::to_vec(&output).unwrap_or_default())
+        }
+        Err(error) => (1, format!("the input: {error}").into_bytes()),
+    };
+    OUTPUT.with_borrow_mut(|output| *output = answer);
+    status
+}
+
+/// Every view model of the library in the output.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn library_snapshot() -> u32 {
+    let patches = LIBRARY.with_borrow_mut(Library::snapshot);
     OUTPUT.with_borrow_mut(|output| *output = serde_json::to_vec(&patches).unwrap_or_default());
     0
 }
@@ -141,6 +186,22 @@ mod tests {
         assert_eq!(engine_snapshot(), 0);
         let snapshot = OUTPUT.with_borrow(Clone::clone);
         assert!(String::from_utf8(snapshot).unwrap().contains(r#""part":"tabs""#));
+    }
+
+    #[test]
+    fn the_library_takes_its_inputs_too() {
+        let request = br#"{"intent":{"type":"addRoot","id":"r","label":"Music"}}"#;
+        engine_input(request.len());
+        INPUT.with_borrow_mut(|input| input.copy_from_slice(request));
+        assert_eq!(library_run(), 0);
+        let out = String::from_utf8(OUTPUT.with_borrow(Clone::clone)).unwrap();
+        assert!(out.contains(r#"{"type":"readMeta","root":"r"}"#), "{out}");
+        assert_eq!(library_snapshot(), 0);
+        let out = String::from_utf8(OUTPUT.with_borrow(Clone::clone)).unwrap();
+        assert!(out.contains(r#""part":"roots""#), "{out}");
+        engine_input(1);
+        INPUT.with_borrow_mut(|input| input.copy_from_slice(b"{"));
+        assert_eq!(library_run(), 1);
     }
 
     #[test]
