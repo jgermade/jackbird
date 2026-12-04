@@ -1,0 +1,1446 @@
+//! The library: the open folders ("roots"), their tracks and their `.meta/`, and how a root is
+//! opened, read, kept up to date and closed. From `src/lib/roots.ts` and `src/lib/meta.ts`
+//! (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P2, step 1).
+//!
+//! Sans-IO, as the rest of the engine: an [`Input`] in, the [`Effect`]s for a host to run and the
+//! [`Patch`]es for the interfaces out. A root is named in every effect by its id; the host keeps
+//! what reaches it (a directory handle, a path, a server's client, an iPod) under that id. What
+//! the host does around an effect stays the host's: the covers' bytes and their cache
+//! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
+//! root is closed.
+
+#[cfg(test)]
+mod tests;
+
+use crate::domain::cover::ref_name;
+use crate::domain::formats::is_audio_file;
+use crate::domain::js;
+use crate::domain::metadata::reads_every_field;
+use crate::domain::quarantine::{QUARANTINE_DAYS, expired_in_quarantine, in_quarantine};
+use crate::domain::rename::inferred_metadata;
+use crate::domain::snapshot::{
+    Covered, ScanResult, apply_covers, apply_scan_results, checksum_of, empty_snapshot, omit_records,
+    parse_meta_snapshot, serialize_meta_snapshot,
+};
+use crate::domain::tracks::{collect_folder_paths, same_track_files};
+use crate::domain::types::{AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata};
+use crate::wire::Text;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+
+/// How many files are inspected at once, where a source reads them one by one.
+pub const READ_CONCURRENCY: usize = 6;
+
+/// The time, which the engine cannot read itself: `Date.now()` in the browser, the system's clock
+/// natively.
+pub trait Clock {
+    /// Milliseconds since 1970.
+    fn now(&self) -> f64;
+}
+
+/// What a root's source can do, as the host tells it when the root is added.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Caps {
+    /// Tags in bulk, in batches (`scanTags`: the desktop app's, an iPod's): no file inspected alone.
+    pub bulk: bool,
+    /// A server's library: every song listed at once (`tracks`), none inspected alone.
+    pub listed: bool,
+    /// Read only (Safari's and Firefox's picked folders): nothing written to it.
+    pub read_only: bool,
+    /// An iPod: every file walked is a track (its AAC songs too), and its quarantine is not purged.
+    pub ipod: bool,
+}
+
+/// What the person did, or the host on their behalf.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Intent {
+    /// A root's source picked (or restored): its tracks shown from `.meta/`, then read. With the
+    /// id of a root open already, that root is read again from its new source, keeping its view.
+    AddRoot {
+        /// Its id; none, the engine makes one.
+        #[serde(default)]
+        id: Option<String>,
+        /// Its tab's name.
+        label: String,
+        /// What its source can do.
+        #[serde(default)]
+        caps: Caps,
+        /// How it is listed; none, by album artist (a new source's).
+        #[serde(default)]
+        view: Option<LibraryView>,
+        /// A restored root's open folders.
+        #[serde(default)]
+        expanded_albums: Vec<String>,
+        /// A restored root's current row.
+        #[serde(default)]
+        active_row_key: Option<String>,
+        /// Made the active root (true unless restoring a tab behind another).
+        #[serde(default = "yes")]
+        activate: bool,
+    },
+    /// A tab chosen: it is read again if its files changed.
+    SelectRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root read again if its files changed (songs added from elsewhere).
+    RefreshRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root read again whatever changed (the library's rescan key); nothing while it is read.
+    RescanRoot {
+        /// The root.
+        root: String,
+    },
+    /// A tab closed: its neighbour becomes active.
+    CloseRoot {
+        /// The root.
+        root: String,
+    },
+    /// A track shown in its root: the root active, its folders open, the track the current row.
+    ShowTrack {
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+    },
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// An effect for the host, and the id its outcome comes back with.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    /// The id of its outcome ([`Done::id`]).
+    pub id: u64,
+    /// What to do.
+    pub effect: Effect,
+}
+
+/// What the engine asks a host to do with a root's source.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Effect {
+    /// Read `.meta/mp3-manager.json`: [`Outcome::Meta`]. The host takes its covers by reference
+    /// as it reads it (`internSnapshot`), and says whether it had to.
+    ReadMeta {
+        /// The root.
+        root: String,
+    },
+    /// Every file under the root, with its size and date: [`Outcome::Walked`].
+    Walk {
+        /// The root.
+        root: String,
+    },
+    /// Which of these covers are missing from `.meta/covers/`: [`Outcome::Missing`].
+    MissingCovers {
+        /// The root.
+        root: String,
+        /// The covers' names.
+        names: Vec<String>,
+    },
+    /// A server's whole library: [`Outcome::Listed`].
+    ListTracks {
+        /// The root.
+        root: String,
+    },
+    /// One file's checksums, size and date, and its tags unless its full checksum is still
+    /// `known`: [`Outcome::Inspected`].
+    Inspect {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+        /// The full checksum the library has for it, when its record is whole.
+        known: Option<String>,
+    },
+    /// These files' tags in bulk: [`Outcome::Tags`] in batches, the last one `done`.
+    ScanTags {
+        /// The root.
+        root: String,
+        /// The files.
+        paths: Vec<String>,
+    },
+    /// Write `.meta/mp3-manager.json` (its covers first): [`Outcome::Finished`].
+    WriteMeta {
+        /// The root.
+        root: String,
+        /// The snapshot, as the file holds it.
+        text: String,
+    },
+    /// Delete these files for good (the quarantine's expired songs). No outcome is waited for.
+    Delete {
+        /// The root.
+        root: String,
+        /// The files.
+        paths: Vec<String>,
+    },
+    /// Read the root's playlists among its files: [`Outcome::Playlists`].
+    LoadPlaylists {
+        /// The root.
+        root: String,
+        /// Every file walked.
+        files: Vec<String>,
+    },
+    /// The root is closed: nothing under it can be reached any more. No outcome is waited for.
+    Release {
+        /// The root.
+        root: String,
+    },
+}
+
+/// An effect finished (a bulk scan's: one batch of it).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Done {
+    /// The request's id.
+    pub id: u64,
+    /// How it went.
+    pub outcome: Outcome,
+}
+
+/// A file walked.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WalkedFile {
+    /// Its path in the root.
+    pub path: String,
+    /// Its size.
+    pub size: f64,
+    /// When it was last changed, in milliseconds.
+    pub modified: f64,
+}
+
+/// A file as a source inspected it (`Inspection`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Inspection {
+    /// Its size.
+    pub size: f64,
+    /// Its date.
+    #[serde(default)]
+    pub last_modified: Option<f64>,
+    /// Its whole file's checksum.
+    pub full_checksum: String,
+    /// Its audio's.
+    pub audio_checksum: String,
+    /// Its tags; none when it still has the checksum given as known.
+    #[serde(default)]
+    pub metadata: Option<TrackMetadata>,
+    /// Its audio, when it can be told.
+    #[serde(default)]
+    pub audio: Option<AudioProps>,
+}
+
+/// A song as a server's library lists it (`ListedTrack`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    /// Its path in the root.
+    pub path: String,
+    /// What an inspection would say of it.
+    #[serde(flatten)]
+    pub inspection: Inspection,
+}
+
+/// A file's tags read in bulk (`TagsBatch`'s tracks).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Scanned {
+    /// Its path in the root.
+    pub path: String,
+    /// Its size.
+    pub size: f64,
+    /// Its date.
+    pub last_modified: f64,
+    /// Its tags.
+    pub metadata: TrackMetadata,
+    /// Its audio, when it can be told.
+    #[serde(default)]
+    pub audio: Option<AudioProps>,
+}
+
+/// A file a bulk read could not read, and why.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Unread {
+    /// Its path in the root.
+    pub path: String,
+    /// Why, in English.
+    pub message: String,
+}
+
+/// How an effect went. Made, read and dropped: its variants' sizes do not matter.
+#[allow(clippy::large_enum_variant)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Outcome {
+    /// `.meta/mp3-manager.json`'s text (none when there is none), and whether it held covers whole
+    /// (an older one: written again with them by reference).
+    Meta {
+        /// The file's text.
+        text: Option<String>,
+        /// Covers taken by reference as it was read.
+        older: bool,
+    },
+    /// Every file under the root.
+    Walked {
+        /// The files.
+        files: Vec<WalkedFile>,
+    },
+    /// The covers missing.
+    Missing {
+        /// Their names.
+        names: Vec<String>,
+    },
+    /// A server's library; none when it could not be listed (each song is inspected instead).
+    Listed {
+        /// Its songs.
+        tracks: Option<Vec<Listed>>,
+    },
+    /// A file inspected.
+    Inspected {
+        /// What was found.
+        inspection: Inspection,
+    },
+    /// A batch of a bulk scan.
+    Tags {
+        /// The last batch.
+        done: bool,
+        /// The files read.
+        tracks: Vec<Scanned>,
+        /// The second pass's covers by reference.
+        #[serde(default)]
+        covered: Vec<Covered>,
+        /// The files that could not be read.
+        #[serde(default)]
+        unread: Vec<Unread>,
+    },
+    /// The root's playlists.
+    Playlists {
+        /// Each one.
+        playlists: Vec<Playlist>,
+    },
+    /// The effect failed.
+    Failed {
+        /// A stable code.
+        code: String,
+        /// What happened, in English.
+        message: String,
+    },
+    /// Nothing to say.
+    Finished,
+}
+
+/// One input.
+#[allow(clippy::large_enum_variant)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Input {
+    /// Something the person did.
+    Intent(Intent),
+    /// An effect finished.
+    Done(Done),
+}
+
+/// A root as its tab and the library around it show it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RootView {
+    /// Its id.
+    pub id: String,
+    /// Its tab's name.
+    pub label: String,
+    /// The tab in front.
+    pub active: bool,
+    /// What its source can do.
+    pub caps: Caps,
+    /// Its tags still being read.
+    pub loading: bool,
+    /// How many of its tracks are read.
+    pub loaded: u32,
+    /// While loading, how many tracks its walk found.
+    pub total: Option<u32>,
+    /// How it is listed.
+    pub view: LibraryView,
+    /// Its open folders.
+    pub expanded_albums: Vec<String>,
+    /// Its current row.
+    pub active_row_key: Option<String>,
+}
+
+/// What the library says to the person: an error, and a word.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Notice {
+    /// Something went wrong.
+    pub error: Option<Text>,
+    /// Something to know.
+    pub info: Option<Text>,
+}
+
+/// What changed, for the interfaces.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "part", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Patch {
+    /// The roots, in their tabs' order.
+    Roots {
+        /// Each root.
+        roots: Vec<RootView>,
+    },
+    /// A root's tracks: all of them again (`reset`), or those put (new or changed, by id) and
+    /// removed since the last patch. New ones go last, as the root holds them.
+    Tracks {
+        /// The root.
+        root: String,
+        /// Its tracks replaced by `put`.
+        reset: bool,
+        /// Tracks new or changed.
+        put: Vec<Track>,
+        /// Tracks gone, by id.
+        removed: Vec<String>,
+    },
+    /// A root's playlists.
+    Playlists {
+        /// The root.
+        root: String,
+        /// Its playlists.
+        playlists: Vec<Playlist>,
+    },
+    /// What the library says.
+    Notice(Notice),
+}
+
+/// What the library gives back for one input.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Output {
+    /// Effects for the host.
+    pub requests: Vec<Request>,
+    /// What changed.
+    pub patches: Vec<Patch>,
+}
+
+/// Where a root's reading is.
+#[derive(Default)]
+struct Hydration {
+    /// Whether to delete the quarantine's expired songs.
+    purge: bool,
+    /// `.meta/` held covers whole.
+    older: bool,
+    /// The records kept before some fields came.
+    incomplete: HashSet<String>,
+    walked: Option<Vec<WalkedFile>>,
+    missing: Option<HashSet<String>>,
+    /// A server's songs by path; `Some(None)` when listing failed; none until it comes, or when
+    /// the source lists none.
+    listed: Option<Option<HashMap<String, Listed>>>,
+    /// Each file's date as walked.
+    walked_dates: HashMap<String, f64>,
+    /// Files to read, in order.
+    queue: VecDeque<String>,
+    /// Files new to the library.
+    adding: HashSet<String>,
+    reading: usize,
+    total: u32,
+    failed: u32,
+    dirty: bool,
+    /// A bulk scan: the checksum each file had when it was asked for.
+    read_from: HashMap<String, String>,
+}
+
+struct Root {
+    id: String,
+    label: String,
+    caps: Caps,
+    tracks: Vec<Track>,
+    snapshot: MetaSnapshot,
+    view: LibraryView,
+    expanded_albums: Vec<String>,
+    active_row_key: Option<String>,
+    loading: bool,
+    loaded: u32,
+    total: Option<u32>,
+    /// Bumped at each reading: outcomes of an older one are dropped.
+    generation: u32,
+    hydration: Option<Hydration>,
+    /// A write of `.meta/` under way, and whether another is due after it.
+    writing: bool,
+    write_again: bool,
+    /// A check for changed files under way.
+    resyncing: bool,
+    /// What the next patch says of its tracks.
+    reset: bool,
+    put: BTreeSet<String>,
+    removed: Vec<String>,
+    playlists_changed: bool,
+    playlists: Vec<Playlist>,
+}
+
+impl Root {
+    fn is_track(&self, path: &str) -> bool {
+        self.caps.ipod || is_audio_file(path)
+    }
+
+    fn view(&self, active: bool) -> RootView {
+        RootView {
+            id: self.id.clone(),
+            label: self.label.clone(),
+            active,
+            caps: self.caps,
+            loading: self.loading,
+            loaded: self.loaded,
+            total: self.total,
+            view: self.view,
+            expanded_albums: self.expanded_albums.clone(),
+            active_row_key: self.active_row_key.clone(),
+        }
+    }
+
+    /// Its tracks replaced: every one marked put.
+    fn replace_tracks(&mut self, tracks: Vec<Track>) {
+        self.tracks = tracks;
+        self.reset = true;
+        self.put.clear();
+        self.removed.clear();
+    }
+
+    /// Tracks changed by id: marked put.
+    fn touch<'a>(&mut self, ids: impl IntoIterator<Item = &'a String>) {
+        if !self.reset {
+            self.put.extend(ids.into_iter().cloned());
+        }
+    }
+
+    fn checksum_now(&self, id: &str) -> String {
+        self.tracks
+            .iter()
+            .find(|track| track.id == id)
+            .map(|track| checksum_of(track).to_string())
+            .unwrap_or_default()
+    }
+}
+
+/// Why a request is waited for.
+enum Kind {
+    Meta,
+    Walk,
+    Missing,
+    Listed,
+    Inspect { path: String, read_from: String },
+    Scan,
+    Write,
+    Playlists,
+    Resync,
+}
+
+struct Wait {
+    root: String,
+    generation: u32,
+    kind: Kind,
+}
+
+#[derive(Default, PartialEq)]
+struct Sent {
+    roots: Option<Vec<RootView>>,
+    notice: Option<Notice>,
+}
+
+/// The open roots and their reading.
+pub struct Library {
+    roots: Vec<Root>,
+    active: Option<String>,
+    next_request: u64,
+    next_root: u64,
+    waiting: HashMap<u64, Wait>,
+    notice: Notice,
+    sent: Sent,
+    clock: Box<dyn Clock>,
+}
+
+impl Library {
+    /// An empty library, its time from `clock`.
+    pub fn new(clock: Box<dyn Clock>) -> Self {
+        Library {
+            roots: Vec::new(),
+            active: None,
+            next_request: 1,
+            next_root: 1,
+            waiting: HashMap::new(),
+            notice: Notice::default(),
+            sent: Sent::default(),
+            clock,
+        }
+    }
+
+    /// Every view model as it is, as for an interface that just started.
+    pub fn snapshot(&mut self) -> Vec<Patch> {
+        self.sent = Sent::default();
+        for root in &mut self.roots {
+            root.reset = true;
+            root.playlists_changed = true;
+        }
+        self.patches()
+    }
+
+    /// One input, and what it gives.
+    pub fn input(&mut self, input: Input) -> Output {
+        let mut requests = Vec::new();
+        match input {
+            Input::Intent(intent) => self.intent(intent, &mut requests),
+            Input::Done(done) => self.done(done, &mut requests),
+        }
+        Output {
+            requests,
+            patches: self.patches(),
+        }
+    }
+
+    /// A root's tracks, as the library holds them.
+    pub fn tracks(&self, root: &str) -> Option<&[Track]> {
+        self.root(root).map(|root| root.tracks.as_slice())
+    }
+
+    /// A root's snapshot, as `.meta/` will be written.
+    pub fn meta_snapshot(&self, root: &str) -> Option<&MetaSnapshot> {
+        self.root(root).map(|root| &root.snapshot)
+    }
+
+    fn root(&self, id: &str) -> Option<&Root> {
+        self.roots.iter().find(|root| root.id == id)
+    }
+
+    fn root_mut(&mut self, id: &str) -> Option<&mut Root> {
+        self.roots.iter_mut().find(|root| root.id == id)
+    }
+
+    fn now(&self) -> f64 {
+        self.clock.now()
+    }
+
+    fn now_iso(&self) -> String {
+        js::iso_of(self.now() as i64)
+    }
+
+    fn request(&mut self, effect: Effect, wait: Option<Wait>, requests: &mut Vec<Request>) {
+        let id = self.next_request;
+        self.next_request += 1;
+        if let Some(wait) = wait {
+            self.waiting.insert(id, wait);
+        }
+        requests.push(Request { id, effect });
+    }
+
+    /// Asks for an effect on a root, its outcome waited for under the root's reading now.
+    fn ask(&mut self, root: &str, kind: Kind, effect: Effect, requests: &mut Vec<Request>) {
+        let generation = self.root(root).map_or(0, |root| root.generation);
+        let wait = Wait {
+            root: root.into(),
+            generation,
+            kind,
+        };
+        self.request(effect, Some(wait), requests);
+    }
+
+    fn intent(&mut self, intent: Intent, requests: &mut Vec<Request>) {
+        match intent {
+            Intent::AddRoot {
+                id,
+                label,
+                caps,
+                view,
+                expanded_albums,
+                active_row_key,
+                activate,
+            } => {
+                let id = id.unwrap_or_else(|| {
+                    let made = format!("{}-{}", self.now() as i64, self.next_root);
+                    self.next_root += 1;
+                    made
+                });
+                match self.root_mut(&id) {
+                    Some(root) => {
+                        root.label = label;
+                        root.caps = caps;
+                    }
+                    None => self.roots.push(Root {
+                        id: id.clone(),
+                        label,
+                        caps,
+                        tracks: Vec::new(),
+                        snapshot: empty_snapshot(),
+                        // A new source on "Albums by artist", a server's too (the owner, 2026-11-23).
+                        view: view.unwrap_or(LibraryView::AlbumsByArtist),
+                        expanded_albums,
+                        active_row_key,
+                        loading: true,
+                        loaded: 0,
+                        total: None,
+                        generation: 0,
+                        hydration: None,
+                        writing: false,
+                        write_again: false,
+                        resyncing: false,
+                        reset: true,
+                        put: BTreeSet::new(),
+                        removed: Vec::new(),
+                        playlists_changed: false,
+                        playlists: Vec::new(),
+                    }),
+                }
+                if activate {
+                    self.active = Some(id.clone());
+                }
+                self.hydrate(&id, true, requests);
+            }
+            Intent::SelectRoot { root } => {
+                if self.root(&root).is_some() {
+                    self.active = Some(root.clone());
+                    self.notice = Notice::default();
+                    self.resync(&root, requests);
+                }
+            }
+            Intent::RefreshRoot { root } => self.resync(&root, requests),
+            Intent::RescanRoot { root } => {
+                if self.root(&root).is_some_and(|root| !root.loading) {
+                    self.notice = Notice::default();
+                    self.hydrate(&root, true, requests);
+                }
+            }
+            Intent::CloseRoot { root } => {
+                let Some(index) = self.roots.iter().position(|item| item.id == root) else {
+                    return;
+                };
+                self.roots.remove(index);
+                self.waiting.retain(|_, wait| wait.root != root);
+                if self.active.as_deref() == Some(root.as_str()) {
+                    self.active = self
+                        .roots
+                        .get(index)
+                        .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
+                        .map(|next| next.id.clone());
+                }
+                self.request(Effect::Release { root }, None, requests);
+            }
+            Intent::ShowTrack { root, track } => {
+                let Some(item) = self.root_mut(&root) else { return };
+                let Some(found) = item.tracks.iter().find(|one| one.id == track).cloned() else {
+                    return;
+                };
+                for folder in collect_folder_paths(std::slice::from_ref(&found)) {
+                    if !item.expanded_albums.contains(&folder) {
+                        item.expanded_albums.push(folder);
+                    }
+                }
+                item.active_row_key = Some(format!("track:{}", found.id));
+                self.active = Some(root);
+            }
+        }
+    }
+
+    /// Reads a root (again): `.meta/` first, then its files.
+    fn hydrate(&mut self, id: &str, purge: bool, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        root.generation += 1;
+        root.loading = true;
+        root.resyncing = false;
+        root.hydration = Some(Hydration {
+            purge,
+            ..Hydration::default()
+        });
+        let root = root.id.clone();
+        self.ask(&root, Kind::Meta, Effect::ReadMeta { root: root.clone() }, requests);
+    }
+
+    /// Reads a root again if its files changed since.
+    fn resync(&mut self, id: &str, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        if root.loading || root.resyncing {
+            return;
+        }
+        root.resyncing = true;
+        let root = root.id.clone();
+        self.ask(&root, Kind::Resync, Effect::Walk { root: root.clone() }, requests);
+    }
+
+    fn done(&mut self, done: Done, requests: &mut Vec<Request>) {
+        // A bulk scan answers in batches: waited for until its last.
+        let last = !matches!(done.outcome, Outcome::Tags { done: false, .. });
+        let wait = if last {
+            self.waiting.remove(&done.id)
+        } else {
+            self.waiting.get(&done.id).map(|wait| Wait {
+                root: wait.root.clone(),
+                generation: wait.generation,
+                kind: Kind::Scan,
+            })
+        };
+        let Some(Wait { root, generation, kind }) = wait else {
+            return;
+        };
+        let Some(current) = self.root(&root) else { return };
+        let stale = current.generation != generation;
+        match (kind, done.outcome) {
+            (Kind::Write, _) => self.written(&root, requests),
+            (Kind::Playlists, Outcome::Playlists { playlists }) => {
+                if let Some(root) = self.root_mut(&root) {
+                    root.playlists = playlists;
+                    root.playlists_changed = true;
+                }
+            }
+            (Kind::Resync, outcome) => self.resynced(&root, outcome, requests),
+            _ if stale => {}
+            (Kind::Meta, Outcome::Meta { text, older }) => self.meta_read(&root, text, older, requests),
+            (Kind::Walk, Outcome::Walked { files }) => {
+                self.with_hydration(&root, |hydration| hydration.walked = Some(files));
+                self.walked(&root, requests);
+            }
+            (Kind::Missing, Outcome::Missing { names }) => {
+                self.with_hydration(&root, |hydration| hydration.missing = Some(names.into_iter().collect()));
+                self.walked(&root, requests);
+            }
+            (Kind::Missing, _) => {
+                self.with_hydration(&root, |hydration| hydration.missing = Some(HashSet::new()));
+                self.walked(&root, requests);
+            }
+            (Kind::Listed, Outcome::Listed { tracks }) => {
+                let listed = tracks.map(|tracks| {
+                    tracks
+                        .into_iter()
+                        .map(|song| (song.path.clone(), song))
+                        .collect::<HashMap<_, _>>()
+                });
+                self.with_hydration(&root, |hydration| hydration.listed = Some(listed));
+                self.walked(&root, requests);
+            }
+            (Kind::Listed, _) => {
+                self.with_hydration(&root, |hydration| hydration.listed = Some(None));
+                self.walked(&root, requests);
+            }
+            (Kind::Inspect { path, read_from }, Outcome::Inspected { inspection }) => {
+                self.inspected(&root, &path, read_from, inspection);
+                self.read_more(&root, requests);
+            }
+            (Kind::Inspect { .. }, _) => {
+                self.with_hydration(&root, |hydration| {
+                    hydration.reading -= 1;
+                    hydration.failed += 1;
+                });
+                if let Some(root) = self.root_mut(&root) {
+                    root.loaded += 1;
+                }
+                self.read_more(&root, requests);
+            }
+            (
+                Kind::Scan,
+                Outcome::Tags {
+                    done,
+                    tracks,
+                    covered,
+                    unread,
+                },
+            ) => {
+                self.scanned(&root, tracks, covered, unread);
+                if done {
+                    self.with_hydration(&root, |hydration| hydration.reading = 0);
+                    self.finish(&root, requests);
+                }
+            }
+            (Kind::Scan, _) => {
+                self.with_hydration(&root, |hydration| hydration.reading = 0);
+                self.finish(&root, requests);
+            }
+            // The meta's read or the walk failed: what `.meta/` had is still shown.
+            (Kind::Meta | Kind::Walk, _) => self.give_up(&root),
+            _ => {}
+        }
+    }
+
+    fn with_hydration(&mut self, root: &str, change: impl FnOnce(&mut Hydration)) {
+        if let Some(hydration) = self.root_mut(root).and_then(|root| root.hydration.as_mut()) {
+            change(hydration);
+        }
+    }
+
+    /// `.meta/` read: its tracks shown at once; then the walk, the covers missing and a server's
+    /// list, at once.
+    fn meta_read(&mut self, id: &str, text: Option<String>, older: bool, requests: &mut Vec<Request>) {
+        let text = text.unwrap_or_default();
+        let snapshot = parse_meta_snapshot(&text);
+        // Which records were kept before some fields came: their raw JSON says.
+        let raw: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        let incomplete: HashSet<String> = raw
+            .get("tracks")
+            .and_then(serde_json::Value::as_object)
+            .map(|records| {
+                records
+                    .iter()
+                    .filter(|(_, record)| {
+                        !record
+                            .get("metadata")
+                            .and_then(serde_json::Value::as_object)
+                            .is_some_and(reads_every_field)
+                    })
+                    .map(|(path, _)| path.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let tracks: Vec<Track> = snapshot
+            .tracks
+            .0
+            .iter()
+            .map(|(path, stored)| {
+                let sum = stored
+                    .full_checksum
+                    .clone()
+                    .filter(|sum| !sum.is_empty())
+                    .unwrap_or_else(|| stored.checksum.clone());
+                Track {
+                    id: path.clone(),
+                    name: path.rsplit('/').next().unwrap_or(path).into(),
+                    relative_path: path.clone(),
+                    size: stored.size.unwrap_or(0.0),
+                    checksum: sum.clone(),
+                    full_checksum: Some(sum),
+                    audio_checksum: stored.audio_checksum.clone(),
+                    last_modified: stored.last_modified,
+                    last_verified_at: stored.last_verified_at.clone(),
+                    metadata: stored.metadata.clone(),
+                    audio: stored.audio.clone().flatten(),
+                    pending: None,
+                }
+            })
+            .collect();
+        let names: Vec<String> = covers_named(&snapshot);
+        let Some(root) = self.root_mut(id) else { return };
+        let count = tracks.len() as u32;
+        root.replace_tracks(tracks);
+        root.snapshot = snapshot;
+        root.loaded = count;
+        root.total = None;
+        let listed = root.caps.listed;
+        if let Some(hydration) = root.hydration.as_mut() {
+            hydration.older = older;
+            hydration.incomplete = incomplete;
+            if !listed {
+                hydration.listed = Some(None);
+            }
+        }
+        let root = id.to_string();
+        self.ask(&root, Kind::Walk, Effect::Walk { root: root.clone() }, requests);
+        self.ask(
+            &root,
+            Kind::Missing,
+            Effect::MissingCovers {
+                root: root.clone(),
+                names,
+            },
+            requests,
+        );
+        if listed {
+            self.ask(&root, Kind::Listed, Effect::ListTracks { root: root.clone() }, requests);
+        }
+    }
+
+    /// Once the walk, the covers missing and a server's list are all in: what is new, changed and
+    /// gone, and the reading of what must be read.
+    fn walked(&mut self, id: &str, requests: &mut Vec<Request>) {
+        let now = self.now();
+        let Some(root) = self.root_mut(id) else { return };
+        let Some(hydration) = root.hydration.as_mut() else {
+            return;
+        };
+        if hydration.walked.is_none() || hydration.missing.is_none() || hydration.listed.is_none() {
+            return;
+        }
+        let walked = hydration.walked.take().unwrap_or_default();
+        // The quarantine left out; what has waited its 30 days there deleted, in the background.
+        let held: Vec<String> = walked
+            .iter()
+            .filter(|file| in_quarantine(&file.path))
+            .map(|file| file.path.clone())
+            .collect();
+        let expired = if hydration.purge && !held.is_empty() && !root.caps.read_only && !root.caps.ipod {
+            expired_in_quarantine(&held, now as i64, QUARANTINE_DAYS)
+        } else {
+            Vec::new()
+        };
+        let walked: Vec<WalkedFile> = walked.into_iter().filter(|file| !in_quarantine(&file.path)).collect();
+        let files: Vec<String> = walked.iter().map(|file| file.path.clone()).collect();
+        let caps = root.caps;
+        let audio: Vec<&WalkedFile> = walked
+            .iter()
+            .filter(|file| caps.ipod || is_audio_file(&file.path))
+            .collect();
+        let on_disk: HashSet<&str> = audio.iter().map(|file| file.path.as_str()).collect();
+        let removed: Vec<String> = root
+            .snapshot
+            .tracks
+            .0
+            .iter()
+            .map(|(path, _)| path.clone())
+            .filter(|path| !on_disk.contains(path.as_str()))
+            .collect();
+        let missing = hydration.missing.clone().unwrap_or_default();
+        let listed = hydration.listed.clone().flatten();
+        let mut new_files: Vec<&WalkedFile> = Vec::new();
+        let mut stale: Vec<String> = Vec::new();
+        for file in &audio {
+            let Some(stored) = root.snapshot.tracks.get(&file.path) else {
+                new_files.push(file);
+                continue;
+            };
+            let cover = ref_name(stored.metadata.cover_data_url.as_deref());
+            let kept_sum = stored
+                .full_checksum
+                .clone()
+                .filter(|sum| !sum.is_empty())
+                .unwrap_or_else(|| stored.checksum.clone());
+            let changed = listed.as_ref().is_some_and(|listed| {
+                listed
+                    .get(&file.path)
+                    .map(|song| song.inspection.full_checksum.as_str())
+                    != Some(kept_sum.as_str())
+            }) || stored.size != Some(file.size)
+                || stored.last_modified != Some(file.modified)
+                || hydration.incomplete.contains(&file.path)
+                || stored.audio.is_none()
+                || cover.is_some_and(|cover| missing.contains(cover));
+            if changed {
+                stale.push(file.path.clone());
+            }
+        }
+        let mut to_read: Vec<String> = new_files.iter().map(|file| file.path.clone()).collect();
+        to_read.extend(stale);
+        hydration.walked_dates = audio.iter().map(|file| (file.path.clone(), file.modified)).collect();
+        hydration.adding = new_files.iter().map(|file| file.path.clone()).collect();
+        hydration.total = audio.len() as u32;
+        hydration.dirty = !removed.is_empty() || hydration.older;
+        let fully_cached = to_read.is_empty() && removed.is_empty();
+        let older = hydration.older;
+        hydration.queue = to_read.iter().cloned().collect();
+
+        // The tracks gone dropped; the new ones listed straight away with what their names say,
+        // loading until their tags come (the owner's rule, 2026-11-16).
+        let gone: HashSet<&str> = removed.iter().map(String::as_str).collect();
+        root.tracks.retain(|track| !gone.contains(track.relative_path.as_str()));
+        if !root.reset {
+            root.removed.extend(removed.iter().cloned());
+        }
+        for file in &new_files {
+            root.tracks.push(Track {
+                id: file.path.clone(),
+                name: file.path.rsplit('/').next().unwrap_or(&file.path).into(),
+                relative_path: file.path.clone(),
+                size: file.size,
+                checksum: String::new(),
+                last_modified: Some(file.modified),
+                metadata: inferred_metadata(&file.path),
+                pending: Some(true),
+                ..Track::default()
+            });
+        }
+        let added: Vec<String> = new_files.iter().map(|file| file.path.clone()).collect();
+        root.touch(&added);
+        if let Some(omitted) = omit_records(&root.snapshot, &removed) {
+            root.snapshot = omitted;
+        }
+        root.loading = !fully_cached;
+        root.loaded = (audio.len() - to_read.len()) as u32;
+        root.total = Some(audio.len() as u32);
+        let (bulk, root_id) = (root.caps.bulk, root.id.clone());
+
+        if !expired.is_empty() {
+            self.request(
+                Effect::Delete {
+                    root: root_id.clone(),
+                    paths: expired,
+                },
+                None,
+                requests,
+            );
+        }
+        self.ask(
+            &root_id,
+            Kind::Playlists,
+            Effect::LoadPlaylists {
+                root: root_id.clone(),
+                files,
+            },
+            requests,
+        );
+
+        if fully_cached {
+            if older {
+                self.write_meta(&root_id, requests);
+            }
+            if let Some(root) = self.root_mut(&root_id) {
+                root.loading = false;
+                root.hydration = None;
+            }
+            return;
+        }
+        // A server's songs are all in its list: none is inspected.
+        if let Some(listed) = listed {
+            let found: Vec<(String, Inspection)> = to_read
+                .iter()
+                .filter_map(|path| listed.get(path).map(|song| (path.clone(), song.inspection.clone())))
+                .collect();
+            for (path, inspection) in found {
+                let read_from = self
+                    .root(&root_id)
+                    .map(|root| root.checksum_now(&path))
+                    .unwrap_or_default();
+                self.with_hydration(&root_id, |hydration| {
+                    hydration.queue.retain(|queued| *queued != path);
+                    hydration.reading += 1;
+                });
+                self.inspected(&root_id, &path, read_from, inspection);
+            }
+        }
+        if bulk {
+            let Some(root) = self.root_mut(&root_id) else { return };
+            let Some(hydration) = root.hydration.as_mut() else {
+                return;
+            };
+            let paths: Vec<String> = hydration.queue.drain(..).collect();
+            if paths.is_empty() {
+                self.finish(&root_id, requests);
+                return;
+            }
+            let sums: HashMap<String, String> = paths
+                .iter()
+                .map(|path| (path.clone(), root.checksum_now(path)))
+                .collect();
+            if let Some(hydration) = root.hydration.as_mut() {
+                hydration.read_from = sums;
+                hydration.reading = 1;
+            }
+            self.ask(
+                &root_id,
+                Kind::Scan,
+                Effect::ScanTags {
+                    root: root_id.clone(),
+                    paths,
+                },
+                requests,
+            );
+        } else {
+            self.read_more(&root_id, requests);
+        }
+    }
+
+    /// Inspects the next files, a few at once; the reading finished when none is left.
+    fn read_more(&mut self, id: &str, requests: &mut Vec<Request>) {
+        loop {
+            let Some(root) = self.root_mut(id) else { return };
+            let Some(hydration) = root.hydration.as_mut() else {
+                return;
+            };
+            if hydration.queue.is_empty() {
+                if hydration.reading == 0 {
+                    self.finish(id, requests);
+                }
+                return;
+            }
+            if hydration.reading >= READ_CONCURRENCY {
+                return;
+            }
+            let Some(path) = hydration.queue.pop_front() else {
+                return;
+            };
+            hydration.reading += 1;
+            let known = root.snapshot.tracks.get(&path).and_then(|stored| {
+                let cover_gone = ref_name(stored.metadata.cover_data_url.as_deref()).is_some_and(|cover| {
+                    hydration
+                        .missing
+                        .as_ref()
+                        .is_some_and(|missing| missing.contains(cover))
+                });
+                (!hydration.incomplete.contains(&path) && !cover_gone).then(|| {
+                    stored
+                        .full_checksum
+                        .clone()
+                        .filter(|sum| !sum.is_empty())
+                        .unwrap_or_else(|| stored.checksum.clone())
+                })
+            });
+            let read_from = root.checksum_now(&path);
+            let effect = Effect::Inspect {
+                root: id.into(),
+                path: path.clone(),
+                known,
+            };
+            self.ask(id, Kind::Inspect { path, read_from }, effect, requests);
+        }
+    }
+
+    /// One file read: its record, and its track.
+    fn inspected(&mut self, id: &str, path: &str, read_from: String, found: Inspection) {
+        let now_iso = self.now_iso();
+        let Some(root) = self.root_mut(id) else { return };
+        let Some(hydration) = root.hydration.as_mut() else {
+            return;
+        };
+        hydration.reading -= 1;
+        hydration.dirty = true;
+        let stored = root.snapshot.tracks.get(path);
+        let metadata = found
+            .metadata
+            .or_else(|| stored.map(|stored| stored.metadata.clone()))
+            .unwrap_or_default();
+        let audio = found
+            .audio
+            .or_else(|| stored.and_then(|stored| stored.audio.clone().flatten()));
+        let record = MetaRecord {
+            checksum: found.full_checksum.clone(),
+            full_checksum: Some(found.full_checksum),
+            audio_checksum: Some(found.audio_checksum),
+            size: Some(found.size),
+            last_modified: found
+                .last_modified
+                .or_else(|| hydration.walked_dates.get(path).copied()),
+            last_verified_at: Some(now_iso.clone()),
+            metadata,
+            audio: Some(audio),
+            updated_at: now_iso,
+        };
+        let result = ScanResult {
+            track_id: path.into(),
+            read_from,
+            record,
+        };
+        let adding = hydration.adding.clone();
+        if let Some(recorded) = apply_scan_results(&root.tracks, &root.snapshot, &[result], &adding) {
+            root.tracks = recorded.tracks;
+            root.snapshot = recorded.meta_snapshot;
+            root.touch([&path.to_string()]);
+        }
+        root.loaded += 1;
+    }
+
+    /// A batch of a bulk scan: its records and tracks, and its covers.
+    fn scanned(&mut self, id: &str, tracks: Vec<Scanned>, covered: Vec<Covered>, unread: Vec<Unread>) {
+        let now_iso = self.now_iso();
+        let Some(root) = self.root_mut(id) else { return };
+        let Some(hydration) = root.hydration.as_mut() else {
+            return;
+        };
+        let results: Vec<ScanResult> = tracks
+            .into_iter()
+            .map(|found| ScanResult {
+                read_from: hydration.read_from.get(&found.path).cloned().unwrap_or_default(),
+                track_id: found.path,
+                // No checksum yet: the verifier works them out next.
+                record: MetaRecord {
+                    checksum: String::new(),
+                    full_checksum: Some(String::new()),
+                    audio_checksum: Some(String::new()),
+                    size: Some(found.size),
+                    last_modified: Some(found.last_modified),
+                    last_verified_at: None,
+                    metadata: found.metadata,
+                    audio: Some(found.audio),
+                    updated_at: now_iso.clone(),
+                },
+            })
+            .collect();
+        hydration.failed += unread.len() as u32;
+        hydration.dirty |= !results.is_empty() || !covered.is_empty();
+        let count = (results.len() + unread.len()) as u32;
+        let adding = hydration.adding.clone();
+        let ids: Vec<String> = results
+            .iter()
+            .map(|result| result.track_id.clone())
+            .chain(covered.iter().map(|one| one.path.clone()))
+            .collect();
+        if let Some(recorded) = apply_scan_results(&root.tracks, &root.snapshot, &results, &adding) {
+            root.tracks = recorded.tracks;
+            root.snapshot = recorded.meta_snapshot;
+        }
+        if let Some(recorded) = apply_covers(&root.tracks, &root.snapshot, &covered) {
+            root.tracks = recorded.tracks;
+            root.snapshot = recorded.meta_snapshot;
+        }
+        root.touch(&ids);
+        root.loaded += count;
+    }
+
+    /// The reading done: `.meta/` written if anything changed, the tracks no longer loading.
+    fn finish(&mut self, id: &str, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        let Some(hydration) = root.hydration.take() else { return };
+        let settled: Vec<String> = root
+            .tracks
+            .iter_mut()
+            .filter(|track| track.pending.is_some())
+            .map(|track| {
+                track.pending = None;
+                track.id.clone()
+            })
+            .collect();
+        root.touch(&settled);
+        root.loading = false;
+        root.loaded = hydration.total;
+        let label = root.label.clone();
+        if hydration.failed > 0 {
+            self.notice.error = Some(Text::counted("message.readFailed", hydration.failed).with("name", label));
+        }
+        if hydration.dirty {
+            self.write_meta(id, requests);
+        }
+    }
+
+    /// The reading could not go on: what `.meta/` had stays shown.
+    fn give_up(&mut self, id: &str) {
+        let Some(root) = self.root_mut(id) else { return };
+        root.hydration = None;
+        root.loading = false;
+        let settled: Vec<String> = root
+            .tracks
+            .iter_mut()
+            .filter(|track| track.pending.is_some())
+            .map(|track| {
+                track.pending = None;
+                track.id.clone()
+            })
+            .collect();
+        root.touch(&settled);
+    }
+
+    /// Writes a root's `.meta/` as it is when the write starts, after any write under way: two
+    /// never overlap, and the last written is the latest.
+    fn write_meta(&mut self, id: &str, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        if root.caps.read_only {
+            return;
+        }
+        if root.writing {
+            root.write_again = true;
+            return;
+        }
+        root.writing = true;
+        let text = serialize_meta_snapshot(&root.snapshot);
+        let effect = Effect::WriteMeta { root: id.into(), text };
+        self.ask(id, Kind::Write, effect, requests);
+    }
+
+    fn written(&mut self, id: &str, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        root.writing = false;
+        if std::mem::take(&mut root.write_again) {
+            self.write_meta(id, requests);
+        }
+    }
+
+    /// A resync's walk: the playlists read again if theirs changed, the root read again if its
+    /// tracks did.
+    fn resynced(&mut self, id: &str, outcome: Outcome, requests: &mut Vec<Request>) {
+        let Some(root) = self.root_mut(id) else { return };
+        root.resyncing = false;
+        let Outcome::Walked { files } = outcome else { return };
+        if root.loading {
+            return;
+        }
+        let paths: Vec<String> = files
+            .into_iter()
+            .map(|file| file.path)
+            .filter(|path| !in_quarantine(path))
+            .collect();
+        let lists: HashSet<&str> = paths
+            .iter()
+            .map(String::as_str)
+            .filter(|path| crate::domain::playlists::is_playlist_file(path))
+            .collect();
+        let known: HashSet<&str> = root.playlists.iter().map(|playlist| playlist.path.as_str()).collect();
+        let reread_lists = lists != known;
+        let same = same_track_files(&paths, |path| root.is_track(path), &root.tracks);
+        let label = root.label.clone();
+        if reread_lists {
+            let files = paths.clone();
+            self.ask(
+                id,
+                Kind::Playlists,
+                Effect::LoadPlaylists { root: id.into(), files },
+                requests,
+            );
+        }
+        if !same {
+            self.notice.info = Some(Text::new("message.resyncing").with("name", label));
+            self.hydrate(id, true, requests);
+        }
+    }
+
+    fn patches(&mut self) -> Vec<Patch> {
+        let mut patches = Vec::new();
+        let active = self.active.clone();
+        let roots: Vec<RootView> = self
+            .roots
+            .iter()
+            .map(|root| root.view(active.as_deref() == Some(root.id.as_str())))
+            .collect();
+        if self.sent.roots.as_ref() != Some(&roots) {
+            self.sent.roots = Some(roots.clone());
+            patches.push(Patch::Roots { roots });
+        }
+        for root in &mut self.roots {
+            if root.reset || !root.put.is_empty() || !root.removed.is_empty() {
+                let put: Vec<Track> = if root.reset {
+                    root.tracks.clone()
+                } else {
+                    root.tracks
+                        .iter()
+                        .filter(|track| root.put.contains(&track.id))
+                        .cloned()
+                        .collect()
+                };
+                patches.push(Patch::Tracks {
+                    root: root.id.clone(),
+                    reset: root.reset,
+                    put,
+                    removed: std::mem::take(&mut root.removed),
+                });
+                root.reset = false;
+                root.put.clear();
+            }
+            if std::mem::take(&mut root.playlists_changed) {
+                patches.push(Patch::Playlists {
+                    root: root.id.clone(),
+                    playlists: root.playlists.clone(),
+                });
+            }
+        }
+        if self.sent.notice.as_ref() != Some(&self.notice) {
+            self.sent.notice = Some(self.notice.clone());
+            patches.push(Patch::Notice(self.notice.clone()));
+        }
+        patches
+    }
+}
+
+/// The covers a snapshot names: its tracks' and its artists' pictures (`namesIn`).
+fn covers_named(snapshot: &MetaSnapshot) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut seen = HashSet::new();
+    let tracks = snapshot
+        .tracks
+        .0
+        .iter()
+        .map(|(_, record)| record.metadata.cover_data_url.as_deref());
+    let artists = snapshot
+        .artists
+        .iter()
+        .flat_map(|artists| artists.0.iter().map(|(_, picture)| Some(picture.as_str())));
+    for name in tracks.chain(artists).filter_map(ref_name) {
+        if seen.insert(name) {
+            names.push(name.to_string());
+        }
+    }
+    names
+}

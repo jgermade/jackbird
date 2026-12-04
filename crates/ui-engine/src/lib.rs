@@ -13,6 +13,7 @@
 //! closed, a window of it on screen), and a track picked and its details.
 
 pub mod domain;
+pub mod library;
 pub mod text;
 pub mod tree;
 pub mod wire;

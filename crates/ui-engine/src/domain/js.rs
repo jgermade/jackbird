@@ -75,6 +75,14 @@ pub fn day_of(ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// A time in milliseconds since 1970 as `toISOString` writes it (`YYYY-MM-DDTHH:MM:SS.sssZ`).
+pub fn iso_of(ms: i64) -> String {
+    let in_day = ms.rem_euclid(DAY_MS);
+    let (hours, minutes) = (in_day / 3_600_000, in_day / 60_000 % 60);
+    let (seconds, millis) = (in_day / 1000 % 60, in_day % 1000);
+    format!("{}T{hours:02}:{minutes:02}:{seconds:02}.{millis:03}Z", day_of(ms))
+}
+
 /// A `YYYY-MM-DD` day's start in milliseconds, as `Date.parse` reads it; none for a day that is not
 /// one (month 1–12, day 1–31, as `Date.parse` checks them).
 pub fn parse_day(day: &str) -> Option<i64> {

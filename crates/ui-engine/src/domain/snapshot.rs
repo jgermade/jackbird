@@ -320,7 +320,7 @@ pub fn apply_scan_results(
 }
 
 /// A file's cover by reference, as a scan's second pass gives it.
-#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Covered {
     /// The file.
     pub path: String,
