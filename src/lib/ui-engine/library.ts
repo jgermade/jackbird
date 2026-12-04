@@ -32,7 +32,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, DialogView, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, DeleteWay, DialogView, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
@@ -141,7 +141,9 @@ export const editor = $reactive({
   confirmed: [] as string[],
   scope: "family" as Scope,
   bpms: {} as Record<string, string>,
-  varied: [] as string[]
+  varied: [] as string[],
+  /** How the Delete tab deletes them (library/delete.rs). */
+  way: "list" as DeleteWay
 });
 
 /** The selection dialog's Rename tab as the engine works it out (library/rename.rs), while it shows. */
@@ -178,6 +180,13 @@ let follower: (root: string, renames: ReadonlyMap<string, string>) => void = () 
 
 export function onRenamed(follow: (root: string, renames: ReadonlyMap<string, string>) => void): void {
   follower = follow;
+}
+
+/** Follows tracks deleted outside the engine's own state (the queue: lib/workspace.ts, until P4). */
+let remover: (root: string, tracks: readonly string[]) => void = () => undefined;
+
+export function onRemoved(follow: (root: string, tracks: readonly string[]) => void): void {
+  remover = follow;
 }
 
 /** Runs what the engine says plays (lib/workspace.ts gives it the queue). */
@@ -357,6 +366,7 @@ function apply(patch: LibraryPatch): void {
       if (editor.scope !== view.scope) editor.scope = view.scope;
       if (!same(editor.bpms, view.bpms)) editor.bpms = view.bpms;
       if (!same(editor.varied, view.varied)) editor.varied = view.varied;
+      if (editor.way !== view.way) editor.way = view.way;
       break;
     }
     case "dialogForm": {
@@ -392,6 +402,10 @@ function apply(patch: LibraryPatch): void {
       follower(patch.root, renames);
       break;
     }
+    case "removed":
+      // After the tracks patch without them.
+      remover(patch.root, patch.tracks);
+      break;
     case "playlistDialog": {
       const view: PlaylistDialogView = patch;
       const shown = view.open ? { mode: view.mode, rootId: view.root ?? "", path: view.path ?? "", name: view.name, label: view.label, sub: view.sub } : null;
@@ -436,6 +450,11 @@ export function saveDialog(): Promise<{ ok: boolean; stale: boolean }> {
 }
 
 /** Renames the selection dialog's tracks by the Rename tab's pattern (library/rename.rs); resolves once it ended. */
+/** Deletes the dialog's tracks as their root does: the engine's job. */
+export function deleteTracks(): Promise<{ ok: boolean; stale: boolean }> {
+  return job((id) => ({ type: "deleteTracks", job: id }));
+}
+
 export function renameTracks(): Promise<{ ok: boolean; stale: boolean }> {
   return job((id) => ({ type: "renameTracks", job: id }));
 }
@@ -837,6 +856,11 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         return;
       case "rename":
         await source.vfs.rename(effect.from, effect.to);
+        give({ type: "finished" });
+        return;
+      case "trash":
+        // A family library's source deletes to the server's trash.
+        await source.vfs.delete(effect.path);
         give({ type: "finished" });
         return;
       case "readPlaylists": {

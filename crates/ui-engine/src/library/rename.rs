@@ -234,7 +234,7 @@ impl Library {
         else {
             return refused(self);
         };
-        if self.save.is_some() || self.renaming() || self.renamer.direction != Direction::ToName {
+        if self.save.is_some() || self.renaming() || self.deleting() || self.renamer.direction != Direction::ToName {
             return refused(self);
         }
         let paths: Vec<String> = self

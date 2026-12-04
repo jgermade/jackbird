@@ -29,7 +29,11 @@ export type DialogView = {
   scope: Scope;
   bpms: Record<string, string>;
   varied: string[];
+  way: DeleteWay;
 };
+
+/** How a root's songs are deleted (library/delete.rs): to the server's trash, into the folder's quarantine, or only out of the list. */
+export type DeleteWay = "trash" | "quarantine" | "list";
 
 /** Which way the Rename tab works: the tags give the name, the name gives the tags, or a database does. */
 export type Direction = "toName" | "fromName" | "lookup";
@@ -139,6 +143,7 @@ export type LibraryIntent =
   | { type: "renamePattern"; pattern: string }
   | { type: "renameDirection"; direction: Direction }
   | { type: "renameTracks"; job: number }
+  | { type: "deleteTracks"; job: number }
   | { type: "readNames"; job: number }
   | { type: "loadPlaylists"; root: string; files: string[] }
   | { type: "createPlaylist"; job?: number | null; root: string; name: string; tracks: string[] }
@@ -194,7 +199,8 @@ export type LibraryEffect =
   | { type: "saveTags"; root: string; path: string; previous: TrackMetadata; metadata: TrackMetadata; scope: Scope; expected: string | null }
   | { type: "stat"; root: string; path: string }
   | { type: "mkdir"; root: string; path: string }
-  | { type: "rename"; root: string; from: string; to: string };
+  | { type: "rename"; root: string; from: string; to: string }
+  | { type: "trash"; root: string; path: string };
 
 export type Inspection = {
   size: number;
@@ -293,6 +299,7 @@ export type LibraryPatch =
   | ({ part: "dialogForm" } & TrackMetadata)
   | ({ part: "rename" } & RenameView)
   | { part: "renamed"; root: string; moved: Moved[] }
+  | { part: "removed"; root: string; tracks: string[] }
   | ({ part: "playlistDialog" } & PlaylistDialogView)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 

@@ -296,7 +296,7 @@
 
   // Delete: the tab is the confirmation, so its key removes at once.
   // Delete: to the server's trash, into the folder's quarantine, or only out of the list (lib/deleting.ts).
-  const way = (): "trash" | "quarantine" | "list" => deleteWay(activeRoot.value.data?.source)
+  const way = (): "trash" | "quarantine" | "list" => deleteWay()
   const DANGER = {
     trash: { title: "danger.trashTitle", body: "danger.trashBody", key: "danger.trash" },
     quarantine: { title: "danger.quarantineTitle", body: "danger.quarantineBody", key: "danger.quarantine" },

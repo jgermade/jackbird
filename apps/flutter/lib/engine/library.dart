@@ -111,9 +111,10 @@ class LibraryModel extends ChangeNotifier {
           rename = patch;
         case engine.LibraryPatch_PlaylistDialog(:final field0):
           playlistDialog = field0;
-        // No queue of its own follows a rename yet (P4; the playlists follow in the engine), and
+        // No queue of its own follows a rename or a deletion yet (P4; the playlists follow in the engine), and
         // no job is started from here yet (F2's dialogs).
         case engine.LibraryPatch_Renamed():
+        case engine.LibraryPatch_Removed():
         case engine.LibraryPatch_JobDone():
           break;
       }

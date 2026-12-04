@@ -268,6 +268,9 @@ sealed class LibraryPatch with _$LibraryPatch {
 
     /// The fields its tracks differ in.
     required List<String> varied,
+
+    /// How its Delete tab deletes them.
+    required DeleteWay way,
   }) = LibraryPatch_Dialog;
 
   /// The dialog's form, as the engine changed it.
@@ -306,6 +309,15 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// Each file's path before and after.
     required List<Moved> moved,
   }) = LibraryPatch_Renamed;
+
+  /// Tracks of a root deleted, after the tracks patch without them (no queue follows yet: P4).
+  const factory LibraryPatch.removed({
+    /// The root.
+    required String root,
+
+    /// Their ids.
+    required List<String> tracks,
+  }) = LibraryPatch_Removed;
 
   /// The playlist dialog (F2 draws it).
   const factory LibraryPatch.playlistDialog(PlaylistDialogView field0) =

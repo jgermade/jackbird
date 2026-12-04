@@ -396,6 +396,10 @@ impl LibraryHost {
                     .map_or_else(failed, |()| Outcome::Finished);
                 self.give(id, outcome, Sent::default());
             }
+            Effect::Trash { path, .. } => {
+                let outcome = root.delete(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
             Effect::DeletePlaylist { path, .. } => {
                 let outcome = root.delete(&path).map_or_else(failed, |()| Outcome::Finished);
                 self.give(id, outcome, Sent::default());
@@ -437,6 +441,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::Stat { root, .. }
         | Effect::Mkdir { root, .. }
         | Effect::Rename { root, .. }
+        | Effect::Trash { root, .. }
         | Effect::Release { root } => Some(root),
         Effect::Keep { .. } | Effect::Export { .. } => None,
     }
@@ -913,6 +918,68 @@ mod tests {
         assert!(ids.contains(&to));
         let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
         assert!(meta.contains(&to));
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_song_deleted_here_goes_into_the_folders_quarantine() {
+        let at = folder("delete");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        host.input(Input::Intent(Intent::PickMany {
+            tracks: vec![track.id.clone()],
+            on: true,
+        }));
+        host.input(Input::Intent(Intent::OpenDialog {
+            tab: jackbird_ui_engine::library::DialogTab::Danger,
+            track: None,
+            editor: true,
+        }));
+        let mut next = Some(host.input(Input::Intent(Intent::DeleteTracks { job: 5 })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the deleting's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (5, true));
+        assert!(!at.join(&track.relative_path).exists(), "gone from its place");
+        let day = std::fs::read_dir(at.join(".jackbird-trash"))
+            .unwrap()
+            .next()
+            .expect("the day's folder")
+            .unwrap()
+            .path();
+        assert!(day.join(&track.relative_path).is_file(), "in the quarantine");
+        let held = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .any(|one| one.id == track.id);
+        assert!(!held, "out of the library");
         let _ = std::fs::remove_dir_all(&at);
     }
 

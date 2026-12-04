@@ -683,6 +683,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DeleteWay dco_decode_delete_way(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DeleteWay.values[raw as int];
+  }
+
+  @protected
   Details dco_decode_details(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -902,6 +908,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           scope: dco_decode_scope(raw[5]),
           bpms: dco_decode_Map_String_String_None(raw[6]),
           varied: dco_decode_list_String(raw[7]),
+          way: dco_decode_delete_way(raw[8]),
         );
       case 9:
         return LibraryPatch_DialogForm(
@@ -923,10 +930,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           moved: dco_decode_list_moved(raw[2]),
         );
       case 12:
+        return LibraryPatch_Removed(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
+      case 13:
         return LibraryPatch_PlaylistDialog(
           dco_decode_box_autoadd_playlist_dialog_view(raw[1]),
         );
-      case 13:
+      case 14:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
@@ -2067,6 +2079,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DeleteWay sse_decode_delete_way(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DeleteWay.values[inner];
+  }
+
+  @protected
   Details sse_decode_details(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_track = sse_decode_String(deserializer);
@@ -2322,6 +2341,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_scope = sse_decode_scope(deserializer);
         var var_bpms = sse_decode_Map_String_String_None(deserializer);
         var var_varied = sse_decode_list_String(deserializer);
+        var var_way = sse_decode_delete_way(deserializer);
         return LibraryPatch_Dialog(
           open: var_open,
           tab: var_tab,
@@ -2330,6 +2350,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           scope: var_scope,
           bpms: var_bpms,
           varied: var_varied,
+          way: var_way,
         );
       case 9:
         var var_field0 = sse_decode_box_autoadd_track_metadata(deserializer);
@@ -2356,11 +2377,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_moved = sse_decode_list_moved(deserializer);
         return LibraryPatch_Renamed(root: var_root, moved: var_moved);
       case 12:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return LibraryPatch_Removed(root: var_root, tracks: var_tracks);
+      case 13:
         var var_field0 = sse_decode_box_autoadd_playlist_dialog_view(
           deserializer,
         );
         return LibraryPatch_PlaylistDialog(var_field0);
-      case 13:
+      case 14:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
@@ -3895,6 +3920,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_delete_way(DeleteWay self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_details(Details self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.track, serializer);
@@ -4130,6 +4161,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         scope: final scope,
         bpms: final bpms,
         varied: final varied,
+        way: final way,
       ):
         sse_encode_i_32(8, serializer);
         sse_encode_bool(open, serializer);
@@ -4139,6 +4171,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_scope(scope, serializer);
         sse_encode_Map_String_String_None(bpms, serializer);
         sse_encode_list_String(varied, serializer);
+        sse_encode_delete_way(way, serializer);
       case LibraryPatch_DialogForm(field0: final field0):
         sse_encode_i_32(9, serializer);
         sse_encode_box_autoadd_track_metadata(field0, serializer);
@@ -4163,15 +4196,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(11, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_moved(moved, serializer);
-      case LibraryPatch_PlaylistDialog(field0: final field0):
+      case LibraryPatch_Removed(root: final root, tracks: final tracks):
         sse_encode_i_32(12, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case LibraryPatch_PlaylistDialog(field0: final field0):
+        sse_encode_i_32(13, serializer);
         sse_encode_box_autoadd_playlist_dialog_view(field0, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(13, serializer);
+        sse_encode_i_32(14, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);

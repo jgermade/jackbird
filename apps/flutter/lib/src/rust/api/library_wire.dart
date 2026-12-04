@@ -212,6 +212,18 @@ class Crumb {
           label == other.label;
 }
 
+/// How a root's songs are deleted, for the Delete tab's text and its key.
+enum DeleteWay {
+  /// To the server's trash (a family library's).
+  trash,
+
+  /// Into the folder's quarantine.
+  quarantine,
+
+  /// Only out of the list (a folder only read, an iPod's).
+  list,
+}
+
 /// The dialog's tabs.
 enum DialogTab {
   /// The files' info.

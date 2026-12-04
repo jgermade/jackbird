@@ -267,6 +267,14 @@ export async function runCheckIfAsked(): Promise<void> {
       const lists = library.roots.find((one) => one.id === root.id)?.playlists ?? [];
       const read = lists.find((one) => one.path === "Playlists/Engine.m3u8")?.entries.map((one) => one.path) ?? [];
       report.enginePlaylist = { made: made.ok, liked: liked.ok, written: written.includes(`../${to}`), likedFile: (await text("Liked.m3u8")).includes(to), read: read.join() === to };
+      // The renamed song deleted (P3, step 5): into the folder's quarantine, natively.
+      engine.act({ type: "clearSelection" });
+      engine.act({ type: "pick", track: to });
+      await engine.dispatch({ type: "openDialog", tab: "danger", editor: true });
+      const deleted = await engine.deleteTracks();
+      const day = new Date().toISOString().slice(0, 10);
+      const left = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineDelete = { ok: deleted.ok, gone: !(await source.vfs.stat(to)), quarantined: !!(await source.vfs.stat(`.jackbird-trash/${day}/${to}`)), held: left.includes(to) };
     }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);

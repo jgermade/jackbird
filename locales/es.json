@@ -64,6 +64,7 @@
   "message.quarantined.one": "Archivo borrado: en cuarentena 30 días.",
   "message.quarantined.other": "{count} archivos borrados: en cuarentena 30 días.",
   "message.deleteFailed": "No se pudo borrar {name}: {reason}.",
+  "message.deleteFailedAfter": "{done} {failure}",
   "danger.title": "Quitar de la biblioteca",
   "danger.body.one": "La pista sale de la biblioteca. Su archivo sigue en el disco, y vuelve la próxima vez que se abra la carpeta.",
   "danger.body.other": "Las {count} pistas salen de la biblioteca. Sus archivos siguen en el disco, y vuelven la próxima vez que se abra la carpeta.",

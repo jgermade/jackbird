@@ -138,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Crumb dco_decode_crumb(dynamic raw);
 
   @protected
+  DeleteWay dco_decode_delete_way(dynamic raw);
+
+  @protected
   Details dco_decode_details(dynamic raw);
 
   @protected
@@ -550,6 +553,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Crumb sse_decode_crumb(SseDeserializer deserializer);
+
+  @protected
+  DeleteWay sse_decode_delete_way(SseDeserializer deserializer);
 
   @protected
   Details sse_decode_details(SseDeserializer deserializer);
@@ -1024,6 +1030,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_crumb(Crumb self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_delete_way(DeleteWay self, SseSerializer serializer);
 
   @protected
   void sse_encode_details(Details self, SseSerializer serializer);

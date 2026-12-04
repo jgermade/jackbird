@@ -15,10 +15,9 @@ import { t, tn } from "./i18n";
 import { library } from "./library";
 import { addToQueue, cueTracks, dropFromQueue, nowPlaying, playNext, playTracks, togglePlay } from "./player";
 import { preferences } from "./preferences";
-import { updateRoots } from "./roots";
 import { ui } from "./ui";
 import { showToast } from "./toast";
-import { act, ask, dispatch, onPlay, shelf } from "./ui-engine/library";
+import { act, ask, dispatch, onPlay, onRemoved, shelf } from "./ui-engine/library";
 import type { How } from "./ui-engine/library-wire";
 
 import { Opaque } from "./opaque";
@@ -45,6 +44,13 @@ preferences.$effect(() => {
 });
 
 /** What the engine says plays, run by the queue (P4 moves it). */
+// Tracks the engine deleted (lib/deleting.ts) leave the queue; if the one playing goes, the next
+// one plays (P4 moves the queue).
+onRemoved((rootId, tracks) => {
+  const gone = new Set(tracks);
+  dropFromQueue((item) => item.rootId === rootId && gone.has(item.trackId));
+});
+
 onPlay((play) => {
   const items = queueOf(play.root, play.trackIds, play.label).items;
   if (play.how === "play") {
@@ -163,17 +169,6 @@ function current(): RootWorkspace | null {
   return $toRaw(library.roots).find((root) => root.id === id) ?? null;
 }
 
-function updateActive(update: (root: RootWorkspace) => RootWorkspace): void {
-  const id = $toRaw(library).activeRootId;
-  if (id) {
-    updateRoots((roots) => roots.map((root) => (root.id === id ? update(root) : root)));
-  }
-}
-
-function clearedSelection(root: RootWorkspace): RootWorkspace {
-  return { ...root, selectedTrackId: null, selectedTrackIds: [], selectionAnchorTrackId: null };
-}
-
 /**
  * A click on a track's box: `toggle` (plain) adds or removes it, `range` (Shift) selects from the
  * anchor to it, in the tree's order. It does not move the current row.
@@ -246,29 +241,6 @@ export function dialogTrackIdsNow(): string[] {
   const root = current();
   return root ? [...dialogTrackIds(root.selectedTrackIds, $toRaw(ui).selectionTargets)] : [];
 }
-
-/**
- * Takes tracks out of the active root as shown, and out of the queue (if the one playing goes, the
- * next one plays): once their files are gone (lib/deleting.ts), or, where nothing can be deleted,
- * only from the list (their files come back the next time the folder is read). Opened from a
- * track's menu, the selection stays, but for any of them.
- */
-export function dropTracks(trackIds: readonly string[]): void {
-  const root = current();
-  const gone = new Set(trackIds);
-  if (!root || gone.size === 0) return;
-  const targets = $toRaw(ui).selectionTargets;
-  dropFromQueue((item) => item.rootId === root.id && gone.has(item.trackId));
-  const kept = (item: RootWorkspace): RootWorkspace => {
-    if (!targets) return clearedSelection(item);
-    const selected = item.selectedTrackIds.filter((id) => !gone.has(id));
-    const keep = (id: string | null): string | null => (id && !gone.has(id) ? id : null);
-    return { ...item, selectedTrackIds: selected, selectedTrackId: keep(item.selectedTrackId), selectionAnchorTrackId: keep(item.selectionAnchorTrackId) };
-  };
-  updateActive((item) => ({ ...kept(item), tracks: item.tracks.filter((track) => !gone.has(track.id)) }));
-  act({ type: "dialogTargets", targets: null });
-}
-
 
 /** Plays the album sheet's tracks from `trackId`; the one already playing pauses or resumes. */
 export function playFromDetail(trackId: string): void {

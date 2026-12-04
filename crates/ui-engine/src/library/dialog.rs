@@ -53,6 +53,8 @@ pub struct DialogView {
     pub bpms: Ordered<String>,
     /// The fields its tracks differ in (`coverDataUrl` among them).
     pub varied: Vec<String>,
+    /// How its Delete tab deletes them (the active root's way).
+    pub way: super::DeleteWay,
 }
 
 /// The dialog's state.
@@ -277,6 +279,7 @@ impl Library {
             scope: dialog.scope,
             bpms: dialog.bpms.clone(),
             varied,
+            way: self.delete_way(),
         }
     }
 

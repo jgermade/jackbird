@@ -58,6 +58,8 @@ const engineRename = report.engineRename;
 if (!engineRename?.ok || !engineRename.moved || !engineRename.gone || !engineRename.held) problems.push(`the engine's rename: ${JSON.stringify(engineRename)}`);
 const enginePlaylist = report.enginePlaylist;
 if (!enginePlaylist?.made || !enginePlaylist.liked || !enginePlaylist.written || !enginePlaylist.likedFile || !enginePlaylist.read) problems.push(`the engine's playlists: ${JSON.stringify(enginePlaylist)}`);
+const engineDelete = report.engineDelete;
+if (!engineDelete?.ok || !engineDelete.gone || !engineDelete.quarantined || engineDelete.held) problems.push(`the engine's deleting: ${JSON.stringify(engineDelete)}`);
 for (const extension of [".mp3", ".flac"]) {
   const played = report.played?.[extension];
   if (!played || played.error || !(played.played > 0)) problems.push(`${extension} did not play: ${JSON.stringify(played)}`);
@@ -85,7 +87,9 @@ else if (!(compact.during?.mode === "window" && compact.during?.drawn && compact
   problems.push(`the window did not turn compact: ${JSON.stringify(compact)}`);
 else if (!(compact.after?.mode === "full" && compact.after?.decorated && backAtSize(compact.after, compact.before)))
   problems.push(`the window did not come back from compact: ${JSON.stringify(compact)}`);
-if (shown(restored.restored)?.tracks !== audio.length) problems.push(`after a restart: ${JSON.stringify(restored.restored)}`);
+// The song the engine deleted (into the quarantine) is not read again.
+const kept = audio.length - (report.engineDelete?.gone ? 1 : 0);
+if (shown(restored.restored)?.tracks !== kept) problems.push(`after a restart: ${JSON.stringify(restored.restored)}`);
 if (kind === "desktop" && shown(restored.restored)?.native !== true) problems.push(`the folder restored was not read natively: ${JSON.stringify(restored.restored)}`);
 if (problems.length > 0) {
   console.error(`desktop-check: ${problems.join("; ")}`);

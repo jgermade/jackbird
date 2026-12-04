@@ -29,6 +29,7 @@ pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::DeleteWay;
 pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::Direction;
 pub use jackbird_ui_engine::library::DiscView;
@@ -595,6 +596,17 @@ pub enum _DialogTab {
     Rename,
     /// Removing them.
     Danger,
+}
+
+/// How a root's songs are deleted, for the Delete tab's text and its key.
+#[frb(mirror(DeleteWay))]
+pub enum _DeleteWay {
+    /// To the server's trash (a family library's).
+    Trash,
+    /// Into the folder's quarantine.
+    Quarantine,
+    /// Only out of the list (a folder only read, an iPod's).
+    List,
 }
 
 /// Which way the Rename tab works.

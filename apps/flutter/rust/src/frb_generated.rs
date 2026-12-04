@@ -877,6 +877,19 @@ impl SseDecode for crate::api::library_wire::Crumb {
     }
 }
 
+impl SseDecode for crate::api::library_wire::DeleteWay {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::DeleteWay::Trash,
+            1 => crate::api::library_wire::DeleteWay::Quarantine,
+            2 => crate::api::library_wire::DeleteWay::List,
+            _ => unreachable!("Invalid variant for DeleteWay: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::wire::Details {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1224,6 +1237,7 @@ impl SseDecode for crate::api::library::LibraryPatch {
                 let mut var_scope = <crate::api::library_wire::Scope>::sse_decode(deserializer);
                 let mut var_bpms = <std::collections::HashMap<String, String>>::sse_decode(deserializer);
                 let mut var_varied = <Vec<String>>::sse_decode(deserializer);
+                let mut var_way = <crate::api::library_wire::DeleteWay>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Dialog {
                     open: var_open,
                     tab: var_tab,
@@ -1232,6 +1246,7 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     scope: var_scope,
                     bpms: var_bpms,
                     varied: var_varied,
+                    way: var_way,
                 };
             }
             9 => {
@@ -1265,10 +1280,18 @@ impl SseDecode for crate::api::library::LibraryPatch {
                 };
             }
             12 => {
+                let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::Removed {
+                    root: var_root,
+                    tracks: var_tracks,
+                };
+            }
+            13 => {
                 let mut var_field0 = <crate::api::library_wire::PlaylistDialogView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::PlaylistDialog(var_field0);
             }
-            13 => {
+            14 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 let mut var_ok = <bool>::sse_decode(deserializer);
                 let mut var_stale = <bool>::sse_decode(deserializer);
@@ -2718,6 +2741,25 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Crum
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::DeleteWay> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::DeleteWay::Trash => 0.into_dart(),
+            crate::api::library_wire::DeleteWay::Quarantine => 1.into_dart(),
+            crate::api::library_wire::DeleteWay::List => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::library_wire::DeleteWay> {}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::DeleteWay>>
+    for crate::api::library_wire::DeleteWay
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::DeleteWay> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::wire::Details> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3041,6 +3083,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 scope,
                 bpms,
                 varied,
+                way,
             } => [
                 8.into_dart(),
                 open.into_into_dart().into_dart(),
@@ -3050,6 +3093,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 scope.into_into_dart().into_dart(),
                 bpms.into_into_dart().into_dart(),
                 varied.into_into_dart().into_dart(),
+                way.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::DialogForm(field0) => {
@@ -3080,11 +3124,17 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 moved.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library::LibraryPatch::Removed { root, tracks } => [
+                12.into_dart(),
+                root.into_into_dart().into_dart(),
+                tracks.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
-                [12.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [13.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::JobDone { job, ok, stale } => [
-                13.into_dart(),
+                14.into_dart(),
                 job.into_into_dart().into_dart(),
                 ok.into_into_dart().into_dart(),
                 stale.into_into_dart().into_dart(),
@@ -4035,6 +4085,23 @@ impl SseEncode for crate::api::library_wire::Crumb {
     }
 }
 
+impl SseEncode for crate::api::library_wire::DeleteWay {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::DeleteWay::Trash => 0,
+                crate::api::library_wire::DeleteWay::Quarantine => 1,
+                crate::api::library_wire::DeleteWay::List => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::wire::Details {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4352,6 +4419,7 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 scope,
                 bpms,
                 varied,
+                way,
             } => {
                 <i32>::sse_encode(8, serializer);
                 <bool>::sse_encode(open, serializer);
@@ -4361,6 +4429,7 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <crate::api::library_wire::Scope>::sse_encode(scope, serializer);
                 <std::collections::HashMap<String, String>>::sse_encode(bpms, serializer);
                 <Vec<String>>::sse_encode(varied, serializer);
+                <crate::api::library_wire::DeleteWay>::sse_encode(way, serializer);
             }
             crate::api::library::LibraryPatch::DialogForm(field0) => {
                 <i32>::sse_encode(9, serializer);
@@ -4389,12 +4458,17 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <String>::sse_encode(root, serializer);
                 <Vec<crate::api::library_wire::Moved>>::sse_encode(moved, serializer);
             }
-            crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
+            crate::api::library::LibraryPatch::Removed { root, tracks } => {
                 <i32>::sse_encode(12, serializer);
+                <String>::sse_encode(root, serializer);
+                <Vec<String>>::sse_encode(tracks, serializer);
+            }
+            crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
+                <i32>::sse_encode(13, serializer);
                 <crate::api::library_wire::PlaylistDialogView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
-                <i32>::sse_encode(13, serializer);
+                <i32>::sse_encode(14, serializer);
                 <u64>::sse_encode(job, serializer);
                 <bool>::sse_encode(ok, serializer);
                 <bool>::sse_encode(stale, serializer);

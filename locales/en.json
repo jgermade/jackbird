@@ -64,6 +64,7 @@
   "message.quarantined.one": "File deleted: in quarantine for 30 days.",
   "message.quarantined.other": "{count} files deleted: in quarantine for 30 days.",
   "message.deleteFailed": "Could not delete {name}: {reason}.",
+  "message.deleteFailedAfter": "{done} {failure}",
   "danger.title": "Remove from the library",
   "danger.body.one": "The track leaves the library. Its file stays on disk, and comes back the next time the folder is opened.",
   "danger.body.other": "The {count} tracks leave the library. Their files stay on disk, and come back the next time the folder is opened.",

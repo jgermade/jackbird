@@ -20,8 +20,8 @@ use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch, PlaylistDialogView,
-    RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    Caps, DeleteWay, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch,
+    PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -94,6 +94,8 @@ pub enum LibraryPatch {
         bpms: HashMap<String, String>,
         /// The fields its tracks differ in.
         varied: Vec<String>,
+        /// How its Delete tab deletes them.
+        way: DeleteWay,
     },
     /// The dialog's form, as the engine changed it.
     DialogForm(TrackMetadata),
@@ -120,6 +122,13 @@ pub enum LibraryPatch {
         root: String,
         /// Each file's path before and after.
         moved: Vec<Moved>,
+    },
+    /// Tracks of a root deleted, after the tracks patch without them (no queue follows yet: P4).
+    Removed {
+        /// The root.
+        root: String,
+        /// Their ids.
+        tracks: Vec<String>,
     },
     /// The playlist dialog (F2 draws it).
     PlaylistDialog(PlaylistDialogView),
@@ -191,6 +200,7 @@ impl From<Patch> for LibraryPatch {
                 scope: view.scope,
                 bpms: view.bpms.into_iter().collect(),
                 varied: view.varied,
+                way: view.way,
             },
             Patch::DialogForm(form) => LibraryPatch::DialogForm(*form),
             Patch::Rename(view) => LibraryPatch::Rename {
@@ -216,6 +226,7 @@ impl From<Patch> for LibraryPatch {
                 example: view.example,
             },
             Patch::Renamed { root, moved } => LibraryPatch::Renamed { root, moved },
+            Patch::Removed { root, tracks } => LibraryPatch::Removed { root, tracks },
             Patch::PlaylistDialog(view) => LibraryPatch::PlaylistDialog(*view),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }

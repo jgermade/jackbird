@@ -9,6 +9,7 @@
 //! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
 //! root is closed.
 
+mod delete;
 mod dialog;
 mod find;
 mod playlist;
@@ -20,6 +21,7 @@ mod shelf;
 mod tests;
 mod verify;
 
+pub use delete::DeleteWay;
 pub use dialog::{DialogTab, DialogView};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
@@ -356,6 +358,12 @@ pub enum Intent {
         /// Its number.
         job: u64,
     },
+    /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
+    /// [`Patch::JobDone`].
+    DeleteTracks {
+        /// Its number.
+        job: u64,
+    },
     /// Writes the tags the dialog's tracks' names give (step 1's save, under `job`).
     ReadNames {
         /// Its number.
@@ -672,6 +680,13 @@ pub enum Effect {
         /// Its new path.
         to: String,
     },
+    /// Move a song to the server's trash (a family library's): [`Outcome::Finished`].
+    Trash {
+        /// The root.
+        root: String,
+        /// The file.
+        path: String,
+    },
 }
 
 /// An effect finished (a bulk scan's: one batch of it).
@@ -968,6 +983,14 @@ pub enum Patch {
         /// Each file's path before and after.
         moved: Vec<Moved>,
     },
+    /// Tracks of a root deleted (or taken out of its list), sent after the tracks patch without
+    /// them: the queue follows (P4 moves it).
+    Removed {
+        /// The root.
+        root: String,
+        /// Their ids.
+        tracks: Vec<String>,
+    },
     /// The playlist dialog.
     PlaylistDialog(Box<PlaylistDialogView>),
     /// A job the page started ended.
@@ -1124,6 +1147,8 @@ enum Kind {
     Reread,
     /// A step of a file's renaming.
     Rename(rename::Step),
+    /// A deletion's, for its file.
+    Delete(delete::Step),
     /// The verifier's, for its run.
     Verify {
         run: u64,
@@ -1181,6 +1206,7 @@ pub struct Library {
     dialog: dialog::Dialog,
     /// The Rename tab, and a renaming under way.
     renamer: rename::Renamer,
+    deleter: Option<delete::Job>,
     /// The playlists' changes, one at a time, and the playlist dialog.
     lists: playlist::Lists,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
@@ -1219,6 +1245,7 @@ impl Library {
             writing: Writing::default(),
             dialog: dialog::Dialog::default(),
             renamer: rename::Renamer::default(),
+            deleter: None,
             lists: playlist::Lists::default(),
             keeping: false,
             kept: None,
@@ -1400,6 +1427,9 @@ impl Library {
                 if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
                     self.rename_closed();
                 }
+                if self.deleter.as_ref().is_some_and(|job| job.root == root) {
+                    self.delete_closed();
+                }
                 self.lists_closed(&root);
                 self.request(Effect::Release { root }, None, requests);
             }
@@ -1478,6 +1508,7 @@ impl Library {
             Intent::RenamePattern { pattern } => self.rename_pattern(pattern),
             Intent::RenameDirection { direction } => self.rename_direction(direction),
             Intent::RenameTracks { job } => self.rename_tracks(job, requests),
+            Intent::DeleteTracks { job } => self.delete_tracks(job, requests),
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
             Intent::CreatePlaylist {
@@ -1592,6 +1623,7 @@ impl Library {
             (Kind::Save, outcome) => self.saved(outcome, requests),
             (Kind::Reread, outcome) => self.reread(outcome, requests),
             (Kind::Rename(step), outcome) => self.rename_step(step, outcome, requests),
+            (Kind::Delete(step), outcome) => self.delete_step(step, outcome, requests),
             (Kind::List(step), outcome) => self.list_done(step, outcome, requests),
             (Kind::Playlists { audio }, Outcome::Texts { texts }) => {
                 if let Some(root) = self.root_mut(&root) {

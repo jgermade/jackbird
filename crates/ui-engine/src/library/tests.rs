@@ -1204,12 +1204,16 @@ fn a_tracks_patch_carries_their_records() {
 
 /// A root read whole, listed by its folders: A/a, A/b, B/c and a song at its top.
 fn shelf_root(library: &mut Library) {
+    shelf_root_with(library, Caps::default());
+}
+
+fn shelf_root_with(library: &mut Library, caps: Caps) {
     let paths = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"];
     let records: Vec<(&str, MetaRecord)> = paths
         .iter()
         .map(|path| (*path, record(path, 10.0, 5.0, path)))
         .collect();
-    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    let output = opened(library, caps, Some(meta_text(&records)));
     done(library, missing_id(&output), Outcome::Missing { names: vec![] });
     let output = done(
         library,
@@ -2874,4 +2878,150 @@ fn a_playlist_follows_its_tracks_renamed() {
     let (_, path, text) = written_playlist(&output).unwrap();
     assert_eq!(path, "Mine.m3u8");
     assert!(text.contains("A/new a.mp3") && !text.contains("A/a.mp3"), "{text}");
+}
+
+fn removed_event(output: &Output) -> Option<&Vec<String>> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Removed { tracks, .. } => Some(tracks),
+        _ => None,
+    })
+}
+
+fn delete_on(library: &mut Library, tracks: &[&str], menu: Option<&str>) -> Output {
+    library.input(intent(Intent::PickMany {
+        tracks: tracks.iter().map(|one| (*one).into()).collect(),
+        on: true,
+    }));
+    open_dialog(library, DialogTab::Danger, menu, true)
+}
+
+fn track_ids(library: &Library) -> Vec<&str> {
+    library
+        .tracks("r")
+        .unwrap()
+        .iter()
+        .map(|track| track.id.as_str())
+        .collect()
+}
+
+#[test]
+fn a_folders_songs_go_into_its_quarantine_one_at_a_time() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = delete_on(&mut library, &["A/a.mp3", "B/c.mp3"], None);
+    assert_eq!(dialog(&output).unwrap().way, DeleteWay::Quarantine);
+    let output = library.input(intent(Intent::DeleteTracks { job: 7 }));
+    let mkdir = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Mkdir { path, .. } if path == ".jackbird-trash/2026-12-04/A"),
+    );
+    assert_eq!(writing(&output).map(|writing| writing.at), Some(1));
+    assert!(library.busy());
+    let output = done(&mut library, mkdir, Outcome::Finished);
+    let moving = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Rename { from, to, .. } if from == "A/a.mp3" && to == ".jackbird-trash/2026-12-04/A/a.mp3"),
+    );
+    let output = done(&mut library, moving, Outcome::Finished);
+    let mkdir = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Mkdir { path, .. } if path == ".jackbird-trash/2026-12-04/B"),
+    );
+    let output = done(&mut library, mkdir, Outcome::Finished);
+    let moving = id_of(&output, |effect| matches!(effect, Effect::Rename { .. }));
+    let output = done(&mut library, moving, Outcome::Finished);
+
+    // Out of the root and the selection at once; the queue is told after the tracks patch.
+    assert_eq!(job_done(&output), Some((7, true, false)));
+    assert_eq!(track_ids(&library), vec!["A/b.mp3", "top.mp3"]);
+    let (_, _, removed) = tracks_patch(&output).unwrap();
+    assert_eq!(removed.len(), 2);
+    assert_eq!(
+        removed_event(&output).unwrap(),
+        &vec!["A/a.mp3".to_string(), "B/c.mp3".into()]
+    );
+    let at = |pick: fn(&Patch) -> bool| output.patches.iter().position(pick).unwrap();
+    assert!(at(|patch| matches!(patch, Patch::Tracks { .. })) < at(|patch| matches!(patch, Patch::Removed { .. })));
+    assert!(root_view(&output).unwrap().selected.is_empty());
+    assert_eq!(
+        notice(&output).unwrap().info,
+        Some(Text::counted("message.quarantined", 2))
+    );
+    assert!(!dialog(&output).unwrap().open, "closed once deleted");
+    assert!(!library.busy());
+}
+
+#[test]
+fn a_failure_stops_the_deleting_and_says_what_was_done() {
+    let mut library = library();
+    shelf_root_with(
+        &mut library,
+        Caps {
+            family: true,
+            ..Caps::default()
+        },
+    );
+    // From a track's menu: the rest of the selection stays selected.
+    let output = delete_on(&mut library, &["A/a.mp3", "A/b.mp3", "top.mp3"], Some("A/a.mp3"));
+    assert_eq!(dialog(&output).unwrap().way, DeleteWay::Trash);
+    library.input(intent(Intent::DialogTargets {
+        targets: Some(vec!["A/a.mp3".into(), "A/b.mp3".into()]),
+    }));
+    let output = library.input(intent(Intent::DeleteTracks { job: 8 }));
+    let trash = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Trash { path, .. } if path == "A/a.mp3"),
+    );
+    let output = done(&mut library, trash, Outcome::Finished);
+    let trash = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Trash { path, .. } if path == "A/b.mp3"),
+    );
+    let output = done(
+        &mut library,
+        trash,
+        Outcome::Failed {
+            code: "http".into(),
+            message: "refused".into(),
+        },
+    );
+    assert_eq!(job_done(&output), Some((8, false, false)));
+    assert_eq!(removed_event(&output).unwrap(), &vec!["A/a.mp3".to_string()]);
+    assert_eq!(track_ids(&library), vec!["A/b.mp3", "B/c.mp3", "top.mp3"]);
+    assert_eq!(
+        root_view(&output).unwrap().selected,
+        vec!["A/b.mp3".to_string(), "top.mp3".into()]
+    );
+    let error = notice(&output).unwrap().error.clone().unwrap();
+    assert_eq!(error.key, "message.deleteFailedAfter");
+    assert_eq!(error.texts["done"], Text::counted("message.trashed", 1));
+    assert_eq!(error.texts["failure"].params["name"], "b.mp3");
+    assert_eq!(error.texts["failure"].params["reason"], "refused");
+    assert!(dialog(&output).is_none_or(|view| view.open), "left open");
+
+    // Nothing to delete, or another job writing: refused.
+    library.input(intent(Intent::ClearSelection));
+    let output = library.input(intent(Intent::DeleteTracks { job: 9 }));
+    assert_eq!(job_done(&output), Some((9, false, false)));
+    assert!(effects(&output).is_empty());
+}
+
+#[test]
+fn an_ipods_songs_only_leave_the_list() {
+    let mut library = library();
+    shelf_root_with(
+        &mut library,
+        Caps {
+            ipod: true,
+            ..Caps::default()
+        },
+    );
+    let output = delete_on(&mut library, &["top.mp3"], None);
+    assert_eq!(dialog(&output).unwrap().way, DeleteWay::List);
+    let output = library.input(intent(Intent::DeleteTracks { job: 10 }));
+    assert!(effects(&output).is_empty(), "no file touched");
+    assert_eq!(job_done(&output), Some((10, true, false)));
+    assert_eq!(removed_event(&output).unwrap(), &vec!["top.mp3".to_string()]);
+    assert!(!track_ids(&library).contains(&"top.mp3"));
+    assert_eq!(notice(&output).unwrap().info, Some(Text::counted("message.removed", 1)));
 }
