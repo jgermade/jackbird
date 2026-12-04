@@ -323,6 +323,12 @@ sealed class LibraryPatch with _$LibraryPatch {
   const factory LibraryPatch.playlistDialog(PlaylistDialogView field0) =
       LibraryPatch_PlaylistDialog;
 
+  /// The drop's placeholder and dialog (F2 draws them; nothing is dropped here yet).
+  const factory LibraryPatch.drop(DropView field0) = LibraryPatch_Drop;
+
+  /// "Copy to…" (F2 draws it).
+  const factory LibraryPatch.copy(CopyView field0) = LibraryPatch_Copy;
+
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({
     /// Its number.

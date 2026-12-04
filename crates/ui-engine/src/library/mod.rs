@@ -11,6 +11,7 @@
 
 mod delete;
 mod dialog;
+mod drops;
 mod find;
 mod playlist;
 mod rename;
@@ -23,6 +24,10 @@ mod verify;
 
 pub use delete::DeleteWay;
 pub use dialog::{DialogTab, DialogView};
+pub use drops::{
+    CopyResult, CopyTab, CopyView, DropFailure, DropReport, DropSongView, DropTarget, DropView, DroppedSong,
+    SongSource, TargetKind,
+};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
@@ -44,7 +49,7 @@ use crate::domain::snapshot::{
 };
 use crate::domain::tracks::same_track_files;
 use crate::domain::types::{
-    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, Track, TrackMetadata, maybe_null,
+    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track, TrackMetadata, maybe_null,
 };
 use crate::text::Collator;
 use crate::wire::Text;
@@ -357,6 +362,68 @@ pub enum Intent {
     RenameTracks {
         /// Its number.
         job: u64,
+    },
+    /// Whether an iPod's root can be written (the interface finds it): songs can be dropped on it.
+    IpodWritable {
+        /// The root.
+        root: String,
+        /// It can.
+        writable: bool,
+    },
+    /// The drop's patterns, as kept (sent when they load and as they are typed; not sent back).
+    DropPatterns {
+        /// Everyone's.
+        pattern: String,
+        /// The one the dropped names are read by.
+        read_pattern: String,
+        /// A compilation's.
+        compilation_pattern: String,
+    },
+    /// Files dropped on the active root: the dialog opens while the interface reads them.
+    DropStarted,
+    /// The songs dropped, read.
+    DropRead {
+        /// Each song.
+        songs: Vec<DroppedSong>,
+        /// Files that are not songs (or could not be read).
+        left_out: u32,
+        /// Why they could not be read at all.
+        #[serde(default)]
+        error: Option<String>,
+    },
+    /// A tag typed for a song of the drop's dialog.
+    DropTag {
+        /// The song, by its place.
+        index: u32,
+        /// The tag.
+        tag: TextField,
+        /// What was typed.
+        value: String,
+    },
+    /// The tags the songs lack, read from their dropped paths by the read pattern.
+    ReadDropNames,
+    /// The drop's dialog closed (not while its songs land).
+    CloseDrop,
+    /// Every song of the drop's dialog lands: a job, ended by [`Patch::JobDone`].
+    ConfirmDrop {
+        /// Its number.
+        job: u64,
+    },
+    /// "Copy to…" asked for tracks of a root.
+    AskCopy {
+        /// The root.
+        root: String,
+        /// The tracks.
+        tracks: Vec<String>,
+        /// What they are called.
+        label: String,
+    },
+    /// "Copy to…" closed.
+    CloseCopy,
+    /// "Copy to…": the tab chosen; the drop's dialog opens on it with the songs.
+    CopyTo {
+        /// The root.
+        root: String,
     },
     /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
     /// [`Patch::JobDone`].
@@ -680,6 +747,26 @@ pub enum Effect {
         /// Its new path.
         to: String,
     },
+    /// A song lands: its bytes with these tags, at `path` (a server's: where it asks; a folder's and
+    /// a staging folder's: free). [`Outcome::Copied`].
+    CopyIn {
+        /// The root it lands on.
+        root: String,
+        /// Where its bytes are.
+        song: SongSource,
+        /// Where it lands.
+        path: String,
+        /// Its tags (and cover) as they will be.
+        tags: TrackMetadata,
+    },
+    /// An iPod's songs staged sent to it (and the iPod read again), the staging let go:
+    /// [`Outcome::Sent`]. With none staged, only let go.
+    SendStaged {
+        /// The iPod's root.
+        root: String,
+        /// Any was staged.
+        any: bool,
+    },
     /// Move a song to the server's trash (a family library's): [`Outcome::Finished`].
     Trash {
         /// The root.
@@ -841,6 +928,19 @@ pub enum Outcome {
         /// It is.
         found: bool,
     },
+    /// What became of a song landing.
+    Copied {
+        /// Landed, there already, or not.
+        result: CopyResult,
+        /// Why not.
+        #[serde(default)]
+        why: String,
+    },
+    /// Songs sent to an iPod.
+    Sent {
+        /// How many.
+        count: u32,
+    },
     /// The effect failed.
     Failed {
         /// A stable code.
@@ -993,6 +1093,10 @@ pub enum Patch {
     },
     /// The playlist dialog.
     PlaylistDialog(Box<PlaylistDialogView>),
+    /// The drop's placeholder and dialog.
+    Drop(Box<DropView>),
+    /// "Copy to…".
+    Copy(CopyView),
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -1149,6 +1253,10 @@ enum Kind {
     Rename(rename::Step),
     /// A deletion's, for its file.
     Delete(delete::Step),
+    /// A song landing.
+    Land,
+    /// An iPod sent what was staged.
+    Sent,
     /// The verifier's, for its run.
     Verify {
         run: u64,
@@ -1170,6 +1278,8 @@ struct Sent {
     dialog: Option<DialogView>,
     rename: Option<RenameView>,
     playlist: Option<PlaylistDialogView>,
+    drop: Option<DropView>,
+    copy: Option<CopyView>,
 }
 
 /// The open roots and their reading.
@@ -1207,6 +1317,7 @@ pub struct Library {
     /// The Rename tab, and a renaming under way.
     renamer: rename::Renamer,
     deleter: Option<delete::Job>,
+    drops: drops::Drops,
     /// The playlists' changes, one at a time, and the playlist dialog.
     lists: playlist::Lists,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
@@ -1246,6 +1357,7 @@ impl Library {
             dialog: dialog::Dialog::default(),
             renamer: rename::Renamer::default(),
             deleter: None,
+            drops: drops::Drops::default(),
             lists: playlist::Lists::default(),
             keeping: false,
             kept: None,
@@ -1430,6 +1542,9 @@ impl Library {
                 if self.deleter.as_ref().is_some_and(|job| job.root == root) {
                     self.delete_closed();
                 }
+                if self.drops.job.as_ref().is_some_and(|job| job.root == root) {
+                    self.drop_closed();
+                }
                 self.lists_closed(&root);
                 self.request(Effect::Release { root }, None, requests);
             }
@@ -1509,6 +1624,21 @@ impl Library {
             Intent::RenameDirection { direction } => self.rename_direction(direction),
             Intent::RenameTracks { job } => self.rename_tracks(job, requests),
             Intent::DeleteTracks { job } => self.delete_tracks(job, requests),
+            Intent::IpodWritable { root, writable } => self.ipod_writable(root, writable),
+            Intent::DropPatterns {
+                pattern,
+                read_pattern,
+                compilation_pattern,
+            } => self.drop_patterns(pattern, read_pattern, compilation_pattern),
+            Intent::DropStarted => self.drop_started(),
+            Intent::DropRead { songs, left_out, error } => self.drop_read(songs, left_out, error),
+            Intent::DropTag { index, tag, value } => self.drop_tag(index as usize, tag, value),
+            Intent::ReadDropNames => self.read_drop_names(),
+            Intent::CloseDrop => self.close_drop(),
+            Intent::ConfirmDrop { job } => self.confirm_drop(job, requests),
+            Intent::AskCopy { root, tracks, label } => self.ask_copy(root, tracks, label),
+            Intent::CloseCopy => self.close_copy(),
+            Intent::CopyTo { root } => self.copy_to(&root),
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
             Intent::CreatePlaylist {
@@ -1624,6 +1754,8 @@ impl Library {
             (Kind::Reread, outcome) => self.reread(outcome, requests),
             (Kind::Rename(step), outcome) => self.rename_step(step, outcome, requests),
             (Kind::Delete(step), outcome) => self.delete_step(step, outcome, requests),
+            (Kind::Land, outcome) => self.land_done(outcome, requests),
+            (Kind::Sent, outcome) => self.sent_done(outcome),
             (Kind::List(step), outcome) => self.list_done(step, outcome, requests),
             (Kind::Playlists { audio }, Outcome::Texts { texts }) => {
                 if let Some(root) = self.root_mut(&root) {
@@ -2299,6 +2431,16 @@ impl Library {
         if self.sent.playlist.as_ref() != Some(&playlist) {
             self.sent.playlist = Some(playlist.clone());
             patches.push(Patch::PlaylistDialog(Box::new(playlist)));
+        }
+        let drop = self.drop_view();
+        if self.sent.drop.as_ref() != Some(&drop) {
+            self.sent.drop = Some(drop.clone());
+            patches.push(Patch::Drop(Box::new(drop)));
+        }
+        let copy = self.copy_view();
+        if self.sent.copy.as_ref() != Some(&copy) {
+            self.sent.copy = Some(copy.clone());
+            patches.push(Patch::Copy(copy));
         }
         if let Some(form) = self.dialog_form() {
             patches.push(Patch::DialogForm(Box::new(form)));

@@ -32,7 +32,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, DeleteWay, DialogView, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
@@ -172,6 +172,44 @@ export const playlistForm = $reactive({
   busy: false,
   ready: false
 });
+
+/** The drop's placeholder and dialog as the engine keeps them (library/drops.rs); the patterns typed and the upload's bytes are the page's (lib/dropping.ts). */
+export const drops = $reactive({
+  here: null as DropTarget | null,
+  refusal: "",
+  open: false,
+  copied: false,
+  reading: false,
+  target: null as DropTarget | null,
+  songs: new Opaque<DropSongView[]>([]),
+  lacking: 0,
+  leftOut: 0,
+  compilations: false,
+  readNote: "",
+  busy: false,
+  done: 0,
+  current: "",
+  bytesDone: 0,
+  bytesTotal: 0,
+  report: null as DropReport | null,
+  error: ""
+});
+
+/** "Copy to…" as the engine keeps it: the other tabs, each with what it is or why it cannot take songs. */
+export const copying = $reactive({
+  open: false,
+  label: "",
+  tabs: new Opaque<{ id: string; label: string; kind: TargetKind | null; why: string }[]>([])
+});
+
+type Land = Extract<LibraryEffect, { type: "copyIn" | "sendStaged" }>;
+
+/** Lands a song (or sends an iPod what was staged): lib/dropping.ts, whose bytes and uploads they are. */
+let lander: (effect: Land) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+
+export function onLand(run: (effect: Land) => Promise<LibraryOutcome>): void {
+  lander = run;
+}
 
 type Play = Extract<LibraryPatch, { part: "play" }>;
 
@@ -400,6 +438,18 @@ function apply(patch: LibraryPatch): void {
         return { ...root, tracks, metaSnapshot: { ...root.metaSnapshot, tracks: records } };
       });
       follower(patch.root, renames);
+      break;
+    }
+    case "drop": {
+      const { part: _, songs, refusal, readNote, error, ...rest } = patch;
+      if (!same(drops.songs.data, songs)) drops.songs = new Opaque(songs);
+      Object.assign(drops, { ...rest, refusal: refusal ? say(refusal) : "", readNote: readNote ? say(readNote) : "", error: error ? say(error) : "" });
+      break;
+    }
+    case "copy": {
+      copying.open = patch.open;
+      copying.label = patch.label;
+      copying.tabs = new Opaque(patch.tabs.map((tab) => ({ ...tab, why: tab.why ? say(tab.why) : "" })));
       break;
     }
     case "removed":
@@ -742,6 +792,10 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+  if (effect.type === "copyIn" || effect.type === "sendStaged") {
+    give(await lander(effect).catch(failed));
     return;
   }
   const keep = held.get(effect.root);

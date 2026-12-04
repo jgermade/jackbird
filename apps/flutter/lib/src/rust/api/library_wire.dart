@@ -190,6 +190,63 @@ class Caps {
           shared == other.shared;
 }
 
+/// A tab "Copy to…" offers.
+class CopyTab {
+  /// The root.
+  final String id;
+
+  /// Its name.
+  final String label;
+
+  /// What it is, when it can take songs…
+  final TargetKind? kind;
+
+  /// …or why it cannot.
+  final Text? why;
+
+  const CopyTab({required this.id, required this.label, this.kind, this.why});
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ label.hashCode ^ kind.hashCode ^ why.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CopyTab &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          kind == other.kind &&
+          why == other.why;
+}
+
+/// "Copy to…", as the interface draws it.
+class CopyView {
+  /// Shown.
+  final bool open;
+
+  /// What the songs are called.
+  final String label;
+
+  /// The other tabs, in their order.
+  final List<CopyTab> tabs;
+
+  const CopyView({required this.open, required this.label, required this.tabs});
+
+  @override
+  int get hashCode => open.hashCode ^ label.hashCode ^ tabs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CopyView &&
+          runtimeType == other.runtimeType &&
+          open == other.open &&
+          label == other.label &&
+          tabs == other.tabs;
+}
+
 /// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
 class Crumb {
   /// The row's key.
@@ -259,6 +316,254 @@ class DiscView {
           runtimeType == other.runtimeType &&
           number == other.number &&
           trackIds == other.trackIds;
+}
+
+/// A song that could not land, and why.
+class DropFailure {
+  /// Its path in what was dropped.
+  final String from;
+
+  /// Why.
+  final String why;
+
+  const DropFailure({required this.from, required this.why});
+
+  @override
+  int get hashCode => from.hashCode ^ why.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropFailure &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          why == other.why;
+}
+
+/// What became of the songs.
+class DropReport {
+  /// Landed.
+  final int added;
+
+  /// There already.
+  final int existing;
+
+  /// Not landed.
+  final List<DropFailure> failed;
+
+  /// Not songs (or not copied).
+  final int leftOut;
+
+  const DropReport({
+    required this.added,
+    required this.existing,
+    required this.failed,
+    required this.leftOut,
+  });
+
+  @override
+  int get hashCode =>
+      added.hashCode ^ existing.hashCode ^ failed.hashCode ^ leftOut.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropReport &&
+          runtimeType == other.runtimeType &&
+          added == other.added &&
+          existing == other.existing &&
+          failed == other.failed &&
+          leftOut == other.leftOut;
+}
+
+/// A song in the dialog.
+class DropSongView {
+  /// Its path in what was dropped (or in its tab).
+  final String from;
+
+  /// Where it would land.
+  final String to;
+
+  /// The tags its place needs that it lacks.
+  final List<TextField> missing;
+
+  /// Its tags, as they will be written.
+  final TrackMetadata tags;
+
+  const DropSongView({
+    required this.from,
+    required this.to,
+    required this.missing,
+    required this.tags,
+  });
+
+  @override
+  int get hashCode =>
+      from.hashCode ^ to.hashCode ^ missing.hashCode ^ tags.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropSongView &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          to == other.to &&
+          missing == other.missing &&
+          tags == other.tags;
+}
+
+/// Where songs dropped (or copied) go.
+class DropTarget {
+  /// The root.
+  final String root;
+
+  /// What it is.
+  final TargetKind kind;
+
+  /// Its name.
+  final String label;
+
+  const DropTarget({
+    required this.root,
+    required this.kind,
+    required this.label,
+  });
+
+  @override
+  int get hashCode => root.hashCode ^ kind.hashCode ^ label.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropTarget &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          kind == other.kind &&
+          label == other.label;
+}
+
+/// The drop's dialog and its placeholder, as the interface draws them. The patterns are not sent
+/// back (what is typed is the interface's).
+class DropView {
+  /// Where a drop on the active root would go…
+  final DropTarget? here;
+
+  /// …or why it cannot.
+  final Text? refusal;
+
+  /// The dialog shown.
+  final bool open;
+
+  /// Its songs come from another tab.
+  final bool copied;
+
+  /// The songs dropped are being read.
+  final bool reading;
+
+  /// Where they go.
+  final DropTarget? target;
+
+  /// The songs.
+  final List<DropSongView> songs;
+
+  /// Those that lack tags their place needs.
+  final int lacking;
+
+  /// Files that are not songs (or not copied).
+  final int leftOut;
+
+  /// A song is a compilation: their pattern shows too.
+  final bool compilations;
+
+  /// What reading the names filled.
+  final Text? readNote;
+
+  /// Landing them.
+  final bool busy;
+
+  /// How many have landed (or not).
+  final int done;
+
+  /// The one landing.
+  final String current;
+
+  /// The bytes of those done, and of them all.
+  final double bytesDone;
+
+  /// The bytes of them all.
+  final double bytesTotal;
+
+  /// What became of them.
+  final DropReport? report;
+
+  /// Why it all failed.
+  final Text? error;
+
+  const DropView({
+    this.here,
+    this.refusal,
+    required this.open,
+    required this.copied,
+    required this.reading,
+    this.target,
+    required this.songs,
+    required this.lacking,
+    required this.leftOut,
+    required this.compilations,
+    this.readNote,
+    required this.busy,
+    required this.done,
+    required this.current,
+    required this.bytesDone,
+    required this.bytesTotal,
+    this.report,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      here.hashCode ^
+      refusal.hashCode ^
+      open.hashCode ^
+      copied.hashCode ^
+      reading.hashCode ^
+      target.hashCode ^
+      songs.hashCode ^
+      lacking.hashCode ^
+      leftOut.hashCode ^
+      compilations.hashCode ^
+      readNote.hashCode ^
+      busy.hashCode ^
+      done.hashCode ^
+      current.hashCode ^
+      bytesDone.hashCode ^
+      bytesTotal.hashCode ^
+      report.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropView &&
+          runtimeType == other.runtimeType &&
+          here == other.here &&
+          refusal == other.refusal &&
+          open == other.open &&
+          copied == other.copied &&
+          reading == other.reading &&
+          target == other.target &&
+          songs == other.songs &&
+          lacking == other.lacking &&
+          leftOut == other.leftOut &&
+          compilations == other.compilations &&
+          readNote == other.readNote &&
+          busy == other.busy &&
+          done == other.done &&
+          current == other.current &&
+          bytesDone == other.bytesDone &&
+          bytesTotal == other.bytesTotal &&
+          report == other.report &&
+          error == other.error;
 }
 
 /// What a click on a group's song plays with: a track's album, or its artist.
@@ -1191,6 +1496,35 @@ class ShelfPatch {
           crumbs == other.crumbs &&
           albums == other.albums &&
           lists == other.lists;
+}
+
+/// What a drop's root is.
+enum TargetKind {
+  /// One's own music on a server: uploaded.
+  server,
+
+  /// A folder: written into it.
+  folder,
+
+  /// An iPod: staged and sent.
+  ipod,
+}
+
+/// A text field of the tags (every field but the cover and the ids).
+enum TextField {
+  title,
+  artist,
+  album,
+  year,
+  genre,
+  trackNumber,
+  discNumber,
+  albumArtist,
+  compilation,
+  composer,
+  comment,
+  lyrics,
+  bpm,
 }
 
 /// A track of a root (`Track`).

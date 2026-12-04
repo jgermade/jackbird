@@ -618,6 +618,7 @@
   "drop.hereHint": "Canciones y carpetas de canciones (MP3, FLAC, M4A): eliges dónde va cada una antes de copiar nada.",
   "drop.cannot": "Aquí no se puede soltar nada",
   "drop.noRoot": "Abre antes una carpeta, un servidor o un iPod.",
+  "drop.closed": "La pestaña se cerró antes de que llegaran todas las canciones.",
   "drop.shared": "Esta música es de otra persona: solo ella puede añadirle canciones.",
   "drop.ipodReadOnly": "Aquí no se puede escribir en este iPod: las canciones se envían a un iPod desde la app de escritorio.",
   "drop.readOnly": "Este navegador solo puede leer esta carpeta.",

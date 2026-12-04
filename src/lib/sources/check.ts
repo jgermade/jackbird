@@ -275,6 +275,25 @@ export async function runCheckIfAsked(): Promise<void> {
       const day = new Date().toISOString().slice(0, 10);
       const left = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
       report.engineDelete = { ok: deleted.ok, gone: !(await source.vfs.stat(to)), quarantined: !!(await source.vfs.stat(`.jackbird-trash/${day}/${to}`)), held: left.includes(to) };
+      // A song dropped on the folder (P3, step 6): the engine's dialog and its job; the page writes it.
+      const dropping = await import("../dropping");
+      const kept = dropping.dropping.pattern;
+      dropping.setDropPattern("Dropped/%title%");
+      const song = library.roots.find((one) => one.id === root.id)?.tracks.find((one) => one.relativePath.endsWith(".mp3"));
+      const from = song ? await source.vfs.read(song.relativePath) : new Uint8Array();
+      await dropping.drop({ dataTransfer: { items: [], files: [new File([from as BlobPart], "dropped.mp3", { type: "audio/mpeg" })] }, preventDefault() {} } as unknown as DragEvent);
+      // Natively, what the engine sent comes once its call returns.
+      for (let i = 0; i < 50 && dropping.drops.songs.data.length === 0; i++) await wait(100);
+      const shown = { open: dropping.drops.open, songs: dropping.drops.songs.data.length, to: dropping.drops.songs.data[0]?.to ?? "" };
+      const landed = await engine.job((id) => ({ type: "confirmDrop", job: id }));
+      await settled();
+      // The folder is read again natively: the song is listed when that reading is in.
+      const listed = () => library.roots.find((one) => one.id === root.id)?.tracks.some((one) => one.id === shown.to);
+      for (let i = 0; i < 50 && !listed(); i++) await wait(100);
+      const there = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineDrop = { ...shown, ok: landed.ok, added: dropping.drops.report?.added ?? 0, written: !!shown.to && !!(await source.vfs.stat(shown.to)), held: there.includes(shown.to) };
+      dropping.closeDrop();
+      dropping.setDropPattern(kept);
     }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);

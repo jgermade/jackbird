@@ -17,6 +17,41 @@ export type Scope = "family" | "mine";
 /** A track and the tags it is to have. */
 export type SaveItem = { track: string; metadata: TrackMetadata };
 
+/** Where songs dropped (or copied) go (library/drops.rs). */
+export type TargetKind = "server" | "folder" | "ipod";
+export type DropTarget = { root: string; kind: TargetKind; label: string };
+/** Where a song's bytes are: dropped (the page keeps them under a handle), or a file of another tab. */
+export type SongSource = { type: "dropped"; handle: string } | { type: "track"; root: string; path: string };
+/** A song dropped, as the page read it. */
+export type DroppedSongIn = { handle: string; name: string; size: number; from: string; read: TrackMetadata };
+/** A text field of the tags (`TextField`). */
+export type TagField = "title" | "artist" | "album" | "year" | "genre" | "trackNumber" | "discNumber" | "albumArtist" | "compilation" | "composer" | "comment" | "lyrics" | "bpm";
+export type DropSongView = { from: string; to: string; missing: TagField[]; tags: TrackMetadata };
+export type DropReport = { added: number; existing: number; failed: { from: string; why: string }[]; leftOut: number };
+export type DropView = {
+  here: DropTarget | null;
+  refusal: Text | null;
+  open: boolean;
+  copied: boolean;
+  reading: boolean;
+  target: DropTarget | null;
+  songs: DropSongView[];
+  lacking: number;
+  leftOut: number;
+  compilations: boolean;
+  readNote: Text | null;
+  busy: boolean;
+  done: number;
+  current: string;
+  bytesDone: number;
+  bytesTotal: number;
+  report: DropReport | null;
+  error: Text | null;
+};
+export type CopyTab = { id: string; label: string; kind: TargetKind | null; why: Text | null };
+export type CopyView = { open: boolean; label: string; tabs: CopyTab[] };
+export type CopyResult = "added" | "existing" | "failed";
+
 /** The selection dialog's tabs. */
 export type Tab = "info" | "edit" | "rename" | "danger";
 
@@ -144,6 +179,17 @@ export type LibraryIntent =
   | { type: "renameDirection"; direction: Direction }
   | { type: "renameTracks"; job: number }
   | { type: "deleteTracks"; job: number }
+  | { type: "ipodWritable"; root: string; writable: boolean }
+  | { type: "dropPatterns"; pattern: string; readPattern: string; compilationPattern: string }
+  | { type: "dropStarted" }
+  | { type: "dropRead"; songs: DroppedSongIn[]; leftOut: number; error?: string | null }
+  | { type: "dropTag"; index: number; tag: TagField; value: string }
+  | { type: "readDropNames" }
+  | { type: "closeDrop" }
+  | { type: "confirmDrop"; job: number }
+  | { type: "askCopy"; root: string; tracks: string[]; label: string }
+  | { type: "closeCopy" }
+  | { type: "copyTo"; root: string }
   | { type: "readNames"; job: number }
   | { type: "loadPlaylists"; root: string; files: string[] }
   | { type: "createPlaylist"; job?: number | null; root: string; name: string; tracks: string[] }
@@ -200,7 +246,9 @@ export type LibraryEffect =
   | { type: "stat"; root: string; path: string }
   | { type: "mkdir"; root: string; path: string }
   | { type: "rename"; root: string; from: string; to: string }
-  | { type: "trash"; root: string; path: string };
+  | { type: "trash"; root: string; path: string }
+  | { type: "copyIn"; root: string; song: SongSource; path: string; tags: TrackMetadata }
+  | { type: "sendStaged"; root: string; any: boolean };
 
 export type Inspection = {
   size: number;
@@ -228,6 +276,8 @@ export type LibraryOutcome =
   | { type: "texts"; texts: { path: string; text: string }[] }
   | { type: "saved"; inspection: Inspection }
   | { type: "stat"; found: boolean }
+  | { type: "copied"; result: CopyResult; why: string }
+  | { type: "sent"; count: number }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
@@ -300,6 +350,8 @@ export type LibraryPatch =
   | ({ part: "rename" } & RenameView)
   | { part: "renamed"; root: string; moved: Moved[] }
   | { part: "removed"; root: string; tracks: string[] }
+  | ({ part: "drop" } & DropView)
+  | ({ part: "copy" } & CopyView)
   | ({ part: "playlistDialog" } & PlaylistDialogView)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 

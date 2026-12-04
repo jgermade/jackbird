@@ -20,8 +20,8 @@ use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, DeleteWay, DialogTab, Done, Effect, Group, How, Input, Intent, Moved, Notice, Outcome, Patch,
-    PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, Moved, Notice, Outcome,
+    Patch, PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -132,6 +132,10 @@ pub enum LibraryPatch {
     },
     /// The playlist dialog (F2 draws it).
     PlaylistDialog(PlaylistDialogView),
+    /// The drop's placeholder and dialog (F2 draws them; nothing is dropped here yet).
+    Drop(DropView),
+    /// "Copy to…" (F2 draws it).
+    Copy(CopyView),
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -228,6 +232,8 @@ impl From<Patch> for LibraryPatch {
             Patch::Renamed { root, moved } => LibraryPatch::Renamed { root, moved },
             Patch::Removed { root, tracks } => LibraryPatch::Removed { root, tracks },
             Patch::PlaylistDialog(view) => LibraryPatch::PlaylistDialog(*view),
+            Patch::Drop(view) => LibraryPatch::Drop(*view),
+            Patch::Copy(view) => LibraryPatch::Copy(view),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }

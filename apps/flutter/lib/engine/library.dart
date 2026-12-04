@@ -44,6 +44,10 @@ class LibraryModel extends ChangeNotifier {
   /// The playlist dialog, as the engine keeps it (F2 draws it).
   PlaylistDialogView? playlistDialog;
 
+  /// The drop's placeholder and dialog, and "Copy to…" (F2 draws them).
+  DropView? drop;
+  CopyView? copy;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -111,6 +115,10 @@ class LibraryModel extends ChangeNotifier {
           rename = patch;
         case engine.LibraryPatch_PlaylistDialog(:final field0):
           playlistDialog = field0;
+        case engine.LibraryPatch_Drop(:final field0):
+          drop = field0;
+        case engine.LibraryPatch_Copy(:final field0):
+          copy = field0;
         // No queue of its own follows a rename or a deletion yet (P4; the playlists follow in the engine), and
         // no job is started from here yet (F2's dialogs).
         case engine.LibraryPatch_Renamed():

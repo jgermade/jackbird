@@ -193,7 +193,13 @@ impl LibraryHost {
                         state.native.remove(root);
                         sent.requests.push(request);
                     }
-                    Effect::Keep { .. } | Effect::Export { .. } | Effect::ListTracks { .. } => {
+                    // The page's: a file for the person, a server's listing, and songs landing (their
+                    // bytes are the page's, dropped or read from another tab, and so is uploading).
+                    Effect::Keep { .. }
+                    | Effect::Export { .. }
+                    | Effect::ListTracks { .. }
+                    | Effect::CopyIn { .. }
+                    | Effect::SendStaged { .. } => {
                         sent.requests.push(request);
                     }
                     effect => {
@@ -414,6 +420,8 @@ impl LibraryHost {
             // Handed to the page, or run on a thread of their own (`take`).
             Effect::ListTracks { .. }
             | Effect::Export { .. }
+            | Effect::CopyIn { .. }
+            | Effect::SendStaged { .. }
             | Effect::Wait { .. }
             | Effect::Release { .. }
             | Effect::Keep { .. } => {}
@@ -443,7 +451,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::Rename { root, .. }
         | Effect::Trash { root, .. }
         | Effect::Release { root } => Some(root),
-        Effect::Keep { .. } | Effect::Export { .. } => None,
+        Effect::Keep { .. } | Effect::Export { .. } | Effect::CopyIn { .. } | Effect::SendStaged { .. } => None,
     }
 }
 

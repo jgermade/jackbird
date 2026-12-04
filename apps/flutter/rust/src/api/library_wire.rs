@@ -22,6 +22,7 @@ pub use jackbird_ui_engine::domain::types::AudioProps;
 pub use jackbird_ui_engine::domain::types::LibraryView;
 pub use jackbird_ui_engine::domain::types::Playlist;
 pub use jackbird_ui_engine::domain::types::PlaylistEntry;
+pub use jackbird_ui_engine::domain::types::TextField;
 pub use jackbird_ui_engine::domain::types::Track;
 pub use jackbird_ui_engine::domain::types::TrackMetadata;
 pub use jackbird_ui_engine::domain::types::TreeRow;
@@ -29,10 +30,17 @@ pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::CopyTab;
+pub use jackbird_ui_engine::library::CopyView;
 pub use jackbird_ui_engine::library::DeleteWay;
 pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::Direction;
 pub use jackbird_ui_engine::library::DiscView;
+pub use jackbird_ui_engine::library::DropFailure;
+pub use jackbird_ui_engine::library::DropReport;
+pub use jackbird_ui_engine::library::DropSongView;
+pub use jackbird_ui_engine::library::DropTarget;
+pub use jackbird_ui_engine::library::DropView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
@@ -49,6 +57,7 @@ pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
 pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShelfPatch;
+pub use jackbird_ui_engine::library::TargetKind;
 pub use jackbird_ui_engine::library::Writing;
 
 /// What a root's source can do, as the host tells it when the root is added.
@@ -596,6 +605,147 @@ pub enum _DialogTab {
     Rename,
     /// Removing them.
     Danger,
+}
+
+/// A text field of the tags (every field but the cover and the ids).
+#[frb(mirror(TextField))]
+pub enum _TextField {
+    Title,
+    Artist,
+    Album,
+    Year,
+    Genre,
+    TrackNumber,
+    DiscNumber,
+    AlbumArtist,
+    Compilation,
+    Composer,
+    Comment,
+    Lyrics,
+    Bpm,
+}
+
+/// What a drop's root is.
+#[frb(mirror(TargetKind))]
+pub enum _TargetKind {
+    /// One's own music on a server: uploaded.
+    Server,
+    /// A folder: written into it.
+    Folder,
+    /// An iPod: staged and sent.
+    Ipod,
+}
+
+/// Where songs dropped (or copied) go.
+#[frb(mirror(DropTarget))]
+pub struct _DropTarget {
+    /// The root.
+    pub root: String,
+    /// What it is.
+    pub kind: TargetKind,
+    /// Its name.
+    pub label: String,
+}
+
+/// A song in the dialog.
+#[frb(mirror(DropSongView))]
+pub struct _DropSongView {
+    /// Its path in what was dropped (or in its tab).
+    pub from: String,
+    /// Where it would land.
+    pub to: String,
+    /// The tags its place needs that it lacks.
+    pub missing: Vec<TextField>,
+    /// Its tags, as they will be written.
+    pub tags: TrackMetadata,
+}
+
+/// A song that could not land, and why.
+#[frb(mirror(DropFailure))]
+pub struct _DropFailure {
+    /// Its path in what was dropped.
+    pub from: String,
+    /// Why.
+    pub why: String,
+}
+
+/// What became of the songs.
+#[frb(mirror(DropReport))]
+pub struct _DropReport {
+    /// Landed.
+    pub added: u32,
+    /// There already.
+    pub existing: u32,
+    /// Not landed.
+    pub failed: Vec<DropFailure>,
+    /// Not songs (or not copied).
+    pub left_out: u32,
+}
+
+/// The drop's dialog and its placeholder, as the interface draws them. The patterns are not sent
+/// back (what is typed is the interface's).
+#[frb(mirror(DropView))]
+pub struct _DropView {
+    /// Where a drop on the active root would go…
+    pub here: Option<DropTarget>,
+    /// …or why it cannot.
+    pub refusal: Option<Text>,
+    /// The dialog shown.
+    pub open: bool,
+    /// Its songs come from another tab.
+    pub copied: bool,
+    /// The songs dropped are being read.
+    pub reading: bool,
+    /// Where they go.
+    pub target: Option<DropTarget>,
+    /// The songs.
+    pub songs: Vec<DropSongView>,
+    /// Those that lack tags their place needs.
+    pub lacking: u32,
+    /// Files that are not songs (or not copied).
+    pub left_out: u32,
+    /// A song is a compilation: their pattern shows too.
+    pub compilations: bool,
+    /// What reading the names filled.
+    pub read_note: Option<Text>,
+    /// Landing them.
+    pub busy: bool,
+    /// How many have landed (or not).
+    pub done: u32,
+    /// The one landing.
+    pub current: String,
+    /// The bytes of those done, and of them all.
+    pub bytes_done: f64,
+    /// The bytes of them all.
+    pub bytes_total: f64,
+    /// What became of them.
+    pub report: Option<DropReport>,
+    /// Why it all failed.
+    pub error: Option<Text>,
+}
+
+/// A tab "Copy to…" offers.
+#[frb(mirror(CopyTab))]
+pub struct _CopyTab {
+    /// The root.
+    pub id: String,
+    /// Its name.
+    pub label: String,
+    /// What it is, when it can take songs…
+    pub kind: Option<TargetKind>,
+    /// …or why it cannot.
+    pub why: Option<Text>,
+}
+
+/// "Copy to…", as the interface draws it.
+#[frb(mirror(CopyView))]
+pub struct _CopyView {
+    /// Shown.
+    pub open: bool,
+    /// What the songs are called.
+    pub label: String,
+    /// The other tabs, in their order.
+    pub tabs: Vec<CopyTab>,
 }
 
 /// How a root's songs are deleted, for the Delete tab's text and its key.

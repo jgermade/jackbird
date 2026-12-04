@@ -3025,3 +3025,211 @@ fn an_ipods_songs_only_leave_the_list() {
     assert!(!track_ids(&library).contains(&"top.mp3"));
     assert_eq!(notice(&output).unwrap().info, Some(Text::counted("message.removed", 1)));
 }
+
+fn drop_view(output: &Output) -> Option<&DropView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Drop(view) => Some(&**view),
+        _ => None,
+    })
+}
+
+fn copy_view(output: &Output) -> Option<&CopyView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Copy(view) => Some(view),
+        _ => None,
+    })
+}
+
+fn dropped(handle: &str, from: &str, title: &str, album: &str) -> DroppedSong {
+    DroppedSong {
+        handle: handle.into(),
+        name: from.rsplit('/').next().unwrap().into(),
+        size: 100.0,
+        from: from.into(),
+        read: TrackMetadata {
+            title: title.into(),
+            album: album.into(),
+            ..TrackMetadata::default()
+        },
+    }
+}
+
+#[test]
+fn songs_dropped_on_a_folder_land_one_at_a_time_at_free_paths() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::DropPatterns {
+        pattern: "%album%/%title%".into(),
+        read_pattern: "%album%/%title%".into(),
+        compilation_pattern: String::new(),
+    }));
+    let view = library.drop_view();
+    assert_eq!(
+        view.here.as_ref().map(|here| (here.kind, here.label.as_str())),
+        Some((TargetKind::Folder, "Music"))
+    );
+    library.input(intent(Intent::DropStarted));
+    assert!(library.drop_view().open && library.drop_view().reading);
+    let output = library.input(intent(Intent::DropRead {
+        songs: vec![
+            dropped("h1", "x/one.mp3", "a", "A"),
+            dropped("h2", "Live/two.mp3", "two", "  "),
+        ],
+        left_out: 1,
+        error: None,
+    }));
+    let view = drop_view(&output).unwrap();
+    assert!(!view.reading);
+    assert_eq!(view.songs[0].to, "A/a.mp3");
+    assert_eq!(view.songs[1].missing, vec![TextField::Album]);
+    assert_eq!((view.lacking, view.left_out), (1, 1));
+    assert_eq!(view.songs[1].tags.album, "", "tidied");
+
+    // The album read from the dropped path; a tag typed.
+    let output = library.input(intent(Intent::ReadDropNames));
+    let view = drop_view(&output).unwrap();
+    assert_eq!(view.read_note, Some(Text::counted("drop.readSome", 1)));
+    assert_eq!((view.songs[1].to.as_str(), view.lacking), ("Live/two.mp3", 0));
+    library.input(intent(Intent::DropTag {
+        index: 1,
+        tag: TextField::Title,
+        value: "Two".into(),
+    }));
+    assert_eq!(library.drop_view().songs[1].to, "Live/Two.mp3");
+
+    let output = library.input(intent(Intent::ConfirmDrop { job: 11 }));
+    let (first, path) = effects(&output)
+        .into_iter()
+        .zip(&output.requests)
+        .find_map(|(effect, request)| match effect {
+            Effect::CopyIn { song, path, .. } if *song == SongSource::Dropped { handle: "h1".into() } => {
+                Some((request.id, path.clone()))
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert!(path != "A/a.mp3" && path.starts_with("A/a"), "made free: {path}");
+    assert!(library.drop_view().busy);
+    let output = done(
+        &mut library,
+        first,
+        Outcome::Copied {
+            result: CopyResult::Added,
+            why: String::new(),
+        },
+    );
+    let second = id_of(
+        &output,
+        |effect| matches!(effect, Effect::CopyIn { path, tags, .. } if path == "Live/Two.mp3" && tags.title == "Two"),
+    );
+    let output = done(
+        &mut library,
+        second,
+        Outcome::Copied {
+            result: CopyResult::Failed,
+            why: "full".into(),
+        },
+    );
+    assert_eq!(job_done(&output), Some((11, false, false)));
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::Walk { .. })),
+        "the folder read again"
+    );
+    let view = drop_view(&output).unwrap();
+    let report = view.report.as_ref().unwrap();
+    assert_eq!((report.added, report.existing, report.left_out), (1, 0, 1));
+    assert_eq!(
+        report.failed,
+        vec![DropFailure {
+            from: "Live/two.mp3".into(),
+            why: "full".into()
+        }]
+    );
+    assert!(!view.busy && view.done == 2 && view.bytes_done == 200.0);
+    library.input(intent(Intent::CloseDrop));
+    assert!(!library.drop_view().open);
+    library.input(intent(Intent::DropStarted));
+    assert!(library.drop_view().open, "dropped again");
+}
+
+#[test]
+fn copy_to_offers_the_other_tabs_and_lands_on_an_ipod() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::AddRoot {
+        id: Some("pod".into()),
+        label: "iPod".into(),
+        caps: Caps {
+            ipod: true,
+            ..Caps::default()
+        },
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: false,
+    }));
+    let output = library.input(intent(Intent::AskCopy {
+        root: "r".into(),
+        tracks: vec!["A/a.mp3".into(), "top.mp3".into()],
+        label: "Two songs".into(),
+    }));
+    let view = copy_view(&output).unwrap();
+    assert_eq!(view.label, "Two songs");
+    assert_eq!(view.tabs.len(), 1);
+    assert_eq!(
+        (view.tabs[0].kind, view.tabs[0].why.clone()),
+        (None, Some(Text::new("drop.ipodReadOnly")))
+    );
+    let output = library.input(intent(Intent::IpodWritable {
+        root: "pod".into(),
+        writable: true,
+    }));
+    assert_eq!(copy_view(&output).unwrap().tabs[0].kind, Some(TargetKind::Ipod));
+
+    let output = library.input(intent(Intent::CopyTo { root: "pod".into() }));
+    assert!(!copy_view(&output).unwrap().open);
+    let view = drop_view(&output).unwrap();
+    assert!(view.open && view.copied);
+    assert_eq!(view.target.as_ref().unwrap().root, "pod");
+    assert_eq!(view.songs.len(), 2);
+
+    let output = library.input(intent(Intent::ConfirmDrop { job: 12 }));
+    let first = id_of(
+        &output,
+        |effect| matches!(effect, Effect::CopyIn { root, song: SongSource::Track { root: from, path }, .. } if root == "pod" && from == "r" && path == "A/a.mp3"),
+    );
+    let added = || Outcome::Copied {
+        result: CopyResult::Added,
+        why: String::new(),
+    };
+    let output = done(&mut library, first, added());
+    let second = id_of(&output, |effect| matches!(effect, Effect::CopyIn { .. }));
+    let output = done(&mut library, second, added());
+    let send = id_of(
+        &output,
+        |effect| matches!(effect, Effect::SendStaged { root, any: true } if root == "pod"),
+    );
+    let output = done(&mut library, send, Outcome::Sent { count: 2 });
+    assert_eq!(job_done(&output), Some((12, true, false)));
+    assert_eq!(drop_view(&output).unwrap().report.as_ref().unwrap().added, 2);
+}
+
+#[test]
+fn where_a_drop_cannot_go_is_said() {
+    let mut library = library();
+    assert_eq!(library.drop_view().refusal, Some(Text::new("drop.noRoot")));
+    shelf_root_with(
+        &mut library,
+        Caps {
+            family: true,
+            shared: true,
+            ..Caps::default()
+        },
+    );
+    let view = library.drop_view();
+    assert_eq!((view.here, view.refusal), (None, Some(Text::new("drop.shared"))));
+    library.input(intent(Intent::DropStarted));
+    assert!(!library.drop_view().open, "nothing opens where it cannot go");
+}

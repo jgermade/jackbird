@@ -6,16 +6,17 @@
   const Modal = await import("../../theme/default/components/modal.html")
 
   const { t } = await import("../lib/i18n")
-  const { closeCopy, copying, copyTo, otherTabs } = await import("../lib/copying")
+  const { closeCopy, copying, copyTo } = await import("../lib/copying")
 
-  type Tab = ReturnType<typeof otherTabs>[number]
-  const tabs = (): Tab[] => (copying.open ? otherTabs(copying.rootId) : [])
-  const what = (tab: Tab): string => (tab.target ? t(`copy.kind.${tab.target.kind}` as "copy.kind.folder") : tab.why)
+  // The engine's (library/drops.rs): each other tab with what it is, or why it cannot take songs.
+  type Tab = (typeof copying.tabs.data)[number]
+  const tabs = (): Tab[] => copying.tabs.data
+  const what = (tab: Tab): string => (tab.kind ? t(`copy.kind.${tab.kind}` as "copy.kind.folder") : tab.why)
 </script>
 
 <Modal :open="copying.open" :eyebrow="t('copy.eyebrow', { name: copying.label })" :title="t('copy.title')" size="sm" :close-label="t('copy.close')" @close="closeCopy()">
   <div class="copy-tabs">
-    <button :each="tab in tabs()" :key="tab.id" type="button" class="copy-tab" :disabled="!tab.target" @click="copyTo(tab.id)">
+    <button :each="tab in tabs()" :key="tab.id" type="button" class="copy-tab" :disabled="!tab.kind" @click="copyTo(tab.id)">
       <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z" /></svg>
       <span class="text">
         <span class="name">{{ tab.label }}</span>

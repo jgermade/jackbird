@@ -56,6 +56,18 @@ the desktop. A change shows at once and is then written; a new playlist or a lik
 written is taken back. `src/lib/playlists.ts` tells the engine what the person did, and gives it
 the queue's tracks when the queue is saved (the queue is still the page's).
 
+## Dropping and copying
+
+Songs dropped on a tab, and songs copied to another tab ("Copy to…" in the rows' menus), go
+through the same dialog, the engine's (`crates/ui-engine/src/library/drops.rs`): where they can go
+(a folder, a server, a writable iPod) or why not, each song's new path by the drop's pattern, the
+tags it lacks, tags read from the dropped paths, and the report. Confirming is a job: the songs land
+one at a time, each at a free path, and the tab is read again (an iPod's are staged, then sent in
+one go). The page reads the dropped files' tags for the dialog and keeps their bytes by handle;
+each copy in (`CopyIn`, and `SendStaged` for an iPod) is an effect the page runs
+(`src/lib/dropping.ts`): an upload to a server, a write through the tab's VFS, or a file staged
+for the iPod.
+
 Beside that flow, `src/main.ts` starts three things:
 
 - **The session** (`src/lib/session.ts`): the open roots and the active one, as the engine says to

@@ -2,64 +2,6 @@
   "module": "drop",
   "cases": [
     {
-      "name": "names the tags a pattern uses, once each",
-      "fn": "patternTags",
-      "calls": [
-        [
-          [
-            "%artist%/%year% - %album%/%track% %title%"
-          ],
-          [
-            "artist",
-            "year",
-            "album",
-            "trackNumber",
-            "title"
-          ]
-        ],
-        [
-          [
-            "%title% %TITLE% %filename% %nope%"
-          ],
-          [
-            "title"
-          ]
-        ]
-      ]
-    },
-    {
-      "name": "names those a song lacks",
-      "fn": "missingTags",
-      "calls": [
-        [
-          [
-            "%artist%/%year% - %album%/%track% %title%",
-            {
-              "title": "Song",
-              "artist": "Band",
-              "album": " ",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          [
-            "year",
-            "album",
-            "trackNumber"
-          ]
-        ]
-      ]
-    },
-    {
       "name": "trims, makes runs of spaces one and keeps a year's four digits",
       "fn": "tidyTags",
       "calls": [
@@ -364,62 +306,6 @@
       ]
     },
     {
-      "name": "reads only what the song lacks from its dropped path",
-      "fn": "recoverTags",
-      "calls": [
-        [
-          [
-            "%artist% - %album%/%track% %title%",
-            "Downloads/Bon Jovi - Slippery When Wet/03 Livin' On A Prayer.flac",
-            {
-              "title": "Prayer",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          {
-            "artist": "Bon Jovi",
-            "album": "Slippery When Wet",
-            "trackNumber": "3"
-          }
-        ],
-        [
-          [
-            "%artist% - %title%",
-            "x.mp3",
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          {}
-        ]
-      ]
-    },
-    {
       "name": "lays a song out by the pattern, its extension kept",
       "fn": "dropPath",
       "calls": [
@@ -554,35 +440,6 @@
     },
     {
       "name": "takes the compilations' pattern for a song its tags mark as one",
-      "fn": "patternFor",
-      "calls": [
-        [
-          [
-            {
-              "title": "Hit",
-              "artist": "Various",
-              "album": "Now 1",
-              "year": "",
-              "genre": "",
-              "trackNumber": "7",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "1",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            },
-            "%artist%/%year% - %album%/%track% %title%",
-            "_compilations/%album%/%track% %title%"
-          ],
-          "_compilations/%album%/%track% %title%"
-        ]
-      ]
-    },
-    {
-      "name": "takes the compilations' pattern for a song its tags mark as one",
       "fn": "dropPath",
       "calls": [
         [
@@ -607,135 +464,6 @@
             }
           ],
           "_compilations/Now 1/07 Hit.mp3"
-        ]
-      ]
-    },
-    {
-      "name": "keeps everyone's pattern for any other song, or with no compilations' pattern",
-      "fn": "patternFor",
-      "calls": [
-        [
-          [
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "0",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            },
-            "%artist%/%year% - %album%/%track% %title%",
-            "_compilations/%album%/%track% %title%"
-          ],
-          "%artist%/%year% - %album%/%track% %title%"
-        ],
-        [
-          [
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            },
-            "%artist%/%year% - %album%/%track% %title%",
-            "_compilations/%album%/%track% %title%"
-          ],
-          "%artist%/%year% - %album%/%track% %title%"
-        ],
-        [
-          [
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "1",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            },
-            "%artist%/%year% - %album%/%track% %title%",
-            "  "
-          ],
-          "%artist%/%year% - %album%/%track% %title%"
-        ]
-      ]
-    },
-    {
-      "name": "leaves a tag the song has, and reads nothing from a name that does not match",
-      "fn": "recoverTags",
-      "calls": [
-        [
-          [
-            "%artist% - %title%",
-            "Band - Song.mp3",
-            {
-              "title": "",
-              "artist": "Mine",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          {
-            "title": "Song"
-          }
-        ],
-        [
-          [
-            "%artist% - %title%",
-            "nothing here.mp3",
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": "",
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          {}
         ]
       ]
     },
@@ -866,36 +594,6 @@
             "bpm": "",
             "coverDataUrl": null
           }
-        ]
-      ]
-    },
-    {
-      "name": "keeps a year with no four digits as it is, and tidies a song with nothing to tidy",
-      "fn": "missingTags",
-      "calls": [
-        [
-          [
-            "%comment%",
-            {
-              "title": "",
-              "artist": "",
-              "album": "",
-              "year": "",
-              "genre": "",
-              "trackNumber": "",
-              "discNumber": "",
-              "albumArtist": "",
-              "compilation": "",
-              "composer": "",
-              "comment": null,
-              "lyrics": "",
-              "bpm": "",
-              "coverDataUrl": null
-            }
-          ],
-          [
-            "comment"
-          ]
         ]
       ]
     }

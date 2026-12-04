@@ -73,7 +73,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
+  CopyView dco_decode_box_autoadd_copy_view(dynamic raw);
+
+  @protected
   Details dco_decode_box_autoadd_details(dynamic raw);
+
+  @protected
+  DropReport dco_decode_box_autoadd_drop_report(dynamic raw);
+
+  @protected
+  DropTarget dco_decode_box_autoadd_drop_target(dynamic raw);
+
+  @protected
+  DropView dco_decode_box_autoadd_drop_view(dynamic raw);
 
   @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
@@ -115,6 +127,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ShelfPatch dco_decode_box_autoadd_shelf_patch(dynamic raw);
 
   @protected
+  TargetKind dco_decode_box_autoadd_target_kind(dynamic raw);
+
+  @protected
   Text dco_decode_box_autoadd_text(dynamic raw);
 
   @protected
@@ -133,6 +148,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Caps dco_decode_caps(dynamic raw);
 
   @protected
+  CopyTab dco_decode_copy_tab(dynamic raw);
+
+  @protected
+  CopyView dco_decode_copy_view(dynamic raw);
+
+  @protected
   Crumb dco_decode_crumb(dynamic raw);
 
   @protected
@@ -146,6 +167,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DiscView dco_decode_disc_view(dynamic raw);
+
+  @protected
+  DropFailure dco_decode_drop_failure(dynamic raw);
+
+  @protected
+  DropReport dco_decode_drop_report(dynamic raw);
+
+  @protected
+  DropSongView dco_decode_drop_song_view(dynamic raw);
+
+  @protected
+  DropTarget dco_decode_drop_target(dynamic raw);
+
+  @protected
+  DropView dco_decode_drop_view(dynamic raw);
 
   @protected
   double dco_decode_f_64(dynamic raw);
@@ -193,10 +229,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ListCard dco_decode_list_card(dynamic raw);
 
   @protected
+  List<CopyTab> dco_decode_list_copy_tab(dynamic raw);
+
+  @protected
   List<Crumb> dco_decode_list_crumb(dynamic raw);
 
   @protected
   List<DiscView> dco_decode_list_disc_view(dynamic raw);
+
+  @protected
+  List<DropFailure> dco_decode_list_drop_failure(dynamic raw);
+
+  @protected
+  List<DropSongView> dco_decode_list_drop_song_view(dynamic raw);
 
   @protected
   ListEntry dco_decode_list_entry(dynamic raw);
@@ -259,6 +304,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Tab> dco_decode_list_tab(dynamic raw);
 
   @protected
+  List<TextField> dco_decode_list_text_field(dynamic raw);
+
+  @protected
   List<Track> dco_decode_list_track(dynamic raw);
 
   @protected
@@ -289,6 +337,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Details? dco_decode_opt_box_autoadd_details(dynamic raw);
 
   @protected
+  DropReport? dco_decode_opt_box_autoadd_drop_report(dynamic raw);
+
+  @protected
+  DropTarget? dco_decode_opt_box_autoadd_drop_target(dynamic raw);
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
@@ -302,6 +356,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw);
+
+  @protected
+  TargetKind? dco_decode_opt_box_autoadd_target_kind(dynamic raw);
 
   @protected
   Text? dco_decode_opt_box_autoadd_text(dynamic raw);
@@ -397,7 +454,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Tab dco_decode_tab(dynamic raw);
 
   @protected
+  TargetKind dco_decode_target_kind(dynamic raw);
+
+  @protected
   Text dco_decode_text(dynamic raw);
+
+  @protected
+  TextField dco_decode_text_field(dynamic raw);
 
   @protected
   Track dco_decode_track(dynamic raw);
@@ -482,7 +545,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  CopyView sse_decode_box_autoadd_copy_view(SseDeserializer deserializer);
+
+  @protected
   Details sse_decode_box_autoadd_details(SseDeserializer deserializer);
+
+  @protected
+  DropReport sse_decode_box_autoadd_drop_report(SseDeserializer deserializer);
+
+  @protected
+  DropTarget sse_decode_box_autoadd_drop_target(SseDeserializer deserializer);
+
+  @protected
+  DropView sse_decode_box_autoadd_drop_view(SseDeserializer deserializer);
 
   @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
@@ -528,6 +603,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ShelfPatch sse_decode_box_autoadd_shelf_patch(SseDeserializer deserializer);
 
   @protected
+  TargetKind sse_decode_box_autoadd_target_kind(SseDeserializer deserializer);
+
+  @protected
   Text sse_decode_box_autoadd_text(SseDeserializer deserializer);
 
   @protected
@@ -550,6 +628,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Caps sse_decode_caps(SseDeserializer deserializer);
 
   @protected
+  CopyTab sse_decode_copy_tab(SseDeserializer deserializer);
+
+  @protected
+  CopyView sse_decode_copy_view(SseDeserializer deserializer);
+
+  @protected
   Crumb sse_decode_crumb(SseDeserializer deserializer);
 
   @protected
@@ -563,6 +647,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DiscView sse_decode_disc_view(SseDeserializer deserializer);
+
+  @protected
+  DropFailure sse_decode_drop_failure(SseDeserializer deserializer);
+
+  @protected
+  DropReport sse_decode_drop_report(SseDeserializer deserializer);
+
+  @protected
+  DropSongView sse_decode_drop_song_view(SseDeserializer deserializer);
+
+  @protected
+  DropTarget sse_decode_drop_target(SseDeserializer deserializer);
+
+  @protected
+  DropView sse_decode_drop_view(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -610,10 +709,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ListCard sse_decode_list_card(SseDeserializer deserializer);
 
   @protected
+  List<CopyTab> sse_decode_list_copy_tab(SseDeserializer deserializer);
+
+  @protected
   List<Crumb> sse_decode_list_crumb(SseDeserializer deserializer);
 
   @protected
   List<DiscView> sse_decode_list_disc_view(SseDeserializer deserializer);
+
+  @protected
+  List<DropFailure> sse_decode_list_drop_failure(SseDeserializer deserializer);
+
+  @protected
+  List<DropSongView> sse_decode_list_drop_song_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ListEntry sse_decode_list_entry(SseDeserializer deserializer);
@@ -688,6 +798,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Tab> sse_decode_list_tab(SseDeserializer deserializer);
 
   @protected
+  List<TextField> sse_decode_list_text_field(SseDeserializer deserializer);
+
+  @protected
   List<Track> sse_decode_list_track(SseDeserializer deserializer);
 
   @protected
@@ -720,6 +833,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Details? sse_decode_opt_box_autoadd_details(SseDeserializer deserializer);
 
   @protected
+  DropReport? sse_decode_opt_box_autoadd_drop_report(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DropTarget? sse_decode_opt_box_autoadd_drop_target(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
@@ -735,6 +858,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TargetKind? sse_decode_opt_box_autoadd_target_kind(
     SseDeserializer deserializer,
   );
 
@@ -838,7 +966,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Tab sse_decode_tab(SseDeserializer deserializer);
 
   @protected
+  TargetKind sse_decode_target_kind(SseDeserializer deserializer);
+
+  @protected
   Text sse_decode_text(SseDeserializer deserializer);
+
+  @protected
+  TextField sse_decode_text_field(SseDeserializer deserializer);
 
   @protected
   Track sse_decode_track(SseDeserializer deserializer);
@@ -940,7 +1074,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_copy_view(
+    CopyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_details(Details self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_drop_report(
+    DropReport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_drop_target(
+    DropTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_drop_view(
+    DropView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
@@ -1003,6 +1161,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_target_kind(
+    TargetKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_text(Text self, SseSerializer serializer);
 
   @protected
@@ -1027,6 +1191,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_caps(Caps self, SseSerializer serializer);
 
   @protected
+  void sse_encode_copy_tab(CopyTab self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_copy_view(CopyView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_crumb(Crumb self, SseSerializer serializer);
 
   @protected
@@ -1040,6 +1210,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_disc_view(DiscView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_failure(DropFailure self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_report(DropReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_song_view(DropSongView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_target(DropTarget self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_view(DropView self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
@@ -1090,10 +1275,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_card(ListCard self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_copy_tab(List<CopyTab> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_crumb(List<Crumb> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_disc_view(List<DiscView> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_drop_failure(
+    List<DropFailure> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_drop_song_view(
+    List<DropSongView> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_entry(ListEntry self, SseSerializer serializer);
@@ -1189,6 +1389,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_tab(List<Tab> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_text_field(
+    List<TextField> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_track(List<Track> self, SseSerializer serializer);
 
   @protected
@@ -1225,6 +1431,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_drop_report(
+    DropReport? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_drop_target(
+    DropTarget? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
@@ -1248,6 +1466,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_scope_view(
     ScopeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_target_kind(
+    TargetKind? self,
     SseSerializer serializer,
   );
 
@@ -1369,7 +1593,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_tab(Tab self, SseSerializer serializer);
 
   @protected
+  void sse_encode_target_kind(TargetKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_text(Text self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_text_field(TextField self, SseSerializer serializer);
 
   @protected
   void sse_encode_track(Track self, SseSerializer serializer);

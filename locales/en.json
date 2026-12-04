@@ -618,6 +618,7 @@
   "drop.hereHint": "Songs and folders of songs (MP3, FLAC, M4A): you choose where each goes before anything is copied.",
   "drop.cannot": "Nothing can be dropped here",
   "drop.noRoot": "Open a folder, a server or an iPod first.",
+  "drop.closed": "The tab was closed before every song landed.",
   "drop.shared": "This music is someone else's: only they add to it.",
   "drop.ipodReadOnly": "This iPod cannot be written here: songs are sent to an iPod from the desktop app.",
   "drop.readOnly": "This browser can only read this folder.",
