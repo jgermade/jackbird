@@ -299,7 +299,10 @@ fn a_folder_its_meta_knows_shows_at_once_and_reads_nothing() {
         },
     );
     assert_eq!(
-        effects(&output),
+        effects(&output)
+            .into_iter()
+            .filter(|effect| !matches!(effect, Effect::Wait { .. }))
+            .collect::<Vec<_>>(),
         vec![&Effect::LoadPlaylists {
             root: "r".into(),
             files: vec!["a.mp3".into()],
@@ -1622,4 +1625,250 @@ fn the_search_follows_the_roots_tracks() {
     // No root in front: nothing.
     library.input(intent(Intent::CloseRoot { root: "r".into() }));
     assert_eq!(library.search_sent.as_ref().unwrap().total, 0);
+}
+
+// The verifier (P2, step 5).
+
+/// `shelf_root`'s root read with these caps; the output of its last step (the verifier's first
+/// pause asked for).
+fn ready_root(library: &mut Library, caps: Caps) -> Output {
+    let paths = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"];
+    let records: Vec<(&str, MetaRecord)> = paths
+        .iter()
+        .map(|path| (*path, record(path, 10.0, 5.0, path)))
+        .collect();
+    let output = opened(library, caps, Some(meta_text(&records)));
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: paths.iter().map(|path| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::LoadPlaylists { .. }));
+    let after = done(library, lists, Outcome::Playlists { playlists: vec![] });
+    // Ready once walked: the verifier's first pause asked for then.
+    if wait_of(&output).is_some() { output } else { after }
+}
+
+fn wait_of(output: &Output) -> Option<(u64, f64)> {
+    output.requests.iter().find_map(|request| match request.effect {
+        Effect::Wait { ms, .. } => Some((request.id, ms)),
+        _ => None,
+    })
+}
+
+fn inspect_of(output: &Output) -> Option<(u64, String, Option<String>)> {
+    output.requests.iter().find_map(|request| match &request.effect {
+        Effect::Inspect { path, known, .. } => Some((request.id, path.clone(), known.clone())),
+        _ => None,
+    })
+}
+
+fn sums_found(sum: &str) -> Inspection {
+    Inspection {
+        size: 10.0,
+        last_modified: Some(5.0),
+        full_checksum: format!("new-{sum}"),
+        audio_checksum: format!("audio-{sum}"),
+        metadata: None,
+        audio: None,
+    }
+}
+
+#[test]
+fn the_verifier_reads_each_track_again_after_a_pause_and_writes_meta() {
+    let mut library = library();
+    let output = ready_root(&mut library, Caps::default());
+    let (wait, ms) = wait_of(&output).expect("a pause before it starts");
+    assert_eq!(ms, 3000.0);
+    let mut output = done(&mut library, wait, Outcome::Finished);
+    let mut read = Vec::new();
+    for _ in 0..4 {
+        let (wait, ms) = wait_of(&output).expect("a pause before each track");
+        assert_eq!(ms, 300.0);
+        output = done(&mut library, wait, Outcome::Finished);
+        let (id, path, known) = inspect_of(&output).expect("the track read again");
+        assert_eq!(
+            known.as_deref(),
+            Some(path.as_str()),
+            "its checksum known: its tags are not read"
+        );
+        output = done(
+            &mut library,
+            id,
+            Outcome::Inspected {
+                inspection: sums_found(&path),
+            },
+        );
+        let (_, put, _) = tracks_patch(&output).expect("the track recorded");
+        assert_eq!(put, vec![path.clone()]);
+        read.push(path);
+    }
+    assert_eq!(read.len(), 4);
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
+    );
+    assert!(wait_of(&output).is_none(), "done until the root in front changes");
+    let tracks = library.tracks("r").unwrap();
+    assert!(tracks.iter().all(|track| track.checksum.starts_with("new-")));
+    assert!(tracks.iter().all(|track| track.last_verified_at.is_some()));
+}
+
+#[test]
+fn the_verifier_waits_for_a_save_and_reads_again_what_a_save_crossed() {
+    let mut library = library();
+    let output = ready_root(&mut library, Caps::default());
+    let output = done(&mut library, wait_of(&output).unwrap().0, Outcome::Finished);
+    library.input(intent(Intent::Saving { on: true }));
+    let output = done(&mut library, wait_of(&output).unwrap().0, Outcome::Finished);
+    assert!(inspect_of(&output).is_none(), "nothing read while a save is under way");
+    library.input(intent(Intent::Saving { on: false }));
+    let output = done(&mut library, wait_of(&output).unwrap().0, Outcome::Finished);
+    let (id, path, _) = inspect_of(&output).unwrap();
+    // A save starts while it is read: read again.
+    library.input(intent(Intent::Saving { on: true }));
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Inspected {
+            inspection: sums_found(&path),
+        },
+    );
+    assert!(tracks_patch(&output).is_none(), "not recorded");
+    library.input(intent(Intent::Saving { on: false }));
+    let output = done(&mut library, wait_of(&output).unwrap().0, Outcome::Finished);
+    let (id, again, _) = inspect_of(&output).unwrap();
+    assert_eq!(again, path);
+    // A file that changed: its tags recorded too; one that cannot be read is skipped.
+    let mut found = sums_found(&path);
+    found.metadata = Some(TrackMetadata {
+        title: "Read again".into(),
+        ..TrackMetadata::default()
+    });
+    let output = done(&mut library, id, Outcome::Inspected { inspection: found });
+    assert_eq!(
+        library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|t| t.id == path)
+            .unwrap()
+            .metadata
+            .title,
+        "Read again"
+    );
+    let output = done(&mut library, wait_of(&output).unwrap().0, Outcome::Finished);
+    let (id, _, _) = inspect_of(&output).unwrap();
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Failed {
+            code: "source".into(),
+            message: "gone".into(),
+        },
+    );
+    assert!(wait_of(&output).is_some(), "on to the next");
+}
+
+#[test]
+fn the_verifiers_run_ends_when_the_root_in_front_changes() {
+    let mut library = library();
+    let output = ready_root(&mut library, Caps::default());
+    let (wait, _) = wait_of(&output).unwrap();
+    let output = library.input(intent(Intent::ActivateRoot { root: None }));
+    assert!(wait_of(&output).is_none());
+    let output = done(&mut library, wait, Outcome::Finished);
+    assert!(output.requests.is_empty(), "its outcome dropped");
+    // In front again: a new run.
+    let output = library.input(intent(Intent::ActivateRoot { root: Some("r".into()) }));
+    assert_eq!(wait_of(&output).map(|(_, ms)| ms), Some(3000.0));
+    // An iPod's is not verified.
+    let mut library = self::library();
+    let output = ready_root(
+        &mut library,
+        Caps {
+            ipod: true,
+            ..Caps::default()
+        },
+    );
+    assert!(wait_of(&output).is_none());
+}
+
+#[test]
+fn the_checksums_missing_are_worked_out_in_bulk_first() {
+    let mut library = library();
+    let caps = Caps {
+        sums: true,
+        ..Caps::default()
+    };
+    ready_root(&mut library, caps);
+    // Two tracks' checksums gone (a folder just read), the root put in front again.
+    let blank: Vec<Track> = library.tracks("r").unwrap()[..2]
+        .iter()
+        .map(|track| Track {
+            checksum: String::new(),
+            full_checksum: None,
+            ..track.clone()
+        })
+        .collect();
+    library.input(intent(Intent::Record {
+        root: "r".into(),
+        put: blank,
+        removed: vec![],
+        records: Ordered::default(),
+        records_removed: vec![],
+        artists: None,
+        playlists: None,
+        place: None,
+    }));
+    library.input(intent(Intent::ActivateRoot { root: None }));
+    let output = library.input(intent(Intent::ActivateRoot { root: Some("r".into()) }));
+    let (wait, ms) = wait_of(&output).unwrap();
+    assert_eq!(ms, 300.0, "soon, where the source sums in bulk");
+    let output = done(&mut library, wait, Outcome::Finished);
+    let sums = id_of(
+        &output,
+        |effect| matches!(effect, Effect::Sums { paths, .. } if paths == &vec!["A/a.mp3".to_string(), "A/b.mp3".into()]),
+    );
+    let sum = |path: &str| SumFound {
+        path: path.into(),
+        size: 10.0,
+        last_modified: 5.0,
+        full_checksum: format!("bulk-{path}"),
+        audio_checksum: "a".into(),
+    };
+    let output = done(
+        &mut library,
+        sums,
+        Outcome::Sums {
+            done: false,
+            sums: vec![sum("A/a.mp3")],
+            unread: vec![],
+        },
+    );
+    assert!(
+        tracks_patch(&output).is_none(),
+        "applied a few times a second, not at once"
+    );
+    let output = done(
+        &mut library,
+        sums,
+        Outcome::Sums {
+            done: true,
+            sums: vec![sum("A/b.mp3")],
+            unread: vec![],
+        },
+    );
+    let (_, put, _) = tracks_patch(&output).expect("both applied at the end");
+    assert_eq!(put.len(), 2);
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
+    );
+    assert_eq!(wait_of(&output).map(|(_, ms)| ms), Some(300.0), "then one at a time");
 }

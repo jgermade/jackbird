@@ -280,6 +280,7 @@ function capsOf(source: RootSource): Caps {
     bulk: !!source.scanTags,
     listed: !!source.tracks,
     readOnly: !!source.readOnly,
+    sums: !!source.scanSums,
     ipod: !!source.ipod,
     allTracks: !!source.isTrack
   };
@@ -386,6 +387,16 @@ export function activate(rootId: string | null): void {
 
 // A module that puts a root in front by writing the store (the session restored, a server's or an
 // iPod's library opened, music added) tells the engine too: it lays out the root in front.
+// A save under way (the editor's): the engine's verifier records nothing meanwhile.
+let toldSaving = false;
+library.$effect(() => {
+  const saving = library.saving;
+  if (saving !== toldSaving) {
+    toldSaving = saving;
+    void dispatch({ type: "saving", on: saving });
+  }
+});
+
 // Read again as roots come: one put in front before the engine had it is told once it has.
 library.$effect(() => {
   const id = library.activeRootId;
@@ -439,6 +450,21 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
           }
         }
         give({ type: "listed", tracks: listed ?? null });
+        return;
+      }
+      case "wait":
+        // The verifier's pauses, so it stays in the background.
+        await new Promise((resolve) => setTimeout(resolve, effect.ms));
+        give({ type: "finished" });
+        return;
+      case "sums": {
+        // The checksums missing, in bulk (the desktop app: src-tauri/src/scan.rs).
+        let ended = false;
+        await source.scanSums?.(effect.paths, (batch) => {
+          ended ||= batch.done;
+          give({ type: "sums", done: batch.done, sums: batch.sums, unread: batch.unread });
+        });
+        if (!ended) give({ type: "sums", done: true, sums: [], unread: [] });
         return;
       }
       case "inspect": {

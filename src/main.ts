@@ -17,7 +17,6 @@ import { loadFavourites, startMine } from "./lib/mine";
 import { keepPlaybackSaved, restorePlayback } from "./lib/player";
 import { embedKind, isDesktop, isEmbed, isPhone } from "./lib/platform";
 import { followActiveRoot, keepSessionSaved, restoreSession } from "./lib/session";
-import { startVerifier } from "./lib/verifier";
 import App from "./views/app.html";
 
 // The macOS app: its scrollbars as the browser's, shown while pointed at (theme/default/base.css).
@@ -77,7 +76,6 @@ function startSession(): void {
   void loadRecent();
   startBack();
   keepSessionSaved();
-  startVerifier();
   // The folders come back once someone is in (the service's people, S3); the
   // music once its root has: restoring it saves nothing over it.
   void startAccount()

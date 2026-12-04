@@ -13,9 +13,11 @@ mod find;
 mod shelf;
 #[cfg(test)]
 mod tests;
+mod verify;
 
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
+pub use verify::SumFound;
 
 use crate::domain::cover::ref_name;
 use crate::domain::formats::is_audio_file;
@@ -57,6 +59,8 @@ pub struct Caps {
     /// Read only (an iPod, Safari's and Firefox's picked folders): its quarantine is not purged.
     /// Whether `.meta/` can be written is the host's to find (the write fails, or is not tried).
     pub read_only: bool,
+    /// Checksums worked out in bulk (`scanSums`: the desktop app's), for the verifier.
+    pub sums: bool,
     /// An iPod: its quarantine is not purged.
     pub ipod: bool,
     /// Every file walked is a track, whatever its name (an iPod's database's songs).
@@ -216,6 +220,11 @@ pub enum Intent {
         /// Which.
         group: Group,
     },
+    /// Whether a save is under way (the editor's): the verifier records nothing meanwhile.
+    Saving {
+        /// Under way.
+        on: bool,
+    },
     /// What the search looks for in the active root (empty: nothing).
     Search {
         /// What was typed.
@@ -323,6 +332,20 @@ pub enum Effect {
         root: String,
         /// Every file walked.
         files: Vec<String>,
+    },
+    /// Wait this long: [`Outcome::Finished`] (the verifier's pauses).
+    Wait {
+        /// The root.
+        root: String,
+        /// How long, in milliseconds.
+        ms: f64,
+    },
+    /// These files' checksums in bulk: [`Outcome::Sums`] in batches, the last one `done`.
+    Sums {
+        /// The root.
+        root: String,
+        /// The files.
+        paths: Vec<String>,
     },
     /// The root is closed: nothing under it can be reached any more. No outcome is waited for.
     Release {
@@ -455,6 +478,16 @@ pub enum Outcome {
         #[serde(default)]
         covered: Vec<Covered>,
         /// The files that could not be read.
+        #[serde(default)]
+        unread: Vec<Unread>,
+    },
+    /// A batch of the checksums in bulk.
+    Sums {
+        /// The last batch.
+        done: bool,
+        /// The files summed.
+        sums: Vec<SumFound>,
+        /// The files that could not be read (tried again one at a time).
         #[serde(default)]
         unread: Vec<Unread>,
     },
@@ -698,16 +731,25 @@ impl Root {
 }
 
 /// Why a request is waited for.
+#[derive(Clone)]
 enum Kind {
     Meta,
     Walk,
     Missing,
     Listed,
-    Inspect { path: String, read_from: String },
+    Inspect {
+        path: String,
+        read_from: String,
+    },
     Scan,
     Write,
     Playlists,
     Resync,
+    /// The verifier's, for its run.
+    Verify {
+        run: u64,
+        step: verify::Step,
+    },
 }
 
 struct Wait {
@@ -745,6 +787,10 @@ pub struct Library {
     query: String,
     indexes: HashMap<String, find::Index>,
     search_sent: Option<SearchView>,
+    /// The verifier's run on the root in front, the last run's id, and whether a save is under way.
+    verifier: Option<verify::Run>,
+    next_run: u64,
+    saving: bool,
 }
 
 impl Library {
@@ -769,6 +815,9 @@ impl Library {
             query: String::new(),
             indexes: HashMap::new(),
             search_sent: None,
+            verifier: None,
+            next_run: 0,
+            saving: false,
         }
     }
 
@@ -797,6 +846,7 @@ impl Library {
             }
             Input::Done(done) => self.done(done, &mut requests),
         }
+        self.check_verifier(&mut requests);
         Output {
             requests,
             patches: self.patches(),
@@ -988,6 +1038,7 @@ impl Library {
             Intent::SetView { view } => self.set_view(view),
             Intent::GoToGroup { track, group } => self.go_to_group(&track, group),
             Intent::Search { query } => self.query = query,
+            Intent::Saving { on } => self.saving = on,
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
         }
@@ -1020,14 +1071,17 @@ impl Library {
 
     fn done(&mut self, done: Done, requests: &mut Vec<Request>) {
         // A bulk scan answers in batches: waited for until its last.
-        let last = !matches!(done.outcome, Outcome::Tags { done: false, .. });
+        let last = !matches!(
+            done.outcome,
+            Outcome::Tags { done: false, .. } | Outcome::Sums { done: false, .. }
+        );
         let wait = if last {
             self.waiting.remove(&done.id)
         } else {
             self.waiting.get(&done.id).map(|wait| Wait {
                 root: wait.root.clone(),
                 generation: wait.generation,
-                kind: Kind::Scan,
+                kind: wait.kind.clone(),
             })
         };
         let Some(Wait { root, generation, kind }) = wait else {
@@ -1044,6 +1098,7 @@ impl Library {
                 }
             }
             (Kind::Resync, outcome) => self.resynced(&root, outcome, requests),
+            (Kind::Verify { run, step }, outcome) => self.verifier_done(run, step, outcome, requests),
             _ if stale => {}
             (Kind::Meta, Outcome::Meta { text, older }) => self.meta_read(&root, text, older, requests),
             (Kind::Walk, Outcome::Walked { files }) => {

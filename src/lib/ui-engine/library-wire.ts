@@ -11,7 +11,7 @@ import type { AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
-export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; ipod?: boolean; allTracks?: boolean };
+export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean };
 
 export type LibraryIntent =
   | {
@@ -54,6 +54,7 @@ export type LibraryIntent =
   | { type: "setView"; view: LibraryView }
   | { type: "goToGroup"; track: string; group: "album" | "artist" }
   | { type: "search"; query: string }
+  | { type: "saving"; on: boolean }
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
   | { type: "play"; row?: string | null; track?: string | null; how: How };
 
@@ -81,6 +82,8 @@ export type LibraryEffect =
   | { type: "writeMeta"; root: string; text: string }
   | { type: "delete"; root: string; paths: string[] }
   | { type: "loadPlaylists"; root: string; files: string[] }
+  | { type: "wait"; root: string; ms: number }
+  | { type: "sums"; root: string; paths: string[] }
   | { type: "release"; root: string };
 
 export type Inspection = {
@@ -105,6 +108,7 @@ export type LibraryOutcome =
       covered?: { path: string; cover: string }[];
       unread?: { path: string; message: string }[];
     }
+  | { type: "sums"; done: boolean; sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[]; unread?: { path: string; message: string }[] }
   | { type: "playlists"; playlists: Playlist[] }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
