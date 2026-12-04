@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isAudioFile } from "../../helpers/formats";
 import { emptyMetadata } from "../../helpers/metadata";
 import { library } from "../library";
+import { isNativeRoot } from "../ui-engine/library";
 import { hydrateRoot } from "../roots";
 import { restoreSource } from "./index";
 
@@ -131,17 +132,73 @@ async function settled(): Promise<void> {
   }
 }
 
-/** What the library holds: each root's path and how many tracks it shows. */
-const holding = () => library.roots.map((root) => ({ path: root.source.saved, tracks: root.tracks.length, kind: root.source.kind }));
+/** Waits until `ready` says so (or 120 s); how long it took, in milliseconds. */
+async function until(ready: () => boolean): Promise<number> {
+  const start = performance.now();
+  for (let step = 0; step < 24000 && !ready(); step += 1) await wait(5);
+  return Math.round(performance.now() - start);
+}
+
+/** Two frames: what was put in the store is drawn. */
+const drawn = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+/**
+ * The library's times on a large folder (P2, step 7: `JACKBIRD_CHECK_MEASURE`), opened as a person
+ * opens one: until its tree's first rows are drawn, until every file is read, a folder opened, and
+ * a scroll of the tree.
+ */
+async function measure(folder: string): Promise<Record<string, unknown>> {
+  const { act, shelf } = await import("../ui-engine/library");
+  const source = await restoreSource(folder);
+  if (!source) throw new Error("the folder could not be opened");
+  const rows = (): number => document.querySelectorAll('.library [role="treeitem"]').length;
+  const start = performance.now();
+  const opening = hydrateRoot(source, { view: "files" });
+  const firstRows = await until(() => rows() > 0);
+  await opening;
+  const root = (): (typeof library.roots)[number] | undefined => library.roots.find((one) => one.source.saved === folder);
+  const read = Math.round(performance.now() - start) + (await until(() => !!root() && !root()?.loadingMetadata && root()?.tracks.length === 20000));
+  await wait(1000);
+  const folderRow = shelf.rows.data.find((row) => row.kind === "album" && !row.leaf && !row.expanded);
+  let opened = -1;
+  if (folderRow) {
+    const before = shelf.rows;
+    const at = performance.now();
+    act({ type: "toggleFolder", folder: folderRow.album });
+    await until(() => shelf.rows !== before);
+    await drawn();
+    opened = Math.round(performance.now() - at);
+  }
+  const tree = document.querySelector(".library .tree, .library [role='tree']");
+  let scrolled = -1;
+  if (tree) {
+    const at = performance.now();
+    tree.scrollTop += 4000;
+    await drawn();
+    scrolled = Math.round(performance.now() - at);
+  }
+  return { measure: { tracks: root()?.tracks.length ?? 0, native: isNativeRoot(root()?.id ?? ""), firstRows, read, opened, scrolled, rowsDrawn: rows() } };
+}
+
+/** What the library holds: each root's path, how many tracks it shows, and whether the app's engine reads it (P2, step 7). */
+const holding = () =>
+  library.roots.map((root) => ({ path: root.source.saved, tracks: root.tracks.length, kind: root.source.kind, native: isNativeRoot(root.id) }));
 
 export async function runCheckIfAsked(): Promise<void> {
+  const measuring = await invoke<boolean>("check_measure").catch(() => false);
   if (await invoke<boolean>("check_restore").catch(() => false)) {
     await settled();
-    await invoke("check_report", { report: JSON.stringify({ restored: holding() }) });
+    // Measuring: how long after the page started the session's folder was shown, then read.
+    const restoredAt = measuring ? Math.round(performance.now()) : undefined;
+    await invoke("check_report", { report: JSON.stringify({ restored: holding(), restoredAt }) });
     return;
   }
   const folder = await invoke<string | null>("check_folder").catch(() => null);
   if (!folder) {
+    return;
+  }
+  if (measuring) {
+    await invoke("check_report", { report: JSON.stringify(await measure(folder).catch((error: unknown) => ({ error: String(error) }))) });
     return;
   }
   const report: Record<string, unknown> = { folder, userAgent: navigator.userAgent, drawn: Boolean(document.querySelector("#app")?.children.length) };

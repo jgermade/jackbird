@@ -28,7 +28,7 @@ use crate::domain::metadata::reads_every_field;
 use crate::domain::quarantine::{QUARANTINE_DAYS, expired_in_quarantine, in_quarantine};
 use crate::domain::rename::inferred_metadata;
 use crate::domain::snapshot::{
-    Covered, ScanResult, apply_covers, apply_scan_results, checksum_of, empty_snapshot, omit_records,
+    Covered, ScanResult, apply_covers_to, apply_scan_results_to, checksum_of, empty_snapshot, omit_records,
     parse_meta_snapshot, serialize_meta_snapshot,
 };
 use crate::domain::tracks::same_track_files;
@@ -45,7 +45,7 @@ pub const READ_CONCURRENCY: usize = 6;
 
 /// The time, which the engine cannot read itself: `Date.now()` in the browser, the system's clock
 /// natively.
-pub trait Clock {
+pub trait Clock: Send {
     /// Milliseconds since 1970.
     fn now(&self) -> f64;
 }
@@ -1039,7 +1039,7 @@ impl Library {
                 if let Some(omitted) = omit_records(&item.snapshot, &records_removed) {
                     item.snapshot = omitted;
                 }
-                for (path, record) in records.0 {
+                for (path, record) in records {
                     item.snapshot.tracks.set(&path, record);
                 }
                 if let Some(artists) = artists {
@@ -1223,7 +1223,6 @@ impl Library {
             .unwrap_or_default();
         let tracks: Vec<Track> = snapshot
             .tracks
-            .0
             .iter()
             .map(|(path, stored)| {
                 let sum = stored
@@ -1312,7 +1311,6 @@ impl Library {
         let removed: Vec<String> = root
             .snapshot
             .tracks
-            .0
             .iter()
             .map(|(path, _)| path.clone())
             .filter(|path| !on_disk.contains(path.as_str()))
@@ -1422,15 +1420,24 @@ impl Library {
                 .iter()
                 .filter_map(|path| listed.get(path).map(|song| (path.clone(), song.inspection.clone())))
                 .collect();
+            // Each song's checksum now, found once (a large library lists 20,000).
+            let sums: HashMap<String, String> = self
+                .root(&root_id)
+                .map(|root| {
+                    root.tracks
+                        .iter()
+                        .map(|track| (track.id.clone(), checksum_of(track).to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let taken: HashSet<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+            let count = found.len();
+            self.with_hydration(&root_id, |hydration| {
+                hydration.queue.retain(|queued| !taken.contains(queued.as_str()));
+                hydration.reading += count;
+            });
             for (path, inspection) in found {
-                let read_from = self
-                    .root(&root_id)
-                    .map(|root| root.checksum_now(&path))
-                    .unwrap_or_default();
-                self.with_hydration(&root_id, |hydration| {
-                    hydration.queue.retain(|queued| *queued != path);
-                    hydration.reading += 1;
-                });
+                let read_from = sums.get(&path).cloned().unwrap_or_default();
                 self.inspected(&root_id, &path, read_from, inspection);
             }
         }
@@ -1444,9 +1451,19 @@ impl Library {
                 self.finish(&root_id, requests);
                 return;
             }
+            let now: HashMap<&str, &str> = root
+                .tracks
+                .iter()
+                .map(|track| (track.id.as_str(), checksum_of(track)))
+                .collect();
             let sums: HashMap<String, String> = paths
                 .iter()
-                .map(|path| (path.clone(), root.checksum_now(path)))
+                .map(|path| {
+                    (
+                        path.clone(),
+                        now.get(path.as_str()).copied().unwrap_or_default().to_string(),
+                    )
+                })
                 .collect();
             if let Some(hydration) = root.hydration.as_mut() {
                 hydration.read_from = sums;
@@ -1546,10 +1563,7 @@ impl Library {
             read_from,
             record,
         };
-        let adding = hydration.adding.clone();
-        if let Some(recorded) = apply_scan_results(&root.tracks, &root.snapshot, &[result], &adding) {
-            root.tracks = recorded.tracks;
-            root.snapshot = recorded.meta_snapshot;
+        if apply_scan_results_to(&mut root.tracks, &mut root.snapshot, &[result], &hydration.adding) {
             root.touch([&path.to_string()]);
         }
         root.loaded += 1;
@@ -1584,20 +1598,14 @@ impl Library {
         hydration.failed += unread.len() as u32;
         hydration.dirty |= !results.is_empty() || !covered.is_empty();
         let count = (results.len() + unread.len()) as u32;
-        let adding = hydration.adding.clone();
         let ids: Vec<String> = results
             .iter()
             .map(|result| result.track_id.clone())
             .chain(covered.iter().map(|one| one.path.clone()))
             .collect();
-        if let Some(recorded) = apply_scan_results(&root.tracks, &root.snapshot, &results, &adding) {
-            root.tracks = recorded.tracks;
-            root.snapshot = recorded.meta_snapshot;
-        }
-        if let Some(recorded) = apply_covers(&root.tracks, &root.snapshot, &covered) {
-            root.tracks = recorded.tracks;
-            root.snapshot = recorded.meta_snapshot;
-        }
+        // On the root itself: a large library's scan comes in many batches.
+        apply_scan_results_to(&mut root.tracks, &mut root.snapshot, &results, &hydration.adding);
+        apply_covers_to(&mut root.tracks, &mut root.snapshot, &covered);
         root.touch(&ids);
         root.loaded += count;
     }
@@ -1736,17 +1744,15 @@ impl Library {
                 let records = if root.reset {
                     Ordered::default()
                 } else {
-                    Ordered(
-                        put.iter()
-                            .filter_map(|track| {
-                                let path = &track.relative_path;
-                                root.snapshot
-                                    .tracks
-                                    .get(path)
-                                    .map(|record| (path.clone(), record.clone()))
-                            })
-                            .collect(),
-                    )
+                    put.iter()
+                        .filter_map(|track| {
+                            let path = &track.relative_path;
+                            root.snapshot
+                                .tracks
+                                .get(path)
+                                .map(|record| (path.clone(), record.clone()))
+                        })
+                        .collect()
                 };
                 patches.push(Patch::Tracks {
                     root: root.id.clone(),
@@ -1785,13 +1791,12 @@ fn covers_named(snapshot: &MetaSnapshot) -> Vec<String> {
     let mut seen = HashSet::new();
     let tracks = snapshot
         .tracks
-        .0
         .iter()
         .map(|(_, record)| record.metadata.cover_data_url.as_deref());
     let artists = snapshot
         .artists
         .iter()
-        .flat_map(|artists| artists.0.iter().map(|(_, picture)| Some(picture.as_str())));
+        .flat_map(|artists| artists.iter().map(|(_, picture)| Some(picture.as_str())));
     for name in tracks.chain(artists).filter_map(ref_name) {
         if seen.insert(name) {
             names.push(name.to_string());

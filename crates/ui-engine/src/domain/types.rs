@@ -2,6 +2,7 @@
 //! them: camelCase, a missing optional field left out.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// A number as JavaScript writes it in JSON: a whole one without a point (`1000`, not `1000.0`).
 pub fn js_number<S: serde::Serializer>(number: &f64, serializer: S) -> Result<S::Ok, S::Error> {
@@ -357,35 +358,101 @@ pub struct Playlist {
 }
 
 /// A map that keeps its keys in the order they came, as a JavaScript object does: a key set again
-/// keeps its place, a new one goes last.
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct Ordered<V>(pub Vec<(String, V)>);
+/// keeps its place, a new one goes last. Found by key through an index: `.meta/` holds a record per
+/// track, 20,000 in a large library (P2, step 7).
+#[derive(Clone, Debug)]
+pub struct Ordered<V> {
+    items: Vec<(String, V)>,
+    at: HashMap<String, usize>,
+}
+
+impl<V> Default for Ordered<V> {
+    fn default() -> Self {
+        Ordered {
+            items: Vec::new(),
+            at: HashMap::new(),
+        }
+    }
+}
+
+impl<V: PartialEq> PartialEq for Ordered<V> {
+    fn eq(&self, other: &Self) -> bool {
+        self.items == other.items
+    }
+}
 
 impl<V> Ordered<V> {
     /// The value of `key`.
     pub fn get(&self, key: &str) -> Option<&V> {
-        self.0.iter().find(|(one, _)| one == key).map(|(_, value)| value)
+        self.at.get(key).map(|at| &self.items[*at].1)
     }
 
     /// Whether it has `key`.
     pub fn contains(&self, key: &str) -> bool {
-        self.get(key).is_some()
+        self.at.contains_key(key)
     }
 
     /// `key` set to `value`, in its place, or last.
     pub fn set(&mut self, key: &str, value: V) {
-        match self.0.iter_mut().find(|(one, _)| one == key) {
-            Some((_, old)) => *old = value,
-            None => self.0.push((key.into(), value)),
+        match self.at.get(key) {
+            Some(at) => self.items[*at].1 = value,
+            None => {
+                self.at.insert(key.into(), self.items.len());
+                self.items.push((key.into(), value));
+            }
         }
+    }
+
+    /// Its entries, in order.
+    pub fn iter(&self) -> std::slice::Iter<'_, (String, V)> {
+        self.items.iter()
+    }
+
+    /// How many entries it has.
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Whether it has none.
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+}
+
+/// Entries in order; a key that comes again keeps its first place and takes the last value.
+impl<V> FromIterator<(String, V)> for Ordered<V> {
+    fn from_iter<I: IntoIterator<Item = (String, V)>>(entries: I) -> Self {
+        let mut out = Ordered::default();
+        for (key, value) in entries {
+            out.set(&key, value);
+        }
+        out
+    }
+}
+
+impl<V> IntoIterator for Ordered<V> {
+    type Item = (String, V);
+    type IntoIter = std::vec::IntoIter<(String, V)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.into_iter()
+    }
+}
+
+impl<'a, V> IntoIterator for &'a Ordered<V> {
+    type Item = &'a (String, V);
+    type IntoIter = std::slice::Iter<'a, (String, V)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.iter()
     }
 }
 
 impl<V: Serialize> Serialize for Ordered<V> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
-        let mut map = serializer.serialize_map(Some(self.0.len()))?;
-        for (key, value) in &self.0 {
+        let mut map = serializer.serialize_map(Some(self.items.len()))?;
+        for (key, value) in &self.items {
             map.serialize_entry(key, value)?;
         }
         map.end()
@@ -401,7 +468,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Ordered<V> {
                 formatter.write_str("an object")
             }
             fn visit_map<A: serde::de::MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
-                let mut out = Ordered(Vec::new());
+                let mut out = Ordered::default();
                 while let Some((key, value)) = access.next_entry::<String, V>()? {
                     out.set(&key, value);
                 }

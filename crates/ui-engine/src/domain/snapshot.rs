@@ -209,11 +209,11 @@ pub fn apply_sums(tracks: &[Track], snapshot: &MetaSnapshot, sums: &[Sums], now_
             },
         );
     }
-    if changed.0.is_empty() {
+    if changed.is_empty() {
         return None;
     }
     let mut meta_snapshot = snapshot.clone();
-    for (path, record) in records.0 {
+    for (path, record) in records {
         meta_snapshot.tracks.set(&path, record);
     }
     Some(Summed {
@@ -224,7 +224,7 @@ pub fn apply_sums(tracks: &[Track], snapshot: &MetaSnapshot, sums: &[Sums], now_
                 .collect(),
             meta_snapshot,
         },
-        applied: changed.0.into_iter().map(|(id, _)| id).collect(),
+        applied: changed.into_iter().map(|(id, _)| id).collect(),
     })
 }
 
@@ -248,75 +248,72 @@ pub fn apply_scan_results(
     results: &[ScanResult],
     adding: &HashSet<String>,
 ) -> Option<Recorded> {
-    let by_id: HashMap<&str, &Track> = tracks.iter().map(|item| (item.id.as_str(), item)).collect();
-    let mut changed: Ordered<Track> = Ordered::default();
-    let mut added: Vec<String> = Vec::new();
-    let mut records: Ordered<MetaRecord> = Ordered::default();
+    let mut out = tracks.to_vec();
+    let mut meta_snapshot = snapshot.clone();
+    apply_scan_results_to(&mut out, &mut meta_snapshot, results, adding).then_some(Recorded {
+        tracks: out,
+        meta_snapshot,
+    })
+}
+
+/// [`apply_scan_results`] on the root itself, with nothing else copied (a batch of a large
+/// library's scan: P2, step 7); whether any result applied.
+pub fn apply_scan_results_to(
+    tracks: &mut Vec<Track>,
+    snapshot: &mut MetaSnapshot,
+    results: &[ScanResult],
+    adding: &HashSet<String>,
+) -> bool {
+    let wanted: HashSet<&str> = results.iter().map(|result| result.track_id.as_str()).collect();
+    let mut at: HashMap<String, usize> = tracks
+        .iter()
+        .enumerate()
+        .filter(|(_, track)| wanted.contains(track.id.as_str()))
+        .map(|(index, track)| (track.id.clone(), index))
+        .collect();
+    let mut any = false;
     for ScanResult {
         track_id,
         read_from,
         record,
     } in results
     {
-        let mut track = changed
-            .get(track_id)
-            .cloned()
-            .or_else(|| by_id.get(track_id.as_str()).map(|track| (*track).clone()));
-        if track.is_none() && adding.contains(track_id) && read_from.is_empty() {
-            track = Some(Track {
-                id: track_id.clone(),
-                name: track_id.rsplit('/').next().unwrap_or(track_id).into(),
-                relative_path: track_id.clone(),
-                size: record.size.unwrap_or(0.0),
-                checksum: String::new(),
-                metadata: record.metadata.clone(),
-                ..Track::default()
-            });
-            added.push(track_id.clone());
-        }
-        let Some(track) = track.filter(|track| checksum_of(track) == read_from) else {
-            continue;
+        let index = match at.get(track_id) {
+            Some(index) => *index,
+            None if adding.contains(track_id) && read_from.is_empty() => {
+                tracks.push(Track {
+                    id: track_id.clone(),
+                    name: track_id.rsplit('/').next().unwrap_or(track_id).into(),
+                    relative_path: track_id.clone(),
+                    size: record.size.unwrap_or(0.0),
+                    checksum: String::new(),
+                    metadata: record.metadata.clone(),
+                    ..Track::default()
+                });
+                at.insert(track_id.clone(), tracks.len() - 1);
+                tracks.len() - 1
+            }
+            None => continue,
         };
-        changed.set(
-            track_id,
-            Track {
-                pending: None,
-                checksum: record.checksum.clone(),
-                full_checksum: record.full_checksum.clone(),
-                audio_checksum: record.audio_checksum.clone(),
-                size: record.size.unwrap_or(track.size),
-                last_modified: record.last_modified,
-                last_verified_at: record.last_verified_at.clone(),
-                metadata: record.metadata.clone(),
-                audio: match &record.audio {
-                    Some(audio) => audio.clone(),
-                    None => track.audio.clone(),
-                },
-                ..track.clone()
-            },
-        );
-        records.set(&track.relative_path, record.clone());
-    }
-    if changed.0.is_empty() {
-        return None;
-    }
-    let mut out: Vec<Track> = tracks
-        .iter()
-        .map(|item| changed.get(&item.id).unwrap_or(item).clone())
-        .collect();
-    for track_id in &added {
-        if let Some(track) = changed.get(track_id) {
-            out.push(track.clone());
+        let track = &mut tracks[index];
+        if checksum_of(track) != read_from {
+            continue;
         }
+        track.pending = None;
+        track.checksum = record.checksum.clone();
+        track.full_checksum = record.full_checksum.clone();
+        track.audio_checksum = record.audio_checksum.clone();
+        track.size = record.size.unwrap_or(track.size);
+        track.last_modified = record.last_modified;
+        track.last_verified_at = record.last_verified_at.clone();
+        track.metadata = record.metadata.clone();
+        if let Some(audio) = &record.audio {
+            track.audio = audio.clone();
+        }
+        snapshot.tracks.set(&track.relative_path, record.clone());
+        any = true;
     }
-    let mut meta_snapshot = snapshot.clone();
-    for (path, record) in records.0 {
-        meta_snapshot.tracks.set(&path, record);
-    }
-    Some(Recorded {
-        tracks: out,
-        meta_snapshot,
-    })
+    any
 }
 
 /// A file's cover by reference, as a scan's second pass gives it.
@@ -331,41 +328,42 @@ pub struct Covered {
 /// A root after a scan's second pass named its files' covers: each track, and its record, takes
 /// its cover where it has none. None when none applies.
 pub fn apply_covers(tracks: &[Track], snapshot: &MetaSnapshot, covered: &[Covered]) -> Option<Recorded> {
+    let mut out = tracks.to_vec();
+    let mut meta_snapshot = snapshot.clone();
+    apply_covers_to(&mut out, &mut meta_snapshot, covered).then_some(Recorded {
+        tracks: out,
+        meta_snapshot,
+    })
+}
+
+/// [`apply_covers`] on the root itself; whether any applied.
+pub fn apply_covers_to(tracks: &mut [Track], snapshot: &mut MetaSnapshot, covered: &[Covered]) -> bool {
     let cover_of: HashMap<&str, &str> = covered
         .iter()
         .map(|one| (one.path.as_str(), one.cover.as_str()))
         .collect();
     let has = |cover: &Option<String>| cover.as_deref().is_some_and(|cover| !cover.is_empty());
-    let mut meta_snapshot = snapshot.clone();
     let mut changed = false;
-    let out = tracks
-        .iter()
-        .map(|track| {
-            let Some(cover) = cover_of.get(track.id.as_str()).filter(|cover| !cover.is_empty()) else {
-                return track.clone();
-            };
-            if has(&track.metadata.cover_data_url) {
-                return track.clone();
-            }
-            changed = true;
-            if let Some(record) = snapshot
-                .tracks
-                .get(&track.relative_path)
-                .filter(|record| !has(&record.metadata.cover_data_url))
-            {
-                let mut record = record.clone();
-                record.metadata.cover_data_url = Some((*cover).into());
-                meta_snapshot.tracks.set(&track.relative_path, record);
-            }
-            let mut track = track.clone();
-            track.metadata.cover_data_url = Some((*cover).into());
-            track
-        })
-        .collect();
-    changed.then_some(Recorded {
-        tracks: out,
-        meta_snapshot,
-    })
+    for track in tracks.iter_mut() {
+        let Some(cover) = cover_of.get(track.id.as_str()).filter(|cover| !cover.is_empty()) else {
+            continue;
+        };
+        if has(&track.metadata.cover_data_url) {
+            continue;
+        }
+        changed = true;
+        if let Some(record) = snapshot
+            .tracks
+            .get(&track.relative_path)
+            .filter(|record| !has(&record.metadata.cover_data_url))
+        {
+            let mut record = record.clone();
+            record.metadata.cover_data_url = Some((*cover).into());
+            snapshot.tracks.set(&track.relative_path, record);
+        }
+        track.metadata.cover_data_url = Some((*cover).into());
+    }
+    changed
 }
 
 /// A snapshot without the records of `paths`; none when it has none of them.
@@ -375,15 +373,12 @@ pub fn omit_records(snapshot: &MetaSnapshot, paths: &[String]) -> Option<MetaSna
     }
     let gone: HashSet<&str> = paths.iter().map(String::as_str).collect();
     Some(MetaSnapshot {
-        tracks: Ordered(
-            snapshot
-                .tracks
-                .0
-                .iter()
-                .filter(|(path, _)| !gone.contains(path.as_str()))
-                .cloned()
-                .collect(),
-        ),
+        tracks: snapshot
+            .tracks
+            .iter()
+            .filter(|(path, _)| !gone.contains(path.as_str()))
+            .cloned()
+            .collect(),
         ..snapshot.clone()
     })
 }

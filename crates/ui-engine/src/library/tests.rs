@@ -2,15 +2,14 @@
 
 use super::*;
 use crate::domain::types::{Ordered, TreeRow};
-use std::cell::Cell;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 /// A clock the test moves.
-struct Fixed(Rc<Cell<f64>>);
+struct Fixed(Arc<Mutex<f64>>);
 
 impl Clock for Fixed {
     fn now(&self) -> f64 {
-        self.0.get()
+        *self.0.lock().unwrap()
     }
 }
 
@@ -27,7 +26,7 @@ impl crate::text::Collator for Plain {
 }
 
 fn library() -> Library {
-    Library::new(Box::new(Fixed(Rc::new(Cell::new(NOW)))), Box::new(Plain))
+    Library::new(Box::new(Fixed(Arc::new(Mutex::new(NOW)))), Box::new(Plain))
 }
 
 fn add(library: &mut Library, caps: Caps) -> Output {
@@ -266,7 +265,7 @@ fn a_folder_with_no_meta_lists_its_files_at_once_then_reads_each() {
         panic!("the meta written");
     };
     let written = parse_meta_snapshot(text);
-    assert_eq!(written.tracks.0.len(), 2);
+    assert_eq!(written.tracks.len(), 2);
     let kept = written.tracks.get("A/01 - So What.mp3").unwrap();
     assert_eq!(kept.last_verified_at.as_deref(), Some("2026-12-04T09:00:00.000Z"));
     assert_eq!(kept.metadata.title, "So What");
@@ -1130,7 +1129,7 @@ fn what_the_modules_not_moved_record_is_kept_and_written_when_asked() {
         place: None,
     }));
     assert_eq!(library.tracks("r").unwrap().len(), 1);
-    assert!(library.meta_snapshot("r").unwrap().tracks.0.is_empty());
+    assert!(library.meta_snapshot("r").unwrap().tracks.is_empty());
     let output = library.input(Input::Intent(Intent::FlushMeta { root: "r".into() }));
     assert!(matches!(effects(&output)[..], [Effect::WriteMeta { .. }]));
 }
@@ -1147,7 +1146,7 @@ fn a_tracks_patch_carries_their_records() {
         panic!("the tracks");
     };
     assert_eq!(
-        meta.as_ref().map(|meta| meta.tracks.0.len()),
+        meta.as_ref().map(|meta| meta.tracks.len()),
         Some(0),
         "the whole snapshot on a reset"
     );
@@ -1500,7 +1499,7 @@ fn a_modules_change_of_place_is_recorded() {
 
 #[test]
 fn while_a_root_is_read_the_shelf_waits_between_layouts() {
-    let clock = Rc::new(Cell::new(NOW));
+    let clock = Arc::new(Mutex::new(NOW));
     let mut library = Library::new(Box::new(Fixed(clock.clone())), Box::new(Plain));
     let output = add(&mut library, Caps::default());
     let meta = output.requests[0].id;
@@ -1523,7 +1522,7 @@ fn while_a_root_is_read_the_shelf_waits_between_layouts() {
         },
     );
     assert!(shelf(&output).is_none(), "laid out a moment ago");
-    clock.set(NOW + 1000.0);
+    *clock.lock().unwrap() = NOW + 1000.0;
     let inspect = id_of(&output, |effect| matches!(effect, Effect::Inspect { .. }));
     let output = done(
         &mut library,

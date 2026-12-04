@@ -374,8 +374,8 @@ export function queueTracks(trackIds: readonly string[], where: "next" | "end"):
 }
 
 /** A folder row's (or a view's group's) tracks, in the order they play, and its name. */
-export function folderTracks(rowKey: string): { label: string; trackIds: string[] } | null {
-  const found = ask({ type: "play", row: rowKey, how: "list" });
+export async function folderTracks(rowKey: string): Promise<{ label: string; trackIds: string[] } | null> {
+  const found = await ask({ type: "play", row: rowKey, how: "list" });
   return found ? { label: found.label, trackIds: found.trackIds } : null;
 }
 

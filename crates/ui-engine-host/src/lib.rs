@@ -7,6 +7,9 @@
 //! outcomes go back to the engine. What only the shell can do (the system's folder dialog) is the
 //! [`Platform`]'s.
 
+pub mod library;
+pub mod scan;
+
 use jackbird_core::Root;
 use jackbird_ui_engine::{
     Audio, Done, Effect, Engine, Input, Intent, Metadata, Outcome, Patch, ReadTrack, Request, Unread, WalkedFile,

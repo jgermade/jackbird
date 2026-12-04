@@ -64,6 +64,8 @@ const shown = (holding) => (holding ?? []).find((root) => root.path === folder);
 const kind = process.env.JACKBIRD_CHECK_KIND ?? "desktop";
 if (shown(report.library)?.kind !== kind) problems.push(`the root is ${shown(report.library)?.kind}, not ${kind}`);
 if (shown(report.library)?.tracks !== audio.length) problems.push(`the library shows ${JSON.stringify(report.library)}`);
+// A desktop folder is read by the library's engine in the app's process (P2, step 7).
+if (kind === "desktop" && shown(report.library)?.native !== true) problems.push(`the folder was not read natively: ${JSON.stringify(report.library)}`);
 // Back at its size: the whole window's, title bar and all (its inside is not the same measure
 // with and without the bar on macOS).
 const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 2;
@@ -76,6 +78,7 @@ else if (!(compact.during?.mode === "window" && compact.during?.drawn && compact
 else if (!(compact.after?.mode === "full" && compact.after?.decorated && backAtSize(compact.after, compact.before)))
   problems.push(`the window did not come back from compact: ${JSON.stringify(compact)}`);
 if (shown(restored.restored)?.tracks !== audio.length) problems.push(`after a restart: ${JSON.stringify(restored.restored)}`);
+if (kind === "desktop" && shown(restored.restored)?.native !== true) problems.push(`the folder restored was not read natively: ${JSON.stringify(restored.restored)}`);
 if (problems.length > 0) {
   console.error(`desktop-check: ${problems.join("; ")}`);
   process.exit(1);

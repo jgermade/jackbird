@@ -2505,8 +2505,12 @@ dependencies = [
 name = "jackbird-ui-engine-host"
 version = "0.1.0"
 dependencies = [
+ "jackbird-api",
  "jackbird-core",
+ "jackbird-tags",
  "jackbird-ui-engine",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

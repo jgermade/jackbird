@@ -3,8 +3,15 @@
 //! page sends what the person does (`engine_dispatch`), asks for every view model when it starts
 //! (`engine_snapshot`), and gets every change as the `ui-engine://patch` event. Only the folder
 //! dialog is the app's own: the host's effects run over `jackbird-core`.
+//!
+//! The library's engine (P2, step 7) runs here too (`library_input`): a desktop folder's effects
+//! natively, every other root's handed to the page (`src/lib/ui-engine/library.ts`).
 
+use crate::Roots;
+use jackbird_api::Failure;
+use jackbird_ui_engine::library::Input;
 use jackbird_ui_engine::{Intent, Patch};
+use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use jackbird_ui_engine_host::{Host, Platform};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -57,4 +64,47 @@ pub async fn engine_snapshot(host: State<'_, Host>) -> Result<Vec<Patch>, ()> {
     tauri::async_runtime::spawn_blocking(move || host.snapshot())
         .await
         .map_err(|_| ())
+}
+
+/// The event the library's outputs that native effects give go out as (P2, step 7).
+pub const LIBRARY_EVENT: &str = "ui-engine://library";
+
+/// Starts the library's engine, what its native effects give sent to every window.
+pub fn start_library(app: &AppHandle) -> LibraryHost {
+    let events = app.clone();
+    LibraryHost::start(move |sent: Sent| {
+        let _ = events.emit(LIBRARY_EVENT, sent);
+    })
+}
+
+/// One input to the library's engine (an intent, or an effect the page ran), and what it gives at
+/// once. Not `async`: the inputs are taken in the order they are sent.
+#[tauri::command]
+pub fn library_input(host: State<'_, LibraryHost>, input: Input) -> Sent {
+    host.input(input)
+}
+
+/// An empty library, for a page that starts.
+#[tauri::command]
+pub fn library_reset(host: State<'_, LibraryHost>) {
+    host.reset();
+}
+
+/// A root's effects run natively: it is this open folder (opened by `pick_folder` or `open_root`).
+#[tauri::command]
+pub fn library_native(
+    host: State<'_, LibraryHost>,
+    roots: State<'_, Roots>,
+    id: String,
+    path: String,
+) -> Result<(), Failure> {
+    let root = crate::root_of(&roots, &path)?;
+    host.native(id, root);
+    Ok(())
+}
+
+/// Whether the folders' `.meta/` may be written (a listener may not: S3).
+#[tauri::command]
+pub fn library_may_write(host: State<'_, LibraryHost>, may: bool) {
+    host.may_write(may);
 }

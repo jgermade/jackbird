@@ -386,6 +386,12 @@ fn check_folder() -> Option<String> {
     std::env::var("JACKBIRD_CHECK_FOLDER").ok()
 }
 
+/// Whether the unattended check measures the library on its folder instead (`JACKBIRD_CHECK_MEASURE`, P2 step 7).
+#[tauri::command]
+fn check_measure() -> bool {
+    std::env::var_os("JACKBIRD_CHECK_MEASURE").is_some()
+}
+
 /// Whether this run of the unattended check is the one after a restart (`JACKBIRD_CHECK_RESTORE`).
 #[tauri::command]
 fn check_restore() -> bool {
@@ -409,6 +415,10 @@ macro_rules! commands {
         tauri::generate_handler![
             engine::engine_dispatch,
             engine::engine_snapshot,
+            engine::library_input,
+            engine::library_reset,
+            engine::library_native,
+            engine::library_may_write,
             pick_folder,
             open_root,
             close_root,
@@ -429,6 +439,7 @@ macro_rules! commands {
             media_url,
             check_folder,
             check_restore,
+            check_measure,
             check_report,
             service::service_status,
             service::service_install,
@@ -493,6 +504,8 @@ pub fn run() {
             // The UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0): its host runs
             // with the app; the spike page is its only interface yet.
             app.manage(engine::start(app.handle()));
+            // The library's engine (P2, step 7): the page's, a desktop folder's effects run here.
+            app.manage(engine::start_library(app.handle()));
             // `JACKBIRD_SPIKE=1` opens the UI engine's spike page in place of the app.
             // With `JACKBIRD_SPIKE_FOLDER` too, it measures itself on that folder and reports
             // (`check_report`).

@@ -224,7 +224,7 @@ fn artists_of(root: &Root) -> HashMap<String, String> {
     root.snapshot
         .artists
         .as_ref()
-        .map(|artists| artists.0.iter().cloned().collect())
+        .map(|artists| artists.iter().cloned().collect())
         .unwrap_or_default()
 }
 

@@ -204,17 +204,12 @@ export function onFolderMenu(rowKey: string, choice: string): void {
     case "queue":
       queueFolder(rowKey, choice === "next" ? "next" : "end");
       break;
-    case "playlist": {
-      const found = folderTracks(rowKey);
-      if (found) {
-        askPlaylist(found.trackIds, found.label);
-      }
+    case "playlist":
+      void folderTracks(rowKey).then((found) => found && askPlaylist(found.trackIds, found.label));
       break;
-    }
     case "copyTo": {
-      const found = folderTracks(rowKey);
       const root = activeRoot.value.data;
-      if (found && root) askCopy(root.id, found.trackIds, found.label);
+      void folderTracks(rowKey).then((found) => found && root && askCopy(root.id, found.trackIds, found.label));
       break;
     }
     case "details":

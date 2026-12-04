@@ -9,6 +9,11 @@
 // change it through `updateRoots` (lib/roots.ts), which tells the engine what they changed
 // (`record`), their view, open folders, current row and selection included.
 //
+// Step 7: in the desktop app the engine runs in the app's Rust process (src-tauri/src/engine.rs,
+// crates/ui-engine-host/src/library.rs): a desktop folder's effects run there, natively, and only
+// the other roots' (a server's, an iPod's, the samples) come here to be run. Its outputs come back
+// numbered, as the command's answer or as an event, and are applied in their order.
+//
 // Step 3: the engine also lays the active root out (its tree's rows, what Details shows, the
 // selection), sent as `shelf` patches into the `shelf` store, and says what plays (`play`), which
 // the queue (still this page's, P4) runs at once.
@@ -20,13 +25,13 @@ import type { Crumb } from "../../helpers/scope";
 import { emptySnapshot } from "../../helpers/snapshot";
 import type { GroupingMode, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, WizardTreeRow } from "../../types";
 import { Opaque } from "../opaque";
-import { coverFrom, coversIn, internSnapshot } from "../covers";
+import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
-import type { WasmEngine } from "./wasm";
-import { refName } from "../../helpers/cover";
+import type { AlbumView, Caps, Kept, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, ScopeView, SearchView } from "./library-wire";
+import { fromBase64, refName } from "../../helpers/cover";
+import { isDesktop, isPhone } from "../platform";
 import type { Session, SessionRoot } from "../../helpers/session";
 
 /** What the store keeps of a root's source, beside the engine's root. */
@@ -38,15 +43,66 @@ const held = new Map<string, Held>();
 let toldActive: string | null | undefined;
 let toldNotice: Notice = { error: null, info: null };
 
-let engine: Promise<WasmEngine["library"]> | null = null;
-/** The engine once loaded: inputs go to it at once, in the order they are made. */
-let ready: WasmEngine["library"] | null = null;
+/** What the engine gave for one input: in the desktop app, with its number and what its native effects did. */
+type Sent = LibraryOutput & {
+  seq?: number;
+  /** Roots whose `.meta/` is now shown. */
+  shown?: string[];
+  /** `.meta/` written, or not. */
+  written?: { root: string; error: string | null }[];
+  /** Covers their folder could not keep: kept here. */
+  covers?: { name: string; data: string }[];
+};
 
-function started(): Promise<WasmEngine["library"]> {
-  engine ??= import("./wasm")
-    .then(({ load }) => load())
-    .then((loaded) => (ready = loaded.library));
+/** Gives the engine one input; what it gives is handled (`handle`) before this resolves. */
+type Send = (input: LibraryInput) => Play[] | Promise<Play[]>;
+
+/** Whether the engine runs in the desktop app's process (P2, step 7); not on a phone, which keeps the page's. */
+const native = isDesktop && !isPhone;
+
+let engine: Promise<Send> | null = null;
+/** The engine once started: inputs go to it at once, in the order they are made. */
+let ready: Send | null = null;
+
+/** The roots whose effects the desktop app runs (desktop folders), by id. */
+const nativeRoots = new Set<string>();
+
+function started(): Promise<Send> {
+  engine ??= (native ? startNative() : startWasm()).then((send) => (ready = send));
   return engine;
+}
+
+async function startWasm(): Promise<Send> {
+  const { load } = await import("./wasm");
+  const library = (await load()).library;
+  return (input) => handle(library.input(input));
+}
+
+/** The desktop app's engine: emptied (a page started again has none of the sources it had), then listened to. */
+async function startNative(): Promise<Send> {
+  const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
+  let next = 1;
+  const pending = new Map<number, { sent: Sent; done: (plays: Play[]) => void }>();
+  const receive = (sent: Sent): Promise<Play[]> =>
+    new Promise((done) => {
+      pending.set(sent.seq ?? next, { sent, done });
+      for (let at = pending.get(next); at; at = pending.get(next)) {
+        pending.delete(next);
+        next += 1;
+        at.done(handle(at.sent));
+      }
+    });
+  await invoke("library_reset");
+  await listen<Sent>("ui-engine://library", (event) => void receive(event.payload));
+  // A listener may not write a folder's `.meta/` (S3).
+  const { can } = await import("../account");
+  let told: boolean | null = null;
+  library.$effect(() => {
+    void library.activeRootId;
+    const may = can("editor");
+    if (may !== told) void invoke("library_may_write", { may: (told = may) });
+  });
+  return (input) => invoke<Sent>("library_input", { input }).then(receive);
 }
 
 /**
@@ -236,29 +292,66 @@ function apply(patch: LibraryPatch): void {
   }
 }
 
-/** Gives the engine one input, queues what it sends, and runs the effects it asks for. */
-function take(library: WasmEngine["library"], input: LibraryInput): Play[] {
-  const output = library.input(input);
+/** Queues what the engine sent, runs the effects it asks of this page, and gives what plays. */
+function handle(sent: Sent): Play[] {
   const plays: Play[] = [];
-  for (const patch of output.patches) {
+  for (const patch of sent.patches) {
     if (patch.part === "play") plays.push(patch);
     else queued.push(patch);
+    // A desktop folder's covers are in its `.meta/covers/`, where the app keeps them: read from there when shown.
+    if (patch.part === "tracks" && nativeRoots.has(patch.root)) coversOf(patch);
   }
   if (queued.length > 0) schedule();
-  for (const request of output.requests) {
-    void run(request.effect, (outcome) => take(library, { done: { id: request.id, outcome } }));
+  for (const cover of sent.covers ?? []) {
+    const data = fromBase64(cover.data);
+    if (data) keepCover(cover.name, data);
+  }
+  for (const root of sent.shown ?? []) {
+    void settled().then(() => {
+      for (const resolve of shown.get(root) ?? []) resolve();
+      shown.delete(root);
+    });
+  }
+  for (const { root, error } of sent.written ?? []) {
+    const waiting = flushes.get(root) ?? [];
+    flushes.delete(root);
+    for (const waiter of waiting) {
+      if (error) waiter.reject(new Error(error));
+      else waiter.resolve();
+    }
+  }
+  for (const request of sent.requests) {
+    void run(request.effect, (outcome) => void send({ done: { id: request.id, outcome } }));
   }
   return plays;
 }
 
+/** The covers a desktop folder's tracks patch names, found in its `.meta/covers/`. */
+function coversOf(patch: Extract<LibraryPatch, { part: "tracks" }>): void {
+  const vfs = held.get(patch.root)?.source.vfs;
+  if (!vfs) return;
+  for (const track of patch.put) {
+    const name = refName(track.metadata.coverDataUrl);
+    if (name) coverAt(name, vfs);
+  }
+  for (const ref of Object.values(patch.meta?.artists ?? {})) {
+    const name = refName(ref);
+    if (name) coverAt(name, vfs);
+  }
+}
+
+/** Whether a root's effects run in the desktop app's process (a desktop folder: P2, step 7). */
+export const isNativeRoot = (id: string): boolean => nativeRoots.has(id);
+
+/** Gives the engine one input, once it has started. */
+function send(input: LibraryInput): Promise<Play[]> {
+  if (ready) return Promise.resolve(ready(input));
+  return started().then((go) => go(input));
+}
+
 /** Something done to the library: given to the engine once it has started. */
 export function dispatch(intent: LibraryIntent): Promise<void> {
-  const played = (plays: Play[]): void => plays.forEach((play) => (play.how === "list" ? undefined : player(play)));
-  if (ready) {
-    played(take(ready, { intent }));
-    return Promise.resolve();
-  }
-  return started().then((library) => played(take(library, { intent })));
+  return send({ intent }).then((plays) => plays.forEach((play) => (play.how === "list" ? undefined : player(play))));
 }
 
 /**
@@ -266,14 +359,14 @@ export function dispatch(intent: LibraryIntent): Promise<void> {
  * store at once (not at a reading's pace), so a click shows straight away.
  */
 export function act(intent: LibraryIntent): void {
-  void dispatch(intent);
-  if (ready) flushNow();
+  const done = dispatch(intent);
+  if (ready && !native) flushNow();
+  else void done.then(flushNow);
 }
 
-/** The tracks a `play` intent finds, without playing them (a menu's); none before the engine has started. */
-export function ask(intent: Extract<LibraryIntent, { type: "play" }>): Play | null {
-  if (!ready) return null;
-  return take(ready, { intent: { ...intent, how: "list" } })[0] ?? null;
+/** The tracks a `play` intent finds, without playing them (a menu's). */
+export async function ask(intent: Extract<LibraryIntent, { type: "play" }>): Promise<Play | null> {
+  return (await send({ intent: { ...intent, how: "list" } }))[0] ?? null;
 }
 
 /** Waits until every patch the engine has sent so far is in the store. */
@@ -319,6 +412,14 @@ export async function addRoot(
   // closed here.
   held.set(id, { source, groupingMode: options.groupingMode });
   const ready = new Promise<void>((resolve) => shown.set(id, [...(shown.get(id) ?? []), resolve]));
+  // A desktop folder's effects run in the app (P2, step 7); a root read again from another source
+  // (an iPod's other library) is no longer one.
+  nativeRoots.delete(id);
+  if (native && source.kind === "desktop" && typeof source.saved === "string") {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await started();
+    if (await invoke("library_native", { id, path: source.saved }).then(() => true, () => false)) nativeRoots.add(id);
+  }
   await dispatch({
     type: "addRoot",
     id,
@@ -343,6 +444,7 @@ export function flushMeta(rootId: string): Promise<void> {
 
 /** Forgets a root's source: the engine has closed it. */
 function release(rootId: string): void {
+  nativeRoots.delete(rootId);
   held.get(rootId)?.source.close();
   held.delete(rootId);
   for (const waiter of flushes.get(rootId) ?? []) waiter.resolve();
@@ -391,7 +493,12 @@ export function recordChanges(before: readonly RootWorkspace[], after: readonly 
       Object.assign(intent, { place });
       changed = true;
     }
-    if (changed) void dispatch(intent);
+    if (!changed) continue;
+    void dispatch(intent);
+    // The pictures the page has that a desktop folder lacks (one the editor set): written there,
+    // as the page's own writing of `.meta/` did.
+    const vfs = held.get(root.id)?.source.vfs;
+    if (nativeRoots.has(root.id) && vfs && (intent.records || intent.artists !== undefined)) void writeCovers(vfs, root.metaSnapshot);
   }
 }
 
