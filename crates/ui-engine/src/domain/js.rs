@@ -146,6 +146,63 @@ fn civil(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Bytes in base64, padded (`btoa` over a byte string).
+pub fn base64_encode(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (at, &byte)| n | u32::from(byte) << (16 - 8 * at));
+        for at in 0..4 {
+            if at <= chunk.len() {
+                out.push(char::from(BASE64[(n >> (18 - 6 * at)) as usize & 63]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// Bytes from base64 as `atob` reads it (white space left out, the padding optional), or none when
+/// it is not base64.
+pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut digits: Vec<u8> = text
+        .bytes()
+        .filter(|byte| !matches!(byte, b'\t' | b'\n' | b'\x0c' | b'\r' | b' '))
+        .collect();
+    if digits.len().is_multiple_of(4) {
+        for _ in 0..2 {
+            if digits.last() == Some(&b'=') {
+                digits.pop();
+            }
+        }
+    }
+    if digits.len() % 4 == 1 {
+        return None;
+    }
+    let values = digits
+        .iter()
+        .map(|&digit| BASE64.iter().position(|&one| one == digit).map(|at| at as u32))
+        .collect::<Option<Vec<u32>>>()?;
+    Some(
+        values
+            .chunks(4)
+            .flat_map(|chunk| {
+                let n = chunk
+                    .iter()
+                    .enumerate()
+                    .fold(0u32, |n, (at, &d)| n | d << (18 - 6 * at));
+                let [_, a, b, c] = n.to_be_bytes();
+                [a, b, c].into_iter().take(chunk.len() - 1)
+            })
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

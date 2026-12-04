@@ -24,7 +24,8 @@ One file per module, named as it:
   the end of the list; `null` is `null`. In a result, `undefined` and `null` are the same, and so
   are an object's field that is `null` and one that is missing, and 30 and 30.0.
 - An argument `{ "$date": "2026-11-25T15:00:00Z" }` is that `Date` in TypeScript, its milliseconds
-  since 1970 in Rust; `{ "$bytes": "<base64>" }` is those bytes (`Uint8Array`, `Vec<u8>`).
+  since 1970 in Rust; `{ "$bytes": "<base64>" }` is those bytes (`Uint8Array`, `Vec<u8>`), at any
+  depth (a cover's `data`); a result's bytes are written the same.
 - `node scripts/record-fixtures.mjs <module>` writes a module's fixture from its TypeScript tests:
   every call JSON can carry, under its test's name, with the result the TypeScript gave.
 - A function that takes a closure, a random source or a clock keeps its tests in each language,

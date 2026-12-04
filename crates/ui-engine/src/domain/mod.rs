@@ -4,19 +4,26 @@
 //! or keeps state; the engine (P2 on) builds on them.
 
 pub mod albums;
+pub mod bpm;
+pub mod cover;
+pub mod drop;
+pub mod duplicates;
 pub mod folders;
 pub mod follow;
 pub mod format;
 pub mod formats;
+pub mod ipod;
 pub mod js;
 pub mod levels;
 pub mod lists;
 pub mod lookup;
 pub mod m3u;
+pub mod machine;
 pub mod meta_in;
 pub mod metadata;
 pub mod namediff;
 pub mod order;
+pub mod output;
 pub mod playlists;
 pub mod plays;
 pub mod quarantine;

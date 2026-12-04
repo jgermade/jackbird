@@ -1,0 +1,235 @@
+{
+  "module": "machine",
+  "cases": [
+    {
+      "name": "formats in the person's language, no decimals",
+      "fn": "formatPercent",
+      "calls": [
+        [
+          [
+            23.4,
+            "en"
+          ],
+          "23%"
+        ],
+        [
+          [
+            23.6,
+            "es"
+          ],
+          "24 %"
+        ]
+      ]
+    },
+    {
+      "name": "formats in the person's language, no decimals",
+      "fn": "formatCelsius",
+      "calls": [
+        [
+          [
+            61.4,
+            "en"
+          ],
+          "61 °C"
+        ],
+        [
+          [
+            1234,
+            "en"
+          ],
+          "1,234 °C"
+        ]
+      ]
+    },
+    {
+      "name": "keeps a load within 0–100",
+      "fn": "clampPercent",
+      "calls": [
+        [
+          [
+            100.2
+          ],
+          100
+        ],
+        [
+          [
+            -1
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "keeps a load within 0–100",
+      "fn": "formatPercent",
+      "calls": [
+        [
+          [
+            140,
+            "en"
+          ],
+          "100%"
+        ]
+      ]
+    },
+    {
+      "name": "is the accent when busy or hot",
+      "fn": "machineTone",
+      "calls": [
+        [
+          [
+            90
+          ],
+          "accent"
+        ],
+        [
+          [
+            10,
+            80
+          ],
+          "accent"
+        ],
+        [
+          [
+            89,
+            79
+          ],
+          "info"
+        ]
+      ]
+    },
+    {
+      "name": "shows at most a few",
+      "fn": "shownSensors",
+      "calls": [
+        [
+          [
+            [
+              {
+                "label": "core 0",
+                "celsius": 40
+              },
+              {
+                "label": "core 1",
+                "celsius": 41
+              },
+              {
+                "label": "core 2",
+                "celsius": 42
+              },
+              {
+                "label": "core 3",
+                "celsius": 43
+              },
+              {
+                "label": "core 4",
+                "celsius": 44
+              },
+              {
+                "label": "core 5",
+                "celsius": 45
+              },
+              {
+                "label": "core 6",
+                "celsius": 46
+              },
+              {
+                "label": "core 7",
+                "celsius": 47
+              },
+              {
+                "label": "core 8",
+                "celsius": 48
+              }
+            ]
+          ],
+          [
+            {
+              "label": "core 8",
+              "celsius": 48
+            },
+            {
+              "label": "core 7",
+              "celsius": 47
+            },
+            {
+              "label": "core 6",
+              "celsius": 46
+            },
+            {
+              "label": "core 5",
+              "celsius": 45
+            },
+            {
+              "label": "core 4",
+              "celsius": 44
+            },
+            {
+              "label": "core 3",
+              "celsius": 43
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "takes the service's answer and nothing else",
+      "fn": "isMachineReading",
+      "calls": [
+        [
+          [
+            {
+              "cpu": {
+                "percent": 3,
+                "cores": 4
+              },
+              "gpus": [],
+              "temperatures": []
+            }
+          ],
+          true
+        ],
+        [
+          [
+            null
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "cpu": {
+                "percent": "3",
+                "cores": 4
+              },
+              "gpus": [],
+              "temperatures": []
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "cpu": {
+                "percent": 3,
+                "cores": 4
+              },
+              "gpus": {},
+              "temperatures": []
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "error": "forbidden"
+            }
+          ],
+          false
+        ]
+      ]
+    }
+  ]
+}

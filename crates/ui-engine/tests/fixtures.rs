@@ -795,7 +795,202 @@ fn functions() -> BTreeMap<&'static str, Call> {
     map.insert("lookup.scaledSize", |a| {
         out(lookup::scaled_size(arg(a, 0), arg(a, 1), arg(a, 2)))
     });
+    map.insert("bpm.tempoWeight", |a| out(bpm::tempo_weight(arg(a, 0))));
+    map.insert("output.parseOutputKind", |a| {
+        out(output::parse_output_kind(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("output.settingsFor", |a| {
+        out(output::settings_for(arg(a, 0), arg::<Option<String>>(a, 1).as_deref()))
+    });
+    map.insert("output.devicesFor", |a| {
+        out(output::devices_for(arg(a, 0), &arg::<Vec<output::DeviceInfo>>(a, 1)))
+    });
+    map.insert("output.formatRate", |a| out(output::format_rate(arg(a, 0))));
+    map.insert("output.describeFormat", |a| {
+        out(output::describe_format(&arg::<String>(a, 0), arg(a, 1)))
+    });
+    map.insert("output.shortFormat", |a| {
+        out(output::short_format(&arg::<String>(a, 0), arg(a, 1)))
+    });
+    map.insert("output.fileUrl", |a| {
+        out(output::file_url(&arg::<String>(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("output.fileKind", |a| out(output::file_kind(&arg::<String>(a, 0))));
+    map.insert("output.sampleDepth", |a| {
+        out(output::sample_depth(&arg::<String>(a, 0)))
+    });
+    map.insert("machine.formatPercent", |a| {
+        out(machine::format_percent(arg(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("machine.formatCelsius", |a| {
+        out(machine::format_celsius(arg(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("machine.clampPercent", |a| out(machine::clamp_percent(arg(a, 0))));
+    map.insert("machine.machineTone", |a| {
+        out(machine::machine_tone(arg(a, 0), arg(a, 1)))
+    });
+    map.insert("machine.shownSensors", |a| {
+        out(machine::shown_sensors(&arg::<Vec<machine::MachineSensor>>(a, 0)))
+    });
+    map.insert("machine.isMachineReading", |a| {
+        out(machine::is_machine_reading(&arg::<Value>(a, 0)))
+    });
+    map.insert("ipod.folded", |a| out(ipod::folded(&arg::<String>(a, 0))));
+    map.insert("ipod.songKey", |a| {
+        let song: ipod::SongName = arg(a, 0);
+        out(ipod::song_key(&song.title, &song.artist))
+    });
+    map.insert("ipod.likelyDuplicates", |a| {
+        out(ipod::likely_duplicates(
+            &arg::<Vec<ipod::SongName>>(a, 0),
+            &arg::<Vec<ipod::SongName>>(a, 1),
+        ))
+    });
+    map.insert("ipod.isSendable", |a| {
+        let audio: Option<Value> = arg(a, 1);
+        let bits = audio.and_then(|audio| audio["bits"].as_f64());
+        out(ipod::is_sendable(&arg::<String>(a, 0), bits))
+    });
+    map.insert("ipod.isRockboxSendable", |a| {
+        out(ipod::is_rockbox_sendable(&arg::<String>(a, 0)))
+    });
+    map.insert("ipod.rockboxFolder", |a| {
+        out(ipod::rockbox_folder(&arg::<String>(a, 0)))
+    });
+    map.insert("ipod.rockboxPlace", |a| {
+        let layout = arg::<Option<ipod::RockboxLayout>>(a, 2).unwrap_or_default();
+        out(ipod::rockbox_place(&arg::<String>(a, 0), &arg(a, 1), &layout))
+    });
+    map.insert("ipod.rockboxShown", |a| out(ipod::rockbox_shown(&arg(a, 0))));
+    map.insert("ipod.sendableTo", |a| {
+        out(ipod::sendable_to(&arg::<Vec<ipod::SendCandidate>>(a, 0), arg(a, 1)))
+    });
+    map.insert("ipod.ipodCoverName", |a| {
+        out(ipod::ipod_cover_name(&arg::<String>(a, 0), arg(a, 1)))
+    });
+    map.insert("ipod.ipodSongMetadata", |a| {
+        out(ipod::ipod_song_metadata(
+            &arg(a, 0),
+            arg::<Option<String>>(a, 1).as_deref(),
+        ))
+    });
+    map.insert("ipod.inGroups", |a| {
+        out(ipod::in_groups(&arg::<Vec<Value>>(a, 0), arg(a, 1)))
+    });
+    map.insert("ipod.ipodModel", |a| out(ipod::ipod_model(&arg(a, 0))));
+    map.insert("ipod.ipodUsage", |a| {
+        out(ipod::ipod_usage(arg(a, 0), arg(a, 1), arg(a, 2)))
+    });
+    map.insert("ipod.usageParts", |a| out(ipod::usage_parts(&arg(a, 0), &arg(a, 1))));
+    map.insert("ipod.libraryCounts", |a| {
+        let tracks: Vec<Value> = arg(a, 0);
+        let read: Vec<(f64, types::TrackMetadata)> = tracks
+            .iter()
+            .map(|track| {
+                let metadata = serde_json::from_value(track["metadata"].clone()).expect("tags");
+                (track["size"].as_f64().unwrap_or(0.0), metadata)
+            })
+            .collect();
+        out(ipod::library_counts(
+            read.iter().map(|(size, metadata)| (*size, metadata)),
+        ))
+    });
+    map.insert("ipod.formatDriveSize", |a| {
+        out(ipod::format_drive_size(arg(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("ipod.rockboxLibraryPaths", |a| {
+        out(ipod::rockbox_library_paths(&arg::<Vec<String>>(a, 0)))
+    });
+    map.insert("duplicates.tagsFilled", |a| out(duplicates::tags_filled(&arg(a, 0))));
+    map.insert("duplicates.keptOf", |a| {
+        let group: Vec<types::Track> = arg(a, 0);
+        let all: Vec<types::Track> = arg(a, 1);
+        out(duplicates::kept_of(&group.iter().collect::<Vec<_>>(), &all, &icu()))
+    });
+    map.insert("duplicates.bestOf", |a| {
+        let group: Vec<types::Track> = arg(a, 0);
+        out(duplicates::best_of(&group.iter().collect::<Vec<_>>(), &icu()))
+    });
+    map.insert("duplicates.findDuplicates", |a| {
+        out(duplicates::find_duplicates(&arg::<Vec<types::Track>>(a, 0), &icu()))
+    });
+    map.insert("duplicates.extraCopies", |a| {
+        out(duplicates::extra_copies(
+            &arg::<Vec<duplicates::DuplicateGroup>>(a, 0),
+            &arg::<Vec<types::Track>>(a, 1),
+            &icu(),
+        ))
+    });
+    map.insert("drop.patternFor", |a| {
+        out(drop::pattern_for(
+            &arg(a, 0),
+            &arg::<String>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("drop.patternTags", |a| out(drop::pattern_tags(&arg::<String>(a, 0))));
+    map.insert("drop.missingTags", |a| {
+        out(drop::missing_tags(&arg::<String>(a, 0), &arg(a, 1)))
+    });
+    map.insert("drop.tidyTags", |a| out(drop::tidy_tags(&arg(a, 0))));
+    map.insert("drop.tagsChanged", |a| out(drop::tags_changed(&arg(a, 0), &arg(a, 1))));
+    map.insert("drop.recoverTags", |a| {
+        out(drop::recover_tags(
+            &arg::<String>(a, 0),
+            &arg::<String>(a, 1),
+            &arg(a, 2),
+        ))
+    });
+    map.insert("drop.dropPath", |a| {
+        out(drop::drop_path(&arg::<String>(a, 0), &arg::<String>(a, 1), &arg(a, 2)))
+    });
+    map.insert("cover.coverToDataUrl", |a| {
+        out(cover::cover_to_data_url(&wire_cover(a, 0)))
+    });
+    map.insert("cover.dataUrlToCover", |a| {
+        out(cover::data_url_to_cover(&arg::<String>(a, 0)).map(|cover| cover_json(&cover)))
+    });
+    map.insert("cover.fromBase64", |a| {
+        out(cover::from_base64(&arg::<String>(a, 0)).map(|data| bytes_json(&data)))
+    });
+    map.insert("cover.coverName", |a| out(cover::cover_name(&wire_cover(a, 0))));
+    map.insert("cover.coverMime", |a| out(cover::cover_mime(&arg::<String>(a, 0))));
+    map.insert("cover.refName", |a| {
+        out(cover::ref_name(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("cover.editFor", |a| {
+        let edit = cover::edit_for(&arg(a, 0), &arg(a, 1));
+        let fields: Map<String, Value> = edit
+            .fields
+            .into_iter()
+            .map(|(wire, value)| (wire.into(), value.into()))
+            .collect();
+        let cover = match edit.cover {
+            cover::CoverEdit::Keep => serde_json::json!({ "keep": true }),
+            cover::CoverEdit::Remove => serde_json::json!({ "remove": true }),
+            cover::CoverEdit::Set(cover) => serde_json::json!({ "set": cover_json(&cover) }),
+        };
+        out(serde_json::json!({ "fields": fields, "cover": cover }))
+    });
     map
+}
+
+/// A `{ mime, data: { "$bytes" } }` argument, as the tag engine's picture.
+fn wire_cover(args: &[Value], at: usize) -> cover::WireCover {
+    cover::WireCover {
+        mime: args[at]["mime"].as_str().unwrap_or_default().into(),
+        data: bytes(&[args[at]["data"].clone()], 0),
+    }
+}
+
+/// Bytes as the fixtures write them.
+fn bytes_json(data: &[u8]) -> Value {
+    serde_json::json!({ "$bytes": js::base64_encode(data) })
+}
+
+/// A picture as the fixtures write it.
+fn cover_json(cover: &cover::WireCover) -> Value {
+    serde_json::json!({ "mime": cover.mime, "data": bytes_json(&cover.data) })
 }
 
 /// A root's tracks and snapshot, from the first argument.

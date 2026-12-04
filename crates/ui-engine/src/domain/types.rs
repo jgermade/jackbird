@@ -131,36 +131,55 @@ pub struct TreeRow {
     pub pending: Option<bool>,
 }
 
+/// A text field as a record may hold it: `null` (an older or hand-made one) reads as empty, as the
+/// TypeScript's `String(value ?? "")` reads it.
+fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
 /// A field a record kept before it existed reads as empty.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TrackMetadata {
     /// The title.
+    #[serde(deserialize_with = "text")]
     pub title: String,
     /// The artist.
+    #[serde(deserialize_with = "text")]
     pub artist: String,
     /// The album.
+    #[serde(deserialize_with = "text")]
     pub album: String,
     /// The year.
+    #[serde(deserialize_with = "text")]
     pub year: String,
     /// The genre.
+    #[serde(deserialize_with = "text")]
     pub genre: String,
     /// The track, `n` or `n/total`.
+    #[serde(deserialize_with = "text")]
     pub track_number: String,
     /// The disc, `n` or `n/total`.
+    #[serde(deserialize_with = "text")]
     pub disc_number: String,
     /// The album's artist, when it is not each track's.
+    #[serde(deserialize_with = "text")]
     pub album_artist: String,
     /// Part of a compilation: "1" (or as the file holds it); "" when not.
+    #[serde(deserialize_with = "text")]
     pub compilation: String,
     /// Who wrote the music.
+    #[serde(deserialize_with = "text")]
     pub composer: String,
     /// The comment.
+    #[serde(deserialize_with = "text")]
     pub comment: String,
     /// The lyrics, unsynchronised.
+    #[serde(deserialize_with = "text")]
     pub lyrics: String,
     /// Beats per minute, a whole number as text; "" when not known.
+    #[serde(deserialize_with = "text")]
     pub bpm: String,
     /// The cover, as a data URL; none without one.
     pub cover_data_url: Option<String>,

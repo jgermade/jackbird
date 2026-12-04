@@ -13,9 +13,10 @@ type Fixture = {
 
 const folder = new URL("../../fixtures/helpers/", import.meta.url);
 
-/** `undefined` as `null`, and an object's `null` or missing fields alike (dropped), as JSON has them. */
+/** `undefined` as `null`, an object's `null` or missing fields alike (dropped), and bytes as `{ $bytes }`, as JSON has them. */
 export function normal(value: unknown): unknown {
   if (value === undefined || value === null) return null;
+  if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString("base64") };
   if (Array.isArray(value)) return value.map(normal);
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
@@ -28,13 +29,15 @@ export function normal(value: unknown): unknown {
   return value;
 }
 
-/** An argument as the function takes it: `{ "$date": iso }` is that `Date`, `{ "$bytes": base64 }` those bytes. */
+/** An argument as the function takes it, at any depth: `{ "$date": iso }` is that `Date`, `{ "$bytes": base64 }` those bytes. */
 function argument(value: unknown): unknown {
-  if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1) {
+  if (Array.isArray(value)) return value.map(argument);
+  if (value === null || typeof value !== "object") return value;
+  if (Object.keys(value).length === 1) {
     if ("$date" in value) return new Date(String((value as { $date: unknown }).$date));
     if ("$bytes" in value) return new Uint8Array(Buffer.from(String((value as { $bytes: unknown }).$bytes), "base64"));
   }
-  return value;
+  return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, argument(field)]));
 }
 
 const files = readdirSync(folder).filter((name) => name.endsWith(".json")).sort();
@@ -66,5 +69,9 @@ describe("the shared fixtures", () => {
 describe("normal", () => {
   it("drops null and undefined fields, deeply", () => {
     assert.deepEqual(normal({ a: undefined, b: null, c: [undefined, { d: null, e: 1 }] }), { c: [null, { e: 1 }] });
+  });
+
+  it("writes bytes as the fixtures do", () => {
+    assert.deepEqual(normal({ data: new Uint8Array([1, 2]) }), { data: { $bytes: "AQI=" } });
   });
 });
