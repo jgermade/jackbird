@@ -1,0 +1,1340 @@
+{
+  "module": "lists",
+  "cases": [
+    {
+      "name": "lists every song by title, then by path",
+      "fn": "songsByTitle",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "en"
+          ],
+          [
+            {
+              "id": "A/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "A/a.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "Alpha",
+                "artist": "Ana",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audio": {
+                "durationMs": 1000
+              }
+            },
+            {
+              "id": "B/b.mp3",
+              "name": "b.mp3",
+              "relativePath": "B/b.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "Beta",
+                "artist": "Bea",
+                "album": "Two",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": "cover-b"
+              },
+              "audio": {
+                "durationMs": 2000
+              }
+            },
+            {
+              "id": "Z/z.mp3",
+              "name": "z.mp3",
+              "relativePath": "Z/z.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "puts the liked songs first, the others by name",
+      "fn": "sortedPlaylists",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            "en"
+          ],
+          [
+            {
+              "path": "Liked.m3u8",
+              "name": "Liked",
+              "entries": [
+                {
+                  "path": "B/b.mp3",
+                  "raw": "B/b.mp3"
+                }
+              ]
+            },
+            {
+              "path": "Calm.m3u8",
+              "name": "Calm",
+              "entries": []
+            },
+            {
+              "path": "Road.m3u8",
+              "name": "Road",
+              "entries": [
+                {
+                  "path": "A/a.mp3",
+                  "raw": "A/a.mp3"
+                },
+                {
+                  "path": null,
+                  "raw": "http://example.com/far/away.mp3"
+                },
+                {
+                  "path": "Gone/g.mp3",
+                  "raw": "Gone/g.mp3",
+                  "title": "Gone - G"
+                },
+                {
+                  "path": "B/b.mp3",
+                  "raw": "B/b.mp3"
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "makes a card of All songs, the liked songs and each playlist, in that order",
+      "fn": "listCards",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            {
+              "allSongs": "All songs",
+              "liked": "Liked songs",
+              "locale": "en"
+            }
+          ],
+          [
+            {
+              "key": "@all-songs",
+              "name": "All songs",
+              "kind": "all",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 1,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                },
+                {
+                  "key": "Z/z.mp3",
+                  "index": 2,
+                  "trackId": "Z/z.mp3",
+                  "title": "z.mp3",
+                  "sub": "",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3",
+                "Z/z.mp3"
+              ],
+              "durationMs": 3000
+            },
+            {
+              "key": "@playlist:Liked.m3u8",
+              "name": "Liked songs",
+              "kind": "liked",
+              "path": "Liked.m3u8",
+              "entries": [
+                {
+                  "key": "B/b.mp3",
+                  "index": 0,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "B/b.mp3"
+              ],
+              "durationMs": 2000
+            },
+            {
+              "key": "@playlist:Calm.m3u8",
+              "name": "Calm",
+              "kind": "playlist",
+              "path": "Calm.m3u8",
+              "entries": [],
+              "trackIds": [],
+              "durationMs": 0
+            },
+            {
+              "key": "@playlist:Road.m3u8",
+              "name": "Road",
+              "kind": "playlist",
+              "path": "Road.m3u8",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "#1",
+                  "index": 1,
+                  "title": "away.mp3",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "#2",
+                  "index": 2,
+                  "title": "Gone - G",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 3,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3"
+              ],
+              "durationMs": 3000
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "gives a card its songs in order, the missing ones marked, what plays and how long",
+      "fn": "listCards",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            {
+              "allSongs": "All songs",
+              "liked": "Liked songs",
+              "locale": "en"
+            }
+          ],
+          [
+            {
+              "key": "@all-songs",
+              "name": "All songs",
+              "kind": "all",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 1,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                },
+                {
+                  "key": "Z/z.mp3",
+                  "index": 2,
+                  "trackId": "Z/z.mp3",
+                  "title": "z.mp3",
+                  "sub": "",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3",
+                "Z/z.mp3"
+              ],
+              "durationMs": 3000
+            },
+            {
+              "key": "@playlist:Liked.m3u8",
+              "name": "Liked songs",
+              "kind": "liked",
+              "path": "Liked.m3u8",
+              "entries": [
+                {
+                  "key": "B/b.mp3",
+                  "index": 0,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "B/b.mp3"
+              ],
+              "durationMs": 2000
+            },
+            {
+              "key": "@playlist:Calm.m3u8",
+              "name": "Calm",
+              "kind": "playlist",
+              "path": "Calm.m3u8",
+              "entries": [],
+              "trackIds": [],
+              "durationMs": 0
+            },
+            {
+              "key": "@playlist:Road.m3u8",
+              "name": "Road",
+              "kind": "playlist",
+              "path": "Road.m3u8",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "#1",
+                  "index": 1,
+                  "title": "away.mp3",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "#2",
+                  "index": 2,
+                  "title": "Gone - G",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 3,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3"
+              ],
+              "durationMs": 3000
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "shows only the list chosen, or all of them for one it does not know",
+      "fn": "listCards",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            {
+              "allSongs": "All songs",
+              "liked": "Liked songs",
+              "locale": "en"
+            },
+            "@playlist:Road.m3u8"
+          ],
+          [
+            {
+              "key": "@playlist:Road.m3u8",
+              "name": "Road",
+              "kind": "playlist",
+              "path": "Road.m3u8",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "#1",
+                  "index": 1,
+                  "title": "away.mp3",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "#2",
+                  "index": 2,
+                  "title": "Gone - G",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 3,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3"
+              ],
+              "durationMs": 3000
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            {
+              "allSongs": "All songs",
+              "liked": "Liked songs",
+              "locale": "en"
+            },
+            "@all-songs"
+          ],
+          [
+            {
+              "key": "@all-songs",
+              "name": "All songs",
+              "kind": "all",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 1,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                },
+                {
+                  "key": "Z/z.mp3",
+                  "index": 2,
+                  "trackId": "Z/z.mp3",
+                  "title": "z.mp3",
+                  "sub": "",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3",
+                "Z/z.mp3"
+              ],
+              "durationMs": 3000
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "id": "B/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "B/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Beta",
+                  "artist": "Bea",
+                  "album": "Two",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "cover-b"
+                },
+                "audio": {
+                  "durationMs": 2000
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Alpha",
+                  "artist": "Ana",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audio": {
+                  "durationMs": 1000
+                }
+              },
+              {
+                "id": "Z/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "Z/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            [
+              {
+                "path": "Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A/a.mp3",
+                    "raw": "A/a.mp3"
+                  },
+                  {
+                    "path": null,
+                    "raw": "http://example.com/far/away.mp3"
+                  },
+                  {
+                    "path": "Gone/g.mp3",
+                    "raw": "Gone/g.mp3",
+                    "title": "Gone - G"
+                  },
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "B/b.mp3",
+                    "raw": "B/b.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "Calm.m3u8",
+                "name": "Calm",
+                "entries": []
+              }
+            ],
+            {
+              "allSongs": "All songs",
+              "liked": "Liked songs",
+              "locale": "en"
+            },
+            "@playlist:Gone.m3u8"
+          ],
+          [
+            {
+              "key": "@all-songs",
+              "name": "All songs",
+              "kind": "all",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 1,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                },
+                {
+                  "key": "Z/z.mp3",
+                  "index": 2,
+                  "trackId": "Z/z.mp3",
+                  "title": "z.mp3",
+                  "sub": "",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3",
+                "Z/z.mp3"
+              ],
+              "durationMs": 3000
+            },
+            {
+              "key": "@playlist:Liked.m3u8",
+              "name": "Liked songs",
+              "kind": "liked",
+              "path": "Liked.m3u8",
+              "entries": [
+                {
+                  "key": "B/b.mp3",
+                  "index": 0,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "B/b.mp3"
+              ],
+              "durationMs": 2000
+            },
+            {
+              "key": "@playlist:Calm.m3u8",
+              "name": "Calm",
+              "kind": "playlist",
+              "path": "Calm.m3u8",
+              "entries": [],
+              "trackIds": [],
+              "durationMs": 0
+            },
+            {
+              "key": "@playlist:Road.m3u8",
+              "name": "Road",
+              "kind": "playlist",
+              "path": "Road.m3u8",
+              "entries": [
+                {
+                  "key": "A/a.mp3",
+                  "index": 0,
+                  "trackId": "A/a.mp3",
+                  "title": "Alpha",
+                  "sub": "Ana",
+                  "missing": false
+                },
+                {
+                  "key": "#1",
+                  "index": 1,
+                  "title": "away.mp3",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "#2",
+                  "index": 2,
+                  "title": "Gone - G",
+                  "sub": "",
+                  "missing": true
+                },
+                {
+                  "key": "B/b.mp3",
+                  "index": 3,
+                  "trackId": "B/b.mp3",
+                  "title": "Beta",
+                  "sub": "Bea - Two",
+                  "cover": "cover-b",
+                  "missing": false
+                }
+              ],
+              "trackIds": [
+                "A/a.mp3",
+                "B/b.mp3"
+              ],
+              "durationMs": 3000
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

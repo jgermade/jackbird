@@ -171,7 +171,7 @@ pub struct TrackMetadata {
 }
 
 /// A text field of the tags (every field but the cover and the ids).
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
 pub enum TextField {
@@ -285,4 +285,31 @@ pub struct Track {
     /// Its tags not read yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<bool>,
+}
+
+/// One entry of a playlist (`PlaylistEntry`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistEntry {
+    /// The track's path in the root; none when it cannot be resolved.
+    pub path: Option<String>,
+    /// The line as the file had it.
+    pub raw: String,
+    /// From `#EXTINF`, when there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// From `#EXTINF`, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+}
+
+/// A playlist of a root (`Playlist`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Playlist {
+    /// Its path in the root.
+    pub path: String,
+    /// Its file name without the extension.
+    pub name: String,
+    /// Its entries.
+    pub entries: Vec<PlaylistEntry>,
 }

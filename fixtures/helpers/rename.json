@@ -1,0 +1,1855 @@
+{
+  "module": "rename",
+  "cases": [
+    {
+      "name": "puts each field's value in its place",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "01 - So What"
+        ],
+        [
+          [
+            "%artist% - %album% (%year%) %genre%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Miles Davis - Kind of Blue (1959) Jazz"
+        ],
+        [
+          [
+            "%filename% [%disc%]",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "01 so what [1]"
+        ],
+        [
+          [
+            "%album_artist% - %album%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "Miles Davis Sextet",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Miles Davis Sextet - Kind of Blue"
+        ],
+        [
+          [
+            "%ALBUM_ARTIST%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "pads the track number to the width it is given, and reads fields in any case",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%TRACK%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            3
+          ],
+          "001"
+        ],
+        [
+          [
+            "%Title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "So What"
+        ]
+      ]
+    },
+    {
+      "name": "leaves an unknown field as typed, and an empty one empty",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%mood% %title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "%mood% So What"
+        ],
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "a.mp3",
+              "name": "a.mp3",
+              "relativePath": "a.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          " - "
+        ]
+      ]
+    },
+    {
+      "name": "reads the disc from the folder",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%disc%-%track%",
+            {
+              "id": "Album/Disc 2/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "Album/Disc 2/a.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "4",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "2-04"
+        ]
+      ]
+    },
+    {
+      "name": "replaces what a file name cannot hold, and trims",
+      "fn": "safeName",
+      "calls": [
+        [
+          [
+            " AC/DC: \"Back\" <In> Black? * | \\ "
+          ],
+          "AC_DC_ _Back_ _In_ Black_ _ _ _"
+        ],
+        [
+          [
+            "tab\there\u0000"
+          ],
+          "tab_here_"
+        ],
+        [
+          [
+            "Trailing dots... "
+          ],
+          "Trailing dots"
+        ],
+        [
+          [
+            "  "
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "gives each track its new path in its folder, with its extension",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "Blue",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "2/10",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%track% - %title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/02 - Blue.mp3",
+              "name": "02 - Blue.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "02 - Blue.mp3",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "says when nothing changes",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "b",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/b.mp3",
+              "name": "b.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "b.mp3",
+              "status": "same"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "says when nothing is left of the name",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/b.mp3",
+              "name": "",
+              "shownFrom": "b.mp3",
+              "shown": "",
+              "status": "empty"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "finds two tracks of the batch given one name, without case",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Album/c.mp3",
+                "name": "c.mp3",
+                "relativePath": "Album/c.mp3",
+                "metadata": {
+                  "title": "same",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/Same.mp3",
+              "name": "Same.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "Same.mp3",
+              "status": "clash"
+            },
+            {
+              "trackId": "Album/c.mp3",
+              "from": "Album/c.mp3",
+              "to": "Album/same.mp3",
+              "name": "same.mp3",
+              "shownFrom": "c.mp3",
+              "shown": "same.mp3",
+              "status": "clash"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "finds a name another track of the library has",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "Intro",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%track% - %title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/01 - Intro.mp3",
+              "name": "01 - Intro.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "01 - Intro.mp3",
+              "status": "clash"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "lets a track change only the case of its own name",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "B",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/B.mp3",
+              "name": "B.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "B.mp3",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "keeps the same name in two folders apart, and a name without an extension",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Album/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "Album/b.mp3",
+                "metadata": {
+                  "title": "x",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Other/y",
+                "name": "y",
+                "relativePath": "Other/y",
+                "metadata": {
+                  "title": "z",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%title%",
+            [
+              "Album/01 - Intro.mp3",
+              "Album/b.mp3",
+              "Album/c.mp3",
+              "Other/x.mp3"
+            ]
+          ],
+          [
+            {
+              "trackId": "Album/b.mp3",
+              "from": "Album/b.mp3",
+              "to": "Album/x.mp3",
+              "name": "x.mp3",
+              "shownFrom": "b.mp3",
+              "shown": "x.mp3",
+              "status": "ok"
+            },
+            {
+              "trackId": "Other/y",
+              "from": "Other/y",
+              "to": "Other/z",
+              "name": "z",
+              "shownFrom": "y",
+              "shown": "z",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "reads a pattern's fields from the name, without its extension",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "Album/03 - So What.mp3",
+              "name": "03 - So What.mp3",
+              "relativePath": "Album/03 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "3",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%track%. %artist% - %title%",
+            {
+              "id": "Album/7. Miles Davis - Blue in Green.flac",
+              "name": "7. Miles Davis - Blue in Green.flac",
+              "relativePath": "Album/7. Miles Davis - Blue in Green.flac",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "7",
+            "artist": "Miles Davis",
+            "title": "Blue in Green"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the total a track had, and takes the text between the fields as it is",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "A/03 - Song.mp3",
+              "name": "03 - Song.mp3",
+              "relativePath": "A/03 - Song.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1/12",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "3/12",
+            "title": "Song"
+          }
+        ],
+        [
+          [
+            "[%year%] (%album%) %title%",
+            {
+              "id": "x/[1959] (Kind of Blue) So What.mp3",
+              "name": "[1959] (Kind of Blue) So What.mp3",
+              "relativePath": "x/[1959] (Kind of Blue) So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "year": "1959",
+            "album": "Kind of Blue",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%album_artist%/%album%/%title%",
+            {
+              "id": "Miles Davis Sextet/Kind of Blue/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Miles Davis Sextet/Kind of Blue/So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "albumArtist": "Miles Davis Sextet",
+            "album": "Kind of Blue",
+            "title": "So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads the parent folders a pattern names with /, from the end of the path",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%artist%/%album%/%track% - %title%",
+            {
+              "id": "Music/Miles Davis/Kind of Blue/01 - So What.mp3",
+              "name": "01 - So What.mp3",
+              "relativePath": "Music/Miles Davis/Kind of Blue/01 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "trackNumber": "1",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%artist%/%album%/%title%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "does not match a name of another shape; digits fields take digits alone",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ],
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "one - So What.mp3",
+              "name": "one - So What.mp3",
+              "relativePath": "one - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ],
+        [
+          [
+            "",
+            {
+              "id": "01 - So What.mp3",
+              "name": "01 - So What.mp3",
+              "relativePath": "01 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "reads nothing from %filename% or an unknown %word%",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%filename%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {}
+        ],
+        [
+          [
+            "%foo% - %title%",
+            {
+              "id": "x - So What.mp3",
+              "name": "x - So What.mp3",
+              "relativePath": "x - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "title": "So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks what would change, what would not, and what does not match",
+      "fn": "planReads",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "A/01 - New.mp3",
+                "name": "01 - New.mp3",
+                "relativePath": "A/01 - New.mp3",
+                "metadata": {
+                  "title": "Old",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/02 - Same.mp3",
+                "name": "02 - Same.mp3",
+                "relativePath": "A/02 - Same.mp3",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "2",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/Other.mp3",
+                "name": "Other.mp3",
+                "relativePath": "A/Other.mp3",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%track% - %title%"
+          ],
+          [
+            {
+              "trackId": "A/01 - New.mp3",
+              "from": "01 - New",
+              "tags": {
+                "trackNumber": "1",
+                "title": "New"
+              },
+              "status": "ok"
+            },
+            {
+              "trackId": "A/02 - Same.mp3",
+              "from": "02 - Same",
+              "tags": {
+                "trackNumber": "2",
+                "title": "Same"
+              },
+              "status": "same"
+            },
+            {
+              "trackId": "A/Other.mp3",
+              "from": "Other",
+              "tags": {},
+              "status": "nomatch"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "knows a field is being typed after an opening %, not after a closing one",
+      "fn": "fieldQuery",
+      "calls": [
+        [
+          [
+            "%",
+            1
+          ],
+          {
+            "start": 0,
+            "query": ""
+          }
+        ],
+        [
+          [
+            "%track% - %ti",
+            13
+          ],
+          {
+            "start": 10,
+            "query": "ti"
+          }
+        ],
+        [
+          [
+            "%track%",
+            7
+          ],
+          null
+        ],
+        [
+          [
+            "%track% - ",
+            10
+          ],
+          null
+        ],
+        [
+          [
+            "100% sure",
+            9
+          ],
+          null
+        ],
+        [
+          [
+            "no field",
+            8
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "offers the fields that begin with what is typed",
+      "fn": "fieldsFor",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          [
+            "title",
+            "artist",
+            "album",
+            "album_artist",
+            "year",
+            "genre",
+            "track",
+            "disc",
+            "composer",
+            "comment",
+            "filename"
+          ]
+        ],
+        [
+          [
+            "t"
+          ],
+          [
+            "title",
+            "track"
+          ]
+        ],
+        [
+          [
+            "AR"
+          ],
+          [
+            "artist"
+          ]
+        ],
+        [
+          [
+            "al"
+          ],
+          [
+            "album",
+            "album_artist"
+          ]
+        ],
+        [
+          [
+            "x"
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "completes the field being typed, the caret after it",
+      "fn": "completeField",
+      "calls": [
+        [
+          [
+            "%track% - %ti",
+            13,
+            "title"
+          ],
+          {
+            "value": "%track% - %title%",
+            "caret": 17
+          }
+        ],
+        [
+          [
+            "%ar% - x",
+            3,
+            "artist"
+          ],
+          {
+            "value": "%artist% - x",
+            "caret": 8
+          }
+        ],
+        [
+          [
+            "%album_a",
+            8,
+            "album_artist"
+          ],
+          {
+            "value": "%album_artist%",
+            "caret": 14
+          }
+        ],
+        [
+          [
+            "plain",
+            5,
+            "title"
+          ],
+          {
+            "value": "plain",
+            "caret": 5
+          }
+        ]
+      ]
+    },
+    {
+      "name": "names the folder the file is in, from the end of its path; the folders above stay",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Music/The Offspring - Smash/08-self_esteem.mp3",
+                "name": "08-self_esteem.mp3",
+                "relativePath": "Music/The Offspring - Smash/08-self_esteem.mp3",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "8",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%album%/%track% - %title%",
+            []
+          ],
+          [
+            {
+              "trackId": "Music/The Offspring - Smash/08-self_esteem.mp3",
+              "from": "Music/The Offspring - Smash/08-self_esteem.mp3",
+              "to": "Music/Smash/08 - Self Esteem.mp3",
+              "name": "08 - Self Esteem.mp3",
+              "shownFrom": "The Offspring - Smash/08-self_esteem.mp3",
+              "shown": "Smash/08 - Self Esteem.mp3",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "makes the folders a file has fewer of, and makes each one's name safe",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "loose.mp3",
+                "name": "loose.mp3",
+                "relativePath": "loose.mp3",
+                "metadata": {
+                  "title": "One",
+                  "artist": "AC/DC",
+                  "album": "Live",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%artist%/%album%/%title%",
+            []
+          ],
+          [
+            {
+              "trackId": "loose.mp3",
+              "from": "loose.mp3",
+              "to": "AC_DC/Live/One.mp3",
+              "name": "One.mp3",
+              "shownFrom": "loose.mp3",
+              "shown": "AC_DC/Live/One.mp3",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "is empty when a folder's name would be, and finds clashes on the whole path",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "A/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "A/x.mp3",
+                "metadata": {
+                  "title": "T",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%album%/%title%",
+            []
+          ],
+          [
+            {
+              "trackId": "A/x.mp3",
+              "from": "A/x.mp3",
+              "to": "A/x.mp3",
+              "name": "",
+              "shownFrom": "A/x.mp3",
+              "shown": "",
+              "status": "empty"
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "id": "A/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "A/1.mp3",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "B/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "B/2.mp3",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%album%/%track% - %title%",
+            []
+          ],
+          [
+            {
+              "trackId": "A/1.mp3",
+              "from": "A/1.mp3",
+              "to": "Smash/01 - Same.mp3",
+              "name": "01 - Same.mp3",
+              "shownFrom": "A/1.mp3",
+              "shown": "Smash/01 - Same.mp3",
+              "status": "clash"
+            },
+            {
+              "trackId": "B/2.mp3",
+              "from": "B/2.mp3",
+              "to": "Smash/01 - Same.mp3",
+              "name": "01 - Same.mp3",
+              "shownFrom": "B/2.mp3",
+              "shown": "Smash/01 - Same.mp3",
+              "status": "clash"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "keeps the file's folder without /, as before",
+      "fn": "planRenames",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Music/Smash/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "Music/Smash/x.mp3",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "8",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "%track% - %title%",
+            []
+          ],
+          [
+            {
+              "trackId": "Music/Smash/x.mp3",
+              "from": "Music/Smash/x.mp3",
+              "to": "Music/Smash/08 - Self Esteem.mp3",
+              "name": "08 - Self Esteem.mp3",
+              "shownFrom": "x.mp3",
+              "shown": "08 - Self Esteem.mp3",
+              "status": "ok"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "fills them, and reads them back from a name",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%composer% - %title%",
+            {
+              "id": "Classical/Bolero.mp3",
+              "name": "Bolero.mp3",
+              "relativePath": "Classical/Bolero.mp3",
+              "metadata": {
+                "title": "Boléro",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "Ravel",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Ravel - Boléro"
+        ]
+      ]
+    },
+    {
+      "name": "fills them, and reads them back from a name",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%composer% - %title%",
+            {
+              "id": "x/Ravel - Boléro.mp3",
+              "name": "Ravel - Boléro.mp3",
+              "relativePath": "x/Ravel - Boléro.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "composer": "Ravel",
+            "title": "Boléro"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads a number and a title",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "Music/FLAC/Metallica/1988/01 - Blackened.flac"
+          ],
+          {
+            "title": "Blackened",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "x/02. Eye of the Beholder.mp3"
+          ],
+          {
+            "title": "Eye of the Beholder",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "2",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "x/03 One.mp3"
+          ],
+          {
+            "title": "One",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "3",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads an artist and a title",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "mp3/Amy Winehouse - Rehab.mp3"
+          ],
+          {
+            "title": "Rehab",
+            "artist": "Amy Winehouse",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes the name as the title otherwise, and never the folders",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "Music/mp3/Blackened.mp3"
+          ],
+          {
+            "title": "Blackened",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "song"
+          ],
+          {
+            "title": "song",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    }
+  ]
+}

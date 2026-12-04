@@ -3,25 +3,35 @@
 //! against the TypeScript by the shared fixtures (`fixtures/helpers/`, D7). Nothing here does I/O
 //! or keeps state; the engine (P2 on) builds on them.
 
+pub mod albums;
 pub mod folders;
 pub mod follow;
+pub mod format;
 pub mod formats;
 pub mod js;
 pub mod levels;
+pub mod lists;
+pub mod m3u;
 pub mod meta_in;
 pub mod metadata;
 pub mod namediff;
 pub mod order;
+pub mod playlists;
 pub mod plays;
 pub mod quarantine;
+pub mod rename;
 pub mod roles;
 pub mod samples;
 pub mod scope;
+pub mod search;
 pub mod selection;
 pub mod shown_views;
 pub mod split;
 pub mod stream_info;
+pub mod track_facts;
 pub mod track_id;
+pub mod tracks;
 pub mod transition;
+pub mod tree;
 pub mod types;
 pub mod version;

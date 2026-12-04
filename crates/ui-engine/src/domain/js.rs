@@ -54,6 +54,36 @@ pub fn parse_day(day: &str) -> Option<i64> {
     Some(days_from_civil(year, month, date) * DAY_MS)
 }
 
+/// A time as `Date.parse` reads the ISO form `toISOString` writes (`YYYY-MM-DDTHH:MM(:SS(.sss))Z`,
+/// or a day alone), in milliseconds since 1970; none for another text.
+pub fn parse_time(iso: &str) -> Option<i64> {
+    let (day, time) = match iso.split_once('T') {
+        Some((day, time)) => (day, time.strip_suffix('Z')?),
+        None => (iso, "00:00"),
+    };
+    let start = parse_day(day)?;
+    let (clock, millis) = time.split_once('.').unwrap_or((time, ""));
+    let parts: Vec<&str> = clock.split(':').collect();
+    if !(2..=3).contains(&parts.len())
+        || parts
+            .iter()
+            .any(|part| part.len() != 2 || !part.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let numbers: Vec<i64> = parts.iter().filter_map(|part| part.parse().ok()).collect();
+    let (hours, minutes, seconds) = (numbers[0], numbers[1], numbers.get(2).copied().unwrap_or(0));
+    if hours > 24 || minutes > 59 || seconds > 59 || !millis.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let millis: i64 = if millis.is_empty() {
+        0
+    } else {
+        format!("{millis:0<3}")[..3].parse().ok()?
+    };
+    Some(start + ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis)
+}
+
 /// Days since 1970-01-01 of a date (Howard Hinnant's `days_from_civil`); a day past its month's
 /// end rolls over, as `Date.parse` does.
 fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
@@ -107,5 +137,9 @@ mod tests {
         assert_eq!(day_of(-1), "1969-12-31");
         assert_eq!(parse_day("2026-99-99"), None);
         assert_eq!(parse_day("2026-1-01"), None);
+        assert_eq!(parse_time("1970-01-01T00:00:01.5Z"), Some(1500));
+        assert_eq!(parse_time("2025-11-25T15:00:00.000Z"), Some(ms));
+        assert_eq!(parse_time("2025-11-25T15:00Z"), Some(ms));
+        assert_eq!(parse_time("soon"), None);
     }
 }

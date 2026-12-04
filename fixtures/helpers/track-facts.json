@@ -1,0 +1,476 @@
+{
+  "module": "track-facts",
+  "cases": [
+    {
+      "name": "lists them all in the selection dialog's order",
+      "fn": "allFacts",
+      "calls": [
+        [
+          [
+            {
+              "tags": [
+                {
+                  "label": "field.title",
+                  "text": "So What"
+                },
+                {
+                  "label": "field.artist",
+                  "text": "Miles Davis"
+                },
+                {
+                  "label": "field.album",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.albumArtist",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.track",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.disc",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.compilation",
+                  "text": "common.yes"
+                },
+                {
+                  "label": "field.year",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.genre",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.composer",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.bpm",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.comment",
+                  "text": "common.none",
+                  "long": true
+                },
+                {
+                  "label": "field.lyrics",
+                  "text": "common.none",
+                  "long": true
+                }
+              ],
+              "where": [
+                {
+                  "label": "info.relativePath",
+                  "text": "Jazz/Kind of Blue/01 So What.flac",
+                  "mono": true
+                },
+                {
+                  "label": "info.fileName",
+                  "text": "01 So What.flac"
+                }
+              ],
+              "quality": [
+                {
+                  "label": "info.format",
+                  "text": "FLAC"
+                },
+                {
+                  "label": "info.duration",
+                  "text": "9:05"
+                },
+                {
+                  "label": "info.bitrate",
+                  "text": "900 kbps"
+                },
+                {
+                  "label": "info.sampleRate",
+                  "text": "44.1 kHz"
+                },
+                {
+                  "label": "info.channels",
+                  "text": "info.stereo"
+                },
+                {
+                  "label": "info.bits",
+                  "text": "16 bits"
+                }
+              ],
+              "file": [
+                {
+                  "label": "editor.size",
+                  "text": "2.00 KB"
+                },
+                {
+                  "label": "info.fullChecksum",
+                  "text": "full",
+                  "mono": true
+                },
+                {
+                  "label": "info.audioChecksum",
+                  "text": "audio",
+                  "mono": true
+                },
+                {
+                  "label": "info.lastVerified",
+                  "text": "11/17/2026, 3:00:00 AM"
+                }
+              ],
+              "ids": []
+            }
+          ],
+          [
+            {
+              "label": "field.title",
+              "text": "So What"
+            },
+            {
+              "label": "field.artist",
+              "text": "Miles Davis"
+            },
+            {
+              "label": "field.album",
+              "text": "common.none"
+            },
+            {
+              "label": "field.albumArtist",
+              "text": "common.none"
+            },
+            {
+              "label": "field.track",
+              "text": "common.none"
+            },
+            {
+              "label": "field.disc",
+              "text": "common.none"
+            },
+            {
+              "label": "field.compilation",
+              "text": "common.yes"
+            },
+            {
+              "label": "field.year",
+              "text": "common.none"
+            },
+            {
+              "label": "field.genre",
+              "text": "common.none"
+            },
+            {
+              "label": "field.composer",
+              "text": "common.none"
+            },
+            {
+              "label": "field.bpm",
+              "text": "common.none"
+            },
+            {
+              "label": "field.comment",
+              "text": "common.none",
+              "long": true
+            },
+            {
+              "label": "field.lyrics",
+              "text": "common.none",
+              "long": true
+            },
+            {
+              "label": "info.relativePath",
+              "text": "Jazz/Kind of Blue/01 So What.flac",
+              "mono": true
+            },
+            {
+              "label": "info.fileName",
+              "text": "01 So What.flac"
+            },
+            {
+              "label": "info.format",
+              "text": "FLAC"
+            },
+            {
+              "label": "info.duration",
+              "text": "9:05"
+            },
+            {
+              "label": "info.bitrate",
+              "text": "900 kbps"
+            },
+            {
+              "label": "info.sampleRate",
+              "text": "44.1 kHz"
+            },
+            {
+              "label": "info.channels",
+              "text": "info.stereo"
+            },
+            {
+              "label": "info.bits",
+              "text": "16 bits"
+            },
+            {
+              "label": "editor.size",
+              "text": "2.00 KB"
+            },
+            {
+              "label": "info.fullChecksum",
+              "text": "full",
+              "mono": true
+            },
+            {
+              "label": "info.audioChecksum",
+              "text": "audio",
+              "mono": true
+            },
+            {
+              "label": "info.lastVerified",
+              "text": "11/17/2026, 3:00:00 AM"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "follows the other facts in the selection's list",
+      "fn": "allFacts",
+      "calls": [
+        [
+          [
+            {
+              "tags": [
+                {
+                  "label": "field.title",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.artist",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.album",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.albumArtist",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.track",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.disc",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.compilation",
+                  "text": "common.no"
+                },
+                {
+                  "label": "field.year",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.genre",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.composer",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.bpm",
+                  "text": "common.none"
+                },
+                {
+                  "label": "field.comment",
+                  "text": "common.none",
+                  "long": true
+                },
+                {
+                  "label": "field.lyrics",
+                  "text": "common.none",
+                  "long": true
+                }
+              ],
+              "where": [
+                {
+                  "label": "info.relativePath",
+                  "text": "a.mp3",
+                  "mono": true
+                },
+                {
+                  "label": "info.fileName",
+                  "text": "a.mp3"
+                }
+              ],
+              "quality": [
+                {
+                  "label": "info.format",
+                  "text": "MP3"
+                },
+                {
+                  "label": "info.duration",
+                  "text": "common.none"
+                },
+                {
+                  "label": "info.bitrate",
+                  "text": "common.none"
+                },
+                {
+                  "label": "info.sampleRate",
+                  "text": "common.none"
+                },
+                {
+                  "label": "info.channels",
+                  "text": "common.none"
+                }
+              ],
+              "file": [
+                {
+                  "label": "editor.size",
+                  "text": "1000.00 Bytes"
+                },
+                {
+                  "label": "info.fullChecksum",
+                  "text": "common.none",
+                  "mono": true
+                },
+                {
+                  "label": "info.audioChecksum",
+                  "text": "common.none",
+                  "mono": true
+                },
+                {
+                  "label": "info.lastVerified",
+                  "text": "common.none"
+                }
+              ],
+              "ids": [
+                {
+                  "label": "id.mbAlbumId",
+                  "text": "x",
+                  "mono": true,
+                  "href": "https://musicbrainz.org/release/x"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "label": "field.title",
+              "text": "common.none"
+            },
+            {
+              "label": "field.artist",
+              "text": "common.none"
+            },
+            {
+              "label": "field.album",
+              "text": "common.none"
+            },
+            {
+              "label": "field.albumArtist",
+              "text": "common.none"
+            },
+            {
+              "label": "field.track",
+              "text": "common.none"
+            },
+            {
+              "label": "field.disc",
+              "text": "common.none"
+            },
+            {
+              "label": "field.compilation",
+              "text": "common.no"
+            },
+            {
+              "label": "field.year",
+              "text": "common.none"
+            },
+            {
+              "label": "field.genre",
+              "text": "common.none"
+            },
+            {
+              "label": "field.composer",
+              "text": "common.none"
+            },
+            {
+              "label": "field.bpm",
+              "text": "common.none"
+            },
+            {
+              "label": "field.comment",
+              "text": "common.none",
+              "long": true
+            },
+            {
+              "label": "field.lyrics",
+              "text": "common.none",
+              "long": true
+            },
+            {
+              "label": "info.relativePath",
+              "text": "a.mp3",
+              "mono": true
+            },
+            {
+              "label": "info.fileName",
+              "text": "a.mp3"
+            },
+            {
+              "label": "info.format",
+              "text": "MP3"
+            },
+            {
+              "label": "info.duration",
+              "text": "common.none"
+            },
+            {
+              "label": "info.bitrate",
+              "text": "common.none"
+            },
+            {
+              "label": "info.sampleRate",
+              "text": "common.none"
+            },
+            {
+              "label": "info.channels",
+              "text": "common.none"
+            },
+            {
+              "label": "editor.size",
+              "text": "1000.00 Bytes"
+            },
+            {
+              "label": "info.fullChecksum",
+              "text": "common.none",
+              "mono": true
+            },
+            {
+              "label": "info.audioChecksum",
+              "text": "common.none",
+              "mono": true
+            },
+            {
+              "label": "info.lastVerified",
+              "text": "common.none"
+            },
+            {
+              "label": "id.mbAlbumId",
+              "text": "x",
+              "mono": true,
+              "href": "https://musicbrainz.org/release/x"
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,520 @@
+{
+  "module": "search",
+  "cases": [
+    {
+      "name": "foldText: no capitals, accents, marks or punctuation",
+      "fn": "foldText",
+      "calls": [
+        [
+          [
+            "Canción  Ñandú"
+          ],
+          "cancion nandu"
+        ],
+        [
+          [
+            "AC/DC — Back in Black!"
+          ],
+          "ac dc back in black"
+        ],
+        [
+          [
+            "Don't Stop"
+          ],
+          "dont stop"
+        ],
+        [
+          [
+            "Straße Œuvre Øresund Łódź đ Æon"
+          ],
+          "strasse oeuvre oresund lodz d aeon"
+        ],
+        [
+          [
+            "ｆｕｌｌ"
+          ],
+          "full"
+        ],
+        [
+          [
+            "  ¿?  "
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "queryWords: the folded words, none for an empty query",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            " Pink  FLOYD "
+          ],
+          [
+            "pink",
+            "floyd"
+          ]
+        ],
+        [
+          [
+            "   "
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: every word somewhere, the title first",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            "wish you"
+          ],
+          [
+            "wish",
+            "you"
+          ]
+        ],
+        [
+          [
+            "were here"
+          ],
+          [
+            "were",
+            "here"
+          ]
+        ],
+        [
+          [
+            "floyd wish"
+          ],
+          [
+            "floyd",
+            "wish"
+          ]
+        ],
+        [
+          [
+            "flac"
+          ],
+          [
+            "flac"
+          ]
+        ],
+        [
+          [
+            "floyd metallica"
+          ],
+          [
+            "floyd",
+            "metallica"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: every word somewhere, the title first",
+      "fn": "searchRank",
+      "calls": [
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            [
+              "wish",
+              "you"
+            ]
+          ],
+          3
+        ],
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            [
+              "were",
+              "here"
+            ]
+          ],
+          2
+        ],
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            [
+              "floyd",
+              "wish"
+            ]
+          ],
+          1
+        ],
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            [
+              "flac"
+            ]
+          ],
+          1
+        ],
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            [
+              "floyd",
+              "metallica"
+            ]
+          ],
+          0
+        ],
+        [
+          [
+            {
+              "title": "Wish You Were Here",
+              "artist": "Pink Floyd",
+              "album": "Wish You Were Here",
+              "name": "01 wish.flac"
+            },
+            []
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: written together or apart",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            "acdc"
+          ],
+          [
+            "acdc"
+          ]
+        ],
+        [
+          [
+            "ac dc"
+          ],
+          [
+            "ac",
+            "dc"
+          ]
+        ],
+        [
+          [
+            "beyonce"
+          ],
+          [
+            "beyonce"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: written together or apart",
+      "fn": "searchRank",
+      "calls": [
+        [
+          [
+            {
+              "title": "Thunderstruck",
+              "artist": "AC/DC"
+            },
+            [
+              "acdc"
+            ]
+          ],
+          1
+        ],
+        [
+          [
+            {
+              "title": "Thunderstruck",
+              "artist": "AC/DC"
+            },
+            [
+              "ac",
+              "dc"
+            ]
+          ],
+          1
+        ],
+        [
+          [
+            {
+              "title": "Song",
+              "albumArtist": "Beyoncé"
+            },
+            [
+              "beyonce"
+            ]
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "name": "searchSongs: best first, in the order given within each, at most the limit, with the count",
+      "fn": "searchSongs",
+      "calls": [
+        [
+          [
+            [
+              {
+                "title": "Blackbird",
+                "artist": "Alter Bridge"
+              },
+              {
+                "title": "Rise Today",
+                "artist": "Alter Bridge",
+                "album": "Blackbird"
+              },
+              {
+                "title": "Blackbird",
+                "artist": "The Beatles"
+              },
+              {
+                "title": "The Blackbird Song"
+              },
+              {
+                "title": "Other"
+              }
+            ],
+            "blackbird"
+          ],
+          {
+            "found": [
+              {
+                "title": "Blackbird",
+                "artist": "Alter Bridge"
+              },
+              {
+                "title": "Blackbird",
+                "artist": "The Beatles"
+              },
+              {
+                "title": "The Blackbird Song"
+              },
+              {
+                "title": "Rise Today",
+                "artist": "Alter Bridge",
+                "album": "Blackbird"
+              }
+            ],
+            "total": 4
+          }
+        ],
+        [
+          [
+            [
+              {
+                "title": "Blackbird",
+                "artist": "Alter Bridge"
+              },
+              {
+                "title": "Rise Today",
+                "artist": "Alter Bridge",
+                "album": "Blackbird"
+              },
+              {
+                "title": "Blackbird",
+                "artist": "The Beatles"
+              },
+              {
+                "title": "The Blackbird Song"
+              },
+              {
+                "title": "Other"
+              }
+            ],
+            "blackbird",
+            2
+          ],
+          {
+            "found": [
+              {
+                "title": "Blackbird",
+                "artist": "Alter Bridge"
+              },
+              {
+                "title": "Blackbird",
+                "artist": "The Beatles"
+              }
+            ],
+            "total": 4
+          }
+        ],
+        [
+          [
+            [
+              {
+                "title": "Blackbird",
+                "artist": "Alter Bridge"
+              },
+              {
+                "title": "Rise Today",
+                "artist": "Alter Bridge",
+                "album": "Blackbird"
+              },
+              {
+                "title": "Blackbird",
+                "artist": "The Beatles"
+              },
+              {
+                "title": "The Blackbird Song"
+              },
+              {
+                "title": "Other"
+              }
+            ],
+            "  "
+          ],
+          {
+            "found": [],
+            "total": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "highlightParts: the words found lit, as written",
+      "fn": "highlightParts",
+      "calls": [
+        [
+          [
+            "Canción Ñandú",
+            "nan"
+          ],
+          [
+            {
+              "text": "Canción ",
+              "hit": false
+            },
+            {
+              "text": "Ñan",
+              "hit": true
+            },
+            {
+              "text": "dú",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "Blackbird",
+            "BIRD black"
+          ],
+          [
+            {
+              "text": "Blackbird",
+              "hit": true
+            }
+          ]
+        ],
+        [
+          [
+            "Straße",
+            "strasse"
+          ],
+          [
+            {
+              "text": "Straße",
+              "hit": true
+            }
+          ]
+        ],
+        [
+          [
+            "Don't Stop",
+            "dont"
+          ],
+          [
+            {
+              "text": "Don't",
+              "hit": true
+            },
+            {
+              "text": " Stop",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "AC/DC",
+            "acdc"
+          ],
+          [
+            {
+              "text": "AC/DC",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "Song",
+            "  "
+          ],
+          [
+            {
+              "text": "Song",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "",
+            "a"
+          ],
+          []
+        ],
+        [
+          [
+            "éxito",
+            "exi"
+          ],
+          [
+            {
+              "text": "éxi",
+              "hit": true
+            },
+            {
+              "text": "to",
+              "hit": false
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -19,15 +19,7 @@ fn arg<T: DeserializeOwned>(args: &[Value], at: usize) -> T {
 
 /// A `{ "$date": "YYYY-MM-DDTHH:MM:SS(.sss)Z" }` argument, as milliseconds since 1970.
 fn date(args: &[Value], at: usize) -> i64 {
-    let iso = args[at]["$date"].as_str().expect("a $date");
-    let (day, time) = iso.trim_end_matches('Z').split_once('T').unwrap_or((iso, "00:00:00"));
-    let start = js::parse_day(day).expect("a day");
-    let (clock, millis) = time.split_once('.').unwrap_or((time, "0"));
-    let seconds: i64 = clock
-        .split(':')
-        .map(|part| part.parse::<i64>().expect("a time"))
-        .fold(0, |total, part| total * 60 + part);
-    start + seconds * 1000 + format!("{millis:0<3}")[..3].parse::<i64>().expect("milliseconds")
+    js::parse_time(args[at]["$date"].as_str().expect("a $date")).expect("an ISO time")
 }
 
 /// A `{ "$bytes": "<base64>" }` argument.
@@ -331,7 +323,242 @@ fn functions() -> BTreeMap<&'static str, Call> {
     map.insert("meta-in.metaPath", |a| {
         out(meta_in::meta_path(&arg::<String>(a, 0), &arg::<String>(a, 1)))
     });
+    map.insert("tracks.inferDiscNumber", |a| out(tracks::infer_disc_number(&arg(a, 0))));
+    map.insert("tracks.trackNumberOrder", |a| {
+        out(tracks::track_number_order(&arg(a, 0)))
+    });
+    map.insert("tracks.orderDetailPlaylist", |a| {
+        out(tracks::order_detail_playlist(&arg::<Vec<types::Track>>(a, 0), &icu()))
+    });
+    map.insert("tracks.collectFolderPaths", |a| {
+        out(tracks::collect_folder_paths(&arg::<Vec<types::Track>>(a, 0)))
+    });
+    map.insert("tracks.tracksToVerify", |a| {
+        out(tracks::tracks_to_verify(&arg::<Vec<types::Track>>(a, 0), arg(a, 1)))
+    });
+    map.insert("rename.fillPattern", |a| {
+        let width = arg::<Option<usize>>(a, 2).unwrap_or(2);
+        out(rename::fill_pattern(&arg::<String>(a, 0), &arg(a, 1), width))
+    });
+    map.insert("rename.safeName", |a| out(rename::safe_name(&arg::<String>(a, 0))));
+    map.insert("rename.planRenames", |a| {
+        out(rename::plan_renames(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<String>(a, 1),
+            &arg::<Vec<String>>(a, 2),
+        ))
+    });
+    map.insert("rename.readTags", |a| {
+        out(rename::read_tags(&arg::<String>(a, 0), &arg(a, 1)))
+    });
+    map.insert("rename.planReads", |a| {
+        out(rename::plan_reads(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("rename.fieldQuery", |a| {
+        out(rename::field_query(&arg::<String>(a, 0), arg(a, 1)))
+    });
+    map.insert("rename.fieldsFor", |a| out(rename::fields_for(&arg::<String>(a, 0))));
+    map.insert("rename.completeField", |a| {
+        out(rename::complete_field(
+            &arg::<String>(a, 0),
+            arg(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("rename.inferredMetadata", |a| {
+        out(rename::inferred_metadata(&arg::<String>(a, 0)))
+    });
+    map.insert("playlists.entryFor", |a| out(playlists::entry_for(&arg(a, 0))));
+    map.insert("playlists.isPlaylistFile", |a| {
+        out(playlists::is_playlist_file(&arg::<String>(a, 0)))
+    });
+    map.insert("playlists.decodePlaylist", |a| {
+        out(playlists::decode_playlist(&bytes(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("playlists.newPlaylistPath", |a| {
+        out(playlists::new_playlist_path(&arg::<String>(a, 0)))
+    });
+    map.insert("playlists.renamedPlaylistPath", |a| {
+        out(playlists::renamed_playlist_path(
+            &arg::<String>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("playlists.pathTaken", |a| {
+        out(playlists::path_taken(&arg::<String>(a, 0), &arg::<Vec<String>>(a, 1)))
+    });
+    map.insert("playlists.moveEntry", |a| {
+        out(playlists::move_entry(
+            &arg::<Vec<types::PlaylistEntry>>(a, 0),
+            arg(a, 1),
+            arg(a, 2),
+        ))
+    });
+    map.insert("playlists.withoutEntry", |a| {
+        out(playlists::without_entry(
+            &arg::<Vec<types::PlaylistEntry>>(a, 0),
+            arg(a, 1),
+        ))
+    });
+    map.insert("playlists.withPlaylist", |a| {
+        out(playlists::with_playlist(&arg::<Vec<types::Playlist>>(a, 0), &arg(a, 1)))
+    });
+    map.insert("playlists.isLikedPath", |a| {
+        out(playlists::is_liked_path(&arg::<String>(a, 0)))
+    });
+    map.insert("playlists.likedOf", |a| {
+        out(playlists::liked_of(&arg::<Vec<types::Playlist>>(a, 0)))
+    });
+    map.insert("playlists.isLiked", |a| {
+        out(playlists::is_liked(
+            &arg::<Vec<types::Playlist>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("playlists.toggledLike", |a| {
+        out(playlists::toggled_like(&arg::<Vec<types::Playlist>>(a, 0), &arg(a, 1)))
+    });
+    map.insert("tree.buildWizardRows", |a| {
+        out(tree::build_wizard_rows(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<Vec<String>>(a, 1),
+            &icu(),
+        ))
+    });
+    map.insert("tree.treeKeyAction", |a| {
+        let shift = arg::<Option<bool>>(a, 3).unwrap_or(false);
+        out(tree::tree_key_action(
+            &arg::<Vec<types::TreeRow>>(a, 0),
+            arg::<Option<String>>(a, 1).as_deref(),
+            &arg::<String>(a, 2),
+            shift,
+        ))
+    });
+    map.insert("albums.groupAlbums", |a| {
+        let by_year = arg::<Option<bool>>(a, 3).unwrap_or(false);
+        out(albums::group_albums(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<String>(a, 1),
+            &arg::<String>(a, 2),
+            by_year,
+            &icu(),
+        ))
+    });
+    map.insert("albums.yearOrder", |a| {
+        out(albums::year_order(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("search.foldText", |a| out(search::fold_text(&arg::<String>(a, 0))));
+    map.insert("search.queryWords", |a| out(search::query_words(&arg::<String>(a, 0))));
+    map.insert("search.searchRank", |a| {
+        out(search::search_rank::<search::Searchable>(
+            &arg(a, 0),
+            &arg::<Vec<String>>(a, 1),
+        ))
+    });
+    map.insert("search.searchSongs", |a| {
+        let limit = arg::<Option<usize>>(a, 2).unwrap_or(usize::MAX);
+        out(search::search_songs(
+            &arg::<Vec<search::Searchable>>(a, 0),
+            &arg::<String>(a, 1),
+            limit,
+        ))
+    });
+    map.insert("search.highlightParts", |a| {
+        out(search::highlight_parts(&arg::<String>(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("lists.songsByTitle", |a| {
+        let songs: Vec<Song> = arg::<Vec<Value>>(a, 0).into_iter().map(Song).collect();
+        let sorted = lists::songs_by_title(&songs, &arg::<String>(a, 1), &icu());
+        out(sorted.into_iter().map(|song| song.0).collect::<Vec<_>>())
+    });
+    map.insert("lists.sortedPlaylists", |a| {
+        out(lists::sorted_playlists(
+            &arg::<Vec<types::Playlist>>(a, 0),
+            &arg::<String>(a, 1),
+            &icu(),
+        ))
+    });
+    map.insert("lists.listCards", |a| {
+        out(lists::list_cards(
+            &arg::<Vec<types::Track>>(a, 0),
+            &arg::<Vec<types::Playlist>>(a, 1),
+            &arg(a, 2),
+            arg::<Option<String>>(a, 3).as_deref(),
+            &icu(),
+        ))
+    });
+    map.insert("m3u.serializeM3u", |a| {
+        out(m3u::serialize_m3u(
+            &arg::<Vec<types::PlaylistEntry>>(a, 0),
+            &arg::<String>(a, 1),
+        ))
+    });
+    map.insert("m3u.parseM3u", |a| {
+        let files = arg::<Option<Vec<String>>>(a, 2).unwrap_or_default();
+        out(m3u::parse_m3u(&arg::<String>(a, 0), &arg::<String>(a, 1), &files))
+    });
+    map.insert("m3u.playlistName", |a| out(m3u::playlist_name(&arg::<String>(a, 0))));
+    map.insert("m3u.folderOf", |a| out(m3u::folder_of(&arg::<String>(a, 0))));
+    map.insert("m3u.resolvePath", |a| {
+        out(m3u::resolve_path(&arg::<String>(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("m3u.relativePath", |a| {
+        out(m3u::relative_path(&arg::<String>(a, 0), &arg::<String>(a, 1)))
+    });
+    map.insert("format.formatBytes", |a| out(format::format_bytes(arg(a, 0))));
+    map.insert("format.formatTrackNumber", |a| {
+        out(format::format_track_number(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("format.formatTime", |a| out(format::format_time(arg(a, 0))));
+    map.insert("format.dimmedLead", |a| out(format::dimmed_lead(&arg::<String>(a, 0))));
+    map.insert("format.clockParts", |a| out(format::clock_parts(arg(a, 0))));
+    map.insert("format.trackLead", |a| {
+        out(format::track_lead(
+            arg::<Option<String>>(a, 0).as_deref(),
+            arg(a, 1),
+            arg(a, 2),
+        ))
+    });
+    map.insert("format.cleanTrackNumber", |a| {
+        out(format::clean_track_number(arg::<Option<String>>(a, 0).as_deref()))
+    });
+    map.insert("format.formatDuration", |a| out(format::format_duration(arg(a, 0))));
+    map.insert("format.audioLine", |a| {
+        out(format::audio_line(
+            arg::<Option<format::AudioLine>>(a, 0).as_ref(),
+            &arg::<String>(a, 1),
+            &arg::<String>(a, 2),
+        ))
+    });
+    map.insert("track-facts.allFacts", |a| out(track_facts::all_facts(&arg(a, 0))));
     map
+}
+
+/// A song as the fixture gives it, every field kept.
+#[derive(Clone)]
+struct Song(Value);
+
+impl lists::Titled for Song {
+    fn title(&self) -> &str {
+        let title = self.0["metadata"]["title"].as_str().unwrap_or_default();
+        if title.is_empty() {
+            self.0["name"].as_str().unwrap_or_default()
+        } else {
+            title
+        }
+    }
+
+    fn path(&self) -> &str {
+        self.0["relativePath"].as_str().unwrap_or_default()
+    }
+}
+
+/// CLDR's collation, as the native hosts sort.
+fn icu() -> jackbird_ui_engine::text::Icu {
+    jackbird_ui_engine::text::Icu::new()
 }
 
 /// `null` fields dropped, deeply (an object's `null` or missing field is the same), and numbers
