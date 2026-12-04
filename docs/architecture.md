@@ -78,6 +78,23 @@ and their writing as a save. Reading the databases' answers, pairing and plannin
 `FetchCover` scaled on a canvas: `src/lib/lookup.ts`), which keeps where to look and Discogs'
 token.
 
+## Menus
+
+The rows' menus (a track's, a folder's or a view's group's, a playlist's and its entries', an
+album's and a list's card in Details, Details' own ⋮) are the engine's
+(`crates/ui-engine/src/library/menus.rs`). Opening one is an intent (`OpenMenu`, with what only the
+interface knows: whether the person may change the files, whether an iPod can take the songs, a
+family song's favourite); the engine sends its items, each with its words and whether it is a
+danger, ruled or off, and leaves out what the person may not do here. Choosing one (`ChooseMenu`)
+is done by the engine when it can: songs played or queued (with the toast that says so), the
+dialogs opened, a playlist's entry moved, a list exported. What only the interface can do comes back
+as a `MenuAct`: a pane in view, the list scrolled to a track, the iPod's and the picture's dialogs.
+`src/lib/menus.ts` draws each item's glyph and does those acts; the theme's `Menu` says `open`
+before it draws, so the items are asked for only then.
+
+Nothing but the engine writes the library's store: a module tells it what happened (an artist's
+picture chosen, songs taken off an iPod) and its patches bring the change back.
+
 Beside that flow, `src/main.ts` starts three things:
 
 - **The session** (`src/lib/session.ts`): the open roots and the active one, as the engine says to

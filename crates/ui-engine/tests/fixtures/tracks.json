@@ -566,6 +566,1003 @@
           ]
         ]
       ]
+    },
+    {
+      "name": "orders by album, then disc, then track number",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/CD2/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "B/CD2/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Beta",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "B/CD1/02.mp3",
+                "name": "02.mp3",
+                "relativePath": "B/CD1/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Beta",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "2",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/03.mp3",
+                "name": "03.mp3",
+                "relativePath": "A/03.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Alpha",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "3",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "B/CD1/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "B/CD1/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Beta",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "A/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Alpha",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "A/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "A/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Alpha",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "A/03.mp3",
+              "name": "03.mp3",
+              "relativePath": "A/03.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Alpha",
+                "year": "",
+                "genre": "",
+                "trackNumber": "3",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "B/CD1/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "B/CD1/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Beta",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "B/CD1/02.mp3",
+              "name": "02.mp3",
+              "relativePath": "B/CD1/02.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Beta",
+                "year": "",
+                "genre": "",
+                "trackNumber": "2",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "B/CD2/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "B/CD2/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Beta",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "orders discs numerically",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "X/CD10/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "X/CD10/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "X/CD2/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "X/CD2/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "X/CD2/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "X/CD2/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "X/CD10/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "X/CD10/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "groups untagged tracks by their first folder",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Zeta/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "Zeta/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Alpha/02.mp3",
+                "name": "02.mp3",
+                "relativePath": "Alpha/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Mid",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "Alpha/02.mp3",
+              "name": "02.mp3",
+              "relativePath": "Alpha/02.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "Mid",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "Zeta/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "Zeta/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "orders by file name when track numbers tie or are missing",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "A/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "A/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "A/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "A/a.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "A/b.mp3",
+              "name": "b.mp3",
+              "relativePath": "A/b.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "id": "A/b.mp3",
+                "name": "b.mp3",
+                "relativePath": "A/b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "A/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "A/a.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "A/b.mp3",
+              "name": "b.mp3",
+              "relativePath": "A/b.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "puts numbered tracks before unnumbered ones",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "A/a.mp3",
+                "name": "a.mp3",
+                "relativePath": "A/a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/z.mp3",
+                "name": "z.mp3",
+                "relativePath": "A/z.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "9",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "A/z.mp3",
+              "name": "z.mp3",
+              "relativePath": "A/z.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "9",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "A/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "A/a.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "leaves the input array alone",
+      "fn": "orderDetailPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "B/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "B/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "A/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            {
+              "id": "A/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "A/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "B/01.mp3",
+              "name": "01.mp3",
+              "relativePath": "B/01.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "lists every folder at every depth once",
+      "fn": "collectFolderPaths",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Jazz/Miles/Kind of Blue/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/Kind of Blue/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Jazz/Miles/Kind of Blue/02.mp3",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/Kind of Blue/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "Jazz/Nina/01.mp3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Nina/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          [
+            "Jazz",
+            "Jazz/Miles",
+            "Jazz/Miles/Kind of Blue",
+            "Jazz/Nina"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "has nothing for tracks at the root",
+      "fn": "collectFolderPaths",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "01.mp3",
+                "name": "01.mp3",
+                "relativePath": "01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          []
+        ]
+      ]
     }
   ]
 }

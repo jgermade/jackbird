@@ -120,6 +120,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView dco_decode_box_autoadd_lookup_view(dynamic raw);
 
   @protected
+  MenuAct dco_decode_box_autoadd_menu_act(dynamic raw);
+
+  @protected
+  MenuFacts dco_decode_box_autoadd_menu_facts(dynamic raw);
+
+  @protected
+  MenuFor dco_decode_box_autoadd_menu_for(dynamic raw);
+
+  @protected
   Metadata dco_decode_box_autoadd_metadata(dynamic raw);
 
   @protected
@@ -306,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LookupSource> dco_decode_list_lookup_source(dynamic raw);
 
   @protected
+  List<MenuItem> dco_decode_list_menu_item(dynamic raw);
+
+  @protected
   List<Moved> dco_decode_list_moved(dynamic raw);
 
   @protected
@@ -384,6 +396,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView dco_decode_lookup_view(dynamic raw);
 
   @protected
+  MenuAct dco_decode_menu_act(dynamic raw);
+
+  @protected
+  MenuFacts dco_decode_menu_facts(dynamic raw);
+
+  @protected
+  MenuFor dco_decode_menu_for(dynamic raw);
+
+  @protected
+  MenuItem dco_decode_menu_item(dynamic raw);
+
+  @protected
   Metadata dco_decode_metadata(dynamic raw);
 
   @protected
@@ -391,6 +415,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Notice dco_decode_notice(dynamic raw);
+
+  @protected
+  Map<String, String>? dco_decode_opt_Map_String_String_None(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -469,6 +496,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw);
+
+  @protected
+  Pane dco_decode_pane(dynamic raw);
 
   @protected
   Patch dco_decode_patch(dynamic raw);
@@ -687,6 +717,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView sse_decode_box_autoadd_lookup_view(SseDeserializer deserializer);
 
   @protected
+  MenuAct sse_decode_box_autoadd_menu_act(SseDeserializer deserializer);
+
+  @protected
+  MenuFacts sse_decode_box_autoadd_menu_facts(SseDeserializer deserializer);
+
+  @protected
+  MenuFor sse_decode_box_autoadd_menu_for(SseDeserializer deserializer);
+
+  @protected
   Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer);
 
   @protected
@@ -889,6 +928,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<MenuItem> sse_decode_list_menu_item(SseDeserializer deserializer);
+
+  @protected
   List<Moved> sse_decode_list_moved(SseDeserializer deserializer);
 
   @protected
@@ -979,6 +1021,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView sse_decode_lookup_view(SseDeserializer deserializer);
 
   @protected
+  MenuAct sse_decode_menu_act(SseDeserializer deserializer);
+
+  @protected
+  MenuFacts sse_decode_menu_facts(SseDeserializer deserializer);
+
+  @protected
+  MenuFor sse_decode_menu_for(SseDeserializer deserializer);
+
+  @protected
+  MenuItem sse_decode_menu_item(SseDeserializer deserializer);
+
+  @protected
   Metadata sse_decode_metadata(SseDeserializer deserializer);
 
   @protected
@@ -986,6 +1040,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Notice sse_decode_notice(SseDeserializer deserializer);
+
+  @protected
+  Map<String, String>? sse_decode_opt_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -1086,6 +1145,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer);
+
+  @protected
+  Pane sse_decode_pane(SseDeserializer deserializer);
 
   @protected
   Patch sse_decode_patch(SseDeserializer deserializer);
@@ -1356,6 +1418,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_menu_act(MenuAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_menu_facts(
+    MenuFacts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_menu_for(MenuFor self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_metadata(Metadata self, SseSerializer serializer);
 
   @protected
@@ -1599,6 +1673,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_menu_item(List<MenuItem> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_moved(List<Moved> self, SseSerializer serializer);
 
   @protected
@@ -1707,6 +1784,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lookup_view(LookupView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_menu_act(MenuAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_menu_facts(MenuFacts self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_menu_for(MenuFor self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_menu_item(MenuItem self, SseSerializer serializer);
+
+  @protected
   void sse_encode_metadata(Metadata self, SseSerializer serializer);
 
   @protected
@@ -1714,6 +1803,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_notice(Notice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_Map_String_String_None(
+    Map<String, String>? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -1846,6 +1941,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<TreeRow>? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pane(Pane self, SseSerializer serializer);
 
   @protected
   void sse_encode_patch(Patch self, SseSerializer serializer);

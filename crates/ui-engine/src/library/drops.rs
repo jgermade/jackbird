@@ -202,7 +202,7 @@ pub struct CopyView {
     /// Shown.
     pub open: bool,
     /// What the songs are called.
-    pub label: String,
+    pub label: Text,
     /// The other tabs, in their order.
     pub tabs: Vec<CopyTab>,
 }
@@ -249,7 +249,7 @@ pub(super) struct Drops {
     /// The iPods' roots that can be written (the interface finds them).
     writable: HashSet<String>,
     /// "Copy to…": the root, its songs, what they are called.
-    copy: Option<(String, Vec<String>, String)>,
+    copy: Option<(String, Vec<String>, Text)>,
 }
 
 impl Default for Drops {
@@ -429,7 +429,7 @@ impl Library {
     }
 
     /// "Copy to…" asked for songs of a root.
-    pub(super) fn ask_copy(&mut self, root: String, tracks: Vec<String>, label: String) {
+    pub(super) fn ask_copy(&mut self, root: String, tracks: Vec<String>, label: Text) {
         if !tracks.is_empty() {
             self.drops.copy = Some((root, tracks, label));
         }

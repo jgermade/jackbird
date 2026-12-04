@@ -55,8 +55,13 @@ pub use jackbird_ui_engine::library::How;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
 pub use jackbird_ui_engine::library::LookupView;
+pub use jackbird_ui_engine::library::MenuAct;
+pub use jackbird_ui_engine::library::MenuFacts;
+pub use jackbird_ui_engine::library::MenuFor;
+pub use jackbird_ui_engine::library::MenuItem;
 pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
+pub use jackbird_ui_engine::library::Pane;
 pub use jackbird_ui_engine::library::PlanView;
 pub use jackbird_ui_engine::library::PlaylistChoice;
 pub use jackbird_ui_engine::library::PlaylistDialogView;
@@ -86,6 +91,8 @@ pub struct _Caps {
     pub sums: bool,
     /// An iPod: its quarantine is not purged.
     pub ipod: bool,
+    /// An iPod's Apple library, in the desktop app: its songs can be taken off it.
+    pub ipod_apple: bool,
     /// Every file walked is a track, whatever its name (an iPod's database's songs).
     pub all_tracks: bool,
     /// The family library (F3): each saves their own version of a song, and a save names the
@@ -755,7 +762,7 @@ pub struct _CopyView {
     /// Shown.
     pub open: bool,
     /// What the songs are called.
-    pub label: String,
+    pub label: Text,
     /// The other tabs, in their order.
     pub tabs: Vec<CopyTab>,
 }
@@ -1063,7 +1070,7 @@ pub struct _PlaylistDialogView {
     /// Its name.
     pub name: String,
     /// What the tracks added are (a menu's words).
-    pub label: String,
+    pub label: Text,
     /// In the queue's dialog.
     pub sub: bool,
     /// Adding: the root's playlists, by name.
@@ -1080,4 +1087,120 @@ pub struct _PlaylistDialogView {
     pub busy: bool,
     /// Its main key can run.
     pub ready: bool,
+}
+
+/// What a menu is for.
+#[frb(mirror(MenuFor))]
+pub enum _MenuFor {
+    /// A tree row: a track, a folder or group, a playlist, or a playlist's entry.
+    Row {
+        /// Its key.
+        key: String,
+    },
+    /// A track in Details' album sheet (which adds "Show in library").
+    Track {
+        /// Its id.
+        track: String,
+    },
+    /// An album's card in Details.
+    Album {
+        /// Its title.
+        title: String,
+        /// Its tracks, in the order they play.
+        tracks: Vec<String>,
+    },
+    /// A list's card in Details (all songs, the liked ones, a playlist).
+    List {
+        /// What list.
+        kind: ListKind,
+        /// Its name.
+        name: String,
+        /// A playlist's file.
+        path: Option<String>,
+        /// Its tracks, in its order.
+        tracks: Vec<String>,
+    },
+    /// What Details shows (its own ⋮): its songs queued; an artist's picture.
+    Shown {
+        /// The artist it shows, if it shows one.
+        artist: Option<String>,
+    },
+}
+
+/// What only the interface knows yet, given with the menu.
+#[frb(mirror(MenuFacts))]
+pub struct _MenuFacts {
+    /// The person may change the files (an editor and up, S3).
+    pub editor: bool,
+    /// There is an iPod to send the root's songs to (the desktop app's).
+    pub send_to_ipod: bool,
+    /// A family library's song: whether it is one of the person's favourites.
+    pub favourite: Option<bool>,
+}
+
+/// An item of a menu.
+#[frb(mirror(MenuItem))]
+pub struct _MenuItem {
+    /// What it does (its glyph and row are the interface's, by it).
+    pub id: String,
+    /// What it says.
+    pub label: Text,
+    /// It removes or deletes.
+    pub danger: bool,
+    /// A rule above it.
+    pub rule: bool,
+    /// Shown, but not to be chosen.
+    pub disabled: bool,
+}
+
+/// Which pane comes into view (a phone's).
+#[frb(mirror(Pane))]
+pub enum _Pane {
+    /// The library's tree.
+    Library,
+    /// Details.
+    Details,
+}
+
+/// What a menu's item asks of the interface, where it is still its own.
+#[frb(mirror(MenuAct))]
+pub enum _MenuAct {
+    /// A pane in view.
+    Pane {
+        /// Which.
+        pane: Pane,
+    },
+    /// A track shown in the library (the engine opened the rows above it): the list scrolls to it.
+    Revealed {
+        /// Its root.
+        root: String,
+        /// The track.
+        track: String,
+    },
+    /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
+    CopyAsked,
+    /// A family song made a favourite, or not (P5).
+    Favourite {
+        /// Its path.
+        path: String,
+    },
+    /// Songs to send to an iPod (the iPod's dialog).
+    SendToIpod {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
+    /// Songs to take off an iPod (the iPod's dialog).
+    RemoveFromIpod {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
+    /// An artist's picture to choose (the picture dialog).
+    ArtistPicture {
+        /// The artist.
+        artist: String,
+    },
 }

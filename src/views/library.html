@@ -28,7 +28,7 @@
   const { playback } = await import("../lib/playback")
   const { ui } = await import("../lib/ui")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
-  const { onRowMenu, rowMenu } = await import("../lib/menus")
+  const { chooseMenu, menuItems, openMenu } = await import("../lib/menus")
   const { rescanRoot } = await import("../lib/roots")
   const {
     activeRoot,
@@ -325,7 +325,7 @@
                  @select="openFolder(row)">
           <template :slot.action>
             <span class="row-keys" @click.stop="null">
-              <Menu :label="t('menu.folder', { title: rowLabel(row) })" :items="() => rowMenu(row)" @select="onRowMenu(row, $event.detail)" />
+              <Menu :label="t('menu.folder', { title: rowLabel(row) })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key }, row.trackId)" @select="chooseMenu($event.detail)" />
             </span>
           </template>
         </ListRow>
@@ -362,7 +362,7 @@
              @pick="pick(row, $event.detail)">
       <template :slot.action>
         <span class="row-keys" @click.stop="null">
-          <Menu :if="row.kind === 'album' || row.trackId || row.playlist" :label="t(row.kind === 'album' ? 'menu.folder' : 'menu.track', { title: rowLabel(row) })" :items="() => rowMenu(row)" @select="onRowMenu(row, $event.detail)" />
+          <Menu :if="row.kind === 'album' || row.trackId || row.playlist" :label="t(row.kind === 'album' ? 'menu.folder' : 'menu.track', { title: rowLabel(row) })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key }, row.trackId)" @select="chooseMenu($event.detail)" />
         </span>
       </template>
     </ListRow>

@@ -6,8 +6,10 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'wire.dart';
+part 'library_wire.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Direction`
 
@@ -165,6 +167,9 @@ class Caps {
   /// An iPod: its quarantine is not purged.
   final bool ipod;
 
+  /// An iPod's Apple library, in the desktop app: its songs can be taken off it.
+  final bool ipodApple;
+
   /// Every file walked is a track, whatever its name (an iPod's database's songs).
   final bool allTracks;
 
@@ -181,6 +186,7 @@ class Caps {
     required this.readOnly,
     required this.sums,
     required this.ipod,
+    required this.ipodApple,
     required this.allTracks,
     required this.family,
     required this.shared,
@@ -193,6 +199,7 @@ class Caps {
       readOnly.hashCode ^
       sums.hashCode ^
       ipod.hashCode ^
+      ipodApple.hashCode ^
       allTracks.hashCode ^
       family.hashCode ^
       shared.hashCode;
@@ -207,6 +214,7 @@ class Caps {
           readOnly == other.readOnly &&
           sums == other.sums &&
           ipod == other.ipod &&
+          ipodApple == other.ipodApple &&
           allTracks == other.allTracks &&
           family == other.family &&
           shared == other.shared;
@@ -300,7 +308,7 @@ class CopyView {
   final bool open;
 
   /// What the songs are called.
-  final String label;
+  final Text label;
 
   /// The other tabs, in their order.
   final List<CopyTab> tabs;
@@ -1038,6 +1046,182 @@ class LookupView {
           count == other.count;
 }
 
+@freezed
+sealed class MenuAct with _$MenuAct {
+  const MenuAct._();
+
+  /// A pane in view.
+  const factory MenuAct.pane({
+    /// Which.
+    required Pane pane,
+  }) = MenuAct_Pane;
+
+  /// A track shown in the library (the engine opened the rows above it): the list scrolls to it.
+  const factory MenuAct.revealed({
+    /// Its root.
+    required String root,
+
+    /// The track.
+    required String track,
+  }) = MenuAct_Revealed;
+
+  /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
+  const factory MenuAct.copyAsked() = MenuAct_CopyAsked;
+
+  /// A family song made a favourite, or not (P5).
+  const factory MenuAct.favourite({
+    /// Its path.
+    required String path,
+  }) = MenuAct_Favourite;
+
+  /// Songs to send to an iPod (the iPod's dialog).
+  const factory MenuAct.sendToIpod({
+    /// Their root.
+    required String root,
+
+    /// The songs.
+    required List<String> tracks,
+  }) = MenuAct_SendToIpod;
+
+  /// Songs to take off an iPod (the iPod's dialog).
+  const factory MenuAct.removeFromIpod({
+    /// Their root.
+    required String root,
+
+    /// The songs.
+    required List<String> tracks,
+  }) = MenuAct_RemoveFromIpod;
+
+  /// An artist's picture to choose (the picture dialog).
+  const factory MenuAct.artistPicture({
+    /// The artist.
+    required String artist,
+  }) = MenuAct_ArtistPicture;
+}
+
+/// What only the interface knows yet, given with the menu.
+class MenuFacts {
+  /// The person may change the files (an editor and up, S3).
+  final bool editor;
+
+  /// There is an iPod to send the root's songs to (the desktop app's).
+  final bool sendToIpod;
+
+  /// A family library's song: whether it is one of the person's favourites.
+  final bool? favourite;
+
+  const MenuFacts({
+    required this.editor,
+    required this.sendToIpod,
+    this.favourite,
+  });
+
+  @override
+  int get hashCode =>
+      editor.hashCode ^ sendToIpod.hashCode ^ favourite.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MenuFacts &&
+          runtimeType == other.runtimeType &&
+          editor == other.editor &&
+          sendToIpod == other.sendToIpod &&
+          favourite == other.favourite;
+}
+
+@freezed
+sealed class MenuFor with _$MenuFor {
+  const MenuFor._();
+
+  /// A tree row: a track, a folder or group, a playlist, or a playlist's entry.
+  const factory MenuFor.row({
+    /// Its key.
+    required String key,
+  }) = MenuFor_Row;
+
+  /// A track in Details' album sheet (which adds "Show in library").
+  const factory MenuFor.track({
+    /// Its id.
+    required String track,
+  }) = MenuFor_Track;
+
+  /// An album's card in Details.
+  const factory MenuFor.album({
+    /// Its title.
+    required String title,
+
+    /// Its tracks, in the order they play.
+    required List<String> tracks,
+  }) = MenuFor_Album;
+
+  /// A list's card in Details (all songs, the liked ones, a playlist).
+  const factory MenuFor.list({
+    /// What list.
+    required ListKind kind,
+
+    /// Its name.
+    required String name,
+
+    /// A playlist's file.
+    String? path,
+
+    /// Its tracks, in its order.
+    required List<String> tracks,
+  }) = MenuFor_List;
+
+  /// What Details shows (its own ⋮): its songs queued; an artist's picture.
+  const factory MenuFor.shown({
+    /// The artist it shows, if it shows one.
+    String? artist,
+  }) = MenuFor_Shown;
+}
+
+/// An item of a menu.
+class MenuItem {
+  /// What it does (its glyph and row are the interface's, by it).
+  final String id;
+
+  /// What it says.
+  final Text label;
+
+  /// It removes or deletes.
+  final bool danger;
+
+  /// A rule above it.
+  final bool rule;
+
+  /// Shown, but not to be chosen.
+  final bool disabled;
+
+  const MenuItem({
+    required this.id,
+    required this.label,
+    required this.danger,
+    required this.rule,
+    required this.disabled,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      label.hashCode ^
+      danger.hashCode ^
+      rule.hashCode ^
+      disabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MenuItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          danger == other.danger &&
+          rule == other.rule &&
+          disabled == other.disabled;
+}
+
 /// A file renamed: its path before and after.
 class Moved {
   /// Its path before.
@@ -1080,6 +1264,15 @@ class Notice {
           runtimeType == other.runtimeType &&
           error == other.error &&
           info == other.info;
+}
+
+/// Which pane comes into view (a phone's).
+enum Pane {
+  /// The library's tree.
+  library_,
+
+  /// Details.
+  details,
 }
 
 /// One file of the chosen release's plan, as the table shows it.
@@ -1197,7 +1390,7 @@ class PlaylistDialogView {
   final String name;
 
   /// What the tracks added are (a menu's words).
-  final String label;
+  final Text label;
 
   /// In the queue's dialog.
   final bool sub;

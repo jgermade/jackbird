@@ -9,15 +9,14 @@ import { queueOf } from "../helpers/queue";
 import type { Levels } from "../helpers/levels";
 import { shuffledOrder } from "../helpers/order";
 import { dialogTrackIds } from "../helpers/selection";
-import { orderDetailPlaylist } from "../helpers/tracks";
 import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Scope, WizardTreeRow } from "../types";
-import { t, tn } from "./i18n";
+import { t } from "./i18n";
 import { library } from "./library";
 import { addToQueue, cueTracks, dropFromQueue, nowPlaying, playNext, playTracks, togglePlay } from "./player";
 import { preferences } from "./preferences";
 import { ui } from "./ui";
-import { showToast } from "./toast";
-import { act, ask, dispatch, onPlay, onRemoved, shelf } from "./ui-engine/library";
+import { say } from "./ui-engine";
+import { act, dispatch, onPlay, onRemoved, shelf } from "./ui-engine/library";
 import type { How } from "./ui-engine/library-wire";
 
 import { Opaque } from "./opaque";
@@ -51,21 +50,21 @@ onRemoved((rootId, tracks) => {
   dropFromQueue((item) => item.rootId === rootId && gone.has(item.trackId));
 });
 
+// Queued next or at the end, the engine says so itself (a `toast`).
 onPlay((play) => {
-  const items = queueOf(play.root, play.trackIds, play.label).items;
+  const label = say(play.label);
+  const items = queueOf(play.root, play.trackIds, label).items;
   if (play.how === "play") {
     const playing = $toRaw(nowPlaying.value);
     if (play.toggle && playing && playing.rootId === play.root && playing.trackId === play.toggle) togglePlay();
-    else playTracks(items, play.index, play.label);
+    else playTracks(items, play.index, label);
   } else if (play.how === "cue") {
     // Suggested, as a disc played is: nothing of it was queued on purpose.
-    cueTracks(items, play.label);
+    cueTracks(items, label);
   } else if (play.how === "next") {
-    playNext(items, play.label);
-    showToast(tn("message.playNext", items.length, { title: play.label }));
+    playNext(items, label);
   } else if (play.how === "end") {
-    addToQueue(items, play.label);
-    showToast(tn("message.queued", items.length, { title: play.label }));
+    addToQueue(items, label);
   }
 });
 
@@ -297,68 +296,11 @@ export function playFromTree(rowKey: string): void {
 }
 
 /**
- * What a track's menu acts on: the selection, in the order it plays, when
- * the track is in it; else the track alone.
- */
-export function menuTargets(trackId: string): string[] {
-  const root = current();
-  if (!root || !root.selectedTrackIds.includes(trackId)) {
-    return [trackId];
-  }
-  const chosen = new Set(root.selectedTrackIds);
-  return orderDetailPlaylist(root.tracks.filter((track) => chosen.has(track.id))).map((track) => track.id);
-}
-
-/** How many tracks a track's menu acts on (see menuTargets). */
-export function menuTargetCount(trackId: string): number {
-  const root = current();
-  return root?.selectedTrackIds.includes(trackId) ? root.selectedTrackIds.length : 1;
-}
-
-function queue(tracks: Track[], label: string, where: "next" | "end"): void {
-  const root = current();
-  if (!root || tracks.length === 0) {
-    return;
-  }
-  const items = tracks.map((track) => ({ rootId: root.id, trackId: track.id }));
-  if (where === "next") {
-    playNext(items, label);
-    showToast(tn("message.playNext", items.length, { title: label }));
-  } else {
-    addToQueue(items, label);
-    showToast(tn("message.queued", items.length, { title: label }));
-  }
-}
-
-/** Queues tracks of the active root (in the order they play), next or at the end. */
-export function queueTracks(trackIds: readonly string[], where: "next" | "end"): void {
-  const root = current();
-  if (!root) {
-    return;
-  }
-  const wanted = new Set(trackIds);
-  const tracks = orderDetailPlaylist(root.tracks.filter((track) => wanted.has(track.id)));
-  const label = tracks.length === 1 ? tracks[0].metadata.title || tracks[0].name : tn("tracks.count", tracks.length);
-  queue(tracks, label, where);
-}
-
-/** A folder row's (or a view's group's) tracks, in the order they play, and its name. */
-export async function folderTracks(rowKey: string): Promise<{ label: string; trackIds: string[] } | null> {
-  const found = await ask({ type: "play", row: rowKey, how: "list" });
-  return found ? { label: found.label, trackIds: found.trackIds } : null;
-}
-
-/**
  * What the album sheet shows, queued in the order it plays, its first track loaded paused (nothing
  * starts by itself): the app embedded in the landing page, ready for its play keys.
  */
 export function queueWhatIsShown(): void {
   play({ type: "play", how: "cue" });
-}
-
-/** Queues a folder row's tracks, in the order the folder plays them, next or at the end. */
-export function queueFolder(rowKey: string, where: "next" | "end"): void {
-  play({ type: "play", row: rowKey, how: where });
 }
 
 /**

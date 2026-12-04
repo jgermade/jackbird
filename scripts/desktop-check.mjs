@@ -60,6 +60,8 @@ const enginePlaylist = report.enginePlaylist;
 if (!enginePlaylist?.made || !enginePlaylist.liked || !enginePlaylist.written || !enginePlaylist.likedFile || !enginePlaylist.read) problems.push(`the engine's playlists: ${JSON.stringify(enginePlaylist)}`);
 const engineDelete = report.engineDelete;
 if (!engineDelete?.ok || !engineDelete.gone || !engineDelete.quarantined || engineDelete.held) problems.push(`the engine's deleting: ${JSON.stringify(engineDelete)}`);
+const engineMenu = report.engineMenu;
+if (!engineMenu?.items?.includes("queue") || !engineMenu.items.includes("show") || !engineMenu.toast) problems.push(`the engine's menus: ${JSON.stringify(engineMenu)}`);
 const engineDrop = report.engineDrop;
 if (!engineDrop?.open || engineDrop.songs !== 1 || !engineDrop.ok || engineDrop.added !== 1 || !engineDrop.written || !engineDrop.held) problems.push(`the engine's dropping: ${JSON.stringify(engineDrop)}`);
 for (const extension of [".mp3", ".flac"]) {

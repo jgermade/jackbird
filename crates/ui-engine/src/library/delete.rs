@@ -239,11 +239,22 @@ impl Library {
     /// Tracks out of a root and of the selection (a track's menu's: its other tracks stay), the
     /// dialog's tracks back to the selection; the queue follows ([`Patch::Removed`]).
     fn drop_tracks(&mut self, id: &str, ids: &[String]) {
+        let targeted = self.dialog.targets.take().is_some();
+        self.drop_tracks_keeping(id, ids, targeted);
+    }
+
+    /// Songs gone from a root behind the library's back (taken off an iPod): the others stay
+    /// selected.
+    pub(super) fn tracks_gone(&mut self, id: &str, ids: &[String]) {
+        self.drop_tracks_keeping(id, ids, true);
+    }
+
+    /// Tracks out of a root: `targeted`, the others stay selected; else the selection is cleared.
+    fn drop_tracks_keeping(&mut self, id: &str, ids: &[String], targeted: bool) {
         if ids.is_empty() {
             return;
         }
         let gone: HashSet<&str> = ids.iter().map(String::as_str).collect();
-        let targeted = self.dialog.targets.take().is_some();
         self.indexes.remove(id);
         let Some(root) = self.root_mut(id) else { return };
         root.tracks.retain(|track| !gone.contains(track.id.as_str()));

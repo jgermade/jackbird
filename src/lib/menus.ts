@@ -1,18 +1,27 @@
-// The rows' menus (the ⋮ key): what a track's, a folder's (or a view's
-// group's), a playlist's and a playlist entry's menu offers, and doing it.
-// The library's tree and the album sheet use the same ones.
-// See RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00 and 23:32, W4;
-// W8's plan for the playlists' items).
+// The rows' menus (the ⋮ key): a track's, a folder's (or a view's group's), a playlist's, a
+// playlist entry's, an album's and a list's card in Details, and Details' own. The engine makes
+// their items and does the one chosen (crates/ui-engine/src/library/menus.rs, P3's step 8); this
+// page gives each its glyph and row, tells the engine what only it knows (whether the person may
+// change the files, whether an iPod can take the songs, a family song's favourite), and does what
+// the engine asks of it (`menuAct`): a pane in view, the iPod's dialogs, the picture dialog.
+// See RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00 and 23:32, W4) and
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
-import type { WizardTreeRow } from "../types";
-import { askCopy, canCopyFrom } from "./copying";
-import { canChange, openSelectionFor } from "./editor";
+import { $toRaw } from "jq79";
+import { can } from "./account";
+import { editArtistPicture } from "./artists";
+import { tellIpods } from "./dropping";
 import { askRemove, askSend, canSendFrom } from "./ipod";
+import { library } from "./library";
 import { isFavourite, toggleFavourite } from "./mine";
-import { t, tn } from "./i18n";
-import { exportList, moveInPlaylist, openPlaylistDialog, removeFromPlaylist } from "./playlists";
+import { Opaque } from "./opaque";
 import { ui } from "./ui";
-import { activeRoot, folderTracks, goToGroup, menuTargetCount, menuTargets, playFromTree, playTrackIds, queueFolder, queueTracks, revealTrack, setCurrentRow } from "./workspace";
+import { say } from "./ui-engine";
+import { act, menu, onMenuAct } from "./ui-engine/library";
+import type { MenuAct, MenuFor } from "./ui-engine/library-wire";
+import { activeRoot } from "./workspace";
+
+export type { MenuFor };
 
 /** An item of a menu, as the theme's `Menu` takes it: its glyph, and the row it shares (`group`). */
 export type MenuItem = { id: string; label: string; danger?: boolean; rule?: boolean; icon?: string; group?: string; disabled?: boolean };
@@ -46,313 +55,70 @@ const ICONS: Record<string, string> = {
 /** Pairs that share a row, side by side. */
 const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "go", artist: "go", info: "file", rename: "file", up: "move", down: "move" };
 
-/** The items with their glyphs and rows. */
-function styled(items: MenuItem[]): MenuItem[] {
-  return items.map((item) => ({ ...item, icon: ICONS[item.id], group: GROUPS[item.id] }));
-}
-
-/** The items that change the folders: only for editors and up (S3); a listener's menus leave them out. */
-const CHANGES = new Set(["playlist", "edit", "rename", "renameList", "remove", "delete", "up", "down", "out"]);
-/** In the family library, anyone edits their own version and keeps their own playlists (F3). */
-const LIBRARY_CHANGES = new Set(["rename", "remove"]);
-
-function allowed(items: MenuItem[]): MenuItem[] {
-  const source = activeRoot.value.data?.source;
-  // Someone's music shared with one: theirs to rearrange (SH-D4); one keeps one's own version.
-  if (source?.kind === "library" && source.shelf !== undefined) return styled(items.filter((item) => !LIBRARY_CHANGES.has(item.id)));
-  // A listener's menus, and a folder's the browser can only read, leave out what changes the files.
-  if (canChange()) return styled(items);
-  const changes = source?.kind === "library" ? LIBRARY_CHANGES : CHANGES;
-  return styled(items.filter((item) => !changes.has(item.id)));
-}
-
-/** Where a track's menu is: the tree, or the album sheet (which adds "Show in library"). */
-export type TrackMenuPlace = "tree" | "sheet";
-
-/** A track's menu; with the selection when the track is in it (the labels say how many). */
-export function trackMenu(trackId: string, place: TrackMenuPlace): MenuItem[] {
-  const count = menuTargetCount(trackId);
-  const items: MenuItem[] = [
-    { id: "next", label: tn("menu.playNext", count) },
-    { id: "queue", label: tn("menu.addToQueue", count) },
-    { id: "playlist", label: tn("menu.addToPlaylist", count) },
-    { id: "album", label: t("menu.goToAlbum"), rule: true },
-    { id: "artist", label: t("menu.goToArtist") }
-  ];
-  if (place === "sheet") {
-    items.push({ id: "show", label: t("menu.showInLibrary") });
-  }
+/**
+ * A menu opened (the theme's `Menu` says so before it draws its items): the engine makes them for
+ * `target`. `track` is the track it is for, if any: a family song's favourite is the page's to know.
+ */
+export function openMenu(target: MenuFor, track?: string | null): void {
+  // Nothing of the menu before shows meanwhile (the desktop app's engine answers a moment later).
+  menu.items = new Opaque([]);
   const root = activeRoot.value.data;
-  // The iPod (the panel): songs of this machine's folders go to it; an iPod's songs leave it.
-  if (canSendFrom(root)) items.push({ id: "sendToIpod", label: tn("menu.sendToIpod", count), rule: true });
-  // Another tab: the songs copied there (lib/copying.ts).
-  if (canCopyFrom(root?.id)) items.push({ id: "copyTo", label: tn("menu.copyTo", count), rule: !canSendFrom(root) });
-  // The family library: one's favourites (F3).
-  const track = root?.source.kind === "library" ? root.tracks.find((one) => one.id === trackId) : undefined;
-  if (track) {
-    items.push({ id: "favourite", label: isFavourite(track.relativePath) ? t("menu.unfavourite") : t("menu.favourite") });
-  }
-  items.push(
-    { id: "edit", label: t("menu.edit"), rule: true },
-    { id: "info", label: t("menu.info") },
-    { id: "rename", label: tn("menu.rename", count) },
-    { id: "remove", label: tn("menu.remove", count), danger: true, rule: true }
-  );
-  if (root?.source.ipod) {
-    // Its songs are its database's: never edited, renamed or removed as a folder's files are.
-    const kept = items.filter((item) => !["edit", "rename", "remove", "playlist"].includes(item.id));
-    // In a browser it is only read, and its Rockbox library is files, not Apple's database: nothing
-    // is taken off it there (RECORD/2026-11-14.ipod-sync.WIP.md, W3 and W7).
-    if (root.source.ipod.web || root.source.ipod.library !== "apple") return styled(kept);
-    return styled([...kept, { id: "removeFromIpod", label: tn("menu.removeFromIpod", count), danger: true, rule: true }]);
-  }
-  return allowed(items);
+  const song = track && root?.source.kind === "library" ? root.tracks.find((one) => one.id === track) : undefined;
+  act({
+    type: "openMenu",
+    target,
+    facts: { editor: can("editor"), sendToIpod: canSendFrom(root), favourite: song ? isFavourite(song.relativePath) : null }
+  });
 }
 
-/** Asks which playlist to add tracks of the active root to. */
-function askPlaylist(trackIds: string[], label: string): void {
-  const root = activeRoot.value.data;
-  if (root && trackIds.length > 0) {
-    openPlaylistDialog({ mode: "add", rootId: root.id, trackIds, label });
-  }
+/** The items of the menu open, with their glyphs and rows. */
+export function menuItems(): MenuItem[] {
+  return menu.items.data.map((item) => ({
+    id: item.id,
+    label: say(item.label),
+    danger: item.danger,
+    rule: item.rule,
+    disabled: item.disabled,
+    icon: ICONS[item.id],
+    group: GROUPS[item.id]
+  }));
 }
 
-/** Does what a track's menu item says. */
-export function onTrackMenu(trackId: string, choice: string): void {
-  switch (choice) {
-    case "favourite": {
-      const track = activeRoot.value.data?.tracks.find((one) => one.id === trackId);
-      if (track) void toggleFavourite(track.relativePath);
-      break;
-    }
-    case "next":
-    case "queue":
-      queueTracks(menuTargets(trackId), choice === "next" ? "next" : "end");
-      break;
-    case "playlist": {
-      const targets = menuTargets(trackId);
-      const track = activeRoot.value.data?.tracks.find((item) => item.id === trackId);
-      askPlaylist(targets, targets.length === 1 && track ? track.metadata.title || track.name : tn("tracks.count", targets.length));
-      break;
-    }
-    case "album":
-    case "artist":
-      goToGroup(trackId, choice);
-      ui.pane = "details";
-      break;
-    case "show": {
-      const root = activeRoot.value.data;
-      if (root) {
-        revealTrack(root.id, trackId);
-      }
-      break;
-    }
-    case "copyTo": {
-      const root = activeRoot.value.data;
-      const targets = menuTargets(trackId);
-      const track = root?.tracks.find((item) => item.id === trackId);
-      if (root) askCopy(root.id, targets, targets.length === 1 && track ? track.metadata.title || track.name : tn("tracks.count", targets.length));
-      break;
-    }
-    case "sendToIpod":
-    case "removeFromIpod": {
-      const root = activeRoot.value.data;
-      if (root) void (choice === "sendToIpod" ? askSend(root.id, menuTargets(trackId)) : askRemove(root.id, menuTargets(trackId)));
-      break;
-    }
-    case "edit":
-      openSelectionFor(trackId, "edit");
-      break;
-    case "info":
-      openSelectionFor(trackId, "info");
-      break;
-    case "rename":
-      openSelectionFor(trackId, "rename");
-      break;
-    case "remove":
-      openSelectionFor(trackId, "danger");
-      break;
-  }
+/** An item chosen: the engine does it, or asks this page to (below). */
+export function chooseMenu(id: string): void {
+  act({ type: "chooseMenu", id });
 }
 
-/** A folder's (or a view's group's) menu; a playlist's offers deleting it rather than adding it to one. */
-export function folderMenu(playlist = false): MenuItem[] {
-  const items: MenuItem[] = [
-    { id: "play", label: t("menu.play") },
-    { id: "next", label: tn("menu.playNext", 1) },
-    { id: "queue", label: tn("menu.addToQueue", 1) }
-  ];
-  if (!playlist) {
-    items.push({ id: "playlist", label: tn("menu.addToPlaylist", 1) });
-    if (canCopyFrom(activeRoot.value.data?.id)) items.push({ id: "copyTo", label: tn("menu.copyTo", 1) });
-  }
-  items.push({ id: "details", label: t("menu.openInDetails"), rule: true });
-  if (playlist) {
-    items.push({ id: "delete", label: t("menu.deletePlaylist"), danger: true, rule: true });
-  }
-  return allowed(items);
-}
-
-/** Does what a folder's menu item says. */
-export function onFolderMenu(rowKey: string, choice: string): void {
-  switch (choice) {
-    case "play":
-      setCurrentRow(rowKey);
-      playFromTree(rowKey);
+/** What a menu's item asks of the interface. */
+function onAct(asked: MenuAct): void {
+  switch (asked.type) {
+    case "pane":
+      ui.pane = asked.pane;
       break;
-    case "next":
-    case "queue":
-      queueFolder(rowKey, choice === "next" ? "next" : "end");
-      break;
-    case "playlist":
-      void folderTracks(rowKey).then((found) => found && askPlaylist(found.trackIds, found.label));
-      break;
-    case "copyTo": {
-      const root = activeRoot.value.data;
-      void folderTracks(rowKey).then((found) => found && root && askCopy(root.id, found.trackIds, found.label));
-      break;
-    }
-    case "details":
-      setCurrentRow(rowKey);
-      ui.pane = "details";
-      break;
-  }
-}
-
-/** A list's card in Details (its ⋮): its songs queued, and, a playlist's file, renamed or deleted; any list exported. */
-export function listMenu(list: { kind: "all" | "liked" | "playlist"; trackIds: readonly string[] }): MenuItem[] {
-  const none = list.trackIds.length === 0;
-  const items: MenuItem[] = [
-    { id: "next", label: tn("menu.playNext", 1), disabled: none },
-    { id: "queue", label: tn("menu.addToQueue", 1), disabled: none }
-  ];
-  if (list.kind === "playlist") items.push({ id: "renameList", label: t("menu.renamePlaylist"), rule: true });
-  items.push({ id: "export", label: t("menu.exportPlaylist"), rule: list.kind !== "playlist", disabled: none });
-  if (list.kind === "playlist") items.push({ id: "delete", label: t("menu.deletePlaylist"), danger: true, rule: true });
-  return allowed(items);
-}
-
-/** Does what a list's card menu item says. */
-export function onListMenu(list: { name: string; path?: string; trackIds: readonly string[] }, choice: string): void {
-  const root = activeRoot.value.data;
-  if (!root) return;
-  switch (choice) {
-    case "next":
-    case "queue":
-      queueTracks(list.trackIds, choice === "next" ? "next" : "end");
-      break;
-    case "renameList":
-      if (list.path) openPlaylistDialog({ mode: "rename", rootId: root.id, path: list.path, name: list.name });
-      break;
-    case "delete":
-      if (list.path) openPlaylistDialog({ mode: "delete", rootId: root.id, path: list.path, name: list.name });
-      break;
-    case "export":
-      exportList(root.id, list.name, list.trackIds);
-      break;
-  }
-}
-
-/** An album's menu in the album sheet (its card's ⋮): its tracks played, queued or added, its artist, its place in the library. */
-export function albumMenu(): MenuItem[] {
-  const items: MenuItem[] = [
-    { id: "play", label: t("menu.play") },
-    { id: "next", label: tn("menu.playNext", 1) },
-    { id: "queue", label: tn("menu.addToQueue", 1) },
-    { id: "playlist", label: tn("menu.addToPlaylist", 1) }
-  ];
-  if (canCopyFrom(activeRoot.value.data?.id)) items.push({ id: "copyTo", label: tn("menu.copyTo", 1) });
-  items.push({ id: "artist", label: t("menu.goToArtist"), rule: true }, { id: "show", label: t("menu.showInLibrary") });
-  return allowed(items);
-}
-
-/** Does what an album's menu item says, on its tracks (in the order they play) and by its title. */
-export function onAlbumMenu(album: { title: string; trackIds: readonly string[] }, choice: string): void {
-  const [first] = album.trackIds;
-  const root = activeRoot.value.data;
-  if (!first || !root) return;
-  switch (choice) {
-    case "play":
-      playTrackIds(album.trackIds, album.title);
-      break;
-    case "next":
-    case "queue":
-      queueTracks(album.trackIds, choice === "next" ? "next" : "end");
-      break;
-    case "playlist":
-      askPlaylist([...album.trackIds], album.title);
-      break;
-    case "copyTo":
-      askCopy(root.id, [...album.trackIds], album.title);
-      break;
-    case "artist":
-      goToGroup(first, "artist");
-      break;
-    case "show":
-      revealTrack(root.id, first);
+    case "revealed":
+      // The engine opened the rows above it: the library comes into view and scrolls to it.
       ui.pane = "library";
+      ui.revealed += 1;
       break;
-  }
-}
-
-/** The extra items of a playlist entry's menu: move it, take it out. */
-function entryItems(row: WizardTreeRow, count: number): MenuItem[] {
-  const index = row.playlistIndex ?? 0;
-  const items: MenuItem[] = [];
-  if (index > 0) items.push({ id: "up", label: t("menu.moveUp") });
-  if (index < count - 1) items.push({ id: "down", label: t("menu.moveDown") });
-  items.push({ id: "out", label: t("menu.removeFromPlaylist"), danger: true });
-  items[0].rule = true;
-  return items;
-}
-
-/** How many entries the playlist of a row has. */
-function entryCount(row: WizardTreeRow): number {
-  return activeRoot.value.data?.playlists.find((playlist) => playlist.path === row.playlist)?.entries.length ?? 0;
-}
-
-/** A tree row's menu: a track's, a folder's or group's, a playlist's, or a playlist entry's (found or missing). */
-export function rowMenu(row: WizardTreeRow): MenuItem[] {
-  if (row.kind === "album") {
-    return allowed(folderMenu(!!row.playlist));
-  }
-  const entry = row.playlist !== undefined && row.playlistIndex !== undefined ? entryItems(row, entryCount(row)) : [];
-  if (!row.trackId) {
-    return styled(entry.map((item, at) => (at === 0 ? { ...item, rule: false } : item)));
-  }
-  const items = trackMenu(row.trackId, "tree");
-  if (entry.length === 0) {
-    return allowed(items);
-  }
-  // The entry's own items go before the track's danger zone.
-  const danger = items.findIndex((item) => item.danger);
-  return allowed([...items.slice(0, danger), ...entry, ...items.slice(danger)]);
-}
-
-/** Does what a tree row's menu item says. */
-export function onRowMenu(row: WizardTreeRow, choice: string): void {
-  const root = activeRoot.value.data;
-  if (row.kind === "album") {
-    if (choice === "delete" && root && row.playlist) {
-      openPlaylistDialog({ mode: "delete", rootId: root.id, path: row.playlist, name: row.label });
-    } else {
-      onFolderMenu(row.key, choice);
+    case "copyAsked":
+      // Whether an iPod can be written is known once it is looked for.
+      void tellIpods();
+      break;
+    case "favourite":
+      void toggleFavourite(asked.path);
+      break;
+    case "sendToIpod":
+      void askSend(asked.root, asked.tracks);
+      break;
+    case "removeFromIpod":
+      askRemove(asked.root, asked.tracks);
+      break;
+    case "artistPicture": {
+      const root = $toRaw(library).activeRootId;
+      if (root) void editArtistPicture(root, asked.artist);
+      break;
     }
-    return;
-  }
-  if (root && row.playlist !== undefined && row.playlistIndex !== undefined && (choice === "up" || choice === "down" || choice === "out")) {
-    const index = row.playlistIndex;
-    if (choice === "out") {
-      void removeFromPlaylist(root.id, row.playlist, index);
-    } else {
-      const to = choice === "up" ? index - 1 : index + 1;
-      // The current row moves with the entry.
-      void moveInPlaylist(root.id, row.playlist, index, to);
-      setCurrentRow(`@pl:${row.playlist}#${to}`);
-    }
-    return;
-  }
-  if (row.trackId) {
-    onTrackMenu(row.trackId, choice);
   }
 }
+
+onMenuAct(onAct);

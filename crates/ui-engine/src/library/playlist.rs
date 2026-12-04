@@ -65,7 +65,7 @@ pub struct PlaylistDialogView {
     /// Its name.
     pub name: String,
     /// What the tracks added are (a menu's words).
-    pub label: String,
+    pub label: Text,
     /// In the queue's dialog.
     pub sub: bool,
     /// Adding: the root's playlists, by name.
@@ -93,7 +93,7 @@ pub(super) struct Dialog {
     tracks: Vec<String>,
     path: Option<String>,
     name: String,
-    label: String,
+    label: Text,
     sub: bool,
     typed: String,
     error: Option<Text>,
@@ -608,7 +608,7 @@ impl Library {
         tracks: Vec<String>,
         path: Option<String>,
         name: String,
-        label: String,
+        label: Text,
         sub: bool,
     ) {
         self.lists.dialog = Dialog {

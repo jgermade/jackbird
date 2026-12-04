@@ -7,7 +7,6 @@
 
 import { $toRaw } from "jq79";
 import type { SampleList } from "../helpers/samples";
-import { collectFolderPaths } from "../helpers/tracks";
 import type { GroupingMode, LibraryView, RootSource, RootWorkspace, Track } from "../types";
 import { withCovers } from "./covers";
 import { t } from "./i18n";
@@ -16,19 +15,7 @@ import { dropFromQueue } from "./player";
 import { forgetRecent, rememberClosed } from "./recent";
 import { pickSource } from "./sources";
 import type { ServiceClient } from "./sources/service";
-import { activate, addRoot, beforeChange, dispatch, recordChanges } from "./ui-engine/library";
-
-/**
- * Replaces the roots with `update(current)`, as a setState updater would; what it changed in their
- * tracks, records and playlists is told to the engine, which keeps them (P2).
- */
-export function updateRoots(update: (roots: RootWorkspace[]) => RootWorkspace[]): void {
-  beforeChange();
-  const before = $toRaw(library).roots;
-  const after = update(before);
-  library.roots = after;
-  recordChanges(before, after);
-}
+import { activate, addRoot, dispatch } from "./ui-engine/library";
 
 /**
  * What an iPod's root keeps on its shelf when `next` replaces its source: the tracks it showed when
@@ -176,27 +163,4 @@ export function closeRoot(rootId: string): void {
   if (activeRootId === rootId) {
     library.activeRootId = (nextRoots[index] ?? nextRoots[index - 1] ?? null)?.id ?? null;
   }
-}
-
-/**
- * Opens a track's root at that track: its folders open in the tree and it
- * becomes the current row, so the album sheet shows its folder. The
- * selection stays as it is.
- */
-export function showInLibrary(rootId: string, trackId: string): void {
-  library.activeRootId = rootId;
-  activate(rootId);
-  updateRoots((roots) =>
-    roots.map((root) => {
-      const track = root.id === rootId ? root.tracks.find((item) => item.id === trackId) : undefined;
-      if (!track) {
-        return root;
-      }
-      return {
-        ...root,
-        expandedAlbums: [...new Set([...root.expandedAlbums, ...collectFolderPaths([track])])],
-        activeRowKey: `track:${track.id}`
-      };
-    })
-  );
 }

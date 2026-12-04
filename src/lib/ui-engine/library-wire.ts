@@ -9,7 +9,7 @@ import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
-export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; allTracks?: boolean; family?: boolean; shared?: boolean };
+export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; ipodApple?: boolean; allTracks?: boolean; family?: boolean; shared?: boolean };
 
 /** Whose tags a save changes in the family library: everyone's, or one's own version. */
 export type Scope = "family" | "mine";
@@ -49,7 +49,7 @@ export type DropView = {
   error: Text | null;
 };
 export type CopyTab = { id: string; label: string; kind: TargetKind | null; why: Text | null };
-export type CopyView = { open: boolean; label: string; tabs: CopyTab[] };
+export type CopyView = { open: boolean; label: Text; tabs: CopyTab[] };
 export type CopyResult = "added" | "existing" | "failed";
 
 /** The album lookup (library/lookup.rs; its reading of the answers, domain/lookup.rs). */
@@ -155,7 +155,7 @@ export type PlaylistDialogView = {
   root: string | null;
   path: string | null;
   name: string;
-  label: string;
+  label: Text;
   sub: boolean;
   choices: { path: string; name: string; count: number }[];
   problem: Text | null;
@@ -188,17 +188,10 @@ export type LibraryIntent =
   | { type: "refreshRoot"; root: string }
   | { type: "rescanRoot"; root: string }
   | { type: "closeRoot"; root: string }
-  | {
-      type: "record";
-      root: string;
-      put?: Track[];
-      removed?: string[];
-      records?: Record<string, MetaRecord>;
-      recordsRemoved?: string[];
-      artists?: Record<string, string> | null;
-      playlists?: Playlist[];
-      place?: Place;
-    }
+  | { type: "artistPicture"; root: string; artist: string; picture?: string | null }
+  | { type: "tracksGone"; root: string; tracks: string[] }
+  | { type: "openMenu"; target: MenuFor; facts?: MenuFacts }
+  | { type: "chooseMenu"; id: string }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
   | ({ type: "settings" } & Settings)
@@ -282,7 +275,6 @@ export type Settings = {
 export type How = "play" | "next" | "end" | "cue" | "list";
 
 /** A root's view, open folders, current row and selection, as a module not moved yet left them. */
-export type Place = { view: LibraryView; expandedAlbums: string[]; activeRowKey: string | null; selected: string[]; anchor: string | null };
 
 /** What the session keeps of the open roots (library/session.rs): the host adds each one's handle and grouping. */
 export type Kept = {
@@ -412,7 +404,11 @@ export type LibraryPatch =
   | ({ part: "notice" } & Notice)
   | ({ part: "shelf" } & ShelfPatch)
   | ({ part: "search" } & SearchView)
-  | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null }
+  | { part: "play"; root: string; trackIds: string[]; index: number; label: Text; how: How; toggle: string | null }
+  | { part: "artists"; root: string; artists: Record<string, string> | null }
+  | ({ part: "toast" } & Text)
+  | { part: "menu"; items: MenuItem[] }
+  | ({ part: "menuAct" } & MenuAct)
   | ({ part: "writing" } & Writing)
   | ({ part: "dialog" } & DialogView)
   | ({ part: "dialogForm" } & TrackMetadata)
@@ -426,3 +422,30 @@ export type LibraryPatch =
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };
+
+/** What a menu is for (library/menus.rs). */
+export type MenuFor =
+  | { type: "row"; key: string }
+  | { type: "track"; track: string }
+  | { type: "album"; title: string; tracks: string[] }
+  | { type: "list"; kind: "all" | "liked" | "playlist"; name: string; path?: string | null; tracks: string[] }
+  | { type: "shown"; artist?: string | null };
+
+/** What only the interface knows yet, given with the menu. */
+export type MenuFacts = { editor?: boolean; sendToIpod?: boolean; favourite?: boolean | null };
+
+/** An item of a menu: its glyph and row are the interface's, by its id. */
+export type MenuItem = { id: string; label: Text; danger: boolean; rule: boolean; disabled: boolean };
+
+/** Which pane comes into view (a phone's). */
+export type Pane = "library" | "details";
+
+/** What a menu's item asks of the interface, where it is still its own. */
+export type MenuAct =
+  | { type: "pane"; pane: Pane }
+  | { type: "revealed"; root: string; track: string }
+  | { type: "copyAsked" }
+  | { type: "favourite"; path: string }
+  | { type: "sendToIpod"; root: string; tracks: string[] }
+  | { type: "removeFromIpod"; root: string; tracks: string[] }
+  | { type: "artistPicture"; artist: string };

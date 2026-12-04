@@ -4,10 +4,9 @@
 // folders, the desktop app's, a server's, an iPod's, the samples), and what it sends is copied into
 // the `library` store, which every view and module reads as before.
 //
-// The store is a mirror: the engine owns the roots, their tracks and their `.meta/`. The modules not
-// moved yet (the editor, renaming, the verifier, artists' pictures, playlists, the iPod: P3–P5) still
-// change it through `updateRoots` (lib/roots.ts), which tells the engine what they changed
-// (`record`), their view, open folders, current row and selection included.
+// The store is a mirror: the engine owns the roots, their tracks and their `.meta/`. Since P3, step
+// 8, nothing else writes them: a module tells the engine what happened (an artist's picture chosen,
+// songs taken off an iPod) and the engine's patches carry it back.
 //
 // Step 7: in the desktop app the engine runs in the app's Rust process (src-tauri/src/engine.rs,
 // crates/ui-engine-host/src/library.rs): a desktop folder's effects run there, natively, and only
@@ -22,6 +21,10 @@
 // file's write (`saveTags` effect, run here with the root's source, or natively for a desktop
 // folder), says which file is being written (`writing`, into lib/progress.ts) and ends with
 // `jobDone`, which the page that started it waits for.
+//
+// P3, step 8: the rows' menus are the engine's (library/menus.rs): `openMenu` makes the items
+// (`menu`, into the `menu` store), `chooseMenu` does the one chosen, and what only the interface
+// can do comes back as a `menuAct` (lib/menus.ts). What it queues it says as a `toast`.
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
@@ -32,8 +35,9 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Notice, Place, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
+import { showToast } from "../toast";
 import { ui } from "../ui";
 import { emptyMetadata } from "../../helpers/metadata";
 import { TagError } from "../tags";
@@ -203,6 +207,16 @@ export const copying = $reactive({
 });
 
 /** The album lookup as the engine keeps it (library/lookup.rs); its requests are the page's (lib/lookup.ts). */
+/** The items of the menu open (library/menus.rs), as the engine made them. */
+export const menu = $reactive({ items: new Opaque<MenuItem[]>([]) });
+
+/** Does what a menu's item asks of the interface (lib/menus.ts). */
+let menuActor: (act: MenuAct) => void = () => undefined;
+
+export function onMenuAct(run: (act: MenuAct) => void): void {
+  menuActor = run;
+}
+
 export const lookup = $reactive({
   album: "",
   artist: "",
@@ -350,7 +364,7 @@ function apply(patch: LibraryPatch): void {
           loadingMetadata: view.loading,
           loadedCount: view.loaded,
           total: view.total ?? undefined,
-          // The engine's own (what a module changed reached it first: `recordChanges`); the same
+          // The engine's own; the same
           // arrays when nothing changed, so a view comparing them is not woken.
           view: view.view,
           expandedAlbums: same(base.expandedAlbums, view.expandedAlbums) ? base.expandedAlbums : view.expandedAlbums,
@@ -482,7 +496,7 @@ function apply(patch: LibraryPatch): void {
     }
     case "copy": {
       copying.open = patch.open;
-      copying.label = patch.label;
+      copying.label = say(patch.label);
       copying.tabs = new Opaque(patch.tabs.map((tab) => ({ ...tab, why: tab.why ? say(tab.why) : "" })));
       break;
     }
@@ -492,7 +506,7 @@ function apply(patch: LibraryPatch): void {
       break;
     case "playlistDialog": {
       const view: PlaylistDialogView = patch;
-      const shown = view.open ? { mode: view.mode, rootId: view.root ?? "", path: view.path ?? "", name: view.name, label: view.label, sub: view.sub } : null;
+      const shown = view.open ? { mode: view.mode, rootId: view.root ?? "", path: view.path ?? "", name: view.name, label: say(view.label), sub: view.sub } : null;
       if (!same(ui.playlist, shown)) ui.playlist = shown;
       if (playlistForm.rootId !== (view.root ?? "")) playlistForm.rootId = view.root ?? "";
       if (!same(playlistForm.choices.data, view.choices)) playlistForm.choices = new Opaque(view.choices);
@@ -508,6 +522,27 @@ function apply(patch: LibraryPatch): void {
       const done = jobs.get(patch.job);
       jobs.delete(patch.job);
       done?.({ ok: patch.ok, stale: patch.stale });
+      break;
+    }
+    case "artists": {
+      const artists = patch.artists ?? undefined;
+      library.roots = library.roots.map((root) => (root.id === patch.root ? { ...root, metaSnapshot: { ...root.metaSnapshot, artists } } : root));
+      // A desktop folder's pictures are in its `.meta/covers/`: the one the page has is written there.
+      const vfs = held.get(patch.root)?.source.vfs;
+      if (nativeRoots.has(patch.root) && vfs) void writeCovers(vfs, { version: 1, tracks: {}, artists });
+      break;
+    }
+    case "toast": {
+      const { part: _, ...text } = patch;
+      showToast(say(text));
+      break;
+    }
+    case "menu":
+      menu.items = new Opaque(patch.items);
+      break;
+    case "menuAct": {
+      const { part: _, ...asked } = patch;
+      menuActor(asked);
       break;
     }
     case "play":
@@ -638,11 +673,6 @@ export function act(intent: LibraryIntent): void {
   else void done.then(flushNow);
 }
 
-/** The tracks a `play` intent finds, without playing them (a menu's). */
-export async function ask(intent: Extract<LibraryIntent, { type: "play" }>): Promise<Play | null> {
-  return (await send({ intent: { ...intent, how: "list" } }))[0] ?? null;
-}
-
 /** Waits until every patch the engine has sent so far is in the store. */
 function settled(): Promise<void> {
   return new Promise((resolve) => {
@@ -668,6 +698,8 @@ function capsOf(source: RootSource): Caps {
     readOnly: !!source.readOnly,
     sums: !!source.scanSums,
     ipod: !!source.ipod,
+    // An iPod's Apple library, in the desktop app: its songs can be taken off it.
+    ipodApple: !!source.ipod && !source.ipod.web && source.ipod.library === "apple",
     allTracks: !!source.isTrack,
     family: source.kind === "library",
     shared: source.shelf !== undefined
@@ -726,60 +758,6 @@ function release(rootId: string): void {
   for (const waiter of flushes.get(rootId) ?? []) waiter.resolve();
   flushes.delete(rootId);
 }
-
-/**
- * What the modules not moved yet changed in the store (`updateRoots`), told to the engine: the
- * tracks, records, artists' pictures and playlists whose objects are new.
- */
-export function recordChanges(before: readonly RootWorkspace[], after: readonly RootWorkspace[]): void {
-  const was = new Map(before.map((root) => [root.id, root]));
-  for (const root of after) {
-    const old = was.get(root.id);
-    if (!old || !held.has(root.id)) continue;
-    const intent: Extract<LibraryIntent, { type: "record" }> = { type: "record", root: root.id };
-    let changed = false;
-    if (old.tracks !== root.tracks) {
-      const oldById = new Map(old.tracks.map((track) => [track.id, track]));
-      const ids = new Set(root.tracks.map((track) => track.id));
-      const put = root.tracks.filter((track) => oldById.get(track.id) !== track);
-      const removed = old.tracks.filter((track) => !ids.has(track.id)).map((track) => track.id);
-      if (put.length || removed.length) Object.assign(intent, { put, removed }), (changed = true);
-    }
-    if (old.metaSnapshot !== root.metaSnapshot) {
-      const records = Object.fromEntries(Object.entries(root.metaSnapshot.tracks).filter(([path, record]) => old.metaSnapshot.tracks[path] !== record));
-      const recordsRemoved = Object.keys(old.metaSnapshot.tracks).filter((path) => !(path in root.metaSnapshot.tracks));
-      if (Object.keys(records).length || recordsRemoved.length) Object.assign(intent, { records, recordsRemoved }), (changed = true);
-      if (old.metaSnapshot.artists !== root.metaSnapshot.artists) Object.assign(intent, { artists: root.metaSnapshot.artists ?? null }), (changed = true);
-    }
-    if (old.playlists !== root.playlists) Object.assign(intent, { playlists: root.playlists ?? [] }), (changed = true);
-    if (
-      old.view !== root.view ||
-      old.activeRowKey !== root.activeRowKey ||
-      old.selectionAnchorTrackId !== root.selectionAnchorTrackId ||
-      !same(old.expandedAlbums, root.expandedAlbums) ||
-      !same(old.selectedTrackIds, root.selectedTrackIds)
-    ) {
-      const place: Place = {
-        view: root.view ?? "files",
-        expandedAlbums: [...root.expandedAlbums],
-        activeRowKey: root.activeRowKey,
-        selected: [...root.selectedTrackIds],
-        anchor: root.selectionAnchorTrackId
-      };
-      Object.assign(intent, { place });
-      changed = true;
-    }
-    if (!changed) continue;
-    void dispatch(intent);
-    // The pictures the page has that a desktop folder lacks (one the editor set): written there,
-    // as the page's own writing of `.meta/` did.
-    const vfs = held.get(root.id)?.source.vfs;
-    if (nativeRoots.has(root.id) && vfs && (intent.records || intent.artists !== undefined)) void writeCovers(vfs, root.metaSnapshot);
-  }
-}
-
-/** The store as the engine left it, before a module changes it: nothing it sent is lost under the change. */
-export const beforeChange = flushNow;
 
 /** Tells the engine which root is in front (the interface chose it otherwise). */
 export function activate(rootId: string | null): void {

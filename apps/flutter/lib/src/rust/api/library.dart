@@ -177,6 +177,21 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// What to do.
     required How how,
   }) = LibraryIntent_Play;
+
+  /// A menu opened: its items come as a `Menu` patch.
+  const factory LibraryIntent.openMenu({
+    /// What it is for.
+    required MenuFor target,
+
+    /// What only the interface knows yet.
+    required MenuFacts facts,
+  }) = LibraryIntent_OpenMenu;
+
+  /// An item of the menu open chosen.
+  const factory LibraryIntent.chooseMenu({
+    /// Its id.
+    required String id,
+  }) = LibraryIntent_ChooseMenu;
 }
 
 @freezed
@@ -234,7 +249,7 @@ sealed class LibraryPatch with _$LibraryPatch {
     required int index,
 
     /// The queue's name.
-    required String label,
+    required Text label,
 
     /// What to do with them.
     required How how,
@@ -331,6 +346,27 @@ sealed class LibraryPatch with _$LibraryPatch {
 
   /// The album lookup (F2 draws it; its requests are not made here yet).
   const factory LibraryPatch.lookup(LookupView field0) = LibraryPatch_Lookup;
+
+  /// A root's artists' pictures, as they changed (by artist's name; no picture is drawn here yet).
+  const factory LibraryPatch.artists({
+    /// The root.
+    required String root,
+
+    /// Its pictures, by artist.
+    Map<String, String>? artists,
+  }) = LibraryPatch_Artists;
+
+  /// A short word that comes and goes by itself: tracks queued.
+  const factory LibraryPatch.toast(Text field0) = LibraryPatch_Toast;
+
+  /// The items of the menu open.
+  const factory LibraryPatch.menu({
+    /// Its items, in order.
+    required List<MenuItem> items,
+  }) = LibraryPatch_Menu;
+
+  /// What a menu's item asks of the interface (its panes, the iPod's and the picture's dialogs).
+  const factory LibraryPatch.menuAct(MenuAct field0) = LibraryPatch_MenuAct;
 
   /// A job ended (none is started from here yet: F2's dialogs).
   const factory LibraryPatch.jobDone({

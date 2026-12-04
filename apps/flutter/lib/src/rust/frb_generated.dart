@@ -629,6 +629,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MenuAct dco_decode_box_autoadd_menu_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_menu_act(raw);
+  }
+
+  @protected
+  MenuFacts dco_decode_box_autoadd_menu_facts(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_menu_facts(raw);
+  }
+
+  @protected
+  MenuFor dco_decode_box_autoadd_menu_for(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_menu_for(raw);
+  }
+
+  @protected
   Metadata dco_decode_box_autoadd_metadata(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_metadata(raw);
@@ -734,17 +752,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Caps dco_decode_caps(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return Caps(
       bulk: dco_decode_bool(arr[0]),
       listed: dco_decode_bool(arr[1]),
       readOnly: dco_decode_bool(arr[2]),
       sums: dco_decode_bool(arr[3]),
       ipod: dco_decode_bool(arr[4]),
-      allTracks: dco_decode_bool(arr[5]),
-      family: dco_decode_bool(arr[6]),
-      shared: dco_decode_bool(arr[7]),
+      ipodApple: dco_decode_bool(arr[5]),
+      allTracks: dco_decode_bool(arr[6]),
+      family: dco_decode_bool(arr[7]),
+      shared: dco_decode_bool(arr[8]),
     );
   }
 
@@ -786,7 +805,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return CopyView(
       open: dco_decode_bool(arr[0]),
-      label: dco_decode_String(arr[1]),
+      label: dco_decode_text(arr[1]),
       tabs: dco_decode_list_copy_tab(arr[2]),
     );
   }
@@ -1073,6 +1092,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           track: dco_decode_opt_String(raw[2]),
           how: dco_decode_how(raw[3]),
         );
+      case 20:
+        return LibraryIntent_OpenMenu(
+          target: dco_decode_box_autoadd_menu_for(raw[1]),
+          facts: dco_decode_box_autoadd_menu_facts(raw[2]),
+        );
+      case 21:
+        return LibraryIntent_ChooseMenu(id: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
     }
@@ -1107,7 +1133,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           root: dco_decode_String(raw[1]),
           trackIds: dco_decode_list_String(raw[2]),
           index: dco_decode_u_32(raw[3]),
-          label: dco_decode_String(raw[4]),
+          label: dco_decode_box_autoadd_text(raw[4]),
           how: dco_decode_how(raw[5]),
           toggle: dco_decode_opt_String(raw[6]),
         );
@@ -1159,6 +1185,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 16:
         return LibraryPatch_Lookup(dco_decode_box_autoadd_lookup_view(raw[1]));
       case 17:
+        return LibraryPatch_Artists(
+          root: dco_decode_String(raw[1]),
+          artists: dco_decode_opt_Map_String_String_None(raw[2]),
+        );
+      case 18:
+        return LibraryPatch_Toast(dco_decode_box_autoadd_text(raw[1]));
+      case 19:
+        return LibraryPatch_Menu(items: dco_decode_list_menu_item(raw[1]));
+      case 20:
+        return LibraryPatch_MenuAct(dco_decode_box_autoadd_menu_act(raw[1]));
+      case 21:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
@@ -1317,6 +1354,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<LookupSource> dco_decode_list_lookup_source(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_lookup_source).toList();
+  }
+
+  @protected
+  List<MenuItem> dco_decode_list_menu_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_menu_item).toList();
   }
 
   @protected
@@ -1506,6 +1549,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MenuAct dco_decode_menu_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return MenuAct_Pane(pane: dco_decode_pane(raw[1]));
+      case 1:
+        return MenuAct_Revealed(
+          root: dco_decode_String(raw[1]),
+          track: dco_decode_String(raw[2]),
+        );
+      case 2:
+        return MenuAct_CopyAsked();
+      case 3:
+        return MenuAct_Favourite(path: dco_decode_String(raw[1]));
+      case 4:
+        return MenuAct_SendToIpod(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
+      case 5:
+        return MenuAct_RemoveFromIpod(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
+      case 6:
+        return MenuAct_ArtistPicture(artist: dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  MenuFacts dco_decode_menu_facts(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return MenuFacts(
+      editor: dco_decode_bool(arr[0]),
+      sendToIpod: dco_decode_bool(arr[1]),
+      favourite: dco_decode_opt_box_autoadd_bool(arr[2]),
+    );
+  }
+
+  @protected
+  MenuFor dco_decode_menu_for(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return MenuFor_Row(key: dco_decode_String(raw[1]));
+      case 1:
+        return MenuFor_Track(track: dco_decode_String(raw[1]));
+      case 2:
+        return MenuFor_Album(
+          title: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
+      case 3:
+        return MenuFor_List(
+          kind: dco_decode_list_kind(raw[1]),
+          name: dco_decode_String(raw[2]),
+          path: dco_decode_opt_String(raw[3]),
+          tracks: dco_decode_list_String(raw[4]),
+        );
+      case 4:
+        return MenuFor_Shown(artist: dco_decode_opt_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  MenuItem dco_decode_menu_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return MenuItem(
+      id: dco_decode_String(arr[0]),
+      label: dco_decode_text(arr[1]),
+      danger: dco_decode_bool(arr[2]),
+      rule: dco_decode_bool(arr[3]),
+      disabled: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
   Metadata dco_decode_metadata(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1545,6 +1675,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       error: dco_decode_opt_box_autoadd_text(arr[0]),
       info: dco_decode_opt_box_autoadd_text(arr[1]),
     );
+  }
+
+  @protected
+  Map<String, String>? dco_decode_opt_Map_String_String_None(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_Map_String_String_None(raw);
   }
 
   @protected
@@ -1704,6 +1840,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Pane dco_decode_pane(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Pane.values[raw as int];
+  }
+
+  @protected
   Patch dco_decode_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
@@ -1772,7 +1914,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       root: dco_decode_opt_String(arr[2]),
       path: dco_decode_opt_String(arr[3]),
       name: dco_decode_String(arr[4]),
-      label: dco_decode_String(arr[5]),
+      label: dco_decode_text(arr[5]),
       sub: dco_decode_bool(arr[6]),
       choices: dco_decode_list_playlist_choice(arr[7]),
       problem: dco_decode_opt_box_autoadd_text(arr[8]),
@@ -2484,6 +2626,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MenuAct sse_decode_box_autoadd_menu_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_menu_act(deserializer));
+  }
+
+  @protected
+  MenuFacts sse_decode_box_autoadd_menu_facts(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_menu_facts(deserializer));
+  }
+
+  @protected
+  MenuFor sse_decode_box_autoadd_menu_for(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_menu_for(deserializer));
+  }
+
+  @protected
   Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_metadata(deserializer));
@@ -2597,6 +2757,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_readOnly = sse_decode_bool(deserializer);
     var var_sums = sse_decode_bool(deserializer);
     var var_ipod = sse_decode_bool(deserializer);
+    var var_ipodApple = sse_decode_bool(deserializer);
     var var_allTracks = sse_decode_bool(deserializer);
     var var_family = sse_decode_bool(deserializer);
     var var_shared = sse_decode_bool(deserializer);
@@ -2606,6 +2767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       readOnly: var_readOnly,
       sums: var_sums,
       ipod: var_ipod,
+      ipodApple: var_ipodApple,
       allTracks: var_allTracks,
       family: var_family,
       shared: var_shared,
@@ -2645,7 +2807,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CopyView sse_decode_copy_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_open = sse_decode_bool(deserializer);
-    var var_label = sse_decode_String(deserializer);
+    var var_label = sse_decode_text(deserializer);
     var var_tabs = sse_decode_list_copy_tab(deserializer);
     return CopyView(open: var_open, label: var_label, tabs: var_tabs);
   }
@@ -2960,6 +3122,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_track = sse_decode_opt_String(deserializer);
         var var_how = sse_decode_how(deserializer);
         return LibraryIntent_Play(row: var_row, track: var_track, how: var_how);
+      case 20:
+        var var_target = sse_decode_box_autoadd_menu_for(deserializer);
+        var var_facts = sse_decode_box_autoadd_menu_facts(deserializer);
+        return LibraryIntent_OpenMenu(target: var_target, facts: var_facts);
+      case 21:
+        var var_id = sse_decode_String(deserializer);
+        return LibraryIntent_ChooseMenu(id: var_id);
       default:
         throw UnimplementedError('');
     }
@@ -3002,7 +3171,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_root = sse_decode_String(deserializer);
         var var_trackIds = sse_decode_list_String(deserializer);
         var var_index = sse_decode_u_32(deserializer);
-        var var_label = sse_decode_String(deserializer);
+        var var_label = sse_decode_box_autoadd_text(deserializer);
         var var_how = sse_decode_how(deserializer);
         var var_toggle = sse_decode_opt_String(deserializer);
         return LibraryPatch_Play(
@@ -3078,6 +3247,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_box_autoadd_lookup_view(deserializer);
         return LibraryPatch_Lookup(var_field0);
       case 17:
+        var var_root = sse_decode_String(deserializer);
+        var var_artists = sse_decode_opt_Map_String_String_None(deserializer);
+        return LibraryPatch_Artists(root: var_root, artists: var_artists);
+      case 18:
+        var var_field0 = sse_decode_box_autoadd_text(deserializer);
+        return LibraryPatch_Toast(var_field0);
+      case 19:
+        var var_items = sse_decode_list_menu_item(deserializer);
+        return LibraryPatch_Menu(items: var_items);
+      case 20:
+        var var_field0 = sse_decode_box_autoadd_menu_act(deserializer);
+        return LibraryPatch_MenuAct(var_field0);
+      case 21:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
@@ -3342,6 +3524,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <LookupSource>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_lookup_source(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MenuItem> sse_decode_list_menu_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MenuItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_menu_item(deserializer));
     }
     return ans_;
   }
@@ -3664,6 +3858,105 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MenuAct sse_decode_menu_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_pane = sse_decode_pane(deserializer);
+        return MenuAct_Pane(pane: var_pane);
+      case 1:
+        var var_root = sse_decode_String(deserializer);
+        var var_track = sse_decode_String(deserializer);
+        return MenuAct_Revealed(root: var_root, track: var_track);
+      case 2:
+        return MenuAct_CopyAsked();
+      case 3:
+        var var_path = sse_decode_String(deserializer);
+        return MenuAct_Favourite(path: var_path);
+      case 4:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuAct_SendToIpod(root: var_root, tracks: var_tracks);
+      case 5:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuAct_RemoveFromIpod(root: var_root, tracks: var_tracks);
+      case 6:
+        var var_artist = sse_decode_String(deserializer);
+        return MenuAct_ArtistPicture(artist: var_artist);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  MenuFacts sse_decode_menu_facts(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_editor = sse_decode_bool(deserializer);
+    var var_sendToIpod = sse_decode_bool(deserializer);
+    var var_favourite = sse_decode_opt_box_autoadd_bool(deserializer);
+    return MenuFacts(
+      editor: var_editor,
+      sendToIpod: var_sendToIpod,
+      favourite: var_favourite,
+    );
+  }
+
+  @protected
+  MenuFor sse_decode_menu_for(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_key = sse_decode_String(deserializer);
+        return MenuFor_Row(key: var_key);
+      case 1:
+        var var_track = sse_decode_String(deserializer);
+        return MenuFor_Track(track: var_track);
+      case 2:
+        var var_title = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuFor_Album(title: var_title, tracks: var_tracks);
+      case 3:
+        var var_kind = sse_decode_list_kind(deserializer);
+        var var_name = sse_decode_String(deserializer);
+        var var_path = sse_decode_opt_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuFor_List(
+          kind: var_kind,
+          name: var_name,
+          path: var_path,
+          tracks: var_tracks,
+        );
+      case 4:
+        var var_artist = sse_decode_opt_String(deserializer);
+        return MenuFor_Shown(artist: var_artist);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  MenuItem sse_decode_menu_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_label = sse_decode_text(deserializer);
+    var var_danger = sse_decode_bool(deserializer);
+    var var_rule = sse_decode_bool(deserializer);
+    var var_disabled = sse_decode_bool(deserializer);
+    return MenuItem(
+      id: var_id,
+      label: var_label,
+      danger: var_danger,
+      rule: var_rule,
+      disabled: var_disabled,
+    );
+  }
+
+  @protected
   Metadata sse_decode_metadata(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_title = sse_decode_String(deserializer);
@@ -3700,6 +3993,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_error = sse_decode_opt_box_autoadd_text(deserializer);
     var var_info = sse_decode_opt_box_autoadd_text(deserializer);
     return Notice(error: var_error, info: var_info);
+  }
+
+  @protected
+  Map<String, String>? sse_decode_opt_Map_String_String_None(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_Map_String_String_None(deserializer));
+    } else {
+      return null;
+    }
   }
 
   @protected
@@ -4013,6 +4319,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Pane sse_decode_pane(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Pane.values[inner];
+  }
+
+  @protected
   Patch sse_decode_patch(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4078,7 +4391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_root = sse_decode_opt_String(deserializer);
     var var_path = sse_decode_opt_String(deserializer);
     var var_name = sse_decode_String(deserializer);
-    var var_label = sse_decode_String(deserializer);
+    var var_label = sse_decode_text(deserializer);
     var var_sub = sse_decode_bool(deserializer);
     var var_choices = sse_decode_list_playlist_choice(deserializer);
     var var_problem = sse_decode_opt_box_autoadd_text(deserializer);
@@ -4963,6 +5276,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_menu_act(MenuAct self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_menu_act(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_menu_facts(
+    MenuFacts self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_menu_facts(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_menu_for(MenuFor self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_menu_for(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_metadata(
     Metadata self,
     SseSerializer serializer,
@@ -5100,6 +5434,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.readOnly, serializer);
     sse_encode_bool(self.sums, serializer);
     sse_encode_bool(self.ipod, serializer);
+    sse_encode_bool(self.ipodApple, serializer);
     sse_encode_bool(self.allTracks, serializer);
     sse_encode_bool(self.family, serializer);
     sse_encode_bool(self.shared, serializer);
@@ -5129,7 +5464,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_copy_view(CopyView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.open, serializer);
-    sse_encode_String(self.label, serializer);
+    sse_encode_text(self.label, serializer);
     sse_encode_list_copy_tab(self.tabs, serializer);
   }
 
@@ -5390,6 +5725,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_String(row, serializer);
         sse_encode_opt_String(track, serializer);
         sse_encode_how(how, serializer);
+      case LibraryIntent_OpenMenu(target: final target, facts: final facts):
+        sse_encode_i_32(20, serializer);
+        sse_encode_box_autoadd_menu_for(target, serializer);
+        sse_encode_box_autoadd_menu_facts(facts, serializer);
+      case LibraryIntent_ChooseMenu(id: final id):
+        sse_encode_i_32(21, serializer);
+        sse_encode_String(id, serializer);
     }
   }
 
@@ -5436,7 +5778,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(root, serializer);
         sse_encode_list_String(trackIds, serializer);
         sse_encode_u_32(index, serializer);
-        sse_encode_String(label, serializer);
+        sse_encode_box_autoadd_text(label, serializer);
         sse_encode_how(how, serializer);
         sse_encode_opt_String(toggle, serializer);
       case LibraryPatch_Writing(field0: final field0):
@@ -5501,12 +5843,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryPatch_Lookup(field0: final field0):
         sse_encode_i_32(16, serializer);
         sse_encode_box_autoadd_lookup_view(field0, serializer);
+      case LibraryPatch_Artists(root: final root, artists: final artists):
+        sse_encode_i_32(17, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_opt_Map_String_String_None(artists, serializer);
+      case LibraryPatch_Toast(field0: final field0):
+        sse_encode_i_32(18, serializer);
+        sse_encode_box_autoadd_text(field0, serializer);
+      case LibraryPatch_Menu(items: final items):
+        sse_encode_i_32(19, serializer);
+        sse_encode_list_menu_item(items, serializer);
+      case LibraryPatch_MenuAct(field0: final field0):
+        sse_encode_i_32(20, serializer);
+        sse_encode_box_autoadd_menu_act(field0, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(17, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);
@@ -5726,6 +6081,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_lookup_source(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_menu_item(
+    List<MenuItem> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_menu_item(item, serializer);
     }
   }
 
@@ -5995,6 +6362,85 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_menu_act(MenuAct self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case MenuAct_Pane(pane: final pane):
+        sse_encode_i_32(0, serializer);
+        sse_encode_pane(pane, serializer);
+      case MenuAct_Revealed(root: final root, track: final track):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_String(track, serializer);
+      case MenuAct_CopyAsked():
+        sse_encode_i_32(2, serializer);
+      case MenuAct_Favourite(path: final path):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(path, serializer);
+      case MenuAct_SendToIpod(root: final root, tracks: final tracks):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case MenuAct_RemoveFromIpod(root: final root, tracks: final tracks):
+        sse_encode_i_32(5, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case MenuAct_ArtistPicture(artist: final artist):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(artist, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_menu_facts(MenuFacts self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.editor, serializer);
+    sse_encode_bool(self.sendToIpod, serializer);
+    sse_encode_opt_box_autoadd_bool(self.favourite, serializer);
+  }
+
+  @protected
+  void sse_encode_menu_for(MenuFor self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case MenuFor_Row(key: final key):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(key, serializer);
+      case MenuFor_Track(track: final track):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(track, serializer);
+      case MenuFor_Album(title: final title, tracks: final tracks):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(title, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case MenuFor_List(
+        kind: final kind,
+        name: final name,
+        path: final path,
+        tracks: final tracks,
+      ):
+        sse_encode_i_32(3, serializer);
+        sse_encode_list_kind(kind, serializer);
+        sse_encode_String(name, serializer);
+        sse_encode_opt_String(path, serializer);
+        sse_encode_list_String(tracks, serializer);
+      case MenuFor_Shown(artist: final artist):
+        sse_encode_i_32(4, serializer);
+        sse_encode_opt_String(artist, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_menu_item(MenuItem self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_text(self.label, serializer);
+    sse_encode_bool(self.danger, serializer);
+    sse_encode_bool(self.rule, serializer);
+    sse_encode_bool(self.disabled, serializer);
+  }
+
+  @protected
   void sse_encode_metadata(Metadata self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.title, serializer);
@@ -6019,6 +6465,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_opt_box_autoadd_text(self.error, serializer);
     sse_encode_opt_box_autoadd_text(self.info, serializer);
+  }
+
+  @protected
+  void sse_encode_opt_Map_String_String_None(
+    Map<String, String>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_Map_String_String_None(self, serializer);
+    }
   }
 
   @protected
@@ -6339,6 +6798,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_pane(Pane self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_patch(Patch self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     switch (self) {
@@ -6396,7 +6861,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.root, serializer);
     sse_encode_opt_String(self.path, serializer);
     sse_encode_String(self.name, serializer);
-    sse_encode_String(self.label, serializer);
+    sse_encode_text(self.label, serializer);
     sse_encode_bool(self.sub, serializer);
     sse_encode_list_playlist_choice(self.choices, serializer);
     sse_encode_opt_box_autoadd_text(self.problem, serializer);

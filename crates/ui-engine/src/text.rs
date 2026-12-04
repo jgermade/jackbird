@@ -1,4 +1,4 @@
-//! Text sorted as the interface sorts it (`src/helpers/compare.ts`: `Intl.Collator(locale)`), by
+//! Text sorted as the interface sorted it (`Intl.Collator(locale)`), by
 //! CLDR's collation on every platform (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1): ICU4X's
 //! natively (feature `icu`), the page's own `Intl.Collator` in the browser (`crates/ui-engine-wasm`
 //! brings it). Both follow CLDR, so a list sorts the same everywhere, and as it does today.

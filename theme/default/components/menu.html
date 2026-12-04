@@ -12,8 +12,8 @@
   // error ink, `rule` draws a line above it (above its row), `disabled` shows it unavailable,
   // `icon` is a glyph before its label (an SVG path's `d` in a 16-unit box,
   // drawn as a 1.5 stroke), and items next to each other with the same `group`
-  // share a row, side by side. A choice closes the menu and
-  // emits `select` with the item's id. The list opens in the top layer (a
+  // share a row, side by side. Opening it emits `open` before its items are read (they can be
+  // made then); a choice closes the menu and emits `select` with the item's id. The list opens in the top layer (a
   // manual popover), under the key, or above it when there is no room below;
   // at 720px and below it is a sheet at the bottom of the screen over a
   // dimmed page (which takes no pointer meanwhile: a press there presses nothing behind it). A click outside it, Escape, Tab or an `mm-dismiss` event on its list (a phone's
@@ -134,6 +134,8 @@
   const show = () => {
     const element = list()
     if (!element || open) return
+    // Said first: whoever makes the items (an engine asked for them) has them ready to be drawn.
+    $emit("open")
     // Open first, so its items are drawn, then shown and placed by their size.
     open = true
     element.showPopover()

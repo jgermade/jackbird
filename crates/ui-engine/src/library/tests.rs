@@ -1,6 +1,7 @@
 //! The library's reading, as `roots.ts` does it: inputs in, effects and patches out.
 
 use super::*;
+use crate::domain::lists::ListKind;
 use crate::domain::types::{Ordered, TreeRow};
 use std::sync::{Arc, Mutex};
 
@@ -1111,50 +1112,47 @@ fn the_wire_reads_as_the_executor_writes_it() {
     );
 }
 
+/// Tracks changed in place, as a test sets them up (no module writes through the engine but its
+/// own any more: P3).
+fn put(library: &mut Library, tracks: Vec<Track>) {
+    library.indexes.remove("r");
+    library.shelf_dirty = true;
+    let root = library.root_mut("r").unwrap();
+    for track in tracks {
+        if let Some(one) = root.tracks.iter_mut().find(|one| one.id == track.id) {
+            *one = track;
+        }
+    }
+}
+
 #[test]
-fn what_the_modules_not_moved_record_is_kept_and_written_when_asked() {
+fn an_artists_picture_is_kept_said_and_written_when_asked() {
     let mut library = library();
     settled(&mut library);
-    let mut edited = library.tracks("r").unwrap()[0].clone();
-    edited.metadata.title = "Edited".into();
-    let added = Track {
-        id: "A/b.mp3".into(),
-        relative_path: "A/b.mp3".into(),
-        ..Track::default()
-    };
-    let mut records = Ordered::default();
-    records.set("A/a.mp3", record("s9", 10.0, 5.0, "Edited"));
-    let output = library.input(Input::Intent(Intent::Record {
+    let output = library.input(Input::Intent(Intent::ArtistPicture {
         root: "r".into(),
-        put: vec![edited, added],
-        removed: vec![],
-        records,
-        records_removed: vec![],
-        artists: Some(None),
-        playlists: Some(vec![]),
-        place: None,
+        artist: "AC/DC".into(),
+        picture: Some("jackbird-cover:abc.jpg".into()),
     }));
-    assert!(
-        output.patches.iter().all(|patch| matches!(patch, Patch::Shelf(_))),
-        "the interfaces have it already; only the shelf is laid out again"
-    );
-    let tracks = library.tracks("r").unwrap();
-    assert_eq!(tracks[0].metadata.title, "Edited");
-    assert_eq!(tracks.len(), 2);
-    library.input(Input::Intent(Intent::Record {
-        root: "r".into(),
-        put: vec![],
-        removed: vec!["A/b.mp3".into()],
-        records: Ordered::default(),
-        records_removed: vec!["A/a.mp3".into()],
-        artists: None,
-        playlists: None,
-        place: None,
-    }));
-    assert_eq!(library.tracks("r").unwrap().len(), 1);
-    assert!(library.meta_snapshot("r").unwrap().tracks.is_empty());
+    let artists = output
+        .patches
+        .iter()
+        .find_map(|patch| match patch {
+            Patch::Artists { artists, .. } => artists.clone(),
+            _ => None,
+        })
+        .expect("said");
+    assert_eq!(artists.len(), 1);
+    assert_eq!(library.meta_snapshot("r").unwrap().artists, Some(artists));
     let output = library.input(Input::Intent(Intent::FlushMeta { root: "r".into() }));
     assert!(matches!(effects(&output)[..], [Effect::WriteMeta { .. }]));
+    // Taken away.
+    library.input(Input::Intent(Intent::ArtistPicture {
+        root: "r".into(),
+        artist: "AC/DC".into(),
+        picture: None,
+    }));
+    assert!(library.meta_snapshot("r").unwrap().artists.as_ref().unwrap().is_empty());
 }
 
 #[test]
@@ -1500,31 +1498,6 @@ fn the_lists_view_shows_its_cards() {
 }
 
 #[test]
-fn a_modules_change_of_place_is_recorded() {
-    let mut library = library();
-    shelf_root(&mut library);
-    library.input(intent(Intent::Record {
-        root: "r".into(),
-        put: vec![],
-        removed: vec![],
-        records: Ordered::default(),
-        records_removed: vec![],
-        artists: None,
-        playlists: None,
-        place: Some(Place {
-            view: LibraryView::Files,
-            expanded_albums: vec!["B".into()],
-            active_row_key: Some("track:B/c.mp3".into()),
-            selected: vec!["B/c.mp3".into()],
-            anchor: Some("B/c.mp3".into()),
-        }),
-    }));
-    let root = library.root("r").unwrap();
-    assert_eq!(root.expanded_albums, vec!["B"]);
-    assert_eq!(selected(&library).0, vec!["B/c.mp3"]);
-}
-
-#[test]
 fn while_a_root_is_read_the_shelf_waits_between_layouts() {
     let clock = Arc::new(Mutex::new(NOW));
     let mut library = Library::new(Box::new(Fixed(clock.clone())), Box::new(Plain));
@@ -1595,16 +1568,7 @@ fn the_search_finds_songs_artists_and_albums_in_the_active_root() {
             track
         })
         .collect();
-    library.input(intent(Intent::Record {
-        root: "r".into(),
-        put: tagged,
-        removed: vec![],
-        records: Ordered::default(),
-        records_removed: vec![],
-        artists: None,
-        playlists: None,
-        place: None,
-    }));
+    put(&mut library, tagged);
     let output = search(&mut library, "acdc");
     let view = searched(&output).expect("what it finds");
     assert_eq!(view.query, "acdc");
@@ -1636,15 +1600,9 @@ fn the_search_follows_the_roots_tracks() {
     shelf_root(&mut library);
     let view = searched(&search(&mut library, "mp3")).unwrap().clone();
     assert_eq!(view.total, 4);
-    library.input(intent(Intent::Record {
+    library.input(intent(Intent::TracksGone {
         root: "r".into(),
-        put: vec![],
-        removed: vec!["top.mp3".into()],
-        records: Ordered::default(),
-        records_removed: vec![],
-        artists: None,
-        playlists: None,
-        place: None,
+        tracks: vec!["top.mp3".into()],
     }));
     let view = &library.search_sent.as_ref().unwrap();
     assert_eq!(view.total, 3, "found again without it");
@@ -1841,16 +1799,7 @@ fn the_checksums_missing_are_worked_out_in_bulk_first() {
             ..track.clone()
         })
         .collect();
-    library.input(intent(Intent::Record {
-        root: "r".into(),
-        put: blank,
-        removed: vec![],
-        records: Ordered::default(),
-        records_removed: vec![],
-        artists: None,
-        playlists: None,
-        place: None,
-    }));
+    put(&mut library, blank);
     library.input(intent(Intent::ActivateRoot { root: None }));
     let output = library.input(intent(Intent::ActivateRoot { root: Some("r".into()) }));
     let (wait, ms) = wait_of(&output).unwrap();
@@ -3176,7 +3125,7 @@ fn copy_to_offers_the_other_tabs_and_lands_on_an_ipod() {
         label: "Two songs".into(),
     }));
     let view = copy_view(&output).unwrap();
-    assert_eq!(view.label, "Two songs");
+    assert_eq!(view.label, Text::plain("Two songs"));
     assert_eq!(view.tabs.len(), 1);
     assert_eq!(
         (view.tabs[0].kind, view.tabs[0].why.clone()),
@@ -3495,4 +3444,199 @@ fn a_source_that_fails_says_so_and_other_tracks_start_afresh() {
     }));
     let view = lookup_view(&output).unwrap();
     assert_eq!((view.album.as_str(), view.errors.len()), ("", 0));
+}
+
+fn menu(library: &mut Library, target: MenuFor, facts: MenuFacts) -> Vec<String> {
+    let output = library.input(intent(Intent::OpenMenu { target, facts }));
+    output
+        .patches
+        .iter()
+        .find_map(|patch| match patch {
+            Patch::Menu { items } => Some(items.iter().map(|item| item.id.clone()).collect()),
+            _ => None,
+        })
+        .unwrap()
+}
+
+fn editor() -> MenuFacts {
+    MenuFacts {
+        editor: true,
+        ..MenuFacts::default()
+    }
+}
+
+#[test]
+fn a_tracks_menu_offers_what_the_person_may_do_here() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let all = menu(&mut library, row.clone(), editor());
+    assert_eq!(
+        all,
+        vec![
+            "next", "queue", "playlist", "album", "artist", "edit", "info", "rename", "remove"
+        ]
+    );
+    // A listener: nothing that changes the files.
+    assert_eq!(
+        menu(&mut library, row.clone(), MenuFacts::default()),
+        vec!["next", "queue", "album", "artist", "info"]
+    );
+    // With the selection: the labels say how many; another tab to copy to; an iPod to send to.
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "B/c.mp3".into()],
+        on: true,
+    }));
+    library.input(Input::Intent(Intent::AddRoot {
+        id: Some("o".into()),
+        label: "Other".into(),
+        caps: Caps::default(),
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: false,
+    }));
+    let output = library.input(intent(Intent::OpenMenu {
+        target: row,
+        facts: MenuFacts {
+            send_to_ipod: true,
+            ..editor()
+        },
+    }));
+    let Some(Patch::Menu { items }) = output.patches.iter().find(|patch| matches!(patch, Patch::Menu { .. })) else {
+        panic!("its items")
+    };
+    assert_eq!(items[0].label, Text::counted("menu.playNext", 2));
+    let ids: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
+    assert!(ids.contains(&"sendToIpod") && ids.contains(&"copyTo"));
+    let copy = items.iter().find(|item| item.id == "copyTo").unwrap();
+    assert!(!copy.rule, "beside the iPod's");
+}
+
+#[test]
+fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["B/c.mp3".into(), "A/a.mp3".into()],
+        on: true,
+    }));
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    // Queued next: the selection, in the order it plays, and what to say.
+    menu(&mut library, row.clone(), editor());
+    let output = library.input(intent(Intent::ChooseMenu { id: "next".into() }));
+    let (tracks, how) = output
+        .patches
+        .iter()
+        .find_map(|patch| match patch {
+            Patch::Play { track_ids, how, .. } => Some((track_ids.clone(), *how)),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        (tracks, how),
+        (vec!["A/a.mp3".to_string(), "B/c.mp3".into()], How::Next)
+    );
+    assert!(output.patches.iter().any(|patch| matches!(
+        patch,
+        Patch::Toast(text) if *text == Text::counted("message.playNext", 2).with_text("title", Text::counted("tracks.count", 2))
+    )));
+    // Chosen again without a menu open: nothing.
+    let output = library.input(intent(Intent::ChooseMenu { id: "next".into() }));
+    assert!(!output.patches.iter().any(|patch| matches!(patch, Patch::Play { .. })));
+
+    // Rename: the dialog on the selection.
+    menu(&mut library, row.clone(), editor());
+    library.input(intent(Intent::ChooseMenu { id: "rename".into() }));
+    let view = library.dialog_view();
+    assert!(view.open && view.tab == DialogTab::Rename);
+    library.input(intent(Intent::CloseDialog));
+
+    // A folder's: added to a playlist, its tracks named by the folder.
+    menu(&mut library, MenuFor::Row { key: "folder:A".into() }, editor());
+    library.input(intent(Intent::ChooseMenu { id: "playlist".into() }));
+    let view = library.playlist_dialog_view();
+    assert!(view.open);
+    assert_eq!(view.label, Text::plain("A"));
+    library.input(intent(Intent::ClosePlaylistDialog));
+
+    // Go to the album: the interface shows Details.
+    menu(&mut library, row.clone(), editor());
+    let output = library.input(intent(Intent::ChooseMenu { id: "album".into() }));
+    assert!(
+        output
+            .patches
+            .contains(&Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }))
+    );
+
+    // Not offered to a listener: not done.
+    menu(&mut library, row, MenuFacts::default());
+    library.input(intent(Intent::ChooseMenu { id: "rename".into() }));
+    assert!(!library.dialog_view().open);
+}
+
+#[test]
+fn a_lists_menu_is_off_when_it_has_no_songs_and_an_entrys_moves_it() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let list = |tracks: Vec<String>| MenuFor::List {
+        kind: ListKind::Playlist,
+        name: "Mine".into(),
+        path: Some("Mine.m3u".into()),
+        tracks,
+    };
+    let output = library.input(intent(Intent::OpenMenu {
+        target: list(vec![]),
+        facts: editor(),
+    }));
+    let Some(Patch::Menu { items }) = output.patches.iter().find(|patch| matches!(patch, Patch::Menu { .. })) else {
+        panic!("its items")
+    };
+    let off: Vec<(&str, bool)> = items.iter().map(|item| (item.id.as_str(), item.disabled)).collect();
+    assert_eq!(
+        off,
+        vec![
+            ("next", true),
+            ("queue", true),
+            ("renameList", false),
+            ("export", true),
+            ("delete", false)
+        ]
+    );
+    library.input(intent(Intent::ChooseMenu { id: "next".into() }));
+    menu(&mut library, list(vec!["A/a.mp3".into()]), editor());
+    let output = library.input(intent(Intent::ChooseMenu { id: "export".into() }));
+    assert!(matches!(effects(&output)[..], [Effect::Export { .. }]));
+}
+
+#[test]
+fn the_menus_patches_go_as_json() {
+    let patches = vec![
+        Patch::Toast(Text::counted("message.queued", 2)),
+        Patch::Menu {
+            items: vec![MenuItem {
+                id: "next".into(),
+                label: Text::new("menu.playNext"),
+                danger: false,
+                rule: false,
+                disabled: false,
+            }],
+        },
+        Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }),
+    ];
+    for patch in patches {
+        let json = serde_json::to_value(&patch).unwrap();
+        assert_eq!(serde_json::from_value::<Patch>(json).unwrap(), patch);
+    }
+    let json = serde_json::to_value(Patch::MenuAct(MenuAct::Pane { pane: Pane::Details })).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({ "part": "menuAct", "type": "pane", "pane": "details" })
+    );
 }

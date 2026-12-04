@@ -20,8 +20,9 @@ use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, Moved, Notice,
-    Outcome, Patch, PlaylistDialogView, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, MenuAct,
+    MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlaylistDialogView, RootView, Scope, SearchView,
+    Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -70,7 +71,7 @@ pub enum LibraryPatch {
         /// The one to start from.
         index: u32,
         /// The queue's name.
-        label: String,
+        label: Text,
         /// What to do with them.
         how: How,
         /// The track clicked: if it is the one playing, it pauses or resumes instead.
@@ -138,6 +139,22 @@ pub enum LibraryPatch {
     Copy(CopyView),
     /// The album lookup (F2 draws it; its requests are not made here yet).
     Lookup(LookupView),
+    /// A root's artists' pictures, as they changed (by artist's name; no picture is drawn here yet).
+    Artists {
+        /// The root.
+        root: String,
+        /// Its pictures, by artist.
+        artists: Option<HashMap<String, String>>,
+    },
+    /// A short word that comes and goes by itself: tracks queued.
+    Toast(Text),
+    /// The items of the menu open.
+    Menu {
+        /// Its items, in order.
+        items: Vec<MenuItem>,
+    },
+    /// What a menu's item asks of the interface (its panes, the iPod's and the picture's dialogs).
+    MenuAct(MenuAct),
     /// A job ended (none is started from here yet: F2's dialogs).
     JobDone {
         /// Its number.
@@ -237,6 +254,13 @@ impl From<Patch> for LibraryPatch {
             Patch::Drop(view) => LibraryPatch::Drop(*view),
             Patch::Copy(view) => LibraryPatch::Copy(view),
             Patch::Lookup(view) => LibraryPatch::Lookup(*view),
+            Patch::Artists { root, artists } => LibraryPatch::Artists {
+                root,
+                artists: artists.map(|artists| artists.into_iter().collect()),
+            },
+            Patch::Toast(text) => LibraryPatch::Toast(text),
+            Patch::Menu { items } => LibraryPatch::Menu { items },
+            Patch::MenuAct(act) => LibraryPatch::MenuAct(act),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
         }
     }
@@ -356,6 +380,18 @@ pub enum LibraryIntent {
         /// What to do.
         how: How,
     },
+    /// A menu opened: its items come as a `Menu` patch.
+    OpenMenu {
+        /// What it is for.
+        target: MenuFor,
+        /// What only the interface knows yet.
+        facts: MenuFacts,
+    },
+    /// An item of the menu open chosen.
+    ChooseMenu {
+        /// Its id.
+        id: String,
+    },
 }
 
 impl From<LibraryIntent> for Intent {
@@ -381,6 +417,8 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::Search { query } => Intent::Search { query },
             LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
             LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
+            LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
+            LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
         }
     }
 }

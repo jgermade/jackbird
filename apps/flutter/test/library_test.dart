@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/wire.dart';
 
 TrackMetadata _tags(String title) => TrackMetadata(
       title: title,
@@ -29,7 +30,7 @@ RootView _root(String id, {bool active = false}) => RootView(
       id: id,
       label: id,
       active: active,
-      caps: const Caps(bulk: true, listed: false, readOnly: false, sums: true, ipod: false, allTracks: false, family: false, shared: false),
+      caps: const Caps(bulk: true, listed: false, readOnly: false, sums: true, ipod: false, ipodApple: false, allTracks: false, family: false, shared: false),
       loading: false,
       loaded: 0,
       view: LibraryView.files,
@@ -83,7 +84,7 @@ void main() {
     final model = LibraryModel();
     LibraryPatch_Play? played;
     model.onPlay = (play) => played = play;
-    model.apply([const LibraryPatch.play(root: 'a', trackIds: ['x.mp3'], index: 0, label: 'A', how: How.play)]);
+    model.apply([const LibraryPatch.play(root: 'a', trackIds: ['x.mp3'], index: 0, label: Text(key: '{text}', params: {'text': 'A'}, texts: {}), how: How.play)]);
     expect(played?.trackIds, ['x.mp3']);
   });
 }

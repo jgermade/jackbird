@@ -235,7 +235,7 @@ pub enum Patch {
 }
 
 /// A text by its key in the catalogues, and its parameters.
-#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Text {
     /// The key (`locales/en.json`); a counted text's without its `.one` or `.other`.

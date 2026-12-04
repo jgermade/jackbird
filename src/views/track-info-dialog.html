@@ -12,10 +12,9 @@
 
   const { t } = await import("../lib/i18n")
   const { coverSrc } = await import("../lib/covers")
-  const { onTrackMenu } = await import("../lib/menus")
   const { preferences } = await import("../lib/preferences")
   const { ui } = await import("../lib/ui")
-  const { activeRoot } = await import("../lib/workspace")
+  const { activeRoot, revealTrack } = await import("../lib/workspace")
   const { codecLabel } = await import("../helpers/formats")
   const { trackFacts } = await import("../helpers/track-facts")
 
@@ -41,8 +40,9 @@
   const close = () => (ui.trackInfo = null)
   const showInLibrary = () => {
     const id = ui.trackInfo
+    const rootId = root()?.id
     close()
-    if (id) onTrackMenu(id, "show")
+    if (id && rootId) revealTrack(rootId, id)
   }
 </script>
 

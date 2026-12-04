@@ -14,6 +14,7 @@ mod dialog;
 mod drops;
 mod find;
 mod lookup;
+mod menus;
 mod playlist;
 mod rename;
 mod save;
@@ -33,11 +34,12 @@ pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, 
 pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
+pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
 pub use session::{Kept, KeptRoot};
-pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
+pub use shelf::{AlbumView, DiscView, Group, How, ScopeView, Settings, ShelfPatch, ToPlay};
 pub use verify::SumFound;
 
 use crate::domain::cover::ref_name;
@@ -54,7 +56,7 @@ use crate::domain::snapshot::{
 };
 use crate::domain::tracks::same_track_files;
 use crate::domain::types::{
-    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track, TrackMetadata, maybe_null,
+    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track, TrackMetadata,
 };
 use crate::text::Collator;
 use crate::wire::Text;
@@ -88,6 +90,8 @@ pub struct Caps {
     pub sums: bool,
     /// An iPod: its quarantine is not purged.
     pub ipod: bool,
+    /// An iPod's Apple library, in the desktop app: its songs can be taken off it.
+    pub ipod_apple: bool,
     /// Every file walked is a track, whatever its name (an iPod's database's songs).
     pub all_tracks: bool,
     /// The family library (F3): each saves their own version of a song, and a save names the
@@ -151,33 +155,24 @@ pub enum Intent {
         /// The root.
         root: String,
     },
-    /// What the modules not moved yet (P3–P5) changed in a root, recorded as they say: an edit
-    /// saved, files renamed, sums verified, an artist's picture, its playlists. The interfaces have
-    /// it already: no patch says it again.
-    Record {
+    /// An artist's picture set (a cover's reference, as the page keeps the picture) or taken away.
+    /// The interface writes `.meta/` after it ([`Intent::FlushMeta`]).
+    ArtistPicture {
         /// The root.
         root: String,
-        /// Tracks new or changed.
+        /// The artist, as named.
+        artist: String,
+        /// The picture, or none.
         #[serde(default)]
-        put: Vec<Track>,
-        /// Tracks gone, by id.
-        #[serde(default)]
-        removed: Vec<String>,
-        /// Records new or changed, by path.
-        #[serde(default)]
-        records: Ordered<MetaRecord>,
-        /// Records gone, by path.
-        #[serde(default)]
-        records_removed: Vec<String>,
-        /// The artists' pictures, when they changed (`null`: none).
-        #[serde(default, with = "maybe_null", skip_serializing_if = "Option::is_none")]
-        artists: Option<Option<Ordered<String>>>,
-        /// Its playlists, when they changed.
-        #[serde(default)]
-        playlists: Option<Vec<Playlist>>,
-        /// Its view, open folders, current row and selection, when they changed.
-        #[serde(default)]
-        place: Option<Place>,
+        picture: Option<String>,
+    },
+    /// Songs gone from a root behind the library's back (taken off an iPod): out of the list, the
+    /// selection and the queue.
+    TracksGone {
+        /// The root.
+        root: String,
+        /// Their ids.
+        tracks: Vec<String>,
     },
     /// Write a root's `.meta/` as it is now (after any write under way).
     FlushMeta {
@@ -485,6 +480,19 @@ pub enum Intent {
     ApplyLookup {
         /// Its number.
         job: u64,
+    },
+    /// A row's menu (the ⋮ key) opened: [`Patch::Menu`] says its items.
+    OpenMenu {
+        /// What it is for.
+        target: MenuFor,
+        /// What only the interface knows yet.
+        #[serde(default)]
+        facts: MenuFacts,
+    },
+    /// An item of the menu open chosen.
+    ChooseMenu {
+        /// Its id.
+        id: String,
     },
     /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
     /// [`Patch::JobDone`].
@@ -1128,6 +1136,13 @@ pub enum Patch {
         /// The records of the tracks put, by path, as `.meta/` holds them.
         records: Ordered<MetaRecord>,
     },
+    /// A root's artists' pictures, as they changed.
+    Artists {
+        /// The root.
+        root: String,
+        /// Its pictures, by artist.
+        artists: Option<Ordered<String>>,
+    },
     /// A root's playlists.
     Playlists {
         /// The root.
@@ -1150,7 +1165,7 @@ pub enum Patch {
         /// The one to start from.
         index: u32,
         /// The queue's name.
-        label: String,
+        label: Text,
         /// What to do with them.
         how: How,
         /// The track clicked: if it is the one playing, it pauses or resumes instead.
@@ -1189,6 +1204,15 @@ pub enum Patch {
     Copy(CopyView),
     /// The album lookup.
     Lookup(Box<LookupView>),
+    /// A short word that comes and goes by itself (a toast): tracks queued.
+    Toast(Text),
+    /// The items of the menu open.
+    Menu {
+        /// Its items, in order.
+        items: Vec<MenuItem>,
+    },
+    /// What a menu's item asks of the interface, where it is still its own.
+    MenuAct(MenuAct),
     /// A job the page started ended.
     JobDone {
         /// Its number.
@@ -1414,6 +1438,7 @@ pub struct Library {
     deleter: Option<delete::Job>,
     drops: drops::Drops,
     lookup: lookup::Lookup,
+    menu: menus::Menu,
     /// The playlists' changes, one at a time, and the playlist dialog.
     lists: playlist::Lists,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
@@ -1455,6 +1480,7 @@ impl Library {
             deleter: None,
             drops: drops::Drops::default(),
             lookup: lookup::Lookup::default(),
+            menu: menus::Menu::default(),
             lists: playlist::Lists::default(),
             keeping: false,
             kept: None,
@@ -1645,42 +1671,8 @@ impl Library {
                 self.lists_closed(&root);
                 self.request(Effect::Release { root }, None, requests);
             }
-            Intent::Record {
-                root,
-                put,
-                removed,
-                records,
-                records_removed,
-                artists,
-                playlists,
-                place,
-            } => {
-                if let Some(place) = place {
-                    self.place(&root, place);
-                }
-                self.indexes.remove(&root);
-                let Some(item) = self.root_mut(&root) else { return };
-                let gone: HashSet<&str> = removed.iter().map(String::as_str).collect();
-                item.tracks.retain(|track| !gone.contains(track.id.as_str()));
-                for track in put {
-                    match item.tracks.iter_mut().find(|one| one.id == track.id) {
-                        Some(one) => *one = track,
-                        None => item.tracks.push(track),
-                    }
-                }
-                if let Some(omitted) = omit_records(&item.snapshot, &records_removed) {
-                    item.snapshot = omitted;
-                }
-                for (path, record) in records {
-                    item.snapshot.tracks.set(&path, record);
-                }
-                if let Some(artists) = artists {
-                    item.snapshot.artists = artists;
-                }
-                if let Some(playlists) = playlists {
-                    item.playlists = playlists;
-                }
-            }
+            Intent::ArtistPicture { root, artist, picture } => self.artist_picture(&root, &artist, picture),
+            Intent::TracksGone { root, tracks } => self.tracks_gone(&root, &tracks),
             Intent::FlushMeta { root } => self.write_meta(&root, requests),
             Intent::ShowTrack { root, track, details } => self.show_track(&root, &track, details),
             Intent::Settings(settings) => self.settings = settings,
@@ -1733,7 +1725,7 @@ impl Library {
             Intent::ReadDropNames => self.read_drop_names(),
             Intent::CloseDrop => self.close_drop(),
             Intent::ConfirmDrop { job } => self.confirm_drop(job, requests),
-            Intent::AskCopy { root, tracks, label } => self.ask_copy(root, tracks, label),
+            Intent::AskCopy { root, tracks, label } => self.ask_copy(root, tracks, Text::plain(&label)),
             Intent::CloseCopy => self.close_copy(),
             Intent::CopyTo { root } => self.copy_to(&root),
             Intent::LookupSettings { sources, token } => self.lookup_settings(sources, token),
@@ -1746,6 +1738,12 @@ impl Library {
             Intent::ToggleLookupIds { on } => self.toggle_lookup_ids(on),
             Intent::ToggleLookupCover { on } => self.toggle_lookup_cover(on),
             Intent::ApplyLookup { job } => self.apply_lookup(job, requests),
+            Intent::OpenMenu { target, facts } => {
+                self.open_menu(target, facts);
+                let items = self.menu_view().to_vec();
+                self.events.push(Patch::Menu { items });
+            }
+            Intent::ChooseMenu { id } => self.choose_menu(&id, requests),
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
             Intent::CreatePlaylist {
@@ -1782,7 +1780,7 @@ impl Library {
                 name,
                 label,
                 sub,
-            } => self.open_playlist_dialog(mode, root, tracks, path, name, label, sub),
+            } => self.open_playlist_dialog(mode, root, tracks, path, name, Text::plain(&label), sub),
             Intent::ClosePlaylistDialog => self.close_playlist_dialog(),
             Intent::PlaylistName { name } => self.playlist_name_typed(name),
             Intent::PlaylistRoot { root } => self.playlist_root(root),

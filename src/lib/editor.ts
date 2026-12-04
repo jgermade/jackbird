@@ -40,14 +40,6 @@ export function openSelection(tab: SelectionTab = "edit"): void {
   act({ type: "openDialog", tab, editor: can("editor") });
 }
 
-/**
- * Opens the selection's dialog on `tab` from a track's menu: on the selection when the track is in
- * it, else on that track alone, the selection left as it is (the owner, 2026-11-25).
- */
-export function openSelectionFor(trackId: string, tab: SelectionTab): void {
-  act({ type: "openDialog", tab, track: trackId, editor: can("editor") });
-}
-
 export function closeSelection(): void {
   act({ type: "closeDialog" });
 }

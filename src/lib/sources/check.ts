@@ -295,6 +295,20 @@ export async function runCheckIfAsked(): Promise<void> {
       dropping.closeDrop();
       dropping.setDropPattern(kept);
     }
+    // A song's menu (P3, step 8): its items made natively, a moment later; one chosen and said.
+    const menuRoot = library.roots.find((one) => one.source.saved === folder);
+    const menuTrack = menuRoot?.tracks[0];
+    if (menuRoot && menuTrack) {
+      const menus = await import("../menus");
+      const { menu } = await import("../ui-engine/library");
+      const { toast } = await import("../toast");
+      menus.openMenu({ type: "track", track: menuTrack.id });
+      for (let i = 0; i < 50 && menu.items.data.length === 0; i++) await wait(100);
+      const items = menus.menuItems().map((item) => item.id);
+      menus.chooseMenu("queue");
+      for (let i = 0; i < 50 && !toast.text; i++) await wait(100);
+      report.engineMenu = { items, toast: toast.text };
+    }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);
   } catch (error) {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart';
+import '../src/rust/api/wire.dart';
 
 /// The engine's library, as last sent.
 class LibraryModel extends ChangeNotifier {
@@ -54,8 +55,17 @@ class LibraryModel extends ChangeNotifier {
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
+  /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
+  List<MenuItem> menu = const [];
+
   /// Tracks to play, as the engine says (P4 moves the queue): the app's player takes them.
   void Function(engine.LibraryPatch_Play play)? onPlay;
+
+  /// A short word to show for a while (tracks queued): the app shows it as a toast.
+  void Function(Text text)? onToast;
+
+  /// What a menu's item asks of the interface (a pane in view, the iPod's or the picture's dialog).
+  void Function(MenuAct act)? onMenuAct;
 
   /// The root in front.
   RootView? get active {
@@ -124,8 +134,16 @@ class LibraryModel extends ChangeNotifier {
           copy = field0;
         case engine.LibraryPatch_Lookup(:final field0):
           lookup = field0;
+        case engine.LibraryPatch_Menu(:final items):
+          menu = items;
+        case engine.LibraryPatch_Toast(:final field0):
+          onToast?.call(field0);
+        case engine.LibraryPatch_MenuAct(:final field0):
+          onMenuAct?.call(field0);
         // No queue of its own follows a rename or a deletion yet (P4; the playlists follow in the engine), and
         // no job is started from here yet (F2's dialogs).
+        // No artist's picture is drawn here yet (F1).
+        case engine.LibraryPatch_Artists():
         case engine.LibraryPatch_Renamed():
         case engine.LibraryPatch_Removed():
         case engine.LibraryPatch_JobDone():

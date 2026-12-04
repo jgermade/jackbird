@@ -19,6 +19,7 @@ use crate::domain::tracks::collect_folder_paths;
 use crate::domain::tree::{TreeKeyAction, build_wizard_rows, tree_key_action};
 use crate::domain::types::{LibraryView, TreeRow, TreeRowKind};
 use crate::domain::views::{Expanded, ViewLabels, album_key, artist_key, build_view_rows, track_place};
+use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -62,6 +63,20 @@ pub enum Group {
     Artist,
 }
 
+/// What a row plays (see [`Library::to_play`]).
+pub struct ToPlay {
+    /// Their root.
+    pub root: String,
+    /// The tracks, in the order they play.
+    pub track_ids: Vec<String>,
+    /// The one to start from.
+    pub index: u32,
+    /// The queue's name.
+    pub label: Text,
+    /// The track clicked.
+    pub toggle: Option<String>,
+}
+
 /// What to do with the tracks a `play` intent finds.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -76,23 +91,6 @@ pub enum How {
     Cue,
     /// Nothing: the interface wants the list (a menu's).
     List,
-}
-
-/// The root's state a module not moved yet changed (renaming moves the current row, a deletion
-/// the selection): recorded as it says.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Place {
-    /// How it is listed.
-    pub view: LibraryView,
-    /// Its open folders.
-    pub expanded_albums: Vec<String>,
-    /// Its current row.
-    pub active_row_key: Option<String>,
-    /// Its tracks selected.
-    pub selected: Vec<String>,
-    /// The track a range extends from.
-    pub anchor: Option<String>,
 }
 
 /// What Details shows: a label and its tracks, by id.
@@ -612,17 +610,22 @@ impl Library {
     /// What plays: a tree row's (a track's folder from it, a folder's tracks from the first), else
     /// what Details shows (from `track`). Sent as a `play` patch for the interface's queue.
     pub(super) fn play(&mut self, row: Option<&str>, track: Option<&str>, how: How) {
-        let Some(root) = self.active_root() else { return };
+        let Some(found) = self.to_play(row, track) else { return };
+        self.play_tracks(found, how);
+    }
+
+    /// What a row (or Details from `track`) plays: its root, its tracks in order, the one to start
+    /// from, its name, and the track clicked.
+    pub(super) fn to_play(&self, row: Option<&str>, track: Option<&str>) -> Option<ToPlay> {
+        let root = self.active_root()?;
         let derived = self.derive(root);
         let (scope, index, toggle) = match row {
             Some(key) => {
                 let rows = derived.rows();
-                let Some(row) = rows.iter().find(|row| row.key == key) else {
-                    return;
-                };
+                let row = rows.iter().find(|row| row.key == key)?;
                 let is_track = row.kind == Some(TreeRowKind::Track);
                 if !is_track && !is_folder(row) {
-                    return;
+                    return None;
                 }
                 let scope = detail_scope(Some(&scoped(root, Some(key.into()))), rows);
                 let ids = self.play_order(root, &scope);
@@ -643,20 +646,64 @@ impl Library {
             }
         };
         let ((label, track_ids), Some(index)) = (scope, index) else {
-            return;
+            return None;
         };
-        if track_ids.is_empty() {
-            return;
-        }
-        let root = root.id.clone();
-        self.events.push(Patch::Play {
-            root,
+        (!track_ids.is_empty()).then(|| ToPlay {
+            root: root.id.clone(),
             track_ids,
             index: index as u32,
-            label,
-            how,
+            label: Text::plain(&label),
             toggle,
+        })
+    }
+
+    /// An artist's picture set or taken away; the interfaces are told.
+    pub(super) fn artist_picture(&mut self, id: &str, artist: &str, picture: Option<String>) {
+        let key = crate::domain::views::artist_name(artist);
+        self.indexes.remove(id);
+        let Some(root) = self.root_mut(id) else { return };
+        let mut artists = crate::domain::types::Ordered::default();
+        for (name, one) in root.snapshot.artists.iter().flat_map(|artists| artists.iter()) {
+            if *name != key {
+                artists.set(name, one.clone());
+            }
+        }
+        if let Some(picture) = picture {
+            artists.set(&key, picture);
+        }
+        root.snapshot.artists = Some(artists.clone());
+        self.shelf_dirty = true;
+        self.events.push(Patch::Artists {
+            root: id.into(),
+            artists: Some(artists),
         });
+    }
+
+    /// The active root's tree row of `key`, as the tree shows it.
+    pub(super) fn row_of(&self, key: &str) -> Option<TreeRow> {
+        let root = self.active_root()?;
+        self.derive(root).rows().iter().find(|row| row.key == key).cloned()
+    }
+
+    /// Tracks sent to the interface's queue (`how`), and, queued, what to say.
+    pub(super) fn play_tracks(&mut self, found: ToPlay, how: How) {
+        let n = found.track_ids.len() as u32;
+        let said = match how {
+            How::Next => Some(Text::counted("message.playNext", n).with_text("title", found.label.clone())),
+            How::End => Some(Text::counted("message.queued", n).with_text("title", found.label.clone())),
+            _ => None,
+        };
+        self.events.push(Patch::Play {
+            root: found.root,
+            track_ids: found.track_ids,
+            index: found.index,
+            label: found.label,
+            how,
+            toggle: found.toggle,
+        });
+        if let Some(said) = said {
+            self.events.push(Patch::Toast(said));
+        }
     }
 
     /// Shows a track: its root active, the rows above it open in the root's view (Files when the
@@ -710,16 +757,5 @@ impl Library {
         root.expanded_albums = expanded;
         root.active_row_key = Some(key);
         self.active = Some(root_id.into());
-    }
-
-    /// The state a module not moved yet changed.
-    pub(super) fn place(&mut self, root: &str, place: Place) {
-        if let Some(root) = self.root_mut(root) {
-            root.view = place.view;
-            root.expanded_albums = place.expanded_albums;
-            root.active_row_key = place.active_row_key;
-            root.selected = place.selected;
-            root.anchor = place.anchor;
-        }
     }
 }
