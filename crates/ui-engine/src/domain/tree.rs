@@ -2,7 +2,7 @@
 //! engine's own (`crate::tree::order`), so the rows and the engine's window cannot sort apart.
 
 use super::formats::codec_label;
-use super::types::{RowKind, Track, TreeRow};
+use super::types::{Track, TreeRow, TreeRowKind};
 use crate::text::Collator;
 use crate::tree::{Entry, order};
 use serde::Serialize;
@@ -36,7 +36,7 @@ pub fn build_wizard_rows(tracks: &[Track], expanded: &[String], collator: &dyn C
                 let key = format!("folder:{path}");
                 rows.push(TreeRow {
                     key: key.clone(),
-                    kind: Some(RowKind::Album),
+                    kind: Some(TreeRowKind::Album),
                     label: crate::tree::name_of(&path).into(),
                     album: path,
                     expanded: Some(expanded),
@@ -53,7 +53,7 @@ pub fn build_wizard_rows(tracks: &[Track], expanded: &[String], collator: &dyn C
                     let name = crate::tree::name_of(&track.relative_path);
                     rows.push(TreeRow {
                         key: format!("track:{}", track.id),
-                        kind: Some(RowKind::Track),
+                        kind: Some(TreeRowKind::Track),
                         album: folder.into(),
                         label: if name.is_empty() {
                             track.name.clone()
@@ -122,7 +122,7 @@ pub fn tree_key_action(
         "Enter" => return row.map(|row| TreeKeyAction::Play { play: row.key.clone() }),
         " " => {
             return row
-                .filter(|row| row.kind == Some(RowKind::Track))
+                .filter(|row| row.kind == Some(TreeRowKind::Track))
                 .and_then(|row| row.track_id.clone().filter(|id| !id.is_empty()))
                 .map(|pick| TreeKeyAction::Pick { pick, range: shift_key });
         }
@@ -135,7 +135,7 @@ pub fn tree_key_action(
         });
     };
     let below = rows[(index + 1).min(rows.len() - 1)].key.clone();
-    let folder = row.kind == Some(RowKind::Album);
+    let folder = row.kind == Some(TreeRowKind::Album);
     let open = row.expanded == Some(true);
     Some(match key {
         "ArrowUp" => TreeKeyAction::Move {

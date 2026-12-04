@@ -2,7 +2,7 @@
 //! listed first, from the top one down, one per level, and under them only what the last of them
 //! holds. From `src/helpers/levels.ts`.
 
-use super::types::{RowKind, TreeRow};
+use super::types::{TreeRow, TreeRowKind};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -16,7 +16,7 @@ pub struct Levels {
 }
 
 fn is_folder(row: &TreeRow) -> bool {
-    row.kind == Some(RowKind::Album)
+    row.kind == Some(TreeRowKind::Album)
 }
 
 /// The levels of the tree's visible `rows`: at each level the first open folder is the one followed.

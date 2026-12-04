@@ -1,0 +1,381 @@
+//! The library as the Flutter app reaches it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+//! P2 step 8): the desktop app's own engine (`jackbird_ui_engine_host::library::LibraryHost`), a
+//! folder read, summed and its `.meta/` written natively, and its view models sent to Dart typed
+//! (`library_wire.rs`). Flutter draws them (F1) and sends what the person does.
+//!
+//! Two types are the bridge's own, made from the engine's by an exhaustive conversion (a variant
+//! the engine gains or changes fails to compile here):
+//! - `LibraryPatch`: the engine's patches without the records `.meta/` holds (the host writes it;
+//!   an interface draws the tracks).
+//! - `LibraryIntent`: what an interface sends. Opening a folder is `open_library_folder`; what the
+//!   modules P3–P5 move (`record`, `saving`, the session's `restored`) is not offered yet.
+//!
+//! The effects the host hands to an interface are answered here: a folder's playlists as none
+//! (P3 reads them natively), the session kept nowhere yet (F1), a server's library not listed.
+
+use crate::frb_generated::StreamSink;
+use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track};
+use jackbird_ui_engine::library::{
+    Caps, Done, Effect, Group, How, Input, Intent, Notice, Outcome, Patch, RootView, SearchView, Settings, ShelfPatch,
+};
+use jackbird_ui_engine_host::library::{LibraryHost, Sent};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// What changed, for the interface.
+pub enum LibraryPatch {
+    /// The roots, in their tabs' order.
+    Roots {
+        /// Each root.
+        roots: Vec<RootView>,
+    },
+    /// A root's tracks: all of them again (`reset`), or those put (new or changed) and removed.
+    Tracks {
+        /// The root.
+        root: String,
+        /// Its tracks replaced by `put`.
+        reset: bool,
+        /// Tracks new or changed.
+        put: Vec<Track>,
+        /// Tracks gone, by id.
+        removed: Vec<String>,
+    },
+    /// A root's playlists.
+    Playlists {
+        /// The root.
+        root: String,
+        /// Its playlists.
+        playlists: Vec<Playlist>,
+    },
+    /// What the library says.
+    Notice(Notice),
+    /// What the search finds in the active root.
+    Search(SearchView),
+    /// The active root as the tree and Details show it: what changed.
+    Shelf(ShelfPatch),
+    /// Tracks to play or queue (P4 moves the queue).
+    Play {
+        /// Their root.
+        root: String,
+        /// The tracks, in the order they play.
+        track_ids: Vec<String>,
+        /// The one to start from.
+        index: u32,
+        /// The queue's name.
+        label: String,
+        /// What to do with them.
+        how: How,
+        /// The track clicked: if it is the one playing, it pauses or resumes instead.
+        toggle: Option<String>,
+    },
+}
+
+impl From<Patch> for LibraryPatch {
+    fn from(patch: Patch) -> Self {
+        match patch {
+            Patch::Roots { roots } => LibraryPatch::Roots { roots },
+            Patch::Tracks {
+                root,
+                reset,
+                put,
+                removed,
+                meta: _,
+                records: _,
+            } => LibraryPatch::Tracks {
+                root,
+                reset,
+                put,
+                removed,
+            },
+            Patch::Playlists { root, playlists } => LibraryPatch::Playlists { root, playlists },
+            Patch::Notice(notice) => LibraryPatch::Notice(notice),
+            Patch::Search(found) => LibraryPatch::Search(found),
+            Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
+            Patch::Play {
+                root,
+                track_ids,
+                index,
+                label,
+                how,
+                toggle,
+            } => LibraryPatch::Play {
+                root,
+                track_ids,
+                index,
+                label,
+                how,
+                toggle,
+            },
+        }
+    }
+}
+
+/// What the person did, as an interface reports it (the engine's `Intent`, but for what P3–P5 move).
+pub enum LibraryIntent {
+    /// A tab chosen.
+    SelectRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root read again.
+    RefreshRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root's every file read again.
+    RescanRoot {
+        /// The root.
+        root: String,
+    },
+    /// A tab closed.
+    CloseRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root's `.meta/` written now.
+    FlushMeta {
+        /// The root.
+        root: String,
+    },
+    /// A track shown in the tree (and in Details, with `details`).
+    ShowTrack {
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+        /// Its group shown in Details.
+        details: bool,
+    },
+    /// The interface's words and preferences.
+    Settings(Settings),
+    /// A track picked (`range`: from the anchor).
+    Pick {
+        /// The track.
+        track: String,
+        /// A range.
+        range: bool,
+    },
+    /// Tracks picked or not, together.
+    PickMany {
+        /// The tracks.
+        tracks: Vec<String>,
+        /// Picked.
+        on: bool,
+    },
+    /// Nothing picked.
+    ClearSelection,
+    /// The current row.
+    CurrentRow {
+        /// Its key; none.
+        row: Option<String>,
+    },
+    /// A folder opened or closed.
+    ToggleFolder {
+        /// Its path (`TreeRow::album`).
+        folder: String,
+    },
+    /// A row clicked on a computer: current, a folder opened.
+    FollowRow {
+        /// Its key.
+        row: String,
+    },
+    /// A phone's level entered.
+    EnterLevel {
+        /// Its row's key.
+        row: String,
+    },
+    /// A phone's level left.
+    LeaveLevel {
+        /// Its row's key.
+        row: String,
+    },
+    /// How the active root is listed.
+    SetView {
+        /// The view.
+        view: LibraryView,
+    },
+    /// A track's album or artist shown.
+    GoToGroup {
+        /// The track.
+        track: String,
+        /// Which.
+        group: Group,
+    },
+    /// What is searched.
+    Search {
+        /// The query.
+        query: String,
+    },
+    /// A key in the tree.
+    TreeKey {
+        /// Its name (`ArrowDown`, `Enter`, ` `…).
+        key: String,
+        /// With Shift.
+        shift: bool,
+        /// On a phone's levels.
+        levels: bool,
+    },
+    /// A row's or a track's tracks played, queued or listed.
+    Play {
+        /// The row.
+        row: Option<String>,
+        /// The track.
+        track: Option<String>,
+        /// What to do.
+        how: How,
+    },
+}
+
+impl From<LibraryIntent> for Intent {
+    fn from(intent: LibraryIntent) -> Self {
+        match intent {
+            LibraryIntent::SelectRoot { root } => Intent::SelectRoot { root },
+            LibraryIntent::RefreshRoot { root } => Intent::RefreshRoot { root },
+            LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
+            LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
+            LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
+            LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },
+            LibraryIntent::Settings(settings) => Intent::Settings(settings),
+            LibraryIntent::Pick { track, range } => Intent::Pick { track, range },
+            LibraryIntent::PickMany { tracks, on } => Intent::PickMany { tracks, on },
+            LibraryIntent::ClearSelection => Intent::ClearSelection,
+            LibraryIntent::CurrentRow { row } => Intent::CurrentRow { row },
+            LibraryIntent::ToggleFolder { folder } => Intent::ToggleFolder { folder },
+            LibraryIntent::FollowRow { row } => Intent::FollowRow { row },
+            LibraryIntent::EnterLevel { row } => Intent::EnterLevel { row },
+            LibraryIntent::LeaveLevel { row } => Intent::LeaveLevel { row },
+            LibraryIntent::SetView { view } => Intent::SetView { view },
+            LibraryIntent::GoToGroup { track, group } => Intent::GoToGroup { track, group },
+            LibraryIntent::Search { query } => Intent::Search { query },
+            LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
+            LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
+        }
+    }
+}
+
+/// The outputs in the order the engine gave them (its native effects finish on threads of their own).
+struct Order {
+    next: u64,
+    waiting: BTreeMap<u64, Sent>,
+}
+
+struct Bridge {
+    host: LibraryHost,
+    patches: StreamSink<Vec<LibraryPatch>>,
+    order: Mutex<Order>,
+}
+
+static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
+
+impl Bridge {
+    /// Sends what the engine gave, in order, and answers the effects it handed to the interface.
+    fn deliver(&self, sent: Sent) {
+        let mut answers = Vec::new();
+        {
+            let mut order = self.order.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let seq = sent.seq;
+            order.waiting.insert(seq, sent);
+            loop {
+                let next = order.next;
+                let Some(one) = order.waiting.remove(&next) else { break };
+                order.next += 1;
+                let patches: Vec<LibraryPatch> = one.patches.into_iter().map(LibraryPatch::from).collect();
+                if !patches.is_empty() {
+                    let _ = self.patches.add(patches);
+                }
+                answers.extend(one.requests.into_iter().filter_map(|request| {
+                    answer(&request.effect).map(|outcome| Done {
+                        id: request.id,
+                        outcome,
+                    })
+                }));
+            }
+        }
+        for done in answers {
+            let next = self.host.input(Input::Done(done));
+            self.deliver(next);
+        }
+    }
+}
+
+/// An effect the host handed to the interface, answered; none when no outcome is waited for.
+fn answer(effect: &Effect) -> Option<Outcome> {
+    match effect {
+        Effect::Keep { .. } | Effect::Release { .. } => None,
+        Effect::LoadPlaylists { .. } => Some(Outcome::Playlists { playlists: vec![] }),
+        _ => Some(Outcome::Failed {
+            code: "unsupported".into(),
+            message: "only a folder of this device can be opened here".into(),
+        }),
+    }
+}
+
+fn bridge() -> Result<&'static Arc<Bridge>, String> {
+    BRIDGE.get().ok_or_else(|| "the library is not started".into())
+}
+
+/// Starts the library (once): every change to its view models goes to `patches`.
+pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
+    BRIDGE.get_or_init(|| {
+        let started: Arc<OnceLock<Arc<Bridge>>> = Arc::new(OnceLock::new());
+        let later = Arc::clone(&started);
+        let host = LibraryHost::start(move |sent| {
+            if let Some(bridge) = later.get() {
+                bridge.deliver(sent);
+            }
+        });
+        let bridge = Arc::new(Bridge {
+            host,
+            patches,
+            order: Mutex::new(Order {
+                next: 1,
+                waiting: BTreeMap::new(),
+            }),
+        });
+        let _ = started.set(Arc::clone(&bridge));
+        bridge
+    });
+}
+
+/// Opens a folder of this device as a tab in front, read natively: its root's id.
+pub fn open_library_folder(path: String) -> Result<String, String> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let bridge = bridge()?;
+    let root = jackbird_core::Root::open(&path).map_err(|error| error.to_string())?;
+    let id = format!("flutter-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let label = Path::new(&path)
+        .file_name()
+        .map_or_else(|| path.clone(), |name| name.to_string_lossy().into_owned());
+    bridge.host.native(id.clone(), root);
+    let sent = bridge.host.input(Input::Intent(Intent::AddRoot {
+        id: Some(id.clone()),
+        label,
+        caps: Caps {
+            bulk: true,
+            sums: true,
+            ..Caps::default()
+        },
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: true,
+    }));
+    bridge.deliver(sent);
+    Ok(id)
+}
+
+/// Something the person did.
+pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
+    let bridge = bridge()?;
+    let sent = bridge.host.input(Input::Intent(intent.into()));
+    bridge.deliver(sent);
+    Ok(())
+}
+
+/// Whether the folders' `.meta/` may be written.
+pub fn library_may_write(may: bool) -> Result<(), String> {
+    bridge()?.host.may_write(may);
+    Ok(())
+}

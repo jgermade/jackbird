@@ -17,7 +17,7 @@ use crate::domain::scope::{Crumb, Scope, ScopedRoot, detail_scope, scope_crumbs}
 use crate::domain::selection::{Mode, Selection, next_selection, select_many};
 use crate::domain::tracks::collect_folder_paths;
 use crate::domain::tree::{TreeKeyAction, build_wizard_rows, tree_key_action};
-use crate::domain::types::{LibraryView, RowKind, TreeRow};
+use crate::domain::types::{LibraryView, TreeRow, TreeRowKind};
 use crate::domain::views::{Expanded, ViewLabels, album_key, artist_key, build_view_rows, track_place};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -229,7 +229,7 @@ fn artists_of(root: &Root) -> HashMap<String, String> {
 }
 
 fn is_folder(row: &TreeRow) -> bool {
-    row.kind == Some(RowKind::Album)
+    row.kind == Some(TreeRowKind::Album)
 }
 
 /// Where a track row is in the tracks it plays with: a playlist's entry by its place (a song can
@@ -415,7 +415,7 @@ impl Library {
         let shown: Vec<String> = derived
             .rows()
             .iter()
-            .filter(|row| row.kind == Some(RowKind::Track))
+            .filter(|row| row.kind == Some(TreeRowKind::Track))
             .filter_map(|row| row.track_id.clone())
             .collect();
         let order = if shown.is_empty() {
@@ -620,7 +620,7 @@ impl Library {
                 let Some(row) = rows.iter().find(|row| row.key == key) else {
                     return;
                 };
-                let is_track = row.kind == Some(RowKind::Track);
+                let is_track = row.kind == Some(TreeRowKind::Track);
                 if !is_track && !is_folder(row) {
                     return;
                 }

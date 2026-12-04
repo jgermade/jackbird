@@ -42,7 +42,7 @@ pub enum LibraryView {
 /// What a tree row is.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub enum RowKind {
+pub enum TreeRowKind {
     /// A folder (Files) or a group (the other views).
     Album,
     /// A disc of an album.
@@ -58,7 +58,7 @@ pub struct TreeRow {
     /// Unique in the tree.
     pub key: String,
     /// A folder, a disc or a song.
-    pub kind: Option<RowKind>,
+    pub kind: Option<TreeRowKind>,
     /// A folder's path (Files), or a group's key (the other views): what opens and closes it.
     pub album: String,
     /// Its name.

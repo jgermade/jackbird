@@ -4,6 +4,8 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/engine.dart';
+import 'api/library.dart';
+import 'api/library_wire.dart';
 import 'api/texts.dart';
 import 'api/wire.dart';
 
@@ -71,7 +73,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1938978489;
+  int get rustContentHash => 1709637431;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -87,6 +89,12 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiEngineInitApp();
 
+  Future<void> crateApiLibraryLibraryIntent({required LibraryIntent intent});
+
+  Future<void> crateApiLibraryLibraryMayWrite({required bool may});
+
+  Future<String> crateApiLibraryOpenLibraryFolder({required String path});
+
   String crateApiTextsSay({required Text text, required String language});
 
   Future<List<Patch>> crateApiEngineSnapshot();
@@ -94,6 +102,8 @@ abstract class RustLibApi extends BaseApi {
   Stream<List<Patch>> crateApiEngineStartEngine({
     required FutureOr<String?> Function() pickFolder,
   });
+
+  Stream<List<LibraryPatch>> crateApiLibraryStartLibrary();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -160,6 +170,90 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
+  Future<void> crateApiLibraryLibraryIntent({required LibraryIntent intent}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_library_intent(intent, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryLibraryIntentConstMeta,
+        argValues: [intent],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryLibraryIntentConstMeta =>
+      const TaskConstMeta(debugName: "library_intent", argNames: ["intent"]);
+
+  @override
+  Future<void> crateApiLibraryLibraryMayWrite({required bool may}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(may, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryLibraryMayWriteConstMeta,
+        argValues: [may],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryLibraryMayWriteConstMeta =>
+      const TaskConstMeta(debugName: "library_may_write", argNames: ["may"]);
+
+  @override
+  Future<String> crateApiLibraryOpenLibraryFolder({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryOpenLibraryFolderConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryOpenLibraryFolderConstMeta =>
+      const TaskConstMeta(debugName: "open_library_folder", argNames: ["path"]);
+
+  @override
   String crateApiTextsSay({required Text text, required String language}) {
     return handler.executeSync(
       SyncTask(
@@ -167,7 +261,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -192,7 +286,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 7,
             port: port_,
           );
         },
@@ -228,7 +322,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 5,
+              funcId: 8,
               port: port_,
             );
           },
@@ -249,6 +343,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     debugName: "start_engine",
     argNames: ["patches", "pickFolder"],
   );
+
+  @override
+  Stream<List<LibraryPatch>> crateApiLibraryStartLibrary() {
+    final patches = RustStreamSink<List<LibraryPatch>>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_StreamSink_list_library_patch_Sse(patches, serializer);
+            pdeCallFfi(
+              generalizedFrbRustBinding,
+              serializer,
+              funcId: 9,
+              port: port_,
+            );
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: null,
+          ),
+          constMeta: kCrateApiLibraryStartLibraryConstMeta,
+          argValues: [patches],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return patches.stream;
+  }
+
+  TaskConstMeta get kCrateApiLibraryStartLibraryConstMeta =>
+      const TaskConstMeta(debugName: "start_library", argNames: ["patches"]);
 
   Future<void> Function(int)
   encode_DartFn_Inputs__Output_opt_String_AnyhowException(
@@ -312,6 +438,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustStreamSink<List<LibraryPatch>>
+  dco_decode_StreamSink_list_library_patch_Sse(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
   RustStreamSink<List<Patch>> dco_decode_StreamSink_list_patch_Sse(
     dynamic raw,
   ) {
@@ -323,6 +456,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as String;
+  }
+
+  @protected
+  AlbumView dco_decode_album_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return AlbumView(
+      key: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      artist: dco_decode_String(arr[2]),
+      year: dco_decode_String(arr[3]),
+      genre: dco_decode_String(arr[4]),
+      coverDataUrl: dco_decode_opt_String(arr[5]),
+      discs: dco_decode_list_disc_view(arr[6]),
+    );
   }
 
   @protected
@@ -340,6 +490,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps dco_decode_audio_props(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return AudioProps(
+      durationMs: dco_decode_f_64(arr[0]),
+      bitrate: dco_decode_f_64(arr[1]),
+      sampleRate: dco_decode_f_64(arr[2]),
+      channels: dco_decode_f_64(arr[3]),
+      bits: dco_decode_f_64(arr[4]),
+      vbr: dco_decode_bool(arr[5]),
+      kind: dco_decode_opt_String(arr[6]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
@@ -352,9 +519,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps dco_decode_box_autoadd_audio_props(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_audio_props(raw);
+  }
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
   Details dco_decode_box_autoadd_details(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_details(raw);
+  }
+
+  @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
   }
 
   @protected
@@ -364,9 +549,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Levels dco_decode_box_autoadd_levels(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_levels(raw);
+  }
+
+  @protected
+  LibraryIntent dco_decode_box_autoadd_library_intent(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_library_intent(raw);
+  }
+
+  @protected
+  LibraryView dco_decode_box_autoadd_library_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_library_view(raw);
+  }
+
+  @protected
   Metadata dco_decode_box_autoadd_metadata(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_metadata(raw);
+  }
+
+  @protected
+  Notice dco_decode_box_autoadd_notice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_notice(raw);
   }
 
   @protected
@@ -376,15 +585,73 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView dco_decode_box_autoadd_scope_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_scope_view(raw);
+  }
+
+  @protected
+  SearchView dco_decode_box_autoadd_search_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_search_view(raw);
+  }
+
+  @protected
+  Settings dco_decode_box_autoadd_settings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_settings(raw);
+  }
+
+  @protected
+  ShelfPatch dco_decode_box_autoadd_shelf_patch(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_shelf_patch(raw);
+  }
+
+  @protected
   Text dco_decode_box_autoadd_text(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_text(raw);
   }
 
   @protected
+  TreeRowKind dco_decode_box_autoadd_tree_row_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_tree_row_kind(raw);
+  }
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  Caps dco_decode_caps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return Caps(
+      bulk: dco_decode_bool(arr[0]),
+      listed: dco_decode_bool(arr[1]),
+      readOnly: dco_decode_bool(arr[2]),
+      sums: dco_decode_bool(arr[3]),
+      ipod: dco_decode_bool(arr[4]),
+      allTracks: dco_decode_bool(arr[5]),
+    );
+  }
+
+  @protected
+  Crumb dco_decode_crumb(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Crumb(
+      key: dco_decode_opt_String(arr[0]),
+      label: dco_decode_String(arr[1]),
+    );
   }
 
   @protected
@@ -401,6 +668,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: dco_decode_opt_box_autoadd_metadata(arr[4]),
       audio: dco_decode_opt_box_autoadd_audio(arr[5]),
     );
+  }
+
+  @protected
+  DiscView dco_decode_disc_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DiscView(
+      number: dco_decode_f_64(arr[0]),
+      trackIds: dco_decode_list_String(arr[1]),
+    );
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  Group dco_decode_group(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return Group.values[raw as int];
+  }
+
+  @protected
+  GroupKind dco_decode_group_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return GroupKind.values[raw as int];
+  }
+
+  @protected
+  How dco_decode_how(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return How.values[raw as int];
   }
 
   @protected
@@ -440,9 +743,229 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Levels dco_decode_levels(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Levels(
+      open: dco_decode_list_tree_row(arr[0]),
+      rows: dco_decode_list_tree_row(arr[1]),
+    );
+  }
+
+  @protected
+  LibraryIntent dco_decode_library_intent(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return LibraryIntent_SelectRoot(root: dco_decode_String(raw[1]));
+      case 1:
+        return LibraryIntent_RefreshRoot(root: dco_decode_String(raw[1]));
+      case 2:
+        return LibraryIntent_RescanRoot(root: dco_decode_String(raw[1]));
+      case 3:
+        return LibraryIntent_CloseRoot(root: dco_decode_String(raw[1]));
+      case 4:
+        return LibraryIntent_FlushMeta(root: dco_decode_String(raw[1]));
+      case 5:
+        return LibraryIntent_ShowTrack(
+          root: dco_decode_String(raw[1]),
+          track: dco_decode_String(raw[2]),
+          details: dco_decode_bool(raw[3]),
+        );
+      case 6:
+        return LibraryIntent_Settings(dco_decode_box_autoadd_settings(raw[1]));
+      case 7:
+        return LibraryIntent_Pick(
+          track: dco_decode_String(raw[1]),
+          range: dco_decode_bool(raw[2]),
+        );
+      case 8:
+        return LibraryIntent_PickMany(
+          tracks: dco_decode_list_String(raw[1]),
+          on_: dco_decode_bool(raw[2]),
+        );
+      case 9:
+        return LibraryIntent_ClearSelection();
+      case 10:
+        return LibraryIntent_CurrentRow(row: dco_decode_opt_String(raw[1]));
+      case 11:
+        return LibraryIntent_ToggleFolder(folder: dco_decode_String(raw[1]));
+      case 12:
+        return LibraryIntent_FollowRow(row: dco_decode_String(raw[1]));
+      case 13:
+        return LibraryIntent_EnterLevel(row: dco_decode_String(raw[1]));
+      case 14:
+        return LibraryIntent_LeaveLevel(row: dco_decode_String(raw[1]));
+      case 15:
+        return LibraryIntent_SetView(view: dco_decode_library_view(raw[1]));
+      case 16:
+        return LibraryIntent_GoToGroup(
+          track: dco_decode_String(raw[1]),
+          group: dco_decode_group(raw[2]),
+        );
+      case 17:
+        return LibraryIntent_Search(query: dco_decode_String(raw[1]));
+      case 18:
+        return LibraryIntent_TreeKey(
+          key: dco_decode_String(raw[1]),
+          shift: dco_decode_bool(raw[2]),
+          levels: dco_decode_bool(raw[3]),
+        );
+      case 19:
+        return LibraryIntent_Play(
+          row: dco_decode_opt_String(raw[1]),
+          track: dco_decode_opt_String(raw[2]),
+          how: dco_decode_how(raw[3]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  LibraryPatch dco_decode_library_patch(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return LibraryPatch_Roots(roots: dco_decode_list_root_view(raw[1]));
+      case 1:
+        return LibraryPatch_Tracks(
+          root: dco_decode_String(raw[1]),
+          reset: dco_decode_bool(raw[2]),
+          put: dco_decode_list_track(raw[3]),
+          removed: dco_decode_list_String(raw[4]),
+        );
+      case 2:
+        return LibraryPatch_Playlists(
+          root: dco_decode_String(raw[1]),
+          playlists: dco_decode_list_playlist(raw[2]),
+        );
+      case 3:
+        return LibraryPatch_Notice(dco_decode_box_autoadd_notice(raw[1]));
+      case 4:
+        return LibraryPatch_Search(dco_decode_box_autoadd_search_view(raw[1]));
+      case 5:
+        return LibraryPatch_Shelf(dco_decode_box_autoadd_shelf_patch(raw[1]));
+      case 6:
+        return LibraryPatch_Play(
+          root: dco_decode_String(raw[1]),
+          trackIds: dco_decode_list_String(raw[2]),
+          index: dco_decode_u_32(raw[3]),
+          label: dco_decode_String(raw[4]),
+          how: dco_decode_how(raw[5]),
+          toggle: dco_decode_opt_String(raw[6]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  LibraryView dco_decode_library_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return LibraryView.values[raw as int];
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<AlbumView> dco_decode_list_album_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_album_view).toList();
+  }
+
+  @protected
+  ListCard dco_decode_list_card(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ListCard(
+      key: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      kind: dco_decode_list_kind(arr[2]),
+      path: dco_decode_opt_String(arr[3]),
+      entries: dco_decode_list_list_entry(arr[4]),
+      trackIds: dco_decode_list_String(arr[5]),
+      durationMs: dco_decode_f_64(arr[6]),
+    );
+  }
+
+  @protected
+  List<Crumb> dco_decode_list_crumb(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_crumb).toList();
+  }
+
+  @protected
+  List<DiscView> dco_decode_list_disc_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_disc_view).toList();
+  }
+
+  @protected
+  ListEntry dco_decode_list_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ListEntry(
+      key: dco_decode_String(arr[0]),
+      index: dco_decode_u_32(arr[1]),
+      trackId: dco_decode_opt_String(arr[2]),
+      title: dco_decode_String(arr[3]),
+      sub: dco_decode_String(arr[4]),
+      cover: dco_decode_opt_String(arr[5]),
+      missing: dco_decode_bool(arr[6]),
+    );
+  }
+
+  @protected
+  ListKind dco_decode_list_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ListKind.values[raw as int];
+  }
+
+  @protected
+  List<LibraryPatch> dco_decode_list_library_patch(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_library_patch).toList();
+  }
+
+  @protected
+  List<ListCard> dco_decode_list_list_card(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_list_card).toList();
+  }
+
+  @protected
+  List<ListEntry> dco_decode_list_list_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_list_entry).toList();
+  }
+
+  @protected
   List<Patch> dco_decode_list_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_patch).toList();
+  }
+
+  @protected
+  List<Playlist> dco_decode_list_playlist(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_playlist).toList();
+  }
+
+  @protected
+  List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_playlist_entry).toList();
   }
 
   @protected
@@ -458,15 +981,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RootView> dco_decode_list_root_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_root_view).toList();
+  }
+
+  @protected
   List<Row> dco_decode_list_row(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_row).toList();
   }
 
   @protected
+  List<SearchGroup> dco_decode_list_search_group(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_search_group).toList();
+  }
+
+  @protected
+  List<SearchResult> dco_decode_list_search_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_search_result).toList();
+  }
+
+  @protected
   List<Tab> dco_decode_list_tab(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_tab).toList();
+  }
+
+  @protected
+  List<Track> dco_decode_list_track(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_track).toList();
+  }
+
+  @protected
+  List<TreeRow> dco_decode_list_tree_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tree_row).toList();
   }
 
   @protected
@@ -488,6 +1041,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Notice dco_decode_notice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Notice(
+      error: dco_decode_opt_box_autoadd_text(arr[0]),
+      info: dco_decode_opt_box_autoadd_text(arr[1]),
+    );
+  }
+
+  @protected
   String? dco_decode_opt_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_String(raw);
@@ -500,9 +1065,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps? dco_decode_opt_box_autoadd_audio_props(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_audio_props(raw);
+  }
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
   Details? dco_decode_opt_box_autoadd_details(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_details(raw);
+  }
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_64(raw);
+  }
+
+  @protected
+  Levels? dco_decode_opt_box_autoadd_levels(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_levels(raw);
+  }
+
+  @protected
+  LibraryView? dco_decode_opt_box_autoadd_library_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_library_view(raw);
   }
 
   @protected
@@ -512,15 +1107,57 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_scope_view(raw);
+  }
+
+  @protected
   Text? dco_decode_opt_box_autoadd_text(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_text(raw);
   }
 
   @protected
+  TreeRowKind? dco_decode_opt_box_autoadd_tree_row_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_tree_row_kind(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_String(raw);
+  }
+
+  @protected
+  List<AlbumView>? dco_decode_opt_list_album_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_album_view(raw);
+  }
+
+  @protected
+  List<Crumb>? dco_decode_opt_list_crumb(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_crumb(raw);
+  }
+
+  @protected
+  List<ListCard>? dco_decode_opt_list_list_card(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_list_card(raw);
+  }
+
+  @protected
+  List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_tree_row(raw);
   }
 
   @protected
@@ -541,6 +1178,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Playlist dco_decode_playlist(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return Playlist(
+      path: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      entries: dco_decode_list_playlist_entry(arr[2]),
+    );
+  }
+
+  @protected
+  PlaylistEntry dco_decode_playlist_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PlaylistEntry(
+      path: dco_decode_opt_String(arr[0]),
+      raw: dco_decode_String(arr[1]),
+      title: dco_decode_opt_String(arr[2]),
+      duration: dco_decode_opt_box_autoadd_f_64(arr[3]),
+    );
+  }
+
+  @protected
   (String, String) dco_decode_record_string_string(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -548,6 +1212,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('Expected 2 elements, got ${arr.length}');
     }
     return (dco_decode_String(arr[0]), dco_decode_String(arr[1]));
+  }
+
+  @protected
+  RootView dco_decode_root_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return RootView(
+      id: dco_decode_String(arr[0]),
+      label: dco_decode_String(arr[1]),
+      active: dco_decode_bool(arr[2]),
+      caps: dco_decode_caps(arr[3]),
+      loading: dco_decode_bool(arr[4]),
+      loaded: dco_decode_u_32(arr[5]),
+      total: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      view: dco_decode_library_view(arr[7]),
+      expandedAlbums: dco_decode_list_String(arr[8]),
+      activeRowKey: dco_decode_opt_String(arr[9]),
+      selected: dco_decode_list_String(arr[10]),
+      anchor: dco_decode_opt_String(arr[11]),
+    );
   }
 
   @protected
@@ -592,6 +1278,100 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView dco_decode_scope_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ScopeView(
+      label: dco_decode_String(arr[0]),
+      trackIds: dco_decode_list_String(arr[1]),
+      ordered: dco_decode_bool(arr[2]),
+      whole: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
+  SearchGroup dco_decode_search_group(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return SearchGroup(
+      key: dco_decode_String(arr[0]),
+      kind: dco_decode_group_kind(arr[1]),
+      title: dco_decode_String(arr[2]),
+      sub: dco_decode_String(arr[3]),
+      trackId: dco_decode_String(arr[4]),
+      cover: dco_decode_opt_String(arr[5]),
+      count: dco_decode_u_32(arr[6]),
+    );
+  }
+
+  @protected
+  SearchResult dco_decode_search_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return SearchResult(
+      id: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      artist: dco_decode_String(arr[2]),
+      album: dco_decode_String(arr[3]),
+      duration: dco_decode_String(arr[4]),
+      codec: dco_decode_String(arr[5]),
+      cover: dco_decode_opt_String(arr[6]),
+    );
+  }
+
+  @protected
+  SearchView dco_decode_search_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return SearchView(
+      query: dco_decode_String(arr[0]),
+      artists: dco_decode_list_search_group(arr[1]),
+      albums: dco_decode_list_search_group(arr[2]),
+      results: dco_decode_list_search_result(arr[3]),
+      total: dco_decode_u_32(arr[4]),
+    );
+  }
+
+  @protected
+  Settings dco_decode_settings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return Settings(
+      labels: dco_decode_view_labels(arr[0]),
+      untitled: dco_decode_String(arr[1]),
+      songsInFolders: dco_decode_bool(arr[2]),
+      songsInViews: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
+  ShelfPatch dco_decode_shelf_patch(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ShelfPatch(
+      root: dco_decode_opt_String(arr[0]),
+      rows: dco_decode_opt_list_tree_row(arr[1]),
+      levels: dco_decode_opt_box_autoadd_levels(arr[2]),
+      scope: dco_decode_opt_box_autoadd_scope_view(arr[3]),
+      crumbs: dco_decode_opt_list_crumb(arr[4]),
+      albums: dco_decode_opt_list_album_view(arr[5]),
+      lists: dco_decode_opt_list_list_card(arr[6]),
+    );
+  }
+
+  @protected
   Tab dco_decode_tab(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -618,6 +1398,102 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       n: dco_decode_opt_box_autoadd_u_32(arr[1]),
       params: dco_decode_Map_String_String_None(arr[2]),
     );
+  }
+
+  @protected
+  Track dco_decode_track(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return Track(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      relativePath: dco_decode_String(arr[2]),
+      size: dco_decode_f_64(arr[3]),
+      checksum: dco_decode_String(arr[4]),
+      fullChecksum: dco_decode_opt_String(arr[5]),
+      audioChecksum: dco_decode_opt_String(arr[6]),
+      lastModified: dco_decode_opt_box_autoadd_f_64(arr[7]),
+      lastVerifiedAt: dco_decode_opt_String(arr[8]),
+      metadata: dco_decode_track_metadata(arr[9]),
+      audio: dco_decode_opt_box_autoadd_audio_props(arr[10]),
+      pending: dco_decode_opt_box_autoadd_bool(arr[11]),
+    );
+  }
+
+  @protected
+  TrackMetadata dco_decode_track_metadata(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    return TrackMetadata(
+      title: dco_decode_String(arr[0]),
+      artist: dco_decode_String(arr[1]),
+      album: dco_decode_String(arr[2]),
+      year: dco_decode_String(arr[3]),
+      genre: dco_decode_String(arr[4]),
+      trackNumber: dco_decode_String(arr[5]),
+      discNumber: dco_decode_String(arr[6]),
+      albumArtist: dco_decode_String(arr[7]),
+      compilation: dco_decode_String(arr[8]),
+      composer: dco_decode_String(arr[9]),
+      comment: dco_decode_String(arr[10]),
+      lyrics: dco_decode_String(arr[11]),
+      bpm: dco_decode_String(arr[12]),
+      coverDataUrl: dco_decode_opt_String(arr[13]),
+      mbAlbumId: dco_decode_opt_String(arr[14]),
+      mbReleaseGroupId: dco_decode_opt_String(arr[15]),
+      mbAlbumArtistId: dco_decode_opt_String(arr[16]),
+      mbReleaseTrackId: dco_decode_opt_String(arr[17]),
+      mbRecordingId: dco_decode_opt_String(arr[18]),
+      discogsReleaseId: dco_decode_opt_String(arr[19]),
+      jackbirdTrackId: dco_decode_opt_String(arr[20]),
+    );
+  }
+
+  @protected
+  TreeRow dco_decode_tree_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
+    return TreeRow(
+      key: dco_decode_String(arr[0]),
+      kind: dco_decode_opt_box_autoadd_tree_row_kind(arr[1]),
+      album: dco_decode_String(arr[2]),
+      label: dco_decode_String(arr[3]),
+      parentKey: dco_decode_opt_String(arr[4]),
+      depth: dco_decode_u_32(arr[5]),
+      disc: dco_decode_opt_String(arr[6]),
+      expanded: dco_decode_opt_box_autoadd_bool(arr[7]),
+      leaf: dco_decode_opt_box_autoadd_bool(arr[8]),
+      trackId: dco_decode_opt_String(arr[9]),
+      trackNumber: dco_decode_opt_String(arr[10]),
+      artist: dco_decode_opt_String(arr[11]),
+      relativePath: dco_decode_opt_String(arr[12]),
+      format: dco_decode_opt_String(arr[13]),
+      meta: dco_decode_opt_String(arr[14]),
+      sub: dco_decode_opt_String(arr[15]),
+      cover: dco_decode_opt_String(arr[16]),
+      framed: dco_decode_opt_box_autoadd_bool(arr[17]),
+      round: dco_decode_opt_box_autoadd_bool(arr[18]),
+      trackIds: dco_decode_opt_list_String(arr[19]),
+      inView: dco_decode_opt_box_autoadd_library_view(arr[20]),
+      playlist: dco_decode_opt_String(arr[21]),
+      playlistIndex: dco_decode_opt_box_autoadd_u_32(arr[22]),
+      liked: dco_decode_opt_box_autoadd_bool(arr[23]),
+      allSongs: dco_decode_opt_box_autoadd_bool(arr[24]),
+      missing: dco_decode_opt_box_autoadd_bool(arr[25]),
+      pending: dco_decode_opt_box_autoadd_bool(arr[26]),
+    );
+  }
+
+  @protected
+  TreeRowKind dco_decode_tree_row_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TreeRowKind.values[raw as int];
   }
 
   @protected
@@ -651,6 +1527,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ViewLabels dco_decode_view_labels(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ViewLabels(
+      unknownArtist: dco_decode_String(arr[0]),
+      unknownAlbum: dco_decode_String(arr[1]),
+      variousArtists: dco_decode_String(arr[2]),
+      missing: dco_decode_String(arr[3]),
+      liked: dco_decode_String(arr[4]),
+      allSongs: dco_decode_String(arr[5]),
+      locale: dco_decode_String(arr[6]),
+    );
+  }
+
+  @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_String(deserializer);
@@ -674,6 +1567,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustStreamSink<List<LibraryPatch>>
+  sse_decode_StreamSink_list_library_patch_Sse(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
   RustStreamSink<List<Patch>> sse_decode_StreamSink_list_patch_Sse(
     SseDeserializer deserializer,
   ) {
@@ -686,6 +1586,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
     return utf8.decoder.convert(inner);
+  }
+
+  @protected
+  AlbumView sse_decode_album_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_artist = sse_decode_String(deserializer);
+    var var_year = sse_decode_String(deserializer);
+    var var_genre = sse_decode_String(deserializer);
+    var var_coverDataUrl = sse_decode_opt_String(deserializer);
+    var var_discs = sse_decode_list_disc_view(deserializer);
+    return AlbumView(
+      key: var_key,
+      title: var_title,
+      artist: var_artist,
+      year: var_year,
+      genre: var_genre,
+      coverDataUrl: var_coverDataUrl,
+      discs: var_discs,
+    );
   }
 
   @protected
@@ -704,6 +1625,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps sse_decode_audio_props(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_durationMs = sse_decode_f_64(deserializer);
+    var var_bitrate = sse_decode_f_64(deserializer);
+    var var_sampleRate = sse_decode_f_64(deserializer);
+    var var_channels = sse_decode_f_64(deserializer);
+    var var_bits = sse_decode_f_64(deserializer);
+    var var_vbr = sse_decode_bool(deserializer);
+    var var_kind = sse_decode_opt_String(deserializer);
+    return AudioProps(
+      durationMs: var_durationMs,
+      bitrate: var_bitrate,
+      sampleRate: var_sampleRate,
+      channels: var_channels,
+      bits: var_bits,
+      vbr: var_vbr,
+      kind: var_kind,
+    );
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
@@ -716,9 +1658,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps sse_decode_box_autoadd_audio_props(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_audio_props(deserializer));
+  }
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
+  }
+
+  @protected
   Details sse_decode_box_autoadd_details(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_details(deserializer));
+  }
+
+  @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_64(deserializer));
   }
 
   @protected
@@ -728,9 +1688,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Levels sse_decode_box_autoadd_levels(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_levels(deserializer));
+  }
+
+  @protected
+  LibraryIntent sse_decode_box_autoadd_library_intent(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_library_intent(deserializer));
+  }
+
+  @protected
+  LibraryView sse_decode_box_autoadd_library_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_library_view(deserializer));
+  }
+
+  @protected
   Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_metadata(deserializer));
+  }
+
+  @protected
+  Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_notice(deserializer));
   }
 
   @protected
@@ -740,15 +1728,74 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView sse_decode_box_autoadd_scope_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_scope_view(deserializer));
+  }
+
+  @protected
+  SearchView sse_decode_box_autoadd_search_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_search_view(deserializer));
+  }
+
+  @protected
+  Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_settings(deserializer));
+  }
+
+  @protected
+  ShelfPatch sse_decode_box_autoadd_shelf_patch(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_shelf_patch(deserializer));
+  }
+
+  @protected
   Text sse_decode_box_autoadd_text(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_text(deserializer));
   }
 
   @protected
+  TreeRowKind sse_decode_box_autoadd_tree_row_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_tree_row_kind(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  Caps sse_decode_caps(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_bulk = sse_decode_bool(deserializer);
+    var var_listed = sse_decode_bool(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
+    var var_sums = sse_decode_bool(deserializer);
+    var var_ipod = sse_decode_bool(deserializer);
+    var var_allTracks = sse_decode_bool(deserializer);
+    return Caps(
+      bulk: var_bulk,
+      listed: var_listed,
+      readOnly: var_readOnly,
+      sums: var_sums,
+      ipod: var_ipod,
+      allTracks: var_allTracks,
+    );
+  }
+
+  @protected
+  Crumb sse_decode_crumb(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_opt_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    return Crumb(key: var_key, label: var_label);
   }
 
   @protected
@@ -768,6 +1815,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: var_metadata,
       audio: var_audio,
     );
+  }
+
+  @protected
+  DiscView sse_decode_disc_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_number = sse_decode_f_64(deserializer);
+    var var_trackIds = sse_decode_list_String(deserializer);
+    return DiscView(number: var_number, trackIds: var_trackIds);
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  Group sse_decode_group(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return Group.values[inner];
+  }
+
+  @protected
+  GroupKind sse_decode_group_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return GroupKind.values[inner];
+  }
+
+  @protected
+  How sse_decode_how(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return How.values[inner];
   }
 
   @protected
@@ -812,6 +1894,296 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Levels sse_decode_levels(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_open = sse_decode_list_tree_row(deserializer);
+    var var_rows = sse_decode_list_tree_row(deserializer);
+    return Levels(open: var_open, rows: var_rows);
+  }
+
+  @protected
+  LibraryIntent sse_decode_library_intent(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_root = sse_decode_String(deserializer);
+        return LibraryIntent_SelectRoot(root: var_root);
+      case 1:
+        var var_root = sse_decode_String(deserializer);
+        return LibraryIntent_RefreshRoot(root: var_root);
+      case 2:
+        var var_root = sse_decode_String(deserializer);
+        return LibraryIntent_RescanRoot(root: var_root);
+      case 3:
+        var var_root = sse_decode_String(deserializer);
+        return LibraryIntent_CloseRoot(root: var_root);
+      case 4:
+        var var_root = sse_decode_String(deserializer);
+        return LibraryIntent_FlushMeta(root: var_root);
+      case 5:
+        var var_root = sse_decode_String(deserializer);
+        var var_track = sse_decode_String(deserializer);
+        var var_details = sse_decode_bool(deserializer);
+        return LibraryIntent_ShowTrack(
+          root: var_root,
+          track: var_track,
+          details: var_details,
+        );
+      case 6:
+        var var_field0 = sse_decode_box_autoadd_settings(deserializer);
+        return LibraryIntent_Settings(var_field0);
+      case 7:
+        var var_track = sse_decode_String(deserializer);
+        var var_range = sse_decode_bool(deserializer);
+        return LibraryIntent_Pick(track: var_track, range: var_range);
+      case 8:
+        var var_tracks = sse_decode_list_String(deserializer);
+        var var_on_ = sse_decode_bool(deserializer);
+        return LibraryIntent_PickMany(tracks: var_tracks, on_: var_on_);
+      case 9:
+        return LibraryIntent_ClearSelection();
+      case 10:
+        var var_row = sse_decode_opt_String(deserializer);
+        return LibraryIntent_CurrentRow(row: var_row);
+      case 11:
+        var var_folder = sse_decode_String(deserializer);
+        return LibraryIntent_ToggleFolder(folder: var_folder);
+      case 12:
+        var var_row = sse_decode_String(deserializer);
+        return LibraryIntent_FollowRow(row: var_row);
+      case 13:
+        var var_row = sse_decode_String(deserializer);
+        return LibraryIntent_EnterLevel(row: var_row);
+      case 14:
+        var var_row = sse_decode_String(deserializer);
+        return LibraryIntent_LeaveLevel(row: var_row);
+      case 15:
+        var var_view = sse_decode_library_view(deserializer);
+        return LibraryIntent_SetView(view: var_view);
+      case 16:
+        var var_track = sse_decode_String(deserializer);
+        var var_group = sse_decode_group(deserializer);
+        return LibraryIntent_GoToGroup(track: var_track, group: var_group);
+      case 17:
+        var var_query = sse_decode_String(deserializer);
+        return LibraryIntent_Search(query: var_query);
+      case 18:
+        var var_key = sse_decode_String(deserializer);
+        var var_shift = sse_decode_bool(deserializer);
+        var var_levels = sse_decode_bool(deserializer);
+        return LibraryIntent_TreeKey(
+          key: var_key,
+          shift: var_shift,
+          levels: var_levels,
+        );
+      case 19:
+        var var_row = sse_decode_opt_String(deserializer);
+        var var_track = sse_decode_opt_String(deserializer);
+        var var_how = sse_decode_how(deserializer);
+        return LibraryIntent_Play(row: var_row, track: var_track, how: var_how);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  LibraryPatch sse_decode_library_patch(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_roots = sse_decode_list_root_view(deserializer);
+        return LibraryPatch_Roots(roots: var_roots);
+      case 1:
+        var var_root = sse_decode_String(deserializer);
+        var var_reset = sse_decode_bool(deserializer);
+        var var_put = sse_decode_list_track(deserializer);
+        var var_removed = sse_decode_list_String(deserializer);
+        return LibraryPatch_Tracks(
+          root: var_root,
+          reset: var_reset,
+          put: var_put,
+          removed: var_removed,
+        );
+      case 2:
+        var var_root = sse_decode_String(deserializer);
+        var var_playlists = sse_decode_list_playlist(deserializer);
+        return LibraryPatch_Playlists(root: var_root, playlists: var_playlists);
+      case 3:
+        var var_field0 = sse_decode_box_autoadd_notice(deserializer);
+        return LibraryPatch_Notice(var_field0);
+      case 4:
+        var var_field0 = sse_decode_box_autoadd_search_view(deserializer);
+        return LibraryPatch_Search(var_field0);
+      case 5:
+        var var_field0 = sse_decode_box_autoadd_shelf_patch(deserializer);
+        return LibraryPatch_Shelf(var_field0);
+      case 6:
+        var var_root = sse_decode_String(deserializer);
+        var var_trackIds = sse_decode_list_String(deserializer);
+        var var_index = sse_decode_u_32(deserializer);
+        var var_label = sse_decode_String(deserializer);
+        var var_how = sse_decode_how(deserializer);
+        var var_toggle = sse_decode_opt_String(deserializer);
+        return LibraryPatch_Play(
+          root: var_root,
+          trackIds: var_trackIds,
+          index: var_index,
+          label: var_label,
+          how: var_how,
+          toggle: var_toggle,
+        );
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  LibraryView sse_decode_library_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return LibraryView.values[inner];
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<AlbumView> sse_decode_list_album_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <AlbumView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_album_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  ListCard sse_decode_list_card(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_kind = sse_decode_list_kind(deserializer);
+    var var_path = sse_decode_opt_String(deserializer);
+    var var_entries = sse_decode_list_list_entry(deserializer);
+    var var_trackIds = sse_decode_list_String(deserializer);
+    var var_durationMs = sse_decode_f_64(deserializer);
+    return ListCard(
+      key: var_key,
+      name: var_name,
+      kind: var_kind,
+      path: var_path,
+      entries: var_entries,
+      trackIds: var_trackIds,
+      durationMs: var_durationMs,
+    );
+  }
+
+  @protected
+  List<Crumb> sse_decode_list_crumb(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Crumb>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_crumb(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DiscView> sse_decode_list_disc_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DiscView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_disc_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  ListEntry sse_decode_list_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_index = sse_decode_u_32(deserializer);
+    var var_trackId = sse_decode_opt_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_sub = sse_decode_String(deserializer);
+    var var_cover = sse_decode_opt_String(deserializer);
+    var var_missing = sse_decode_bool(deserializer);
+    return ListEntry(
+      key: var_key,
+      index: var_index,
+      trackId: var_trackId,
+      title: var_title,
+      sub: var_sub,
+      cover: var_cover,
+      missing: var_missing,
+    );
+  }
+
+  @protected
+  ListKind sse_decode_list_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ListKind.values[inner];
+  }
+
+  @protected
+  List<LibraryPatch> sse_decode_list_library_patch(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <LibraryPatch>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_library_patch(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ListCard> sse_decode_list_list_card(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ListCard>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_list_card(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ListEntry> sse_decode_list_list_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ListEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_list_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Patch> sse_decode_list_patch(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -819,6 +2191,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <Patch>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_patch(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Playlist> sse_decode_list_playlist(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Playlist>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_playlist(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PlaylistEntry> sse_decode_list_playlist_entry(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PlaylistEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_playlist_entry(deserializer));
     }
     return ans_;
   }
@@ -845,6 +2243,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RootView> sse_decode_list_root_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RootView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_root_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Row> sse_decode_list_row(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -857,6 +2267,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SearchGroup> sse_decode_list_search_group(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SearchGroup>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_search_group(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<SearchResult> sse_decode_list_search_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SearchResult>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_search_result(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Tab> sse_decode_list_tab(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -864,6 +2300,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <Tab>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_tab(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Track> sse_decode_list_track(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Track>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_track(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TreeRow> sse_decode_list_tree_row(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TreeRow>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tree_row(deserializer));
     }
     return ans_;
   }
@@ -892,6 +2352,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Notice sse_decode_notice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_error = sse_decode_opt_box_autoadd_text(deserializer);
+    var var_info = sse_decode_opt_box_autoadd_text(deserializer);
+    return Notice(error: var_error, info: var_info);
+  }
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -914,11 +2382,70 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioProps? sse_decode_opt_box_autoadd_audio_props(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_audio_props(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Details? sse_decode_opt_box_autoadd_details(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_details(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Levels? sse_decode_opt_box_autoadd_levels(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_levels(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  LibraryView? sse_decode_opt_box_autoadd_library_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_library_view(deserializer));
     } else {
       return null;
     }
@@ -936,6 +2463,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView? sse_decode_opt_box_autoadd_scope_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_scope_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Text? sse_decode_opt_box_autoadd_text(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -947,11 +2487,81 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TreeRowKind? sse_decode_opt_box_autoadd_tree_row_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_tree_row_kind(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<AlbumView>? sse_decode_opt_list_album_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_album_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<Crumb>? sse_decode_opt_list_crumb(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_crumb(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<ListCard>? sse_decode_opt_list_list_card(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_list_card(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_tree_row(deserializer));
     } else {
       return null;
     }
@@ -981,6 +2591,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Playlist sse_decode_playlist(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_entries = sse_decode_list_playlist_entry(deserializer);
+    return Playlist(path: var_path, name: var_name, entries: var_entries);
+  }
+
+  @protected
+  PlaylistEntry sse_decode_playlist_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_opt_String(deserializer);
+    var var_raw = sse_decode_String(deserializer);
+    var var_title = sse_decode_opt_String(deserializer);
+    var var_duration = sse_decode_opt_box_autoadd_f_64(deserializer);
+    return PlaylistEntry(
+      path: var_path,
+      raw: var_raw,
+      title: var_title,
+      duration: var_duration,
+    );
+  }
+
+  @protected
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   ) {
@@ -988,6 +2622,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_field0 = sse_decode_String(deserializer);
     var var_field1 = sse_decode_String(deserializer);
     return (var_field0, var_field1);
+  }
+
+  @protected
+  RootView sse_decode_root_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_active = sse_decode_bool(deserializer);
+    var var_caps = sse_decode_caps(deserializer);
+    var var_loading = sse_decode_bool(deserializer);
+    var var_loaded = sse_decode_u_32(deserializer);
+    var var_total = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_view = sse_decode_library_view(deserializer);
+    var var_expandedAlbums = sse_decode_list_String(deserializer);
+    var var_activeRowKey = sse_decode_opt_String(deserializer);
+    var var_selected = sse_decode_list_String(deserializer);
+    var var_anchor = sse_decode_opt_String(deserializer);
+    return RootView(
+      id: var_id,
+      label: var_label,
+      active: var_active,
+      caps: var_caps,
+      loading: var_loading,
+      loaded: var_loaded,
+      total: var_total,
+      view: var_view,
+      expandedAlbums: var_expandedAlbums,
+      activeRowKey: var_activeRowKey,
+      selected: var_selected,
+      anchor: var_anchor,
+    );
   }
 
   @protected
@@ -1038,6 +2703,116 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ScopeView sse_decode_scope_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_label = sse_decode_String(deserializer);
+    var var_trackIds = sse_decode_list_String(deserializer);
+    var var_ordered = sse_decode_bool(deserializer);
+    var var_whole = sse_decode_bool(deserializer);
+    return ScopeView(
+      label: var_label,
+      trackIds: var_trackIds,
+      ordered: var_ordered,
+      whole: var_whole,
+    );
+  }
+
+  @protected
+  SearchGroup sse_decode_search_group(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_kind = sse_decode_group_kind(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_sub = sse_decode_String(deserializer);
+    var var_trackId = sse_decode_String(deserializer);
+    var var_cover = sse_decode_opt_String(deserializer);
+    var var_count = sse_decode_u_32(deserializer);
+    return SearchGroup(
+      key: var_key,
+      kind: var_kind,
+      title: var_title,
+      sub: var_sub,
+      trackId: var_trackId,
+      cover: var_cover,
+      count: var_count,
+    );
+  }
+
+  @protected
+  SearchResult sse_decode_search_result(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_artist = sse_decode_String(deserializer);
+    var var_album = sse_decode_String(deserializer);
+    var var_duration = sse_decode_String(deserializer);
+    var var_codec = sse_decode_String(deserializer);
+    var var_cover = sse_decode_opt_String(deserializer);
+    return SearchResult(
+      id: var_id,
+      title: var_title,
+      artist: var_artist,
+      album: var_album,
+      duration: var_duration,
+      codec: var_codec,
+      cover: var_cover,
+    );
+  }
+
+  @protected
+  SearchView sse_decode_search_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_query = sse_decode_String(deserializer);
+    var var_artists = sse_decode_list_search_group(deserializer);
+    var var_albums = sse_decode_list_search_group(deserializer);
+    var var_results = sse_decode_list_search_result(deserializer);
+    var var_total = sse_decode_u_32(deserializer);
+    return SearchView(
+      query: var_query,
+      artists: var_artists,
+      albums: var_albums,
+      results: var_results,
+      total: var_total,
+    );
+  }
+
+  @protected
+  Settings sse_decode_settings(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_labels = sse_decode_view_labels(deserializer);
+    var var_untitled = sse_decode_String(deserializer);
+    var var_songsInFolders = sse_decode_bool(deserializer);
+    var var_songsInViews = sse_decode_bool(deserializer);
+    return Settings(
+      labels: var_labels,
+      untitled: var_untitled,
+      songsInFolders: var_songsInFolders,
+      songsInViews: var_songsInViews,
+    );
+  }
+
+  @protected
+  ShelfPatch sse_decode_shelf_patch(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_root = sse_decode_opt_String(deserializer);
+    var var_rows = sse_decode_opt_list_tree_row(deserializer);
+    var var_levels = sse_decode_opt_box_autoadd_levels(deserializer);
+    var var_scope = sse_decode_opt_box_autoadd_scope_view(deserializer);
+    var var_crumbs = sse_decode_opt_list_crumb(deserializer);
+    var var_albums = sse_decode_opt_list_album_view(deserializer);
+    var var_lists = sse_decode_opt_list_list_card(deserializer);
+    return ShelfPatch(
+      root: var_root,
+      rows: var_rows,
+      levels: var_levels,
+      scope: var_scope,
+      crumbs: var_crumbs,
+      albums: var_albums,
+      lists: var_lists,
+    );
+  }
+
+  @protected
   Tab sse_decode_tab(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
@@ -1063,6 +2838,154 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_n = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_params = sse_decode_Map_String_String_None(deserializer);
     return Text(key: var_key, n: var_n, params: var_params);
+  }
+
+  @protected
+  Track sse_decode_track(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_relativePath = sse_decode_String(deserializer);
+    var var_size = sse_decode_f_64(deserializer);
+    var var_checksum = sse_decode_String(deserializer);
+    var var_fullChecksum = sse_decode_opt_String(deserializer);
+    var var_audioChecksum = sse_decode_opt_String(deserializer);
+    var var_lastModified = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_lastVerifiedAt = sse_decode_opt_String(deserializer);
+    var var_metadata = sse_decode_track_metadata(deserializer);
+    var var_audio = sse_decode_opt_box_autoadd_audio_props(deserializer);
+    var var_pending = sse_decode_opt_box_autoadd_bool(deserializer);
+    return Track(
+      id: var_id,
+      name: var_name,
+      relativePath: var_relativePath,
+      size: var_size,
+      checksum: var_checksum,
+      fullChecksum: var_fullChecksum,
+      audioChecksum: var_audioChecksum,
+      lastModified: var_lastModified,
+      lastVerifiedAt: var_lastVerifiedAt,
+      metadata: var_metadata,
+      audio: var_audio,
+      pending: var_pending,
+    );
+  }
+
+  @protected
+  TrackMetadata sse_decode_track_metadata(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_title = sse_decode_String(deserializer);
+    var var_artist = sse_decode_String(deserializer);
+    var var_album = sse_decode_String(deserializer);
+    var var_year = sse_decode_String(deserializer);
+    var var_genre = sse_decode_String(deserializer);
+    var var_trackNumber = sse_decode_String(deserializer);
+    var var_discNumber = sse_decode_String(deserializer);
+    var var_albumArtist = sse_decode_String(deserializer);
+    var var_compilation = sse_decode_String(deserializer);
+    var var_composer = sse_decode_String(deserializer);
+    var var_comment = sse_decode_String(deserializer);
+    var var_lyrics = sse_decode_String(deserializer);
+    var var_bpm = sse_decode_String(deserializer);
+    var var_coverDataUrl = sse_decode_opt_String(deserializer);
+    var var_mbAlbumId = sse_decode_opt_String(deserializer);
+    var var_mbReleaseGroupId = sse_decode_opt_String(deserializer);
+    var var_mbAlbumArtistId = sse_decode_opt_String(deserializer);
+    var var_mbReleaseTrackId = sse_decode_opt_String(deserializer);
+    var var_mbRecordingId = sse_decode_opt_String(deserializer);
+    var var_discogsReleaseId = sse_decode_opt_String(deserializer);
+    var var_jackbirdTrackId = sse_decode_opt_String(deserializer);
+    return TrackMetadata(
+      title: var_title,
+      artist: var_artist,
+      album: var_album,
+      year: var_year,
+      genre: var_genre,
+      trackNumber: var_trackNumber,
+      discNumber: var_discNumber,
+      albumArtist: var_albumArtist,
+      compilation: var_compilation,
+      composer: var_composer,
+      comment: var_comment,
+      lyrics: var_lyrics,
+      bpm: var_bpm,
+      coverDataUrl: var_coverDataUrl,
+      mbAlbumId: var_mbAlbumId,
+      mbReleaseGroupId: var_mbReleaseGroupId,
+      mbAlbumArtistId: var_mbAlbumArtistId,
+      mbReleaseTrackId: var_mbReleaseTrackId,
+      mbRecordingId: var_mbRecordingId,
+      discogsReleaseId: var_discogsReleaseId,
+      jackbirdTrackId: var_jackbirdTrackId,
+    );
+  }
+
+  @protected
+  TreeRow sse_decode_tree_row(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_kind = sse_decode_opt_box_autoadd_tree_row_kind(deserializer);
+    var var_album = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_parentKey = sse_decode_opt_String(deserializer);
+    var var_depth = sse_decode_u_32(deserializer);
+    var var_disc = sse_decode_opt_String(deserializer);
+    var var_expanded = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_leaf = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_trackId = sse_decode_opt_String(deserializer);
+    var var_trackNumber = sse_decode_opt_String(deserializer);
+    var var_artist = sse_decode_opt_String(deserializer);
+    var var_relativePath = sse_decode_opt_String(deserializer);
+    var var_format = sse_decode_opt_String(deserializer);
+    var var_meta = sse_decode_opt_String(deserializer);
+    var var_sub = sse_decode_opt_String(deserializer);
+    var var_cover = sse_decode_opt_String(deserializer);
+    var var_framed = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_round = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_trackIds = sse_decode_opt_list_String(deserializer);
+    var var_inView = sse_decode_opt_box_autoadd_library_view(deserializer);
+    var var_playlist = sse_decode_opt_String(deserializer);
+    var var_playlistIndex = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_liked = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_allSongs = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_missing = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_pending = sse_decode_opt_box_autoadd_bool(deserializer);
+    return TreeRow(
+      key: var_key,
+      kind: var_kind,
+      album: var_album,
+      label: var_label,
+      parentKey: var_parentKey,
+      depth: var_depth,
+      disc: var_disc,
+      expanded: var_expanded,
+      leaf: var_leaf,
+      trackId: var_trackId,
+      trackNumber: var_trackNumber,
+      artist: var_artist,
+      relativePath: var_relativePath,
+      format: var_format,
+      meta: var_meta,
+      sub: var_sub,
+      cover: var_cover,
+      framed: var_framed,
+      round: var_round,
+      trackIds: var_trackIds,
+      inView: var_inView,
+      playlist: var_playlist,
+      playlistIndex: var_playlistIndex,
+      liked: var_liked,
+      allSongs: var_allSongs,
+      missing: var_missing,
+      pending: var_pending,
+    );
+  }
+
+  @protected
+  TreeRowKind sse_decode_tree_row_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TreeRowKind.values[inner];
   }
 
   @protected
@@ -1092,6 +3015,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt sse_decode_usize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getBigUint64();
+  }
+
+  @protected
+  ViewLabels sse_decode_view_labels(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_unknownArtist = sse_decode_String(deserializer);
+    var var_unknownAlbum = sse_decode_String(deserializer);
+    var var_variousArtists = sse_decode_String(deserializer);
+    var var_missing = sse_decode_String(deserializer);
+    var var_liked = sse_decode_String(deserializer);
+    var var_allSongs = sse_decode_String(deserializer);
+    var var_locale = sse_decode_String(deserializer);
+    return ViewLabels(
+      unknownArtist: var_unknownArtist,
+      unknownAlbum: var_unknownAlbum,
+      variousArtists: var_variousArtists,
+      missing: var_missing,
+      liked: var_liked,
+      allSongs: var_allSongs,
+      locale: var_locale,
+    );
   }
 
   @protected
@@ -1143,6 +3087,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_StreamSink_list_library_patch_Sse(
+    RustStreamSink<List<LibraryPatch>> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_library_patch,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_StreamSink_list_patch_Sse(
     RustStreamSink<List<Patch>> self,
     SseSerializer serializer,
@@ -1166,12 +3127,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_album_view(AlbumView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.artist, serializer);
+    sse_encode_String(self.year, serializer);
+    sse_encode_String(self.genre, serializer);
+    sse_encode_opt_String(self.coverDataUrl, serializer);
+    sse_encode_list_disc_view(self.discs, serializer);
+  }
+
+  @protected
   void sse_encode_audio(Audio self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.durationMs, serializer);
     sse_encode_u_32(self.bitrate, serializer);
     sse_encode_u_32(self.sampleRate, serializer);
     sse_encode_u_8(self.bits, serializer);
+  }
+
+  @protected
+  void sse_encode_audio_props(AudioProps self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self.durationMs, serializer);
+    sse_encode_f_64(self.bitrate, serializer);
+    sse_encode_f_64(self.sampleRate, serializer);
+    sse_encode_f_64(self.channels, serializer);
+    sse_encode_f_64(self.bits, serializer);
+    sse_encode_bool(self.vbr, serializer);
+    sse_encode_opt_String(self.kind, serializer);
   }
 
   @protected
@@ -1187,15 +3172,60 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_audio_props(
+    AudioProps self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_audio_props(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_details(Details self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_details(self, serializer);
   }
 
   @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_intent(Intent self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_intent(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_levels(Levels self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_levels(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_library_intent(
+    LibraryIntent self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_library_intent(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_library_view(
+    LibraryView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_library_view(self, serializer);
   }
 
   @protected
@@ -1208,6 +3238,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_notice(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_rows_view(
     RowsView self,
     SseSerializer serializer,
@@ -1217,15 +3253,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_scope_view(
+    ScopeView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_scope_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_search_view(
+    SearchView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_search_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_settings(
+    Settings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_settings(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_shelf_patch(
+    ShelfPatch self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_shelf_patch(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_text(Text self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_text(self, serializer);
   }
 
   @protected
+  void sse_encode_box_autoadd_tree_row_kind(
+    TreeRowKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_tree_row_kind(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_caps(Caps self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.bulk, serializer);
+    sse_encode_bool(self.listed, serializer);
+    sse_encode_bool(self.readOnly, serializer);
+    sse_encode_bool(self.sums, serializer);
+    sse_encode_bool(self.ipod, serializer);
+    sse_encode_bool(self.allTracks, serializer);
+  }
+
+  @protected
+  void sse_encode_crumb(Crumb self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.key, serializer);
+    sse_encode_String(self.label, serializer);
   }
 
   @protected
@@ -1237,6 +3336,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.size, serializer);
     sse_encode_opt_box_autoadd_metadata(self.metadata, serializer);
     sse_encode_opt_box_autoadd_audio(self.audio, serializer);
+  }
+
+  @protected
+  void sse_encode_disc_view(DiscView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self.number, serializer);
+    sse_encode_list_String(self.trackIds, serializer);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_group(Group self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_group_kind(GroupKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_how(How self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -1277,11 +3407,289 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_levels(Levels self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_tree_row(self.open, serializer);
+    sse_encode_list_tree_row(self.rows, serializer);
+  }
+
+  @protected
+  void sse_encode_library_intent(LibraryIntent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case LibraryIntent_SelectRoot(root: final root):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(root, serializer);
+      case LibraryIntent_RefreshRoot(root: final root):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(root, serializer);
+      case LibraryIntent_RescanRoot(root: final root):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(root, serializer);
+      case LibraryIntent_CloseRoot(root: final root):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(root, serializer);
+      case LibraryIntent_FlushMeta(root: final root):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(root, serializer);
+      case LibraryIntent_ShowTrack(
+        root: final root,
+        track: final track,
+        details: final details,
+      ):
+        sse_encode_i_32(5, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_String(track, serializer);
+        sse_encode_bool(details, serializer);
+      case LibraryIntent_Settings(field0: final field0):
+        sse_encode_i_32(6, serializer);
+        sse_encode_box_autoadd_settings(field0, serializer);
+      case LibraryIntent_Pick(track: final track, range: final range):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(track, serializer);
+        sse_encode_bool(range, serializer);
+      case LibraryIntent_PickMany(tracks: final tracks, on_: final on_):
+        sse_encode_i_32(8, serializer);
+        sse_encode_list_String(tracks, serializer);
+        sse_encode_bool(on_, serializer);
+      case LibraryIntent_ClearSelection():
+        sse_encode_i_32(9, serializer);
+      case LibraryIntent_CurrentRow(row: final row):
+        sse_encode_i_32(10, serializer);
+        sse_encode_opt_String(row, serializer);
+      case LibraryIntent_ToggleFolder(folder: final folder):
+        sse_encode_i_32(11, serializer);
+        sse_encode_String(folder, serializer);
+      case LibraryIntent_FollowRow(row: final row):
+        sse_encode_i_32(12, serializer);
+        sse_encode_String(row, serializer);
+      case LibraryIntent_EnterLevel(row: final row):
+        sse_encode_i_32(13, serializer);
+        sse_encode_String(row, serializer);
+      case LibraryIntent_LeaveLevel(row: final row):
+        sse_encode_i_32(14, serializer);
+        sse_encode_String(row, serializer);
+      case LibraryIntent_SetView(view: final view):
+        sse_encode_i_32(15, serializer);
+        sse_encode_library_view(view, serializer);
+      case LibraryIntent_GoToGroup(track: final track, group: final group):
+        sse_encode_i_32(16, serializer);
+        sse_encode_String(track, serializer);
+        sse_encode_group(group, serializer);
+      case LibraryIntent_Search(query: final query):
+        sse_encode_i_32(17, serializer);
+        sse_encode_String(query, serializer);
+      case LibraryIntent_TreeKey(
+        key: final key,
+        shift: final shift,
+        levels: final levels,
+      ):
+        sse_encode_i_32(18, serializer);
+        sse_encode_String(key, serializer);
+        sse_encode_bool(shift, serializer);
+        sse_encode_bool(levels, serializer);
+      case LibraryIntent_Play(
+        row: final row,
+        track: final track,
+        how: final how,
+      ):
+        sse_encode_i_32(19, serializer);
+        sse_encode_opt_String(row, serializer);
+        sse_encode_opt_String(track, serializer);
+        sse_encode_how(how, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_library_patch(LibraryPatch self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case LibraryPatch_Roots(roots: final roots):
+        sse_encode_i_32(0, serializer);
+        sse_encode_list_root_view(roots, serializer);
+      case LibraryPatch_Tracks(
+        root: final root,
+        reset: final reset,
+        put: final put,
+        removed: final removed,
+      ):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_bool(reset, serializer);
+        sse_encode_list_track(put, serializer);
+        sse_encode_list_String(removed, serializer);
+      case LibraryPatch_Playlists(root: final root, playlists: final playlists):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_playlist(playlists, serializer);
+      case LibraryPatch_Notice(field0: final field0):
+        sse_encode_i_32(3, serializer);
+        sse_encode_box_autoadd_notice(field0, serializer);
+      case LibraryPatch_Search(field0: final field0):
+        sse_encode_i_32(4, serializer);
+        sse_encode_box_autoadd_search_view(field0, serializer);
+      case LibraryPatch_Shelf(field0: final field0):
+        sse_encode_i_32(5, serializer);
+        sse_encode_box_autoadd_shelf_patch(field0, serializer);
+      case LibraryPatch_Play(
+        root: final root,
+        trackIds: final trackIds,
+        index: final index,
+        label: final label,
+        how: final how,
+        toggle: final toggle,
+      ):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(trackIds, serializer);
+        sse_encode_u_32(index, serializer);
+        sse_encode_String(label, serializer);
+        sse_encode_how(how, serializer);
+        sse_encode_opt_String(toggle, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_library_view(LibraryView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_album_view(
+    List<AlbumView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_album_view(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_card(ListCard self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_list_kind(self.kind, serializer);
+    sse_encode_opt_String(self.path, serializer);
+    sse_encode_list_list_entry(self.entries, serializer);
+    sse_encode_list_String(self.trackIds, serializer);
+    sse_encode_f_64(self.durationMs, serializer);
+  }
+
+  @protected
+  void sse_encode_list_crumb(List<Crumb> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_crumb(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_disc_view(
+    List<DiscView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_disc_view(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_entry(ListEntry self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_u_32(self.index, serializer);
+    sse_encode_opt_String(self.trackId, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.sub, serializer);
+    sse_encode_opt_String(self.cover, serializer);
+    sse_encode_bool(self.missing, serializer);
+  }
+
+  @protected
+  void sse_encode_list_kind(ListKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_list_library_patch(
+    List<LibraryPatch> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_library_patch(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_list_card(
+    List<ListCard> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_list_card(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_list_entry(
+    List<ListEntry> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_list_entry(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_patch(List<Patch> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_patch(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_playlist(List<Playlist> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_playlist(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_playlist_entry(
+    List<PlaylistEntry> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_playlist_entry(item, serializer);
     }
   }
 
@@ -1308,6 +3716,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_root_view(
+    List<RootView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_root_view(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_row(List<Row> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -1317,11 +3737,53 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_search_group(
+    List<SearchGroup> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_search_group(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_search_result(
+    List<SearchResult> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_search_result(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_tab(List<Tab> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_tab(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_track(List<Track> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_track(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_tree_row(List<TreeRow> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tree_row(item, serializer);
     }
   }
 
@@ -1336,6 +3798,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.genre, serializer);
     sse_encode_String(self.trackNumber, serializer);
     sse_encode_String(self.discNumber, serializer);
+  }
+
+  @protected
+  void sse_encode_notice(Notice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_text(self.error, serializer);
+    sse_encode_opt_box_autoadd_text(self.info, serializer);
   }
 
   @protected
@@ -1359,6 +3828,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_audio_props(
+    AudioProps? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_audio_props(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_details(
     Details? self,
     SseSerializer serializer,
@@ -1368,6 +3860,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_details(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_levels(
+    Levels? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_levels(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_library_view(
+    LibraryView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_library_view(self, serializer);
     }
   }
 
@@ -1385,6 +3913,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_scope_view(
+    ScopeView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_scope_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_text(Text? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1395,12 +3936,87 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_tree_row_kind(
+    TreeRowKind? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_tree_row_kind(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_String(
+    List<String>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_album_view(
+    List<AlbumView>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_album_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_crumb(List<Crumb>? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_crumb(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_list_card(
+    List<ListCard>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_list_card(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_tree_row(
+    List<TreeRow>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_tree_row(self, serializer);
     }
   }
 
@@ -1424,6 +4040,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_playlist(Playlist self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_list_playlist_entry(self.entries, serializer);
+  }
+
+  @protected
+  void sse_encode_playlist_entry(PlaylistEntry self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.path, serializer);
+    sse_encode_String(self.raw, serializer);
+    sse_encode_opt_String(self.title, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.duration, serializer);
+  }
+
+  @protected
   void sse_encode_record_string_string(
     (String, String) self,
     SseSerializer serializer,
@@ -1431,6 +4064,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.$1, serializer);
     sse_encode_String(self.$2, serializer);
+  }
+
+  @protected
+  void sse_encode_root_view(RootView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_bool(self.active, serializer);
+    sse_encode_caps(self.caps, serializer);
+    sse_encode_bool(self.loading, serializer);
+    sse_encode_u_32(self.loaded, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.total, serializer);
+    sse_encode_library_view(self.view, serializer);
+    sse_encode_list_String(self.expandedAlbums, serializer);
+    sse_encode_opt_String(self.activeRowKey, serializer);
+    sse_encode_list_String(self.selected, serializer);
+    sse_encode_opt_String(self.anchor, serializer);
   }
 
   @protected
@@ -1465,6 +4115,70 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_scope_view(ScopeView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.label, serializer);
+    sse_encode_list_String(self.trackIds, serializer);
+    sse_encode_bool(self.ordered, serializer);
+    sse_encode_bool(self.whole, serializer);
+  }
+
+  @protected
+  void sse_encode_search_group(SearchGroup self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_group_kind(self.kind, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.sub, serializer);
+    sse_encode_String(self.trackId, serializer);
+    sse_encode_opt_String(self.cover, serializer);
+    sse_encode_u_32(self.count, serializer);
+  }
+
+  @protected
+  void sse_encode_search_result(SearchResult self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.artist, serializer);
+    sse_encode_String(self.album, serializer);
+    sse_encode_String(self.duration, serializer);
+    sse_encode_String(self.codec, serializer);
+    sse_encode_opt_String(self.cover, serializer);
+  }
+
+  @protected
+  void sse_encode_search_view(SearchView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.query, serializer);
+    sse_encode_list_search_group(self.artists, serializer);
+    sse_encode_list_search_group(self.albums, serializer);
+    sse_encode_list_search_result(self.results, serializer);
+    sse_encode_u_32(self.total, serializer);
+  }
+
+  @protected
+  void sse_encode_settings(Settings self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_view_labels(self.labels, serializer);
+    sse_encode_String(self.untitled, serializer);
+    sse_encode_bool(self.songsInFolders, serializer);
+    sse_encode_bool(self.songsInViews, serializer);
+  }
+
+  @protected
+  void sse_encode_shelf_patch(ShelfPatch self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.root, serializer);
+    sse_encode_opt_list_tree_row(self.rows, serializer);
+    sse_encode_opt_box_autoadd_levels(self.levels, serializer);
+    sse_encode_opt_box_autoadd_scope_view(self.scope, serializer);
+    sse_encode_opt_list_crumb(self.crumbs, serializer);
+    sse_encode_opt_list_album_view(self.albums, serializer);
+    sse_encode_opt_list_list_card(self.lists, serializer);
+  }
+
+  @protected
   void sse_encode_tab(Tab self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
@@ -1481,6 +4195,87 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.key, serializer);
     sse_encode_opt_box_autoadd_u_32(self.n, serializer);
     sse_encode_Map_String_String_None(self.params, serializer);
+  }
+
+  @protected
+  void sse_encode_track(Track self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.relativePath, serializer);
+    sse_encode_f_64(self.size, serializer);
+    sse_encode_String(self.checksum, serializer);
+    sse_encode_opt_String(self.fullChecksum, serializer);
+    sse_encode_opt_String(self.audioChecksum, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.lastModified, serializer);
+    sse_encode_opt_String(self.lastVerifiedAt, serializer);
+    sse_encode_track_metadata(self.metadata, serializer);
+    sse_encode_opt_box_autoadd_audio_props(self.audio, serializer);
+    sse_encode_opt_box_autoadd_bool(self.pending, serializer);
+  }
+
+  @protected
+  void sse_encode_track_metadata(TrackMetadata self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.artist, serializer);
+    sse_encode_String(self.album, serializer);
+    sse_encode_String(self.year, serializer);
+    sse_encode_String(self.genre, serializer);
+    sse_encode_String(self.trackNumber, serializer);
+    sse_encode_String(self.discNumber, serializer);
+    sse_encode_String(self.albumArtist, serializer);
+    sse_encode_String(self.compilation, serializer);
+    sse_encode_String(self.composer, serializer);
+    sse_encode_String(self.comment, serializer);
+    sse_encode_String(self.lyrics, serializer);
+    sse_encode_String(self.bpm, serializer);
+    sse_encode_opt_String(self.coverDataUrl, serializer);
+    sse_encode_opt_String(self.mbAlbumId, serializer);
+    sse_encode_opt_String(self.mbReleaseGroupId, serializer);
+    sse_encode_opt_String(self.mbAlbumArtistId, serializer);
+    sse_encode_opt_String(self.mbReleaseTrackId, serializer);
+    sse_encode_opt_String(self.mbRecordingId, serializer);
+    sse_encode_opt_String(self.discogsReleaseId, serializer);
+    sse_encode_opt_String(self.jackbirdTrackId, serializer);
+  }
+
+  @protected
+  void sse_encode_tree_row(TreeRow self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_opt_box_autoadd_tree_row_kind(self.kind, serializer);
+    sse_encode_String(self.album, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_opt_String(self.parentKey, serializer);
+    sse_encode_u_32(self.depth, serializer);
+    sse_encode_opt_String(self.disc, serializer);
+    sse_encode_opt_box_autoadd_bool(self.expanded, serializer);
+    sse_encode_opt_box_autoadd_bool(self.leaf, serializer);
+    sse_encode_opt_String(self.trackId, serializer);
+    sse_encode_opt_String(self.trackNumber, serializer);
+    sse_encode_opt_String(self.artist, serializer);
+    sse_encode_opt_String(self.relativePath, serializer);
+    sse_encode_opt_String(self.format, serializer);
+    sse_encode_opt_String(self.meta, serializer);
+    sse_encode_opt_String(self.sub, serializer);
+    sse_encode_opt_String(self.cover, serializer);
+    sse_encode_opt_box_autoadd_bool(self.framed, serializer);
+    sse_encode_opt_box_autoadd_bool(self.round, serializer);
+    sse_encode_opt_list_String(self.trackIds, serializer);
+    sse_encode_opt_box_autoadd_library_view(self.inView, serializer);
+    sse_encode_opt_String(self.playlist, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.playlistIndex, serializer);
+    sse_encode_opt_box_autoadd_bool(self.liked, serializer);
+    sse_encode_opt_box_autoadd_bool(self.allSongs, serializer);
+    sse_encode_opt_box_autoadd_bool(self.missing, serializer);
+    sse_encode_opt_box_autoadd_bool(self.pending, serializer);
+  }
+
+  @protected
+  void sse_encode_tree_row_kind(TreeRowKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -1510,5 +4305,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_usize(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putBigUint64(self);
+  }
+
+  @protected
+  void sse_encode_view_labels(ViewLabels self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.unknownArtist, serializer);
+    sse_encode_String(self.unknownAlbum, serializer);
+    sse_encode_String(self.variousArtists, serializer);
+    sse_encode_String(self.missing, serializer);
+    sse_encode_String(self.liked, serializer);
+    sse_encode_String(self.allSongs, serializer);
+    sse_encode_String(self.locale, serializer);
   }
 }

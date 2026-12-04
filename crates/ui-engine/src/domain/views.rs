@@ -7,7 +7,7 @@ use super::lists::{ALL_SONGS_KEY, playlist_key, songs_by_title, sorted_playlists
 use super::metadata::is_compilation;
 use super::playlists::is_liked_path;
 use super::tracks::{by_difference, order_detail_playlist};
-use super::types::{LibraryView, Playlist, RowKind, Track, TreeRow};
+use super::types::{LibraryView, Playlist, Track, TreeRow, TreeRowKind};
 use crate::text::Collator;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -351,7 +351,7 @@ pub fn build_view_rows(
             let open = expanded.has(&group.key);
             rows.push(TreeRow {
                 key: group.key.clone(),
-                kind: Some(RowKind::Album),
+                kind: Some(TreeRowKind::Album),
                 album: group.key.clone(),
                 label: group.label.clone(),
                 meta: Some(group.meta.clone()),
@@ -368,7 +368,7 @@ pub fn build_view_rows(
         |rows: &mut Vec<TreeRow>, track: &Track, parent_key: &str, depth: u32, meta: String, extras: TreeRow| {
             rows.push(TreeRow {
                 key: format!("track:{}", track.id),
-                kind: Some(RowKind::Track),
+                kind: Some(TreeRowKind::Track),
                 album: String::new(),
                 label: title_of(track),
                 track_id: Some(track.id.clone()),
@@ -502,7 +502,7 @@ pub fn build_view_rows(
                 let open = expanded.has(&key);
                 rows.push(TreeRow {
                     key: key.clone(),
-                    kind: Some(RowKind::Album),
+                    kind: Some(TreeRowKind::Album),
                     album: key.clone(),
                     label: if liked {
                         labels.liked.clone()
@@ -525,7 +525,7 @@ pub fn build_view_rows(
                 for (index, (entry, track)) in playlist.entries.iter().zip(&found).enumerate() {
                     let base = TreeRow {
                         key: format!("@pl:{}#{index}", playlist.path),
-                        kind: Some(RowKind::Track),
+                        kind: Some(TreeRowKind::Track),
                         album: String::new(),
                         parent_key: Some(key.clone()),
                         depth: 1,

@@ -94,7 +94,9 @@ pub extern "C" fn engine_input(len: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn engine_run() -> u32 {
     let request = INPUT.with_borrow_mut(std::mem::take);
-    let (status, answer) = match serde_json::from_slice::<Input>(&request) {
+    // Read as text, as `.meta/` is: one JSON reader in the module, not two (P2 step 8's measure).
+    let read = std::str::from_utf8(&request).map_err(|error| error.to_string());
+    let (status, answer) = match read.and_then(|text| serde_json::from_str::<Input>(text).map_err(|error| error.to_string())) {
         Ok(input) => {
             let output = ENGINE.with_borrow_mut(|engine| engine.input(input));
             (0, serde_json::to_vec(&output).unwrap_or_default())
@@ -120,7 +122,9 @@ pub extern "C" fn engine_snapshot() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn library_run() -> u32 {
     let request = INPUT.with_borrow_mut(std::mem::take);
-    let (status, answer) = match serde_json::from_slice::<library::Input>(&request) {
+    // Read as text, as `.meta/` is: one JSON reader in the module, not two (P2 step 8's measure).
+    let read = std::str::from_utf8(&request).map_err(|error| error.to_string());
+    let (status, answer) = match read.and_then(|text| serde_json::from_str::<library::Input>(text).map_err(|error| error.to_string())) {
         Ok(input) => {
             let output = LIBRARY.with_borrow_mut(|library| library.input(input));
             (0, serde_json::to_vec(&output).unwrap_or_default())

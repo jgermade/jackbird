@@ -1,0 +1,2391 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'library.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+/// @nodoc
+mixin _$LibraryIntent {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'LibraryIntent()';
+}
+
+
+}
+
+/// @nodoc
+class $LibraryIntentCopyWith<$Res>  {
+$LibraryIntentCopyWith(LibraryIntent _, $Res Function(LibraryIntent) __);
+}
+
+
+/// Adds pattern-matching-related methods to [LibraryIntent].
+extension LibraryIntentPatterns on LibraryIntent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult Function( LibraryIntent_ShowTrack value)?  showTrack,TResult Function( LibraryIntent_Settings value)?  settings,TResult Function( LibraryIntent_Pick value)?  pick,TResult Function( LibraryIntent_PickMany value)?  pickMany,TResult Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult Function( LibraryIntent_CurrentRow value)?  currentRow,TResult Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult Function( LibraryIntent_FollowRow value)?  followRow,TResult Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult Function( LibraryIntent_SetView value)?  setView,TResult Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult Function( LibraryIntent_Search value)?  search,TResult Function( LibraryIntent_TreeKey value)?  treeKey,TResult Function( LibraryIntent_Play value)?  play,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot() when selectRoot != null:
+return selectRoot(_that);case LibraryIntent_RefreshRoot() when refreshRoot != null:
+return refreshRoot(_that);case LibraryIntent_RescanRoot() when rescanRoot != null:
+return rescanRoot(_that);case LibraryIntent_CloseRoot() when closeRoot != null:
+return closeRoot(_that);case LibraryIntent_FlushMeta() when flushMeta != null:
+return flushMeta(_that);case LibraryIntent_ShowTrack() when showTrack != null:
+return showTrack(_that);case LibraryIntent_Settings() when settings != null:
+return settings(_that);case LibraryIntent_Pick() when pick != null:
+return pick(_that);case LibraryIntent_PickMany() when pickMany != null:
+return pickMany(_that);case LibraryIntent_ClearSelection() when clearSelection != null:
+return clearSelection(_that);case LibraryIntent_CurrentRow() when currentRow != null:
+return currentRow(_that);case LibraryIntent_ToggleFolder() when toggleFolder != null:
+return toggleFolder(_that);case LibraryIntent_FollowRow() when followRow != null:
+return followRow(_that);case LibraryIntent_EnterLevel() when enterLevel != null:
+return enterLevel(_that);case LibraryIntent_LeaveLevel() when leaveLevel != null:
+return leaveLevel(_that);case LibraryIntent_SetView() when setView != null:
+return setView(_that);case LibraryIntent_GoToGroup() when goToGroup != null:
+return goToGroup(_that);case LibraryIntent_Search() when search != null:
+return search(_that);case LibraryIntent_TreeKey() when treeKey != null:
+return treeKey(_that);case LibraryIntent_Play() when play != null:
+return play(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryIntent_SelectRoot value)  selectRoot,required TResult Function( LibraryIntent_RefreshRoot value)  refreshRoot,required TResult Function( LibraryIntent_RescanRoot value)  rescanRoot,required TResult Function( LibraryIntent_CloseRoot value)  closeRoot,required TResult Function( LibraryIntent_FlushMeta value)  flushMeta,required TResult Function( LibraryIntent_ShowTrack value)  showTrack,required TResult Function( LibraryIntent_Settings value)  settings,required TResult Function( LibraryIntent_Pick value)  pick,required TResult Function( LibraryIntent_PickMany value)  pickMany,required TResult Function( LibraryIntent_ClearSelection value)  clearSelection,required TResult Function( LibraryIntent_CurrentRow value)  currentRow,required TResult Function( LibraryIntent_ToggleFolder value)  toggleFolder,required TResult Function( LibraryIntent_FollowRow value)  followRow,required TResult Function( LibraryIntent_EnterLevel value)  enterLevel,required TResult Function( LibraryIntent_LeaveLevel value)  leaveLevel,required TResult Function( LibraryIntent_SetView value)  setView,required TResult Function( LibraryIntent_GoToGroup value)  goToGroup,required TResult Function( LibraryIntent_Search value)  search,required TResult Function( LibraryIntent_TreeKey value)  treeKey,required TResult Function( LibraryIntent_Play value)  play,}){
+final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot():
+return selectRoot(_that);case LibraryIntent_RefreshRoot():
+return refreshRoot(_that);case LibraryIntent_RescanRoot():
+return rescanRoot(_that);case LibraryIntent_CloseRoot():
+return closeRoot(_that);case LibraryIntent_FlushMeta():
+return flushMeta(_that);case LibraryIntent_ShowTrack():
+return showTrack(_that);case LibraryIntent_Settings():
+return settings(_that);case LibraryIntent_Pick():
+return pick(_that);case LibraryIntent_PickMany():
+return pickMany(_that);case LibraryIntent_ClearSelection():
+return clearSelection(_that);case LibraryIntent_CurrentRow():
+return currentRow(_that);case LibraryIntent_ToggleFolder():
+return toggleFolder(_that);case LibraryIntent_FollowRow():
+return followRow(_that);case LibraryIntent_EnterLevel():
+return enterLevel(_that);case LibraryIntent_LeaveLevel():
+return leaveLevel(_that);case LibraryIntent_SetView():
+return setView(_that);case LibraryIntent_GoToGroup():
+return goToGroup(_that);case LibraryIntent_Search():
+return search(_that);case LibraryIntent_TreeKey():
+return treeKey(_that);case LibraryIntent_Play():
+return play(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult? Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult? Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult? Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult? Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult? Function( LibraryIntent_ShowTrack value)?  showTrack,TResult? Function( LibraryIntent_Settings value)?  settings,TResult? Function( LibraryIntent_Pick value)?  pick,TResult? Function( LibraryIntent_PickMany value)?  pickMany,TResult? Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult? Function( LibraryIntent_CurrentRow value)?  currentRow,TResult? Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult? Function( LibraryIntent_FollowRow value)?  followRow,TResult? Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult? Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult? Function( LibraryIntent_SetView value)?  setView,TResult? Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult? Function( LibraryIntent_Search value)?  search,TResult? Function( LibraryIntent_TreeKey value)?  treeKey,TResult? Function( LibraryIntent_Play value)?  play,}){
+final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot() when selectRoot != null:
+return selectRoot(_that);case LibraryIntent_RefreshRoot() when refreshRoot != null:
+return refreshRoot(_that);case LibraryIntent_RescanRoot() when rescanRoot != null:
+return rescanRoot(_that);case LibraryIntent_CloseRoot() when closeRoot != null:
+return closeRoot(_that);case LibraryIntent_FlushMeta() when flushMeta != null:
+return flushMeta(_that);case LibraryIntent_ShowTrack() when showTrack != null:
+return showTrack(_that);case LibraryIntent_Settings() when settings != null:
+return settings(_that);case LibraryIntent_Pick() when pick != null:
+return pick(_that);case LibraryIntent_PickMany() when pickMany != null:
+return pickMany(_that);case LibraryIntent_ClearSelection() when clearSelection != null:
+return clearSelection(_that);case LibraryIntent_CurrentRow() when currentRow != null:
+return currentRow(_that);case LibraryIntent_ToggleFolder() when toggleFolder != null:
+return toggleFolder(_that);case LibraryIntent_FollowRow() when followRow != null:
+return followRow(_that);case LibraryIntent_EnterLevel() when enterLevel != null:
+return enterLevel(_that);case LibraryIntent_LeaveLevel() when leaveLevel != null:
+return leaveLevel(_that);case LibraryIntent_SetView() when setView != null:
+return setView(_that);case LibraryIntent_GoToGroup() when goToGroup != null:
+return goToGroup(_that);case LibraryIntent_Search() when search != null:
+return search(_that);case LibraryIntent_TreeKey() when treeKey != null:
+return treeKey(_that);case LibraryIntent_Play() when play != null:
+return play(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String root)?  selectRoot,TResult Function( String root)?  refreshRoot,TResult Function( String root)?  rescanRoot,TResult Function( String root)?  closeRoot,TResult Function( String root)?  flushMeta,TResult Function( String root,  String track,  bool details)?  showTrack,TResult Function( Settings field0)?  settings,TResult Function( String track,  bool range)?  pick,TResult Function( List<String> tracks,  bool on_)?  pickMany,TResult Function()?  clearSelection,TResult Function( String? row)?  currentRow,TResult Function( String folder)?  toggleFolder,TResult Function( String row)?  followRow,TResult Function( String row)?  enterLevel,TResult Function( String row)?  leaveLevel,TResult Function( LibraryView view)?  setView,TResult Function( String track,  Group group)?  goToGroup,TResult Function( String query)?  search,TResult Function( String key,  bool shift,  bool levels)?  treeKey,TResult Function( String? row,  String? track,  How how)?  play,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot() when selectRoot != null:
+return selectRoot(_that.root);case LibraryIntent_RefreshRoot() when refreshRoot != null:
+return refreshRoot(_that.root);case LibraryIntent_RescanRoot() when rescanRoot != null:
+return rescanRoot(_that.root);case LibraryIntent_CloseRoot() when closeRoot != null:
+return closeRoot(_that.root);case LibraryIntent_FlushMeta() when flushMeta != null:
+return flushMeta(_that.root);case LibraryIntent_ShowTrack() when showTrack != null:
+return showTrack(_that.root,_that.track,_that.details);case LibraryIntent_Settings() when settings != null:
+return settings(_that.field0);case LibraryIntent_Pick() when pick != null:
+return pick(_that.track,_that.range);case LibraryIntent_PickMany() when pickMany != null:
+return pickMany(_that.tracks,_that.on_);case LibraryIntent_ClearSelection() when clearSelection != null:
+return clearSelection();case LibraryIntent_CurrentRow() when currentRow != null:
+return currentRow(_that.row);case LibraryIntent_ToggleFolder() when toggleFolder != null:
+return toggleFolder(_that.folder);case LibraryIntent_FollowRow() when followRow != null:
+return followRow(_that.row);case LibraryIntent_EnterLevel() when enterLevel != null:
+return enterLevel(_that.row);case LibraryIntent_LeaveLevel() when leaveLevel != null:
+return leaveLevel(_that.row);case LibraryIntent_SetView() when setView != null:
+return setView(_that.view);case LibraryIntent_GoToGroup() when goToGroup != null:
+return goToGroup(_that.track,_that.group);case LibraryIntent_Search() when search != null:
+return search(_that.query);case LibraryIntent_TreeKey() when treeKey != null:
+return treeKey(_that.key,_that.shift,_that.levels);case LibraryIntent_Play() when play != null:
+return play(_that.row,_that.track,_that.how);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String root)  selectRoot,required TResult Function( String root)  refreshRoot,required TResult Function( String root)  rescanRoot,required TResult Function( String root)  closeRoot,required TResult Function( String root)  flushMeta,required TResult Function( String root,  String track,  bool details)  showTrack,required TResult Function( Settings field0)  settings,required TResult Function( String track,  bool range)  pick,required TResult Function( List<String> tracks,  bool on_)  pickMany,required TResult Function()  clearSelection,required TResult Function( String? row)  currentRow,required TResult Function( String folder)  toggleFolder,required TResult Function( String row)  followRow,required TResult Function( String row)  enterLevel,required TResult Function( String row)  leaveLevel,required TResult Function( LibraryView view)  setView,required TResult Function( String track,  Group group)  goToGroup,required TResult Function( String query)  search,required TResult Function( String key,  bool shift,  bool levels)  treeKey,required TResult Function( String? row,  String? track,  How how)  play,}) {final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot():
+return selectRoot(_that.root);case LibraryIntent_RefreshRoot():
+return refreshRoot(_that.root);case LibraryIntent_RescanRoot():
+return rescanRoot(_that.root);case LibraryIntent_CloseRoot():
+return closeRoot(_that.root);case LibraryIntent_FlushMeta():
+return flushMeta(_that.root);case LibraryIntent_ShowTrack():
+return showTrack(_that.root,_that.track,_that.details);case LibraryIntent_Settings():
+return settings(_that.field0);case LibraryIntent_Pick():
+return pick(_that.track,_that.range);case LibraryIntent_PickMany():
+return pickMany(_that.tracks,_that.on_);case LibraryIntent_ClearSelection():
+return clearSelection();case LibraryIntent_CurrentRow():
+return currentRow(_that.row);case LibraryIntent_ToggleFolder():
+return toggleFolder(_that.folder);case LibraryIntent_FollowRow():
+return followRow(_that.row);case LibraryIntent_EnterLevel():
+return enterLevel(_that.row);case LibraryIntent_LeaveLevel():
+return leaveLevel(_that.row);case LibraryIntent_SetView():
+return setView(_that.view);case LibraryIntent_GoToGroup():
+return goToGroup(_that.track,_that.group);case LibraryIntent_Search():
+return search(_that.query);case LibraryIntent_TreeKey():
+return treeKey(_that.key,_that.shift,_that.levels);case LibraryIntent_Play():
+return play(_that.row,_that.track,_that.how);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String root)?  selectRoot,TResult? Function( String root)?  refreshRoot,TResult? Function( String root)?  rescanRoot,TResult? Function( String root)?  closeRoot,TResult? Function( String root)?  flushMeta,TResult? Function( String root,  String track,  bool details)?  showTrack,TResult? Function( Settings field0)?  settings,TResult? Function( String track,  bool range)?  pick,TResult? Function( List<String> tracks,  bool on_)?  pickMany,TResult? Function()?  clearSelection,TResult? Function( String? row)?  currentRow,TResult? Function( String folder)?  toggleFolder,TResult? Function( String row)?  followRow,TResult? Function( String row)?  enterLevel,TResult? Function( String row)?  leaveLevel,TResult? Function( LibraryView view)?  setView,TResult? Function( String track,  Group group)?  goToGroup,TResult? Function( String query)?  search,TResult? Function( String key,  bool shift,  bool levels)?  treeKey,TResult? Function( String? row,  String? track,  How how)?  play,}) {final _that = this;
+switch (_that) {
+case LibraryIntent_SelectRoot() when selectRoot != null:
+return selectRoot(_that.root);case LibraryIntent_RefreshRoot() when refreshRoot != null:
+return refreshRoot(_that.root);case LibraryIntent_RescanRoot() when rescanRoot != null:
+return rescanRoot(_that.root);case LibraryIntent_CloseRoot() when closeRoot != null:
+return closeRoot(_that.root);case LibraryIntent_FlushMeta() when flushMeta != null:
+return flushMeta(_that.root);case LibraryIntent_ShowTrack() when showTrack != null:
+return showTrack(_that.root,_that.track,_that.details);case LibraryIntent_Settings() when settings != null:
+return settings(_that.field0);case LibraryIntent_Pick() when pick != null:
+return pick(_that.track,_that.range);case LibraryIntent_PickMany() when pickMany != null:
+return pickMany(_that.tracks,_that.on_);case LibraryIntent_ClearSelection() when clearSelection != null:
+return clearSelection();case LibraryIntent_CurrentRow() when currentRow != null:
+return currentRow(_that.row);case LibraryIntent_ToggleFolder() when toggleFolder != null:
+return toggleFolder(_that.folder);case LibraryIntent_FollowRow() when followRow != null:
+return followRow(_that.row);case LibraryIntent_EnterLevel() when enterLevel != null:
+return enterLevel(_that.row);case LibraryIntent_LeaveLevel() when leaveLevel != null:
+return leaveLevel(_that.row);case LibraryIntent_SetView() when setView != null:
+return setView(_that.view);case LibraryIntent_GoToGroup() when goToGroup != null:
+return goToGroup(_that.track,_that.group);case LibraryIntent_Search() when search != null:
+return search(_that.query);case LibraryIntent_TreeKey() when treeKey != null:
+return treeKey(_that.key,_that.shift,_that.levels);case LibraryIntent_Play() when play != null:
+return play(_that.row,_that.track,_that.how);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_SelectRoot extends LibraryIntent {
+  const LibraryIntent_SelectRoot({required this.root}): super._();
+  
+
+/// The root.
+ final  String root;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_SelectRootCopyWith<LibraryIntent_SelectRoot> get copyWith => _$LibraryIntent_SelectRootCopyWithImpl<LibraryIntent_SelectRoot>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_SelectRoot&&(identical(other.root, root) || other.root == root));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.selectRoot(root: $root)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_SelectRootCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_SelectRootCopyWith(LibraryIntent_SelectRoot value, $Res Function(LibraryIntent_SelectRoot) _then) = _$LibraryIntent_SelectRootCopyWithImpl;
+@useResult
+$Res call({
+ String root
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_SelectRootCopyWithImpl<$Res>
+    implements $LibraryIntent_SelectRootCopyWith<$Res> {
+  _$LibraryIntent_SelectRootCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_SelectRoot _self;
+  final $Res Function(LibraryIntent_SelectRoot) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,}) {
+  return _then(LibraryIntent_SelectRoot(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_RefreshRoot extends LibraryIntent {
+  const LibraryIntent_RefreshRoot({required this.root}): super._();
+  
+
+/// The root.
+ final  String root;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_RefreshRootCopyWith<LibraryIntent_RefreshRoot> get copyWith => _$LibraryIntent_RefreshRootCopyWithImpl<LibraryIntent_RefreshRoot>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_RefreshRoot&&(identical(other.root, root) || other.root == root));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.refreshRoot(root: $root)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_RefreshRootCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_RefreshRootCopyWith(LibraryIntent_RefreshRoot value, $Res Function(LibraryIntent_RefreshRoot) _then) = _$LibraryIntent_RefreshRootCopyWithImpl;
+@useResult
+$Res call({
+ String root
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_RefreshRootCopyWithImpl<$Res>
+    implements $LibraryIntent_RefreshRootCopyWith<$Res> {
+  _$LibraryIntent_RefreshRootCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_RefreshRoot _self;
+  final $Res Function(LibraryIntent_RefreshRoot) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,}) {
+  return _then(LibraryIntent_RefreshRoot(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_RescanRoot extends LibraryIntent {
+  const LibraryIntent_RescanRoot({required this.root}): super._();
+  
+
+/// The root.
+ final  String root;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_RescanRootCopyWith<LibraryIntent_RescanRoot> get copyWith => _$LibraryIntent_RescanRootCopyWithImpl<LibraryIntent_RescanRoot>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_RescanRoot&&(identical(other.root, root) || other.root == root));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.rescanRoot(root: $root)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_RescanRootCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_RescanRootCopyWith(LibraryIntent_RescanRoot value, $Res Function(LibraryIntent_RescanRoot) _then) = _$LibraryIntent_RescanRootCopyWithImpl;
+@useResult
+$Res call({
+ String root
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_RescanRootCopyWithImpl<$Res>
+    implements $LibraryIntent_RescanRootCopyWith<$Res> {
+  _$LibraryIntent_RescanRootCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_RescanRoot _self;
+  final $Res Function(LibraryIntent_RescanRoot) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,}) {
+  return _then(LibraryIntent_RescanRoot(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_CloseRoot extends LibraryIntent {
+  const LibraryIntent_CloseRoot({required this.root}): super._();
+  
+
+/// The root.
+ final  String root;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_CloseRootCopyWith<LibraryIntent_CloseRoot> get copyWith => _$LibraryIntent_CloseRootCopyWithImpl<LibraryIntent_CloseRoot>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_CloseRoot&&(identical(other.root, root) || other.root == root));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.closeRoot(root: $root)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_CloseRootCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_CloseRootCopyWith(LibraryIntent_CloseRoot value, $Res Function(LibraryIntent_CloseRoot) _then) = _$LibraryIntent_CloseRootCopyWithImpl;
+@useResult
+$Res call({
+ String root
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_CloseRootCopyWithImpl<$Res>
+    implements $LibraryIntent_CloseRootCopyWith<$Res> {
+  _$LibraryIntent_CloseRootCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_CloseRoot _self;
+  final $Res Function(LibraryIntent_CloseRoot) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,}) {
+  return _then(LibraryIntent_CloseRoot(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_FlushMeta extends LibraryIntent {
+  const LibraryIntent_FlushMeta({required this.root}): super._();
+  
+
+/// The root.
+ final  String root;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_FlushMetaCopyWith<LibraryIntent_FlushMeta> get copyWith => _$LibraryIntent_FlushMetaCopyWithImpl<LibraryIntent_FlushMeta>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_FlushMeta&&(identical(other.root, root) || other.root == root));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.flushMeta(root: $root)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_FlushMetaCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_FlushMetaCopyWith(LibraryIntent_FlushMeta value, $Res Function(LibraryIntent_FlushMeta) _then) = _$LibraryIntent_FlushMetaCopyWithImpl;
+@useResult
+$Res call({
+ String root
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_FlushMetaCopyWithImpl<$Res>
+    implements $LibraryIntent_FlushMetaCopyWith<$Res> {
+  _$LibraryIntent_FlushMetaCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_FlushMeta _self;
+  final $Res Function(LibraryIntent_FlushMeta) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,}) {
+  return _then(LibraryIntent_FlushMeta(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_ShowTrack extends LibraryIntent {
+  const LibraryIntent_ShowTrack({required this.root, required this.track, required this.details}): super._();
+  
+
+/// The root.
+ final  String root;
+/// The track.
+ final  String track;
+/// Its group shown in Details.
+ final  bool details;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_ShowTrackCopyWith<LibraryIntent_ShowTrack> get copyWith => _$LibraryIntent_ShowTrackCopyWithImpl<LibraryIntent_ShowTrack>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_ShowTrack&&(identical(other.root, root) || other.root == root)&&(identical(other.track, track) || other.track == track)&&(identical(other.details, details) || other.details == details));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root,track,details);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.showTrack(root: $root, track: $track, details: $details)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_ShowTrackCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_ShowTrackCopyWith(LibraryIntent_ShowTrack value, $Res Function(LibraryIntent_ShowTrack) _then) = _$LibraryIntent_ShowTrackCopyWithImpl;
+@useResult
+$Res call({
+ String root, String track, bool details
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_ShowTrackCopyWithImpl<$Res>
+    implements $LibraryIntent_ShowTrackCopyWith<$Res> {
+  _$LibraryIntent_ShowTrackCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_ShowTrack _self;
+  final $Res Function(LibraryIntent_ShowTrack) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,Object? track = null,Object? details = null,}) {
+  return _then(LibraryIntent_ShowTrack(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,track: null == track ? _self.track : track // ignore: cast_nullable_to_non_nullable
+as String,details: null == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Settings extends LibraryIntent {
+  const LibraryIntent_Settings(this.field0): super._();
+  
+
+ final  Settings field0;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_SettingsCopyWith<LibraryIntent_Settings> get copyWith => _$LibraryIntent_SettingsCopyWithImpl<LibraryIntent_Settings>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Settings&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.settings(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_SettingsCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_SettingsCopyWith(LibraryIntent_Settings value, $Res Function(LibraryIntent_Settings) _then) = _$LibraryIntent_SettingsCopyWithImpl;
+@useResult
+$Res call({
+ Settings field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_SettingsCopyWithImpl<$Res>
+    implements $LibraryIntent_SettingsCopyWith<$Res> {
+  _$LibraryIntent_SettingsCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Settings _self;
+  final $Res Function(LibraryIntent_Settings) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryIntent_Settings(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as Settings,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Pick extends LibraryIntent {
+  const LibraryIntent_Pick({required this.track, required this.range}): super._();
+  
+
+/// The track.
+ final  String track;
+/// A range.
+ final  bool range;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_PickCopyWith<LibraryIntent_Pick> get copyWith => _$LibraryIntent_PickCopyWithImpl<LibraryIntent_Pick>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Pick&&(identical(other.track, track) || other.track == track)&&(identical(other.range, range) || other.range == range));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,track,range);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.pick(track: $track, range: $range)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_PickCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_PickCopyWith(LibraryIntent_Pick value, $Res Function(LibraryIntent_Pick) _then) = _$LibraryIntent_PickCopyWithImpl;
+@useResult
+$Res call({
+ String track, bool range
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_PickCopyWithImpl<$Res>
+    implements $LibraryIntent_PickCopyWith<$Res> {
+  _$LibraryIntent_PickCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Pick _self;
+  final $Res Function(LibraryIntent_Pick) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? track = null,Object? range = null,}) {
+  return _then(LibraryIntent_Pick(
+track: null == track ? _self.track : track // ignore: cast_nullable_to_non_nullable
+as String,range: null == range ? _self.range : range // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_PickMany extends LibraryIntent {
+  const LibraryIntent_PickMany({required  List<String> tracks, required this.on_}): _tracks = tracks,super._();
+  
+
+/// The tracks.
+ final  List<String> _tracks;
+/// The tracks.
+ List<String> get tracks {
+  if (_tracks is EqualUnmodifiableListView) return _tracks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tracks);
+}
+
+/// Picked.
+ final  bool on_;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_PickManyCopyWith<LibraryIntent_PickMany> get copyWith => _$LibraryIntent_PickManyCopyWithImpl<LibraryIntent_PickMany>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_PickMany&&const DeepCollectionEquality().equals(other.tracks, _tracks)&&(identical(other.on_, on_) || other.on_ == on_));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_tracks),on_);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.pickMany(tracks: $tracks, on_: $on_)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_PickManyCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_PickManyCopyWith(LibraryIntent_PickMany value, $Res Function(LibraryIntent_PickMany) _then) = _$LibraryIntent_PickManyCopyWithImpl;
+@useResult
+$Res call({
+ List<String> tracks, bool on_
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_PickManyCopyWithImpl<$Res>
+    implements $LibraryIntent_PickManyCopyWith<$Res> {
+  _$LibraryIntent_PickManyCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_PickMany _self;
+  final $Res Function(LibraryIntent_PickMany) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? tracks = null,Object? on_ = null,}) {
+  return _then(LibraryIntent_PickMany(
+tracks: null == tracks ? _self._tracks : tracks // ignore: cast_nullable_to_non_nullable
+as List<String>,on_: null == on_ ? _self.on_ : on_ // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_ClearSelection extends LibraryIntent {
+  const LibraryIntent_ClearSelection(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_ClearSelection);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'LibraryIntent.clearSelection()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class LibraryIntent_CurrentRow extends LibraryIntent {
+  const LibraryIntent_CurrentRow({this.row}): super._();
+  
+
+/// Its key; none.
+ final  String? row;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_CurrentRowCopyWith<LibraryIntent_CurrentRow> get copyWith => _$LibraryIntent_CurrentRowCopyWithImpl<LibraryIntent_CurrentRow>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_CurrentRow&&(identical(other.row, row) || other.row == row));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,row);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.currentRow(row: $row)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_CurrentRowCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_CurrentRowCopyWith(LibraryIntent_CurrentRow value, $Res Function(LibraryIntent_CurrentRow) _then) = _$LibraryIntent_CurrentRowCopyWithImpl;
+@useResult
+$Res call({
+ String? row
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_CurrentRowCopyWithImpl<$Res>
+    implements $LibraryIntent_CurrentRowCopyWith<$Res> {
+  _$LibraryIntent_CurrentRowCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_CurrentRow _self;
+  final $Res Function(LibraryIntent_CurrentRow) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? row = freezed,}) {
+  return _then(LibraryIntent_CurrentRow(
+row: freezed == row ? _self.row : row // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_ToggleFolder extends LibraryIntent {
+  const LibraryIntent_ToggleFolder({required this.folder}): super._();
+  
+
+/// Its path (`TreeRow::album`).
+ final  String folder;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_ToggleFolderCopyWith<LibraryIntent_ToggleFolder> get copyWith => _$LibraryIntent_ToggleFolderCopyWithImpl<LibraryIntent_ToggleFolder>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_ToggleFolder&&(identical(other.folder, folder) || other.folder == folder));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,folder);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.toggleFolder(folder: $folder)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_ToggleFolderCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_ToggleFolderCopyWith(LibraryIntent_ToggleFolder value, $Res Function(LibraryIntent_ToggleFolder) _then) = _$LibraryIntent_ToggleFolderCopyWithImpl;
+@useResult
+$Res call({
+ String folder
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_ToggleFolderCopyWithImpl<$Res>
+    implements $LibraryIntent_ToggleFolderCopyWith<$Res> {
+  _$LibraryIntent_ToggleFolderCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_ToggleFolder _self;
+  final $Res Function(LibraryIntent_ToggleFolder) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? folder = null,}) {
+  return _then(LibraryIntent_ToggleFolder(
+folder: null == folder ? _self.folder : folder // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_FollowRow extends LibraryIntent {
+  const LibraryIntent_FollowRow({required this.row}): super._();
+  
+
+/// Its key.
+ final  String row;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_FollowRowCopyWith<LibraryIntent_FollowRow> get copyWith => _$LibraryIntent_FollowRowCopyWithImpl<LibraryIntent_FollowRow>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_FollowRow&&(identical(other.row, row) || other.row == row));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,row);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.followRow(row: $row)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_FollowRowCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_FollowRowCopyWith(LibraryIntent_FollowRow value, $Res Function(LibraryIntent_FollowRow) _then) = _$LibraryIntent_FollowRowCopyWithImpl;
+@useResult
+$Res call({
+ String row
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_FollowRowCopyWithImpl<$Res>
+    implements $LibraryIntent_FollowRowCopyWith<$Res> {
+  _$LibraryIntent_FollowRowCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_FollowRow _self;
+  final $Res Function(LibraryIntent_FollowRow) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? row = null,}) {
+  return _then(LibraryIntent_FollowRow(
+row: null == row ? _self.row : row // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_EnterLevel extends LibraryIntent {
+  const LibraryIntent_EnterLevel({required this.row}): super._();
+  
+
+/// Its row's key.
+ final  String row;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_EnterLevelCopyWith<LibraryIntent_EnterLevel> get copyWith => _$LibraryIntent_EnterLevelCopyWithImpl<LibraryIntent_EnterLevel>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_EnterLevel&&(identical(other.row, row) || other.row == row));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,row);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.enterLevel(row: $row)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_EnterLevelCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_EnterLevelCopyWith(LibraryIntent_EnterLevel value, $Res Function(LibraryIntent_EnterLevel) _then) = _$LibraryIntent_EnterLevelCopyWithImpl;
+@useResult
+$Res call({
+ String row
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_EnterLevelCopyWithImpl<$Res>
+    implements $LibraryIntent_EnterLevelCopyWith<$Res> {
+  _$LibraryIntent_EnterLevelCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_EnterLevel _self;
+  final $Res Function(LibraryIntent_EnterLevel) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? row = null,}) {
+  return _then(LibraryIntent_EnterLevel(
+row: null == row ? _self.row : row // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_LeaveLevel extends LibraryIntent {
+  const LibraryIntent_LeaveLevel({required this.row}): super._();
+  
+
+/// Its row's key.
+ final  String row;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_LeaveLevelCopyWith<LibraryIntent_LeaveLevel> get copyWith => _$LibraryIntent_LeaveLevelCopyWithImpl<LibraryIntent_LeaveLevel>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_LeaveLevel&&(identical(other.row, row) || other.row == row));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,row);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.leaveLevel(row: $row)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_LeaveLevelCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_LeaveLevelCopyWith(LibraryIntent_LeaveLevel value, $Res Function(LibraryIntent_LeaveLevel) _then) = _$LibraryIntent_LeaveLevelCopyWithImpl;
+@useResult
+$Res call({
+ String row
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_LeaveLevelCopyWithImpl<$Res>
+    implements $LibraryIntent_LeaveLevelCopyWith<$Res> {
+  _$LibraryIntent_LeaveLevelCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_LeaveLevel _self;
+  final $Res Function(LibraryIntent_LeaveLevel) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? row = null,}) {
+  return _then(LibraryIntent_LeaveLevel(
+row: null == row ? _self.row : row // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_SetView extends LibraryIntent {
+  const LibraryIntent_SetView({required this.view}): super._();
+  
+
+/// The view.
+ final  LibraryView view;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_SetViewCopyWith<LibraryIntent_SetView> get copyWith => _$LibraryIntent_SetViewCopyWithImpl<LibraryIntent_SetView>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_SetView&&(identical(other.view, view) || other.view == view));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,view);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.setView(view: $view)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_SetViewCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_SetViewCopyWith(LibraryIntent_SetView value, $Res Function(LibraryIntent_SetView) _then) = _$LibraryIntent_SetViewCopyWithImpl;
+@useResult
+$Res call({
+ LibraryView view
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_SetViewCopyWithImpl<$Res>
+    implements $LibraryIntent_SetViewCopyWith<$Res> {
+  _$LibraryIntent_SetViewCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_SetView _self;
+  final $Res Function(LibraryIntent_SetView) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? view = null,}) {
+  return _then(LibraryIntent_SetView(
+view: null == view ? _self.view : view // ignore: cast_nullable_to_non_nullable
+as LibraryView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_GoToGroup extends LibraryIntent {
+  const LibraryIntent_GoToGroup({required this.track, required this.group}): super._();
+  
+
+/// The track.
+ final  String track;
+/// Which.
+ final  Group group;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_GoToGroupCopyWith<LibraryIntent_GoToGroup> get copyWith => _$LibraryIntent_GoToGroupCopyWithImpl<LibraryIntent_GoToGroup>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_GoToGroup&&(identical(other.track, track) || other.track == track)&&(identical(other.group, group) || other.group == group));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,track,group);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.goToGroup(track: $track, group: $group)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_GoToGroupCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_GoToGroupCopyWith(LibraryIntent_GoToGroup value, $Res Function(LibraryIntent_GoToGroup) _then) = _$LibraryIntent_GoToGroupCopyWithImpl;
+@useResult
+$Res call({
+ String track, Group group
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_GoToGroupCopyWithImpl<$Res>
+    implements $LibraryIntent_GoToGroupCopyWith<$Res> {
+  _$LibraryIntent_GoToGroupCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_GoToGroup _self;
+  final $Res Function(LibraryIntent_GoToGroup) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? track = null,Object? group = null,}) {
+  return _then(LibraryIntent_GoToGroup(
+track: null == track ? _self.track : track // ignore: cast_nullable_to_non_nullable
+as String,group: null == group ? _self.group : group // ignore: cast_nullable_to_non_nullable
+as Group,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Search extends LibraryIntent {
+  const LibraryIntent_Search({required this.query}): super._();
+  
+
+/// The query.
+ final  String query;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_SearchCopyWith<LibraryIntent_Search> get copyWith => _$LibraryIntent_SearchCopyWithImpl<LibraryIntent_Search>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Search&&(identical(other.query, query) || other.query == query));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,query);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.search(query: $query)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_SearchCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_SearchCopyWith(LibraryIntent_Search value, $Res Function(LibraryIntent_Search) _then) = _$LibraryIntent_SearchCopyWithImpl;
+@useResult
+$Res call({
+ String query
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_SearchCopyWithImpl<$Res>
+    implements $LibraryIntent_SearchCopyWith<$Res> {
+  _$LibraryIntent_SearchCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Search _self;
+  final $Res Function(LibraryIntent_Search) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? query = null,}) {
+  return _then(LibraryIntent_Search(
+query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_TreeKey extends LibraryIntent {
+  const LibraryIntent_TreeKey({required this.key, required this.shift, required this.levels}): super._();
+  
+
+/// Its name (`ArrowDown`, `Enter`, ` `…).
+ final  String key;
+/// With Shift.
+ final  bool shift;
+/// On a phone's levels.
+ final  bool levels;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_TreeKeyCopyWith<LibraryIntent_TreeKey> get copyWith => _$LibraryIntent_TreeKeyCopyWithImpl<LibraryIntent_TreeKey>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_TreeKey&&(identical(other.key, key) || other.key == key)&&(identical(other.shift, shift) || other.shift == shift)&&(identical(other.levels, levels) || other.levels == levels));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,key,shift,levels);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.treeKey(key: $key, shift: $shift, levels: $levels)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_TreeKeyCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_TreeKeyCopyWith(LibraryIntent_TreeKey value, $Res Function(LibraryIntent_TreeKey) _then) = _$LibraryIntent_TreeKeyCopyWithImpl;
+@useResult
+$Res call({
+ String key, bool shift, bool levels
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_TreeKeyCopyWithImpl<$Res>
+    implements $LibraryIntent_TreeKeyCopyWith<$Res> {
+  _$LibraryIntent_TreeKeyCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_TreeKey _self;
+  final $Res Function(LibraryIntent_TreeKey) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? key = null,Object? shift = null,Object? levels = null,}) {
+  return _then(LibraryIntent_TreeKey(
+key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
+as String,shift: null == shift ? _self.shift : shift // ignore: cast_nullable_to_non_nullable
+as bool,levels: null == levels ? _self.levels : levels // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Play extends LibraryIntent {
+  const LibraryIntent_Play({this.row, this.track, required this.how}): super._();
+  
+
+/// The row.
+ final  String? row;
+/// The track.
+ final  String? track;
+/// What to do.
+ final  How how;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_PlayCopyWith<LibraryIntent_Play> get copyWith => _$LibraryIntent_PlayCopyWithImpl<LibraryIntent_Play>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Play&&(identical(other.row, row) || other.row == row)&&(identical(other.track, track) || other.track == track)&&(identical(other.how, how) || other.how == how));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,row,track,how);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.play(row: $row, track: $track, how: $how)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_PlayCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_PlayCopyWith(LibraryIntent_Play value, $Res Function(LibraryIntent_Play) _then) = _$LibraryIntent_PlayCopyWithImpl;
+@useResult
+$Res call({
+ String? row, String? track, How how
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryIntent_PlayCopyWithImpl<$Res>
+    implements $LibraryIntent_PlayCopyWith<$Res> {
+  _$LibraryIntent_PlayCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Play _self;
+  final $Res Function(LibraryIntent_Play) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? row = freezed,Object? track = freezed,Object? how = null,}) {
+  return _then(LibraryIntent_Play(
+row: freezed == row ? _self.row : row // ignore: cast_nullable_to_non_nullable
+as String?,track: freezed == track ? _self.track : track // ignore: cast_nullable_to_non_nullable
+as String?,how: null == how ? _self.how : how // ignore: cast_nullable_to_non_nullable
+as How,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$LibraryPatch {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'LibraryPatch()';
+}
+
+
+}
+
+/// @nodoc
+class $LibraryPatchCopyWith<$Res>  {
+$LibraryPatchCopyWith(LibraryPatch _, $Res Function(LibraryPatch) __);
+}
+
+
+/// Adds pattern-matching-related methods to [LibraryPatch].
+extension LibraryPatchPatterns on LibraryPatch {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Play value)?  play,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case LibraryPatch_Roots() when roots != null:
+return roots(_that);case LibraryPatch_Tracks() when tracks != null:
+return tracks(_that);case LibraryPatch_Playlists() when playlists != null:
+return playlists(_that);case LibraryPatch_Notice() when notice != null:
+return notice(_that);case LibraryPatch_Search() when search != null:
+return search(_that);case LibraryPatch_Shelf() when shelf != null:
+return shelf(_that);case LibraryPatch_Play() when play != null:
+return play(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Play value)  play,}){
+final _that = this;
+switch (_that) {
+case LibraryPatch_Roots():
+return roots(_that);case LibraryPatch_Tracks():
+return tracks(_that);case LibraryPatch_Playlists():
+return playlists(_that);case LibraryPatch_Notice():
+return notice(_that);case LibraryPatch_Search():
+return search(_that);case LibraryPatch_Shelf():
+return shelf(_that);case LibraryPatch_Play():
+return play(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Play value)?  play,}){
+final _that = this;
+switch (_that) {
+case LibraryPatch_Roots() when roots != null:
+return roots(_that);case LibraryPatch_Tracks() when tracks != null:
+return tracks(_that);case LibraryPatch_Playlists() when playlists != null:
+return playlists(_that);case LibraryPatch_Notice() when notice != null:
+return notice(_that);case LibraryPatch_Search() when search != null:
+return search(_that);case LibraryPatch_Shelf() when shelf != null:
+return shelf(_that);case LibraryPatch_Play() when play != null:
+return play(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( ShelfPatch field0)?  shelf,TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case LibraryPatch_Roots() when roots != null:
+return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
+return tracks(_that.root,_that.reset,_that.put,_that.removed);case LibraryPatch_Playlists() when playlists != null:
+return playlists(_that.root,_that.playlists);case LibraryPatch_Notice() when notice != null:
+return notice(_that.field0);case LibraryPatch_Search() when search != null:
+return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
+return shelf(_that.field0);case LibraryPatch_Play() when play != null:
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)  play,}) {final _that = this;
+switch (_that) {
+case LibraryPatch_Roots():
+return roots(_that.roots);case LibraryPatch_Tracks():
+return tracks(_that.root,_that.reset,_that.put,_that.removed);case LibraryPatch_Playlists():
+return playlists(_that.root,_that.playlists);case LibraryPatch_Notice():
+return notice(_that.field0);case LibraryPatch_Search():
+return search(_that.field0);case LibraryPatch_Shelf():
+return shelf(_that.field0);case LibraryPatch_Play():
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( String root,  List<String> trackIds,  int index,  String label,  How how,  String? toggle)?  play,}) {final _that = this;
+switch (_that) {
+case LibraryPatch_Roots() when roots != null:
+return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
+return tracks(_that.root,_that.reset,_that.put,_that.removed);case LibraryPatch_Playlists() when playlists != null:
+return playlists(_that.root,_that.playlists);case LibraryPatch_Notice() when notice != null:
+return notice(_that.field0);case LibraryPatch_Search() when search != null:
+return search(_that.field0);case LibraryPatch_Shelf() when shelf != null:
+return shelf(_that.field0);case LibraryPatch_Play() when play != null:
+return play(_that.root,_that.trackIds,_that.index,_that.label,_that.how,_that.toggle);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Roots extends LibraryPatch {
+  const LibraryPatch_Roots({required  List<RootView> roots}): _roots = roots,super._();
+  
+
+/// Each root.
+ final  List<RootView> _roots;
+/// Each root.
+ List<RootView> get roots {
+  if (_roots is EqualUnmodifiableListView) return _roots;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_roots);
+}
+
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_RootsCopyWith<LibraryPatch_Roots> get copyWith => _$LibraryPatch_RootsCopyWithImpl<LibraryPatch_Roots>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Roots&&const DeepCollectionEquality().equals(other.roots, _roots));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_roots));
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.roots(roots: $roots)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_RootsCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_RootsCopyWith(LibraryPatch_Roots value, $Res Function(LibraryPatch_Roots) _then) = _$LibraryPatch_RootsCopyWithImpl;
+@useResult
+$Res call({
+ List<RootView> roots
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_RootsCopyWithImpl<$Res>
+    implements $LibraryPatch_RootsCopyWith<$Res> {
+  _$LibraryPatch_RootsCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Roots _self;
+  final $Res Function(LibraryPatch_Roots) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? roots = null,}) {
+  return _then(LibraryPatch_Roots(
+roots: null == roots ? _self._roots : roots // ignore: cast_nullable_to_non_nullable
+as List<RootView>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Tracks extends LibraryPatch {
+  const LibraryPatch_Tracks({required this.root, required this.reset, required  List<Track> put, required  List<String> removed}): _put = put,_removed = removed,super._();
+  
+
+/// The root.
+ final  String root;
+/// Its tracks replaced by `put`.
+ final  bool reset;
+/// Tracks new or changed.
+ final  List<Track> _put;
+/// Tracks new or changed.
+ List<Track> get put {
+  if (_put is EqualUnmodifiableListView) return _put;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_put);
+}
+
+/// Tracks gone, by id.
+ final  List<String> _removed;
+/// Tracks gone, by id.
+ List<String> get removed {
+  if (_removed is EqualUnmodifiableListView) return _removed;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_removed);
+}
+
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_TracksCopyWith<LibraryPatch_Tracks> get copyWith => _$LibraryPatch_TracksCopyWithImpl<LibraryPatch_Tracks>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Tracks&&(identical(other.root, root) || other.root == root)&&(identical(other.reset, reset) || other.reset == reset)&&const DeepCollectionEquality().equals(other.put, _put)&&const DeepCollectionEquality().equals(other.removed, _removed));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root,reset,const DeepCollectionEquality().hash(_put),const DeepCollectionEquality().hash(_removed));
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.tracks(root: $root, reset: $reset, put: $put, removed: $removed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_TracksCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_TracksCopyWith(LibraryPatch_Tracks value, $Res Function(LibraryPatch_Tracks) _then) = _$LibraryPatch_TracksCopyWithImpl;
+@useResult
+$Res call({
+ String root, bool reset, List<Track> put, List<String> removed
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_TracksCopyWithImpl<$Res>
+    implements $LibraryPatch_TracksCopyWith<$Res> {
+  _$LibraryPatch_TracksCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Tracks _self;
+  final $Res Function(LibraryPatch_Tracks) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,Object? reset = null,Object? put = null,Object? removed = null,}) {
+  return _then(LibraryPatch_Tracks(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,reset: null == reset ? _self.reset : reset // ignore: cast_nullable_to_non_nullable
+as bool,put: null == put ? _self._put : put // ignore: cast_nullable_to_non_nullable
+as List<Track>,removed: null == removed ? _self._removed : removed // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Playlists extends LibraryPatch {
+  const LibraryPatch_Playlists({required this.root, required  List<Playlist> playlists}): _playlists = playlists,super._();
+  
+
+/// The root.
+ final  String root;
+/// Its playlists.
+ final  List<Playlist> _playlists;
+/// Its playlists.
+ List<Playlist> get playlists {
+  if (_playlists is EqualUnmodifiableListView) return _playlists;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_playlists);
+}
+
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_PlaylistsCopyWith<LibraryPatch_Playlists> get copyWith => _$LibraryPatch_PlaylistsCopyWithImpl<LibraryPatch_Playlists>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Playlists&&(identical(other.root, root) || other.root == root)&&const DeepCollectionEquality().equals(other.playlists, _playlists));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root,const DeepCollectionEquality().hash(_playlists));
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.playlists(root: $root, playlists: $playlists)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_PlaylistsCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_PlaylistsCopyWith(LibraryPatch_Playlists value, $Res Function(LibraryPatch_Playlists) _then) = _$LibraryPatch_PlaylistsCopyWithImpl;
+@useResult
+$Res call({
+ String root, List<Playlist> playlists
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_PlaylistsCopyWithImpl<$Res>
+    implements $LibraryPatch_PlaylistsCopyWith<$Res> {
+  _$LibraryPatch_PlaylistsCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Playlists _self;
+  final $Res Function(LibraryPatch_Playlists) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,Object? playlists = null,}) {
+  return _then(LibraryPatch_Playlists(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,playlists: null == playlists ? _self._playlists : playlists // ignore: cast_nullable_to_non_nullable
+as List<Playlist>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Notice extends LibraryPatch {
+  const LibraryPatch_Notice(this.field0): super._();
+  
+
+ final  Notice field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_NoticeCopyWith<LibraryPatch_Notice> get copyWith => _$LibraryPatch_NoticeCopyWithImpl<LibraryPatch_Notice>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Notice&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.notice(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_NoticeCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_NoticeCopyWith(LibraryPatch_Notice value, $Res Function(LibraryPatch_Notice) _then) = _$LibraryPatch_NoticeCopyWithImpl;
+@useResult
+$Res call({
+ Notice field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_NoticeCopyWithImpl<$Res>
+    implements $LibraryPatch_NoticeCopyWith<$Res> {
+  _$LibraryPatch_NoticeCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Notice _self;
+  final $Res Function(LibraryPatch_Notice) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_Notice(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as Notice,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Search extends LibraryPatch {
+  const LibraryPatch_Search(this.field0): super._();
+  
+
+ final  SearchView field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_SearchCopyWith<LibraryPatch_Search> get copyWith => _$LibraryPatch_SearchCopyWithImpl<LibraryPatch_Search>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Search&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.search(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_SearchCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_SearchCopyWith(LibraryPatch_Search value, $Res Function(LibraryPatch_Search) _then) = _$LibraryPatch_SearchCopyWithImpl;
+@useResult
+$Res call({
+ SearchView field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_SearchCopyWithImpl<$Res>
+    implements $LibraryPatch_SearchCopyWith<$Res> {
+  _$LibraryPatch_SearchCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Search _self;
+  final $Res Function(LibraryPatch_Search) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_Search(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as SearchView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Shelf extends LibraryPatch {
+  const LibraryPatch_Shelf(this.field0): super._();
+  
+
+ final  ShelfPatch field0;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_ShelfCopyWith<LibraryPatch_Shelf> get copyWith => _$LibraryPatch_ShelfCopyWithImpl<LibraryPatch_Shelf>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Shelf&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.shelf(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_ShelfCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_ShelfCopyWith(LibraryPatch_Shelf value, $Res Function(LibraryPatch_Shelf) _then) = _$LibraryPatch_ShelfCopyWithImpl;
+@useResult
+$Res call({
+ ShelfPatch field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_ShelfCopyWithImpl<$Res>
+    implements $LibraryPatch_ShelfCopyWith<$Res> {
+  _$LibraryPatch_ShelfCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Shelf _self;
+  final $Res Function(LibraryPatch_Shelf) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(LibraryPatch_Shelf(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as ShelfPatch,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Play extends LibraryPatch {
+  const LibraryPatch_Play({required this.root, required  List<String> trackIds, required this.index, required this.label, required this.how, this.toggle}): _trackIds = trackIds,super._();
+  
+
+/// Their root.
+ final  String root;
+/// The tracks, in the order they play.
+ final  List<String> _trackIds;
+/// The tracks, in the order they play.
+ List<String> get trackIds {
+  if (_trackIds is EqualUnmodifiableListView) return _trackIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_trackIds);
+}
+
+/// The one to start from.
+ final  int index;
+/// The queue's name.
+ final  String label;
+/// What to do with them.
+ final  How how;
+/// The track clicked: if it is the one playing, it pauses or resumes instead.
+ final  String? toggle;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_PlayCopyWith<LibraryPatch_Play> get copyWith => _$LibraryPatch_PlayCopyWithImpl<LibraryPatch_Play>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Play&&(identical(other.root, root) || other.root == root)&&const DeepCollectionEquality().equals(other.trackIds, _trackIds)&&(identical(other.index, index) || other.index == index)&&(identical(other.label, label) || other.label == label)&&(identical(other.how, how) || other.how == how)&&(identical(other.toggle, toggle) || other.toggle == toggle));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root,const DeepCollectionEquality().hash(_trackIds),index,label,how,toggle);
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.play(root: $root, trackIds: $trackIds, index: $index, label: $label, how: $how, toggle: $toggle)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_PlayCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_PlayCopyWith(LibraryPatch_Play value, $Res Function(LibraryPatch_Play) _then) = _$LibraryPatch_PlayCopyWithImpl;
+@useResult
+$Res call({
+ String root, List<String> trackIds, int index, String label, How how, String? toggle
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_PlayCopyWithImpl<$Res>
+    implements $LibraryPatch_PlayCopyWith<$Res> {
+  _$LibraryPatch_PlayCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Play _self;
+  final $Res Function(LibraryPatch_Play) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,Object? trackIds = null,Object? index = null,Object? label = null,Object? how = null,Object? toggle = freezed,}) {
+  return _then(LibraryPatch_Play(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,trackIds: null == trackIds ? _self._trackIds : trackIds // ignore: cast_nullable_to_non_nullable
+as List<String>,index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
+as int,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as String,how: null == how ? _self.how : how // ignore: cast_nullable_to_non_nullable
+as How,toggle: freezed == toggle ? _self.toggle : toggle // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+// dart format on

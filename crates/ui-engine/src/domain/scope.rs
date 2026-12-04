@@ -1,6 +1,6 @@
 //! What the album sheet shows, and its breadcrumb. From `src/helpers/scope.ts`.
 
-use super::types::{RowKind, Track, TreeRow};
+use super::types::{Track, TreeRow, TreeRowKind};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -71,12 +71,12 @@ pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
             whole: Some(true),
         };
     }
-    if let Some(row) = row
-        .filter(|row| row.kind == Some(RowKind::Album) || (row.kind == Some(RowKind::Track) && !row.album.is_empty()))
-    {
+    if let Some(row) = row.filter(|row| {
+        row.kind == Some(TreeRowKind::Album) || (row.kind == Some(TreeRowKind::Track) && !row.album.is_empty())
+    }) {
         let prefix = format!("{}/", row.album);
         return Scope {
-            label: if row.kind == Some(RowKind::Album) {
+            label: if row.kind == Some(TreeRowKind::Album) {
                 row.label.clone()
             } else {
                 row.album.clone()
@@ -121,12 +121,12 @@ pub fn scope_crumbs(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Vec<Crumb> {
         }],
     };
     let Some(row) = row else { return crumbs };
-    let shown = if row.kind == Some(RowKind::Album) {
+    let shown = if row.kind == Some(TreeRowKind::Album) {
         Some(row)
     } else {
         row.parent_key.as_deref().and_then(|key| by_key.get(key).copied())
     };
-    let Some(shown) = shown.filter(|shown| shown.kind == Some(RowKind::Album)) else {
+    let Some(shown) = shown.filter(|shown| shown.kind == Some(TreeRowKind::Album)) else {
         return crumbs;
     };
     if row.in_view.is_some() && shown.track_ids.is_none() {
@@ -135,7 +135,7 @@ pub fn scope_crumbs(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Vec<Crumb> {
     let mut chain = Vec::new();
     let mut step = Some(shown);
     while let Some(current) = step {
-        if current.kind == Some(RowKind::Album) {
+        if current.kind == Some(TreeRowKind::Album) {
             chain.insert(
                 0,
                 Crumb {

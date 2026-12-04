@@ -11,6 +11,7 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
+jackbird-core = { path = "../../../crates/core" }
 jackbird-ui-engine = { path = "../../../crates/ui-engine" }
 jackbird-ui-engine-host = { path = "../../../crates/ui-engine-host" }
 serde_json = "=1.0.145"

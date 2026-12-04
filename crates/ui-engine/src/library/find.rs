@@ -82,7 +82,7 @@ pub struct SearchView {
     /// The first songs, best first.
     pub results: Vec<SearchResult>,
     /// How many songs answer.
-    pub total: usize,
+    pub total: u32,
 }
 
 /// A thing searched, folded once (what it is, by its place beside it).
@@ -258,7 +258,7 @@ impl Library {
             artists: groups(&index.artists),
             albums: groups(&index.albums),
             results: songs.into_iter().map(|at| result_of(&root.tracks[at])).collect(),
-            total,
+            total: total as u32,
             query,
         }
     }

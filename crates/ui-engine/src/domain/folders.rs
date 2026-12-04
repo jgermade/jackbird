@@ -3,7 +3,7 @@
 //! folder or group that holds no other, which a phone opens in Details instead of entering. From
 //! `src/helpers/folders.ts`.
 
-use super::types::{LibraryView, RowKind, TreeRow};
+use super::types::{LibraryView, TreeRow, TreeRowKind};
 use std::collections::BTreeSet;
 
 /// The folders that hold another folder, by path, from the tracks' paths.
@@ -28,7 +28,7 @@ pub fn without_songs<'a>(
 ) -> Vec<TreeRow> {
     let parents = (view == LibraryView::Files).then(|| folders_with_subfolders(paths));
     rows.iter()
-        .filter(|row| row.kind == Some(RowKind::Album))
+        .filter(|row| row.kind == Some(TreeRowKind::Album))
         .map(|row| {
             // Files: a folder with none under it; Album artists: an album (an artist holds
             // albums); elsewhere every group.

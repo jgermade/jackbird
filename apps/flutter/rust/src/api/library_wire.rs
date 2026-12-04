@@ -1,0 +1,548 @@
+//! The library's view models as Dart sees them (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+//! P2 step 8): flutter_rust_bridge's mirrors of the engine's own types (`jackbird_ui_engine::library`
+//! and its `domain`), from which it generates the Dart classes, as `wire.rs` does for P0's slice.
+//! Each mirror is the engine's definition copied as it is, its serde attributes left out. They
+//! cannot drift: the generated code builds and takes apart each type field by field, so a field or
+//! variant that differs from the engine's fails to compile.
+
+#![allow(dead_code, non_camel_case_types, missing_docs)]
+
+use flutter_rust_bridge::frb;
+use jackbird_ui_engine::Text;
+
+pub use jackbird_ui_engine::domain::levels::Levels;
+pub use jackbird_ui_engine::domain::lists::ListCard;
+pub use jackbird_ui_engine::domain::lists::ListEntry;
+pub use jackbird_ui_engine::domain::lists::ListKind;
+pub use jackbird_ui_engine::domain::scope::Crumb;
+pub use jackbird_ui_engine::domain::types::AudioProps;
+pub use jackbird_ui_engine::domain::types::LibraryView;
+pub use jackbird_ui_engine::domain::types::Playlist;
+pub use jackbird_ui_engine::domain::types::PlaylistEntry;
+pub use jackbird_ui_engine::domain::types::Track;
+pub use jackbird_ui_engine::domain::types::TrackMetadata;
+pub use jackbird_ui_engine::domain::types::TreeRow;
+pub use jackbird_ui_engine::domain::types::TreeRowKind;
+pub use jackbird_ui_engine::domain::views::ViewLabels;
+pub use jackbird_ui_engine::library::AlbumView;
+pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::DiscView;
+pub use jackbird_ui_engine::library::Group;
+pub use jackbird_ui_engine::library::GroupKind;
+pub use jackbird_ui_engine::library::How;
+pub use jackbird_ui_engine::library::Notice;
+pub use jackbird_ui_engine::library::RootView;
+pub use jackbird_ui_engine::library::ScopeView;
+pub use jackbird_ui_engine::library::SearchGroup;
+pub use jackbird_ui_engine::library::SearchResult;
+pub use jackbird_ui_engine::library::SearchView;
+pub use jackbird_ui_engine::library::Settings;
+pub use jackbird_ui_engine::library::ShelfPatch;
+
+/// What a root's source can do, as the host tells it when the root is added.
+#[frb(mirror(Caps))]
+pub struct _Caps {
+    /// Tags in bulk, in batches (`scanTags`: the desktop app's, an iPod's): no file inspected alone.
+    pub bulk: bool,
+    /// A server's library: every song listed at once (`tracks`), none inspected alone.
+    pub listed: bool,
+    /// Read only (an iPod, Safari's and Firefox's picked folders): its quarantine is not purged.
+    /// Whether `.meta/` can be written is the host's to find (the write fails, or is not tried).
+    pub read_only: bool,
+    /// Checksums worked out in bulk (`scanSums`: the desktop app's), for the verifier.
+    pub sums: bool,
+    /// An iPod: its quarantine is not purged.
+    pub ipod: bool,
+    /// Every file walked is a track, whatever its name (an iPod's database's songs).
+    pub all_tracks: bool,
+}
+
+/// A root as its tab and the library around it show it.
+#[frb(mirror(RootView))]
+pub struct _RootView {
+    /// Its id.
+    pub id: String,
+    /// Its tab's name.
+    pub label: String,
+    /// The tab in front.
+    pub active: bool,
+    /// What its source can do.
+    pub caps: Caps,
+    /// Its tags still being read.
+    pub loading: bool,
+    /// How many of its tracks are read.
+    pub loaded: u32,
+    /// While loading, how many tracks its walk found.
+    pub total: Option<u32>,
+    /// How it is listed.
+    pub view: LibraryView,
+    /// Its open folders.
+    pub expanded_albums: Vec<String>,
+    /// Its current row.
+    pub active_row_key: Option<String>,
+    /// Its tracks selected, in the order they were.
+    pub selected: Vec<String>,
+    /// The track a range extends from.
+    pub anchor: Option<String>,
+}
+
+/// What the library says to the person: an error, and a word.
+#[frb(mirror(Notice))]
+pub struct _Notice {
+    /// Something went wrong.
+    pub error: Option<Text>,
+    /// Something to know.
+    pub info: Option<Text>,
+}
+
+/// How the library lists a root: its folders, or grouped by tags, or its playlists.
+#[frb(mirror(LibraryView))]
+pub enum _LibraryView {
+    /// Its folders.
+    Files,
+    /// Its playlists.
+    Playlists,
+    /// By artist.
+    Artists,
+    /// By album artist, then album.
+    AlbumsByArtist,
+    /// By album.
+    Albums,
+    /// Its compilations.
+    Compilations,
+}
+
+/// What a tree row is.
+#[frb(mirror(TreeRowKind))]
+pub enum _TreeRowKind {
+    /// A folder (Files) or a group (the other views).
+    Album,
+    /// A disc of an album.
+    Disc,
+    /// A song.
+    Track,
+}
+
+/// One row of the library's tree (`WizardTreeRow`).
+#[frb(mirror(TreeRow))]
+pub struct _TreeRow {
+    /// Unique in the tree.
+    pub key: String,
+    /// A folder, a disc or a song.
+    pub kind: Option<TreeRowKind>,
+    /// A folder's path (Files), or a group's key (the other views): what opens and closes it.
+    pub album: String,
+    /// Its name.
+    pub label: String,
+    /// The row it is under.
+    pub parent_key: Option<String>,
+    /// How deep it is.
+    pub depth: u32,
+    /// A disc's number.
+    pub disc: Option<String>,
+    /// Open.
+    pub expanded: Option<bool>,
+    /// With the songs out of the tree: a folder or group that holds no other.
+    pub leaf: Option<bool>,
+    /// A song's id.
+    pub track_id: Option<String>,
+    /// A song's number.
+    pub track_number: Option<String>,
+    /// A song's artist.
+    pub artist: Option<String>,
+    /// A song's path in the root.
+    pub relative_path: Option<String>,
+    /// A song's codec, as its mark shows it.
+    pub format: Option<String>,
+    /// Small text at the row's end.
+    pub meta: Option<String>,
+    /// An album's line under its name.
+    pub sub: Option<String>,
+    /// An album's cover, as its tracks hold it.
+    pub cover: Option<String>,
+    /// Drawn with a cover's room.
+    pub framed: Option<bool>,
+    /// Its picture drawn round: an artist's.
+    pub round: Option<bool>,
+    /// A view's group: its tracks' ids, in the order they play.
+    pub track_ids: Option<Vec<String>>,
+    /// The view a row belongs to, when it is not Files.
+    pub in_view: Option<LibraryView>,
+    /// A playlist's path.
+    pub playlist: Option<String>,
+    /// An entry's place in its playlist.
+    pub playlist_index: Option<u32>,
+    /// The liked songs' list.
+    pub liked: Option<bool>,
+    /// "All songs".
+    pub all_songs: Option<bool>,
+    /// A playlist entry that is not in the library.
+    pub missing: Option<bool>,
+    /// A song whose tags are not read yet.
+    pub pending: Option<bool>,
+}
+
+/// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
+/// A field a record kept before it existed reads as empty.
+#[frb(mirror(TrackMetadata))]
+pub struct _TrackMetadata {
+    /// The title.
+    pub title: String,
+    /// The artist.
+    pub artist: String,
+    /// The album.
+    pub album: String,
+    /// The year.
+    pub year: String,
+    /// The genre.
+    pub genre: String,
+    /// The track, `n` or `n/total`.
+    pub track_number: String,
+    /// The disc, `n` or `n/total`.
+    pub disc_number: String,
+    /// The album's artist, when it is not each track's.
+    pub album_artist: String,
+    /// Part of a compilation: "1" (or as the file holds it); "" when not.
+    pub compilation: String,
+    /// Who wrote the music.
+    pub composer: String,
+    /// The comment.
+    pub comment: String,
+    /// The lyrics, unsynchronised.
+    pub lyrics: String,
+    /// Beats per minute, a whole number as text; "" when not known.
+    pub bpm: String,
+    /// The cover, as a data URL; none without one.
+    pub cover_data_url: Option<String>,
+    /// MusicBrainz' release.
+    pub mb_album_id: Option<String>,
+    /// MusicBrainz' release group.
+    pub mb_release_group_id: Option<String>,
+    /// MusicBrainz' album artist.
+    pub mb_album_artist_id: Option<String>,
+    /// MusicBrainz' release track.
+    pub mb_release_track_id: Option<String>,
+    /// MusicBrainz' recording.
+    pub mb_recording_id: Option<String>,
+    /// Discogs' release.
+    pub discogs_release_id: Option<String>,
+    /// jackbird's own identity of the song.
+    pub jackbird_track_id: Option<String>,
+}
+
+/// A file's audio (`AudioProps`, crates/tags' `Audio`): its length, rates, channels and depth.
+#[frb(mirror(AudioProps))]
+pub struct _AudioProps {
+    /// Its length.
+    pub duration_ms: f64,
+    /// kbit/s; its average for a variable one.
+    pub bitrate: f64,
+    /// Hz; 0 where it is not known.
+    pub sample_rate: f64,
+    /// Its channels.
+    pub channels: f64,
+    /// Bits per sample; 0 for MP3.
+    pub bits: f64,
+    /// A variable bitrate.
+    pub vbr: bool,
+    /// Its type as an iPod's database names it.
+    pub kind: Option<String>,
+}
+
+/// A track of a root (`Track`).
+#[frb(mirror(Track))]
+pub struct _Track {
+    /// Its id.
+    pub id: String,
+    /// Its file's name.
+    pub name: String,
+    /// Its path in the root.
+    pub relative_path: String,
+    /// Its size in bytes.
+    pub size: f64,
+    /// Its checksum.
+    pub checksum: String,
+    /// The whole file's checksum.
+    pub full_checksum: Option<String>,
+    /// Its audio's checksum.
+    pub audio_checksum: Option<String>,
+    /// When it was last changed (ms).
+    pub last_modified: Option<f64>,
+    /// When it was last verified.
+    pub last_verified_at: Option<String>,
+    /// Its tags.
+    pub metadata: TrackMetadata,
+    /// Its audio, when known.
+    pub audio: Option<AudioProps>,
+    /// Its tags not read yet.
+    pub pending: Option<bool>,
+}
+
+/// One entry of a playlist (`PlaylistEntry`).
+#[frb(mirror(PlaylistEntry))]
+pub struct _PlaylistEntry {
+    /// The track's path in the root; none when it cannot be resolved.
+    pub path: Option<String>,
+    /// The line as the file had it.
+    pub raw: String,
+    /// From `#EXTINF`, when there was one.
+    pub title: Option<String>,
+    /// From `#EXTINF`, in seconds.
+    pub duration: Option<f64>,
+}
+
+/// A playlist of a root (`Playlist`).
+#[frb(mirror(Playlist))]
+pub struct _Playlist {
+    /// Its path in the root.
+    pub path: String,
+    /// Its file name without the extension.
+    pub name: String,
+    /// Its entries.
+    pub entries: Vec<PlaylistEntry>,
+}
+
+/// The open folders, and what the last of them holds.
+#[frb(mirror(Levels))]
+pub struct _Levels {
+    /// The open folders, from the top one down: one per level.
+    pub open: Vec<TreeRow>,
+    /// What the last of them holds; with none open, the list's top level.
+    pub rows: Vec<TreeRow>,
+}
+
+/// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
+#[frb(mirror(Crumb))]
+pub struct _Crumb {
+    /// The row's key.
+    pub key: Option<String>,
+    /// Its label.
+    pub label: String,
+}
+
+/// One song of a list's card: found in the root, or an entry whose file is not there.
+#[frb(mirror(ListEntry))]
+pub struct _ListEntry {
+    /// Unique in its card.
+    pub key: String,
+    /// Its place in the list.
+    pub index: u32,
+    /// The song's id.
+    pub track_id: Option<String>,
+    /// Its title.
+    pub title: String,
+    /// Who and which album.
+    pub sub: String,
+    /// Its own cover.
+    pub cover: Option<String>,
+    /// Not in the root.
+    pub missing: bool,
+}
+
+/// What a list is.
+#[frb(mirror(ListKind))]
+pub enum _ListKind {
+    /// "All songs".
+    All,
+    /// The liked songs.
+    Liked,
+    /// A playlist.
+    Playlist,
+}
+
+/// A list as Details shows it.
+#[frb(mirror(ListCard))]
+pub struct _ListCard {
+    /// Its key.
+    pub key: String,
+    /// Its name.
+    pub name: String,
+    /// What it is.
+    pub kind: ListKind,
+    /// A playlist's file.
+    pub path: Option<String>,
+    /// Its songs.
+    pub entries: Vec<ListEntry>,
+    /// Its songs found, in its order.
+    pub track_ids: Vec<String>,
+    /// How long its songs found last.
+    pub duration_ms: f64,
+}
+
+/// The words and the order a view needs.
+#[frb(mirror(ViewLabels))]
+pub struct _ViewLabels {
+    /// An artist not known.
+    pub unknown_artist: String,
+    /// An album not known.
+    pub unknown_album: String,
+    /// A compilation's artist.
+    pub various_artists: String,
+    /// A playlist's entry not found.
+    pub missing: String,
+    /// The liked songs' list's name.
+    pub liked: String,
+    /// "All songs".
+    pub all_songs: String,
+    /// The language.
+    pub locale: String,
+}
+
+/// What the shelf is laid out with: the interface's words and preferences.
+#[frb(mirror(Settings))]
+pub struct _Settings {
+    /// The views' words, and the language.
+    pub labels: ViewLabels,
+    /// An album without a title.
+    pub untitled: String,
+    /// Files' tree shows the songs.
+    pub songs_in_folders: bool,
+    /// The other views' tree shows the songs.
+    pub songs_in_views: bool,
+}
+
+/// What a click on a group's song plays with: a track's album, or its artist.
+#[frb(mirror(Group))]
+pub enum _Group {
+    /// Its album (Albums).
+    Album,
+    /// Its artist (Artists).
+    Artist,
+}
+
+/// What to do with the tracks a `play` intent finds.
+#[frb(mirror(How))]
+pub enum _How {
+    /// Play them from the one found (the one playing: paused or resumed, `toggle`).
+    Play,
+    /// Queue them after the one playing.
+    Next,
+    /// Queue them at the end.
+    End,
+    /// Queue them with the first loaded, paused (nothing starts by itself).
+    Cue,
+    /// Nothing: the interface wants the list (a menu's).
+    List,
+}
+
+/// What Details shows: a label and its tracks, by id.
+#[frb(mirror(ScopeView))]
+pub struct _ScopeView {
+    /// Its label.
+    pub label: String,
+    /// Its tracks, by id.
+    pub track_ids: Vec<String>,
+    /// Its tracks in the order they play (a view's group, a playlist); else its albums say it.
+    pub ordered: bool,
+    /// The whole root.
+    pub whole: bool,
+}
+
+/// A disc of an album of Details.
+#[frb(mirror(DiscView))]
+pub struct _DiscView {
+    /// Its number.
+    pub number: f64,
+    /// Its tracks, by id, in order.
+    pub track_ids: Vec<String>,
+}
+
+/// An album of Details.
+#[frb(mirror(AlbumView))]
+pub struct _AlbumView {
+    /// Who it is by and its title, without case.
+    pub key: String,
+    /// Its title.
+    pub title: String,
+    /// Its artist.
+    pub artist: String,
+    /// Its first year.
+    pub year: String,
+    /// Its first track's genre.
+    pub genre: String,
+    /// The first cover one of its tracks has.
+    pub cover_data_url: Option<String>,
+    /// In disc-number order.
+    pub discs: Vec<DiscView>,
+}
+
+/// What changed of the shelf; a part left out is as it was. With another root, every part.
+#[frb(mirror(ShelfPatch))]
+pub struct _ShelfPatch {
+    /// The active root.
+    pub root: Option<String>,
+    /// The tree's visible rows, in order.
+    pub rows: Option<Vec<TreeRow>>,
+    /// A phone's list of the same rows.
+    pub levels: Option<Levels>,
+    /// What Details shows.
+    pub scope: Option<ScopeView>,
+    /// Where it comes from, as a breadcrumb.
+    pub crumbs: Option<Vec<Crumb>>,
+    /// Its tracks as albums and discs.
+    pub albums: Option<Vec<AlbumView>>,
+    /// The Lists view's cards (none in the other views).
+    pub lists: Option<Vec<ListCard>>,
+}
+
+/// What a group found is.
+#[frb(mirror(GroupKind))]
+pub enum _GroupKind {
+    /// An artist.
+    Artist,
+    /// An album.
+    Album,
+}
+
+/// An artist or an album found: its name, what goes under it, a song of it (to go to it), a cover.
+#[frb(mirror(SearchGroup))]
+pub struct _SearchGroup {
+    /// Its key in Artists or Albums.
+    pub key: String,
+    /// An artist or an album.
+    pub kind: GroupKind,
+    /// Its name.
+    pub title: String,
+    /// An album's artist.
+    pub sub: String,
+    /// A song of it.
+    pub track_id: String,
+    /// The first cover of its songs.
+    pub cover: Option<String>,
+    /// How many songs it has.
+    pub count: u32,
+}
+
+/// A song found, as the queue draws a track.
+#[frb(mirror(SearchResult))]
+pub struct _SearchResult {
+    /// The track.
+    pub id: String,
+    /// Its title (its file's name without one).
+    pub title: String,
+    /// Its artist.
+    pub artist: String,
+    /// Its album.
+    pub album: String,
+    /// How long it lasts, written.
+    pub duration: String,
+    /// Its codec's family (its colour).
+    pub codec: String,
+    /// Its cover.
+    pub cover: Option<String>,
+}
+
+/// What the query finds in the active root.
+#[frb(mirror(SearchView))]
+pub struct _SearchView {
+    /// What was searched.
+    pub query: String,
+    /// A few artists.
+    pub artists: Vec<SearchGroup>,
+    /// A few albums.
+    pub albums: Vec<SearchGroup>,
+    /// The first songs, best first.
+    pub results: Vec<SearchResult>,
+    /// How many songs answer.
+    pub total: u32,
+}

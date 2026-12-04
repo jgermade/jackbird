@@ -83,6 +83,15 @@ build for a marker it lacks. The crate keeps 90% of its lines covered (`cargo ll
 jackbird-ui-engine --fail-under-lines 90`). Times are formatted by the host, and a handle a host
 keeps (a folder's) is a string, so the fixtures carry it.
 
+The Flutter app reaches the library through `apps/flutter/rust/src/api/library.rs` (the desktop
+app's `LibraryHost`, a folder read natively) and mirrors its view models in
+`apps/flutter/lib/engine/library.dart`. Their Dart classes are generated from mirrors of the
+engine's types (`apps/flutter/rust/src/api/library_wire.rs`, the engine's definitions copied with
+their serde attributes left out). When one of those types changes, its mirror changes with it,
+and `flutter_rust_bridge_codegen generate` is run again in `apps/flutter/` (a mirror that differs
+fails to compile). `test/library_native_test.dart` runs the bridge against the built library
+(`JACKBIRD_RUST_LIB`) and a folder (`JACKBIRD_LIBRARY_FOLDER`).
+
 The Flutter app draws with the Deck (`apps/flutter/lib/deck/`): its `tokens.dart` is generated
 from `theme/default/tokens.css` by `node scripts/deck-tokens.mjs` (never edited; `npm test` fails
 when it is stale), and its components draw only from it, as the web's draw only from the CSS. A

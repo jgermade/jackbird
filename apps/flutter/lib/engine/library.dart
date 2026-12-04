@@ -1,0 +1,95 @@
+// The library's view models as Flutter sees them (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+// P2 step 8): one notifier that mirrors them, as the web's `src/lib/ui-engine/library.ts` does, and
+// `send` for what the person does. Nothing here decides: each patch the engine sends replaces its
+// part. The folder is read natively (`rust/src/api/library.rs`); F1 draws these.
+
+import 'package:flutter/foundation.dart';
+
+import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart';
+
+/// The engine's library, as last sent.
+class LibraryModel extends ChangeNotifier {
+  /// The roots, in their tabs' order.
+  List<RootView> roots = const [];
+
+  /// Each root's tracks, by id, in the order the engine holds them.
+  final Map<String, Map<String, Track>> tracks = {};
+
+  /// Each root's playlists.
+  final Map<String, List<Playlist>> playlists = {};
+
+  /// What the library says.
+  Notice notice = const Notice();
+
+  /// What the search finds in the active root.
+  SearchView found = SearchView(query: '', artists: const [], albums: const [], results: const [], total: 0);
+
+  /// The root the shelf is of.
+  String? shelfRoot;
+  List<TreeRow> rows = const [];
+  Levels levels = const Levels(open: [], rows: []);
+  ScopeView scope = const ScopeView(label: '', trackIds: [], ordered: false, whole: true);
+  List<Crumb> crumbs = const [];
+  List<AlbumView> albums = const [];
+  List<ListCard> lists = const [];
+
+  /// Tracks to play, as the engine says (P4 moves the queue): the app's player takes them.
+  void Function(engine.LibraryPatch_Play play)? onPlay;
+
+  /// The root in front.
+  RootView? get active {
+    for (final root in roots) {
+      if (root.active) return root;
+    }
+    return null;
+  }
+
+  /// Starts the library: every change to its view models comes through here.
+  void start() => engine.startLibrary().listen(apply);
+
+  /// Opens a folder of this device as a tab in front; its root's id.
+  Future<String> open(String path) => engine.openLibraryFolder(path: path);
+
+  /// Something the person did.
+  Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
+
+  /// Puts what the engine sent in the model.
+  void apply(List<engine.LibraryPatch> patches) {
+    for (final patch in patches) {
+      switch (patch) {
+        case engine.LibraryPatch_Roots(:final roots):
+          this.roots = roots;
+          final open = roots.map((root) => root.id).toSet();
+          tracks.removeWhere((id, _) => !open.contains(id));
+          playlists.removeWhere((id, _) => !open.contains(id));
+        case engine.LibraryPatch_Tracks(:final root, :final reset, :final put, :final removed):
+          final held = reset ? <String, Track>{} : (tracks[root] ?? <String, Track>{});
+          for (final id in removed) {
+            held.remove(id);
+          }
+          for (final track in put) {
+            held[track.id] = track;
+          }
+          tracks[root] = held;
+        case engine.LibraryPatch_Playlists(:final root, :final playlists):
+          this.playlists[root] = playlists;
+        case engine.LibraryPatch_Notice(:final field0):
+          notice = field0;
+        case engine.LibraryPatch_Search(:final field0):
+          found = field0;
+        case engine.LibraryPatch_Shelf(:final field0):
+          shelfRoot = field0.root;
+          if (field0.rows case final sent?) rows = sent;
+          if (field0.levels case final sent?) levels = sent;
+          if (field0.scope case final sent?) scope = sent;
+          if (field0.crumbs case final sent?) crumbs = sent;
+          if (field0.albums case final sent?) albums = sent;
+          if (field0.lists case final sent?) lists = sent;
+        case engine.LibraryPatch_Play():
+          onPlay?.call(patch);
+      }
+    }
+    notifyListeners();
+  }
+}

@@ -70,7 +70,7 @@ pub struct ListEntry {
     /// Unique in its card.
     pub key: String,
     /// Its place in the list.
-    pub index: usize,
+    pub index: u32,
     /// The song's id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub track_id: Option<String>,
@@ -152,7 +152,7 @@ fn card(
         .map(|(index, track)| match track {
             Some(track) => ListEntry {
                 key: track.id.clone(),
-                index,
+                index: index as u32,
                 track_id: Some(track.id.clone()),
                 title: title_of(track).into(),
                 sub: by_whom(track),
@@ -161,7 +161,7 @@ fn card(
             },
             None => ListEntry {
                 key: format!("#{index}"),
-                index,
+                index: index as u32,
                 track_id: None,
                 title: titles.get(index).cloned().unwrap_or_default(),
                 sub: String::new(),
