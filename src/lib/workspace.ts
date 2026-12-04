@@ -5,15 +5,12 @@
 // store. The actions are the engine's intents; what plays comes back as a `play` the queue runs.
 
 import { $computed, $toRaw } from "jq79";
-import type { AlbumGroup } from "../helpers/albums";
 import { queueOf } from "../helpers/queue";
 import type { Levels } from "../helpers/levels";
-import type { ListCard } from "../helpers/lists";
 import { shuffledOrder } from "../helpers/order";
-import type { Crumb, Scope } from "../helpers/scope";
 import { dialogTrackIds } from "../helpers/selection";
 import { orderDetailPlaylist } from "../helpers/tracks";
-import type { LibraryView, Track, RootWorkspace, WizardTreeRow } from "../types";
+import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Scope, WizardTreeRow } from "../types";
 import { t, tn } from "./i18n";
 import { library } from "./library";
 import { addToQueue, cueTracks, dropFromQueue, nowPlaying, playNext, playTracks, togglePlay } from "./player";
@@ -219,7 +216,7 @@ export function toggleFolder(folder: string): void {
   act({ type: "toggleFolder", folder });
 }
 
-/** A click on a row on a computer: it becomes current, a folder opens (helpers/follow.ts). */
+/** A click on a row on a computer: it becomes current, a folder opens (crates/ui-engine's domain/follow.rs). */
 export function followRow(rowKey: string): void {
   act({ type: "followRow", row: rowKey });
 }

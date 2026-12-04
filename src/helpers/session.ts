@@ -20,7 +20,7 @@ const VIEWS: readonly LibraryView[] = ["files", "playlists", "artists", "albumsB
 
 /**
  * A saved view as one there is: the Songs view, gone, is now the lists' "All songs"
- * (helpers/lists.ts), so it reads as Lists; anything else unknown, or none, as Files.
+ * (crates/ui-engine's domain/lists.rs), so it reads as Lists; anything else unknown, or none, as Files.
  */
 export function knownView(view: unknown): LibraryView {
   if (view === "songs") return "playlists";
@@ -32,60 +32,6 @@ export type Session<Handle> = {
   roots: SessionRoot<Handle>[];
   activeRootId: string | null;
 };
-
-type OpenRoot<Handle> = {
-  id: string;
-  label: string;
-  /** Where the root lives; the session keeps what it saved of it (a handle, a path). */
-  source: { readonly saved: Handle };
-  groupingMode: GroupingMode;
-  expandedAlbums: readonly string[];
-  activeRowKey: string | null;
-  view: LibraryView;
-};
-
-/** The session to save for these open roots. */
-export function sessionOf<Handle>(roots: readonly OpenRoot<Handle>[], activeRootId: string | null): Session<Handle> {
-  return {
-    roots: roots.map((root) => ({
-      id: root.id,
-      label: root.label,
-      handle: root.source.saved,
-      groupingMode: root.groupingMode,
-      expandedAlbums: [...root.expandedAlbums],
-      activeRowKey: root.activeRowKey,
-      view: root.view
-    })),
-    activeRootId
-  };
-}
-
-/**
- * Whether saving `next` would change what was last saved: the same roots in
- * the same order (each handle the same object, with the same open folders,
- * in order, and the same current row) and the same active root. Nothing
- * saved yet always differs.
- */
-export function sameSession<Handle>(last: Session<Handle> | null, next: Session<Handle>): boolean {
-  if (!last || last.activeRootId !== next.activeRootId || last.roots.length !== next.roots.length) {
-    return false;
-  }
-  return last.roots.every((root, index) => {
-    const other = next.roots[index];
-    const open = root.expandedAlbums ?? [];
-    const otherOpen = other.expandedAlbums ?? [];
-    return (
-      root.id === other.id &&
-      root.label === other.label &&
-      root.handle === other.handle &&
-      root.groupingMode === other.groupingMode &&
-      (root.activeRowKey ?? null) === (other.activeRowKey ?? null) &&
-      (root.view ?? "files") === (other.view ?? "files") &&
-      open.length === otherOpen.length &&
-      open.every((folder, at) => folder === otherOpen[at])
-    );
-  });
-}
 
 /** What the tab keeps of the music across a reload (`sessionStorage`). */
 export type SavedPlayback = {

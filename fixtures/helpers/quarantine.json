@@ -35,36 +35,6 @@
       ]
     },
     {
-      "name": "tells what is in it",
-      "fn": "inQuarantine",
-      "calls": [
-        [
-          [
-            ".jackbird-trash/2026-11-25/a.mp3"
-          ],
-          true
-        ],
-        [
-          [
-            ".jackbird-trash"
-          ],
-          true
-        ],
-        [
-          [
-            ".jackbird-trashy/a.mp3"
-          ],
-          false
-        ],
-        [
-          [
-            "Album/a.mp3"
-          ],
-          false
-        ]
-      ]
-    },
-    {
       "name": "gives the folder a path is in",
       "fn": "folderOf",
       "calls": [
@@ -85,63 +55,6 @@
             "/c.mp3"
           ],
           ""
-        ]
-      ]
-    },
-    {
-      "name": "finds what has been there 30 days or more",
-      "fn": "expiredInQuarantine",
-      "calls": [
-        [
-          [
-            [
-              ".jackbird-trash/2026-10-26/old.mp3",
-              ".jackbird-trash/2026-10-27/young.mp3",
-              ".jackbird-trash/2026-11-25/today.mp3",
-              ".jackbird-trash/stray.mp3",
-              ".jackbird-trash/2026-99-99/bad.mp3",
-              "Album/a.mp3",
-              ".jackbird-trash/2026-10-01/"
-            ],
-            {
-              "$date": "2026-11-25T15:00:00Z"
-            }
-          ],
-          [
-            ".jackbird-trash/2026-10-26/old.mp3"
-          ]
-        ],
-        [
-          [
-            [
-              ".jackbird-trash/2026-10-26/old.mp3",
-              ".jackbird-trash/2026-10-27/young.mp3",
-              ".jackbird-trash/2026-11-25/today.mp3",
-              ".jackbird-trash/stray.mp3"
-            ],
-            {
-              "$date": "2026-11-25T15:00:00Z"
-            },
-            0
-          ],
-          [
-            ".jackbird-trash/2026-10-26/old.mp3",
-            ".jackbird-trash/2026-10-27/young.mp3",
-            ".jackbird-trash/2026-11-25/today.mp3"
-          ]
-        ],
-        [
-          [
-            [
-              ".jackbird-trash/2026-02-31/rolled.mp3"
-            ],
-            {
-              "$date": "2026-04-02T00:00:00Z"
-            }
-          ],
-          [
-            ".jackbird-trash/2026-02-31/rolled.mp3"
-          ]
         ]
       ]
     }

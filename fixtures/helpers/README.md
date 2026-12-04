@@ -31,3 +31,6 @@ One file per module, named as it:
 - A function that takes a closure, a random source or a clock keeps its tests in each language,
   written the same (beside the module, as before).
 - A function named here that a side lacks fails that side's runner.
+- Once the engine has taken a helper over and its TypeScript is deleted, its cases move to
+  `crates/ui-engine/tests/fixtures/<module>.json` (the same format), run only by the Rust runner
+  (P2 step 8).

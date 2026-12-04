@@ -1,6 +1,8 @@
 //! The shared fixtures (`fixtures/helpers/*.json`, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 //! D7): every case run against the Rust function its TypeScript name maps to. `npm test` runs the
-//! same files against `src/helpers/`, so the two cannot drift. See `fixtures/helpers/README.md`.
+//! same files against `src/helpers/`, so the two cannot drift. The cases of the helpers the engine
+//! took over (their TypeScript deleted, P2) are in `tests/fixtures/`, written the same and run
+//! only here. See `fixtures/helpers/README.md`.
 
 use jackbird_ui_engine::domain::*;
 use serde::de::DeserializeOwned;
@@ -1117,10 +1119,11 @@ fn same(left: &Value, right: &Value) -> bool {
 
 #[test]
 fn every_fixture_holds() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/helpers");
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let functions = functions();
-    let mut files: Vec<_> = std::fs::read_dir(&folder)
-        .expect("fixtures/helpers")
+    let mut files: Vec<_> = [here.join("../../fixtures/helpers"), here.join("tests/fixtures")]
+        .iter()
+        .flat_map(|folder| std::fs::read_dir(folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())))
         .map(|entry| entry.expect("an entry").path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
         .collect();

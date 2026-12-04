@@ -147,6 +147,7 @@ mod tests {
             &[track("a.mp3")]
         ));
         assert!(!same_track_files(&paths, mp3, &[track("x.mp3")]));
+        assert!(!same_track_files(&paths, mp3, &[track("a.mp3"), track("b.mp3")]));
         assert_eq!(track_number_order(&track("x.mp3")), f64::INFINITY);
     }
 }

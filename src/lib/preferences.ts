@@ -2,7 +2,7 @@
 // saved, else from the system (colour scheme, browser languages), is saved
 // once chosen, and is applied to <html> (data-theme, lang). The theme follows
 // the system until one is chosen. And whether the library's tree shows the
-// songs (helpers/folders.ts), in Files and in the other views apart, off until turned on. And how tall the lists' rows
+// songs (crates/ui-engine's domain/folders.rs), in Files and in the other views apart, off until turned on. And how tall the lists' rows
 // are (helpers/density.ts), applied to <html> as data-density. And the display spectrum's look
 // and how its peaks fall (helpers/spectrum.ts). And how one song follows another, and the
 // crossfade's length (helpers/transition.ts). A jq79 store, so views can bind to it.

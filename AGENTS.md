@@ -8,16 +8,17 @@ Check [THESAURUS.md](THESAURUS.md)
 
 The UI is built with [jq79](https://github.com/jgermade/jq79) components, and nothing else: no
 other UI framework, and no app-wide stylesheet (each view and component styles itself over the
-Deck theme's tokens). Code lives in four layers, and an import that crosses them the wrong way fails
+Deck theme's tokens). Code lives in five layers, and an import that crosses them the wrong way fails
 `npm test` (`scripts/check-layers.mjs`; `import type` is exempt, since it is erased, and so are
 assets such as styles, fonts and images, and the texts' catalogues in `locales/`):
 
 | Folder | What | May import |
 | --- | --- | --- |
 | `src/helpers/` | Pure TypeScript functions, ideally with no package dependencies. Every helper has a `.test.ts` beside it; coverage stays at 90% or more of lines, branches and functions. | `src/helpers/` |
-| `src/lib/` | Factories, services and stores (`$reactive`). | `src/helpers/`, `src/lib/`, packages |
+| `src/lib/` | Factories, services and stores (`$reactive`): the executors of the UI engine's effects (each source's reading and writing), the stores the engine's patches keep, and what the engine does not do yet (editing, playlists, the queue: P3–P5 of `ROADMAP/2026-12-03/jackbird-rust-ui-engine.md`). | `src/helpers/`, `src/lib/`, `src/lib/ui-engine/`, packages |
+| `src/lib/ui-engine/` | The bridge to the UI engine (`crates/ui-engine`): its WebAssembly build, or the desktop app's own process (`LibraryHost`); the mirror that puts its patches in the stores; the runner of its effects. Only `src/lib/` reaches it; views read the stores. | what `src/lib/` may |
 | `src/components/`, `theme/default/components/` | jq79 components that depend on no store: only on themselves and on helpers. | `src/helpers/`, components |
-| `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above |
+| `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above but `src/lib/ui-engine/` |
 
 `npm test` runs the layer check, a type check of the helpers and their tests, the unit tests
 (Node's own runner, no framework), and a coverage check that holds **every** helper file to the
@@ -64,7 +65,14 @@ WebAssembly build, `crates/ui-engine-wasm`, which `scripts/build-wasm.mjs` build
 pair is held to the same cases by the shared fixtures in `fixtures/helpers/` (see its README),
 which `npm test` runs against the TypeScript and `cargo test -p jackbird-ui-engine` against the
 Rust. A change to a helper that has a twin changes both, and its fixture is recorded again
-(`node scripts/record-fixtures.mjs <module>`). Collation (sorting by name) goes through its
+(`node scripts/record-fixtures.mjs <module>`). A rule the engine took over has no TypeScript
+twin left: its cases are in `crates/ui-engine/tests/fixtures/`, run by Rust alone, and it is
+changed there only. The library (`crates/ui-engine/src/library/`: the roots read and their
+`.meta/`, the tree, Details, the search, the verifier, the session) is the engine's state: the page
+sends it intents (`act`, `dispatch` in `src/lib/ui-engine/library.ts`), runs the effects it asks
+for, and draws the stores its patches keep. A new library rule goes in the engine, not in
+`src/lib/`. In the desktop app (not on a phone) a desktop folder's effects run natively
+(`crates/ui-engine-host/src/library.rs`), and only patches reach the webview. Collation (sorting by name) goes through its
 `Collator`: ICU4X's in the native hosts, the page's `Intl.Collator` in the browser; search folds
 text with ICU4X's NFKD and general categories on every platform (`icu_normalizer`,
 `icu_properties`). ICU4X's data is built in from `crates/ui-engine/icu-data/`, English and

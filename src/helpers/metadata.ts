@@ -43,11 +43,6 @@ export function readsEveryField(metadata: Partial<TrackMetadata>): boolean {
   return LATER_FIELDS.every((field) => typeof metadata[field] === "string");
 }
 
-/** Metadata kept before some fields came, with those empty. */
-export function withEveryField(metadata: Partial<TrackMetadata>): TrackMetadata {
-  return { ...emptyMetadata(), ...metadata };
-}
-
 /** Whether the tags mark a compilation: iTunes' and Vorbis' "1" (a "0" or anything else does not). */
 export function isCompilation(metadata: Pick<TrackMetadata, "compilation">): boolean {
   return metadata.compilation.trim() === "1";

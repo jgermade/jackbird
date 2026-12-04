@@ -1,0 +1,571 @@
+{
+  "module": "tracks",
+  "cases": [
+    {
+      "name": "leaves out tracks verified within the last day",
+      "fn": "tracksToVerify",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "fresh.mp3",
+                "name": "fresh.mp3",
+                "relativePath": "fresh.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a",
+                "lastVerifiedAt": "2026-11-03T12:00:00.001Z"
+              }
+            ],
+            1793793600000
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "keeps stale tracks, and those missing a checksum or a date",
+      "fn": "tracksToVerify",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "stale.mp3",
+                "name": "stale.mp3",
+                "relativePath": "stale.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a",
+                "lastVerifiedAt": "2026-11-03T11:59:59.999Z"
+              },
+              {
+                "id": "no-checksum.mp3",
+                "name": "no-checksum.mp3",
+                "relativePath": "no-checksum.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "lastVerifiedAt": "2026-11-04T11:59:59.000Z"
+              },
+              {
+                "id": "no-date.mp3",
+                "name": "no-date.mp3",
+                "relativePath": "no-date.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a"
+              }
+            ],
+            1793793600000
+          ],
+          [
+            {
+              "id": "no-checksum.mp3",
+              "name": "no-checksum.mp3",
+              "relativePath": "no-checksum.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "lastVerifiedAt": "2026-11-04T11:59:59.000Z"
+            },
+            {
+              "id": "no-date.mp3",
+              "name": "no-date.mp3",
+              "relativePath": "no-date.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a"
+            },
+            {
+              "id": "stale.mp3",
+              "name": "stale.mp3",
+              "relativePath": "stale.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a",
+              "lastVerifiedAt": "2026-11-03T11:59:59.999Z"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "puts tracks with no audio checksum first, then the oldest verification first",
+      "fn": "tracksToVerify",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "old.mp3",
+                "name": "old.mp3",
+                "relativePath": "old.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a",
+                "lastVerifiedAt": "2026-10-25T12:00:00.000Z"
+              },
+              {
+                "id": "bare-recent.mp3",
+                "name": "bare-recent.mp3",
+                "relativePath": "bare-recent.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "lastVerifiedAt": "2026-11-04T11:59:59.000Z"
+              },
+              {
+                "id": "older.mp3",
+                "name": "older.mp3",
+                "relativePath": "older.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a",
+                "lastVerifiedAt": "2026-10-15T12:00:00.000Z"
+              },
+              {
+                "id": "never.mp3",
+                "name": "never.mp3",
+                "relativePath": "never.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a"
+              },
+              {
+                "id": "bare.mp3",
+                "name": "bare.mp3",
+                "relativePath": "bare.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            1793793600000
+          ],
+          [
+            {
+              "id": "bare.mp3",
+              "name": "bare.mp3",
+              "relativePath": "bare.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "bare-recent.mp3",
+              "name": "bare-recent.mp3",
+              "relativePath": "bare-recent.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "lastVerifiedAt": "2026-11-04T11:59:59.000Z"
+            },
+            {
+              "id": "never.mp3",
+              "name": "never.mp3",
+              "relativePath": "never.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a"
+            },
+            {
+              "id": "older.mp3",
+              "name": "older.mp3",
+              "relativePath": "older.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a",
+              "lastVerifiedAt": "2026-10-15T12:00:00.000Z"
+            },
+            {
+              "id": "old.mp3",
+              "name": "old.mp3",
+              "relativePath": "old.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a",
+              "lastVerifiedAt": "2026-10-25T12:00:00.000Z"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "does not reorder the list it is given",
+      "fn": "tracksToVerify",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "a"
+              },
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            1793793600000
+          ],
+          [
+            {
+              "id": "a.mp3",
+              "name": "a.mp3",
+              "relativePath": "a.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            {
+              "id": "b.mp3",
+              "name": "b.mp3",
+              "relativePath": "b.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "a"
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

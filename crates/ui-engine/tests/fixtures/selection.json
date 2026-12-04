@@ -1,0 +1,377 @@
+{
+  "module": "selection",
+  "cases": [
+    {
+      "name": "adds a track and makes it the anchor of a fresh selection",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [],
+              "anchor": null
+            },
+            "b",
+            "toggle",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "b"
+            ],
+            "anchor": "b"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "adds more tracks, keeping the anchor",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "b"
+              ],
+              "anchor": "b"
+            },
+            "d",
+            "toggle",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "b",
+              "d"
+            ],
+            "anchor": "b"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes a selected track",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "b",
+                "d"
+              ],
+              "anchor": "b"
+            },
+            "b",
+            "toggle",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "d"
+            ],
+            "anchor": "b"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "selects from the anchor to the track, forwards or backwards, keeping what was selected",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "b"
+              ],
+              "anchor": "b"
+            },
+            "d",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "b",
+              "c",
+              "d"
+            ],
+            "anchor": "b"
+          }
+        ],
+        [
+          [
+            {
+              "selected": [
+                "e",
+                "d"
+              ],
+              "anchor": "d"
+            },
+            "b",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "e",
+              "d",
+              "b",
+              "c"
+            ],
+            "anchor": "d"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "extends from the first selected track when there is no anchor",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "c"
+              ],
+              "anchor": null
+            },
+            "a",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "c",
+              "a",
+              "b"
+            ],
+            "anchor": "a"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "selects just the track when nothing is selected",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [],
+              "anchor": null
+            },
+            "c",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "c"
+            ],
+            "anchor": "c"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "selects just the track when either end is not shown",
+      "fn": "nextSelection",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "x"
+              ],
+              "anchor": "x"
+            },
+            "c",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "c"
+            ],
+            "anchor": "x"
+          }
+        ],
+        [
+          [
+            {
+              "selected": [
+                "b"
+              ],
+              "anchor": "b"
+            },
+            "zz",
+            "range",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          ],
+          {
+            "selected": [
+              "zz"
+            ],
+            "anchor": "b"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "adds every track, keeping the selection and its anchor",
+      "fn": "selectMany",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "e"
+              ],
+              "anchor": "e"
+            },
+            [
+              "a",
+              "b",
+              "e"
+            ],
+            true
+          ],
+          {
+            "selected": [
+              "e",
+              "a",
+              "b"
+            ],
+            "anchor": "e"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "anchors a fresh selection on the first track",
+      "fn": "selectMany",
+      "calls": [
+        [
+          [
+            {
+              "selected": [],
+              "anchor": null
+            },
+            [
+              "c",
+              "d"
+            ],
+            true
+          ],
+          {
+            "selected": [
+              "c",
+              "d"
+            ],
+            "anchor": "c"
+          }
+        ],
+        [
+          [
+            {
+              "selected": [],
+              "anchor": null
+            },
+            [],
+            true
+          ],
+          {
+            "selected": [],
+            "anchor": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes every track, keeping the others and the anchor",
+      "fn": "selectMany",
+      "calls": [
+        [
+          [
+            {
+              "selected": [
+                "a",
+                "b",
+                "e"
+              ],
+              "anchor": "a"
+            },
+            [
+              "a",
+              "b"
+            ],
+            false
+          ],
+          {
+            "selected": [
+              "e"
+            ],
+            "anchor": "a"
+          }
+        ]
+      ]
+    }
+  ]
+}

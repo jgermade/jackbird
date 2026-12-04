@@ -20,7 +20,7 @@ export const STORAGE_KEYS = {
   compact: "jackbird.compact",
   /** Before 2026-11-23, whether the library's tree showed the songs, in every view: what the two below start from. */
   songsInTree: "jackbird.songsInTree",
-  /** Whether the library shows the songs in Files ("on" when it does; off by default: src/helpers/folders.ts). */
+  /** Whether the library shows the songs in Files ("on" when it does; off by default: crates/ui-engine's domain/folders.rs). */
   songsInFolders: "jackbird.songsInFolders",
   /** Whether the library shows the songs in its other views ("on" when it does; off by default). */
   songsInViews: "jackbird.songsInViews",

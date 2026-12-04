@@ -4,10 +4,8 @@
 // shapes here are the serde names of mod.rs, checked by its tests (`the_wire_reads_as_the_executor_
 // writes_it`) and by this app's use.
 
-import type { Crumb } from "../../helpers/scope";
 import type { Levels } from "../../helpers/levels";
-import type { ListCard } from "../../helpers/lists";
-import type { AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */

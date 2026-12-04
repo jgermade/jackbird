@@ -1,0 +1,149 @@
+{
+  "module": "rename",
+  "cases": [
+    {
+      "name": "reads a number and a title",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "Music/FLAC/Metallica/1988/01 - Blackened.flac"
+          ],
+          {
+            "title": "Blackened",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "x/02. Eye of the Beholder.mp3"
+          ],
+          {
+            "title": "Eye of the Beholder",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "2",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "x/03 One.mp3"
+          ],
+          {
+            "title": "One",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "3",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads an artist and a title",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "mp3/Amy Winehouse - Rehab.mp3"
+          ],
+          {
+            "title": "Rehab",
+            "artist": "Amy Winehouse",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes the name as the title otherwise, and never the folders",
+      "fn": "inferredMetadata",
+      "calls": [
+        [
+          [
+            "Music/mp3/Blackened.mp3"
+          ],
+          {
+            "title": "Blackened",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            "song"
+          ],
+          {
+            "title": "song",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    }
+  ]
+}

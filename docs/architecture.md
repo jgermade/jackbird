@@ -23,14 +23,20 @@ jackbird runs entirely in the browser: there is no backend. This page gives the 
 
 1. **Pick.** `openFolder()` (`src/lib/roots.ts`) asks for a folder (`src/lib/sources/`): the
    browser's picker, or the desktop app's dialog. The root keeps its `RootSource`.
-2. **Render what is known.** `hydrateRoot()` reads `.meta/mp3-manager.json` (`src/lib/meta.ts`)
-   and shows its tracks at once.
-3. **Walk.** In the background, `walk()` lists the folder's `.mp3` and `.flac` files (`src/helpers/formats.ts`), and its `.m3u8` and
-   `.m3u` playlists, which `src/lib/playlists.ts` reads beside the tracks (see below).
-4. **Read.** New and changed files go to the source's `inspect()`: in the browser they are read as
-   bytes, `readTags()` (`src/lib/tags/`) parses their tags and `checksums()` hashes the whole file
-   and its audio alone (without the tags); in the desktop app one command does it by path. The
-   snapshot in `.meta/` is written again.
+2. **Render what is known.** `hydrateRoot()` hands the root to the UI engine
+   (`crates/ui-engine/src/library/`, through `src/lib/ui-engine/library.ts`), which asks for
+   `.meta/mp3-manager.json` first and shows its tracks at once. From here on the engine decides
+   what is read and when; the page runs what it asks for (its effects) with the root's source,
+   and puts its patches in the stores the views draw.
+3. **Walk.** In the background, the source's `walk()` lists the folder's `.mp3` and `.flac` files
+   (`src/helpers/formats.ts`), and its `.m3u8` and `.m3u` playlists, which `src/lib/playlists.ts`
+   reads beside the tracks (see below).
+4. **Read.** New and changed files go to the source's `inspect()` or, where it reads in bulk,
+   `scanTags()`: in the browser they are read as bytes, `readTags()` (`src/lib/tags/`) parses
+   their tags and `checksums()` hashes the whole file and its audio alone (without the tags). The
+   engine writes the snapshot in `.meta/` again once. In the desktop app a desktop folder is read
+   by the engine in the app's own process (`crates/ui-engine-host`), and only its patches reach
+   the page.
 5. **Edit.** The edit dialog fills the `editor` store (`src/lib/editor.ts`) with the values the
    selected tracks share.
 6. **Serialize.** `saveEdits()` merges the form into each track's tags, and `writeTags()` writes
@@ -51,10 +57,10 @@ file is written after the writes before it, so the last one written is what the 
 
 Beside that flow, `src/main.ts` starts three things:
 
-- **The session** (`src/lib/session.ts`): the open roots and the active one are kept in IndexedDB
-  and reopened on load, when the browser still grants permission.
-- **The verifier** (`src/lib/verifier.ts`): re-reads, one at a time, the tracks whose checksums are
-  missing or more than a day old.
+- **The session** (`src/lib/session.ts`): the open roots and the active one, as the engine says to
+  keep them, are kept in IndexedDB and reopened on load, when the browser still grants permission.
+- **The verifier**, the engine's (`crates/ui-engine/src/library/verify.rs`): re-reads, one at a
+  time, the tracks whose checksums are missing or more than a day old.
 - **The root view** (`src/views/app.html`).
 
 ## The tag engine

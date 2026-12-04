@@ -86,7 +86,7 @@
     if (root() && next !== current) setView(next)
   }
   $: keepShown(preferences.shownViews, view())
-  // A phone in "All songs" (the first of the lists, helpers/lists.ts): one row per song and
+  // A phone in "All songs" (the first of the lists, crates/ui-engine's domain/lists.rs): one row per song and
   // nothing else, drawn a window at a time (jq79's `:window`), its rows all songRow() rem tall, as
   // the density says (helpers/density.ts). `:window` takes the height in pixels.
   const songRow = (): number => rowHeights(preferences.density).song
@@ -139,7 +139,7 @@
   // `treeLevels`). The open folders are stacked at the top, from the first one down, and under
   // them only what the last one holds. A folder's row enters it (a folder not stacked has no ❯);
   // an open one's ‹ leaves it (and the ones under it), and the rest of it opens it in Details. Without the songs in the tree (a preference:
-  // helpers/folders.ts), a folder that holds no other (a leaf) has nothing to enter: a tap opens it
+  // crates/ui-engine's domain/folders.rs), a folder that holds no other (a leaf) has nothing to enter: a tap opens it
   // in Details, and on a computer it has no toggle.
   const { watchMedia } = await import("../lib/media")
   // Followed as the window is resized (lib/media.ts).

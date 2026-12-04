@@ -47,29 +47,3 @@ export function collectFolderPaths(tracks: Track[]): string[] {
   }
   return [...paths];
 }
-
-/** How long a verification stays fresh: a day. */
-export const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The tracks the background verifier should check, in the order it should
- * check them: those with no audio checksum first, then by oldest
- * verification (never verified counts as oldest). A track with both an audio
- * checksum and a verification younger than `VERIFICATION_TTL_MS` at `now` is
- * left out.
- */
-export function tracksToVerify(tracks: readonly Track[], now: number): Track[] {
-  const verifiedAt = (track: Track): number => (track.lastVerifiedAt ? new Date(track.lastVerifiedAt).getTime() : 0);
-  return tracks
-    .filter((track) => !track.audioChecksum || !track.lastVerifiedAt || now - verifiedAt(track) > VERIFICATION_TTL_MS)
-    .sort((a, b) => Number(!!a.audioChecksum) - Number(!!b.audioChecksum) || verifiedAt(a) - verifiedAt(b));
-}
-
-/**
- * Whether a root's files still hold the tracks it shows: the same paths, no more and no fewer.
- * `isTrack` is the root's own test (an iPod's lists its AAC songs too), as when it was opened.
- */
-export function sameTrackFiles(paths: readonly string[], isTrack: (path: string) => boolean, tracks: readonly Pick<Track, "relativePath">[]): boolean {
-  const current = new Set(paths.filter(isTrack));
-  return current.size === tracks.length && tracks.every((track) => current.has(track.relativePath));
-}

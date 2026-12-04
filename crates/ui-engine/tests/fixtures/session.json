@@ -1,0 +1,1590 @@
+{
+  "module": "session",
+  "cases": [
+    {
+      "name": "recorded",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps each root's id, label, handle, grouping, open folders and current row, in order, and the active id",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "2"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "2"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is empty with no roots open",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [],
+            null
+          ],
+          {
+            "roots": [],
+            "activeRootId": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs from nothing saved",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            null,
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "is the same for the same roots, whatever else changed in them",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is the same for the same roots, whatever else changed in them",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          true
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root's view changes, and reads a session saved before views as Files",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "artists"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "artists"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "files"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "files"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root's view changes, and reads a session saved before views as Files",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "artists"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "files"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          true
+        ]
+      ]
+    },
+    {
+      "name": "differs when the active root changes",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "2"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "2"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs when the active root changes",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "2"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root opens or closes",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root opens or closes",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "differs when the order, a label, a handle or the grouping changes",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              },
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              },
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Música",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Música",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "wizard",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs when the order, a label, a handle or the grouping changes",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                },
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Música",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root's open folders or current row change",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Rock"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Rock"
+                ],
+                "activeRowKey": "folder:Jazz/Miles",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "1",
+                "label": "Music",
+                "source": {
+                  "saved": "/home/me/Music"
+                },
+                "groupingMode": "wizard",
+                "tracks": [],
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "track:t1",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "1"
+          ],
+          {
+            "roots": [
+              {
+                "id": "1",
+                "label": "Music",
+                "handle": "/home/me/Music",
+                "groupingMode": "wizard",
+                "expandedAlbums": [
+                  "Jazz",
+                  "Jazz/Miles"
+                ],
+                "activeRowKey": "track:t1",
+                "view": "files"
+              },
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "artists"
+              }
+            ],
+            "activeRootId": "1"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "differs when a root's open folders or current row change",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Rock"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "folder:Jazz/Miles",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            },
+            {
+              "roots": [
+                {
+                  "id": "1",
+                  "label": "Music",
+                  "handle": "/home/me/Music",
+                  "groupingMode": "wizard",
+                  "expandedAlbums": [
+                    "Jazz",
+                    "Jazz/Miles"
+                  ],
+                  "activeRowKey": "track:t1",
+                  "view": "files"
+                },
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "artists"
+                }
+              ],
+              "activeRootId": "1"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "reads a session saved before folders and rows were kept as having none",
+      "fn": "sessionOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "source": {
+                  "saved": "/home/me/Podcasts"
+                },
+                "groupingMode": "flat",
+                "tracks": [],
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "files"
+              }
+            ],
+            "2"
+          ],
+          {
+            "roots": [
+              {
+                "id": "2",
+                "label": "Podcasts",
+                "handle": "/home/me/Podcasts",
+                "groupingMode": "flat",
+                "expandedAlbums": [],
+                "activeRowKey": null,
+                "view": "files"
+              }
+            ],
+            "activeRootId": "2"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads a session saved before folders and rows were kept as having none",
+      "fn": "sameSession",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat"
+                }
+              ],
+              "activeRootId": "2"
+            },
+            {
+              "roots": [
+                {
+                  "id": "2",
+                  "label": "Podcasts",
+                  "handle": "/home/me/Podcasts",
+                  "groupingMode": "flat",
+                  "expandedAlbums": [],
+                  "activeRowKey": null,
+                  "view": "files"
+                }
+              ],
+              "activeRootId": "2"
+            }
+          ],
+          true
+        ]
+      ]
+    }
+  ]
+}

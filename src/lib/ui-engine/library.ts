@@ -20,10 +20,8 @@
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
-import type { ListCard } from "../../helpers/lists";
-import type { Crumb } from "../../helpers/scope";
 import { emptySnapshot } from "../../helpers/snapshot";
-import type { GroupingMode, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, WizardTreeRow } from "../../types";
+import type { Crumb, GroupingMode, ListCard, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, WizardTreeRow } from "../../types";
 import { Opaque } from "../opaque";
 import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
 import { library } from "../library";
