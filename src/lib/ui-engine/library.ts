@@ -7,17 +7,24 @@
 // The store is a mirror: the engine owns the roots, their tracks and their `.meta/`. The modules not
 // moved yet (the editor, renaming, the verifier, artists' pictures, playlists, the iPod: P3–P5) still
 // change it through `updateRoots` (lib/roots.ts), which tells the engine what they changed
-// (`record`). What is the interface's alone (the selection, the open folders, the view) stays the
-// store's until step 3 moves it.
+// (`record`), their view, open folders, current row and selection included.
+//
+// Step 3: the engine also lays the active root out (its tree's rows, what Details shows, the
+// selection), sent as `shelf` patches into the `shelf` store, and says what plays (`play`), which
+// the queue (still this page's, P4) runs at once.
 
-import { $batch, $toRaw } from "jq79";
+import { $batch, $reactive, $toRaw } from "jq79";
+import type { Levels } from "../../helpers/levels";
+import type { ListCard } from "../../helpers/lists";
+import type { Crumb } from "../../helpers/scope";
 import { emptySnapshot } from "../../helpers/snapshot";
-import type { GroupingMode, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track } from "../../types";
+import type { GroupingMode, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, WizardTreeRow } from "../../types";
+import { Opaque } from "../opaque";
 import { coverFrom, coversIn, internSnapshot } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { Caps, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice } from "./library-wire";
+import type { AlbumView, Caps, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryPatch, Notice, Place, ScopeView } from "./library-wire";
 import type { WasmEngine } from "./wasm";
 import { refName } from "../../helpers/cover";
 
@@ -26,8 +33,7 @@ type Held = { source: RootSource; groupingMode: GroupingMode };
 
 const held = new Map<string, Held>();
 
-/** What the engine last said of each root's view, open folders and current row, and which root is in front. */
-const told = new Map<string, { view: LibraryView; expanded: string; row: string | null }>();
+/** Which root the engine last put in front. */
 let toldActive: string | null | undefined;
 let toldNotice: Notice = { error: null, info: null };
 
@@ -40,6 +46,29 @@ function started(): Promise<WasmEngine["library"]> {
     .then(({ load }) => load())
     .then((loaded) => (ready = loaded.library));
   return engine;
+}
+
+/**
+ * The active root as the engine lays it out (library/shelf.rs): each part boxed, a new box when the
+ * engine sends it again, so a view drawing one wakes only when it changed.
+ */
+export const shelf = $reactive({
+  root: null as string | null,
+  rows: new Opaque<WizardTreeRow[]>([]),
+  levels: new Opaque<Levels>({ open: [], rows: [] }),
+  scope: new Opaque<ScopeView>({ label: "", trackIds: [], ordered: false, whole: true }),
+  crumbs: new Opaque<Crumb[]>([]),
+  albums: new Opaque<AlbumView[]>([]),
+  lists: new Opaque<ListCard[]>([])
+});
+
+type Play = Extract<LibraryPatch, { part: "play" }>;
+
+/** Runs what the engine says plays (lib/workspace.ts gives it the queue). */
+let player: (play: Play) => void = () => undefined;
+
+export function onPlay(run: (play: Play) => void): void {
+  player = run;
 }
 
 /** The patches not yet in the store, and when they were last put there. */
@@ -85,9 +114,6 @@ function apply(patch: LibraryPatch): void {
         const keep = held.get(view.id);
         if (!keep) continue;
         const before = was.get(view.id);
-        const said = told.get(view.id);
-        const now = { view: view.view, expanded: JSON.stringify(view.expandedAlbums), row: view.activeRowKey };
-        told.set(view.id, now);
         const base: RootWorkspace = before ?? {
           id: view.id,
           label: view.label,
@@ -116,10 +142,14 @@ function apply(patch: LibraryPatch): void {
           loadingMetadata: view.loading,
           loadedCount: view.loaded,
           total: view.total ?? undefined,
-          // What the engine changed wins; what the interface changed since stays.
-          view: said && said.view === now.view ? base.view : view.view,
-          expandedAlbums: said && said.expanded === now.expanded ? base.expandedAlbums : view.expandedAlbums,
-          activeRowKey: said && said.row === now.row ? base.activeRowKey : view.activeRowKey
+          // The engine's own (what a module changed reached it first: `recordChanges`); the same
+          // arrays when nothing changed, so a view comparing them is not woken.
+          view: view.view,
+          expandedAlbums: same(base.expandedAlbums, view.expandedAlbums) ? base.expandedAlbums : view.expandedAlbums,
+          activeRowKey: view.activeRowKey,
+          selectedTrackIds: same(base.selectedTrackIds, view.selected) ? base.selectedTrackIds : view.selected,
+          selectedTrackId: view.selected.length === 1 ? view.selected[0] : null,
+          selectionAnchorTrackId: view.anchor
         });
       }
       library.roots = roots;
@@ -165,26 +195,59 @@ function apply(patch: LibraryPatch): void {
       toldNotice = notice;
       break;
     }
+    case "shelf": {
+      if (patch.root !== shelf.root) shelf.root = patch.root;
+      if (patch.rows) shelf.rows = new Opaque(patch.rows);
+      if (patch.levels) shelf.levels = new Opaque(patch.levels);
+      if (patch.scope) shelf.scope = new Opaque(patch.scope);
+      if (patch.crumbs) shelf.crumbs = new Opaque(patch.crumbs);
+      if (patch.albums) shelf.albums = new Opaque(patch.albums);
+      if (patch.lists) shelf.lists = new Opaque(patch.lists);
+      break;
+    }
+    case "play":
+      break;
   }
 }
 
 /** Gives the engine one input, queues what it sends, and runs the effects it asks for. */
-function take(library: WasmEngine["library"], input: LibraryInput): void {
+function take(library: WasmEngine["library"], input: LibraryInput): Play[] {
   const output = library.input(input);
-  queued.push(...output.patches);
+  const plays: Play[] = [];
+  for (const patch of output.patches) {
+    if (patch.part === "play") plays.push(patch);
+    else queued.push(patch);
+  }
   if (queued.length > 0) schedule();
   for (const request of output.requests) {
     void run(request.effect, (outcome) => take(library, { done: { id: request.id, outcome } }));
   }
+  return plays;
 }
 
 /** Something done to the library: given to the engine once it has started. */
 export function dispatch(intent: LibraryIntent): Promise<void> {
+  const played = (plays: Play[]): void => plays.forEach((play) => (play.how === "list" ? undefined : player(play)));
   if (ready) {
-    take(ready, { intent });
+    played(take(ready, { intent }));
     return Promise.resolve();
   }
-  return started().then((library) => take(library, { intent }));
+  return started().then((library) => played(take(library, { intent })));
+}
+
+/**
+ * Something the person did on the shelf: given to the engine, and what it changed put into the
+ * store at once (not at a reading's pace), so a click shows straight away.
+ */
+export function act(intent: LibraryIntent): void {
+  void dispatch(intent);
+  if (ready) flushNow();
+}
+
+/** The tracks a `play` intent finds, without playing them (a menu's); none before the engine has started. */
+export function ask(intent: Extract<LibraryIntent, { type: "play" }>): Play | null {
+  if (!ready) return null;
+  return take(ready, { intent: { ...intent, how: "list" } })[0] ?? null;
 }
 
 /** Waits until every patch the engine has sent so far is in the store. */
@@ -255,7 +318,6 @@ export function flushMeta(rootId: string): Promise<void> {
 function release(rootId: string): void {
   held.get(rootId)?.source.close();
   held.delete(rootId);
-  told.delete(rootId);
   for (const waiter of flushes.get(rootId) ?? []) waiter.resolve();
   flushes.delete(rootId);
 }
@@ -285,6 +347,23 @@ export function recordChanges(before: readonly RootWorkspace[], after: readonly 
       if (old.metaSnapshot.artists !== root.metaSnapshot.artists) Object.assign(intent, { artists: root.metaSnapshot.artists ?? null }), (changed = true);
     }
     if (old.playlists !== root.playlists) Object.assign(intent, { playlists: root.playlists ?? [] }), (changed = true);
+    if (
+      old.view !== root.view ||
+      old.activeRowKey !== root.activeRowKey ||
+      old.selectionAnchorTrackId !== root.selectionAnchorTrackId ||
+      !same(old.expandedAlbums, root.expandedAlbums) ||
+      !same(old.selectedTrackIds, root.selectedTrackIds)
+    ) {
+      const place: Place = {
+        view: root.view ?? "files",
+        expandedAlbums: [...root.expandedAlbums],
+        activeRowKey: root.activeRowKey,
+        selected: [...root.selectedTrackIds],
+        anchor: root.selectionAnchorTrackId
+      };
+      Object.assign(intent, { place });
+      changed = true;
+    }
     if (changed) void dispatch(intent);
   }
 }
@@ -297,6 +376,15 @@ export function activate(rootId: string | null): void {
   toldActive = rootId;
   void dispatch({ type: "activateRoot", root: rootId });
 }
+
+// A module that puts a root in front by writing the store (the session restored, a server's or an
+// iPod's library opened, music added) tells the engine too: it lays out the root in front.
+// Read again as roots come: one put in front before the engine had it is told once it has.
+library.$effect(() => {
+  const id = library.activeRootId;
+  void library.roots;
+  if (id !== toldActive && (id === null || held.has(id))) activate(id);
+});
 
 function failed(error: unknown): LibraryOutcome {
   return { type: "failed", code: "source", message: error instanceof Error ? error.message : String(error) };

@@ -3,11 +3,11 @@
 //! holds. From `src/helpers/levels.ts`.
 
 use super::types::{RowKind, TreeRow};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 /// The open folders, and what the last of them holds.
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Levels {
     /// The open folders, from the top one down: one per level.
     pub open: Vec<TreeRow>,

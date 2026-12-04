@@ -4,7 +4,10 @@
 // shapes here are the serde names of mod.rs, checked by its tests (`the_wire_reads_as_the_executor_
 // writes_it`) and by this app's use.
 
-import type { AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata } from "../../types";
+import type { Crumb } from "../../helpers/scope";
+import type { Levels } from "../../helpers/levels";
+import type { ListCard } from "../../helpers/lists";
+import type { AudioProps, LibraryView, MetaRecord, MetaSnapshot, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
@@ -35,9 +38,37 @@ export type LibraryIntent =
       recordsRemoved?: string[];
       artists?: Record<string, string> | null;
       playlists?: Playlist[];
+      place?: Place;
     }
   | { type: "flushMeta"; root: string }
-  | { type: "showTrack"; root: string; track: string };
+  | { type: "showTrack"; root: string; track: string; details?: boolean }
+  | ({ type: "settings" } & Settings)
+  | { type: "pick"; track: string; range?: boolean }
+  | { type: "pickMany"; tracks: string[]; on: boolean }
+  | { type: "clearSelection" }
+  | { type: "currentRow"; row: string | null }
+  | { type: "toggleFolder"; folder: string }
+  | { type: "followRow"; row: string }
+  | { type: "enterLevel"; row: string }
+  | { type: "leaveLevel"; row: string }
+  | { type: "setView"; view: LibraryView }
+  | { type: "goToGroup"; track: string; group: "album" | "artist" }
+  | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
+  | { type: "play"; row?: string | null; track?: string | null; how: How };
+
+/** The words and preferences the shelf is laid out with (library/shelf.rs). */
+export type Settings = {
+  labels: { unknownArtist: string; unknownAlbum: string; variousArtists: string; missing: string; liked: string; allSongs: string; locale: string };
+  untitled: string;
+  songsInFolders: boolean;
+  songsInViews: boolean;
+};
+
+/** What a `play` does with the tracks it finds; `list` only hands them back. */
+export type How = "play" | "next" | "end" | "cue" | "list";
+
+/** A root's view, open folders, current row and selection, as a module not moved yet left them. */
+export type Place = { view: LibraryView; expandedAlbums: string[]; activeRowKey: string | null; selected: string[]; anchor: string | null };
 
 export type LibraryEffect =
   | { type: "readMeta"; root: string }
@@ -92,6 +123,25 @@ export type RootView = {
   view: LibraryView;
   expandedAlbums: string[];
   activeRowKey: string | null;
+  selected: string[];
+  anchor: string | null;
+};
+
+/** What Details shows, by id. */
+export type ScopeView = { label: string; trackIds: string[]; ordered: boolean; whole: boolean };
+
+/** An album of Details, its discs' tracks by id. */
+export type AlbumView = { key: string; title: string; artist: string; year: string; genre: string; coverDataUrl: string | null; discs: { number: number; trackIds: string[] }[] };
+
+/** What changed of the active root's shelf (a part left out is as it was; another root, every part). */
+export type ShelfPatch = {
+  root: string | null;
+  rows?: WizardTreeRow[];
+  levels?: Levels;
+  scope?: ScopeView;
+  crumbs?: Crumb[];
+  albums?: AlbumView[];
+  lists?: ListCard[];
 };
 
 export type Notice = { error: Text | null; info: Text | null };
@@ -108,6 +158,8 @@ export type LibraryPatch =
       records: Record<string, MetaRecord>;
     }
   | { part: "playlists"; root: string; playlists: Playlist[] }
-  | ({ part: "notice" } & Notice);
+  | ({ part: "notice" } & Notice)
+  | ({ part: "shelf" } & ShelfPatch)
+  | { part: "play"; root: string; trackIds: string[]; index: number; label: string; how: How; toggle: string | null };
 
 export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };

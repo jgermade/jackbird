@@ -1,7 +1,7 @@
 //! The library's reading, as `roots.ts` does it: inputs in, effects and patches out.
 
 use super::*;
-use crate::domain::types::Ordered;
+use crate::domain::types::{Ordered, TreeRow};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -17,8 +17,17 @@ impl Clock for Fixed {
 /// 2026-12-04T09:00:00.000Z.
 const NOW: f64 = 1_796_374_800_000.0;
 
+/// Text sorted without case: enough for these tests (the collators have their own).
+struct Plain;
+
+impl crate::text::Collator for Plain {
+    fn compare(&self, left: &str, right: &str, _locale: &str) -> std::cmp::Ordering {
+        left.to_lowercase().cmp(&right.to_lowercase())
+    }
+}
+
 fn library() -> Library {
-    Library::new(Box::new(Fixed(Rc::new(Cell::new(NOW)))))
+    Library::new(Box::new(Fixed(Rc::new(Cell::new(NOW)))), Box::new(Plain))
 }
 
 fn add(library: &mut Library, caps: Caps) -> Output {
@@ -918,7 +927,7 @@ fn a_root_added_again_keeps_its_view() {
         caps: Caps::default(),
         view: Some(LibraryView::Files),
         expanded_albums: vec!["A".into()],
-        active_row_key: Some("album:A".into()),
+        active_row_key: Some("folder:A".into()),
         activate: true,
     }));
     add(&mut library, Caps::default());
@@ -971,17 +980,36 @@ fn closing_a_tab_releases_its_source_and_its_neighbour_comes_forward() {
 fn a_track_shown_opens_its_folders() {
     let mut library = library();
     settled(&mut library);
+    // In a view (a new root's: Albums by artist), the groups above it.
     let output = library.input(Input::Intent(Intent::ShowTrack {
         root: "r".into(),
         track: "A/a.mp3".into(),
+        details: false,
     }));
     let root = root_view(&output).unwrap();
-    assert_eq!(root.expanded_albums, vec!["A"]);
+    assert_eq!(root.view, LibraryView::AlbumsByArtist);
+    assert_eq!(root.expanded_albums.len(), 2, "its artist and its album");
+    // In Files, its folders.
+    library.input(Input::Intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    library.input(Input::Intent(Intent::ShowTrack {
+        root: "r".into(),
+        track: "A/a.mp3".into(),
+        details: true,
+    }));
+    let root = library.root("r").unwrap();
+    assert_eq!(root.view, LibraryView::Files);
+    assert!(
+        root.expanded_albums.contains(&"A".to_string()),
+        "another view's groups stay"
+    );
     assert_eq!(root.active_row_key.as_deref(), Some("track:A/a.mp3"));
     // A track it does not have: nothing.
     let output = library.input(Input::Intent(Intent::ShowTrack {
         root: "r".into(),
         track: "nope".into(),
+        details: false,
     }));
     assert!(output.patches.is_empty());
 }
@@ -1079,8 +1107,12 @@ fn what_the_modules_not_moved_record_is_kept_and_written_when_asked() {
         records_removed: vec![],
         artists: Some(None),
         playlists: Some(vec![]),
+        place: None,
     }));
-    assert!(output.patches.is_empty(), "the interfaces have it already");
+    assert!(
+        output.patches.iter().all(|patch| matches!(patch, Patch::Shelf(_))),
+        "the interfaces have it already; only the shelf is laid out again"
+    );
     let tracks = library.tracks("r").unwrap();
     assert_eq!(tracks[0].metadata.title, "Edited");
     assert_eq!(tracks.len(), 2);
@@ -1092,6 +1124,7 @@ fn what_the_modules_not_moved_record_is_kept_and_written_when_asked() {
         records_removed: vec!["A/a.mp3".into()],
         artists: None,
         playlists: None,
+        place: None,
     }));
     assert_eq!(library.tracks("r").unwrap().len(), 1);
     assert!(library.meta_snapshot("r").unwrap().tracks.0.is_empty());
@@ -1140,4 +1173,368 @@ fn a_tracks_patch_carries_their_records() {
     };
     assert!(meta.is_none());
     assert_eq!(records.get("a.mp3").map(|record| record.checksum.as_str()), Some("s1"));
+}
+
+// The shelf (P2, step 3): the tree, Details, the selection and the keys.
+
+/// A root read whole, listed by its folders: A/a, A/b, B/c and a song at its top.
+fn shelf_root(library: &mut Library) {
+    let paths = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"];
+    let records: Vec<(&str, MetaRecord)> = paths
+        .iter()
+        .map(|path| (*path, record(path, 10.0, 5.0, path)))
+        .collect();
+    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: paths.iter().map(|path| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::LoadPlaylists { .. }));
+    done(library, lists, Outcome::Playlists { playlists: vec![] });
+    library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+}
+
+fn intent(intent: Intent) -> Input {
+    Input::Intent(intent)
+}
+
+fn shelf(output: &Output) -> Option<&ShelfPatch> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Shelf(shelf) => Some(&**shelf),
+        _ => None,
+    })
+}
+
+fn keys(rows: &[TreeRow]) -> Vec<&str> {
+    rows.iter().map(|row| row.key.as_str()).collect()
+}
+
+fn played(output: &Output) -> Option<(Vec<String>, u32, How, Option<String>)> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Play {
+            track_ids,
+            index,
+            how,
+            toggle,
+            ..
+        } => Some((track_ids.clone(), *index, *how, toggle.clone())),
+        _ => None,
+    })
+}
+
+fn selected(library: &Library) -> (Vec<String>, Option<String>) {
+    let root = library.root("r").unwrap();
+    (root.selected.clone(), root.anchor.clone())
+}
+
+#[test]
+fn the_shelf_lays_out_the_active_root_and_sends_what_changed() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let patch = shelf(&output).expect("the folder opened");
+    let rows = patch.rows.as_ref().unwrap();
+    assert!(keys(rows).contains(&"track:A/a.mp3"));
+    assert!(!keys(rows).contains(&"track:B/c.mp3"));
+    assert_eq!(patch.root.as_deref(), Some("r"));
+    assert!(
+        patch.scope.is_none(),
+        "Details shows the whole root still: not sent again"
+    );
+    // Nothing changed: no patch.
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    assert!(shelf(&output).is_none());
+    // A snapshot sends every part.
+    let patches = library.snapshot();
+    let whole = patches.iter().find_map(|patch| match patch {
+        Patch::Shelf(shelf) => Some(shelf),
+        _ => None,
+    });
+    let whole = whole.expect("the shelf");
+    let scope = whole.scope.as_ref().unwrap();
+    assert!(scope.whole && !scope.ordered);
+    assert_eq!(scope.track_ids.len(), 4);
+    assert_eq!(whole.albums.as_ref().unwrap().len(), 1, "one album without a title");
+    assert!(whole.lists.as_ref().unwrap().is_empty());
+    assert!(whole.levels.is_some() && whole.crumbs.is_some());
+}
+
+#[test]
+fn a_folder_made_current_scopes_details_and_its_crumbs() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = library.input(intent(Intent::CurrentRow {
+        row: Some("folder:A".into()),
+    }));
+    let patch = shelf(&output).unwrap();
+    let scope = patch.scope.as_ref().unwrap();
+    assert_eq!(scope.label, "A");
+    assert_eq!(scope.track_ids, vec!["A/a.mp3", "A/b.mp3"]);
+    assert!(patch.crumbs.is_some());
+    // Back to the whole root.
+    let output = library.input(intent(Intent::CurrentRow { row: None }));
+    assert_eq!(shelf(&output).unwrap().scope.as_ref().unwrap().track_ids.len(), 4);
+}
+
+#[test]
+fn clicks_select_tracks_in_the_trees_order() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    library.input(intent(Intent::Pick {
+        track: "A/a.mp3".into(),
+        range: false,
+    }));
+    let output = library.input(intent(Intent::Pick {
+        track: "top.mp3".into(),
+        range: true,
+    }));
+    // A/a, A/b and the top's song, as the tree shows them (B closed).
+    let root = root_view(&output).unwrap();
+    assert_eq!(root.selected, vec!["A/a.mp3", "A/b.mp3", "top.mp3"]);
+    assert_eq!(root.anchor.as_deref(), Some("A/a.mp3"));
+    // A disc's box: all of them off.
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["A/a.mp3".into(), "A/b.mp3".into(), "top.mp3".into()],
+        on: false,
+    }));
+    assert_eq!(selected(&library), (vec![], None));
+    library.input(intent(Intent::PickMany {
+        tracks: vec!["B/c.mp3".into()],
+        on: true,
+    }));
+    assert_eq!(selected(&library).0, vec!["B/c.mp3"]);
+    library.input(intent(Intent::ClearSelection));
+    assert_eq!(selected(&library), (vec![], None));
+}
+
+#[test]
+fn the_trees_keys_move_open_pick_and_play() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let key = |library: &mut Library, key: &str, shift: bool| {
+        library.input(intent(Intent::TreeKey {
+            key: key.into(),
+            shift,
+            levels: false,
+        }))
+    };
+    key(&mut library, "ArrowDown", false);
+    assert_eq!(library.root("r").unwrap().active_row_key.as_deref(), Some("folder:A"));
+    key(&mut library, "ArrowRight", false);
+    assert_eq!(library.root("r").unwrap().expanded_albums, vec!["A"]);
+    key(&mut library, "ArrowDown", false);
+    assert_eq!(
+        library.root("r").unwrap().active_row_key.as_deref(),
+        Some("track:A/a.mp3")
+    );
+    key(&mut library, " ", false);
+    assert_eq!(selected(&library).0, vec!["A/a.mp3"]);
+    key(&mut library, "ArrowDown", false);
+    let output = key(&mut library, "Enter", false);
+    let (ids, index, how, toggle) = played(&output).expect("its folder played from it");
+    assert_eq!(ids, vec!["A/a.mp3", "A/b.mp3"]);
+    assert_eq!((index, how, toggle.as_deref()), (1, How::Play, Some("A/b.mp3")));
+    // On a phone's levels: the arrow into a folder enters it.
+    let mut library = self::library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::CurrentRow {
+        row: Some("folder:B".into()),
+    }));
+    library.input(intent(Intent::TreeKey {
+        key: "ArrowRight".into(),
+        shift: false,
+        levels: true,
+    }));
+    assert_eq!(library.root("r").unwrap().expanded_albums, vec!["B"]);
+    library.input(intent(Intent::TreeKey {
+        key: "ArrowLeft".into(),
+        shift: false,
+        levels: true,
+    }));
+    assert!(library.root("r").unwrap().expanded_albums.is_empty());
+}
+
+#[test]
+fn what_plays_is_sent_for_the_queue() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let play = |library: &mut Library, row: Option<&str>, track: Option<&str>, how| {
+        let output = library.input(intent(Intent::Play {
+            row: row.map(String::from),
+            track: track.map(String::from),
+            how,
+        }));
+        played(&output)
+    };
+    let (ids, index, _, toggle) = play(&mut library, Some("folder:A"), None, How::Next).unwrap();
+    assert_eq!((ids.len(), index, toggle), (2, 0, None));
+    // What Details shows, from a track of it.
+    let (ids, index, how, toggle) = play(&mut library, None, Some("B/c.mp3"), How::Play).unwrap();
+    assert_eq!(ids.len(), 4);
+    assert_eq!(ids[index as usize], "B/c.mp3");
+    assert_eq!((how, toggle.as_deref()), (How::Play, Some("B/c.mp3")));
+    // A row it does not show, a track not in it: nothing.
+    assert!(play(&mut library, Some("track:A/a.mp3"), None, How::Play).is_none());
+    assert!(play(&mut library, None, Some("nope"), How::Play).is_none());
+}
+
+#[test]
+fn a_click_opens_a_folder_that_closes_as_the_row_leaves_it() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::FollowRow { row: "folder:A".into() }));
+    assert_eq!(library.root("r").unwrap().expanded_albums, vec!["A"]);
+    library.input(intent(Intent::FollowRow { row: "folder:B".into() }));
+    assert_eq!(library.root("r").unwrap().expanded_albums, vec!["B"]);
+    // Its caret keeps it open.
+    library.input(intent(Intent::ToggleFolder { folder: "B".into() }));
+    library.input(intent(Intent::ToggleFolder { folder: "B".into() }));
+    library.input(intent(Intent::FollowRow {
+        row: "track:top.mp3".into(),
+    }));
+    assert_eq!(library.root("r").unwrap().expanded_albums, vec!["B"]);
+}
+
+#[test]
+fn a_phones_levels_enter_and_leave() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = library.input(intent(Intent::EnterLevel { row: "folder:A".into() }));
+    let patch = shelf(&output).unwrap();
+    let levels = patch.levels.as_ref().unwrap();
+    assert_eq!(keys(&levels.open), vec!["folder:A"]);
+    assert_eq!(keys(&levels.rows), vec!["track:A/a.mp3", "track:A/b.mp3"]);
+    library.input(intent(Intent::LeaveLevel { row: "folder:A".into() }));
+    let root = library.root("r").unwrap();
+    assert!(root.expanded_albums.is_empty() && root.active_row_key.is_none());
+    // A row it does not have: nothing.
+    library.input(intent(Intent::EnterLevel { row: "nope".into() }));
+    library.input(intent(Intent::LeaveLevel { row: "nope".into() }));
+    assert!(library.root("r").unwrap().active_row_key.is_none());
+}
+
+#[test]
+fn the_settings_hide_the_songs_and_a_view_groups_them() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let output = library.input(intent(Intent::Settings(Settings {
+        songs_in_folders: false,
+        ..Settings::default()
+    })));
+    let rows = shelf(&output).unwrap().rows.clone().unwrap();
+    assert_eq!(keys(&rows), vec!["folder:A", "folder:B"]);
+    // Albums: one group without a title; a track's album shown.
+    library.input(intent(Intent::GoToGroup {
+        track: "A/a.mp3".into(),
+        group: Group::Album,
+    }));
+    let root = library.root("r").unwrap();
+    assert_eq!(root.view, LibraryView::Albums);
+    assert!(root.active_row_key.as_deref().unwrap().starts_with("@album:"));
+    library.input(intent(Intent::GoToGroup {
+        track: "A/a.mp3".into(),
+        group: Group::Artist,
+    }));
+    assert_eq!(library.root("r").unwrap().view, LibraryView::Artists);
+    // Albums by artist: one artist open at a time.
+    library.input(intent(Intent::SetView {
+        view: LibraryView::AlbumsByArtist,
+    }));
+    let top = library.root("r").unwrap().expanded_albums.clone();
+    library.input(intent(Intent::FollowRow { row: "@artist:".into() }));
+    assert_ne!(library.root("r").unwrap().expanded_albums, top);
+}
+
+#[test]
+fn the_lists_view_shows_its_cards() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let lists = shelf(&output).unwrap().lists.clone().unwrap();
+    assert!(!lists.is_empty(), "All songs, at least");
+    let output = library.input(intent(Intent::CurrentRow {
+        row: Some(lists[0].key.clone()),
+    }));
+    assert!(shelf(&output).is_some());
+}
+
+#[test]
+fn a_modules_change_of_place_is_recorded() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::Record {
+        root: "r".into(),
+        put: vec![],
+        removed: vec![],
+        records: Ordered::default(),
+        records_removed: vec![],
+        artists: None,
+        playlists: None,
+        place: Some(Place {
+            view: LibraryView::Files,
+            expanded_albums: vec!["B".into()],
+            active_row_key: Some("track:B/c.mp3".into()),
+            selected: vec!["B/c.mp3".into()],
+            anchor: Some("B/c.mp3".into()),
+        }),
+    }));
+    let root = library.root("r").unwrap();
+    assert_eq!(root.expanded_albums, vec!["B"]);
+    assert_eq!(selected(&library).0, vec!["B/c.mp3"]);
+}
+
+#[test]
+fn while_a_root_is_read_the_shelf_waits_between_layouts() {
+    let clock = Rc::new(Cell::new(NOW));
+    let mut library = Library::new(Box::new(Fixed(clock.clone())), Box::new(Plain));
+    let output = add(&mut library, Caps::default());
+    let meta = output.requests[0].id;
+    let output = done(
+        &mut library,
+        meta,
+        Outcome::Meta {
+            text: None,
+            older: false,
+        },
+    );
+    assert!(library.shelf_sent.is_some(), "laid out with nothing in it");
+    let walk = walk_id(&output);
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        &mut library,
+        walk,
+        Outcome::Walked {
+            files: vec![file("A/a.mp3", 1.0, 1.0)],
+        },
+    );
+    assert!(shelf(&output).is_none(), "laid out a moment ago");
+    clock.set(NOW + 1000.0);
+    let inspect = id_of(&output, |effect| matches!(effect, Effect::Inspect { .. }));
+    let output = done(
+        &mut library,
+        inspect,
+        Outcome::Inspected {
+            inspection: Inspection {
+                size: 1.0,
+                last_modified: Some(1.0),
+                full_checksum: "f".into(),
+                audio_checksum: "a".into(),
+                metadata: None,
+                audio: None,
+            },
+        },
+    );
+    assert!(shelf(&output).is_some(), "laid out again once due");
 }

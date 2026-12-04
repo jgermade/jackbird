@@ -64,7 +64,7 @@ pub fn sorted_playlists(playlists: &[Playlist], locale: &str, collator: &dyn Col
 }
 
 /// One song of a list's card: found in the root, or an entry whose file is not there.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ListEntry {
     /// Unique in its card.
@@ -86,7 +86,7 @@ pub struct ListEntry {
 }
 
 /// What a list is.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ListKind {
     /// "All songs".
@@ -98,7 +98,7 @@ pub enum ListKind {
 }
 
 /// A list as Details shows it.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ListCard {
     /// Its key.

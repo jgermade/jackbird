@@ -100,7 +100,7 @@ pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
 }
 
 /// One step of the album sheet's breadcrumb: a row to go back to, or the root's top (`key` none).
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Crumb {
     /// The row's key.
     pub key: Option<String>,

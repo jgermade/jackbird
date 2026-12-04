@@ -9,8 +9,11 @@
 //! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
 //! root is closed.
 
+mod shelf;
 #[cfg(test)]
 mod tests;
+
+pub use shelf::{AlbumView, DiscView, Group, How, Place, ScopeView, Settings, ShelfPatch};
 
 use crate::domain::cover::ref_name;
 use crate::domain::formats::is_audio_file;
@@ -22,10 +25,11 @@ use crate::domain::snapshot::{
     Covered, ScanResult, apply_covers, apply_scan_results, checksum_of, empty_snapshot, omit_records,
     parse_meta_snapshot, serialize_meta_snapshot,
 };
-use crate::domain::tracks::{collect_folder_paths, same_track_files};
+use crate::domain::tracks::same_track_files;
 use crate::domain::types::{
     AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, Track, TrackMetadata, maybe_null,
 };
+use crate::text::Collator;
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -135,6 +139,9 @@ pub enum Intent {
         /// Its playlists, when they changed.
         #[serde(default)]
         playlists: Option<Vec<Playlist>>,
+        /// Its view, open folders, current row and selection, when they changed.
+        #[serde(default)]
+        place: Option<Place>,
     },
     /// Write a root's `.meta/` as it is now (after any write under way).
     FlushMeta {
@@ -147,6 +154,87 @@ pub enum Intent {
         root: String,
         /// The track.
         track: String,
+        /// Shown in Details: the view's other folders or groups close.
+        #[serde(default)]
+        details: bool,
+    },
+    /// The interface's words and preferences the shelf is laid out with.
+    Settings(Settings),
+    /// A click on a track's box (Shift: `range`, from the anchor to it).
+    Pick {
+        /// The track.
+        track: String,
+        /// From the anchor to it.
+        #[serde(default)]
+        range: bool,
+    },
+    /// Tracks selected all (`on`) or none (a disc's box).
+    PickMany {
+        /// The tracks.
+        tracks: Vec<String>,
+        /// Selected, or not.
+        on: bool,
+    },
+    /// Nothing selected.
+    ClearSelection,
+    /// A tree row made the current one (none: the whole root in Details).
+    CurrentRow {
+        /// Its key.
+        row: Option<String>,
+    },
+    /// A folder's caret.
+    ToggleFolder {
+        /// The folder's path, or a group's key.
+        folder: String,
+    },
+    /// A click on a row on a computer (`followRow`).
+    FollowRow {
+        /// Its key.
+        row: String,
+    },
+    /// A tap on a folder's row on a phone.
+    EnterLevel {
+        /// Its key.
+        row: String,
+    },
+    /// A tap on an open level's row on a phone.
+    LeaveLevel {
+        /// Its key.
+        row: String,
+    },
+    /// The active root listed another way.
+    SetView {
+        /// How.
+        view: LibraryView,
+    },
+    /// A track's album or artist shown.
+    GoToGroup {
+        /// The track.
+        track: String,
+        /// Which.
+        group: Group,
+    },
+    /// A key on the tree.
+    TreeKey {
+        /// The key, as the browser names it.
+        key: String,
+        /// With Shift.
+        #[serde(default)]
+        shift: bool,
+        /// On a phone's levels.
+        #[serde(default)]
+        levels: bool,
+    },
+    /// Something played or queued: a tree row's, or what Details shows (from `track`).
+    Play {
+        /// The row.
+        #[serde(default)]
+        row: Option<String>,
+        /// Details' track to start from.
+        #[serde(default)]
+        track: Option<String>,
+        /// What to do with it.
+        how: How,
     },
 }
 
@@ -414,6 +502,10 @@ pub struct RootView {
     pub expanded_albums: Vec<String>,
     /// Its current row.
     pub active_row_key: Option<String>,
+    /// Its tracks selected, in the order they were.
+    pub selected: Vec<String>,
+    /// The track a range extends from.
+    pub anchor: Option<String>,
 }
 
 /// What the library says to the person: an error, and a word.
@@ -460,6 +552,23 @@ pub enum Patch {
     },
     /// What the library says.
     Notice(Notice),
+    /// The active root as the tree and Details show it: what changed.
+    Shelf(Box<ShelfPatch>),
+    /// Tracks to play or queue, as the interface's queue takes them (P4 moves it).
+    Play {
+        /// Their root.
+        root: String,
+        /// The tracks, in the order they play.
+        track_ids: Vec<String>,
+        /// The one to start from.
+        index: u32,
+        /// The queue's name.
+        label: String,
+        /// What to do with them.
+        how: How,
+        /// The track clicked: if it is the one playing, it pauses or resumes instead.
+        toggle: Option<String>,
+    },
 }
 
 /// What the library gives back for one input.
@@ -526,6 +635,11 @@ struct Root {
     removed: Vec<String>,
     playlists_changed: bool,
     playlists: Vec<Playlist>,
+    /// Its tracks selected, and the one a range extends from.
+    selected: Vec<String>,
+    anchor: Option<String>,
+    /// The folders a click opened (not their caret): they close as the current row leaves them.
+    auto_opened: Vec<String>,
 }
 
 impl Root {
@@ -545,6 +659,8 @@ impl Root {
             view: self.view,
             expanded_albums: self.expanded_albums.clone(),
             active_row_key: self.active_row_key.clone(),
+            selected: self.selected.clone(),
+            anchor: self.anchor.clone(),
         }
     }
 
@@ -607,11 +723,20 @@ pub struct Library {
     notice: Notice,
     sent: Sent,
     clock: Box<dyn Clock>,
+    collator: Box<dyn Collator>,
+    settings: Settings,
+    /// The shelf to lay out again, at once (after an intent) or at a reading's pace.
+    shelf_dirty: bool,
+    shelf_urgent: bool,
+    shelf_at: f64,
+    shelf_sent: Option<shelf::Shelf>,
+    /// Patches an intent sent (what plays), before the views'.
+    events: Vec<Patch>,
 }
 
 impl Library {
-    /// An empty library, its time from `clock`.
-    pub fn new(clock: Box<dyn Clock>) -> Self {
+    /// An empty library, its time from `clock`, its text sorted by `collator`.
+    pub fn new(clock: Box<dyn Clock>, collator: Box<dyn Collator>) -> Self {
         Library {
             roots: Vec::new(),
             active: None,
@@ -621,12 +746,22 @@ impl Library {
             notice: Notice::default(),
             sent: Sent::default(),
             clock,
+            collator,
+            settings: Settings::default(),
+            shelf_dirty: false,
+            shelf_urgent: false,
+            shelf_at: f64::NEG_INFINITY,
+            shelf_sent: None,
+            events: Vec::new(),
         }
     }
 
     /// Every view model as it is, as for an interface that just started.
     pub fn snapshot(&mut self) -> Vec<Patch> {
         self.sent = Sent::default();
+        self.shelf_sent = None;
+        self.shelf_dirty = true;
+        self.shelf_urgent = true;
         for root in &mut self.roots {
             root.reset = true;
             root.playlists_changed = true;
@@ -638,7 +773,11 @@ impl Library {
     pub fn input(&mut self, input: Input) -> Output {
         let mut requests = Vec::new();
         match input {
-            Input::Intent(intent) => self.intent(intent, &mut requests),
+            Input::Intent(intent) => {
+                self.shelf_dirty = true;
+                self.shelf_urgent = true;
+                self.intent(intent, &mut requests)
+            }
             Input::Done(done) => self.done(done, &mut requests),
         }
         Output {
@@ -737,6 +876,9 @@ impl Library {
                         removed: Vec::new(),
                         playlists_changed: false,
                         playlists: Vec::new(),
+                        selected: Vec::new(),
+                        anchor: None,
+                        auto_opened: Vec::new(),
                     }),
                 }
                 if activate {
@@ -786,7 +928,11 @@ impl Library {
                 records_removed,
                 artists,
                 playlists,
+                place,
             } => {
+                if let Some(place) = place {
+                    self.place(&root, place);
+                }
                 let Some(item) = self.root_mut(&root) else { return };
                 let gone: HashSet<&str> = removed.iter().map(String::as_str).collect();
                 item.tracks.retain(|track| !gone.contains(track.id.as_str()));
@@ -810,19 +956,20 @@ impl Library {
                 }
             }
             Intent::FlushMeta { root } => self.write_meta(&root, requests),
-            Intent::ShowTrack { root, track } => {
-                let Some(item) = self.root_mut(&root) else { return };
-                let Some(found) = item.tracks.iter().find(|one| one.id == track).cloned() else {
-                    return;
-                };
-                for folder in collect_folder_paths(std::slice::from_ref(&found)) {
-                    if !item.expanded_albums.contains(&folder) {
-                        item.expanded_albums.push(folder);
-                    }
-                }
-                item.active_row_key = Some(format!("track:{}", found.id));
-                self.active = Some(root);
-            }
+            Intent::ShowTrack { root, track, details } => self.show_track(&root, &track, details),
+            Intent::Settings(settings) => self.settings = settings,
+            Intent::Pick { track, range } => self.pick(&track, range),
+            Intent::PickMany { tracks, on } => self.pick_many(&tracks, on),
+            Intent::ClearSelection => self.clear_selection(),
+            Intent::CurrentRow { row } => self.set_current_row(row),
+            Intent::ToggleFolder { folder } => self.toggle_folder(&folder),
+            Intent::FollowRow { row } => self.follow_row(&row),
+            Intent::EnterLevel { row } => self.enter_level(&row),
+            Intent::LeaveLevel { row } => self.leave_level(&row),
+            Intent::SetView { view } => self.set_view(view),
+            Intent::GoToGroup { track, group } => self.go_to_group(&track, group),
+            Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
+            Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
         }
     }
 
@@ -1469,6 +1616,11 @@ impl Library {
             patches.push(Patch::Roots { roots });
         }
         for root in &mut self.roots {
+            if self.active.as_deref() == Some(root.id.as_str())
+                && (root.reset || !root.put.is_empty() || !root.removed.is_empty() || root.playlists_changed)
+            {
+                self.shelf_dirty = true;
+            }
             if root.reset || !root.put.is_empty() || !root.removed.is_empty() {
                 let put: Vec<Track> = if root.reset {
                     root.tracks.clone()
@@ -1516,6 +1668,8 @@ impl Library {
             self.sent.notice = Some(self.notice.clone());
             patches.push(Patch::Notice(self.notice.clone()));
         }
+        patches.extend(self.shelf_patch());
+        patches.append(&mut self.events);
         patches
     }
 }

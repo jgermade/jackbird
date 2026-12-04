@@ -72,7 +72,7 @@ impl Collator for Page {
 
 thread_local! {
     static ENGINE: RefCell<Engine> = RefCell::new(Engine::with_collator(Box::new(Page)));
-    static LIBRARY: RefCell<Library> = RefCell::new(Library::new(Box::new(PageClock)));
+    static LIBRARY: RefCell<Library> = RefCell::new(Library::new(Box::new(PageClock), Box::new(Page)));
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
