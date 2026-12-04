@@ -2,7 +2,7 @@
 //! pass write to it and to the root's tracks. From `src/helpers/snapshot.ts`. A root here is its
 //! tracks and its snapshot: the rest of it is the host's, and stays as it is.
 
-use super::types::{AudioProps, MetaRecord, MetaSnapshot, Ordered, Track, TrackMetadata};
+use super::types::{MetaRecord, MetaSnapshot, Ordered, Track, TrackMetadata};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
