@@ -10,8 +10,8 @@
 //! - `LibraryIntent`: what an interface sends. Opening a folder is `open_library_folder`; what the
 //!   modules P3–P5 move (`record`, `saving`, the session's `restored`) is not offered yet.
 //!
-//! The effects the host hands to an interface are answered here: the session kept nowhere yet (F1),
-//! a list exported nowhere yet (F2 saves it), a server's library not listed. A folder's playlists
+//! The effects the host hands to an interface are answered here: the session kept in a file
+//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere yet (F2 saves it), a server's library not listed. A folder's playlists
 //! are read and written natively (P3's step 4), and so are a server's API requests (P5's step 5:
 //! the account signs in; the tokens its answers bring come as `SessionToken` patches, for the app
 //! to keep, and go back with `library_token`). A passkey is the browser's: refused here.
@@ -24,9 +24,11 @@ use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
-    LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineView, Moved, Notice, Outcome, Patch, PeopleView, PlayerAct,
-    PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerView, Settings, ShelfPatch, Writing,
+    KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineView, Moved, Notice, Outcome, Patch, PeopleView,
+    PlayerAct, PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerView, Settings, ShelfPatch,
+    Writing,
 };
+use jackbird_ui_engine_host::keeping::Keeping;
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -563,6 +565,15 @@ struct Bridge {
     host: LibraryHost,
     patches: StreamSink<Vec<LibraryPatch>>,
     order: Mutex<Order>,
+    /// Where the session is kept, once the app named it (`restore_library`).
+    keeping: Mutex<Option<Keeping>>,
+    /// Each open folder's path, by root.
+    paths: Mutex<HashMap<String, String>>,
+}
+
+/// A lock, even if a thread that held it panicked.
+fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
@@ -590,7 +601,7 @@ impl Bridge {
                     let _ = self.patches.add(patches);
                 }
                 answers.extend(one.requests.into_iter().filter_map(|request| {
-                    answer(&request.effect).map(|outcome| Done {
+                    self.answer(&request.effect).map(|outcome| Done {
                         id: request.id,
                         outcome,
                     })
@@ -602,17 +613,67 @@ impl Bridge {
             self.deliver(next);
         }
     }
-}
 
-/// An effect the host handed to the interface, answered; none when no outcome is waited for.
-fn answer(effect: &Effect) -> Option<Outcome> {
-    match effect {
-        Effect::Keep { .. } | Effect::Release { .. } => None,
-        Effect::Export { .. } => None,
-        _ => Some(Outcome::Failed {
-            code: "unsupported".into(),
-            message: "only a folder of this device can be opened here".into(),
-        }),
+    /// An effect the host handed to the interface, answered; none when no outcome is waited for.
+    fn answer(&self, effect: &Effect) -> Option<Outcome> {
+        match effect {
+            Effect::Keep { session } => {
+                if let Some(keeping) = held(&self.keeping).as_ref() {
+                    let paths = held(&self.paths);
+                    // Not kept this time: the last one stays, and the next change tries again.
+                    let _ = keeping.keep(session, |id| paths.get(id).cloned());
+                }
+                None
+            }
+            Effect::Release { root } => {
+                held(&self.paths).remove(root);
+                None
+            }
+            Effect::Export { .. } => None,
+            _ => Some(Outcome::Failed {
+                code: "unsupported".into(),
+                message: "only a folder of this device can be opened here".into(),
+            }),
+        }
+    }
+
+    /// Opens a folder natively and adds it as a root (in front, or behind as a session restores).
+    fn add_folder(&self, path: &str, kept: Option<KeptRoot>, activate: bool) -> Result<String, String> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let root = jackbird_core::Root::open(path).map_err(|error| error.to_string())?;
+        // Unique across runs: a restored root keeps its id, a new one must not take it.
+        let made = || {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_millis());
+            format!("flutter-{now}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+        };
+        let id = kept.as_ref().map_or_else(made, |kept| kept.id.clone());
+        let label = kept.as_ref().map_or_else(
+            || {
+                Path::new(path)
+                    .file_name()
+                    .map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned())
+            },
+            |kept| kept.label.clone(),
+        );
+        self.host.native(id.clone(), root);
+        held(&self.paths).insert(id.clone(), path.to_string());
+        let sent = self.host.input(Input::Intent(Intent::AddRoot {
+            id: Some(id.clone()),
+            label,
+            caps: Caps {
+                bulk: true,
+                sums: true,
+                ..Caps::default()
+            },
+            view: kept.as_ref().map(|kept| kept.view),
+            expanded_albums: kept.as_ref().map_or_else(Vec::new, |kept| kept.expanded_albums.clone()),
+            active_row_key: kept.and_then(|kept| kept.active_row_key),
+            activate,
+        }));
+        self.deliver(sent);
+        Ok(id)
     }
 }
 
@@ -637,6 +698,8 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
                 next: 1,
                 waiting: BTreeMap::new(),
             }),
+            keeping: Mutex::new(None),
+            paths: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -645,29 +708,28 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
 
 /// Opens a folder of this device as a tab in front, read natively: its root's id.
 pub fn open_library_folder(path: String) -> Result<String, String> {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
+    bridge()?.add_folder(&path, None, true)
+}
+
+/// The session is kept in `file` from now on; what it holds is reopened first (each folder still
+/// there, behind the others) and the one kept in front put back there: the ids reopened.
+pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     let bridge = bridge()?;
-    let root = jackbird_core::Root::open(&path).map_err(|error| error.to_string())?;
-    let id = format!("flutter-{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let label = Path::new(&path)
-        .file_name()
-        .map_or_else(|| path.clone(), |name| name.to_string_lossy().into_owned());
-    bridge.host.native(id.clone(), root);
-    let sent = bridge.host.input(Input::Intent(Intent::AddRoot {
-        id: Some(id.clone()),
-        label,
-        caps: Caps {
-            bulk: true,
-            sums: true,
-            ..Caps::default()
-        },
-        view: None,
-        expanded_albums: vec![],
-        active_row_key: None,
-        activate: true,
+    let keeping = Keeping::new(file);
+    let kept = keeping.read();
+    let mut reopened = Vec::new();
+    for folder in kept.roots {
+        // A folder gone (unplugged, deleted) is not reopened: the next keep forgets it.
+        if let Ok(id) = bridge.add_folder(&folder.path, Some(folder.root), false) {
+            reopened.push(id);
+        }
+    }
+    *held(&bridge.keeping) = Some(keeping);
+    let sent = bridge.host.input(Input::Intent(Intent::Restored {
+        active: kept.active_root_id,
     }));
     bridge.deliver(sent);
-    Ok(id)
+    Ok(reopened)
 }
 
 /// Something the person did.

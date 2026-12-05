@@ -63,8 +63,10 @@ class Tabs extends StatelessWidget {
             Flexible(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(
-                  horizontal: context.rem(DeckRem.space3),
+                // With keys at the end, the gap before them is theirs (a padding cannot be negative).
+                padding: EdgeInsets.only(
+                  left: context.rem(DeckRem.space3),
+                  right: end.isEmpty ? context.rem(DeckRem.space3) : 0,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -90,7 +92,7 @@ class Tabs extends StatelessWidget {
             if (end.isNotEmpty)
               Padding(
                 padding: EdgeInsets.only(
-                  left: context.rem(DeckRem.space2 - DeckRem.space3),
+                  left: context.rem(DeckRem.space2),
                   bottom: context.rem(DeckRem.space1),
                 ),
                 child: Row(children: end),

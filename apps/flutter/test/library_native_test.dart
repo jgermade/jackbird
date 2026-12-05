@@ -4,6 +4,7 @@
 // skipped without them.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -39,7 +40,12 @@ void main() {
       final songs = Directory(folder).listSync().whereType<File>().where((file) => !file.path.contains('/.')).length;
       expect(model.tracks[id]!.length, songs);
       expect(model.tracks[id]!.values.every((track) => track.pending != true), true);
-      expect(File('$folder/.meta/mp3-manager.json').existsSync(), true);
+      // Written on a thread of its own, after the reading's last patches: waited for.
+      final meta = File('$folder/.meta/mp3-manager.json');
+      for (var wait = 0; wait < 100 && !meta.existsSync(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(meta.existsSync(), true);
 
       await model.send(const LibraryIntent.setView(view: LibraryView.albums));
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -70,5 +76,51 @@ void main() {
       expect(model.account?.me?.role, Role.owner);
     },
     skip: lib == null || service == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_SERVICE_ADDRESS not set' : false,
+  );
+
+  // P6 step 1: the session kept in a file once the app names it, and reopened from it.
+  test(
+    'the session is kept in a file, and a kept one reopened',
+    () async {
+      await load();
+      final model = library();
+      final id = model.active?.id ?? await model.open(folder!);
+      final data = Directory.systemTemp.createTempSync('jackbird-session-');
+      final file = File('${data.path}/session.json');
+      expect(await model.restore(file.path), isEmpty, reason: 'nothing kept yet');
+      // The engine keeps the session once it is restored, and whenever it changes after.
+      await model.send(const LibraryIntent.setView(view: LibraryView.files));
+      Map<String, dynamic>? kept;
+      for (var wait = 0; wait < 100 && kept == null; wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (file.existsSync()) kept = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      }
+      final roots = (kept?['roots'] as List?) ?? const [];
+      expect(roots.map((root) => (root as Map)['path']), contains(folder), reason: '$kept');
+      expect(roots.map((root) => ((root as Map)['root'] as Map)['id']), contains(id));
+
+      // A session kept elsewhere: its folder reopened under its id and label, behind the others.
+      final other = File('${data.path}/other.json')
+        ..writeAsStringSync(jsonEncode({
+          'roots': [
+            {
+              'root': {'id': 'kept-1', 'label': 'Kept', 'view': 'albums', 'expandedAlbums': <String>[], 'activeRowKey': null},
+              'path': folder,
+            },
+            {
+              'root': {'id': 'gone-1', 'label': 'Gone', 'view': 'files', 'expandedAlbums': <String>[], 'activeRowKey': null},
+              'path': '${data.path}/not-there',
+            },
+          ],
+          'activeRootId': null,
+        }));
+      expect(await model.restore(other.path), ['kept-1'], reason: 'a folder gone is not reopened');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final reopened = model.roots.firstWhere((root) => root.id == 'kept-1');
+      expect(reopened.label, 'Kept');
+      expect(reopened.view, LibraryView.albums);
+      data.deleteSync(recursive: true);
+    },
+    skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false,
   );
 }

@@ -24,13 +24,24 @@ class LibraryModel extends ChangeNotifier {
   Notice notice = const Notice();
 
   /// What the search finds in the active root.
-  SearchView found = SearchView(query: '', artists: const [], albums: const [], results: const [], total: 0);
+  SearchView found = SearchView(
+    query: '',
+    artists: const [],
+    albums: const [],
+    results: const [],
+    total: 0,
+  );
 
   /// The root the shelf is of.
   String? shelfRoot;
   List<TreeRow> rows = const [];
   Levels levels = const Levels(open: [], rows: []);
-  ScopeView scope = const ScopeView(label: '', trackIds: [], ordered: false, whole: true);
+  ScopeView scope = const ScopeView(
+    label: '',
+    trackIds: [],
+    ordered: false,
+    whole: true,
+  );
   List<Crumb> crumbs = const [];
   List<AlbumView> albums = const [];
   List<ListCard> lists = const [];
@@ -74,7 +85,9 @@ class LibraryModel extends ChangeNotifier {
     final index = queue?.index ?? 0;
     if (at < index) return QueuePart.played;
     if (at == index) return QueuePart.current;
-    return queue?.queue?.items[at].queued == true ? QueuePart.queued : QueuePart.suggested;
+    return queue?.queue?.items[at].queued == true
+        ? QueuePart.queued
+        : QueuePart.suggested;
   }
 
   /// What the engine asks of the app's player (play, pause or resume, again from the start).
@@ -122,12 +135,21 @@ class LibraryModel extends ChangeNotifier {
   /// Opens a folder of this device as a tab in front; its root's id.
   Future<String> open(String path) => engine.openLibraryFolder(path: path);
 
+  /// The session is kept in `file` from now on (a JSON file in the app's data folder); the folders
+  /// it holds are opened again first, the one kept in front put back there. The roots reopened.
+  Future<List<String>> restore(String file) =>
+      engine.restoreLibrary(file: file);
+
   /// Something the person did.
-  Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
+  Future<void> send(engine.LibraryIntent intent) =>
+      engine.libraryIntent(intent: intent);
 
   /// The account speaks to the server at `home` (`https://music.example.org`), with the sessions
   /// the app kept: who is in there, or what signing in asks.
-  Future<void> startAccount(String home, {Map<String, String> kept = const {}}) async {
+  Future<void> startAccount(
+    String home, {
+    Map<String, String> kept = const {},
+  }) async {
     for (final MapEntry(:key, :value) in kept.entries) {
       sessions[key] = value;
       await engine.libraryToken(server: key, token: value);
@@ -144,8 +166,15 @@ class LibraryModel extends ChangeNotifier {
           final open = roots.map((root) => root.id).toSet();
           tracks.removeWhere((id, _) => !open.contains(id));
           playlists.removeWhere((id, _) => !open.contains(id));
-        case engine.LibraryPatch_Tracks(:final root, :final reset, :final put, :final removed):
-          final held = reset ? <String, Track>{} : (tracks[root] ?? <String, Track>{});
+        case engine.LibraryPatch_Tracks(
+          :final root,
+          :final reset,
+          :final put,
+          :final removed,
+        ):
+          final held = reset
+              ? <String, Track>{}
+              : (tracks[root] ?? <String, Track>{});
           for (final id in removed) {
             held.remove(id);
           }

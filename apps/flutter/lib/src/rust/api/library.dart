@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `answer`, `bridge`, `deliver`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
@@ -23,6 +23,11 @@ Stream<List<LibraryPatch>> startLibrary() =>
 /// Opens a folder of this device as a tab in front, read natively: its root's id.
 Future<String> openLibraryFolder({required String path}) =>
     RustLib.instance.api.crateApiLibraryOpenLibraryFolder(path: path);
+
+/// The session is kept in `file` from now on; what it holds is reopened first (each folder still
+/// there, behind the others) and the one kept in front put back there: the ids reopened.
+Future<List<String>> restoreLibrary({required String file}) =>
+    RustLib.instance.api.crateApiLibraryRestoreLibrary(file: file);
 
 /// Something the person did.
 Future<void> libraryIntent({required LibraryIntent intent}) =>
