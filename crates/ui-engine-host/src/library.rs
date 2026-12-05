@@ -1204,7 +1204,8 @@ mod bench {
     use jackbird_ui_engine::library::{Caps, Intent};
     use std::time::Instant;
 
-    /// `JACKBIRD_BENCH_FOLDER`: the host alone on a large folder, its times printed.
+    /// `JACKBIRD_BENCH_FOLDER`: the host alone on a large folder, its times printed; in a new
+    /// folder's view (by album artist), or in Files with `JACKBIRD_BENCH_FILES`.
     #[test]
     #[ignore]
     fn a_large_folder() {
@@ -1217,19 +1218,23 @@ mod bench {
         });
         host.native("r".into(), Root::open(std::path::PathBuf::from(at)).unwrap());
         let start = Instant::now();
-        let mut pending = vec![host.input(Input::Intent(Intent::AddRoot {
-            id: Some("r".into()),
-            label: "Music".into(),
-            caps: Caps {
-                bulk: true,
-                sums: true,
-                ..Caps::default()
-            },
-            view: Some(jackbird_ui_engine::domain::types::LibraryView::Files),
-            expanded_albums: vec![],
-            active_row_key: None,
-            activate: true,
-        }))];
+        let mut pending =
+            vec![
+                host.input(Input::Intent(Intent::AddRoot {
+                    id: Some("r".into()),
+                    label: "Music".into(),
+                    caps: Caps {
+                        bulk: true,
+                        sums: true,
+                        ..Caps::default()
+                    },
+                    view: std::env::var_os("JACKBIRD_BENCH_FILES")
+                        .map(|_| jackbird_ui_engine::domain::types::LibraryView::Files),
+                    expanded_albums: vec![],
+                    active_row_key: None,
+                    activate: true,
+                })),
+            ];
         let (mut bytes, mut outputs) = (0usize, 0usize);
         let mut read_once = false;
         loop {

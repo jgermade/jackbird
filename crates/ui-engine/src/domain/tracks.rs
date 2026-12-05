@@ -3,6 +3,7 @@
 
 use super::types::Track;
 use crate::text::Collator;
+use std::borrow::Borrow;
 use std::cmp::Ordering;
 
 /// The first run of ASCII digits in `text`, as a number.
@@ -57,16 +58,29 @@ pub(crate) fn by_difference(left: f64, right: f64) -> Ordering {
 }
 
 /// Tracks in playing order: by album, then disc, then track number, then file name.
-pub fn order_detail_playlist(tracks: &[Track], collator: &dyn Collator) -> Vec<Track> {
-    let mut sorted = tracks.to_vec();
-    sorted.sort_by(|left, right| {
+///
+/// Tracks or references to them: a view orders its groups' references without copying a track.
+/// Each track's disc and number are worked out once, not at every comparison.
+pub fn order_detail_playlist<T: Borrow<Track> + Clone>(tracks: &[T], collator: &dyn Collator) -> Vec<T> {
+    let mut keyed: Vec<(f64, f64, &T)> = tracks
+        .iter()
+        .map(|track| {
+            (
+                infer_disc_number(track.borrow()),
+                track_number_order(track.borrow()),
+                track,
+            )
+        })
+        .collect();
+    keyed.sort_by(|(left_disc, left_number, left), (right_disc, right_number, right)| {
+        let (left, right) = ((*left).borrow(), (*right).borrow());
         collator
             .compare(album_key(left), album_key(right), "es")
-            .then_with(|| by_difference(infer_disc_number(left), infer_disc_number(right)))
-            .then_with(|| by_difference(track_number_order(left), track_number_order(right)))
+            .then_with(|| by_difference(*left_disc, *right_disc))
+            .then_with(|| by_difference(*left_number, *right_number))
             .then_with(|| collator.compare(&left.name, &right.name, "es"))
     });
-    sorted
+    keyed.into_iter().map(|(_, _, track)| track.clone()).collect()
 }
 
 /// Every folder that holds a track, at any depth, each once: `a`, `a/b`, `a/b/c`.

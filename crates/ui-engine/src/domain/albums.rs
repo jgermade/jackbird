@@ -49,8 +49,8 @@ pub fn year_order(year: Option<&str>) -> f64 {
 
 /// Tracks grouped into albums by album artist (else artist; a compilation's tracks together) and
 /// album tag, ignoring case; sorted by title in `locale`, by year first with `by_year`.
-pub fn group_albums(
-    tracks: &[Track],
+pub fn group_albums<T: std::borrow::Borrow<Track>>(
+    tracks: &[T],
     untitled: &str,
     locale: &str,
     by_year: bool,
@@ -59,6 +59,7 @@ pub fn group_albums(
     let mut order: Vec<String> = Vec::new();
     let mut albums: HashMap<String, (AlbumGroup, BTreeMap<u64, Vec<Track>>)> = HashMap::new();
     for track in tracks {
+        let track = track.borrow();
         let tags = &track.metadata;
         let album = tags.album.trim();
         let album_artist = tags.album_artist.trim();

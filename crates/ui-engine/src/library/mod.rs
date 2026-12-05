@@ -1665,7 +1665,9 @@ pub struct Library {
     /// The shelf to lay out again, at once (after an intent) or at a reading's pace.
     shelf_dirty: bool,
     shelf_urgent: bool,
+    /// When the last layout ended, and how long it took (ms).
     shelf_at: f64,
+    shelf_cost: f64,
     shelf_sent: Option<shelf::Shelf>,
     /// Patches an intent sent (what plays), before the views'.
     events: Vec<Patch>,
@@ -1724,6 +1726,7 @@ impl Library {
             shelf_dirty: false,
             shelf_urgent: false,
             shelf_at: f64::NEG_INFINITY,
+            shelf_cost: 0.0,
             shelf_sent: None,
             events: Vec::new(),
             query: String::new(),
@@ -2934,8 +2937,11 @@ impl Library {
             patches.push(Patch::Writing(self.writing.clone()));
         }
         if self.layout_due() {
+            let began = self.now();
             patches.extend(self.shelf_patch());
             patches.extend(self.search_patch());
+            self.shelf_at = self.now();
+            self.shelf_cost = self.shelf_at - began;
         }
         patches.append(&mut self.events);
         patches

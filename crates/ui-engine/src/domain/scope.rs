@@ -2,15 +2,16 @@
 
 use super::types::{Track, TreeRow, TreeRowKind};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-/// A label and the tracks under it.
+/// A label and the tracks under it (the root's, referred to: never copied).
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
-pub struct Scope {
+pub struct Scope<'a> {
     /// Its label.
     pub label: String,
     /// Its tracks.
-    pub tracks: Vec<Track>,
+    pub tracks: Vec<&'a Track>,
     /// Its tracks in the order to play (a view's group, a playlist).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ordered: Option<bool>,
@@ -22,11 +23,11 @@ pub struct Scope {
 /// The root a scope is taken from.
 #[derive(Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
-pub struct ScopedRoot {
+pub struct ScopedRoot<'a> {
     /// Its label.
     pub label: String,
-    /// Its tracks.
-    pub tracks: Vec<Track>,
+    /// Its tracks: the library's, borrowed (a fixture's, owned).
+    pub tracks: Cow<'a, [Track]>,
     /// The row the person is on.
     pub active_row_key: Option<String>,
     /// How the library lists it (Files when not given).
@@ -35,7 +36,7 @@ pub struct ScopedRoot {
 
 /// The album sheet's scope: a folder row's tracks, a track's folder, a view's group or the whole
 /// root.
-pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
+pub fn detail_scope<'a>(root: Option<&'a ScopedRoot<'_>>, rows: &[TreeRow]) -> Scope<'a> {
     let Some(root) = root else { return Scope::default() };
     let find = |key: &str| rows.iter().find(|row| row.key == key);
     let row = root.active_row_key.as_deref().and_then(find);
@@ -46,9 +47,8 @@ pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
             .rev()
             .map(|track| (track.id.as_str(), track))
             .collect();
-        let tracks_of = |ids: &mut dyn Iterator<Item = &String>| -> Vec<Track> {
-            ids.filter_map(|id| by_id.get(id.as_str()).map(|track| (*track).clone()))
-                .collect()
+        let tracks_of = |ids: &mut dyn Iterator<Item = &String>| -> Vec<&'a Track> {
+            ids.filter_map(|id| by_id.get(id.as_str()).copied()).collect()
         };
         let group = if row.track_ids.is_some() {
             Some(row)
@@ -85,7 +85,6 @@ pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
                 .tracks
                 .iter()
                 .filter(|track| track.relative_path.starts_with(&prefix))
-                .cloned()
                 .collect(),
             ordered: None,
             whole: None,
@@ -93,7 +92,7 @@ pub fn detail_scope(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Scope {
     }
     Scope {
         label: root.label.clone(),
-        tracks: root.tracks.clone(),
+        tracks: root.tracks.iter().collect(),
         ordered: None,
         whole: Some(true),
     }
@@ -109,7 +108,7 @@ pub struct Crumb {
 }
 
 /// Where the album sheet's scope comes from, as a breadcrumb.
-pub fn scope_crumbs(root: Option<&ScopedRoot>, rows: &[TreeRow]) -> Vec<Crumb> {
+pub fn scope_crumbs(root: Option<&ScopedRoot<'_>>, rows: &[TreeRow]) -> Vec<Crumb> {
     let Some(root) = root else { return Vec::new() };
     let by_key: HashMap<&str, &TreeRow> = rows.iter().rev().map(|row| (row.key.as_str(), row)).collect();
     let row = root.active_row_key.as_deref().and_then(|key| by_key.get(key).copied());

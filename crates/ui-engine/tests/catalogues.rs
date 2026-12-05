@@ -9,7 +9,27 @@ use std::collections::BTreeSet;
 const ENGLISH: &str = include_str!("../../../locales/en.json");
 const TRANSLATIONS: [(&str, &str); 1] = [("es", include_str!("../../../locales/es.json"))];
 /// The engine's sources, where its texts' keys are written.
-const ENGINE: [&str; 2] = [include_str!("../src/lib.rs"), include_str!("../src/tree.rs")];
+/// The engine's sources that say things (the library's; not its tests).
+const ENGINE: [&str; 18] = [
+    include_str!("../src/library/account.rs"),
+    include_str!("../src/library/delete.rs"),
+    include_str!("../src/library/dialog.rs"),
+    include_str!("../src/library/drops.rs"),
+    include_str!("../src/library/find.rs"),
+    include_str!("../src/library/lookup.rs"),
+    include_str!("../src/library/menus.rs"),
+    include_str!("../src/library/mine.rs"),
+    include_str!("../src/library/mod.rs"),
+    include_str!("../src/library/people.rs"),
+    include_str!("../src/library/player.rs"),
+    include_str!("../src/library/playlist.rs"),
+    include_str!("../src/library/rename.rs"),
+    include_str!("../src/library/save.rs"),
+    include_str!("../src/library/server.rs"),
+    include_str!("../src/library/session.rs"),
+    include_str!("../src/library/shelf.rs"),
+    include_str!("../src/library/verify.rs"),
+];
 
 fn catalogue(json: &str) -> Map<String, Value> {
     match serde_json::from_str(json) {

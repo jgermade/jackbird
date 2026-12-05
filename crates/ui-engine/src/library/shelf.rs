@@ -28,6 +28,11 @@ use std::collections::{HashMap, HashSet};
 /// file read would be most of the reading's time.
 const LAYOUT_EVERY_MS: f64 = 250.0;
 
+/// While a root is read, the wait between two layouts is at least this many times what the last
+/// one took, so laying out takes at most a quarter of the reading: a layout of 20,000 tracks
+/// takes longer than `LAYOUT_EVERY_MS`, and was made again after every batch (P6 step 7).
+const LAYOUT_SHARE: f64 = 3.0;
+
 /// What the shelf is laid out with: the interface's words and preferences.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -209,10 +214,10 @@ impl Derived {
     }
 }
 
-fn scoped(root: &Root, row: Option<String>) -> ScopedRoot {
+fn scoped(root: &Root, row: Option<String>) -> ScopedRoot<'_> {
     ScopedRoot {
         label: root.label.clone(),
-        tracks: root.tracks.clone(),
+        tracks: std::borrow::Cow::Borrowed(&root.tracks),
         active_row_key: row,
         view: None,
     }
@@ -352,7 +357,7 @@ impl Library {
             rows: derived.songless.unwrap_or(derived.all),
             scope: ScopeView {
                 label: scope.label,
-                track_ids: scope.tracks.into_iter().map(|track| track.id).collect(),
+                track_ids: scope.tracks.iter().map(|track| track.id.clone()).collect(),
                 ordered: scope.ordered == Some(true),
                 whole: scope.whole == Some(true),
             },
@@ -370,12 +375,12 @@ impl Library {
         }
         let now = self.now();
         let reading = self.active_root().is_some_and(|root| root.loading);
-        if !self.shelf_urgent && reading && now - self.shelf_at < LAYOUT_EVERY_MS {
+        let wait = LAYOUT_EVERY_MS.max(LAYOUT_SHARE * self.shelf_cost);
+        if !self.shelf_urgent && reading && now - self.shelf_at < wait {
             return false;
         }
         self.shelf_dirty = false;
         self.shelf_urgent = false;
-        self.shelf_at = now;
         true
     }
 
@@ -627,7 +632,8 @@ impl Library {
                 if !is_track && !is_folder(row) {
                     return None;
                 }
-                let scope = detail_scope(Some(&scoped(root, Some(key.into()))), rows);
+                let here = scoped(root, Some(key.into()));
+                let scope = detail_scope(Some(&here), rows);
                 let ids = self.play_order(root, &scope);
                 let index = match &row.track_id {
                     Some(_) if is_track => place_of(row, rows, &ids),
@@ -636,7 +642,8 @@ impl Library {
                 ((scope.label, ids), index, row.track_id.clone().filter(|_| is_track))
             }
             None => {
-                let scope = detail_scope(Some(&scoped(root, root.active_row_key.clone())), &derived.all);
+                let here = scoped(root, root.active_row_key.clone());
+                let scope = detail_scope(Some(&here), &derived.all);
                 let ids = self.play_order(root, &scope);
                 let index = match track {
                     Some(track) => ids.iter().position(|id| id == track),

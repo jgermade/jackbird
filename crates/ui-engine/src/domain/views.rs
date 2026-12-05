@@ -10,6 +10,7 @@ use super::tracks::{by_difference, order_detail_playlist};
 use super::types::{LibraryView, Playlist, Track, TreeRow, TreeRowKind};
 use crate::text::Collator;
 use serde::{Deserialize, Serialize};
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 
 /// The words and the order a view needs.
@@ -51,12 +52,14 @@ impl Expanded {
     }
 }
 
+/// A group of a view: its tracks are the root's, referred to, never copied (a view of 20,000
+/// tracks is laid out again while they are read).
 #[derive(Clone)]
-struct Group {
+struct Group<'a> {
     key: String,
     label: String,
     meta: String,
-    tracks: Vec<Track>,
+    tracks: Vec<&'a Track>,
     known: bool,
 }
 
@@ -116,29 +119,31 @@ pub fn album_key(track: &Track) -> String {
     )
 }
 
-fn grouped(
-    tracks: &[Track],
+fn grouped<'a>(
+    tracks: &[&'a Track],
     key_of: &dyn Fn(&Track) -> String,
     label_of: &dyn Fn(&Track) -> String,
-    meta_of: &dyn Fn(&[Track]) -> String,
+    meta_of: &dyn Fn(&[&'a Track]) -> String,
     locale: &str,
     collator: &dyn Collator,
-) -> Vec<Group> {
+) -> Vec<Group<'a>> {
     let mut order: Vec<String> = Vec::new();
-    let mut groups: HashMap<String, Vec<Track>> = HashMap::new();
-    for track in tracks {
+    let mut groups: HashMap<String, Vec<&'a Track>> = HashMap::new();
+    for &track in tracks {
         let key = key_of(track);
-        groups.entry(key.clone()).or_insert_with(|| {
-            order.push(key);
-            Vec::new()
-        });
-        groups.get_mut(&key_of(track)).expect("just added").push(track.clone());
+        match groups.get_mut(&key) {
+            Some(members) => members.push(track),
+            None => {
+                order.push(key.clone());
+                groups.insert(key, vec![track]);
+            }
+        }
     }
     let mut out: Vec<Group> = order
         .into_iter()
         .map(|key| {
             let members = groups.remove(&key).unwrap_or_default();
-            let label = label_of(&members[0]);
+            let label = label_of(members[0]);
             Group {
                 known: !label.is_empty(),
                 meta: meta_of(&members),
@@ -157,7 +162,7 @@ fn grouped(
     out
 }
 
-fn artists_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group> {
+fn artists_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
     grouped(
         tracks,
         &artist_key,
@@ -178,28 +183,28 @@ fn artists_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collator) ->
     .collect()
 }
 
-fn artist_count(tracks: &[Track]) -> usize {
+fn artist_count<T: Borrow<Track>>(tracks: &[T]) -> usize {
     tracks
         .iter()
-        .map(|track| track.metadata.artist.trim().to_lowercase())
+        .map(|track| track.borrow().metadata.artist.trim().to_lowercase())
         .collect::<HashSet<_>>()
         .len()
 }
 
-fn is_compilation_album(tracks: &[Track]) -> bool {
-    tracks.iter().any(|track| is_compilation(&track.metadata))
+fn is_compilation_album<T: Borrow<Track>>(tracks: &[T]) -> bool {
+    tracks.iter().any(|track| is_compilation(&track.borrow().metadata))
         || (artist_count(tracks) > 1
             && !tracks
                 .iter()
-                .any(|track| !track.metadata.album_artist.trim().is_empty()))
+                .any(|track| !track.borrow().metadata.album_artist.trim().is_empty()))
 }
 
 /// Who an album is by: its album artist; "Various artists" for a compilation without one; else
 /// its tracks' artist. Empty when unknown.
-pub fn album_artist_of(tracks: &[Track], various_artists: &str) -> String {
+pub fn album_artist_of<T: Borrow<Track>>(tracks: &[T], various_artists: &str) -> String {
     if let Some(tagged) = tracks
         .iter()
-        .map(|track| track.metadata.album_artist.trim())
+        .map(|track| track.borrow().metadata.album_artist.trim())
         .find(|artist| !artist.is_empty())
     {
         return tagged.into();
@@ -209,13 +214,13 @@ pub fn album_artist_of(tracks: &[Track], various_artists: &str) -> String {
     } else {
         tracks
             .first()
-            .map(|track| track.metadata.artist.trim().to_string())
+            .map(|track| track.borrow().metadata.artist.trim().to_string())
             .unwrap_or_default()
     }
 }
 
-fn albums_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group> {
-    let meta = |members: &[Track]| {
+fn albums_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
+    let meta = |members: &[&'a Track]| {
         let by = album_artist_of(members, &labels.various_artists);
         if by.is_empty() {
             labels.unknown_artist.clone()
@@ -243,10 +248,10 @@ fn albums_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collator) -> 
     .collect()
 }
 
-fn album_artists_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group> {
-    let mut by_album: HashMap<String, Vec<Track>> = HashMap::new();
-    for track in tracks {
-        by_album.entry(album_key(track)).or_default().push(track.clone());
+fn album_artists_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
+    let mut by_album: HashMap<String, Vec<&Track>> = HashMap::new();
+    for &track in tracks {
+        by_album.entry(album_key(track)).or_default().push(track);
     }
     let artist_of_album: HashMap<String, String> = by_album
         .iter()
@@ -274,18 +279,19 @@ fn album_artists_of(tracks: &[Track], labels: &ViewLabels, collator: &dyn Collat
 }
 
 /// The cover an album's tracks show: the first one's that has one.
-pub fn cover_of_tracks(tracks: &[Track]) -> Option<String> {
+pub fn cover_of_tracks<T: Borrow<Track>>(tracks: &[T]) -> Option<String> {
     tracks
         .iter()
-        .filter_map(|track| track.metadata.cover_data_url.clone())
+        .filter_map(|track| track.borrow().metadata.cover_data_url.as_ref())
         .find(|cover| !cover.is_empty())
+        .cloned()
 }
 
 /// An album's year: its first track's that has one, as four digits when the tag is a date.
-pub fn year_of_tracks(tracks: &[Track]) -> String {
+pub fn year_of_tracks<T: Borrow<Track>>(tracks: &[T]) -> String {
     let year = tracks
         .iter()
-        .map(|track| track.metadata.year.trim())
+        .map(|track| track.borrow().metadata.year.trim())
         .find(|year| !year.is_empty())
         .unwrap_or_default();
     if year.len() >= 4 && year.as_bytes()[..4].iter().all(u8::is_ascii_digit) {
@@ -328,6 +334,7 @@ pub fn build_view_rows(
     collator: &dyn Collator,
 ) -> Vec<TreeRow> {
     let mut rows: Vec<TreeRow> = Vec::new();
+    let refs: Vec<&Track> = tracks.iter().collect();
     let album_extras = |group: &Group, by: bool| TreeRow {
         framed: Some(true),
         cover: cover_of_tracks(&group.tracks),
@@ -386,7 +393,7 @@ pub fn build_view_rows(
         };
     match view {
         LibraryView::Artists => {
-            for artist in artists_of(tracks, labels, collator) {
+            for artist in artists_of(&refs, labels, collator) {
                 if group_row(&mut rows, &artist, None, 0, artist_extras(&artist)) {
                     for track in &artist.tracks {
                         let extras = TreeRow {
@@ -399,7 +406,7 @@ pub fn build_view_rows(
             }
         }
         LibraryView::AlbumsByArtist => {
-            for found in album_artists_of(tracks, labels, collator) {
+            for found in album_artists_of(&refs, labels, collator) {
                 let mut albums = albums_of(&found.tracks, labels, collator);
                 albums.sort_by(|left, right| {
                     by_difference(
@@ -410,7 +417,7 @@ pub fn build_view_rows(
                     .then_with(|| collator.compare(&left.label, &right.label, &labels.locale))
                 });
                 let artist = Group {
-                    tracks: albums.iter().flat_map(|album| album.tracks.clone()).collect(),
+                    tracks: albums.iter().flat_map(|album| album.tracks.iter().copied()).collect(),
                     ..found
                 };
                 if !group_row(&mut rows, &artist, None, 0, artist_extras(&artist)) {
@@ -438,7 +445,7 @@ pub fn build_view_rows(
             }
         }
         LibraryView::Albums | LibraryView::Compilations => {
-            for album in albums_of(tracks, labels, collator) {
+            for album in albums_of(&refs, labels, collator) {
                 if view == LibraryView::Compilations && !is_compilation_album(&album.tracks) {
                     continue;
                 }
@@ -466,7 +473,7 @@ pub fn build_view_rows(
                 key: ALL_SONGS_KEY.into(),
                 label: labels.all_songs.clone(),
                 meta: all.len().to_string(),
-                tracks: all.clone(),
+                tracks: all.iter().collect(),
                 known: true,
             };
             let all_open = group_row(
