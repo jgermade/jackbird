@@ -534,6 +534,10 @@
   .disc { display: grid; gap: var(--mm-space-1); margin-top: var(--mm-space-2); }
   .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); }
   .disc-pick { display: inline-flex; align-items: center; gap: var(--mm-space-2); }
+  /* Cut sideways, not scrolled (content.css): a box that scrolls sideways scrolls up and down too
+     (`overflow-y` computes to `auto`), and the rows' window would take it, as tall as all of them,
+     for the pane they scroll in, and draw them all. */
+  .mm-table-wrap { overflow-x: clip; }
   .mm-table tr { cursor: pointer; user-select: none; }
   /* The track shown from the search, marked a moment. */
   .mm-table tr.found { animation: found 1.6s var(--mm-ease); }
