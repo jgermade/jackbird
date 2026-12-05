@@ -6,7 +6,7 @@ by step: the plan and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-en
 ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
 
 - `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/playing.rs` and
-  `src/api/player.rs`, the player; `src/landing.rs`, songs dropped or copied landing in a folder;
+  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/landing.rs`, songs dropped or copied landing in a folder;
   `src/api/engine.rs`, P0's), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
@@ -16,11 +16,19 @@ ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
   `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck.
 - `lib/spike.dart` and `lib/engine/view.dart`: P0's slice over the old engine, until P6 ends.
 - `rust_builder/`: cargokit, which builds the crate within `flutter build`.
+- `android/`: the Android app; `app/src/main/kotlin/…/PlayerChannel.kt`, the plugin over the
+  phone's player (`crates/player/android/core`, which Tauri's plugin drives too), included as the
+  Gradle module `:jackbird-player`.
 
-Linux needs GTK 3's headers, clang, CMake and Ninja; Android its SDK and NDK.
+Linux needs GTK 3's headers, clang, CMake and Ninja; Android its SDK (platform 36), its NDK
+(the one Flutter names, 28.2) and Rust's Android targets.
 
 ```bash
 flutter run -d linux
+```
+
+```bash
+flutter build apk --debug --target-platform android-arm64
 ```
 
 The session (the folders open, the one in front) and the music (the queue, the track, its second,
@@ -31,7 +39,10 @@ session holds none.
 The music plays natively, through `crates/audio` (the desktop app's player) to the system's default
 output; the bridge's player follows the engine's queue by itself and tells it where it is.
 `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines without
-sound).
+sound). On Android the music plays in the phone's own player instead, as the Tauri app's does:
+Media3 in a media session's service (the notification's and the lock screen's controls, a USB DAC
+bit-perfect), which `lib/engine/phone.dart` hands the bridge's calls and whose events it hands back.
+A phone draws the narrow layout (720px and less).
 
 A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the
 selection's Info, Edit, Rename and Delete, the album lookup, playlists, "Copy to…") are the

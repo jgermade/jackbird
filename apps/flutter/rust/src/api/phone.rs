@@ -1,0 +1,132 @@
+//! The phone's player as Dart reaches it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6
+//! step 6): on Android, Dart listens to [`phone_calls`] before the library starts and hands each
+//! call to the app's plugin (`android/app/src/main/kotlin/…/PlayerChannel.kt`, over
+//! `crates/player/android/core`'s `PhonePlayer`), and gives back what the plugin says
+//! ([`phone_heard`]). Elsewhere nothing listens, and the desktop's player plays (`crate::playing`).
+
+use crate::frb_generated::StreamSink;
+use crate::phone::Phone;
+use crate::playing::{Hear, Sound};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// A song as the phone's player takes it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PhoneSong {
+    /// The app's key for it (`root:track`).
+    pub key: String,
+    /// Where it is: a file's path, or a `content://` address.
+    pub url: String,
+    /// What the notification and the lock screen show.
+    pub title: String,
+}
+
+/// What the phone's player is asked to do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PhoneCall {
+    /// A queue anew: the first song loaded at `at` (seconds), playing or not, and the ones after it.
+    SetQueue {
+        songs: Vec<PhoneSong>,
+        at: f64,
+        play: bool,
+    },
+    /// The songs after the one playing, in place of those it had.
+    SetUpcoming {
+        songs: Vec<PhoneSong>,
+    },
+    Play,
+    Pause,
+    Seek {
+        seconds: f64,
+    },
+    /// Stops and empties the queue.
+    Stop,
+    /// The crossfade's length in seconds (0: none).
+    SetTransition {
+        crossfade: f64,
+    },
+}
+
+/// What the phone's player says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PhoneEvent {
+    /// Where it is (its song, whether it plays, the second, the song's length when known).
+    State {
+        key: Option<String>,
+        playing: bool,
+        position: f64,
+        duration: Option<f64>,
+    },
+    /// The next song started by itself (or from the notification's ⏭).
+    Advance { key: Option<String> },
+    /// The last song ended.
+    Ended { key: Option<String> },
+    /// A song could not be played.
+    Failed { key: Option<String>, message: String },
+    /// What a song sounds as: its codec, rate and depth.
+    Sounding {
+        key: String,
+        codec: String,
+        rate: u32,
+        bits: u32,
+    },
+}
+
+/// Where the calls go: Dart's listener, once it listens; until then they wait (the library may
+/// start before Dart's call to listen has arrived).
+struct Calls {
+    sink: Option<StreamSink<PhoneCall>>,
+    waiting: Vec<PhoneCall>,
+}
+
+static CALLS: Mutex<Calls> = Mutex::new(Calls {
+    sink: None,
+    waiting: Vec::new(),
+});
+
+fn calls() -> std::sync::MutexGuard<'static, Calls> {
+    CALLS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The phone's player, once the library has started with it.
+static PHONE: OnceLock<Arc<Phone>> = OnceLock::new();
+
+/// The phone's player's calls, from now on (Android's app listens before the library starts).
+pub fn phone_calls(sink: StreamSink<PhoneCall>) {
+    let mut calls = calls();
+    for call in std::mem::take(&mut calls.waiting) {
+        let _ = sink.add(call);
+    }
+    calls.sink = Some(sink);
+}
+
+/// Whether Dart listens for the phone's player's calls: the library then plays through it (on
+/// the desktop, a check's way to drive it; Android always plays through it).
+#[cfg(not(target_os = "android"))]
+pub(crate) fn listened() -> bool {
+    calls().sink.is_some()
+}
+
+/// What the phone's player said.
+pub fn phone_heard(event: PhoneEvent) {
+    if let Some(phone) = PHONE.get() {
+        phone.heard(event);
+    }
+}
+
+/// The phone's player as the library's sound, telling what it hears to `hear`.
+pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
+    let phone = Arc::new(Phone::new(
+        Box::new(|call| {
+            let mut calls = calls();
+            match &calls.sink {
+                Some(sink) => {
+                    let _ = sink.add(call);
+                }
+                None => calls.waiting.push(call),
+            }
+        }),
+        hear,
+    ));
+    let _ = PHONE.set(Arc::clone(&phone));
+    Box::new(phone)
+}

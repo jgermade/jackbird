@@ -1,7 +1,7 @@
 // The page's side of the phone's player (E6b): Tauri's plugin, whose commands the page calls
-// (src/lib/phone-audio.ts) and whose events it hears. It hands PlayerService's player the song to
-// play and the songs ahead of it, all at once, since the page may not be able to ask the instance
-// for the next one in the background (E6-D1 c); the player goes through them by itself and says so.
+// (src/lib/phone-audio.ts) and whose events it hears. The player itself is PhonePlayer (core/,
+// shared with the Flutter app's plugin since P6 step 6); this hands it the page's calls and hands
+// the page what it says, and answers the folders' calls (E6b-D9) and the page's edges.
 
 package es.germade.jackbird.player
 
@@ -13,20 +13,10 @@ import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
 import app.tauri.plugin.JSArray
 import java.util.concurrent.Executors
-import android.os.Handler
-import android.os.Looper
 import android.util.Base64
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.media3.common.C
-import androidx.media3.common.Format
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.Player
-import androidx.media3.common.Tracks
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -35,9 +25,9 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
-/** A song: the page's key for it, its media URL, and what the lock screen shows. */
+/** A song: the page's key for it, its media URL, and what the lock screen shows (PhonePlayer's Song). */
 @InvokeArg
-class Song {
+class SongArg {
   lateinit var key: String
   lateinit var url: String
   var title: String? = null
@@ -50,7 +40,7 @@ class Song {
 @InvokeArg
 class QueueArgs {
   /** The song to play, then the ones ahead of it. */
-  lateinit var songs: Array<Song>
+  lateinit var songs: Array<SongArg>
   /** Where in the first song, in seconds, and whether it plays at once. */
   var at: Double = 0.0
   var play: Boolean = false
@@ -58,7 +48,7 @@ class QueueArgs {
 
 @InvokeArg
 class UpcomingArgs {
-  lateinit var songs: Array<Song>
+  lateinit var songs: Array<SongArg>
 }
 
 @InvokeArg
@@ -135,140 +125,13 @@ class SeekArgs {
 
 @TauriPlugin
 class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
-  private val main = Handler(Looper.getMainLooper())
   /** The phone's folders (E6b-D9), worked on one call at a time off the main thread. */
   private val folders = Folders(activity.contentResolver)
   private val worker = Executors.newSingleThreadExecutor()
   /** Uploads, one at a time, on their own thread: a long one does not hold up the folders' work. */
   private val uploader = Executors.newSingleThreadExecutor()
-  /** The spectrum's bins, off the main thread (see `spectrum`). */
-  private val analyser = Executors.newSingleThreadExecutor()
-  private var player: Player? = null
-
-  /** The player's queue, where it was in it and at what time (ms): what a player made anew gets back. */
-  private class Kept(val items: List<MediaItem>, val index: Int, val position: Long)
-
-  /**
-   * The queue as the player last had it. Paused, the service is no longer in the foreground, and
-   * Android stops it a minute or so after the app leaves the screen: its player is released with its
-   * queue, and the next play (the person back in the app) starts a service with an empty player,
-   * which played nothing while the page thought it played (the owner's report, 2026-11-23). The
-   * new player is given this queue back, paused where it was (`withPlayer`).
-   */
-  private var kept: Kept? = null
-
-  private fun keep(player: Player) {
-    kept = if (player.mediaItemCount == 0) null else Kept(
-      (0 until player.mediaItemCount).map { player.getMediaItemAt(it) },
-      player.currentMediaItemIndex,
-      player.currentPosition
-    )
-  }
-
-  private val listener = object : Player.Listener {
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-      player?.let { keep(it) }
-      send("state")
-    }
-
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-      player?.let { keep(it) }
-      send("state")
-    }
-
-    override fun onPlaybackStateChanged(playbackState: Int) {
-      if (playbackState == Player.STATE_READY) send("state")
-      if (playbackState == Player.STATE_ENDED) send("ended")
-    }
-
-    // The next song started: by itself, or from the notification's or the lock screen's ⏭.
-    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-      player?.let { keep(it) }
-      if (mediaItem != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) send("advance")
-    }
-
-    // A song's tracks are known: its codec, depth and rate, for what sounds (E6b-D10).
-    override fun onTracksChanged(tracks: Tracks) = sendSounding()
-
-    override fun onPlayerError(error: PlaybackException) {
-      val event = snapshot()
-      event.put("message", "${error.errorCodeName}: ${error.message ?: ""}")
-      trigger("failed", event)
-    }
-  }
-
-  /** What plays: its key, whether it plays (and is meant to), where it is and how long it is (seconds). */
-  private fun snapshot(): JSObject {
-    val answer = JSObject()
-    val player = player ?: return answer.apply {
-      put("playing", false)
-      put("playWhenReady", false)
-      put("position", 0.0)
-    }
-    answer.put("key", player.currentMediaItem?.mediaId)
-    answer.put("playing", player.isPlaying)
-    // Whether it is meant to play (false once paused, from the page or the notification).
-    answer.put("playWhenReady", player.playWhenReady)
-    answer.put("position", player.currentPosition / 1000.0)
-    val duration = player.duration
-    if (duration > 0) answer.put("duration", duration / 1000.0)
-    return answer
-  }
-
-  private fun send(event: String) = trigger(event, snapshot())
-
-  /** The audio format of the song playing, as its track says. */
-  private fun songFormat(): Format? =
-    player?.currentTracks?.groups?.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }?.let { group ->
-      (0 until group.length).firstOrNull { group.isTrackSelected(it) }?.let { group.getTrackFormat(it) }
-    }
-
-  /**
-   * What sounds (E6b-D10), as the desktop's output says it (src/lib/native-audio.ts' `started`): the
-   * song's codec, depth and rate, and its way to the device: bit-perfect, bit-perfect but for the
-   * phone's volume (below its top, applied by the sink: Volume.kt), or through Android's mixer.
-   */
-  private fun sendSounding() {
-    val player = player ?: return
-    val key = player.currentMediaItem?.mediaId ?: return
-    val format = songFormat() ?: return
-    val way = BitPerfect.way
-    val codec = when (format.sampleMimeType) {
-      MimeTypes.AUDIO_FLAC -> "FLAC"
-      MimeTypes.AUDIO_MPEG -> "MP3"
-      MimeTypes.AUDIO_AAC -> "AAC"
-      MimeTypes.AUDIO_OPUS -> "Opus"
-      MimeTypes.AUDIO_VORBIS -> "Vorbis"
-      MimeTypes.AUDIO_ALAC -> "ALAC"
-      MimeTypes.AUDIO_RAW, MimeTypes.AUDIO_WAV -> "WAV"
-      else -> format.sampleMimeType?.substringAfter('/')?.uppercase() ?: "?"
-    }
-    val bits = when (format.pcmEncoding) {
-      C.ENCODING_PCM_16BIT -> 16
-      C.ENCODING_PCM_24BIT -> 24
-      C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 32
-      C.ENCODING_PCM_8BIT -> 8
-      else -> 0
-    }
-    val rate = if (format.sampleRate > 0) format.sampleRate else way?.rate ?: 0
-    val event = JSObject()
-    event.put("key", key)
-    event.put("codec", codec)
-    event.put("format", JSObject().apply {
-      put("rate", rate)
-      put("channels", format.channelCount)
-      put("bits", bits)
-    })
-    event.put("route", JSObject().apply {
-      put("device", way?.device ?: "Android")
-      put("mode", if (way?.bitPerfect == true) "exclusive" else "shared")
-      put("rate", way?.rate ?: rate)
-      put("sample", way?.sample ?: "")
-      put("fidelity", if (way?.bitPerfect != true) "mixer" else if (Volume.atTop) "bit-perfect" else "volume")
-    })
-    event.put("offered", way?.offered ?: "")
-    trigger("sounding", event)
-  }
+  /** The player (PhonePlayer, core/); what it says, the page hears as the plugin's events. */
+  private val player = PhonePlayer(activity) { event, fields -> trigger(event, json(fields)) }
 
   /**
    * The system's bars and the camera's cutout over the page, in CSS pixels (Android draws apps edge
@@ -285,18 +148,6 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun load(webView: WebView) {
     super.load(webView)
-    BitPerfect.listener = { main.post { sendSounding() } }
-    // A crossfade moved the session to another player (PlayerService): its events are the ones
-    // heard now, and the page moves on to its song.
-    PlayerService.switched = { next ->
-      if (player !== next) {
-        player?.removeListener(listener)
-        next.addListener(listener)
-        player = next
-      }
-      keep(next)
-      send("advance")
-    }
     // What covers the page's edges: the status bar, the camera's cutout, the navigation bar. The page
     // keeps clear of them (src/lib/safe-area.ts); the webview's own reading of them is not relied on.
     // And the keyboard: edge to edge, the webview keeps its size and the keyboard lies over it, so
@@ -321,30 +172,16 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
     ViewCompat.requestApplyInsets(webView)
   }
 
-  /**
-   * The spectrum of what plays (Spectrum.kt): bins as Web Audio's analyser gives them, and the rate.
-   * Worked out on a thread of its own: a command runs on the main thread, which also draws the
-   * page, and an 8192-sample FFT and its 4096 bins there, many times a second, held the drawing
-   * back (and the answers with it); nor does it wait behind the folders' work (`worker`).
-   */
-  @Command
-  fun spectrum(invoke: Invoke) {
-    analyser.execute {
-      try {
-        val bins = Spectrum.bins()
-        if (bins == null) {
-          invoke.resolve(JSObject().apply { put("bins", null as String?) })
-        } else {
-          invoke.resolve(JSObject().apply {
-            put("bins", JSArray().apply { bins.forEach { put(it) } })
-            put("rate", Spectrum.rate)
-          })
-        }
-      } catch (error: Exception) {
-        invoke.reject(error.message ?: error.toString())
-      }
-    }
+  /** A call answered as PhonePlayer answers it. */
+  private fun done(invoke: Invoke): Done = { result ->
+    result.fold(
+      { fields -> if (fields == null) invoke.resolve() else invoke.resolve(json(fields)) },
+      { error -> invoke.reject(error.message ?: error.toString()) },
+    )
   }
+
+  @Command
+  fun spectrum(invoke: Invoke) = player.spectrum(done(invoke))
 
   /** What covers the page's edges now (`insets` events follow each change). */
   @Command
@@ -632,167 +469,49 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /**
-   * The person's output setting (E6b-D10): bit-perfect to a USB DAC, at once. The playing track's
-   * AudioTrack keeps the mixer it was made with (and the player reuses it for songs of the same
-   * format), so a seek makes a new one, for which BitPerfectSink asks again. Media3 ignores a seek
-   * to the millisecond the player is at (always while paused): the seek goes one back (one forward
-   * at the very start). Ended or idle, the next play makes a new AudioTrack anyway.
-   */
   @Command
-  fun setOutput(invoke: Invoke) {
-    val args = invoke.parseArgs(OutputArgs::class.java)
-    val changed = BitPerfect.wanted != args.bitPerfect
-    BitPerfect.wanted = args.bitPerfect
-    if (!changed || BitPerfect.lastFormat == null) {
-      invoke.resolve()
-      return
-    }
-    BitPerfect.pending = true
-    withPlayer(invoke) { player ->
-      val ready = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
-      if (player.mediaItemCount > 0 && ready) {
-        val at = player.currentPosition
-        player.seekTo(if (at > 0) at - 1 else 1)
-      }
-      invoke.resolve()
-    }
-  }
+  fun setOutput(invoke: Invoke) = player.setOutput(invoke.parseArgs(OutputArgs::class.java).bitPerfect, done(invoke))
 
-  /**
-   * How one song follows another: the crossfade's length (PlayerService fades a second player in);
-   * none, as it always was, the player's own playlist (no pause between songs, as gapless).
-   */
   @Command
-  fun setTransition(invoke: Invoke) {
-    val args = invoke.parseArgs(TransitionArgs::class.java)
-    main.post {
-      PlayerService.crossfadeMs = (args.crossfade * 1000).toLong().coerceAtLeast(0L)
-      invoke.resolve()
-    }
-  }
+  fun setTransition(invoke: Invoke) = player.setTransition(invoke.parseArgs(TransitionArgs::class.java).crossfade, done(invoke))
 
-  /** Whether this Android can play bit-perfect to a USB DAC (14 and later), and the DAC connected, if any. */
   @Command
-  fun outputInfo(invoke: Invoke) {
-    invoke.resolve(JSObject().apply {
-      put("bitPerfect", BitPerfect.possible)
-      put("usb", BitPerfect.usbDevice(activity)?.productName?.toString())
-    })
-  }
+  fun outputInfo(invoke: Invoke) = invoke.resolve(json(player.outputInfo()))
 
-  /**
-   * Runs `work` with the player on the main thread, the player's own; an exception rejects the call,
-   * as does a service that could not start (the call never waits for ever: the page's calls go one
-   * after the other, and one left waiting would hold up every one after it). A player made anew
-   * (the service stopped and started again) gets the queue back first, paused where it was.
-   */
-  private fun withPlayer(invoke: Invoke, work: (Player) -> Unit) {
-    main.post {
-      PlayerService.withPlayer(activity, { found ->
-        try {
-          if (player !== found) {
-            player?.removeListener(listener)
-            val back = kept
-            if (found.mediaItemCount == 0 && back != null) {
-              found.setMediaItems(back.items, back.index.coerceIn(0, back.items.size - 1), back.position)
-              found.playWhenReady = false
-              found.prepare()
-            }
-            found.addListener(listener)
-            player = found
-          }
-          work(found)
-        } catch (error: Exception) {
-          invoke.reject(error.message ?: error.toString())
-        }
-      }, { error -> invoke.reject(error.message ?: error.toString()) })
-    }
-  }
-
-  private fun itemOf(song: Song): MediaItem {
-    val metadata = MediaMetadata.Builder().setTitle(song.title).setArtist(song.artist).setAlbumTitle(song.album)
-    song.cover?.substringAfter("base64,", "")?.takeIf { it.isNotEmpty() }?.let { data ->
-      try {
-        metadata.setArtworkData(Base64.decode(data, Base64.DEFAULT), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-      } catch (_: IllegalArgumentException) {
-        // Not base64: no cover.
-      }
-    }
-    return MediaItem.Builder().setMediaId(song.key).setUri(song.url).setMediaMetadata(metadata.build()).build()
-  }
-
-  /** The queue anew: the first song loaded at `at`, playing or not, and the ones ahead of it. */
   @Command
   fun setQueue(invoke: Invoke) {
     val args = invoke.parseArgs(QueueArgs::class.java)
-    withPlayer(invoke) { player ->
-      player.setMediaItems(args.songs.map(::itemOf), 0, (args.at * 1000).toLong())
-      player.playWhenReady = args.play
-      player.prepare()
-      keep(player)
-      invoke.resolve()
-    }
-  }
-
-  /** The songs after the one playing, in place of those it had; the one playing goes on. */
-  @Command
-  fun setUpcoming(invoke: Invoke) {
-    val args = invoke.parseArgs(UpcomingArgs::class.java)
-    withPlayer(invoke) { player ->
-      val at = player.currentMediaItemIndex
-      if (player.mediaItemCount > at + 1) player.removeMediaItems(at + 1, player.mediaItemCount)
-      // The songs before it are done with: the one playing becomes the first.
-      if (at > 0) player.removeMediaItems(0, at)
-      player.addMediaItems(args.songs.map(::itemOf))
-      keep(player)
-      invoke.resolve()
-    }
+    player.setQueue(args.songs.map(::songOf), args.at, args.play, done(invoke))
   }
 
   @Command
-  fun play(invoke: Invoke) {
-    withPlayer(invoke) { player ->
-      if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-      if (player.playbackState == Player.STATE_IDLE) player.prepare()
-      player.play()
-      invoke.resolve()
-    }
-  }
+  fun setUpcoming(invoke: Invoke) = player.setUpcoming(invoke.parseArgs(UpcomingArgs::class.java).songs.map(::songOf), done(invoke))
 
   @Command
-  fun pause(invoke: Invoke) {
-    withPlayer(invoke) { player ->
-      player.pause()
-      keep(player)
-      invoke.resolve()
-    }
-  }
+  fun play(invoke: Invoke) = player.play(done(invoke))
 
   @Command
-  fun seek(invoke: Invoke) {
-    val args = invoke.parseArgs(SeekArgs::class.java)
-    withPlayer(invoke) { player ->
-      player.seekTo((args.seconds * 1000).toLong())
-      keep(player)
-      invoke.resolve()
-    }
-  }
-
-  /** Stops and empties the queue: the notification goes, and the service may end. */
-  @Command
-  fun stop(invoke: Invoke) {
-    withPlayer(invoke) { player ->
-      player.stop()
-      player.clearMediaItems()
-      kept = null
-      invoke.resolve()
-    }
-  }
+  fun pause(invoke: Invoke) = player.pause(done(invoke))
 
   @Command
-  fun status(invoke: Invoke) {
-    withPlayer(invoke) { invoke.resolve(snapshot()) }
-  }
+  fun seek(invoke: Invoke) = player.seek(invoke.parseArgs(SeekArgs::class.java).seconds, done(invoke))
 
+  @Command
+  fun stop(invoke: Invoke) = player.stop(done(invoke))
+
+  @Command
+  fun status(invoke: Invoke) = player.status(done(invoke))
+}
+
+private fun songOf(song: SongArg) = Song(song.key, song.url, song.title, song.artist, song.album, song.cover)
+
+/** PhonePlayer's fields as the page's JSON: maps and lists within, and no key for a value that is none. */
+private fun json(fields: Map<String, Any?>): JSObject = JSObject().apply {
+  for ((key, value) in fields) if (value != null) put(key, jsonValue(value))
+}
+
+private fun jsonValue(value: Any): Any = when (value) {
+  is Map<*, *> -> json(value.entries.associate { (key, inner) -> key.toString() to inner })
+  is List<*> -> JSArray().apply { value.forEach { if (it == null) put(null as Any?) else put(jsonValue(it)) } }
+  else -> value
 }

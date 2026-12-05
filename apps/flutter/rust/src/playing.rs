@@ -9,11 +9,14 @@
 //!
 //! What the engine is told while its patches are delivered is returned (`follow`, `act`), for the
 //! bridge to send once it has delivered them; what the player's thread hears is told at once.
+//!
+//! What sounds is a [`Sound`]: `jackbird-audio`'s `Player` on the desktop, and on Android the
+//! phone's own player (Media3, `crate::phone`; P6 step 6), driven the same way.
 
-use jackbird_audio::{Event, Outputs, Player, Settings, Status, Transition as Way};
+use jackbird_audio::Transition as Way;
 use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::library::{Intent, PlayerAct, QueueView, key_of};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
@@ -33,6 +36,120 @@ pub type Files = Box<dyn Fn(&str, &str) -> File + Send + Sync>;
 
 /// Sends the engine something the player said.
 pub type Tell = Box<dyn Fn(Intent) + Send + Sync>;
+
+/// What a sound says of its songs.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Heard {
+    /// A song started sounding: the one loaded, or the next one, by itself.
+    Started { key: String },
+    /// The song ended and there is no next one.
+    Ended { key: String },
+    /// A song could not be played; nothing plays.
+    Failed { key: String, message: String },
+}
+
+/// Hears what a sound says, on whatever thread it says it.
+pub type Hear = Box<dyn Fn(Heard) + Send + Sync>;
+
+/// Where a sound is.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sounding {
+    /// The song sounding.
+    pub key: Option<String>,
+    /// Whether it plays (not paused, not ended).
+    pub playing: bool,
+    /// Seconds into it.
+    pub position: f64,
+    /// Its length in seconds, when known.
+    pub duration: Option<f64>,
+    /// Its codec as decoded ("FLAC", "MP3"…).
+    pub codec: Option<String>,
+    /// Its rate (Hz) and depth (bits), when known; 0 before.
+    pub rate: u32,
+    pub bits: u32,
+}
+
+/// What plays the songs: a file loaded (at a second, playing or not), the one to follow it, and
+/// the keys of a player.
+pub trait Sound: Send + Sync {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool);
+    fn set_next(&self, next: Option<(&Path, &str)>);
+    fn play(&self);
+    fn pause(&self);
+    fn stop(&self);
+    fn seek(&self, seconds: f64);
+    fn set_transition(&self, way: Way);
+    fn status(&self) -> Sounding;
+}
+
+/// A sound shared (the phone's: also told what its player says).
+impl<T: Sound + ?Sized> Sound for Arc<T> {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool) {
+        (**self).load(file, key, at, play);
+    }
+    fn set_next(&self, next: Option<(&Path, &str)>) {
+        (**self).set_next(next);
+    }
+    fn play(&self) {
+        (**self).play();
+    }
+    fn pause(&self) {
+        (**self).pause();
+    }
+    fn stop(&self) {
+        (**self).stop();
+    }
+    fn seek(&self, seconds: f64) {
+        (**self).seek(seconds);
+    }
+    fn set_transition(&self, way: Way) {
+        (**self).set_transition(way);
+    }
+    fn status(&self) -> Sounding {
+        (**self).status()
+    }
+}
+
+/// `jackbird-audio`'s player, as the desktop plays.
+#[cfg(not(target_os = "android"))]
+struct Device(jackbird_audio::Player);
+
+#[cfg(not(target_os = "android"))]
+impl Sound for Device {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool) {
+        self.0.load(file, key, at, play);
+    }
+    fn set_next(&self, next: Option<(&Path, &str)>) {
+        self.0.set_next(next);
+    }
+    fn play(&self) {
+        self.0.play();
+    }
+    fn pause(&self) {
+        self.0.pause();
+    }
+    fn stop(&self) {
+        self.0.stop();
+    }
+    fn seek(&self, seconds: f64) {
+        self.0.seek(seconds);
+    }
+    fn set_transition(&self, way: Way) {
+        self.0.set_transition(way);
+    }
+    fn status(&self) -> Sounding {
+        let status = self.0.status();
+        Sounding {
+            key: status.key,
+            playing: status.playing,
+            position: status.position,
+            duration: status.duration,
+            codec: status.codec,
+            rate: status.format.map_or(0, |format| format.rate),
+            bits: status.format.map_or(0, |format| format.bits),
+        }
+    }
+}
 
 /// How often the position is reported while the music plays.
 const TICK: Duration = Duration::from_millis(250);
@@ -79,7 +196,7 @@ pub struct Now {
 
 /// The player and what it follows.
 pub struct Playing {
-    player: Player,
+    player: Box<dyn Sound>,
     state: Mutex<State>,
     files: Files,
     tell: Tell,
@@ -101,16 +218,37 @@ fn parts(key: &str) -> Option<(&str, &str)> {
 }
 
 impl Playing {
-    /// A player that opens its outputs with `outputs`, finds the queue's files with `files` and
-    /// tells the engine with `tell`; it reports its position while it plays, on a thread of its own.
-    pub fn start(outputs: Outputs, files: Files, tell: Tell) -> Arc<Playing> {
+    /// A player that opens its outputs with `outputs` (`jackbird-audio`'s player), as
+    /// [`Playing::with`] does.
+    #[cfg(not(target_os = "android"))]
+    pub fn start(outputs: jackbird_audio::Outputs, files: Files, tell: Tell) -> Arc<Playing> {
+        use jackbird_audio::{Event, Player, Settings};
+        Playing::with(
+            |hear| {
+                Box::new(Device(Player::new(outputs, Settings::default(), move |event| {
+                    hear(match event {
+                        Event::Started { key, .. } => Heard::Started { key },
+                        Event::Ended { key } => Heard::Ended { key },
+                        Event::Failed { key, message } => Heard::Failed { key, message },
+                    });
+                })))
+            },
+            files,
+            tell,
+        )
+    }
+
+    /// A player whose sound `sound` makes (given what to tell it hears), which finds the queue's
+    /// files with `files` and tells the engine with `tell`; it reports its position while it
+    /// plays, on a thread of its own.
+    pub fn with(sound: impl FnOnce(Hear) -> Box<dyn Sound>, files: Files, tell: Tell) -> Arc<Playing> {
         let later: Arc<OnceLock<Weak<Playing>>> = Arc::new(OnceLock::new());
         let heard = Arc::clone(&later);
-        let player = Player::new(outputs, Settings::default(), move |event| {
+        let player = sound(Box::new(move |event| {
             if let Some(playing) = heard.get().and_then(Weak::upgrade) {
                 playing.heard(event);
             }
-        });
+        }));
         let playing = Arc::new(Playing {
             player,
             state: Mutex::new(State::default()),
@@ -333,12 +471,13 @@ impl Playing {
     /// Where it is.
     pub fn now(&self) -> Now {
         let state = held(&self.state);
-        let Status {
+        let Sounding {
             key,
             position,
             duration,
             codec,
-            format,
+            rate,
+            bits,
             ..
         } = self.player.status();
         // What the player says of another track (the one before, until the new one sounds) is not shown.
@@ -349,19 +488,19 @@ impl Playing {
             position: if sounding { position } else { 0.0 },
             duration: if sounding { duration.unwrap_or(0.0) } else { 0.0 },
             codec: codec.filter(|_| sounding),
-            rate: format.filter(|_| sounding).map_or(0, |format| format.rate),
-            bits: format.filter(|_| sounding).map_or(0, |format| format.bits),
+            rate: if sounding { rate } else { 0 },
+            bits: if sounding { bits } else { 0 },
             failed: state.failed.clone(),
         }
     }
 
     /// What the player's thread says.
-    fn heard(&self, event: Event) {
+    fn heard(&self, event: Heard) {
         let tell = {
             let mut state = held(&self.state);
             match event {
                 // The next track began by itself: it is the one loaded now, and the queue moves on.
-                Event::Started { key, .. } if state.next.as_ref() == Some(&key) => {
+                Heard::Started { key } if state.next.as_ref() == Some(&key) => {
                     let at = state
                         .view
                         .upcoming
@@ -374,26 +513,26 @@ impl Playing {
                     state.ended = false;
                     at.map(|at| Intent::QueueAdvanced { at })
                 }
-                Event::Started { .. } => None,
-                Event::Ended { key } if state.loaded.as_ref() == Some(&key) => {
+                Heard::Started { .. } => None,
+                Heard::Ended { key } if state.loaded.as_ref() == Some(&key) => {
                     // The engine says what follows: the next track, or this one again (`Restart`).
                     state.playing = false;
                     state.ended = true;
                     Some(Intent::TrackEnded)
                 }
-                Event::Ended { .. } => None,
-                Event::Failed { key, .. } if state.next.as_ref() == Some(&key) => {
+                Heard::Ended { .. } => None,
+                Heard::Failed { key, .. } if state.next.as_ref() == Some(&key) => {
                     // Not handed ahead after all: it is loaded when it becomes current, and says why then.
                     state.next = None;
                     None
                 }
-                Event::Failed { key, message } if state.loaded.as_ref() == Some(&key) => {
+                Heard::Failed { key, message } if state.loaded.as_ref() == Some(&key) => {
                     state.failed = Some(message);
                     let was = state.playing;
                     state.playing = false;
                     was.then_some(Intent::Playing { on: false })
                 }
-                Event::Failed { .. } => None,
+                Heard::Failed { .. } => None,
             }
         };
         if let Some(intent) = tell {

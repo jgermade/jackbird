@@ -17,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'deck/deck.dart';
 import 'engine/library.dart';
+import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
@@ -29,6 +30,7 @@ Future<String> dataFolder() async =>
 
 Future<void> main() async {
   await RustLib.init();
+  startPhone();
   final model = LibraryModel()..start();
   final player = PlayerModel()..start();
   idleLine = 1 + Random().nextInt(12);

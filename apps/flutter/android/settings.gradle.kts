@@ -24,3 +24,7 @@ plugins {
 }
 
 include(":app")
+
+// The phone's player, shared with Tauri's plugin (crates/player/android/core; P6 step 6).
+include(":jackbird-player")
+project(":jackbird-player").projectDir = file("../../../crates/player/android/core")

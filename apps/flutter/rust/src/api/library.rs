@@ -1325,7 +1325,15 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
                 bridge.tell(intent);
             }
         });
-        let playing = Playing::start(crate::api::player::outputs(), files, tell);
+        // The phone's player when Dart hands it calls (Android); else the desktop's.
+        #[cfg(not(target_os = "android"))]
+        let playing = if crate::api::phone::listened() {
+            Playing::with(crate::api::phone::sound, files, tell)
+        } else {
+            Playing::start(crate::api::player::outputs(), files, tell)
+        };
+        #[cfg(target_os = "android")]
+        let playing = Playing::with(crate::api::phone::sound, files, tell);
         let bridge = Arc::new(Bridge {
             host,
             patches,

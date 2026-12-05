@@ -2,7 +2,7 @@
 //! would have been given, sped up): what it tells the engine, and what it plays.
 
 use super::*;
-use jackbird_audio::{Capture, CaptureOutput, Output};
+use jackbird_audio::{Capture, CaptureOutput, Output, Outputs, Settings};
 use jackbird_ui_engine::domain::queue::{PlaybackQueue, QueueItem};
 use jackbird_ui_engine::library::Resume;
 use std::path::Path;

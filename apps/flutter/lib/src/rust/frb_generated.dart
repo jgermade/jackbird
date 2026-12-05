@@ -6,6 +6,7 @@
 import 'api/engine.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
+import 'api/phone.dart';
 import 'api/player.dart';
 import 'api/texts.dart';
 import 'api/wire.dart';
@@ -74,7 +75,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1763454483;
+  int get rustContentHash => -1775739124;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -117,6 +118,10 @@ abstract class RustLibApi extends BaseApi {
     BigInt? shelf,
     required String label,
   });
+
+  Stream<PhoneCall> crateApiPhonePhoneCalls();
+
+  Future<void> crateApiPhonePhoneHeard({required PhoneEvent event});
 
   Future<void> crateApiPlayerPlayerSeek({required double seconds});
 
@@ -442,6 +447,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Stream<PhoneCall> crateApiPhonePhoneCalls() {
+    final calls = RustStreamSink<PhoneCall>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_StreamSink_phone_call_Sse(calls, serializer);
+            pdeCallFfi(
+              generalizedFrbRustBinding,
+              serializer,
+              funcId: 11,
+              port: port_,
+            );
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: null,
+          ),
+          constMeta: kCrateApiPhonePhoneCallsConstMeta,
+          argValues: [calls],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return calls.stream;
+  }
+
+  TaskConstMeta get kCrateApiPhonePhoneCallsConstMeta =>
+      const TaskConstMeta(debugName: "phone_calls", argNames: ["calls"]);
+
+  @override
+  Future<void> crateApiPhonePhoneHeard({required PhoneEvent event}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_phone_event(event, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPhonePhoneHeardConstMeta,
+        argValues: [event],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPhonePhoneHeardConstMeta =>
+      const TaskConstMeta(debugName: "phone_heard", argNames: ["event"]);
+
+  @override
   Future<void> crateApiPlayerPlayerSeek({required double seconds}) {
     return handler.executeNormal(
       NormalTask(
@@ -451,7 +516,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -475,7 +540,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_player_status,
@@ -500,7 +565,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 15,
             port: port_,
           );
         },
@@ -528,7 +593,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 16,
             port: port_,
           );
         },
@@ -554,7 +619,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -579,7 +644,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 18,
             port: port_,
           );
         },
@@ -615,7 +680,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 17,
+              funcId: 19,
               port: port_,
             );
           },
@@ -649,7 +714,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 18,
+              funcId: 20,
               port: port_,
             );
           },
@@ -749,6 +814,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RustStreamSink<List<Patch>> dco_decode_StreamSink_list_patch_Sse(
     dynamic raw,
   ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  RustStreamSink<PhoneCall> dco_decode_StreamSink_phone_call_Sse(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError();
   }
@@ -1111,6 +1182,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PeopleView dco_decode_box_autoadd_people_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_people_view(raw);
+  }
+
+  @protected
+  PhoneEvent dco_decode_box_autoadd_phone_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_phone_event(raw);
   }
 
   @protected
@@ -2230,6 +2307,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PhoneSong> dco_decode_list_phone_song(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_phone_song).toList();
+  }
+
+  @protected
   List<PlanView> dco_decode_list_plan_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_plan_view).toList();
@@ -2968,6 +3051,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       backups: dco_decode_opt_box_autoadd_backups(arr[9]),
       setupEmail: dco_decode_String(arr[10]),
       setupAsked: dco_decode_bool(arr[11]),
+    );
+  }
+
+  @protected
+  PhoneCall dco_decode_phone_call(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PhoneCall_SetQueue(
+          songs: dco_decode_list_phone_song(raw[1]),
+          at: dco_decode_f_64(raw[2]),
+          play: dco_decode_bool(raw[3]),
+        );
+      case 1:
+        return PhoneCall_SetUpcoming(songs: dco_decode_list_phone_song(raw[1]));
+      case 2:
+        return PhoneCall_Play();
+      case 3:
+        return PhoneCall_Pause();
+      case 4:
+        return PhoneCall_Seek(seconds: dco_decode_f_64(raw[1]));
+      case 5:
+        return PhoneCall_Stop();
+      case 6:
+        return PhoneCall_SetTransition(crossfade: dco_decode_f_64(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PhoneEvent dco_decode_phone_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PhoneEvent_State(
+          key: dco_decode_opt_String(raw[1]),
+          playing: dco_decode_bool(raw[2]),
+          position: dco_decode_f_64(raw[3]),
+          duration: dco_decode_opt_box_autoadd_f_64(raw[4]),
+        );
+      case 1:
+        return PhoneEvent_Advance(key: dco_decode_opt_String(raw[1]));
+      case 2:
+        return PhoneEvent_Ended(key: dco_decode_opt_String(raw[1]));
+      case 3:
+        return PhoneEvent_Failed(
+          key: dco_decode_opt_String(raw[1]),
+          message: dco_decode_String(raw[2]),
+        );
+      case 4:
+        return PhoneEvent_Sounding(
+          key: dco_decode_String(raw[1]),
+          codec: dco_decode_String(raw[2]),
+          rate: dco_decode_u_32(raw[3]),
+          bits: dco_decode_u_32(raw[4]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PhoneSong dco_decode_phone_song(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PhoneSong(
+      key: dco_decode_String(arr[0]),
+      url: dco_decode_String(arr[1]),
+      title: dco_decode_String(arr[2]),
     );
   }
 
@@ -3861,6 +4016,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustStreamSink<PhoneCall> sse_decode_StreamSink_phone_call_Sse(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
@@ -4261,6 +4424,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PeopleView sse_decode_box_autoadd_people_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_people_view(deserializer));
+  }
+
+  @protected
+  PhoneEvent sse_decode_box_autoadd_phone_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_phone_event(deserializer));
   }
 
   @protected
@@ -5651,6 +5820,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PhoneSong> sse_decode_list_phone_song(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PhoneSong>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_phone_song(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<PlanView> sse_decode_list_plan_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -6833,6 +7014,89 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PhoneCall sse_decode_phone_call(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_songs = sse_decode_list_phone_song(deserializer);
+        var var_at = sse_decode_f_64(deserializer);
+        var var_play = sse_decode_bool(deserializer);
+        return PhoneCall_SetQueue(songs: var_songs, at: var_at, play: var_play);
+      case 1:
+        var var_songs = sse_decode_list_phone_song(deserializer);
+        return PhoneCall_SetUpcoming(songs: var_songs);
+      case 2:
+        return PhoneCall_Play();
+      case 3:
+        return PhoneCall_Pause();
+      case 4:
+        var var_seconds = sse_decode_f_64(deserializer);
+        return PhoneCall_Seek(seconds: var_seconds);
+      case 5:
+        return PhoneCall_Stop();
+      case 6:
+        var var_crossfade = sse_decode_f_64(deserializer);
+        return PhoneCall_SetTransition(crossfade: var_crossfade);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PhoneEvent sse_decode_phone_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_key = sse_decode_opt_String(deserializer);
+        var var_playing = sse_decode_bool(deserializer);
+        var var_position = sse_decode_f_64(deserializer);
+        var var_duration = sse_decode_opt_box_autoadd_f_64(deserializer);
+        return PhoneEvent_State(
+          key: var_key,
+          playing: var_playing,
+          position: var_position,
+          duration: var_duration,
+        );
+      case 1:
+        var var_key = sse_decode_opt_String(deserializer);
+        return PhoneEvent_Advance(key: var_key);
+      case 2:
+        var var_key = sse_decode_opt_String(deserializer);
+        return PhoneEvent_Ended(key: var_key);
+      case 3:
+        var var_key = sse_decode_opt_String(deserializer);
+        var var_message = sse_decode_String(deserializer);
+        return PhoneEvent_Failed(key: var_key, message: var_message);
+      case 4:
+        var var_key = sse_decode_String(deserializer);
+        var var_codec = sse_decode_String(deserializer);
+        var var_rate = sse_decode_u_32(deserializer);
+        var var_bits = sse_decode_u_32(deserializer);
+        return PhoneEvent_Sounding(
+          key: var_key,
+          codec: var_codec,
+          rate: var_rate,
+          bits: var_bits,
+        );
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PhoneSong sse_decode_phone_song(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_url = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    return PhoneSong(key: var_key, url: var_url, title: var_title);
+  }
+
+  @protected
   PlanView sse_decode_plan_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_trackId = sse_decode_String(deserializer);
@@ -7895,6 +8159,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_StreamSink_phone_call_Sse(
+    RustStreamSink<PhoneCall> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_phone_call,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
@@ -8295,6 +8576,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_people_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_phone_event(
+    PhoneEvent self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_phone_event(self, serializer);
   }
 
   @protected
@@ -9556,6 +9846,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_phone_song(
+    List<PhoneSong> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_phone_song(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_plan_view(
     List<PlanView> self,
     SseSerializer serializer,
@@ -10632,6 +10934,84 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_backups(self.backups, serializer);
     sse_encode_String(self.setupEmail, serializer);
     sse_encode_bool(self.setupAsked, serializer);
+  }
+
+  @protected
+  void sse_encode_phone_call(PhoneCall self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PhoneCall_SetQueue(
+        songs: final songs,
+        at: final at,
+        play: final play,
+      ):
+        sse_encode_i_32(0, serializer);
+        sse_encode_list_phone_song(songs, serializer);
+        sse_encode_f_64(at, serializer);
+        sse_encode_bool(play, serializer);
+      case PhoneCall_SetUpcoming(songs: final songs):
+        sse_encode_i_32(1, serializer);
+        sse_encode_list_phone_song(songs, serializer);
+      case PhoneCall_Play():
+        sse_encode_i_32(2, serializer);
+      case PhoneCall_Pause():
+        sse_encode_i_32(3, serializer);
+      case PhoneCall_Seek(seconds: final seconds):
+        sse_encode_i_32(4, serializer);
+        sse_encode_f_64(seconds, serializer);
+      case PhoneCall_Stop():
+        sse_encode_i_32(5, serializer);
+      case PhoneCall_SetTransition(crossfade: final crossfade):
+        sse_encode_i_32(6, serializer);
+        sse_encode_f_64(crossfade, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_phone_event(PhoneEvent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PhoneEvent_State(
+        key: final key,
+        playing: final playing,
+        position: final position,
+        duration: final duration,
+      ):
+        sse_encode_i_32(0, serializer);
+        sse_encode_opt_String(key, serializer);
+        sse_encode_bool(playing, serializer);
+        sse_encode_f_64(position, serializer);
+        sse_encode_opt_box_autoadd_f_64(duration, serializer);
+      case PhoneEvent_Advance(key: final key):
+        sse_encode_i_32(1, serializer);
+        sse_encode_opt_String(key, serializer);
+      case PhoneEvent_Ended(key: final key):
+        sse_encode_i_32(2, serializer);
+        sse_encode_opt_String(key, serializer);
+      case PhoneEvent_Failed(key: final key, message: final message):
+        sse_encode_i_32(3, serializer);
+        sse_encode_opt_String(key, serializer);
+        sse_encode_String(message, serializer);
+      case PhoneEvent_Sounding(
+        key: final key,
+        codec: final codec,
+        rate: final rate,
+        bits: final bits,
+      ):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(key, serializer);
+        sse_encode_String(codec, serializer);
+        sse_encode_u_32(rate, serializer);
+        sse_encode_u_32(bits, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_phone_song(PhoneSong self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.url, serializer);
+    sse_encode_String(self.title, serializer);
   }
 
   @protected

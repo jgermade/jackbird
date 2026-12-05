@@ -5,14 +5,17 @@
 //!
 //! It plays to the system's default output, shared (the `device` feature, as the desktop app);
 //! `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines
-//! without sound).
+//! without sound). On Android it plays in the phone's own player (`crate::api::phone`).
 
 use crate::api::library::bridge;
 use flutter_rust_bridge::frb;
+#[cfg(not(target_os = "android"))]
 use jackbird_audio::{Capture, CaptureOutput, DeviceOutput, Output, Outputs, Settings};
+#[cfg(not(target_os = "android"))]
 use std::sync::{Arc, Mutex};
 
 /// The outputs the player opens: the device's, or the checks' capture.
+#[cfg(not(target_os = "android"))]
 pub(crate) fn outputs() -> Outputs {
     if std::env::var("JACKBIRD_AUDIO").as_deref() == Ok("capture") {
         // What it took is not kept: nothing reads it.

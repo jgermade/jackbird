@@ -1,5 +1,7 @@
 // The phone's player (E6b): Media3's ExoPlayer in a MediaSessionService, and the Tauri plugin that
 // drives it. Included in the app's Gradle project by Tauri's Android build (crates/player/build.rs).
+// The player without Tauri is core/ (P6 step 6, shared with the Flutter app): its sources and its
+// manifest are built here with the plugin's, so Tauri's generated project needs no other module.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -14,6 +16,13 @@ android {
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDir("core/src/main/java")
+            manifest.srcFile("core/src/main/AndroidManifest.xml")
+        }
     }
 
     compileOptions {

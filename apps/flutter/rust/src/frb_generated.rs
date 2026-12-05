@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1763454483;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1775739124;
 
 // Section: executor
 
@@ -323,6 +323,69 @@ fn wire__crate__api__library__open_server_library_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::open_server_library(api_server, api_shelf, api_label)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__phone__phone_calls_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "phone_calls",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_calls =
+                <StreamSink<crate::api::phone::PhoneCall, flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(
+                    &mut deserializer,
+                );
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::phone::phone_calls(api_calls);
+                    })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__phone__phone_heard_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "phone_heard",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_event = <crate::api::phone::PhoneEvent>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::phone::phone_heard(api_event);
+                    })?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1510,6 +1573,14 @@ impl SseDecode for StreamSink<Vec<crate::api::library::LibraryPatch>, flutter_ru
 }
 
 impl SseDecode for StreamSink<Vec<crate::api::wire::Patch>, flutter_rust_bridge::for_generated::SseCodec> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <String>::sse_decode(deserializer);
+        return StreamSink::deserialize(inner);
+    }
+}
+
+impl SseDecode for StreamSink<crate::api::phone::PhoneCall, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <String>::sse_decode(deserializer);
@@ -3272,6 +3343,18 @@ impl SseDecode for Vec<crate::api::wire::Patch> {
     }
 }
 
+impl SseDecode for Vec<crate::api::phone::PhoneSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::phone::PhoneSong>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::library_wire::PlanView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4533,6 +4616,117 @@ impl SseDecode for crate::api::library_wire::PeopleView {
     }
 }
 
+impl SseDecode for crate::api::phone::PhoneCall {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_songs = <Vec<crate::api::phone::PhoneSong>>::sse_decode(deserializer);
+                let mut var_at = <f64>::sse_decode(deserializer);
+                let mut var_play = <bool>::sse_decode(deserializer);
+                return crate::api::phone::PhoneCall::SetQueue {
+                    songs: var_songs,
+                    at: var_at,
+                    play: var_play,
+                };
+            }
+            1 => {
+                let mut var_songs = <Vec<crate::api::phone::PhoneSong>>::sse_decode(deserializer);
+                return crate::api::phone::PhoneCall::SetUpcoming { songs: var_songs };
+            }
+            2 => {
+                return crate::api::phone::PhoneCall::Play;
+            }
+            3 => {
+                return crate::api::phone::PhoneCall::Pause;
+            }
+            4 => {
+                let mut var_seconds = <f64>::sse_decode(deserializer);
+                return crate::api::phone::PhoneCall::Seek { seconds: var_seconds };
+            }
+            5 => {
+                return crate::api::phone::PhoneCall::Stop;
+            }
+            6 => {
+                let mut var_crossfade = <f64>::sse_decode(deserializer);
+                return crate::api::phone::PhoneCall::SetTransition {
+                    crossfade: var_crossfade,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::api::phone::PhoneEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_key = <Option<String>>::sse_decode(deserializer);
+                let mut var_playing = <bool>::sse_decode(deserializer);
+                let mut var_position = <f64>::sse_decode(deserializer);
+                let mut var_duration = <Option<f64>>::sse_decode(deserializer);
+                return crate::api::phone::PhoneEvent::State {
+                    key: var_key,
+                    playing: var_playing,
+                    position: var_position,
+                    duration: var_duration,
+                };
+            }
+            1 => {
+                let mut var_key = <Option<String>>::sse_decode(deserializer);
+                return crate::api::phone::PhoneEvent::Advance { key: var_key };
+            }
+            2 => {
+                let mut var_key = <Option<String>>::sse_decode(deserializer);
+                return crate::api::phone::PhoneEvent::Ended { key: var_key };
+            }
+            3 => {
+                let mut var_key = <Option<String>>::sse_decode(deserializer);
+                let mut var_message = <String>::sse_decode(deserializer);
+                return crate::api::phone::PhoneEvent::Failed {
+                    key: var_key,
+                    message: var_message,
+                };
+            }
+            4 => {
+                let mut var_key = <String>::sse_decode(deserializer);
+                let mut var_codec = <String>::sse_decode(deserializer);
+                let mut var_rate = <u32>::sse_decode(deserializer);
+                let mut var_bits = <u32>::sse_decode(deserializer);
+                return crate::api::phone::PhoneEvent::Sounding {
+                    key: var_key,
+                    codec: var_codec,
+                    rate: var_rate,
+                    bits: var_bits,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::api::phone::PhoneSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_key = <String>::sse_decode(deserializer);
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        return crate::api::phone::PhoneSong {
+            key: var_key,
+            url: var_url,
+            title: var_title,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::PlanView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5716,12 +5910,14 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__engine__snapshot_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__engine__start_engine_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__engine__snapshot_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__engine__start_engine_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5735,8 +5931,8 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7676,6 +7872,107 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Peop
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::phone::PhoneCall {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::phone::PhoneCall::SetQueue { songs, at, play } => [
+                0.into_dart(),
+                songs.into_into_dart().into_dart(),
+                at.into_into_dart().into_dart(),
+                play.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::phone::PhoneCall::SetUpcoming { songs } => {
+                [1.into_dart(), songs.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::phone::PhoneCall::Play => [2.into_dart()].into_dart(),
+            crate::api::phone::PhoneCall::Pause => [3.into_dart()].into_dart(),
+            crate::api::phone::PhoneCall::Seek { seconds } => {
+                [4.into_dart(), seconds.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::phone::PhoneCall::Stop => [5.into_dart()].into_dart(),
+            crate::api::phone::PhoneCall::SetTransition { crossfade } => {
+                [6.into_dart(), crossfade.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::phone::PhoneCall {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::phone::PhoneCall> for crate::api::phone::PhoneCall {
+    fn into_into_dart(self) -> crate::api::phone::PhoneCall {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::phone::PhoneEvent {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::phone::PhoneEvent::State {
+                key,
+                playing,
+                position,
+                duration,
+            } => [
+                0.into_dart(),
+                key.into_into_dart().into_dart(),
+                playing.into_into_dart().into_dart(),
+                position.into_into_dart().into_dart(),
+                duration.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::phone::PhoneEvent::Advance { key } => {
+                [1.into_dart(), key.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::phone::PhoneEvent::Ended { key } => {
+                [2.into_dart(), key.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::phone::PhoneEvent::Failed { key, message } => [
+                3.into_dart(),
+                key.into_into_dart().into_dart(),
+                message.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::phone::PhoneEvent::Sounding { key, codec, rate, bits } => [
+                4.into_dart(),
+                key.into_into_dart().into_dart(),
+                codec.into_into_dart().into_dart(),
+                rate.into_into_dart().into_dart(),
+                bits.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::phone::PhoneEvent {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::phone::PhoneEvent> for crate::api::phone::PhoneEvent {
+    fn into_into_dart(self) -> crate::api::phone::PhoneEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::phone::PhoneSong {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.key.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
+            self.title.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::phone::PhoneSong {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::phone::PhoneSong> for crate::api::phone::PhoneSong {
+    fn into_into_dart(self) -> crate::api::phone::PhoneSong {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PlanView> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -8983,6 +9280,13 @@ impl SseEncode for StreamSink<Vec<crate::api::library::LibraryPatch>, flutter_ru
 }
 
 impl SseEncode for StreamSink<Vec<crate::api::wire::Patch>, flutter_rust_bridge::for_generated::SseCodec> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        unimplemented!("")
+    }
+}
+
+impl SseEncode for StreamSink<crate::api::phone::PhoneCall, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         unimplemented!("")
@@ -10412,6 +10716,16 @@ impl SseEncode for Vec<crate::api::wire::Patch> {
     }
 }
 
+impl SseEncode for Vec<crate::api::phone::PhoneSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::phone::PhoneSong>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library_wire::PlanView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11479,6 +11793,96 @@ impl SseEncode for crate::api::library_wire::PeopleView {
         <Option<crate::api::library_wire::Backups>>::sse_encode(self.backups, serializer);
         <String>::sse_encode(self.setup_email, serializer);
         <bool>::sse_encode(self.setup_asked, serializer);
+    }
+}
+
+impl SseEncode for crate::api::phone::PhoneCall {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::phone::PhoneCall::SetQueue { songs, at, play } => {
+                <i32>::sse_encode(0, serializer);
+                <Vec<crate::api::phone::PhoneSong>>::sse_encode(songs, serializer);
+                <f64>::sse_encode(at, serializer);
+                <bool>::sse_encode(play, serializer);
+            }
+            crate::api::phone::PhoneCall::SetUpcoming { songs } => {
+                <i32>::sse_encode(1, serializer);
+                <Vec<crate::api::phone::PhoneSong>>::sse_encode(songs, serializer);
+            }
+            crate::api::phone::PhoneCall::Play => {
+                <i32>::sse_encode(2, serializer);
+            }
+            crate::api::phone::PhoneCall::Pause => {
+                <i32>::sse_encode(3, serializer);
+            }
+            crate::api::phone::PhoneCall::Seek { seconds } => {
+                <i32>::sse_encode(4, serializer);
+                <f64>::sse_encode(seconds, serializer);
+            }
+            crate::api::phone::PhoneCall::Stop => {
+                <i32>::sse_encode(5, serializer);
+            }
+            crate::api::phone::PhoneCall::SetTransition { crossfade } => {
+                <i32>::sse_encode(6, serializer);
+                <f64>::sse_encode(crossfade, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::api::phone::PhoneEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::phone::PhoneEvent::State {
+                key,
+                playing,
+                position,
+                duration,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(key, serializer);
+                <bool>::sse_encode(playing, serializer);
+                <f64>::sse_encode(position, serializer);
+                <Option<f64>>::sse_encode(duration, serializer);
+            }
+            crate::api::phone::PhoneEvent::Advance { key } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<String>>::sse_encode(key, serializer);
+            }
+            crate::api::phone::PhoneEvent::Ended { key } => {
+                <i32>::sse_encode(2, serializer);
+                <Option<String>>::sse_encode(key, serializer);
+            }
+            crate::api::phone::PhoneEvent::Failed { key, message } => {
+                <i32>::sse_encode(3, serializer);
+                <Option<String>>::sse_encode(key, serializer);
+                <String>::sse_encode(message, serializer);
+            }
+            crate::api::phone::PhoneEvent::Sounding { key, codec, rate, bits } => {
+                <i32>::sse_encode(4, serializer);
+                <String>::sse_encode(key, serializer);
+                <String>::sse_encode(codec, serializer);
+                <u32>::sse_encode(rate, serializer);
+                <u32>::sse_encode(bits, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::api::phone::PhoneSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.key, serializer);
+        <String>::sse_encode(self.url, serializer);
+        <String>::sse_encode(self.title, serializer);
     }
 }
 

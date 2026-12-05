@@ -9,6 +9,7 @@
 import 'api/engine.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
+import 'api/phone.dart';
 import 'api/player.dart';
 import 'api/texts.dart';
 import 'api/wire.dart';
@@ -50,6 +51,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<List<Patch>> dco_decode_StreamSink_list_patch_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<PhoneCall> dco_decode_StreamSink_phone_call_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -176,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeopleView dco_decode_box_autoadd_people_view(dynamic raw);
+
+  @protected
+  PhoneEvent dco_decode_box_autoadd_phone_event(dynamic raw);
 
   @protected
   PlaybackQueue dco_decode_box_autoadd_playback_queue(dynamic raw);
@@ -431,6 +438,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Patch> dco_decode_list_patch(dynamic raw);
+
+  @protected
+  List<PhoneSong> dco_decode_list_phone_song(dynamic raw);
 
   @protected
   List<PlanView> dco_decode_list_plan_view(dynamic raw);
@@ -697,6 +707,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeopleView dco_decode_people_view(dynamic raw);
 
   @protected
+  PhoneCall dco_decode_phone_call(dynamic raw);
+
+  @protected
+  PhoneEvent dco_decode_phone_event(dynamic raw);
+
+  @protected
+  PhoneSong dco_decode_phone_song(dynamic raw);
+
+  @protected
   PlanView dco_decode_plan_view(dynamic raw);
 
   @protected
@@ -914,6 +933,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<PhoneCall> sse_decode_StreamSink_phone_call_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
@@ -1044,6 +1068,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeopleView sse_decode_box_autoadd_people_view(SseDeserializer deserializer);
+
+  @protected
+  PhoneEvent sse_decode_box_autoadd_phone_event(SseDeserializer deserializer);
 
   @protected
   PlaybackQueue sse_decode_box_autoadd_playback_queue(
@@ -1321,6 +1348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Patch> sse_decode_list_patch(SseDeserializer deserializer);
+
+  @protected
+  List<PhoneSong> sse_decode_list_phone_song(SseDeserializer deserializer);
 
   @protected
   List<PlanView> sse_decode_list_plan_view(SseDeserializer deserializer);
@@ -1639,6 +1669,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeopleView sse_decode_people_view(SseDeserializer deserializer);
 
   @protected
+  PhoneCall sse_decode_phone_call(SseDeserializer deserializer);
+
+  @protected
+  PhoneEvent sse_decode_phone_event(SseDeserializer deserializer);
+
+  @protected
+  PhoneSong sse_decode_phone_song(SseDeserializer deserializer);
+
+  @protected
   PlanView sse_decode_plan_view(SseDeserializer deserializer);
 
   @protected
@@ -1874,6 +1913,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_phone_call_Sse(
+    RustStreamSink<PhoneCall> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
@@ -2056,6 +2101,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_people_view(
     PeopleView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_phone_event(
+    PhoneEvent self,
     SseSerializer serializer,
   );
 
@@ -2403,6 +2454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_patch(List<Patch> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_phone_song(
+    List<PhoneSong> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_plan_view(List<PlanView> self, SseSerializer serializer);
@@ -2808,6 +2865,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_people_view(PeopleView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_phone_call(PhoneCall self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_phone_event(PhoneEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_phone_song(PhoneSong self, SseSerializer serializer);
 
   @protected
   void sse_encode_plan_view(PlanView self, SseSerializer serializer);

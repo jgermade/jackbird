@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The phone's player (PlayerChannel.kt drives it).
+    implementation(project(":jackbird-player"))
+}

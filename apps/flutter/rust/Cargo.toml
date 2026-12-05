@@ -12,12 +12,17 @@ crate-type = ["cdylib", "staticlib"]
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 jackbird-api = { path = "../../../crates/api" }
-jackbird-audio = { path = "../../../crates/audio", features = ["device"] }
+jackbird-audio = { path = "../../../crates/audio" }
 jackbird-core = { path = "../../../crates/core" }
 jackbird-tags = { path = "../../../crates/tags" }
 jackbird-ui-engine = { path = "../../../crates/ui-engine" }
 jackbird-ui-engine-host = { path = "../../../crates/ui-engine-host" }
 serde_json = "=1.0.145"
+
+# The desktop's devices (cpal and each system's exclusive path); Android plays in the phone's own
+# player instead (src/api/phone.rs: Media3, crates/player/android/core).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+jackbird-audio = { path = "../../../crates/audio", features = ["device"] }
 
 # Not the workspace's lints: flutter_rust_bridge's generated code (src/frb_generated.rs) is not
 # written to them, and its expansion needs `frb_expand`. `unsafe_code` is "deny": the generated
