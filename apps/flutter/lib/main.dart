@@ -1,10 +1,10 @@
 // jackbird drawn by Flutter over the UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 // P6): the library's engine, read natively (`rust/src/api/library.rs`), drawn with the Deck
-// (lib/deck/) in the system's tone. P0's slice, over the old engine, is `lib/spike.dart` until the
-// end of P6.
+// (lib/deck/) in the system's tone.
 //
 // The session is kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
-// `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one.
+// `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one; with
+// `JACKBIRD_MEASURE=1` too, the app times itself on it and quits (lib/measure.dart).
 
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, Platform;
@@ -21,6 +21,7 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
+import 'measure.dart';
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/frb_generated.dart';
 
@@ -32,17 +33,22 @@ Future<void> main() async {
   await RustLib.init();
   startPhone();
   final model = LibraryModel()..start();
+  await model.started;
   final player = PlayerModel()..start();
   idleLine = 1 + Random().nextInt(12);
   final data = dataFolder();
   // The folders kept, then the music kept: the same track, at the same second.
   final reopened = await model.restore('${await data}/session.json');
   final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
-  if (folder != null && reopened.isEmpty && Directory(folder).existsSync()) {
+  final measuring = Platform.environment['JACKBIRD_MEASURE'] == '1';
+  if (folder != null && reopened.isEmpty && Directory(folder).existsSync() && !measuring) {
     await model.open(folder);
   }
   await keepServer(model, File('${await data}/server.json'));
   runApp(JackbirdApp(model: model, player: player));
+  if (measuring && folder != null) {
+    await measure(model, folder, Platform.environment['JACKBIRD_CHECK_REPORT']);
+  }
 }
 
 /// The server the person connected to and the sessions its answers gave, kept in `file` across a

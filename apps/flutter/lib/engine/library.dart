@@ -268,10 +268,18 @@ class LibraryModel extends ChangeNotifier {
     return null;
   }
 
+  final Completer<void> _started = Completer();
+
+  /// Done when the library answers: its first batch (empty) has come (`start_library`).
+  Future<void> get started => _started.future;
+
   /// Starts the library: every change to its view models comes through here.
   void start() {
-    engine.startLibrary().listen(apply);
-    tellChoices();
+    engine.startLibrary().listen((patches) {
+      if (!_started.isCompleted) _started.complete();
+      apply(patches);
+    });
+    started.then((_) => tellChoices());
   }
 
   /// Opens a folder of this device as a tab in front; its root's id.

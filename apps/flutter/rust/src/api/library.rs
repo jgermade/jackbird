@@ -1315,9 +1315,14 @@ pub(crate) fn bridge() -> Result<&'static Arc<Bridge>, String> {
     BRIDGE.get().ok_or_else(|| "the library is not started".into())
 }
 
-/// Starts the library (once): every change to its view models goes to `patches`.
+/// Starts the library (once): every change to its view models goes to `patches`. Its first batch
+/// is empty and says the library answers from now on: each call runs on a thread of the bridge's
+/// pool, so one Dart makes after this one may run before it, and would find no library (Dart waits
+/// for that batch, `LibraryModel.started`). Started again, the new stream gets that batch alone.
 pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
-    BRIDGE.get_or_init(|| {
+    let mut fresh = Some(patches);
+    let bridge = BRIDGE.get_or_init(|| {
+        let patches = fresh.take().expect("taken once");
         let started: Arc<OnceLock<Arc<Bridge>>> = Arc::new(OnceLock::new());
         let later = Arc::clone(&started);
         let host = LibraryHost::start(move |sent| {
@@ -1364,6 +1369,10 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
         let _ = started.set(Arc::clone(&bridge));
         bridge
     });
+    let _ = match fresh {
+        Some(again) => again.add(Vec::new()),
+        None => bridge.patches.add(Vec::new()),
+    };
 }
 
 /// Opens a folder of this device as a tab in front, read natively: its root's id.

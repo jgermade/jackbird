@@ -15,7 +15,7 @@ assets such as styles, fonts and images, and the texts' catalogues in `locales/`
 | Folder | What | May import |
 | --- | --- | --- |
 | `src/helpers/` | Pure TypeScript functions, ideally with no package dependencies. Every helper has a `.test.ts` beside it; coverage stays at 90% or more of lines, branches and functions. | `src/helpers/` |
-| `src/lib/` | Factories, services and stores (`$reactive`): the executors of the UI engine's effects (each source's reading and writing), the stores the engine's patches keep, and what the engine does not do yet (editing, playlists, the queue: P3–P5 of `ROADMAP/2026-12-03/jackbird-rust-ui-engine.md`). | `src/helpers/`, `src/lib/`, `src/lib/ui-engine/`, packages |
+| `src/lib/` | Factories, services and stores (`$reactive`): the executors of the UI engine's effects (each source's reading and writing), the stores the engine's patches keep, and what only the web's interface does (the iPod, the samples, its own player). | `src/helpers/`, `src/lib/`, `src/lib/ui-engine/`, packages |
 | `src/lib/ui-engine/` | The bridge to the UI engine (`crates/ui-engine`): its WebAssembly build, or the desktop app's own process (`LibraryHost`); the mirror that puts its patches in the stores; the runner of its effects. Only `src/lib/` reaches it; views read the stores. | what `src/lib/` may |
 | `src/components/`, `theme/default/components/` | jq79 components that depend on no store: only on themselves and on helpers. | `src/helpers/`, components |
 | `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above but `src/lib/ui-engine/` |
@@ -95,7 +95,9 @@ engine's types (`apps/flutter/rust/src/api/library_wire.rs`, the engine's defini
 their serde attributes left out). When one of those types changes, its mirror changes with it,
 and `flutter_rust_bridge_codegen generate` is run again in `apps/flutter/` (a mirror that differs
 fails to compile). `test/library_native_test.dart` runs the bridge against the built library
-(`JACKBIRD_RUST_LIB`) and a folder (`JACKBIRD_LIBRARY_FOLDER`).
+(`JACKBIRD_RUST_LIB`) and a folder (`JACKBIRD_LIBRARY_FOLDER`). What each interface draws, and where the engine and its
+effects run for each, is in `docs/architecture.md` ("The interfaces"): a new rule goes in the
+engine, and every interface draws it.
 
 The Flutter app draws with the Deck (`apps/flutter/lib/deck/`): its `tokens.dart` is generated
 from `theme/default/tokens.css` by `node scripts/deck-tokens.mjs` (never edited; `npm test` fails

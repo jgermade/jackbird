@@ -198,6 +198,27 @@ of the app (`src-tauri/src/lib.rs`) over `crates/core`:
 
 `crates/core` has no Tauri in it: the service (S1, planned) will put it behind HTTP.
 
+## The interfaces
+
+One engine, `crates/ui-engine` (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md), holds the
+interface's state and rules: the library (roots, tree, Details, search, verifier, session),
+editing, playlists, the queue, the album lookup, the menus and dialogs, the account. It draws
+nothing. Each interface draws its view models and sends it what the person did. Where the engine
+runs, and who runs its effects, is the only difference:
+
+| Interface | Draws with | The engine runs | Its effects run | The music plays in |
+| --- | --- | --- | --- | --- |
+| The browser | jq79 (`src/views/`) and the theme's CSS | in the page, as WebAssembly (`crates/ui-engine-wasm`) | in the page (`src/lib/ui-engine/library.ts`, over `src/lib/sources/`) | the page's `<audio>` |
+| The desktop app (Tauri) | the same page, in the system's webview | in the app's process (`crates/ui-engine-host`'s `LibraryHost`) | a desktop folder's natively, every other root's in the page | `crates/audio`, natively |
+| Tauri on a phone | the same page | in the page, as WebAssembly | in the page (a phone's folders through the plugin) | Media3, `crates/player/android` |
+| The Flutter app (`apps/flutter/`) | Flutter, with the Deck (`lib/deck/`) | in the app's process (`LibraryHost`, the bridge `rust/src/api/library.rs`) | all natively: a folder, a server's music, a phone's folder (`rust/src/tree.rs`) | `crates/audio`; on Android Media3, `crates/player/android` |
+
+The web's interface also opens an iPod and the samples, which the Flutter app does not yet. The
+Flutter app's view models cross as typed Dart classes (flutter_rust_bridge); the page's as the
+engine's JSON. The texts are keys and their parameters, said by each interface from the same
+catalogues (`locales/`). `node scripts/measure-apps.mjs` times both native apps on a large folder
+(the start, the first rows, every tag read, a folder opened, a scroll, a search).
+
 ## The service
 
 `jackbird-service` (`crates/service`, since S1) puts `crates/core` behind HTTP and serves the web

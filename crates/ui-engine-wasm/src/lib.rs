@@ -2,11 +2,11 @@
 //! D3), built for `wasm32-unknown-unknown` by `scripts/build-wasm.mjs` and driven by
 //! `src/lib/ui-engine/wasm.ts`. `crates/tags-wasm`'s pattern: no bindings crate, the module owns an
 //! input and an output buffer and exports a few functions over them; here the requests and answers
-//! are the wire's JSON (`jackbird_ui_engine::wire`).
+//! are the library's JSON (`jackbird_ui_engine::library`).
 //!
 //! A call goes: `engine_input(len)` gives where to copy an `Input` into the module's memory;
-//! `engine_run` takes it and returns 0 (the output is the `Output`) or 1 (the output is the error,
-//! as text); `engine_snapshot` puts every view model in the output; `engine_output_ptr` and
+//! `library_run` takes it and returns 0 (the output is the `Output`) or 1 (the output is the error,
+//! as text); `library_snapshot` puts every view model in the output; `engine_output_ptr` and
 //! `engine_output_len` say where the answer is, and `engine_release` drops it. The page's effects
 //! (its folders, its files) are run by the page, which gives their outcomes back as inputs.
 //!
@@ -16,7 +16,6 @@
 
 use jackbird_ui_engine::library::{self, Clock, Library};
 use jackbird_ui_engine::text::Collator;
-use jackbird_ui_engine::{Engine, Input};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
@@ -84,7 +83,6 @@ impl Collator for Page {
 }
 
 thread_local! {
-    static ENGINE: RefCell<Engine> = RefCell::new(Engine::with_collator(Box::new(Page)));
     static LIBRARY: RefCell<Library> = RefCell::new(Library::new(Box::new(PageClock), Box::new(Page)));
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -102,35 +100,7 @@ pub extern "C" fn engine_input(len: usize) -> *mut u8 {
     })
 }
 
-/// Runs the input on the engine: 0 and the `Output` as JSON, or 1 and why the input was refused.
-#[allow(unsafe_code)]
-#[unsafe(no_mangle)]
-pub extern "C" fn engine_run() -> u32 {
-    let request = INPUT.with_borrow_mut(std::mem::take);
-    // Read as text, as `.meta/` is: one JSON reader in the module, not two (P2 step 8's measure).
-    let read = std::str::from_utf8(&request).map_err(|error| error.to_string());
-    let (status, answer) =
-        match read.and_then(|text| serde_json::from_str::<Input>(text).map_err(|error| error.to_string())) {
-            Ok(input) => {
-                let output = ENGINE.with_borrow_mut(|engine| engine.input(input));
-                (0, serde_json::to_vec(&output).unwrap_or_default())
-            }
-            Err(error) => (1, format!("the input: {error}").into_bytes()),
-        };
-    OUTPUT.with_borrow_mut(|output| *output = answer);
-    status
-}
-
-/// Puts every view model in the output, as JSON: what a page that starts draws first.
-#[allow(unsafe_code)]
-#[unsafe(no_mangle)]
-pub extern "C" fn engine_snapshot() -> u32 {
-    let patches = ENGINE.with_borrow_mut(Engine::snapshot);
-    OUTPUT.with_borrow_mut(|output| *output = serde_json::to_vec(&patches).unwrap_or_default());
-    0
-}
-
-/// The library's `engine_run` (P2, `jackbird_ui_engine::library`): its `Input` taken from the
+/// Runs the input on the library (P2, `jackbird_ui_engine::library`): its `Input` taken from the
 /// input buffer, 0 and its `Output`, or 1 and the error.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
@@ -184,31 +154,8 @@ pub extern "C" fn engine_release() {
 mod tests {
     use super::*;
 
-    fn call(request: &[u8]) -> (u32, String) {
-        engine_input(request.len());
-        INPUT.with_borrow_mut(|input| input.copy_from_slice(request));
-        let status = engine_run();
-        let out = OUTPUT.with_borrow(Clone::clone);
-        assert_eq!(engine_output_len(), out.len());
-        engine_release();
-        (status, String::from_utf8(out).unwrap())
-    }
-
     #[test]
-    fn an_intent_gives_its_requests_and_patches() {
-        let (status, out) = call(br#"{"intent":{"type":"openFolder"}}"#);
-        assert_eq!(status, 0);
-        assert!(
-            out.starts_with(r#"{"requests":[{"id":1,"effect":{"type":"pickFolder"}}]"#),
-            "{out}"
-        );
-        assert_eq!(engine_snapshot(), 0);
-        let snapshot = OUTPUT.with_borrow(Clone::clone);
-        assert!(String::from_utf8(snapshot).unwrap().contains(r#""part":"tabs""#));
-    }
-
-    #[test]
-    fn the_library_takes_its_inputs_too() {
+    fn the_library_takes_its_inputs_and_refuses_a_bad_one() {
         let request = br#"{"intent":{"type":"addRoot","id":"r","label":"Music"}}"#;
         engine_input(request.len());
         INPUT.with_borrow_mut(|input| input.copy_from_slice(request));
@@ -221,12 +168,5 @@ mod tests {
         engine_input(1);
         INPUT.with_borrow_mut(|input| input.copy_from_slice(b"{"));
         assert_eq!(library_run(), 1);
-    }
-
-    #[test]
-    fn a_bad_input_is_refused_with_why() {
-        let (status, out) = call(b"{");
-        assert_eq!(status, 1);
-        assert!(out.starts_with("the input:"));
     }
 }

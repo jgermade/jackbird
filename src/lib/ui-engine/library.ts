@@ -92,7 +92,7 @@ function started(): Promise<Send> {
 
 async function startWasm(): Promise<Send> {
   const { load } = await import("./wasm");
-  const library = (await load()).library;
+  const library = await load();
   return (input) => handle(library.input(input));
 }
 

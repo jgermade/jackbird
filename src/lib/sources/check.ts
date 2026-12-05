@@ -132,23 +132,30 @@ async function settled(): Promise<void> {
   }
 }
 
-/** Waits until `ready` says so (or 120 s); how long it took, in milliseconds. */
+/** Waits until `ready` says so (or ten minutes: a large folder's measure); how long it took, in milliseconds. */
 async function until(ready: () => boolean): Promise<number> {
   const start = performance.now();
-  for (let step = 0; step < 24000 && !ready(); step += 1) await wait(5);
+  for (let step = 0; step < 120000 && !ready(); step += 1) await wait(5);
   return Math.round(performance.now() - start);
 }
 
 /** Two frames: what was put in the store is drawn. */
 const drawn = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
+/** What the measure's search looks for: in its folder (200 artists × 10 albums), ten artists. */
+const MEASURE_QUERY = "Artist 01";
+
 /**
  * The library's times on a large folder (P2, step 7: `JACKBIRD_CHECK_MEASURE`), opened as a person
- * opens one: until its tree's first rows are drawn, until every file is read, a folder opened, and
- * a scroll of the tree.
+ * opens one, in its first view: until its first rows are drawn, until every file is read, a folder
+ * opened, a scroll, and a search (P6, step 7, as the Flutter app's: apps/flutter/lib/measure.dart,
+ * driven by scripts/measure-apps.mjs).
  */
 async function measure(folder: string): Promise<Record<string, unknown>> {
   const { act, shelf } = await import("../ui-engine/library");
+  await drawn();
+  // When the page's first frame was drawn, for the driver to tell from when it started the app.
+  const drawnAt = Date.now();
   const source = await restoreSource(folder);
   if (!source) throw new Error("the folder could not be opened");
   const rows = (): number => document.querySelectorAll('.library [role="treeitem"]').length;
@@ -159,7 +166,7 @@ async function measure(folder: string): Promise<Record<string, unknown>> {
   const root = (): (typeof library.roots)[number] | undefined => library.roots.find((one) => one.source.saved === folder);
   const read = Math.round(performance.now() - start) + (await until(() => !!root() && !root()?.loadingMetadata && root()?.tracks.length === 20000));
   await wait(1000);
-  const folderRow = shelf.rows.data.find((row) => row.kind === "album" && !row.leaf && !row.expanded);
+  const folderRow = shelf.rows.data.find((row) => row.kind !== "track" && !row.expanded);
   let opened = -1;
   if (folderRow) {
     const before = shelf.rows;
@@ -177,7 +184,15 @@ async function measure(folder: string): Promise<Record<string, unknown>> {
     await drawn();
     scrolled = Math.round(performance.now() - at);
   }
-  return { measure: { tracks: root()?.tracks.length ?? 0, native: isNativeRoot(root()?.id ?? ""), firstRows, read, opened, scrolled, rowsDrawn: rows() } };
+  const searching = performance.now();
+  act({ type: "search", query: MEASURE_QUERY });
+  await until(() => shelf.found.data.query === MEASURE_QUERY);
+  await drawn();
+  const searched = Math.round(performance.now() - searching);
+  const found = shelf.found.data.total;
+  return {
+    measure: { drawnAt, tracks: root()?.tracks.length ?? 0, native: isNativeRoot(root()?.id ?? ""), firstRows, read, opened, scrolled, searched, found, rowsDrawn: rows() }
+  };
 }
 
 /** What the library holds: each root's path, how many tracks it shows, and whether the app's engine reads it (P2, step 7). */

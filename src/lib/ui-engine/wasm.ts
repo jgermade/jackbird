@@ -1,17 +1,14 @@
 // The UI engine as WebAssembly (crates/ui-engine-wasm), for the browser's page: the glue over its
-// exports, written by hand as lib/tags/wasm.ts is (no bindings crate). An input goes in as the
-// wire's JSON and the output comes out as JSON. See RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md
+// exports, written by hand as lib/tags/wasm.ts is (no bindings crate). The library's input goes in
+// as its JSON and the output comes out as JSON. See RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md
 // (D3, P0). The module is built by scripts/build-wasm.mjs into `./engine.wasm`.
 
 import type { LibraryInput, LibraryOutput, LibraryPatch } from "./library-wire";
 import { engineText } from "./text";
-import type { Input, Output, Patch } from "./wire";
 
 type Exports = {
   memory: WebAssembly.Memory;
   engine_input(length: number): number;
-  engine_run(): number;
-  engine_snapshot(): number;
   engine_output_ptr(): number;
   engine_output_len(): number;
   engine_release(): void;
@@ -19,17 +16,12 @@ type Exports = {
   library_snapshot(): number;
 };
 
-/** The engine in this page. */
+/** The library's engine in this page (P2). */
 export type WasmEngine = {
   /** Takes one input: the effects to run, and the view models that changed. */
-  input(input: Input): Output;
+  input(input: LibraryInput): LibraryOutput;
   /** Every view model as it is. */
-  snapshot(): Patch[];
-  /** The library (P2): its own inputs and view models, in the same module. */
-  library: {
-    input(input: LibraryInput): LibraryOutput;
-    snapshot(): LibraryPatch[];
-  };
+  snapshot(): LibraryPatch[];
 };
 
 const encoder = new TextEncoder();
@@ -90,17 +82,10 @@ export function engineOf(instance: WebAssembly.Instance): WasmEngine {
     return text;
   };
   return {
-    input: (input) => JSON.parse(run(input, () => exports.engine_run())) as Output,
+    input: (input) => JSON.parse(run(input, () => exports.library_run())) as LibraryOutput,
     snapshot() {
-      exports.engine_snapshot();
-      return JSON.parse(answer()) as Patch[];
-    },
-    library: {
-      input: (input) => JSON.parse(run(input, () => exports.library_run())) as LibraryOutput,
-      snapshot() {
-        exports.library_snapshot();
-        return JSON.parse(answer()) as LibraryPatch[];
-      }
+      exports.library_snapshot();
+      return JSON.parse(answer()) as LibraryPatch[];
     }
   };
 }

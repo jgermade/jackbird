@@ -1,20 +1,22 @@
 # jackbird in Flutter
 
 jackbird drawn by Flutter over the UI engine (`crates/ui-engine`), through flutter_rust_bridge and
-the same native host as the desktop app (`crates/ui-engine-host`). P6 draws the library here, step
-by step: the plan and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md`. Its
+the same native host as the desktop app (`crates/ui-engine-host`): the library, its dialogs, the
+queue and the player, a server's music, and on Android the phone's player and folders (P6; the plan
+and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md`). What it draws beside
+the other interfaces is in `docs/architecture.md` ("The interfaces"); the web's iPod and samples
+are not here yet. Its
 ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
 
 - `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/playing.rs` and
-  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder;
-  `src/api/engine.rs`, P0's), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
+  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
   where the player is; `lib/library/`: what draws them (the faceplate, the queue, the menus, the
   toasts and the dialogs: `dialogs.dart`, `selection.dart`, `lookup.dart`, the server's `account.dart`,
   their parts in `form.dart`);
-  `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck.
-- `lib/spike.dart` and `lib/engine/view.dart`: P0's slice over the old engine, until P6 ends.
+  `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck; `lib/measure.dart`: the
+  app timed on a large folder.
 - `rust_builder/`: cargokit, which builds the crate within `flutter build`.
 - `android/`: the Android app; `app/src/main/kotlin/…/PlayerChannel.kt`, the plugin over the
   phone's player (`crates/player/android/core`, which Tauri's plugin drives too), included as the
@@ -90,6 +92,10 @@ JACKBIRD_AUDIO=capture JACKBIRD_LIBRARY_FOLDER=<fixtures copy> JACKBIRD_PLAYER_F
 
 The player's own tests (over the capture output) are the crate's: `cargo test -p rust_lib_jackbird`.
 
-P0's slice: `flutter run -d linux -t lib/spike.dart`. `JACKBIRD_SPIKE_FOLDER=<folder>` opens that
-folder at once, with no dialog; with `JACKBIRD_SPIKE_MEASURE=1` too, the app measures itself on it,
-prints the times and quits.
+The app timed on a large folder, as the desktop app is (the start, the first rows, every tag read,
+a folder opened, a scroll, a search; the folder fresh, then from its `.meta/`), from the
+repository's root, on the release build:
+
+```bash
+xvfb-run -a node scripts/measure-apps.mjs flutter apps/flutter/build/linux/x64/release/bundle/jackbird <folder>
+```
