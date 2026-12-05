@@ -6,6 +6,7 @@
 import 'api/engine.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
+import 'api/player.dart';
 import 'api/texts.dart';
 import 'api/wire.dart';
 
@@ -170,6 +171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlaybackQueue dco_decode_box_autoadd_playback_queue(dynamic raw);
+
+  @protected
+  PlayerStatus dco_decode_box_autoadd_player_status(dynamic raw);
 
   @protected
   PlaylistDialogView dco_decode_box_autoadd_playlist_dialog_view(dynamic raw);
@@ -604,6 +608,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
 
   @protected
+  PlayerStatus? dco_decode_opt_box_autoadd_player_status(dynamic raw);
+
+  @protected
   ReleaseTrack? dco_decode_opt_box_autoadd_release_track(dynamic raw);
 
   @protected
@@ -674,6 +681,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlayerAct dco_decode_player_act(dynamic raw);
+
+  @protected
+  PlayerStatus dco_decode_player_status(dynamic raw);
 
   @protected
   Playlist dco_decode_playlist(dynamic raw);
@@ -1000,6 +1010,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlaybackQueue sse_decode_box_autoadd_playback_queue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlayerStatus sse_decode_box_autoadd_player_status(
     SseDeserializer deserializer,
   );
 
@@ -1490,6 +1505,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PlayerStatus? sse_decode_opt_box_autoadd_player_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReleaseTrack? sse_decode_opt_box_autoadd_release_track(
     SseDeserializer deserializer,
   );
@@ -1574,6 +1594,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlayerAct sse_decode_player_act(SseDeserializer deserializer);
+
+  @protected
+  PlayerStatus sse_decode_player_status(SseDeserializer deserializer);
 
   @protected
   Playlist sse_decode_playlist(SseDeserializer deserializer);
@@ -1972,6 +1995,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_playback_queue(
     PlaybackQueue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_player_status(
+    PlayerStatus self,
     SseSerializer serializer,
   );
 
@@ -2585,6 +2614,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_player_status(
+    PlayerStatus? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_release_track(
     ReleaseTrack? self,
     SseSerializer serializer,
@@ -2694,6 +2729,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_player_act(PlayerAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_player_status(PlayerStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_playlist(Playlist self, SseSerializer serializer);

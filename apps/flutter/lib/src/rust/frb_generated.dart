@@ -6,6 +6,7 @@
 import 'api/engine.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
+import 'api/player.dart';
 import 'api/texts.dart';
 import 'api/wire.dart';
 
@@ -73,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 596287745;
+  int get rustContentHash => -1981623058;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -104,6 +105,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<String> crateApiLibraryOpenLibraryFolder({required String path});
+
+  Future<void> crateApiPlayerPlayerSeek({required double seconds});
+
+  PlayerStatus? crateApiPlayerPlayerStatus();
+
+  Future<void> crateApiPlayerPlayerToggle();
 
   Future<List<String>> crateApiLibraryRestoreLibrary({required String file});
 
@@ -328,6 +335,83 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "open_library_folder", argNames: ["path"]);
 
   @override
+  Future<void> crateApiPlayerPlayerSeek({required double seconds}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_f_64(seconds, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPlayerPlayerSeekConstMeta,
+        argValues: [seconds],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerPlayerSeekConstMeta =>
+      const TaskConstMeta(debugName: "player_seek", argNames: ["seconds"]);
+
+  @override
+  PlayerStatus? crateApiPlayerPlayerStatus() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_player_status,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerPlayerStatusConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerPlayerStatusConstMeta =>
+      const TaskConstMeta(debugName: "player_status", argNames: []);
+
+  @override
+  Future<void> crateApiPlayerPlayerToggle() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPlayerPlayerToggleConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerPlayerToggleConstMeta =>
+      const TaskConstMeta(debugName: "player_toggle", argNames: []);
+
+  @override
   Future<List<String>> crateApiLibraryRestoreLibrary({required String file}) {
     return handler.executeNormal(
       NormalTask(
@@ -337,7 +421,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 11,
             port: port_,
           );
         },
@@ -363,7 +447,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -388,7 +472,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 13,
             port: port_,
           );
         },
@@ -424,7 +508,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 11,
+              funcId: 14,
               port: port_,
             );
           },
@@ -458,7 +542,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 12,
+              funcId: 15,
               port: port_,
             );
           },
@@ -914,6 +998,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlaybackQueue dco_decode_box_autoadd_playback_queue(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_playback_queue(raw);
+  }
+
+  @protected
+  PlayerStatus dco_decode_box_autoadd_player_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_player_status(raw);
   }
 
   @protected
@@ -1526,15 +1616,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           choice: dco_decode_opt_box_autoadd_replace(raw[1]),
         );
       case 32:
-        return LibraryIntent_ClearQueue();
+        return LibraryIntent_RemoveFromQueue(at: dco_decode_u_32(raw[1]));
       case 33:
+        return LibraryIntent_MoveInQueue(
+          from: dco_decode_u_32(raw[1]),
+          to: dco_decode_u_32(raw[2]),
+          queued: dco_decode_opt_box_autoadd_bool(raw[3]),
+        );
+      case 34:
+        return LibraryIntent_ClearUpcoming();
+      case 35:
+        return LibraryIntent_ClearPlayed();
+      case 36:
+        return LibraryIntent_ClearQueue();
+      case 37:
         return LibraryIntent_OpenMenu(
           target: dco_decode_box_autoadd_menu_for(raw[1]),
           facts: dco_decode_box_autoadd_menu_facts(raw[2]),
         );
-      case 34:
+      case 38:
         return LibraryIntent_ChooseMenu(id: dco_decode_String(raw[1]));
-      case 35:
+      case 39:
         return LibraryIntent_Account(
           act: dco_decode_box_autoadd_account_act(raw[1]),
           job: dco_decode_opt_box_autoadd_u_64(raw[2]),
@@ -2376,6 +2478,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlayerStatus? dco_decode_opt_box_autoadd_player_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_player_status(raw);
+  }
+
+  @protected
   ReleaseTrack? dco_decode_opt_box_autoadd_release_track(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_release_track(raw);
@@ -2558,6 +2666,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlayerAct dco_decode_player_act(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return PlayerAct.values[raw as int];
+  }
+
+  @protected
+  PlayerStatus dco_decode_player_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return PlayerStatus(
+      key: dco_decode_opt_String(arr[0]),
+      playing: dco_decode_bool(arr[1]),
+      position: dco_decode_f_64(arr[2]),
+      duration: dco_decode_f_64(arr[3]),
+      codec: dco_decode_opt_String(arr[4]),
+      rate: dco_decode_u_32(arr[5]),
+      bits: dco_decode_u_32(arr[6]),
+      failed: dco_decode_opt_String(arr[7]),
+    );
   }
 
   @protected
@@ -3761,6 +3887,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlayerStatus sse_decode_box_autoadd_player_status(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_player_status(deserializer));
+  }
+
+  @protected
   PlaylistDialogView sse_decode_box_autoadd_playlist_dialog_view(
     SseDeserializer deserializer,
   ) {
@@ -4424,15 +4558,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_choice = sse_decode_opt_box_autoadd_replace(deserializer);
         return LibraryIntent_AnswerReplace(choice: var_choice);
       case 32:
-        return LibraryIntent_ClearQueue();
+        var var_at = sse_decode_u_32(deserializer);
+        return LibraryIntent_RemoveFromQueue(at: var_at);
       case 33:
+        var var_from = sse_decode_u_32(deserializer);
+        var var_to = sse_decode_u_32(deserializer);
+        var var_queued = sse_decode_opt_box_autoadd_bool(deserializer);
+        return LibraryIntent_MoveInQueue(
+          from: var_from,
+          to: var_to,
+          queued: var_queued,
+        );
+      case 34:
+        return LibraryIntent_ClearUpcoming();
+      case 35:
+        return LibraryIntent_ClearPlayed();
+      case 36:
+        return LibraryIntent_ClearQueue();
+      case 37:
         var var_target = sse_decode_box_autoadd_menu_for(deserializer);
         var var_facts = sse_decode_box_autoadd_menu_facts(deserializer);
         return LibraryIntent_OpenMenu(target: var_target, facts: var_facts);
-      case 34:
+      case 38:
         var var_id = sse_decode_String(deserializer);
         return LibraryIntent_ChooseMenu(id: var_id);
-      case 35:
+      case 39:
         var var_act = sse_decode_box_autoadd_account_act(deserializer);
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         return LibraryIntent_Account(act: var_act, job: var_job);
@@ -5750,6 +5900,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlayerStatus? sse_decode_opt_box_autoadd_player_status(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_player_status(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ReleaseTrack? sse_decode_opt_box_autoadd_release_track(
     SseDeserializer deserializer,
   ) {
@@ -6054,6 +6217,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return PlayerAct.values[inner];
+  }
+
+  @protected
+  PlayerStatus sse_decode_player_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_opt_String(deserializer);
+    var var_playing = sse_decode_bool(deserializer);
+    var var_position = sse_decode_f_64(deserializer);
+    var var_duration = sse_decode_f_64(deserializer);
+    var var_codec = sse_decode_opt_String(deserializer);
+    var var_rate = sse_decode_u_32(deserializer);
+    var var_bits = sse_decode_u_32(deserializer);
+    var var_failed = sse_decode_opt_String(deserializer);
+    return PlayerStatus(
+      key: var_key,
+      playing: var_playing,
+      position: var_position,
+      duration: var_duration,
+      codec: var_codec,
+      rate: var_rate,
+      bits: var_bits,
+      failed: var_failed,
+    );
   }
 
   @protected
@@ -7428,6 +7614,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_player_status(
+    PlayerStatus self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_player_status(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_playlist_dialog_view(
     PlaylistDialogView self,
     SseSerializer serializer,
@@ -8021,17 +8216,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryIntent_AnswerReplace(choice: final choice):
         sse_encode_i_32(31, serializer);
         sse_encode_opt_box_autoadd_replace(choice, serializer);
-      case LibraryIntent_ClearQueue():
+      case LibraryIntent_RemoveFromQueue(at: final at):
         sse_encode_i_32(32, serializer);
-      case LibraryIntent_OpenMenu(target: final target, facts: final facts):
+        sse_encode_u_32(at, serializer);
+      case LibraryIntent_MoveInQueue(
+        from: final from,
+        to: final to,
+        queued: final queued,
+      ):
         sse_encode_i_32(33, serializer);
+        sse_encode_u_32(from, serializer);
+        sse_encode_u_32(to, serializer);
+        sse_encode_opt_box_autoadd_bool(queued, serializer);
+      case LibraryIntent_ClearUpcoming():
+        sse_encode_i_32(34, serializer);
+      case LibraryIntent_ClearPlayed():
+        sse_encode_i_32(35, serializer);
+      case LibraryIntent_ClearQueue():
+        sse_encode_i_32(36, serializer);
+      case LibraryIntent_OpenMenu(target: final target, facts: final facts):
+        sse_encode_i_32(37, serializer);
         sse_encode_box_autoadd_menu_for(target, serializer);
         sse_encode_box_autoadd_menu_facts(facts, serializer);
       case LibraryIntent_ChooseMenu(id: final id):
-        sse_encode_i_32(34, serializer);
+        sse_encode_i_32(38, serializer);
         sse_encode_String(id, serializer);
       case LibraryIntent_Account(act: final act, job: final job):
-        sse_encode_i_32(35, serializer);
+        sse_encode_i_32(39, serializer);
         sse_encode_box_autoadd_account_act(act, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
     }
@@ -9198,6 +9409,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_player_status(
+    PlayerStatus? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_player_status(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_release_track(
     ReleaseTrack? self,
     SseSerializer serializer,
@@ -9481,6 +9705,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_player_act(PlayerAct self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_player_status(PlayerStatus self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.key, serializer);
+    sse_encode_bool(self.playing, serializer);
+    sse_encode_f_64(self.position, serializer);
+    sse_encode_f_64(self.duration, serializer);
+    sse_encode_opt_String(self.codec, serializer);
+    sse_encode_u_32(self.rate, serializer);
+    sse_encode_u_32(self.bits, serializer);
+    sse_encode_opt_String(self.failed, serializer);
   }
 
   @protected

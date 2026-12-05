@@ -8,9 +8,12 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jackbird/engine/player.dart';
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/player.dart';
+import 'package:jackbird/src/rust/api/wire.dart' as wire;
 import 'package:jackbird/src/rust/frb_generated.dart';
 
 import 'faces.dart';
@@ -70,13 +73,25 @@ void main() {
     if (lib != null) await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
   });
 
-  Future<void> shot(WidgetTester tester, String name, Size size, Brightness tone, List<LibraryPatch> patches) async {
+  Future<void> shot(
+    WidgetTester tester,
+    String name,
+    Size size,
+    Brightness tone,
+    List<LibraryPatch> patches, {
+    PlayerModel? player,
+    bool queue = false,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.platformBrightnessTestValue = tone;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.pumpWidget(JackbirdApp(model: Heard()..apply(patches), onOpen: () {}));
+    await tester.pumpWidget(JackbirdApp(model: Heard()..apply(patches), player: player, onOpen: () {}));
+    if (queue) {
+      await tester.tap(find.byKey(const ValueKey('queue-key')));
+      await tester.pumpAndSettle();
+    }
     // The marks' pictures load from the bundle.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
@@ -89,6 +104,50 @@ void main() {
     for (final MapEntry(key: name, value: tone) in tones.entries) {
       testWidgets('the library at $size, $name', (tester) async {
         await shot(tester, 'library-$size-$name', at, tone, library());
+      }, skip: lib == null);
+    }
+  }
+
+  // The second song playing, the queue named after its album.
+  final queued = [
+    ...library(),
+    LibraryPatch.queue(
+      QueueView(
+        queue: const PlaybackQueue(
+          items: [
+            QueueItem(rootId: 'a', trackId: 'a/1.mp3'),
+            QueueItem(rootId: 'a', trackId: 'a/2.mp3'),
+          ],
+          sourceLabel: '',
+        ),
+        label: const wire.Text(key: '{text}', params: {'text': 'Album A'}, texts: {}),
+        index: 1,
+        repeat: Repeat.all,
+        upcoming: Uint32List.fromList([0]),
+        hasNext: true,
+        hasPrevious: true,
+        asking: false,
+        sound: const Sound(transition: Transition.gapless, crossfadeSeconds: 6),
+      ),
+    ),
+  ];
+  PlayerModel sounding() => PlayerModel(
+    read: () => const PlayerStatus(
+      key: 'a:a/2.mp3',
+      playing: true,
+      position: 65,
+      duration: 205,
+      codec: 'FLAC',
+      rate: 96000,
+      bits: 24,
+    ),
+    toggle: () async {},
+    seek: (_) async {},
+  )..refresh();
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    for (final MapEntry(key: name, value: tone) in tones.entries) {
+      testWidgets('playing, the queue open, at $size, $name', (tester) async {
+        await shot(tester, 'playing-$size-$name', at, tone, queued, player: sounding(), queue: true);
       }, skip: lib == null);
     }
   }

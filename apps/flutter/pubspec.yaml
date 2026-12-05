@@ -74,6 +74,7 @@ flutter:
   # their OFL licences beside them (fonts/README.md).
   assets:
     - assets/marks/
+    - assets/brand/
 
   fonts:
     - family: IBM Plex Sans

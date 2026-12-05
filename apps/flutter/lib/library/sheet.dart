@@ -198,6 +198,26 @@ class AlbumCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // The album played from its first song, the queue named after it.
+                  if (root != null)
+                    DeckKey(
+                      key: ValueKey('play-album:${album.key}'),
+                      label: words('lists.playLabel', {'name': album.title}),
+                      variant: KeyVariant.ghost,
+                      size: KeySize.sm,
+                      square: true,
+                      onPressed: () => model.send(
+                        engine.LibraryIntent.playTracks(
+                          root: root,
+                          tracks: [for (final disc in album.discs) ...disc.trackIds],
+                          at: 0,
+                          label: album.title,
+                          toggle: false,
+                          shuffle: false,
+                        ),
+                      ),
+                      child: const Glyph(Glyphs.play),
+                    ),
                 ],
               ),
             ),
@@ -220,8 +240,8 @@ class AlbumCard extends StatelessWidget {
   }
 }
 
-/// A song in Details: its number, title, artist (when not the album's), length and codec; its box
-/// picks it.
+/// A song in Details: its number, title, artist (when not the album's), length and codec; tapped,
+/// it plays; its box picks it.
 class SongRow extends StatelessWidget {
   const SongRow({super.key, required this.model, required this.track, this.albumArtist = ''});
   final LibraryModel model;
@@ -237,13 +257,15 @@ class SongRow extends StatelessWidget {
     return ListRow(
       key: ValueKey('song:${track.id}'),
       chosen: selected,
+      playing: model.currentKey == '${model.active?.id}:${track.id}',
       lead: tags.trackNumber,
       label: tags.title.isEmpty ? track.name : tags.title,
       sub: tags.artist == albumArtist ? '' : tags.artist,
       meta: length == null ? '' : minutes(length),
       format: codecOf(track),
       selectable: true,
-      onSelect: pick,
+      // A song tapped plays (what Details shows becomes the queue); its box picks it.
+      onSelect: () => model.send(engine.LibraryIntent.play(track: track.id, how: How.play)),
       onPick: pick,
     );
   }

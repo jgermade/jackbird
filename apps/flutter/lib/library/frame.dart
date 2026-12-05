@@ -1,6 +1,7 @@
-// The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 steps 1 and 2): the
-// roots as tabs, "open folder", what the library says, and under them the library's pane
-// (`shelf.dart`) beside Details (`sheet.dart`). Everything drawn is the engine's (`LibraryModel`);
+// The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 steps 1 to 3): the
+// faceplate (`faceplate.dart`: the display, the transport, the queue's key), the roots as tabs,
+// "open folder", what the library says, and under them the library's pane (`shelf.dart`) beside
+// Details (`sheet.dart`); on a phone the keys in a footer. Everything drawn is the engine's (`LibraryModel`);
 // what the person does goes back as intents. On a phone (720px and less) the tabs are one, with a
 // drop-down, and the library and Details two panes a swipe apart.
 
@@ -8,9 +9,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../deck/deck.dart';
 import '../engine/library.dart';
+import '../engine/player.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/texts.dart' as texts;
 import '../src/rust/api/wire.dart' as wire;
+import 'faceplate.dart';
+import 'queue.dart';
 import 'sheet.dart';
 import 'shelf.dart';
 
@@ -36,8 +40,9 @@ List<TabItem> tabItems(LibraryModel model) => [
 
 /// The library: its tabs, its notice, the active root's rows; "open folder" when none is open.
 class LibraryFrame extends StatefulWidget {
-  const LibraryFrame({super.key, required this.model, required this.onOpen});
+  const LibraryFrame({super.key, required this.model, required this.player, required this.onOpen});
   final LibraryModel model;
+  final PlayerModel player;
 
   /// "Open folder": the system's dialog, then the folder as a tab.
   final VoidCallback onOpen;
@@ -49,6 +54,17 @@ class LibraryFrame extends StatefulWidget {
 class _LibraryFrameState extends State<LibraryFrame> {
   /// A phone's two panes, the library and Details, a swipe apart.
   final panes = PageController();
+
+  /// The queue is open.
+  bool queueOpen = false;
+
+  /// The queue's key: opens the queue (closed by its own means).
+  Future<void> openQueue(BuildContext context, bool phone) async {
+    if (queueOpen) return;
+    setState(() => queueOpen = true);
+    await showQueue(context, model: widget.model, player: widget.player, phone: phone);
+    if (mounted) setState(() => queueOpen = false);
+  }
 
   @override
   void dispose() {
@@ -105,10 +121,18 @@ class _LibraryFrameState extends State<LibraryFrame> {
         end: [OpenKey(onOpen: widget.onOpen)],
       ),
     );
+    final player = widget.player;
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Faceplate(
+            model: model,
+            player: player,
+            phone: phone,
+            queueOpen: queueOpen,
+            onQueue: () => openQueue(context, phone),
+          ),
           tabs,
           if (notice != null)
             Padding(
@@ -156,6 +180,8 @@ class _LibraryFrameState extends State<LibraryFrame> {
                     ),
             ),
           ),
+          if (phone)
+            FooterKeys(model: model, player: player, queueOpen: queueOpen, onQueue: () => openQueue(context, phone)),
         ],
       ),
     );

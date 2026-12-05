@@ -89,7 +89,7 @@ void main() {
     expect(model.sent, [const LibraryIntent.setView(view: LibraryView.albumsByArtist)]);
   }, skip: lib == null);
 
-  testWidgets("Details: the scope's breadcrumb, its albums and their songs", (tester) async {
+  testWidgets("Details: the scope's breadcrumb, its albums and their songs, played", (tester) async {
     final model = await draw(
       tester,
       patches: [
@@ -126,10 +126,19 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('crumbs')), matching: find.text('Files')));
     await tester.tap(find.text('Second song'));
+    await tester.tap(find.byKey(const ValueKey('play-album:someone|album a')));
     await tester.pump();
     expect(model.sent, [
       const LibraryIntent.currentRow(),
-      const LibraryIntent.pick(track: 'a/2.mp3', range: false),
+      const LibraryIntent.play(track: 'a/2.mp3', how: How.play),
+      const LibraryIntent.playTracks(
+        root: 'a',
+        tracks: ['a/1.mp3', 'a/2.mp3'],
+        at: 0,
+        label: 'Album A',
+        toggle: false,
+        shuffle: false,
+      ),
     ]);
   }, skip: lib == null);
 

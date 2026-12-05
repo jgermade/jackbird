@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`, `keep_covers`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`, `keep_covers`, `keep_playback`, `tell`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
@@ -276,6 +276,30 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// Keep, save first, or replace.
     Replace? choice,
   }) = LibraryIntent_AnswerReplace;
+
+  /// A track of the queue out (not the current one).
+  const factory LibraryIntent.removeFromQueue({
+    /// Its place.
+    required int at,
+  }) = LibraryIntent_RemoveFromQueue;
+
+  /// A track of the queue moved; `queued`, when given: queued on purpose there, or suggested.
+  const factory LibraryIntent.moveInQueue({
+    /// Its place.
+    required int from,
+
+    /// Where to.
+    required int to,
+
+    /// Queued on purpose there.
+    bool? queued,
+  }) = LibraryIntent_MoveInQueue;
+
+  /// Every track after the current one out.
+  const factory LibraryIntent.clearUpcoming() = LibraryIntent_ClearUpcoming;
+
+  /// Every track before the current one out.
+  const factory LibraryIntent.clearPlayed() = LibraryIntent_ClearPlayed;
 
   /// The queue emptied.
   const factory LibraryIntent.clearQueue() = LibraryIntent_ClearQueue;

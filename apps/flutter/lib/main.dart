@@ -7,14 +7,19 @@
 // `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one.
 
 import 'dart:io' show Directory, Platform;
+import 'dart:math' show Random;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deck/deck.dart';
 import 'engine/library.dart';
+import 'engine/player.dart';
+import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
+import 'src/rust/api/library.dart' as engine;
 import 'src/rust/frb_generated.dart';
 
 /// Where the app keeps what it keeps (the session).
@@ -25,13 +30,16 @@ Future<String> dataFolder() async =>
 Future<void> main() async {
   await RustLib.init();
   final model = LibraryModel()..start();
+  final player = PlayerModel()..start();
+  idleLine = 1 + Random().nextInt(12);
   final data = dataFolder();
+  // The folders kept, then the music kept: the same track, at the same second.
   final reopened = await model.restore('${await data}/session.json');
   final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
   if (folder != null && reopened.isEmpty && Directory(folder).existsSync()) {
     await model.open(folder);
   }
-  runApp(JackbirdApp(model: model));
+  runApp(JackbirdApp(model: model, player: player));
 }
 
 /// "Open folder": the system's folder dialog, then the folder as a tab in front.
@@ -41,8 +49,12 @@ Future<void> openFolder(LibraryModel model) async {
 }
 
 class JackbirdApp extends StatelessWidget {
-  const JackbirdApp({super.key, required this.model, this.onOpen});
+  JackbirdApp({super.key, required this.model, PlayerModel? player, this.onOpen})
+    : player = player ?? PlayerModel(read: () => null, toggle: () async {}, seek: (_) async {});
   final LibraryModel model;
+
+  /// The native player (the tests give one of their own, or one that plays nothing).
+  final PlayerModel player;
 
   /// "Open folder" (the tests give their own; the system's dialog otherwise).
   final VoidCallback? onOpen;
@@ -69,11 +81,16 @@ class JackbirdApp extends StatelessWidget {
               color: tone.bg,
               child: DefaultTextStyle(
                 style: TextStyle(fontFamily: DeckType.fontSans, color: tone.fg),
-                child: ListenableBuilder(
-                  listenable: model,
-                  builder: (context, _) => LibraryFrame(
-                    model: model,
-                    onOpen: onOpen ?? () => openFolder(model),
+                child: MediaKeys(
+                  model: model,
+                  player: player,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([model, player]),
+                    builder: (context, _) => LibraryFrame(
+                      model: model,
+                      player: player,
+                      onOpen: onOpen ?? () => openFolder(model),
+                    ),
                   ),
                 ),
               ),
@@ -83,4 +100,50 @@ class JackbirdApp extends StatelessWidget {
       },
     ),
   );
+}
+
+/// The keyboard's media keys, wherever the focus is: play or pause, the next track, the previous one.
+class MediaKeys extends StatefulWidget {
+  const MediaKeys({super.key, required this.model, required this.player, required this.child});
+  final LibraryModel model;
+  final PlayerModel player;
+  final Widget child;
+
+  @override
+  State<MediaKeys> createState() => _MediaKeysState();
+}
+
+class _MediaKeysState extends State<MediaKeys> {
+  bool heard(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final model = widget.model;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        (key == LogicalKeyboardKey.mediaPlay && !widget.player.playing) ||
+        (key == LogicalKeyboardKey.mediaPause && widget.player.playing)) {
+      widget.player.toggle();
+    } else if (key == LogicalKeyboardKey.mediaTrackNext) {
+      model.send(const engine.LibraryIntent.queueNext());
+    } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
+      model.send(const engine.LibraryIntent.queuePrevious());
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(heard);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(heard);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -2,6 +2,7 @@
 // tokens (tokens.dart, generated from theme/default/tokens.css by scripts/deck-tokens.mjs).
 
 export 'codec_mark.dart';
+export 'key.dart';
 export 'list_row.dart';
 export 'panel.dart';
 export 'tabs.dart';

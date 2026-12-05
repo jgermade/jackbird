@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 596287745;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1981623058;
 
 // Section: executor
 
@@ -237,6 +237,85 @@ fn wire__crate__api__library__open_library_folder_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::open_library_folder(api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__player__player_seek_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_seek",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_seconds = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::player::player_seek(api_seconds)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__player__player_status_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_status",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_status())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__player__player_toggle_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_toggle",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::player::player_toggle()?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2215,9 +2294,29 @@ impl SseDecode for crate::api::library::LibraryIntent {
                 return crate::api::library::LibraryIntent::AnswerReplace { choice: var_choice };
             }
             32 => {
-                return crate::api::library::LibraryIntent::ClearQueue;
+                let mut var_at = <u32>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::RemoveFromQueue { at: var_at };
             }
             33 => {
+                let mut var_from = <u32>::sse_decode(deserializer);
+                let mut var_to = <u32>::sse_decode(deserializer);
+                let mut var_queued = <Option<bool>>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::MoveInQueue {
+                    from: var_from,
+                    to: var_to,
+                    queued: var_queued,
+                };
+            }
+            34 => {
+                return crate::api::library::LibraryIntent::ClearUpcoming;
+            }
+            35 => {
+                return crate::api::library::LibraryIntent::ClearPlayed;
+            }
+            36 => {
+                return crate::api::library::LibraryIntent::ClearQueue;
+            }
+            37 => {
                 let mut var_target = <crate::api::library_wire::MenuFor>::sse_decode(deserializer);
                 let mut var_facts = <crate::api::library_wire::MenuFacts>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::OpenMenu {
@@ -2225,11 +2324,11 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     facts: var_facts,
                 };
             }
-            34 => {
+            38 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ChooseMenu { id: var_id };
             }
-            35 => {
+            39 => {
                 let mut var_act = <crate::api::library_wire::AccountAct>::sse_decode(deserializer);
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Account {
@@ -3675,6 +3774,17 @@ impl SseDecode for Option<crate::api::library_wire::PlaybackQueue> {
     }
 }
 
+impl SseDecode for Option<crate::api::player::PlayerStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::player::PlayerStatus>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::ReleaseTrack> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3982,6 +4092,30 @@ impl SseDecode for crate::api::library_wire::PlayerAct {
             1 => crate::api::library_wire::PlayerAct::Toggle,
             2 => crate::api::library_wire::PlayerAct::Restart,
             _ => unreachable!("Invalid variant for PlayerAct: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::PlayerStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_key = <Option<String>>::sse_decode(deserializer);
+        let mut var_playing = <bool>::sse_decode(deserializer);
+        let mut var_position = <f64>::sse_decode(deserializer);
+        let mut var_duration = <f64>::sse_decode(deserializer);
+        let mut var_codec = <Option<String>>::sse_decode(deserializer);
+        let mut var_rate = <u32>::sse_decode(deserializer);
+        let mut var_bits = <u32>::sse_decode(deserializer);
+        let mut var_failed = <Option<String>>::sse_decode(deserializer);
+        return crate::api::player::PlayerStatus {
+            key: var_key,
+            playing: var_playing,
+            position: var_position,
+            duration: var_duration,
+            codec: var_codec,
+            rate: var_rate,
+            bits: var_bits,
+            failed: var_failed,
         };
     }
 }
@@ -5052,10 +5186,12 @@ fn pde_ffi_dispatcher_primary_impl(
         5 => wire__crate__api__library__library_may_write_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
         7 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__engine__snapshot_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__engine__start_engine_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__engine__snapshot_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__engine__start_engine_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5069,7 +5205,8 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5964,18 +6101,30 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
             crate::api::library::LibraryIntent::AnswerReplace { choice } => {
                 [31.into_dart(), choice.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::ClearQueue => [32.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::OpenMenu { target, facts } => [
+            crate::api::library::LibraryIntent::RemoveFromQueue { at } => {
+                [32.into_dart(), at.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryIntent::MoveInQueue { from, to, queued } => [
                 33.into_dart(),
+                from.into_into_dart().into_dart(),
+                to.into_into_dart().into_dart(),
+                queued.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::LibraryIntent::ClearUpcoming => [34.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearPlayed => [35.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearQueue => [36.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::OpenMenu { target, facts } => [
+                37.into_dart(),
                 target.into_into_dart().into_dart(),
                 facts.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                [34.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [38.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::Account { act, job } => [
-                35.into_dart(),
+                39.into_dart(),
                 act.into_into_dart().into_dart(),
                 job.into_into_dart().into_dart(),
             ]
@@ -6778,6 +6927,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Play
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PlayerAct> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::PlayerStatus {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.key.into_into_dart().into_dart(),
+            self.playing.into_into_dart().into_dart(),
+            self.position.into_into_dart().into_dart(),
+            self.duration.into_into_dart().into_dart(),
+            self.codec.into_into_dart().into_dart(),
+            self.rate.into_into_dart().into_dart(),
+            self.bits.into_into_dart().into_dart(),
+            self.failed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::PlayerStatus {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::PlayerStatus> for crate::api::player::PlayerStatus {
+    fn into_into_dart(self) -> crate::api::player::PlayerStatus {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -8664,20 +8835,36 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <i32>::sse_encode(31, serializer);
                 <Option<crate::api::library_wire::Replace>>::sse_encode(choice, serializer);
             }
-            crate::api::library::LibraryIntent::ClearQueue => {
+            crate::api::library::LibraryIntent::RemoveFromQueue { at } => {
                 <i32>::sse_encode(32, serializer);
+                <u32>::sse_encode(at, serializer);
+            }
+            crate::api::library::LibraryIntent::MoveInQueue { from, to, queued } => {
+                <i32>::sse_encode(33, serializer);
+                <u32>::sse_encode(from, serializer);
+                <u32>::sse_encode(to, serializer);
+                <Option<bool>>::sse_encode(queued, serializer);
+            }
+            crate::api::library::LibraryIntent::ClearUpcoming => {
+                <i32>::sse_encode(34, serializer);
+            }
+            crate::api::library::LibraryIntent::ClearPlayed => {
+                <i32>::sse_encode(35, serializer);
+            }
+            crate::api::library::LibraryIntent::ClearQueue => {
+                <i32>::sse_encode(36, serializer);
             }
             crate::api::library::LibraryIntent::OpenMenu { target, facts } => {
-                <i32>::sse_encode(33, serializer);
+                <i32>::sse_encode(37, serializer);
                 <crate::api::library_wire::MenuFor>::sse_encode(target, serializer);
                 <crate::api::library_wire::MenuFacts>::sse_encode(facts, serializer);
             }
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                <i32>::sse_encode(34, serializer);
+                <i32>::sse_encode(38, serializer);
                 <String>::sse_encode(id, serializer);
             }
             crate::api::library::LibraryIntent::Account { act, job } => {
-                <i32>::sse_encode(35, serializer);
+                <i32>::sse_encode(39, serializer);
                 <crate::api::library_wire::AccountAct>::sse_encode(act, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
             }
@@ -9889,6 +10076,16 @@ impl SseEncode for Option<crate::api::library_wire::PlaybackQueue> {
     }
 }
 
+impl SseEncode for Option<crate::api::player::PlayerStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::player::PlayerStatus>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::ReleaseTrack> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10162,6 +10359,20 @@ impl SseEncode for crate::api::library_wire::PlayerAct {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::player::PlayerStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.key, serializer);
+        <bool>::sse_encode(self.playing, serializer);
+        <f64>::sse_encode(self.position, serializer);
+        <f64>::sse_encode(self.duration, serializer);
+        <Option<String>>::sse_encode(self.codec, serializer);
+        <u32>::sse_encode(self.rate, serializer);
+        <u32>::sse_encode(self.bits, serializer);
+        <Option<String>>::sse_encode(self.failed, serializer);
     }
 }
 

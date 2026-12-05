@@ -17,6 +17,7 @@
 //! to keep, and go back with `library_token`). A passkey is the browser's: refused here.
 
 use crate::frb_generated::StreamSink;
+use crate::playing::{Files, Playing, Tell};
 use flutter_rust_bridge::frb;
 use jackbird_api::CoverJson;
 use jackbird_ui_engine::Text;
@@ -472,6 +473,24 @@ pub enum LibraryIntent {
         /// Keep, save first, or replace.
         choice: Option<Replace>,
     },
+    /// A track of the queue out (not the current one).
+    RemoveFromQueue {
+        /// Its place.
+        at: u32,
+    },
+    /// A track of the queue moved; `queued`, when given: queued on purpose there, or suggested.
+    MoveInQueue {
+        /// Its place.
+        from: u32,
+        /// Where to.
+        to: u32,
+        /// Queued on purpose there.
+        queued: Option<bool>,
+    },
+    /// Every track after the current one out.
+    ClearUpcoming,
+    /// Every track before the current one out.
+    ClearPlayed,
     /// The queue emptied.
     ClearQueue,
     /// A menu opened: its items come as a `Menu` patch.
@@ -550,6 +569,10 @@ impl From<LibraryIntent> for Intent {
                 crossfade_seconds: crossfade_seconds.into(),
             },
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
+            LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
+            LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },
+            LibraryIntent::ClearUpcoming => Intent::ClearUpcoming,
+            LibraryIntent::ClearPlayed => Intent::ClearPlayed,
             LibraryIntent::ClearQueue => Intent::ClearQueue,
             LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
             LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
@@ -564,7 +587,7 @@ struct Order {
     waiting: BTreeMap<u64, Sent>,
 }
 
-struct Bridge {
+pub(crate) struct Bridge {
     host: LibraryHost,
     patches: StreamSink<Vec<LibraryPatch>>,
     order: Mutex<Order>,
@@ -574,6 +597,10 @@ struct Bridge {
     paths: Mutex<HashMap<String, String>>,
     /// Where the covers a folder could not keep are kept (beside the session).
     covers: Mutex<Option<PathBuf>>,
+    /// The app's player, following the queue (P6 step 3).
+    pub(crate) playing: Arc<Playing>,
+    /// Where the music is kept across a restart (beside the session).
+    playback: Mutex<Option<PathBuf>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -587,6 +614,7 @@ impl Bridge {
     /// Sends what the engine gave, in order, and answers the effects it handed to the interface.
     fn deliver(&self, sent: Sent) {
         let mut answers = Vec::new();
+        let mut told = Vec::new();
         {
             let mut order = self.order.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             let seq = sent.seq;
@@ -600,6 +628,15 @@ impl Bridge {
                     server: kept.server,
                     token: kept.token,
                 });
+                // The player follows the queue, in the order the engine sent it, before the app draws it.
+                for patch in &one.patches {
+                    match patch {
+                        Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
+                        Patch::Player { act } => told.extend(self.playing.act(*act)),
+                        Patch::KeepPlayback { saved } => self.keep_playback(saved),
+                        _ => {}
+                    }
+                }
                 // A session kept first: what follows may need it.
                 let patches: Vec<LibraryPatch> =
                     tokens.chain(one.patches.into_iter().map(LibraryPatch::from)).collect();
@@ -618,6 +655,27 @@ impl Bridge {
             let next = self.host.input(Input::Done(done));
             self.deliver(next);
         }
+        for intent in told {
+            self.tell(intent);
+        }
+    }
+
+    /// Sends the engine something (what the player said), and delivers what it gives.
+    pub(crate) fn tell(&self, intent: Intent) {
+        let sent = self.host.input(Input::Intent(intent));
+        self.deliver(sent);
+    }
+
+    /// The music to keep across a restart, written beside the session ("" for none: removed).
+    fn keep_playback(&self, saved: &str) {
+        let Some(file) = held(&self.playback).clone() else {
+            return;
+        };
+        let _ = if saved.is_empty() {
+            std::fs::remove_file(&file)
+        } else {
+            std::fs::write(&file, saved)
+        };
     }
 
     /// An effect the host handed to the interface, answered; none when no outcome is waited for.
@@ -699,7 +757,7 @@ impl Bridge {
     }
 }
 
-fn bridge() -> Result<&'static Arc<Bridge>, String> {
+pub(crate) fn bridge() -> Result<&'static Arc<Bridge>, String> {
     BRIDGE.get().ok_or_else(|| "the library is not started".into())
 }
 
@@ -713,6 +771,16 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
                 bridge.deliver(sent);
             }
         });
+        let files: Files = Box::new(|root, track| {
+            let folder = held(&bridge().ok()?.paths).get(root).cloned()?;
+            jackbird_core::Root::open(&folder).ok()?.resolve(track).ok()
+        });
+        let tell: Tell = Box::new(|intent| {
+            if let Ok(bridge) = bridge() {
+                bridge.tell(intent);
+            }
+        });
+        let playing = Playing::start(crate::api::player::outputs(), files, tell);
         let bridge = Arc::new(Bridge {
             host,
             patches,
@@ -723,6 +791,8 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             keeping: Mutex::new(None),
             paths: Mutex::new(HashMap::new()),
             covers: Mutex::new(None),
+            playing,
+            playback: Mutex::new(None),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -753,6 +823,14 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
         active: kept.active_root_id,
     }));
     bridge.deliver(sent);
+    // The music kept before the app closed, once its folders are open again: the same queue and
+    // track, at the same second, playing if it was.
+    let playback = Path::new(&file).with_file_name("playback.json");
+    let saved = std::fs::read_to_string(&playback).ok();
+    *held(&bridge.playback) = Some(playback);
+    if saved.is_some() {
+        bridge.tell(Intent::RestorePlayback { saved });
+    }
     Ok(reopened)
 }
 

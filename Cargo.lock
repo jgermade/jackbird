@@ -4196,6 +4196,7 @@ version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "jackbird-api",
+ "jackbird-audio",
  "jackbird-core",
  "jackbird-ui-engine",
  "jackbird-ui-engine-host",
