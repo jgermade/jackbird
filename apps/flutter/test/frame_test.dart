@@ -7,59 +7,13 @@ import 'dart:io';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/wire.dart' as wire;
 import 'package:jackbird/src/rust/frb_generated.dart';
 
-/// A model whose intents are heard instead of sent.
-class Heard extends LibraryModel {
-  final sent = <LibraryIntent>[];
-
-  @override
-  Future<void> send(LibraryIntent intent) async => sent.add(intent);
-}
-
-RootView root(String id, {bool active = false, bool loading = false, List<String> selected = const []}) => RootView(
-  id: id,
-  label: id.toUpperCase(),
-  active: active,
-  caps: const Caps(
-    bulk: true,
-    listed: false,
-    readOnly: false,
-    sums: true,
-    ipod: false,
-    ipodApple: false,
-    allTracks: false,
-    family: false,
-    shared: false,
-  ),
-  loading: loading,
-  loaded: 3,
-  total: 9,
-  view: LibraryView.files,
-  expandedAlbums: const [],
-  activeRowKey: 'a/1.mp3',
-  selected: selected,
-);
-
-const rows = [
-  TreeRow(key: 'a', kind: TreeRowKind.album, album: 'a', label: 'Album A', depth: 0, expanded: true),
-  TreeRow(
-    key: 'a/1.mp3',
-    kind: TreeRowKind.track,
-    album: 'a',
-    label: 'First song',
-    depth: 1,
-    trackId: 'a/1.mp3',
-    trackNumber: '1',
-    artist: 'Someone',
-    format: 'MP3',
-  ),
-];
+import 'library_fixtures.dart';
 
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
@@ -90,7 +44,7 @@ void main() {
     expect(opened, 1);
   }, skip: lib == null);
 
-  testWidgets('the roots as tabs, the notice, the rows; what the person does is sent', (tester) async {
+  testWidgets('the roots as tabs, the notice, the tree; what the person does is sent', (tester) async {
     final model = await draw(
       tester,
       patches: [
@@ -106,33 +60,163 @@ void main() {
     expect(find.text('Album A'), findsOneWidget);
     expect(find.text('First song'), findsOneWidget);
     expect(find.text('Someone'), findsOneWidget);
+    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'nothing in scope: Details says what it is for');
 
     await tester.tap(find.text('First song'));
     await tester.tap(find.text('Album A'));
     await tester.tap(find.text('B'));
     await tester.pump();
     expect(model.sent, [
-      const LibraryIntent.currentRow(row: 'a/1.mp3'),
-      const LibraryIntent.pick(track: 'a/1.mp3', range: false),
+      const LibraryIntent.followRow(row: 'a/1.mp3'),
       const LibraryIntent.currentRow(row: 'a'),
       const LibraryIntent.toggleFolder(folder: 'a'),
       const LibraryIntent.selectRoot(root: 'b'),
     ]);
   }, skip: lib == null);
 
-  testWidgets('on a phone, the tabs are one with a drop-down', (tester) async {
+  testWidgets('the view chosen from its menu', (tester) async {
+    final model = await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('view-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Albums by artist').last);
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.setView(view: LibraryView.albumsByArtist)]);
+  }, skip: lib == null);
+
+  testWidgets("Details: the scope's breadcrumb, its albums and their songs", (tester) async {
+    final model = await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true, selected: const ['a/2.mp3'])]),
+        LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/1.mp3', 'First song', 1), song('a/2.mp3', 'Second song', 2)], removed: const []),
+        const LibraryPatch.shelf(
+          ShelfPatch(
+            root: 'a',
+            rows: rows,
+            scope: ScopeView(label: 'Album A', trackIds: ['a/1.mp3', 'a/2.mp3'], ordered: false, whole: false),
+            crumbs: [Crumb(label: 'Files'), Crumb(key: 'a', label: 'Album A')],
+            albums: [
+              AlbumView(
+                key: 'someone|album a',
+                title: 'Album A',
+                artist: 'Someone',
+                year: '2001',
+                genre: 'Rock',
+                discs: [
+                  DiscView(number: 1, trackIds: ['a/1.mp3']),
+                  DiscView(number: 2, trackIds: ['a/2.mp3']),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    expect(find.text('Someone · 2001 · Rock'), findsOneWidget);
+    expect(find.text('2 tracks'), findsOneWidget, reason: "the catalogue's counted words");
+    expect(find.text('CD 2'), findsOneWidget, reason: 'two discs, each headed');
+    expect(find.text('Second song'), findsOneWidget);
+    expect(find.text('3:25'), findsNWidgets(2), reason: 'their lengths');
+
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('crumbs')), matching: find.text('Files')));
+    await tester.tap(find.text('Second song'));
+    await tester.pump();
+    expect(model.sent, [
+      const LibraryIntent.currentRow(),
+      const LibraryIntent.pick(track: 'a/2.mp3', range: false),
+    ]);
+  }, skip: lib == null);
+
+  testWidgets("the Playlists view's cards: each list's songs, one not in the library muted", (tester) async {
+    await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.playlists)]),
+        const LibraryPatch.shelf(
+          ShelfPatch(
+            root: 'a',
+            rows: [],
+            lists: [
+              ListCard(
+                key: 'p',
+                name: 'Road',
+                kind: ListKind.playlist,
+                trackIds: ['a/1.mp3'],
+                durationMs: 125000,
+                entries: [
+                  ListEntry(key: 'p:0', index: 0, trackId: 'a/1.mp3', title: 'First song', sub: 'Someone', missing: false),
+                  ListEntry(key: 'p:1', index: 1, title: 'Lost song', sub: '', missing: true),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    expect(find.text('Road'), findsOneWidget);
+    expect(find.text('1 track · 2:05'), findsOneWidget);
+    expect(find.text('Not in the library'), findsOneWidget);
+  }, skip: lib == null);
+
+  testWidgets('what the search finds takes Details; a choice goes to it and ends the search', (tester) async {
+    final model = await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        const LibraryPatch.search(
+          SearchView(
+            query: 'so',
+            artists: [SearchGroup(key: 'someone', kind: GroupKind.artist, title: 'Someone', sub: '', trackId: 'a/1.mp3', count: 2)],
+            albums: [],
+            results: [SearchResult(id: 'a/1.mp3', title: 'First song', artist: 'Someone', album: 'Album A', duration: '1:40', codec: 'MP3')],
+            total: 1,
+          ),
+        ),
+      ],
+    );
+    expect(find.text('ARTISTS'), findsOneWidget);
+    expect(find.text('SONGS'), findsOneWidget);
+    expect(find.text('Someone - Album A'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('found:song:a/1.mp3')));
+    await tester.tap(find.byKey(const ValueKey('found:artist:someone')));
+    await tester.pump();
+    expect(model.sent, [
+      const LibraryIntent.showTrack(root: 'a', track: 'a/1.mp3', details: true),
+      const LibraryIntent.search(query: ''),
+      const LibraryIntent.goToGroup(track: 'a/1.mp3', group: Group.artist),
+      const LibraryIntent.search(query: ''),
+    ]);
+  }, skip: lib == null);
+
+  testWidgets("on a phone: the tabs' drop-down, the levels, and Details a swipe away", (tester) async {
     final model = Heard()
       ..apply([
         LibraryPatch.roots(roots: [root('a', active: true), root('b')]),
-        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows, levels: Levels(open: [rows[0]], rows: [rows[1]]))),
       ]);
     size(tester, const Size(400, 800));
     await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    expect(find.byKey(const ValueKey('shelf-levels')), findsOneWidget);
     expect(find.text('First song'), findsOneWidget);
     await tester.tap(find.text('A'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('B').last);
     await tester.pumpAndSettle();
-    expect(model.sent, [const LibraryIntent.selectRoot(root: 'b')]);
+    await tester.tap(find.text('Album A'));
+    await tester.tap(find.text('First song'));
+    await tester.pumpAndSettle();
+    expect(model.sent, [
+      const LibraryIntent.selectRoot(root: 'b'),
+      const LibraryIntent.leaveLevel(row: 'a'),
+      const LibraryIntent.currentRow(row: 'a/1.mp3'),
+    ]);
+    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in');
   }, skip: lib == null);
 }

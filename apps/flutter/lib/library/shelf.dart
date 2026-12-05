@@ -1,0 +1,290 @@
+// The library's pane (P6 step 2): the view the active root is listed by, the search field, and its
+// rows, as `src/views/library.html` draws them. On a computer the tree: a folder (or group) becomes
+// current and opens or closes, a song's row is followed, a song's box picks it. On a phone the
+// levels: the open folders above what the last one holds; a folder's row enters it, an open one's
+// leaves it, and a song (or a folder with nothing to enter) shows in Details.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../deck/deck.dart';
+import '../engine/library.dart';
+import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart' hide TextField;
+import 'frame.dart' show words;
+
+/// The views a root can be listed by, in the web's order, and their names in the catalogues.
+const viewLabels = {
+  LibraryView.files: 'views.files',
+  LibraryView.playlists: 'views.playlists',
+  LibraryView.artists: 'views.artists',
+  LibraryView.albumsByArtist: 'views.albumsByArtist',
+  LibraryView.albums: 'views.albums',
+  LibraryView.compilations: 'views.compilations',
+};
+
+/// The pane: its head (the view, the search), then the rows.
+class LibraryPane extends StatelessWidget {
+  const LibraryPane({super.key, required this.model, required this.phone, this.onShown});
+  final LibraryModel model;
+  final bool phone;
+
+  /// Something is to be seen in Details (a phone slides to it).
+  final VoidCallback? onShown;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+        child: Row(
+          children: [
+            ViewPicker(model: model),
+            SizedBox(width: context.rem(DeckRem.space2)),
+            Expanded(child: SearchField(model: model)),
+          ],
+        ),
+      ),
+      Expanded(
+        child: phone ? Levels(model: model, onShown: onShown) : Tree(model: model),
+      ),
+    ],
+  );
+}
+
+/// The view the active root is listed by, chosen from a menu.
+class ViewPicker extends StatelessWidget {
+  const ViewPicker({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final view = model.active?.view ?? LibraryView.files;
+    return PopupMenuButton<LibraryView>(
+      key: const ValueKey('view-picker'),
+      tooltip: words('views.label'),
+      color: tone.surface,
+      initialValue: view,
+      onSelected: (chosen) => model.send(engine.LibraryIntent.setView(view: chosen)),
+      itemBuilder: (context) => [
+        for (final MapEntry(key: one, value: label) in viewLabels.entries)
+          PopupMenuItem(
+            value: one,
+            child: Text(words(label), style: DeckText.sans(context, weight: DeckType.weightMedium)),
+          ),
+      ],
+      child: DeckBox(
+        height: context.rem(DeckRem.controlSm),
+        color: tone.field,
+        radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+        border: Border.all(color: tone.borderStrong),
+        padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(words(viewLabels[view]!), style: DeckText.sans(context, weight: DeckType.weightMedium)),
+            SizedBox(width: context.rem(DeckRem.space1)),
+            // ▾, drawn: the faces have no such glyph.
+            CustomPaint(size: Size(context.rem(.5), context.rem(.3)), painter: _Caret(tone.fgMuted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The search: each change asks the engine, which answers with what it finds in the active root.
+class SearchField extends StatefulWidget {
+  const SearchField({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  late final field = TextEditingController(text: widget.model.found.query);
+
+  @override
+  void dispose() {
+    field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final style = DeckText.sans(context, size: DeckRem.textMd);
+    // Emptied elsewhere (a result chosen): the field follows.
+    if (widget.model.found.query.isEmpty && field.text.isNotEmpty) field.clear();
+    return SizedBox(
+      height: context.rem(DeckRem.controlSm),
+      child: TextField(
+        key: const ValueKey('search'),
+        controller: field,
+        style: style,
+        cursorColor: tone.accent,
+        onChanged: (query) => widget.model.send(engine.LibraryIntent.search(query: query)),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: tone.field,
+          hintText: words('search.placeholder'),
+          hintStyle: style.copyWith(color: tone.fgSubtle),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: context.rem(DeckRem.space2),
+            vertical: context.rem(DeckRem.space1),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+            borderSide: BorderSide(color: tone.borderStrong),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+            borderSide: BorderSide(color: tone.borderStrong),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+            borderSide: BorderSide(color: tone.accent),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the shelf's rows as the Deck draws it.
+ListRow shelfRow(
+  BuildContext context,
+  LibraryModel model,
+  TreeRow row, {
+  required VoidCallback onSelect,
+  VoidCallback? onToggle,
+}) {
+  final root = model.active;
+  final song = row.kind == TreeRowKind.track;
+  final track = row.trackId;
+  return ListRow(
+    key: ValueKey('row:${row.key}'),
+    folder: !song,
+    depth: row.depth,
+    expanded: row.expanded ?? false,
+    chosen: track != null && (root?.selected.contains(track) ?? false),
+    current: row.key == root?.activeRowKey,
+    lead: song ? (row.trackNumber ?? '') : '',
+    label: row.label,
+    sub: song ? (row.artist ?? '') : (row.sub ?? ''),
+    meta: row.meta ?? '',
+    format: song ? (row.format ?? '') : '',
+    height: DeckRem.rowTwo,
+    selectable: song,
+    onSelect: onSelect,
+    onToggle: onToggle,
+    onPick: song && track != null
+        ? () {
+            model.send(engine.LibraryIntent.currentRow(row: row.key));
+            model.send(engine.LibraryIntent.pick(track: track, range: false));
+          }
+        : null,
+  );
+}
+
+/// A computer's tree: every row the shelf lays out, only those in view built.
+class Tree extends StatelessWidget {
+  const Tree({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = model.rows;
+    return ListView.builder(
+      key: const ValueKey('shelf-rows'),
+      itemExtent: context.rem(DeckRem.rowTwo),
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final folder = row.kind != TreeRowKind.track;
+        void toggle() => model.send(engine.LibraryIntent.toggleFolder(folder: row.album));
+        return shelfRow(
+          context,
+          model,
+          row,
+          onSelect: () {
+            if (!folder) {
+              model.send(engine.LibraryIntent.followRow(row: row.key));
+              return;
+            }
+            // A folder becomes current, so Details shows it, and opens or closes (a leaf has
+            // nothing to open).
+            model.send(engine.LibraryIntent.currentRow(row: row.key));
+            if (row.leaf != true) toggle();
+          },
+          onToggle: folder && row.leaf != true ? toggle : null,
+        );
+      },
+    );
+  }
+}
+
+/// A phone's levels: the folders open, from the top one down, then what the last holds.
+class Levels extends StatelessWidget {
+  const Levels({super.key, required this.model, this.onShown});
+  final LibraryModel model;
+  final VoidCallback? onShown;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = model.levels.open;
+    final rows = model.levels.rows;
+    return ListView.builder(
+      key: const ValueKey('shelf-levels'),
+      itemExtent: context.rem(DeckRem.rowTwo),
+      itemCount: open.length + rows.length,
+      itemBuilder: (context, index) {
+        if (index < open.length) {
+          final row = open[index];
+          return shelfRow(
+            context,
+            model,
+            row,
+            onSelect: () => model.send(engine.LibraryIntent.leaveLevel(row: row.key)),
+          );
+        }
+        final row = rows[index - open.length];
+        return shelfRow(
+          context,
+          model,
+          row,
+          onSelect: () {
+            if (row.kind == TreeRowKind.album && row.leaf != true) {
+              model.send(engine.LibraryIntent.enterLevel(row: row.key));
+              return;
+            }
+            model.send(engine.LibraryIntent.currentRow(row: row.key));
+            onShown?.call();
+          },
+        );
+      },
+    );
+  }
+}
+
+/// A small triangle pointing down.
+class _Caret extends CustomPainter {
+  const _Caret(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Caret old) => old.color != color;
+}

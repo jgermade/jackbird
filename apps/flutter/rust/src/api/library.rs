@@ -17,6 +17,8 @@
 //! to keep, and go back with `library_token`). A passkey is the browser's: refused here.
 
 use crate::frb_generated::StreamSink;
+use flutter_rust_bridge::frb;
+use jackbird_api::CoverJson;
 use jackbird_ui_engine::Text;
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
@@ -30,8 +32,9 @@ use jackbird_ui_engine::library::{
 };
 use jackbird_ui_engine_host::keeping::Keeping;
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
+use jackbird_ui_engine_host::scan::COVERS_DIR;
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -569,6 +572,8 @@ struct Bridge {
     keeping: Mutex<Option<Keeping>>,
     /// Each open folder's path, by root.
     paths: Mutex<HashMap<String, String>>,
+    /// Where the covers a folder could not keep are kept (beside the session).
+    covers: Mutex<Option<PathBuf>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -590,6 +595,7 @@ impl Bridge {
                 let next = order.next;
                 let Some(one) = order.waiting.remove(&next) else { break };
                 order.next += 1;
+                self.keep_covers(&one.covers);
                 let tokens = one.tokens.into_iter().map(|kept| LibraryPatch::SessionToken {
                     server: kept.server,
                     token: kept.token,
@@ -634,6 +640,22 @@ impl Bridge {
                 code: "unsupported".into(),
                 message: "only a folder of this device can be opened here".into(),
             }),
+        }
+    }
+
+    /// Covers a folder could not keep (it may not be written): kept in the app's folder, by name.
+    fn keep_covers(&self, covers: &[CoverJson]) {
+        let Some(folder) = held(&self.covers).clone() else {
+            return;
+        };
+        for cover in covers {
+            let at = folder.join(&cover.name);
+            if at.exists() || cover.name.contains(['/', '\\']) {
+                continue;
+            }
+            if let Some(bytes) = jackbird_core::base64_decode(&cover.data) {
+                let _ = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&at, bytes));
+            }
         }
     }
 
@@ -700,6 +722,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             }),
             keeping: Mutex::new(None),
             paths: Mutex::new(HashMap::new()),
+            covers: Mutex::new(None),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -715,7 +738,7 @@ pub fn open_library_folder(path: String) -> Result<String, String> {
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
 pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     let bridge = bridge()?;
-    let keeping = Keeping::new(file);
+    let keeping = Keeping::new(&file);
     let kept = keeping.read();
     let mut reopened = Vec::new();
     for folder in kept.roots {
@@ -724,6 +747,7 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
             reopened.push(id);
         }
     }
+    *held(&bridge.covers) = Path::new(&file).parent().map(|folder| folder.join("covers"));
     *held(&bridge.keeping) = Some(keeping);
     let sent = bridge.host.input(Input::Intent(Intent::Restored {
         active: kept.active_root_id,
@@ -751,4 +775,24 @@ pub fn library_may_write(may: bool) -> Result<(), String> {
 pub fn library_token(server: String, token: Option<String>) -> Result<(), String> {
     bridge()?.host.token(&server, token);
     Ok(())
+}
+
+/// The file of a cover as the library holds it (`jackbird-cover:<name>`): in its folder's
+/// `.meta/covers/`, else among those the app keeps; none for another (a data URL is drawn as it is).
+#[frb(sync)]
+pub fn cover_file(root: String, cover: String) -> Option<String> {
+    let name = cover.strip_prefix("jackbird-cover:")?;
+    if name.contains(['/', '\\']) || name.starts_with('.') {
+        return None;
+    }
+    let bridge = bridge().ok()?;
+    let in_folder = held(&bridge.paths)
+        .get(&root)
+        .map(|path| Path::new(path).join(COVERS_DIR).join(name));
+    let kept = held(&bridge.covers).as_ref().map(|folder| folder.join(name));
+    in_folder
+        .into_iter()
+        .chain(kept)
+        .find(|at| at.is_file())
+        .map(|at| at.to_string_lossy().into_owned())
 }

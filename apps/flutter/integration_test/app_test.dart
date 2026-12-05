@@ -7,9 +7,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show ValueKey;
+import 'package:flutter/widgets.dart' show Image, ResizeImage, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:jackbird/deck/deck.dart' show Tabs;
+import 'package:jackbird/library/sheet.dart' show AlbumCard;
 import 'package:jackbird/main.dart' as app;
 
 void main() {
@@ -27,16 +29,41 @@ void main() {
     final songs = Directory(folder)
         .listSync()
         .whereType<File>()
-        .where((file) => file.path.endsWith('.mp3') || file.path.endsWith('.flac'))
+        .where((file) => RegExp(r'\.(mp3|flac)$').hasMatch(file.path))
         .length;
     // Read: its tab shows every song, and its rows are drawn.
     for (var wait = 0; wait < 300 && find.text('$songs').evaluate().isEmpty; wait++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text(name), findsOneWidget, reason: "the folder's tab");
+    expect(find.descendant(of: find.byType(Tabs), matching: find.text(name)), findsOneWidget, reason: "the folder's tab");
     expect(find.text('$songs'), findsOneWidget, reason: 'every song read');
     expect(find.byKey(const ValueKey('shelf-rows')), findsOneWidget);
     expect(find.byKey(const ValueKey('open-folder')), findsOneWidget);
+
+    // Details shows the whole root's albums (nothing current yet), their covers drawn from the
+    // folder's files (the tag fixtures have some).
+    expect(find.byKey(const ValueKey('sheet')), findsOneWidget);
+    expect(find.byType(AlbumCard), findsWidgets);
+    if (!again) {
+      expect(
+        find.byWidgetPredicate((widget) => widget is Image && widget.image is ResizeImage),
+        findsWidgets,
+        reason: 'a cover drawn',
+      );
+    }
+
+    // A search: what it finds takes Details, and goes when the words do.
+    await tester.enterText(find.byKey(const ValueKey('search')), 'a');
+    for (var wait = 0; wait < 50 && find.byKey(const ValueKey('found')).evaluate().isEmpty; wait++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('found')), findsOneWidget);
+    expect(find.text('SONGS'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('search')), '');
+    for (var wait = 0; wait < 50 && find.byKey(const ValueKey('found')).evaluate().isNotEmpty; wait++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('sheet')), findsOneWidget);
 
     // Kept: the session names the folder.
     for (var wait = 0; wait < 100 && !file.existsSync(); wait++) {

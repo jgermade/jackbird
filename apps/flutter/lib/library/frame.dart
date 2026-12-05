@@ -1,23 +1,21 @@
-// The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 1): the roots as
-// tabs, "open folder", what the library says, and the shelf's rows under them. Everything drawn is
-// the engine's (`LibraryModel`); what the person does goes back as intents. On a wide screen the
-// tabs over the rows; on a phone (720px and less) the tabs as one, with a drop-down. The shelf's
-// levels, albums, Details and the search come in step 2.
+// The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 steps 1 and 2): the
+// roots as tabs, "open folder", what the library says, and under them the library's pane
+// (`shelf.dart`) beside Details (`sheet.dart`). Everything drawn is the engine's (`LibraryModel`);
+// what the person does goes back as intents. On a phone (720px and less) the tabs are one, with a
+// drop-down, and the library and Details two panes a swipe apart.
 
 import 'package:material_ui/material_ui.dart';
 
 import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
-import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/texts.dart' as texts;
 import '../src/rust/api/wire.dart' as wire;
+import 'sheet.dart';
+import 'shelf.dart';
 
 /// The person's language, of those the catalogues have (locales/*.json): Spanish, else English.
-String language() =>
-    WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es'
-    ? 'es'
-    : 'en';
+String language() => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es' ? 'es' : 'en';
 
 /// A text the engine sent, in the person's language.
 String say(wire.Text text) => texts.say(text: text, language: language());
@@ -32,9 +30,7 @@ List<TabItem> tabItems(LibraryModel model) => [
     TabItem(
       id: root.id,
       label: root.label,
-      meta: root.loading
-          ? '${root.loaded}/${root.total ?? '…'}'
-          : '${model.tracks[root.id]?.length ?? root.loaded}',
+      meta: root.loading ? '${root.loaded}/${root.total ?? '…'}' : '${model.tracks[root.id]?.length ?? root.loaded}',
     ),
 ];
 
@@ -51,6 +47,22 @@ class LibraryFrame extends StatefulWidget {
 }
 
 class _LibraryFrameState extends State<LibraryFrame> {
+  /// A phone's two panes, the library and Details, a swipe apart.
+  final panes = PageController();
+
+  @override
+  void dispose() {
+    panes.dispose();
+    super.dispose();
+  }
+
+  /// On a phone, Details slides in.
+  void showDetails() {
+    if (panes.hasClients) {
+      panes.animateToPage(1, duration: DeckMotion.durationSlow, curve: DeckMotion.ease);
+    }
+  }
+
   /// On a phone, the tabs' drop-down: every tab, the open one ticked.
   Future<void> pickTab(BuildContext context) async {
     final model = widget.model;
@@ -88,10 +100,8 @@ class _LibraryFrameState extends State<LibraryFrame> {
         active: model.active?.id,
         compact: phone,
         onPicker: () => pickTab(context),
-        onSelect: (root) =>
-            model.send(engine.LibraryIntent.selectRoot(root: root)),
-        onClose: (root) =>
-            model.send(engine.LibraryIntent.closeRoot(root: root)),
+        onSelect: (root) => model.send(engine.LibraryIntent.selectRoot(root: root)),
+        onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root)),
         end: [OpenKey(onOpen: widget.onOpen)],
       ),
     );
@@ -106,10 +116,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
               child: Text(
                 say(notice),
                 key: const ValueKey('notice'),
-                style: DeckText.sans(
-                  context,
-                  color: model.notice.error != null ? tone.bad : tone.fgMuted,
-                ),
+                style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
               ),
             ),
           Expanded(
@@ -117,7 +124,36 @@ class _LibraryFrameState extends State<LibraryFrame> {
               color: tone.surface,
               child: model.roots.isEmpty
                   ? Nothing(onOpen: widget.onOpen)
-                  : ShelfRows(model: model),
+                  : phone
+                  ? PageView(
+                      key: const ValueKey('panes'),
+                      controller: panes,
+                      children: [
+                        LibraryPane(model: model, phone: true, onShown: showDetails),
+                        Sheet(model: model, phone: true),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: context.rem(22),
+                          child: LibraryPane(model: model, phone: false),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(left: BorderSide(color: tone.border)),
+                          ),
+                          child: const SizedBox(height: double.infinity),
+                        ),
+                        Expanded(
+                          child: ColoredBox(
+                            color: tone.bg,
+                            child: Sheet(model: model, phone: false),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],
@@ -150,14 +186,9 @@ class OpenKey extends StatelessWidget {
           radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
           border: Border.all(color: tone.borderStrong),
           shadows: tone.keyShadow,
-          padding: EdgeInsets.symmetric(
-            horizontal: context.rem(DeckRem.space3),
-          ),
+          padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
           child: Center(
-            child: Text(
-              words('landing.open').toUpperCase(),
-              style: DeckText.label(context, color: tone.fg),
-            ),
+            child: Text(words('landing.open').toUpperCase(), style: DeckText.label(context, color: tone.fg)),
           ),
         ),
       ),
@@ -188,59 +219,4 @@ class Nothing extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// The active root's rows, as the shelf lays them out: a folder (or group, or disc) opens and
-/// closes; a song is picked (played in step 3). Only the rows in view are built.
-class ShelfRows extends StatelessWidget {
-  const ShelfRows({super.key, required this.model});
-  final LibraryModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = model.rows;
-    final root = model.active;
-    final selected = (root?.selected ?? const []).toSet();
-    final current = root?.activeRowKey;
-    final height = context.rem(DeckRem.rowTwo);
-    return ListView.builder(
-      key: const ValueKey('shelf-rows'),
-      itemExtent: height,
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        final song = row.kind == TreeRowKind.track;
-        final track = row.trackId;
-        void markCurrent() =>
-            model.send(engine.LibraryIntent.currentRow(row: row.key));
-        return ListRow(
-          key: ValueKey('row:${row.key}'),
-          folder: !song,
-          depth: row.depth,
-          expanded: row.expanded ?? false,
-          chosen: track != null && selected.contains(track),
-          current: row.key == current,
-          lead: song ? (row.trackNumber ?? '') : '',
-          label: row.label,
-          sub: song ? (row.artist ?? '') : (row.sub ?? ''),
-          meta: row.meta ?? '',
-          format: song ? (row.format ?? '') : '',
-          height: DeckRem.rowTwo,
-          onSelect: () {
-            markCurrent();
-            if (song && track != null) {
-              model.send(engine.LibraryIntent.pick(track: track, range: false));
-            } else if (!song) {
-              model.send(engine.LibraryIntent.toggleFolder(folder: row.album));
-            }
-          },
-          onToggle: song
-              ? null
-              : () => model.send(
-                  engine.LibraryIntent.toggleFolder(folder: row.album),
-                ),
-        );
-      },
-    );
-  }
 }

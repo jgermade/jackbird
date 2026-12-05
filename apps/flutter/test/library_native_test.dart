@@ -78,6 +78,34 @@ void main() {
     skip: lib == null || service == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_SERVICE_ADDRESS not set' : false,
   );
 
+  // P6 step 2: a cover the library holds by reference is found as a file (in the folder's
+  // `.meta/covers/`); a folder whose songs have none has nothing to check.
+  test(
+    "a cover by reference is its folder's file",
+    () async {
+      await load();
+      final model = library();
+      final root = model.active!.id;
+      final refs = {
+        for (final track in model.tracks[root]!.values)
+          if (track.metadata.coverDataUrl case final cover? when cover.startsWith('jackbird-cover:')) cover,
+      };
+      if (refs.isEmpty) {
+        markTestSkipped('no song of $folder has a cover');
+        return;
+      }
+      for (final cover in refs) {
+        final file = coverFile(root: root, cover: cover);
+        expect(file, isNotNull, reason: cover);
+        expect(file, startsWith('$folder/.meta/covers/'));
+        expect(File(file!).existsSync(), true);
+      }
+      expect(coverFile(root: root, cover: 'jackbird-cover:../../etc/passwd'), isNull, reason: 'a name, not a path');
+      expect(coverFile(root: 'nowhere', cover: refs.first), isNull, reason: 'a root not open has no folder');
+    },
+    skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false,
+  );
+
   // P6 step 1: the session kept in a file once the app names it, and reopened from it.
   test(
     'the session is kept in a file, and a kept one reopened',

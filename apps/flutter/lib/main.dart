@@ -64,7 +64,8 @@ class JackbirdApp extends StatelessWidget {
           builder: (context, size) => Deck(
             tone: tone,
             root: rootFor(size.maxWidth),
-            child: ColoredBox(
+            // A material under everything: the search field and the menus draw on it.
+            child: Material(
               color: tone.bg,
               child: DefaultTextStyle(
                 style: TextStyle(fontFamily: DeckType.fontSans, color: tone.fg),

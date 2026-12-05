@@ -23,18 +23,20 @@ The session (the folders open, the one in front) is kept in the app's data folde
 `JACKBIRD_DATA_DIR`; `JACKBIRD_LIBRARY_FOLDER=<folder>` opens that folder at start when the
 session holds none.
 
-The tests: `flutter test` runs the model's and the Deck's; the frame's and the native ones need the
-built library (`cargo build --release -p rust_lib_jackbird`):
+The tests: `flutter test` runs the model's and the Deck's; the library's drawing (its tests and
+goldens, `test/goldens/library-*.png`) and the native ones need the built library (`cargo build
+--release -p rust_lib_jackbird`):
 
 ```bash
 JACKBIRD_RUST_LIB=../../target/release/librust_lib_jackbird.so JACKBIRD_LIBRARY_FOLDER=<songs> flutter test
 ```
 
-The built app, driven (under `xvfb-run` without a display); a second run on the same data, with
-`JACKBIRD_CHECK_REOPENED=1`, finds the folder reopened from the session:
+The built app, driven (under `xvfb-run` without a display), on a copy of the tag fixtures'
+`.mp3` and `.flac` files (some have covers, which it looks for); a second run on the same data,
+with `JACKBIRD_CHECK_REOPENED=1`, finds the folder reopened from the session:
 
 ```bash
-JACKBIRD_LIBRARY_FOLDER=<songs> JACKBIRD_DATA_DIR=<empty folder> flutter test integration_test -d linux
+JACKBIRD_LIBRARY_FOLDER=<fixtures copy> JACKBIRD_DATA_DIR=<empty folder> flutter test integration_test -d linux
 ```
 
 P0's slice: `flutter run -d linux -t lib/spike.dart`. `JACKBIRD_SPIKE_FOLDER=<folder>` opens that

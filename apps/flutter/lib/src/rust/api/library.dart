@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`, `keep_covers`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
@@ -43,6 +43,11 @@ Future<void> libraryToken({required String server, String? token}) => RustLib
     .instance
     .api
     .crateApiLibraryLibraryToken(server: server, token: token);
+
+/// The file of a cover as the library holds it (`jackbird-cover:<name>`): in its folder's
+/// `.meta/covers/`, else among those the app keeps; none for another (a data URL is drawn as it is).
+String? coverFile({required String root, required String cover}) =>
+    RustLib.instance.api.crateApiLibraryCoverFile(root: root, cover: cover);
 
 @freezed
 sealed class LibraryIntent with _$LibraryIntent {

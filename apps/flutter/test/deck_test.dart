@@ -2,39 +2,12 @@
 // the real faces: test/goldens/ holds what it drew, to put beside the web's
 // (scripts/deck-screens.mjs) and to catch a change. `flutter test --update-goldens` redraws them.
 
-import 'dart:io';
-
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/deck/specimen.dart';
 import 'package:jackbird/deck/tokens.dart';
 
-/// The faces pubspec.yaml declares, loaded: a test draws with a stand-in face otherwise.
-Future<void> loadFaces() async {
-  final faces = <String, List<String>>{};
-  for (final file in Directory('fonts').listSync().whereType<File>()) {
-    final name = file.uri.pathSegments.last;
-    if (!name.endsWith('.ttf')) continue;
-    final family = name.startsWith('ibm-plex-sans')
-        ? 'IBM Plex Sans'
-        : name.startsWith('ibm-plex-mono')
-        ? 'IBM Plex Mono'
-        : name.startsWith('archivo')
-        ? 'Archivo'
-        : 'Doto';
-    faces.putIfAbsent(family, () => []).add(file.path);
-  }
-  for (final MapEntry(key: family, value: files) in faces.entries) {
-    final loader = FontLoader(family);
-    for (final file in files) {
-      loader.addFont(
-        Future.value(ByteData.sublistView(File(file).readAsBytesSync())),
-      );
-    }
-    await loader.load();
-  }
-}
+import 'faces.dart';
 
 void main() {
   setUpAll(loadFaces);
