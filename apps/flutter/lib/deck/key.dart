@@ -101,7 +101,10 @@ class _DeckKeyState extends State<DeckKey> {
             padding: widget.square ? null : EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
             child: Transform.translate(
               offset: Offset(0, low ? 1 : 0),
+              // As wide as its words where it is free to be (a row of keys that wraps), wider only
+              // when it is made so.
               child: Center(
+                widthFactor: widget.square ? null : 1,
                 child: IconTheme(
                   data: IconThemeData(color: ink, size: context.rem(.875)),
                   child: DefaultTextStyle.merge(

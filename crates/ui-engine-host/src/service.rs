@@ -53,7 +53,7 @@ pub fn served_here(server: &str) -> bool {
 }
 
 /// A server's address, without the slash it may end with.
-fn clean(server: &str) -> &str {
+pub(crate) fn clean(server: &str) -> &str {
     server.trim_end_matches('/')
 }
 
@@ -129,56 +129,122 @@ fn failed(code: &str, message: impl Into<String>) -> Outcome {
     }
 }
 
-/// One request; the outcome, and whether the server asks to sign in first.
-fn request(server: &str, path: &str, body: Option<Value>, token: Option<String>) -> (Outcome, bool) {
+/// What a request sends.
+pub(crate) enum Send {
+    /// A GET.
+    Get,
+    /// A POST with this JSON (compact: ureq's `send_json` writes it pretty).
+    Json(Value),
+    /// A POST with these bytes.
+    Bytes(Vec<u8>),
+}
+
+/// A request a server refused, or that did not reach it.
+pub(crate) struct Refused {
+    /// The server's code (`io`: no answer, or none given).
+    pub code: String,
+    /// Why, as the server says it.
+    pub message: String,
+    /// The server asks to sign in or pick a profile first (a 401 saying so).
+    pub unauthorized: bool,
+}
+
+impl Refused {
+    /// As the engine hears it.
+    pub fn outcome(self) -> Outcome {
+        failed(&self.code, self.message)
+    }
+}
+
+/// One request to `{server}/api/{path}`, with the session's token if one is given: the answer's
+/// bytes.
+pub(crate) fn call(server: &str, path: &str, send: Send, token: Option<&str>) -> Result<Vec<u8>, Refused> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(TIMEOUT))
         .build()
         .into();
+    let server = clean(server);
     let url = format!("{server}/api/{path}");
     let authorization = token.map(|token| format!("Bearer {token}"));
-    let answer = match body {
-        None => {
+    let answer = match send {
+        Send::Get => {
             let mut asked = agent.get(&url);
             if let Some(authorization) = &authorization {
                 asked = asked.header("authorization", authorization);
             }
             asked.call()
         }
-        Some(body) => {
+        Send::Json(_) | Send::Bytes(_) => {
             let mut asked = agent.post(&url).header("origin", origin_of(server));
             if let Some(authorization) = &authorization {
                 asked = asked.header("authorization", authorization);
             }
-            // Compact (ureq's `send_json` writes it pretty).
-            asked
-                .header("content-type", "application/json")
-                .send(serde_json::to_vec(&body).unwrap_or_default())
+            match send {
+                Send::Json(body) => asked
+                    .header("content-type", "application/json")
+                    .send(serde_json::to_vec(&body).unwrap_or_default()),
+                Send::Bytes(bytes) => asked.header("content-type", "application/octet-stream").send(bytes),
+                Send::Get => unreachable!(),
+            }
         }
     };
     let mut response = match answer {
         Ok(response) => response,
-        Err(error) => return (failed("io", error.to_string()), false),
+        Err(error) => {
+            return Err(Refused {
+                code: "io".into(),
+                message: error.to_string(),
+                unauthorized: false,
+            });
+        }
     };
     let status = response.status();
-    let text = response.body_mut().read_to_string().unwrap_or_default();
-    let json: Option<Value> = serde_json::from_str(&text).ok();
-    if !status.is_success() {
-        let field = |name: &str| json.as_ref().and_then(|json| json[name].as_str()).map(String::from);
-        let code = field("code").unwrap_or_else(|| "io".into());
-        let message = field("message")
-            .unwrap_or_else(|| format!("{} {}", status.as_u16(), status.canonical_reason().unwrap_or_default()));
-        let unauthorized = status.as_u16() == 401 && (code == "signin" || code == "profile");
-        return (failed(&code, message), unauthorized);
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(MOST_BYTES)
+        .read_to_vec()
+        .map_err(|error| Refused {
+            code: "io".into(),
+            message: error.to_string(),
+            unauthorized: false,
+        })?;
+    if status.is_success() {
+        return Ok(bytes);
     }
-    // No content (204), or not JSON: answered with nothing.
-    (
-        Outcome::Answered {
-            json: json.unwrap_or(Value::Null),
-        },
-        false,
-    )
+    let json: Option<Value> = serde_json::from_slice(&bytes).ok();
+    let field = |name: &str| json.as_ref().and_then(|json| json[name].as_str()).map(String::from);
+    let code = field("code").unwrap_or_else(|| "io".into());
+    let message = field("message")
+        .unwrap_or_else(|| format!("{} {}", status.as_u16(), status.canonical_reason().unwrap_or_default()));
+    let unauthorized = status.as_u16() == 401 && (code == "signin" || code == "profile");
+    Err(Refused {
+        code,
+        message,
+        unauthorized,
+    })
+}
+
+/// How large an answer may be (a song, downloaded to be played).
+const MOST_BYTES: u64 = 1 << 31;
+
+/// One request; the outcome, and whether the server asks to sign in first.
+fn request(server: &str, path: &str, body: Option<Value>, token: Option<String>) -> (Outcome, bool) {
+    let send = body.map_or(Send::Get, Send::Json);
+    match call(server, path, send, token.as_deref()) {
+        // No content (204), or not JSON: answered with nothing.
+        Ok(bytes) => (
+            Outcome::Answered {
+                json: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+            },
+            false,
+        ),
+        Err(refused) => {
+            let unauthorized = refused.unauthorized;
+            (refused.outcome(), unauthorized)
+        }
+    }
 }
 
 #[cfg(test)]

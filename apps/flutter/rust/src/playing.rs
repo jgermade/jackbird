@@ -17,8 +17,19 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
-/// A queue's track (`root`, `track`) as a file of this device; none when its folder is not open.
-pub type Files = Box<dyn Fn(&str, &str) -> Option<PathBuf> + Send + Sync>;
+/// Where a queue's track is, as a file of this device.
+pub enum File {
+    /// Here.
+    Here(PathBuf),
+    /// On its way (a server's song being downloaded): [`Playing::arrived`] or [`Playing::lost`]
+    /// says when it is here, or why it will not be.
+    Coming,
+    /// Nowhere: its folder is not open.
+    Missing,
+}
+
+/// A queue's track (`root`, `track`) as a file of this device.
+pub type Files = Box<dyn Fn(&str, &str) -> File + Send + Sync>;
 
 /// Sends the engine something the player said.
 pub type Tell = Box<dyn Fn(Intent) + Send + Sync>;
@@ -42,6 +53,8 @@ struct State {
     ended: bool,
     /// How one song follows another, as the player was told.
     sound: Option<(Transition, u64)>,
+    /// The track loaded is on its way: where it is to start, and whether it is to play then.
+    waiting: Option<(f64, bool)>,
 }
 
 /// Where the player is, as the app draws it.
@@ -118,9 +131,69 @@ impl Playing {
         playing
     }
 
-    fn file(&self, key: &str) -> Option<PathBuf> {
-        let (root, track) = parts(key)?;
-        (self.files)(root, track)
+    fn file(&self, key: &str) -> File {
+        match parts(key) {
+            Some((root, track)) => (self.files)(root, track),
+            None => File::Missing,
+        }
+    }
+
+    /// The file a track is in, if it is here now.
+    fn here(&self, key: &str) -> Option<PathBuf> {
+        match self.file(key) {
+            File::Here(path) => Some(path),
+            File::Coming | File::Missing => None,
+        }
+    }
+
+    /// The track to follow the one loaded handed to the player (none while it is on its way).
+    fn hand_next(&self, state: &mut State, next: Option<String>) {
+        state.next.clone_from(&next);
+        let file = next.as_ref().and_then(|key| self.here(key).map(|path| (path, key)));
+        if next.is_some() && file.is_none() {
+            // Handed once it is here.
+            state.next = None;
+        }
+        self.player
+            .set_next(file.as_ref().map(|(path, key)| (path.as_path(), key.as_str())));
+    }
+
+    /// A track on its way is here: loaded if it is current (playing if it was to), handed ahead
+    /// if it is next.
+    pub fn arrived(&self, key: &str) {
+        let mut state = held(&self.state);
+        if state.loaded.as_deref() == Some(key)
+            && let Some((at, play)) = state.waiting
+            && let Some(path) = self.here(key)
+        {
+            state.waiting = None;
+            self.player.load(&path, key, at, play);
+        }
+        let next = state
+            .view
+            .upcoming
+            .first()
+            .and_then(|&at| key_at(&state.view, at))
+            .filter(|next| Some(next) != state.loaded.as_ref());
+        if state.next.is_none() && next.as_deref() == Some(key) {
+            self.hand_next(&mut state, next);
+        }
+    }
+
+    /// A track on its way will not come: why, if it is the one loaded.
+    pub fn lost(&self, key: &str, why: String) {
+        let tell = {
+            let mut state = held(&self.state);
+            if state.loaded.as_deref() != Some(key) || state.waiting.is_none() {
+                return;
+            }
+            state.waiting = None;
+            state.failed = Some(why);
+            std::mem::replace(&mut state.playing, false).then_some(Intent::Playing { on: false })
+        };
+        if let Some(intent) = tell {
+            (self.tell)(intent);
+        }
     }
 
     /// The queue as the engine sent it: its current track loaded (unless it is already), the next
@@ -145,6 +218,7 @@ impl Playing {
             state.next = None;
             state.failed = None;
             state.ended = false;
+            state.waiting = None;
             let mut play = false;
             match current {
                 None => self.player.stop(),
@@ -156,11 +230,17 @@ impl Playing {
                         None => (0.0, view.cue.as_deref() != Some(key.as_str())),
                     };
                     match self.file(&key) {
-                        Some(path) => {
+                        File::Here(path) => {
                             self.player.load(&path, &key, at, starts);
                             play = starts;
                         }
-                        None => {
+                        // Loaded once it is here; it counts as playing meanwhile, if it is to.
+                        File::Coming => {
+                            self.player.stop();
+                            state.waiting = Some((at, starts));
+                            play = starts;
+                        }
+                        File::Missing => {
                             self.player.stop();
                             state.failed = Some("its folder is not open".into());
                         }
@@ -179,10 +259,7 @@ impl Playing {
             .and_then(|&at| key_at(&view, at))
             .filter(|key| Some(key) != state.loaded.as_ref());
         if next != state.next {
-            state.next.clone_from(&next);
-            let file = next.as_ref().and_then(|key| self.file(key).map(|path| (path, key)));
-            self.player
-                .set_next(file.as_ref().map(|(path, key)| (path.as_path(), key.as_str())));
+            self.hand_next(&mut state, next);
         }
         state.view = view;
         tells
@@ -205,9 +282,19 @@ impl Playing {
             // Played to its end: it plays again from its start.
             PlayerAct::Restart => true,
         };
+        // On its way: it plays (or not) once it is here.
+        if let Some((at, _)) = state.waiting {
+            state.waiting = Some((if act == PlayerAct::Restart { 0.0 } else { at }, play));
+            let was = std::mem::replace(&mut state.playing, play);
+            return if was == play {
+                Vec::new()
+            } else {
+                vec![Intent::Playing { on: play }]
+            };
+        }
         if act == PlayerAct::Restart || (play && state.ended) {
             // The same track again from its start: loaded again, as it ended.
-            let Some(path) = self.file(&key) else { return Vec::new() };
+            let Some(path) = self.here(&key) else { return Vec::new() };
             self.player.load(&path, &key, 0.0, true);
             state.ended = false;
             state.failed = None;

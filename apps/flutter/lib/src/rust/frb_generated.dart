@@ -74,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1584540239;
+  int get rustContentHash => -1763454483;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -101,12 +101,22 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiLibraryLibraryMayWrite({required bool may});
 
+  Future<List<SharedShelf>> crateApiLibraryLibraryShelves({
+    required String server,
+  });
+
   Future<void> crateApiLibraryLibraryToken({
     required String server,
     String? token,
   });
 
   Future<String> crateApiLibraryOpenLibraryFolder({required String path});
+
+  Future<String> crateApiLibraryOpenServerLibrary({
+    required String server,
+    BigInt? shelf,
+    required String label,
+  });
 
   Future<void> crateApiPlayerPlayerSeek({required double seconds});
 
@@ -302,6 +312,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "library_may_write", argNames: ["may"]);
 
   @override
+  Future<List<SharedShelf>> crateApiLibraryLibraryShelves({
+    required String server,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(server, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_shared_shelf,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryLibraryShelvesConstMeta,
+        argValues: [server],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryLibraryShelvesConstMeta =>
+      const TaskConstMeta(debugName: "library_shelves", argNames: ["server"]);
+
+  @override
   Future<void> crateApiLibraryLibraryToken({
     required String server,
     String? token,
@@ -315,7 +355,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -346,7 +386,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -365,6 +405,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "open_library_folder", argNames: ["path"]);
 
   @override
+  Future<String> crateApiLibraryOpenServerLibrary({
+    required String server,
+    BigInt? shelf,
+    required String label,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(server, serializer);
+          sse_encode_opt_box_autoadd_u_64(shelf, serializer);
+          sse_encode_String(label, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryOpenServerLibraryConstMeta,
+        argValues: [server, shelf, label],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryOpenServerLibraryConstMeta =>
+      const TaskConstMeta(
+        debugName: "open_server_library",
+        argNames: ["server", "shelf", "label"],
+      );
+
+  @override
   Future<void> crateApiPlayerPlayerSeek({required double seconds}) {
     return handler.executeNormal(
       NormalTask(
@@ -374,7 +451,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -398,7 +475,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_player_status,
@@ -423,7 +500,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -451,7 +528,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 14,
             port: port_,
           );
         },
@@ -477,7 +554,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -502,7 +579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 16,
             port: port_,
           );
         },
@@ -538,7 +615,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 15,
+              funcId: 17,
               port: port_,
             );
           },
@@ -572,7 +649,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 16,
+              funcId: 18,
               port: port_,
             );
           },
@@ -1001,6 +1078,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MineAct dco_decode_box_autoadd_mine_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_mine_act(raw);
+  }
+
+  @protected
   MineView dco_decode_box_autoadd_mine_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_mine_view(raw);
@@ -1016,6 +1099,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Notice dco_decode_box_autoadd_notice(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_notice(raw);
+  }
+
+  @protected
+  PeopleIntent dco_decode_box_autoadd_people_intent(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_people_intent(raw);
   }
 
   @protected
@@ -1082,6 +1171,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SearchView dco_decode_box_autoadd_search_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_search_view(raw);
+  }
+
+  @protected
+  ServerAct dco_decode_box_autoadd_server_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_server_act(raw);
   }
 
   @protected
@@ -1678,43 +1773,57 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           job: dco_decode_opt_box_autoadd_u_64(raw[2]),
         );
       case 40:
+        return LibraryIntent_People(
+          act: dco_decode_box_autoadd_people_intent(raw[1]),
+          job: dco_decode_opt_box_autoadd_u_64(raw[2]),
+        );
+      case 41:
+        return LibraryIntent_Server(
+          act: dco_decode_box_autoadd_server_act(raw[1]),
+        );
+      case 42:
+        return LibraryIntent_Mine(
+          act: dco_decode_box_autoadd_mine_act(raw[1]),
+          job: dco_decode_opt_box_autoadd_u_64(raw[2]),
+        );
+      case 43:
         return LibraryIntent_OpenDialog(
           tab: dco_decode_dialog_tab(raw[1]),
           track: dco_decode_opt_String(raw[2]),
         );
-      case 41:
+      case 44:
         return LibraryIntent_CloseDialog();
-      case 42:
+      case 45:
         return LibraryIntent_DialogTab(tab: dco_decode_dialog_tab(raw[1]));
-      case 43:
+      case 46:
         return LibraryIntent_EditField(
           field: dco_decode_String(raw[1]),
           value: dco_decode_String(raw[2]),
         );
-      case 44:
+      case 47:
         return LibraryIntent_ConfirmField(
           field: dco_decode_String(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 45:
-        return LibraryIntent_SetCompilation(on_: dco_decode_bool(raw[1]));
-      case 46:
-        return LibraryIntent_SetCover(cover: dco_decode_opt_String(raw[1]));
-      case 47:
-        return LibraryIntent_SaveDialog(job: dco_decode_u_64(raw[1]));
       case 48:
-        return LibraryIntent_RenamePattern(pattern: dco_decode_String(raw[1]));
+        return LibraryIntent_SetCompilation(on_: dco_decode_bool(raw[1]));
       case 49:
+        return LibraryIntent_SetCover(cover: dco_decode_opt_String(raw[1]));
+      case 50:
+        return LibraryIntent_SaveDialog(job: dco_decode_u_64(raw[1]));
+      case 51:
+        return LibraryIntent_RenamePattern(pattern: dco_decode_String(raw[1]));
+      case 52:
         return LibraryIntent_RenameDirection(
           direction: dco_decode_direction(raw[1]),
         );
-      case 50:
-        return LibraryIntent_RenameTracks(job: dco_decode_u_64(raw[1]));
-      case 51:
-        return LibraryIntent_ReadNames(job: dco_decode_u_64(raw[1]));
-      case 52:
-        return LibraryIntent_DeleteTracks(job: dco_decode_u_64(raw[1]));
       case 53:
+        return LibraryIntent_RenameTracks(job: dco_decode_u_64(raw[1]));
+      case 54:
+        return LibraryIntent_ReadNames(job: dco_decode_u_64(raw[1]));
+      case 55:
+        return LibraryIntent_DeleteTracks(job: dco_decode_u_64(raw[1]));
+      case 56:
         return LibraryIntent_OpenPlaylistDialog(
           mode: dco_decode_playlist_mode(raw[1]),
           root: dco_decode_opt_String(raw[2]),
@@ -1724,81 +1833,81 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           label: dco_decode_String(raw[6]),
           sub: dco_decode_bool(raw[7]),
         );
-      case 54:
-        return LibraryIntent_ClosePlaylistDialog();
-      case 55:
-        return LibraryIntent_PlaylistName(name: dco_decode_String(raw[1]));
-      case 56:
-        return LibraryIntent_PlaylistRoot(root: dco_decode_String(raw[1]));
       case 57:
-        return LibraryIntent_SubmitPlaylist(job: dco_decode_u_64(raw[1]));
+        return LibraryIntent_ClosePlaylistDialog();
       case 58:
+        return LibraryIntent_PlaylistName(name: dco_decode_String(raw[1]));
+      case 59:
+        return LibraryIntent_PlaylistRoot(root: dco_decode_String(raw[1]));
+      case 60:
+        return LibraryIntent_SubmitPlaylist(job: dco_decode_u_64(raw[1]));
+      case 61:
         return LibraryIntent_AddToChosenPlaylist(
           job: dco_decode_u_64(raw[1]),
           path: dco_decode_String(raw[2]),
         );
-      case 59:
+      case 62:
         return LibraryIntent_AskCopy(
           root: dco_decode_String(raw[1]),
           tracks: dco_decode_list_String(raw[2]),
           label: dco_decode_String(raw[3]),
         );
-      case 60:
+      case 63:
         return LibraryIntent_CloseCopy();
-      case 61:
+      case 64:
         return LibraryIntent_CopyTo(root: dco_decode_String(raw[1]));
-      case 62:
+      case 65:
         return LibraryIntent_DropPatterns(
           pattern: dco_decode_String(raw[1]),
           readPattern: dco_decode_String(raw[2]),
           compilationPattern: dco_decode_String(raw[3]),
         );
-      case 63:
+      case 66:
         return LibraryIntent_DropTag(
           index: dco_decode_u_32(raw[1]),
           tag: dco_decode_text_field(raw[2]),
           value: dco_decode_String(raw[3]),
         );
-      case 64:
-        return LibraryIntent_ReadDropNames();
-      case 65:
-        return LibraryIntent_CloseDrop();
-      case 66:
-        return LibraryIntent_ConfirmDrop(job: dco_decode_u_64(raw[1]));
       case 67:
+        return LibraryIntent_ReadDropNames();
+      case 68:
+        return LibraryIntent_CloseDrop();
+      case 69:
+        return LibraryIntent_ConfirmDrop(job: dco_decode_u_64(raw[1]));
+      case 70:
         return LibraryIntent_LookupSettings(
           sources: dco_decode_list_lookup_source(raw[1]),
           token: dco_decode_String(raw[2]),
         );
-      case 68:
+      case 71:
         return LibraryIntent_ToggleLookupSource(
           source: dco_decode_lookup_source(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 69:
+      case 72:
         return LibraryIntent_LookupTerms(
           album: dco_decode_opt_String(raw[1]),
           artist: dco_decode_opt_String(raw[2]),
         );
-      case 70:
+      case 73:
         return LibraryIntent_SearchReleases();
-      case 71:
+      case 74:
         return LibraryIntent_ChooseRelease(
           source: dco_decode_lookup_source(raw[1]),
           id: dco_decode_String(raw[2]),
         );
-      case 72:
+      case 75:
         return LibraryIntent_LeaveRelease();
-      case 73:
+      case 76:
         return LibraryIntent_ToggleLookupField(
           field: dco_decode_lookup_field(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 74:
+      case 77:
         return LibraryIntent_ToggleLookupIds(on_: dco_decode_bool(raw[1]));
-      case 75:
+      case 78:
         return LibraryIntent_ToggleLookupCover(on_: dco_decode_bool(raw[1]));
-      case 76:
+      case 79:
         return LibraryIntent_ApplyLookup(job: dco_decode_u_64(raw[1]));
       default:
         throw Exception("unreachable");
@@ -2235,6 +2344,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_shared_shelf).toList();
+  }
+
+  @protected
   List<Tab> dco_decode_list_tab(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_tab).toList();
@@ -2450,6 +2565,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       trackNumber: dco_decode_String(arr[6]),
       discNumber: dco_decode_String(arr[7]),
     );
+  }
+
+  @protected
+  MineAct dco_decode_mine_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return MineAct_Start();
+      case 1:
+        return MineAct_ToggleFavourite(path: dco_decode_String(raw[1]));
+      case 2:
+        return MineAct_LoadLayers(path: dco_decode_opt_String(raw[1]));
+      case 3:
+        return MineAct_BackToFamily(path: dco_decode_String(raw[1]));
+      case 4:
+        return MineAct_ApplySuggestion(
+          path: dco_decode_String(raw[1]),
+          id: dco_decode_u_64(raw[2]),
+        );
+      case 5:
+        return MineAct_ClearHistory();
+      case 6:
+        return MineAct_SaveSettings(
+          theme: dco_decode_opt_String(raw[1]),
+          language: dco_decode_opt_String(raw[2]),
+        );
+      case 7:
+        return MineAct_ShowOwnVersion(on_: dco_decode_bool(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -2768,6 +2914,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return Patch_Details(dco_decode_opt_box_autoadd_details(raw[1]));
       case 3:
         return Patch_Notice(dco_decode_opt_box_autoadd_text(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PeopleIntent dco_decode_people_intent(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PeopleIntent_Show();
+      case 1:
+        return PeopleIntent_Hide();
+      case 2:
+        return PeopleIntent_LoadPeople();
+      case 3:
+        return PeopleIntent_AddPerson(
+          name: dco_decode_String(raw[1]),
+          email: dco_decode_String(raw[2]),
+          role: dco_decode_role(raw[3]),
+          lang: dco_decode_String(raw[4]),
+        );
+      case 4:
+        return PeopleIntent_SetRole(
+          id: dco_decode_u_64(raw[1]),
+          role: dco_decode_role(raw[2]),
+          lang: dco_decode_String(raw[3]),
+        );
+      case 5:
+        return PeopleIntent_RemovePerson(id: dco_decode_u_64(raw[1]));
       default:
         throw Exception("unreachable");
     }
@@ -3212,6 +3388,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ServerAct dco_decode_server_act(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return ServerAct_LoadSharing();
+      case 1:
+        return ServerAct_ShareWithEveryone(on_: dco_decode_bool(raw[1]));
+      case 2:
+        return ServerAct_ShareWith(
+          person: dco_decode_u_64(raw[1]),
+          on_: dco_decode_bool(raw[2]),
+        );
+      case 3:
+        return ServerAct_LoadUsage(server: dco_decode_opt_String(raw[1]));
+      case 4:
+        return ServerAct_LoadUpdate();
+      case 5:
+        return ServerAct_Update();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
   ServerView dco_decode_server_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -3260,6 +3460,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return ShareCandidate(
       id: dco_decode_u_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  SharedShelf dco_decode_shared_shelf(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SharedShelf(
+      shelf: dco_decode_u_64(arr[0]),
       name: dco_decode_String(arr[1]),
     );
   }
@@ -4014,6 +4226,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MineAct sse_decode_box_autoadd_mine_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_mine_act(deserializer));
+  }
+
+  @protected
   MineView sse_decode_box_autoadd_mine_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_mine_view(deserializer));
@@ -4029,6 +4247,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_notice(deserializer));
+  }
+
+  @protected
+  PeopleIntent sse_decode_box_autoadd_people_intent(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_people_intent(deserializer));
   }
 
   @protected
@@ -4103,6 +4329,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SearchView sse_decode_box_autoadd_search_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_search_view(deserializer));
+  }
+
+  @protected
+  ServerAct sse_decode_box_autoadd_server_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_server_act(deserializer));
   }
 
   @protected
@@ -4753,47 +4985,58 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         return LibraryIntent_Account(act: var_act, job: var_job);
       case 40:
+        var var_act = sse_decode_box_autoadd_people_intent(deserializer);
+        var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
+        return LibraryIntent_People(act: var_act, job: var_job);
+      case 41:
+        var var_act = sse_decode_box_autoadd_server_act(deserializer);
+        return LibraryIntent_Server(act: var_act);
+      case 42:
+        var var_act = sse_decode_box_autoadd_mine_act(deserializer);
+        var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
+        return LibraryIntent_Mine(act: var_act, job: var_job);
+      case 43:
         var var_tab = sse_decode_dialog_tab(deserializer);
         var var_track = sse_decode_opt_String(deserializer);
         return LibraryIntent_OpenDialog(tab: var_tab, track: var_track);
-      case 41:
+      case 44:
         return LibraryIntent_CloseDialog();
-      case 42:
+      case 45:
         var var_tab = sse_decode_dialog_tab(deserializer);
         return LibraryIntent_DialogTab(tab: var_tab);
-      case 43:
+      case 46:
         var var_field = sse_decode_String(deserializer);
         var var_value = sse_decode_String(deserializer);
         return LibraryIntent_EditField(field: var_field, value: var_value);
-      case 44:
+      case 47:
         var var_field = sse_decode_String(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ConfirmField(field: var_field, on_: var_on_);
-      case 45:
+      case 48:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_SetCompilation(on_: var_on_);
-      case 46:
+      case 49:
         var var_cover = sse_decode_opt_String(deserializer);
         return LibraryIntent_SetCover(cover: var_cover);
-      case 47:
-        var var_job = sse_decode_u_64(deserializer);
-        return LibraryIntent_SaveDialog(job: var_job);
-      case 48:
-        var var_pattern = sse_decode_String(deserializer);
-        return LibraryIntent_RenamePattern(pattern: var_pattern);
-      case 49:
-        var var_direction = sse_decode_direction(deserializer);
-        return LibraryIntent_RenameDirection(direction: var_direction);
       case 50:
         var var_job = sse_decode_u_64(deserializer);
-        return LibraryIntent_RenameTracks(job: var_job);
+        return LibraryIntent_SaveDialog(job: var_job);
       case 51:
+        var var_pattern = sse_decode_String(deserializer);
+        return LibraryIntent_RenamePattern(pattern: var_pattern);
+      case 52:
+        var var_direction = sse_decode_direction(deserializer);
+        return LibraryIntent_RenameDirection(direction: var_direction);
+      case 53:
+        var var_job = sse_decode_u_64(deserializer);
+        return LibraryIntent_RenameTracks(job: var_job);
+      case 54:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_ReadNames(job: var_job);
-      case 52:
+      case 55:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_DeleteTracks(job: var_job);
-      case 53:
+      case 56:
         var var_mode = sse_decode_playlist_mode(deserializer);
         var var_root = sse_decode_opt_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
@@ -4810,22 +5053,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           label: var_label,
           sub: var_sub,
         );
-      case 54:
+      case 57:
         return LibraryIntent_ClosePlaylistDialog();
-      case 55:
+      case 58:
         var var_name = sse_decode_String(deserializer);
         return LibraryIntent_PlaylistName(name: var_name);
-      case 56:
+      case 59:
         var var_root = sse_decode_String(deserializer);
         return LibraryIntent_PlaylistRoot(root: var_root);
-      case 57:
+      case 60:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_SubmitPlaylist(job: var_job);
-      case 58:
+      case 61:
         var var_job = sse_decode_u_64(deserializer);
         var var_path = sse_decode_String(deserializer);
         return LibraryIntent_AddToChosenPlaylist(job: var_job, path: var_path);
-      case 59:
+      case 62:
         var var_root = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
         var var_label = sse_decode_String(deserializer);
@@ -4834,12 +5077,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           tracks: var_tracks,
           label: var_label,
         );
-      case 60:
+      case 63:
         return LibraryIntent_CloseCopy();
-      case 61:
+      case 64:
         var var_root = sse_decode_String(deserializer);
         return LibraryIntent_CopyTo(root: var_root);
-      case 62:
+      case 65:
         var var_pattern = sse_decode_String(deserializer);
         var var_readPattern = sse_decode_String(deserializer);
         var var_compilationPattern = sse_decode_String(deserializer);
@@ -4848,7 +5091,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           readPattern: var_readPattern,
           compilationPattern: var_compilationPattern,
         );
-      case 63:
+      case 66:
         var var_index = sse_decode_u_32(deserializer);
         var var_tag = sse_decode_text_field(deserializer);
         var var_value = sse_decode_String(deserializer);
@@ -4857,50 +5100,50 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           tag: var_tag,
           value: var_value,
         );
-      case 64:
+      case 67:
         return LibraryIntent_ReadDropNames();
-      case 65:
+      case 68:
         return LibraryIntent_CloseDrop();
-      case 66:
+      case 69:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_ConfirmDrop(job: var_job);
-      case 67:
+      case 70:
         var var_sources = sse_decode_list_lookup_source(deserializer);
         var var_token = sse_decode_String(deserializer);
         return LibraryIntent_LookupSettings(
           sources: var_sources,
           token: var_token,
         );
-      case 68:
+      case 71:
         var var_source = sse_decode_lookup_source(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupSource(
           source: var_source,
           on_: var_on_,
         );
-      case 69:
+      case 72:
         var var_album = sse_decode_opt_String(deserializer);
         var var_artist = sse_decode_opt_String(deserializer);
         return LibraryIntent_LookupTerms(album: var_album, artist: var_artist);
-      case 70:
+      case 73:
         return LibraryIntent_SearchReleases();
-      case 71:
+      case 74:
         var var_source = sse_decode_lookup_source(deserializer);
         var var_id = sse_decode_String(deserializer);
         return LibraryIntent_ChooseRelease(source: var_source, id: var_id);
-      case 72:
+      case 75:
         return LibraryIntent_LeaveRelease();
-      case 73:
+      case 76:
         var var_field = sse_decode_lookup_field(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupField(field: var_field, on_: var_on_);
-      case 74:
+      case 77:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupIds(on_: var_on_);
-      case 75:
+      case 78:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupCover(on_: var_on_);
-      case 76:
+      case 79:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_ApplyLookup(job: var_job);
       default:
@@ -5635,6 +5878,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SharedShelf>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_shared_shelf(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Tab> sse_decode_list_tab(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -5908,6 +6163,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       trackNumber: var_trackNumber,
       discNumber: var_discNumber,
     );
+  }
+
+  @protected
+  MineAct sse_decode_mine_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return MineAct_Start();
+      case 1:
+        var var_path = sse_decode_String(deserializer);
+        return MineAct_ToggleFavourite(path: var_path);
+      case 2:
+        var var_path = sse_decode_opt_String(deserializer);
+        return MineAct_LoadLayers(path: var_path);
+      case 3:
+        var var_path = sse_decode_String(deserializer);
+        return MineAct_BackToFamily(path: var_path);
+      case 4:
+        var var_path = sse_decode_String(deserializer);
+        var var_id = sse_decode_u_64(deserializer);
+        return MineAct_ApplySuggestion(path: var_path, id: var_id);
+      case 5:
+        return MineAct_ClearHistory();
+      case 6:
+        var var_theme = sse_decode_opt_String(deserializer);
+        var var_language = sse_decode_opt_String(deserializer);
+        return MineAct_SaveSettings(theme: var_theme, language: var_language);
+      case 7:
+        var var_on_ = sse_decode_bool(deserializer);
+        return MineAct_ShowOwnVersion(on_: var_on_);
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -6474,6 +6764,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PeopleIntent sse_decode_people_intent(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return PeopleIntent_Show();
+      case 1:
+        return PeopleIntent_Hide();
+      case 2:
+        return PeopleIntent_LoadPeople();
+      case 3:
+        var var_name = sse_decode_String(deserializer);
+        var var_email = sse_decode_String(deserializer);
+        var var_role = sse_decode_role(deserializer);
+        var var_lang = sse_decode_String(deserializer);
+        return PeopleIntent_AddPerson(
+          name: var_name,
+          email: var_email,
+          role: var_role,
+          lang: var_lang,
+        );
+      case 4:
+        var var_id = sse_decode_u_64(deserializer);
+        var var_role = sse_decode_role(deserializer);
+        var var_lang = sse_decode_String(deserializer);
+        return PeopleIntent_SetRole(id: var_id, role: var_role, lang: var_lang);
+      case 5:
+        var var_id = sse_decode_u_64(deserializer);
+        return PeopleIntent_RemovePerson(id: var_id);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   PeopleView sse_decode_people_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_open = sse_decode_bool(deserializer);
@@ -6985,6 +7311,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ServerAct sse_decode_server_act(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return ServerAct_LoadSharing();
+      case 1:
+        var var_on_ = sse_decode_bool(deserializer);
+        return ServerAct_ShareWithEveryone(on_: var_on_);
+      case 2:
+        var var_person = sse_decode_u_64(deserializer);
+        var var_on_ = sse_decode_bool(deserializer);
+        return ServerAct_ShareWith(person: var_person, on_: var_on_);
+      case 3:
+        var var_server = sse_decode_opt_String(deserializer);
+        return ServerAct_LoadUsage(server: var_server);
+      case 4:
+        return ServerAct_LoadUpdate();
+      case 5:
+        return ServerAct_Update();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   ServerView sse_decode_server_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_sharing = sse_decode_sharing_view(deserializer);
@@ -7033,6 +7386,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_u_64(deserializer);
     var var_name = sse_decode_String(deserializer);
     return ShareCandidate(id: var_id, name: var_name);
+  }
+
+  @protected
+  SharedShelf sse_decode_shared_shelf(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_shelf = sse_decode_u_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    return SharedShelf(shelf: var_shelf, name: var_name);
   }
 
   @protected
@@ -7889,6 +8250,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_mine_act(MineAct self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_mine_act(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_mine_view(
     MineView self,
     SseSerializer serializer,
@@ -7910,6 +8277,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_notice(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_people_intent(
+    PeopleIntent self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_people_intent(self, serializer);
   }
 
   @protected
@@ -8003,6 +8379,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_search_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_server_act(
+    ServerAct self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_server_act(self, serializer);
   }
 
   @protected
@@ -8568,46 +8953,57 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(39, serializer);
         sse_encode_box_autoadd_account_act(act, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
-      case LibraryIntent_OpenDialog(tab: final tab, track: final track):
+      case LibraryIntent_People(act: final act, job: final job):
         sse_encode_i_32(40, serializer);
+        sse_encode_box_autoadd_people_intent(act, serializer);
+        sse_encode_opt_box_autoadd_u_64(job, serializer);
+      case LibraryIntent_Server(act: final act):
+        sse_encode_i_32(41, serializer);
+        sse_encode_box_autoadd_server_act(act, serializer);
+      case LibraryIntent_Mine(act: final act, job: final job):
+        sse_encode_i_32(42, serializer);
+        sse_encode_box_autoadd_mine_act(act, serializer);
+        sse_encode_opt_box_autoadd_u_64(job, serializer);
+      case LibraryIntent_OpenDialog(tab: final tab, track: final track):
+        sse_encode_i_32(43, serializer);
         sse_encode_dialog_tab(tab, serializer);
         sse_encode_opt_String(track, serializer);
       case LibraryIntent_CloseDialog():
-        sse_encode_i_32(41, serializer);
+        sse_encode_i_32(44, serializer);
       case LibraryIntent_DialogTab(tab: final tab):
-        sse_encode_i_32(42, serializer);
+        sse_encode_i_32(45, serializer);
         sse_encode_dialog_tab(tab, serializer);
       case LibraryIntent_EditField(field: final field, value: final value):
-        sse_encode_i_32(43, serializer);
+        sse_encode_i_32(46, serializer);
         sse_encode_String(field, serializer);
         sse_encode_String(value, serializer);
       case LibraryIntent_ConfirmField(field: final field, on_: final on_):
-        sse_encode_i_32(44, serializer);
+        sse_encode_i_32(47, serializer);
         sse_encode_String(field, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_SetCompilation(on_: final on_):
-        sse_encode_i_32(45, serializer);
+        sse_encode_i_32(48, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_SetCover(cover: final cover):
-        sse_encode_i_32(46, serializer);
+        sse_encode_i_32(49, serializer);
         sse_encode_opt_String(cover, serializer);
       case LibraryIntent_SaveDialog(job: final job):
-        sse_encode_i_32(47, serializer);
-        sse_encode_u_64(job, serializer);
-      case LibraryIntent_RenamePattern(pattern: final pattern):
-        sse_encode_i_32(48, serializer);
-        sse_encode_String(pattern, serializer);
-      case LibraryIntent_RenameDirection(direction: final direction):
-        sse_encode_i_32(49, serializer);
-        sse_encode_direction(direction, serializer);
-      case LibraryIntent_RenameTracks(job: final job):
         sse_encode_i_32(50, serializer);
         sse_encode_u_64(job, serializer);
-      case LibraryIntent_ReadNames(job: final job):
+      case LibraryIntent_RenamePattern(pattern: final pattern):
         sse_encode_i_32(51, serializer);
+        sse_encode_String(pattern, serializer);
+      case LibraryIntent_RenameDirection(direction: final direction):
+        sse_encode_i_32(52, serializer);
+        sse_encode_direction(direction, serializer);
+      case LibraryIntent_RenameTracks(job: final job):
+        sse_encode_i_32(53, serializer);
+        sse_encode_u_64(job, serializer);
+      case LibraryIntent_ReadNames(job: final job):
+        sse_encode_i_32(54, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_DeleteTracks(job: final job):
-        sse_encode_i_32(52, serializer);
+        sse_encode_i_32(55, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_OpenPlaylistDialog(
         mode: final mode,
@@ -8618,7 +9014,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         label: final label,
         sub: final sub,
       ):
-        sse_encode_i_32(53, serializer);
+        sse_encode_i_32(56, serializer);
         sse_encode_playlist_mode(mode, serializer);
         sse_encode_opt_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
@@ -8627,18 +9023,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(label, serializer);
         sse_encode_bool(sub, serializer);
       case LibraryIntent_ClosePlaylistDialog():
-        sse_encode_i_32(54, serializer);
+        sse_encode_i_32(57, serializer);
       case LibraryIntent_PlaylistName(name: final name):
-        sse_encode_i_32(55, serializer);
+        sse_encode_i_32(58, serializer);
         sse_encode_String(name, serializer);
       case LibraryIntent_PlaylistRoot(root: final root):
-        sse_encode_i_32(56, serializer);
+        sse_encode_i_32(59, serializer);
         sse_encode_String(root, serializer);
       case LibraryIntent_SubmitPlaylist(job: final job):
-        sse_encode_i_32(57, serializer);
+        sse_encode_i_32(60, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_AddToChosenPlaylist(job: final job, path: final path):
-        sse_encode_i_32(58, serializer);
+        sse_encode_i_32(61, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_String(path, serializer);
       case LibraryIntent_AskCopy(
@@ -8646,21 +9042,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         tracks: final tracks,
         label: final label,
       ):
-        sse_encode_i_32(59, serializer);
+        sse_encode_i_32(62, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
         sse_encode_String(label, serializer);
       case LibraryIntent_CloseCopy():
-        sse_encode_i_32(60, serializer);
+        sse_encode_i_32(63, serializer);
       case LibraryIntent_CopyTo(root: final root):
-        sse_encode_i_32(61, serializer);
+        sse_encode_i_32(64, serializer);
         sse_encode_String(root, serializer);
       case LibraryIntent_DropPatterns(
         pattern: final pattern,
         readPattern: final readPattern,
         compilationPattern: final compilationPattern,
       ):
-        sse_encode_i_32(62, serializer);
+        sse_encode_i_32(65, serializer);
         sse_encode_String(pattern, serializer);
         sse_encode_String(readPattern, serializer);
         sse_encode_String(compilationPattern, serializer);
@@ -8669,55 +9065,55 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         tag: final tag,
         value: final value,
       ):
-        sse_encode_i_32(63, serializer);
+        sse_encode_i_32(66, serializer);
         sse_encode_u_32(index, serializer);
         sse_encode_text_field(tag, serializer);
         sse_encode_String(value, serializer);
       case LibraryIntent_ReadDropNames():
-        sse_encode_i_32(64, serializer);
+        sse_encode_i_32(67, serializer);
       case LibraryIntent_CloseDrop():
-        sse_encode_i_32(65, serializer);
+        sse_encode_i_32(68, serializer);
       case LibraryIntent_ConfirmDrop(job: final job):
-        sse_encode_i_32(66, serializer);
+        sse_encode_i_32(69, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_LookupSettings(
         sources: final sources,
         token: final token,
       ):
-        sse_encode_i_32(67, serializer);
+        sse_encode_i_32(70, serializer);
         sse_encode_list_lookup_source(sources, serializer);
         sse_encode_String(token, serializer);
       case LibraryIntent_ToggleLookupSource(
         source: final source,
         on_: final on_,
       ):
-        sse_encode_i_32(68, serializer);
+        sse_encode_i_32(71, serializer);
         sse_encode_lookup_source(source, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_LookupTerms(album: final album, artist: final artist):
-        sse_encode_i_32(69, serializer);
+        sse_encode_i_32(72, serializer);
         sse_encode_opt_String(album, serializer);
         sse_encode_opt_String(artist, serializer);
       case LibraryIntent_SearchReleases():
-        sse_encode_i_32(70, serializer);
+        sse_encode_i_32(73, serializer);
       case LibraryIntent_ChooseRelease(source: final source, id: final id):
-        sse_encode_i_32(71, serializer);
+        sse_encode_i_32(74, serializer);
         sse_encode_lookup_source(source, serializer);
         sse_encode_String(id, serializer);
       case LibraryIntent_LeaveRelease():
-        sse_encode_i_32(72, serializer);
+        sse_encode_i_32(75, serializer);
       case LibraryIntent_ToggleLookupField(field: final field, on_: final on_):
-        sse_encode_i_32(73, serializer);
+        sse_encode_i_32(76, serializer);
         sse_encode_lookup_field(field, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_ToggleLookupIds(on_: final on_):
-        sse_encode_i_32(74, serializer);
+        sse_encode_i_32(77, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_ToggleLookupCover(on_: final on_):
-        sse_encode_i_32(75, serializer);
+        sse_encode_i_32(78, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_ApplyLookup(job: final job):
-        sse_encode_i_32(76, serializer);
+        sse_encode_i_32(79, serializer);
         sse_encode_u_64(job, serializer);
     }
   }
@@ -9373,6 +9769,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_shared_shelf(
+    List<SharedShelf> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_shared_shelf(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_tab(List<Tab> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -9580,6 +9988,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.genre, serializer);
     sse_encode_String(self.trackNumber, serializer);
     sse_encode_String(self.discNumber, serializer);
+  }
+
+  @protected
+  void sse_encode_mine_act(MineAct self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case MineAct_Start():
+        sse_encode_i_32(0, serializer);
+      case MineAct_ToggleFavourite(path: final path):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(path, serializer);
+      case MineAct_LoadLayers(path: final path):
+        sse_encode_i_32(2, serializer);
+        sse_encode_opt_String(path, serializer);
+      case MineAct_BackToFamily(path: final path):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(path, serializer);
+      case MineAct_ApplySuggestion(path: final path, id: final id):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(path, serializer);
+        sse_encode_u_64(id, serializer);
+      case MineAct_ClearHistory():
+        sse_encode_i_32(5, serializer);
+      case MineAct_SaveSettings(theme: final theme, language: final language):
+        sse_encode_i_32(6, serializer);
+        sse_encode_opt_String(theme, serializer);
+        sse_encode_opt_String(language, serializer);
+      case MineAct_ShowOwnVersion(on_: final on_):
+        sse_encode_i_32(7, serializer);
+        sse_encode_bool(on_, serializer);
+    }
   }
 
   @protected
@@ -10143,6 +10582,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_people_intent(PeopleIntent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PeopleIntent_Show():
+        sse_encode_i_32(0, serializer);
+      case PeopleIntent_Hide():
+        sse_encode_i_32(1, serializer);
+      case PeopleIntent_LoadPeople():
+        sse_encode_i_32(2, serializer);
+      case PeopleIntent_AddPerson(
+        name: final name,
+        email: final email,
+        role: final role,
+        lang: final lang,
+      ):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(name, serializer);
+        sse_encode_String(email, serializer);
+        sse_encode_role(role, serializer);
+        sse_encode_String(lang, serializer);
+      case PeopleIntent_SetRole(
+        id: final id,
+        role: final role,
+        lang: final lang,
+      ):
+        sse_encode_i_32(4, serializer);
+        sse_encode_u_64(id, serializer);
+        sse_encode_role(role, serializer);
+        sse_encode_String(lang, serializer);
+      case PeopleIntent_RemovePerson(id: final id):
+        sse_encode_i_32(5, serializer);
+        sse_encode_u_64(id, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_people_view(PeopleView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.open, serializer);
@@ -10480,6 +10955,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_server_act(ServerAct self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case ServerAct_LoadSharing():
+        sse_encode_i_32(0, serializer);
+      case ServerAct_ShareWithEveryone(on_: final on_):
+        sse_encode_i_32(1, serializer);
+        sse_encode_bool(on_, serializer);
+      case ServerAct_ShareWith(person: final person, on_: final on_):
+        sse_encode_i_32(2, serializer);
+        sse_encode_u_64(person, serializer);
+        sse_encode_bool(on_, serializer);
+      case ServerAct_LoadUsage(server: final server):
+        sse_encode_i_32(3, serializer);
+        sse_encode_opt_String(server, serializer);
+      case ServerAct_LoadUpdate():
+        sse_encode_i_32(4, serializer);
+      case ServerAct_Update():
+        sse_encode_i_32(5, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_server_view(ServerView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_sharing_view(self.sharing, serializer);
@@ -10512,6 +11010,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_64(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+  }
+
+  @protected
+  void sse_encode_shared_shelf(SharedShelf self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.shelf, serializer);
     sse_encode_String(self.name, serializer);
   }
 

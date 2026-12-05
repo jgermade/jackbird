@@ -158,6 +158,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata dco_decode_box_autoadd_metadata(dynamic raw);
 
   @protected
+  MineAct dco_decode_box_autoadd_mine_act(dynamic raw);
+
+  @protected
   MineView dco_decode_box_autoadd_mine_view(dynamic raw);
 
   @protected
@@ -165,6 +168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Notice dco_decode_box_autoadd_notice(dynamic raw);
+
+  @protected
+  PeopleIntent dco_decode_box_autoadd_people_intent(dynamic raw);
 
   @protected
   PeopleView dco_decode_box_autoadd_people_view(dynamic raw);
@@ -198,6 +204,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchView dco_decode_box_autoadd_search_view(dynamic raw);
+
+  @protected
+  ServerAct dco_decode_box_autoadd_server_act(dynamic raw);
 
   @protected
   ServerView dco_decode_box_autoadd_server_view(dynamic raw);
@@ -479,6 +488,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ShareCandidate> dco_decode_list_share_candidate(dynamic raw);
 
   @protected
+  List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw);
+
+  @protected
   List<Tab> dco_decode_list_tab(dynamic raw);
 
   @protected
@@ -531,6 +543,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Metadata dco_decode_metadata(dynamic raw);
+
+  @protected
+  MineAct dco_decode_mine_act(dynamic raw);
 
   @protected
   MineView dco_decode_mine_view(dynamic raw);
@@ -674,6 +689,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Patch dco_decode_patch(dynamic raw);
 
   @protected
+  PeopleIntent dco_decode_people_intent(dynamic raw);
+
+  @protected
   PeopleView dco_decode_people_view(dynamic raw);
 
   @protected
@@ -773,6 +791,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView dco_decode_search_view(dynamic raw);
 
   @protected
+  ServerAct dco_decode_server_act(dynamic raw);
+
+  @protected
   ServerView dco_decode_server_view(dynamic raw);
 
   @protected
@@ -783,6 +804,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ShareCandidate dco_decode_share_candidate(dynamic raw);
+
+  @protected
+  SharedShelf dco_decode_shared_shelf(dynamic raw);
 
   @protected
   SharingView dco_decode_sharing_view(dynamic raw);
@@ -1000,6 +1024,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer);
 
   @protected
+  MineAct sse_decode_box_autoadd_mine_act(SseDeserializer deserializer);
+
+  @protected
   MineView sse_decode_box_autoadd_mine_view(SseDeserializer deserializer);
 
   @protected
@@ -1007,6 +1034,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer);
+
+  @protected
+  PeopleIntent sse_decode_box_autoadd_people_intent(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PeopleView sse_decode_box_autoadd_people_view(SseDeserializer deserializer);
@@ -1048,6 +1080,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchView sse_decode_box_autoadd_search_view(SseDeserializer deserializer);
+
+  @protected
+  ServerAct sse_decode_box_autoadd_server_act(SseDeserializer deserializer);
 
   @protected
   ServerView sse_decode_box_autoadd_server_view(SseDeserializer deserializer);
@@ -1357,6 +1392,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer);
+
+  @protected
   List<Tab> sse_decode_list_tab(SseDeserializer deserializer);
 
   @protected
@@ -1409,6 +1447,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Metadata sse_decode_metadata(SseDeserializer deserializer);
+
+  @protected
+  MineAct sse_decode_mine_act(SseDeserializer deserializer);
 
   @protected
   MineView sse_decode_mine_view(SseDeserializer deserializer);
@@ -1590,6 +1631,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Patch sse_decode_patch(SseDeserializer deserializer);
 
   @protected
+  PeopleIntent sse_decode_people_intent(SseDeserializer deserializer);
+
+  @protected
   PeopleView sse_decode_people_view(SseDeserializer deserializer);
 
   @protected
@@ -1693,6 +1737,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView sse_decode_search_view(SseDeserializer deserializer);
 
   @protected
+  ServerAct sse_decode_server_act(SseDeserializer deserializer);
+
+  @protected
   ServerView sse_decode_server_view(SseDeserializer deserializer);
 
   @protected
@@ -1703,6 +1750,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ShareCandidate sse_decode_share_candidate(SseDeserializer deserializer);
+
+  @protected
+  SharedShelf sse_decode_shared_shelf(SseDeserializer deserializer);
 
   @protected
   SharingView sse_decode_sharing_view(SseDeserializer deserializer);
@@ -1978,6 +2028,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_metadata(Metadata self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_mine_act(MineAct self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_mine_view(
     MineView self,
     SseSerializer serializer,
@@ -1991,6 +2044,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_people_intent(
+    PeopleIntent self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_people_view(
@@ -2049,6 +2108,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_search_view(
     SearchView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_server_act(
+    ServerAct self,
     SseSerializer serializer,
   );
 
@@ -2437,6 +2502,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_shared_shelf(
+    List<SharedShelf> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tab(List<Tab> self, SseSerializer serializer);
 
   @protected
@@ -2495,6 +2566,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_metadata(Metadata self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mine_act(MineAct self, SseSerializer serializer);
 
   @protected
   void sse_encode_mine_view(MineView self, SseSerializer serializer);
@@ -2728,6 +2802,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_patch(Patch self, SseSerializer serializer);
 
   @protected
+  void sse_encode_people_intent(PeopleIntent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_people_view(PeopleView self, SseSerializer serializer);
 
   @protected
@@ -2839,6 +2916,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_server_act(ServerAct self, SseSerializer serializer);
+
+  @protected
   void sse_encode_server_view(ServerView self, SseSerializer serializer);
 
   @protected
@@ -2852,6 +2932,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ShareCandidate self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_shared_shelf(SharedShelf self, SseSerializer serializer);
 
   @protected
   void sse_encode_sharing_view(SharingView self, SseSerializer serializer);

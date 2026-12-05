@@ -110,6 +110,79 @@ class LibraryModel extends ChangeNotifier {
   /// The app starts again (signed out, or the session ended while someone was in).
   void Function()? onReload;
 
+  /// The server the account speaks to (`https://music.example.org`), once the person connected
+  /// to one (`connect`); its music opens as tabs (`openServerMusic`).
+  String? home;
+
+  /// A server connected to (or forgotten, null): the app keeps it across a restart.
+  void Function(String? home)? onHome;
+
+  /// The people of that server (owners and admins), its parts (sharing, usage, its update) and
+  /// one's own there, as the engine keeps them.
+  PeopleView? people;
+  ServerView? server;
+  MineView? mine;
+
+  /// The server's dialog shows: the person opened it, or signing in is asked for.
+  bool serverOpen = false;
+
+  void openServer() {
+    serverOpen = true;
+    notifyListeners();
+  }
+
+  /// The server's dialog closed; a sign-in under way is given up.
+  void closeServer() {
+    serverOpen = false;
+    final view = account;
+    if (view != null && view.needed && view.me == null) {
+      send(const engine.LibraryIntent.account(act: AccountAct.cancelSignIn()));
+    }
+    notifyListeners();
+  }
+
+  /// Connects to the server at `address` (`music.example.org`, `192.168.1.20:4646`): the account
+  /// speaks to it from now on, with the session kept for it if there is one.
+  Future<void> connect(String address) async {
+    final server = serverAddress(address);
+    if (server == null) return;
+    home = server;
+    onHome?.call(server);
+    await startAccount(server, kept: {server: ?sessions[server]});
+  }
+
+  /// Leaves the server: the account speaks to none.
+  void forgetServer() {
+    home = null;
+    account = null;
+    people = null;
+    server = null;
+    mine = null;
+    onHome?.call(null);
+    notifyListeners();
+  }
+
+  /// The music on the server as a tab in front: one's own (`shelf` null) or someone's shared with
+  /// one. Its root's id.
+  Future<String?> openServerMusic({BigInt? shelf, required String label}) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.openServerLibrary(server: at, shelf: shelf, label: label);
+  }
+
+  /// Whose music is shared with one on the server.
+  Future<List<engine.SharedShelf>> shelves() async {
+    final at = home;
+    if (at == null) return const [];
+    return engine.libraryShelves(server: at);
+  }
+
+  /// The account's act, the people's, the server's parts' or one's own, waited for.
+  Future<JobEnd> accountAct(AccountAct act) => job((id) => engine.LibraryIntent.account(act: act, job: id));
+  Future<JobEnd> peopleAct(engine.PeopleIntent act) => job((id) => engine.LibraryIntent.people(act: act, job: id));
+  Future<void> serverAct(ServerAct act) => send(engine.LibraryIntent.server(act: act));
+  Future<JobEnd> mineAct(MineAct act) => job((id) => engine.LibraryIntent.mine(act: act, job: id));
+
   /// The rename tab's pattern and way, as last chosen (the engine is told them: `setRenamePattern`).
   String renamePattern = '%track% - %title%';
   Direction renameDirection = Direction.toName;
@@ -293,6 +366,8 @@ class LibraryModel extends ChangeNotifier {
           break;
         case engine.LibraryPatch_Account(:final field0):
           account = field0;
+          // Signing in is asked for (a session gone): the server's dialog shows.
+          if (field0.needed && field0.me == null) serverOpen = true;
         case engine.LibraryPatch_SignedIn(:final done):
           onSignedIn?.call(done);
         case engine.LibraryPatch_Reload():
@@ -304,15 +379,38 @@ class LibraryModel extends ChangeNotifier {
             sessions[server] = token;
           }
           onSessionToken?.call(server, token);
-        // The app opens no server's music yet: its people, its parts and one's own there wait for it.
-        case engine.LibraryPatch_People():
-        case engine.LibraryPatch_Server():
-        case engine.LibraryPatch_Mine():
-          break;
+        case engine.LibraryPatch_People(:final field0):
+          people = field0;
+        case engine.LibraryPatch_Server(:final field0):
+          server = field0;
+        case engine.LibraryPatch_Mine(:final field0):
+          mine = field0;
       }
     }
     notifyListeners();
   }
+}
+
+/// A server's address as typed (`music.example.org`, `192.168.1.20:4646`, with or without its
+/// scheme), as the app asks it: `https://` unless at home (a private or local address: `http://`);
+/// null if it is not one.
+String? serverAddress(String typed) {
+  var text = typed.trim();
+  while (text.endsWith('/')) {
+    text = text.substring(0, text.length - 1);
+  }
+  if (text.isEmpty || text.contains(' ')) return null;
+  if (!text.startsWith('http://') && !text.startsWith('https://')) {
+    final host = text.split(':').first.split('/').first;
+    final home =
+        host == 'localhost' ||
+        host.endsWith('.local') ||
+        RegExp(r'^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)').hasMatch(host);
+    text = '${home ? 'http' : 'https'}://$text';
+  }
+  final uri = Uri.tryParse(text);
+  if (uri == null || uri.host.isEmpty) return null;
+  return text;
 }
 
 /// How a job ended: everything done; a song someone else saved meanwhile read again.

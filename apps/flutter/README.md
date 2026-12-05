@@ -11,7 +11,8 @@ ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
   where the player is; `lib/library/`: what draws them (the faceplate, the queue, the menus, the
-  toasts and the dialogs: `dialogs.dart`, `selection.dart`, `lookup.dart`, their parts in `form.dart`);
+  toasts and the dialogs: `dialogs.dart`, `selection.dart`, `lookup.dart`, the server's `account.dart`,
+  their parts in `form.dart`);
   `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck.
 - `lib/spike.dart` and `lib/engine/view.dart`: P0's slice over the old engine, until P6 ends.
 - `rust_builder/`: cargokit, which builds the crate within `flutter build`.
@@ -38,6 +39,15 @@ engine's, shown while it holds them open. Files dropped on the window from the s
 folder in front through the drop's dialog (`desktop_drop`). The lookup's requests go out natively,
 from the shared host.
 
+The "Server" key connects to a jackbird server (its address kept in `server.json` in the data
+folder, with the sessions its answers gave): signing in there by a code sent by email, or picking
+one's profile on an open instance (passkeys stay the browser's for now); then one's music there and
+the music shared with one open as tabs, and the dialog shows whom one's music is shared with, what
+it takes, one's own version or the family's, and (owners and admins) the people. A server's music is
+asked natively by the shared host (`crates/ui-engine-host/src/server_root.rs`: every song listed at
+once, its covers fetched into the data folder's `covers/`) and a song of it is downloaded into
+`songs/` (emptied at each start) before it plays.
+
 The tests: `flutter test` runs the model's and the Deck's; the library's drawing (its tests and
 goldens, `test/goldens/library-*.png`) and the native ones need the built library (`cargo build
 --release -p rust_lib_jackbird`):
@@ -45,6 +55,10 @@ goldens, `test/goldens/library-*.png`) and the native ones need the built librar
 ```bash
 JACKBIRD_RUST_LIB=../../target/release/librust_lib_jackbird.so JACKBIRD_LIBRARY_FOLDER=<songs> flutter test
 ```
+
+With `JACKBIRD_SERVICE_ADDRESS=<a fresh release service>` (one person, sign-in off: they are in at
+once) and `JACKBIRD_AUDIO=capture`, the native tests also sign in there, open its music and play a
+song of it; the service's library needs songs first (uploaded to `api/library/upload?path=…`).
 
 The built app, driven (under `xvfb-run` without a display), on a copy of the tag fixtures'
 `.mp3` and `.flac` files (some have covers, which it looks for), then a folder it plays: copies of

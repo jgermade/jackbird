@@ -2,8 +2,9 @@
 //! 7): the desktop app's, in its Rust process. A desktop folder's effects run here, over
 //! `jackbird-core` (walked, its tags and checksums read in bulk, `.meta/` read and written, its
 //! covers kept in `.meta/covers/`): nothing of it crosses to the page but patches. A server with an
-//! address and the album lookup's requests are asked here too. Every other effect (a server's
-//! library, an iPod, the samples; the session kept, the playlists read, a source released) is
+//! address and the album lookup's requests are asked here too, and so is the music on a server
+//! when the embedder says a root is (`on_server`, Flutter's: `server_root.rs`). Every other effect
+//! (the page's server libraries, an iPod, the samples; the session kept, a source released) is
 //! handed to the page, whose executor runs it as in a browser and gives its outcome
 //! back.
 //!
@@ -12,6 +13,7 @@
 //! in either order, and it applies them in theirs.
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
+use crate::server_root::OnServer;
 use crate::service::{KeptToken, Sessions, served_here};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
@@ -22,6 +24,7 @@ use jackbird_ui_engine::library::{
 use jackbird_ui_engine::text::Icu;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -91,6 +94,8 @@ struct State {
     native: HashMap<String, Root>,
     /// Whether `.meta/` may be written (a listener may not write a folder: the page says).
     may_write: bool,
+    /// The roots whose music is on a server, asked here (`server_root`), by the root's id.
+    servers: HashMap<String, OnServer>,
 }
 
 /// One native effect, with its folder.
@@ -107,6 +112,8 @@ struct Shared {
     jobs: Mutex<Sender<Job>>,
     /// The servers' sessions, for the requests asked here.
     sessions: Sessions,
+    /// Where the pictures of a server's songs are kept (the embedder's covers folder).
+    covers: Mutex<Option<PathBuf>>,
 }
 
 /// The library's engine, running.
@@ -130,10 +137,12 @@ impl LibraryHost {
                 seq: 0,
                 native: HashMap::new(),
                 may_write: true,
+                servers: HashMap::new(),
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
             sessions: Sessions::default(),
+            covers: Mutex::new(None),
         });
         let host = LibraryHost { shared };
         for _ in 0..WORKERS {
@@ -166,6 +175,62 @@ impl LibraryHost {
         state.library = fresh();
         state.seq = 0;
         state.native.clear();
+        state.servers.clear();
+    }
+
+    /// A root's music is on a server (one's own there, or `shelf`'s): its effects are asked there.
+    /// The embedder tells the engine too (`Intent::RootOnServer`).
+    pub fn on_server(&self, root_id: String, server: &str, shelf: Option<u64>) {
+        self.state().servers.insert(root_id, OnServer::new(server, shelf));
+    }
+
+    /// Where the pictures of a server's songs are kept, by their names (`jackbird-cover:<name>`).
+    pub fn covers_at(&self, folder: Option<PathBuf>) {
+        *self
+            .shared
+            .covers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = folder;
+    }
+
+    /// A song of a root on a server, downloaded to `to` to be played (with the session kept for
+    /// that server); none for another root.
+    pub fn server_song(&self, root_id: &str, path: &str, to: &Path) -> Option<Result<PathBuf, String>> {
+        let on = self.state().servers.get(root_id).cloned()?;
+        let token = self.shared.sessions.get(&on.server);
+        Some(crate::server_root::download(&on, token.as_deref(), path, to))
+    }
+
+    /// A server's API asked now (a GET, with the session kept for it): its JSON, or why not.
+    pub fn ask_server(&self, server: &str, path: &str) -> Result<serde_json::Value, String> {
+        let token = self.shared.sessions.get(server);
+        let bytes = crate::service::call(server, path, crate::service::Send::Get, token.as_deref())
+            .map_err(|refused| refused.message)?;
+        Ok(serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// An effect of a root on a server, asked on a thread of its own: its outcome given (when one
+    /// is waited for), and a refusal that asks to sign in told to the account.
+    fn remote(&self, id: u64, on: OnServer, effect: Effect) {
+        let host = self.clone();
+        thread::spawn(move || {
+            let token = host.shared.sessions.get(&on.server);
+            let covers = host
+                .shared
+                .covers
+                .lock()
+                .map(|folder| folder.clone())
+                .unwrap_or_default();
+            let answered = crate::server_root::answer(&on, token.as_deref(), effect, covers.as_deref());
+            if let Some(outcome) = answered.outcome {
+                host.give(id, outcome, Sent::default());
+            }
+            if answered.unauthorized {
+                let act = AccountAct::Unauthorized { server: on.server };
+                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
+                (host.shared.publish)(sent);
+            }
+        });
     }
 
     /// A root's effects run here: it is this desktop folder.
@@ -234,6 +299,7 @@ impl LibraryHost {
     fn take(&self, input: Input, extra: Sent) -> Sent {
         let mut serve = Vec::new();
         let mut lookup = Vec::new();
+        let mut remote = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
@@ -245,6 +311,13 @@ impl LibraryHost {
             };
             let mut jobs = Vec::new();
             for request in output.requests {
+                // A root whose music is on a server: asked there (its waits and its closing aside).
+                if !matches!(request.effect, Effect::Release { .. } | Effect::Wait { .. })
+                    && let Some(on) = root_of(&request.effect).and_then(|root| state.servers.get(root))
+                {
+                    remote.push((request.id, on.clone(), request.effect));
+                    continue;
+                }
                 match &request.effect {
                     Effect::Wait { ms, .. } => self.wait(request.id, *ms),
                     // A server with an address: asked here (the page's own origin is the page's).
@@ -253,6 +326,7 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
+                        state.servers.remove(root);
                         sent.requests.push(request);
                     }
                     // The page's: a file for the person, a server's listing, songs landing (their
@@ -297,6 +371,9 @@ impl LibraryHost {
         }
         for request in lookup {
             self.lookup(request.id, request.effect);
+        }
+        for (id, on, effect) in remote {
+            self.remote(id, on, effect);
         }
         sent
     }

@@ -124,7 +124,10 @@ class _LibraryFrameState extends State<LibraryFrame> {
         onPicker: () => pickTab(context),
         onSelect: (root) => model.send(engine.LibraryIntent.selectRoot(root: root)),
         onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root)),
-        end: [OpenKey(onOpen: widget.onOpen)],
+        end: [
+          OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: model.openServer),
+          OpenKey(onOpen: widget.onOpen),
+        ],
       ),
     );
     final player = widget.player;
@@ -164,7 +167,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
               child: ColoredBox(
                 color: tone.surface,
                 child: model.roots.isEmpty
-                    ? Nothing(onOpen: widget.onOpen)
+                    ? Nothing(onOpen: widget.onOpen, onServer: model.openServer)
                     : phone
                     ? PageView(
                         key: const ValueKey('panes'),
@@ -206,19 +209,25 @@ class _LibraryFrameState extends State<LibraryFrame> {
   }
 }
 
-/// The key that opens a folder, as the Deck's keys look (key.html's small one).
+/// The key that opens a folder (or, `open-server`, a server's dialog), as the Deck's keys look
+/// (key.html's small one).
 class OpenKey extends StatelessWidget {
-  const OpenKey({super.key, required this.onOpen});
+  const OpenKey({super.key, required this.onOpen, this.id = 'open-folder', this.label});
   final VoidCallback onOpen;
+  final String id;
+
+  /// Its words; "open folder" when none.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
+    final label = this.label ?? words('landing.open');
     return Semantics(
       button: true,
-      label: words('landing.open'),
+      label: label,
       child: GestureDetector(
-        key: const ValueKey('open-folder'),
+        key: ValueKey(id),
         onTap: onOpen,
         child: DeckBox(
           height: context.rem(DeckRem.controlSm),
@@ -232,7 +241,7 @@ class OpenKey extends StatelessWidget {
           shadows: tone.keyShadow,
           padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
           child: Center(
-            child: Text(words('landing.open').toUpperCase(), style: DeckText.label(context, color: tone.fg)),
+            child: Text(label.toUpperCase(), style: DeckText.label(context, color: tone.fg)),
           ),
         ),
       ),
@@ -242,8 +251,11 @@ class OpenKey extends StatelessWidget {
 
 /// No folder open: what the library is for, and the key that opens one.
 class Nothing extends StatelessWidget {
-  const Nothing({super.key, required this.onOpen});
+  const Nothing({super.key, required this.onOpen, this.onServer});
   final VoidCallback onOpen;
+
+  /// A jackbird server's music instead.
+  final VoidCallback? onServer;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -258,7 +270,14 @@ class Nothing extends StatelessWidget {
             style: DeckText.sans(context, color: context.tone.fgMuted),
           ),
           SizedBox(height: context.rem(DeckRem.space4)),
-          OpenKey(onOpen: onOpen),
+          Wrap(
+            spacing: context.rem(DeckRem.space2),
+            children: [
+              OpenKey(onOpen: onOpen),
+              if (onServer case final server?)
+                OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: server),
+            ],
+          ),
         ],
       ),
     ),

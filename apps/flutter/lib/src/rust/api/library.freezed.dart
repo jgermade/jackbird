@@ -56,7 +56,7 @@ extension LibraryIntentPatterns on LibraryIntent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult Function( LibraryIntent_ShowTrack value)?  showTrack,TResult Function( LibraryIntent_Settings value)?  settings,TResult Function( LibraryIntent_Pick value)?  pick,TResult Function( LibraryIntent_PickMany value)?  pickMany,TResult Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult Function( LibraryIntent_CurrentRow value)?  currentRow,TResult Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult Function( LibraryIntent_FollowRow value)?  followRow,TResult Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult Function( LibraryIntent_SetView value)?  setView,TResult Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult Function( LibraryIntent_Search value)?  search,TResult Function( LibraryIntent_TreeKey value)?  treeKey,TResult Function( LibraryIntent_Play value)?  play,TResult Function( LibraryIntent_PlayTracks value)?  playTracks,TResult Function( LibraryIntent_ShuffleQueue value)?  shuffleQueue,TResult Function( LibraryIntent_QueueAt value)?  queueAt,TResult Function( LibraryIntent_QueueNext value)?  queueNext,TResult Function( LibraryIntent_QueuePrevious value)?  queuePrevious,TResult Function( LibraryIntent_TrackEnded value)?  trackEnded,TResult Function( LibraryIntent_Playing value)?  playing,TResult Function( LibraryIntent_TrackProgress value)?  trackProgress,TResult Function( LibraryIntent_TurnRepeat value)?  turnRepeat,TResult Function( LibraryIntent_RestorePlayback value)?  restorePlayback,TResult Function( LibraryIntent_Sound value)?  sound,TResult Function( LibraryIntent_AnswerReplace value)?  answerReplace,TResult Function( LibraryIntent_RemoveFromQueue value)?  removeFromQueue,TResult Function( LibraryIntent_MoveInQueue value)?  moveInQueue,TResult Function( LibraryIntent_ClearUpcoming value)?  clearUpcoming,TResult Function( LibraryIntent_ClearPlayed value)?  clearPlayed,TResult Function( LibraryIntent_ClearQueue value)?  clearQueue,TResult Function( LibraryIntent_OpenMenu value)?  openMenu,TResult Function( LibraryIntent_ChooseMenu value)?  chooseMenu,TResult Function( LibraryIntent_Account value)?  account,TResult Function( LibraryIntent_OpenDialog value)?  openDialog,TResult Function( LibraryIntent_CloseDialog value)?  closeDialog,TResult Function( LibraryIntent_DialogTab value)?  dialogTab,TResult Function( LibraryIntent_EditField value)?  editField,TResult Function( LibraryIntent_ConfirmField value)?  confirmField,TResult Function( LibraryIntent_SetCompilation value)?  setCompilation,TResult Function( LibraryIntent_SetCover value)?  setCover,TResult Function( LibraryIntent_SaveDialog value)?  saveDialog,TResult Function( LibraryIntent_RenamePattern value)?  renamePattern,TResult Function( LibraryIntent_RenameDirection value)?  renameDirection,TResult Function( LibraryIntent_RenameTracks value)?  renameTracks,TResult Function( LibraryIntent_ReadNames value)?  readNames,TResult Function( LibraryIntent_DeleteTracks value)?  deleteTracks,TResult Function( LibraryIntent_OpenPlaylistDialog value)?  openPlaylistDialog,TResult Function( LibraryIntent_ClosePlaylistDialog value)?  closePlaylistDialog,TResult Function( LibraryIntent_PlaylistName value)?  playlistName,TResult Function( LibraryIntent_PlaylistRoot value)?  playlistRoot,TResult Function( LibraryIntent_SubmitPlaylist value)?  submitPlaylist,TResult Function( LibraryIntent_AddToChosenPlaylist value)?  addToChosenPlaylist,TResult Function( LibraryIntent_AskCopy value)?  askCopy,TResult Function( LibraryIntent_CloseCopy value)?  closeCopy,TResult Function( LibraryIntent_CopyTo value)?  copyTo,TResult Function( LibraryIntent_DropPatterns value)?  dropPatterns,TResult Function( LibraryIntent_DropTag value)?  dropTag,TResult Function( LibraryIntent_ReadDropNames value)?  readDropNames,TResult Function( LibraryIntent_CloseDrop value)?  closeDrop,TResult Function( LibraryIntent_ConfirmDrop value)?  confirmDrop,TResult Function( LibraryIntent_LookupSettings value)?  lookupSettings,TResult Function( LibraryIntent_ToggleLookupSource value)?  toggleLookupSource,TResult Function( LibraryIntent_LookupTerms value)?  lookupTerms,TResult Function( LibraryIntent_SearchReleases value)?  searchReleases,TResult Function( LibraryIntent_ChooseRelease value)?  chooseRelease,TResult Function( LibraryIntent_LeaveRelease value)?  leaveRelease,TResult Function( LibraryIntent_ToggleLookupField value)?  toggleLookupField,TResult Function( LibraryIntent_ToggleLookupIds value)?  toggleLookupIds,TResult Function( LibraryIntent_ToggleLookupCover value)?  toggleLookupCover,TResult Function( LibraryIntent_ApplyLookup value)?  applyLookup,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult Function( LibraryIntent_ShowTrack value)?  showTrack,TResult Function( LibraryIntent_Settings value)?  settings,TResult Function( LibraryIntent_Pick value)?  pick,TResult Function( LibraryIntent_PickMany value)?  pickMany,TResult Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult Function( LibraryIntent_CurrentRow value)?  currentRow,TResult Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult Function( LibraryIntent_FollowRow value)?  followRow,TResult Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult Function( LibraryIntent_SetView value)?  setView,TResult Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult Function( LibraryIntent_Search value)?  search,TResult Function( LibraryIntent_TreeKey value)?  treeKey,TResult Function( LibraryIntent_Play value)?  play,TResult Function( LibraryIntent_PlayTracks value)?  playTracks,TResult Function( LibraryIntent_ShuffleQueue value)?  shuffleQueue,TResult Function( LibraryIntent_QueueAt value)?  queueAt,TResult Function( LibraryIntent_QueueNext value)?  queueNext,TResult Function( LibraryIntent_QueuePrevious value)?  queuePrevious,TResult Function( LibraryIntent_TrackEnded value)?  trackEnded,TResult Function( LibraryIntent_Playing value)?  playing,TResult Function( LibraryIntent_TrackProgress value)?  trackProgress,TResult Function( LibraryIntent_TurnRepeat value)?  turnRepeat,TResult Function( LibraryIntent_RestorePlayback value)?  restorePlayback,TResult Function( LibraryIntent_Sound value)?  sound,TResult Function( LibraryIntent_AnswerReplace value)?  answerReplace,TResult Function( LibraryIntent_RemoveFromQueue value)?  removeFromQueue,TResult Function( LibraryIntent_MoveInQueue value)?  moveInQueue,TResult Function( LibraryIntent_ClearUpcoming value)?  clearUpcoming,TResult Function( LibraryIntent_ClearPlayed value)?  clearPlayed,TResult Function( LibraryIntent_ClearQueue value)?  clearQueue,TResult Function( LibraryIntent_OpenMenu value)?  openMenu,TResult Function( LibraryIntent_ChooseMenu value)?  chooseMenu,TResult Function( LibraryIntent_Account value)?  account,TResult Function( LibraryIntent_People value)?  people,TResult Function( LibraryIntent_Server value)?  server,TResult Function( LibraryIntent_Mine value)?  mine,TResult Function( LibraryIntent_OpenDialog value)?  openDialog,TResult Function( LibraryIntent_CloseDialog value)?  closeDialog,TResult Function( LibraryIntent_DialogTab value)?  dialogTab,TResult Function( LibraryIntent_EditField value)?  editField,TResult Function( LibraryIntent_ConfirmField value)?  confirmField,TResult Function( LibraryIntent_SetCompilation value)?  setCompilation,TResult Function( LibraryIntent_SetCover value)?  setCover,TResult Function( LibraryIntent_SaveDialog value)?  saveDialog,TResult Function( LibraryIntent_RenamePattern value)?  renamePattern,TResult Function( LibraryIntent_RenameDirection value)?  renameDirection,TResult Function( LibraryIntent_RenameTracks value)?  renameTracks,TResult Function( LibraryIntent_ReadNames value)?  readNames,TResult Function( LibraryIntent_DeleteTracks value)?  deleteTracks,TResult Function( LibraryIntent_OpenPlaylistDialog value)?  openPlaylistDialog,TResult Function( LibraryIntent_ClosePlaylistDialog value)?  closePlaylistDialog,TResult Function( LibraryIntent_PlaylistName value)?  playlistName,TResult Function( LibraryIntent_PlaylistRoot value)?  playlistRoot,TResult Function( LibraryIntent_SubmitPlaylist value)?  submitPlaylist,TResult Function( LibraryIntent_AddToChosenPlaylist value)?  addToChosenPlaylist,TResult Function( LibraryIntent_AskCopy value)?  askCopy,TResult Function( LibraryIntent_CloseCopy value)?  closeCopy,TResult Function( LibraryIntent_CopyTo value)?  copyTo,TResult Function( LibraryIntent_DropPatterns value)?  dropPatterns,TResult Function( LibraryIntent_DropTag value)?  dropTag,TResult Function( LibraryIntent_ReadDropNames value)?  readDropNames,TResult Function( LibraryIntent_CloseDrop value)?  closeDrop,TResult Function( LibraryIntent_ConfirmDrop value)?  confirmDrop,TResult Function( LibraryIntent_LookupSettings value)?  lookupSettings,TResult Function( LibraryIntent_ToggleLookupSource value)?  toggleLookupSource,TResult Function( LibraryIntent_LookupTerms value)?  lookupTerms,TResult Function( LibraryIntent_SearchReleases value)?  searchReleases,TResult Function( LibraryIntent_ChooseRelease value)?  chooseRelease,TResult Function( LibraryIntent_LeaveRelease value)?  leaveRelease,TResult Function( LibraryIntent_ToggleLookupField value)?  toggleLookupField,TResult Function( LibraryIntent_ToggleLookupIds value)?  toggleLookupIds,TResult Function( LibraryIntent_ToggleLookupCover value)?  toggleLookupCover,TResult Function( LibraryIntent_ApplyLookup value)?  applyLookup,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot() when selectRoot != null:
@@ -99,7 +99,10 @@ return clearPlayed(_that);case LibraryIntent_ClearQueue() when clearQueue != nul
 return clearQueue(_that);case LibraryIntent_OpenMenu() when openMenu != null:
 return openMenu(_that);case LibraryIntent_ChooseMenu() when chooseMenu != null:
 return chooseMenu(_that);case LibraryIntent_Account() when account != null:
-return account(_that);case LibraryIntent_OpenDialog() when openDialog != null:
+return account(_that);case LibraryIntent_People() when people != null:
+return people(_that);case LibraryIntent_Server() when server != null:
+return server(_that);case LibraryIntent_Mine() when mine != null:
+return mine(_that);case LibraryIntent_OpenDialog() when openDialog != null:
 return openDialog(_that);case LibraryIntent_CloseDialog() when closeDialog != null:
 return closeDialog(_that);case LibraryIntent_DialogTab() when dialogTab != null:
 return dialogTab(_that);case LibraryIntent_EditField() when editField != null:
@@ -154,7 +157,7 @@ return applyLookup(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryIntent_SelectRoot value)  selectRoot,required TResult Function( LibraryIntent_RefreshRoot value)  refreshRoot,required TResult Function( LibraryIntent_RescanRoot value)  rescanRoot,required TResult Function( LibraryIntent_CloseRoot value)  closeRoot,required TResult Function( LibraryIntent_FlushMeta value)  flushMeta,required TResult Function( LibraryIntent_ShowTrack value)  showTrack,required TResult Function( LibraryIntent_Settings value)  settings,required TResult Function( LibraryIntent_Pick value)  pick,required TResult Function( LibraryIntent_PickMany value)  pickMany,required TResult Function( LibraryIntent_ClearSelection value)  clearSelection,required TResult Function( LibraryIntent_CurrentRow value)  currentRow,required TResult Function( LibraryIntent_ToggleFolder value)  toggleFolder,required TResult Function( LibraryIntent_FollowRow value)  followRow,required TResult Function( LibraryIntent_EnterLevel value)  enterLevel,required TResult Function( LibraryIntent_LeaveLevel value)  leaveLevel,required TResult Function( LibraryIntent_SetView value)  setView,required TResult Function( LibraryIntent_GoToGroup value)  goToGroup,required TResult Function( LibraryIntent_Search value)  search,required TResult Function( LibraryIntent_TreeKey value)  treeKey,required TResult Function( LibraryIntent_Play value)  play,required TResult Function( LibraryIntent_PlayTracks value)  playTracks,required TResult Function( LibraryIntent_ShuffleQueue value)  shuffleQueue,required TResult Function( LibraryIntent_QueueAt value)  queueAt,required TResult Function( LibraryIntent_QueueNext value)  queueNext,required TResult Function( LibraryIntent_QueuePrevious value)  queuePrevious,required TResult Function( LibraryIntent_TrackEnded value)  trackEnded,required TResult Function( LibraryIntent_Playing value)  playing,required TResult Function( LibraryIntent_TrackProgress value)  trackProgress,required TResult Function( LibraryIntent_TurnRepeat value)  turnRepeat,required TResult Function( LibraryIntent_RestorePlayback value)  restorePlayback,required TResult Function( LibraryIntent_Sound value)  sound,required TResult Function( LibraryIntent_AnswerReplace value)  answerReplace,required TResult Function( LibraryIntent_RemoveFromQueue value)  removeFromQueue,required TResult Function( LibraryIntent_MoveInQueue value)  moveInQueue,required TResult Function( LibraryIntent_ClearUpcoming value)  clearUpcoming,required TResult Function( LibraryIntent_ClearPlayed value)  clearPlayed,required TResult Function( LibraryIntent_ClearQueue value)  clearQueue,required TResult Function( LibraryIntent_OpenMenu value)  openMenu,required TResult Function( LibraryIntent_ChooseMenu value)  chooseMenu,required TResult Function( LibraryIntent_Account value)  account,required TResult Function( LibraryIntent_OpenDialog value)  openDialog,required TResult Function( LibraryIntent_CloseDialog value)  closeDialog,required TResult Function( LibraryIntent_DialogTab value)  dialogTab,required TResult Function( LibraryIntent_EditField value)  editField,required TResult Function( LibraryIntent_ConfirmField value)  confirmField,required TResult Function( LibraryIntent_SetCompilation value)  setCompilation,required TResult Function( LibraryIntent_SetCover value)  setCover,required TResult Function( LibraryIntent_SaveDialog value)  saveDialog,required TResult Function( LibraryIntent_RenamePattern value)  renamePattern,required TResult Function( LibraryIntent_RenameDirection value)  renameDirection,required TResult Function( LibraryIntent_RenameTracks value)  renameTracks,required TResult Function( LibraryIntent_ReadNames value)  readNames,required TResult Function( LibraryIntent_DeleteTracks value)  deleteTracks,required TResult Function( LibraryIntent_OpenPlaylistDialog value)  openPlaylistDialog,required TResult Function( LibraryIntent_ClosePlaylistDialog value)  closePlaylistDialog,required TResult Function( LibraryIntent_PlaylistName value)  playlistName,required TResult Function( LibraryIntent_PlaylistRoot value)  playlistRoot,required TResult Function( LibraryIntent_SubmitPlaylist value)  submitPlaylist,required TResult Function( LibraryIntent_AddToChosenPlaylist value)  addToChosenPlaylist,required TResult Function( LibraryIntent_AskCopy value)  askCopy,required TResult Function( LibraryIntent_CloseCopy value)  closeCopy,required TResult Function( LibraryIntent_CopyTo value)  copyTo,required TResult Function( LibraryIntent_DropPatterns value)  dropPatterns,required TResult Function( LibraryIntent_DropTag value)  dropTag,required TResult Function( LibraryIntent_ReadDropNames value)  readDropNames,required TResult Function( LibraryIntent_CloseDrop value)  closeDrop,required TResult Function( LibraryIntent_ConfirmDrop value)  confirmDrop,required TResult Function( LibraryIntent_LookupSettings value)  lookupSettings,required TResult Function( LibraryIntent_ToggleLookupSource value)  toggleLookupSource,required TResult Function( LibraryIntent_LookupTerms value)  lookupTerms,required TResult Function( LibraryIntent_SearchReleases value)  searchReleases,required TResult Function( LibraryIntent_ChooseRelease value)  chooseRelease,required TResult Function( LibraryIntent_LeaveRelease value)  leaveRelease,required TResult Function( LibraryIntent_ToggleLookupField value)  toggleLookupField,required TResult Function( LibraryIntent_ToggleLookupIds value)  toggleLookupIds,required TResult Function( LibraryIntent_ToggleLookupCover value)  toggleLookupCover,required TResult Function( LibraryIntent_ApplyLookup value)  applyLookup,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryIntent_SelectRoot value)  selectRoot,required TResult Function( LibraryIntent_RefreshRoot value)  refreshRoot,required TResult Function( LibraryIntent_RescanRoot value)  rescanRoot,required TResult Function( LibraryIntent_CloseRoot value)  closeRoot,required TResult Function( LibraryIntent_FlushMeta value)  flushMeta,required TResult Function( LibraryIntent_ShowTrack value)  showTrack,required TResult Function( LibraryIntent_Settings value)  settings,required TResult Function( LibraryIntent_Pick value)  pick,required TResult Function( LibraryIntent_PickMany value)  pickMany,required TResult Function( LibraryIntent_ClearSelection value)  clearSelection,required TResult Function( LibraryIntent_CurrentRow value)  currentRow,required TResult Function( LibraryIntent_ToggleFolder value)  toggleFolder,required TResult Function( LibraryIntent_FollowRow value)  followRow,required TResult Function( LibraryIntent_EnterLevel value)  enterLevel,required TResult Function( LibraryIntent_LeaveLevel value)  leaveLevel,required TResult Function( LibraryIntent_SetView value)  setView,required TResult Function( LibraryIntent_GoToGroup value)  goToGroup,required TResult Function( LibraryIntent_Search value)  search,required TResult Function( LibraryIntent_TreeKey value)  treeKey,required TResult Function( LibraryIntent_Play value)  play,required TResult Function( LibraryIntent_PlayTracks value)  playTracks,required TResult Function( LibraryIntent_ShuffleQueue value)  shuffleQueue,required TResult Function( LibraryIntent_QueueAt value)  queueAt,required TResult Function( LibraryIntent_QueueNext value)  queueNext,required TResult Function( LibraryIntent_QueuePrevious value)  queuePrevious,required TResult Function( LibraryIntent_TrackEnded value)  trackEnded,required TResult Function( LibraryIntent_Playing value)  playing,required TResult Function( LibraryIntent_TrackProgress value)  trackProgress,required TResult Function( LibraryIntent_TurnRepeat value)  turnRepeat,required TResult Function( LibraryIntent_RestorePlayback value)  restorePlayback,required TResult Function( LibraryIntent_Sound value)  sound,required TResult Function( LibraryIntent_AnswerReplace value)  answerReplace,required TResult Function( LibraryIntent_RemoveFromQueue value)  removeFromQueue,required TResult Function( LibraryIntent_MoveInQueue value)  moveInQueue,required TResult Function( LibraryIntent_ClearUpcoming value)  clearUpcoming,required TResult Function( LibraryIntent_ClearPlayed value)  clearPlayed,required TResult Function( LibraryIntent_ClearQueue value)  clearQueue,required TResult Function( LibraryIntent_OpenMenu value)  openMenu,required TResult Function( LibraryIntent_ChooseMenu value)  chooseMenu,required TResult Function( LibraryIntent_Account value)  account,required TResult Function( LibraryIntent_People value)  people,required TResult Function( LibraryIntent_Server value)  server,required TResult Function( LibraryIntent_Mine value)  mine,required TResult Function( LibraryIntent_OpenDialog value)  openDialog,required TResult Function( LibraryIntent_CloseDialog value)  closeDialog,required TResult Function( LibraryIntent_DialogTab value)  dialogTab,required TResult Function( LibraryIntent_EditField value)  editField,required TResult Function( LibraryIntent_ConfirmField value)  confirmField,required TResult Function( LibraryIntent_SetCompilation value)  setCompilation,required TResult Function( LibraryIntent_SetCover value)  setCover,required TResult Function( LibraryIntent_SaveDialog value)  saveDialog,required TResult Function( LibraryIntent_RenamePattern value)  renamePattern,required TResult Function( LibraryIntent_RenameDirection value)  renameDirection,required TResult Function( LibraryIntent_RenameTracks value)  renameTracks,required TResult Function( LibraryIntent_ReadNames value)  readNames,required TResult Function( LibraryIntent_DeleteTracks value)  deleteTracks,required TResult Function( LibraryIntent_OpenPlaylistDialog value)  openPlaylistDialog,required TResult Function( LibraryIntent_ClosePlaylistDialog value)  closePlaylistDialog,required TResult Function( LibraryIntent_PlaylistName value)  playlistName,required TResult Function( LibraryIntent_PlaylistRoot value)  playlistRoot,required TResult Function( LibraryIntent_SubmitPlaylist value)  submitPlaylist,required TResult Function( LibraryIntent_AddToChosenPlaylist value)  addToChosenPlaylist,required TResult Function( LibraryIntent_AskCopy value)  askCopy,required TResult Function( LibraryIntent_CloseCopy value)  closeCopy,required TResult Function( LibraryIntent_CopyTo value)  copyTo,required TResult Function( LibraryIntent_DropPatterns value)  dropPatterns,required TResult Function( LibraryIntent_DropTag value)  dropTag,required TResult Function( LibraryIntent_ReadDropNames value)  readDropNames,required TResult Function( LibraryIntent_CloseDrop value)  closeDrop,required TResult Function( LibraryIntent_ConfirmDrop value)  confirmDrop,required TResult Function( LibraryIntent_LookupSettings value)  lookupSettings,required TResult Function( LibraryIntent_ToggleLookupSource value)  toggleLookupSource,required TResult Function( LibraryIntent_LookupTerms value)  lookupTerms,required TResult Function( LibraryIntent_SearchReleases value)  searchReleases,required TResult Function( LibraryIntent_ChooseRelease value)  chooseRelease,required TResult Function( LibraryIntent_LeaveRelease value)  leaveRelease,required TResult Function( LibraryIntent_ToggleLookupField value)  toggleLookupField,required TResult Function( LibraryIntent_ToggleLookupIds value)  toggleLookupIds,required TResult Function( LibraryIntent_ToggleLookupCover value)  toggleLookupCover,required TResult Function( LibraryIntent_ApplyLookup value)  applyLookup,}){
 final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot():
@@ -197,7 +200,10 @@ return clearPlayed(_that);case LibraryIntent_ClearQueue():
 return clearQueue(_that);case LibraryIntent_OpenMenu():
 return openMenu(_that);case LibraryIntent_ChooseMenu():
 return chooseMenu(_that);case LibraryIntent_Account():
-return account(_that);case LibraryIntent_OpenDialog():
+return account(_that);case LibraryIntent_People():
+return people(_that);case LibraryIntent_Server():
+return server(_that);case LibraryIntent_Mine():
+return mine(_that);case LibraryIntent_OpenDialog():
 return openDialog(_that);case LibraryIntent_CloseDialog():
 return closeDialog(_that);case LibraryIntent_DialogTab():
 return dialogTab(_that);case LibraryIntent_EditField():
@@ -248,7 +254,7 @@ return applyLookup(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult? Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult? Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult? Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult? Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult? Function( LibraryIntent_ShowTrack value)?  showTrack,TResult? Function( LibraryIntent_Settings value)?  settings,TResult? Function( LibraryIntent_Pick value)?  pick,TResult? Function( LibraryIntent_PickMany value)?  pickMany,TResult? Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult? Function( LibraryIntent_CurrentRow value)?  currentRow,TResult? Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult? Function( LibraryIntent_FollowRow value)?  followRow,TResult? Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult? Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult? Function( LibraryIntent_SetView value)?  setView,TResult? Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult? Function( LibraryIntent_Search value)?  search,TResult? Function( LibraryIntent_TreeKey value)?  treeKey,TResult? Function( LibraryIntent_Play value)?  play,TResult? Function( LibraryIntent_PlayTracks value)?  playTracks,TResult? Function( LibraryIntent_ShuffleQueue value)?  shuffleQueue,TResult? Function( LibraryIntent_QueueAt value)?  queueAt,TResult? Function( LibraryIntent_QueueNext value)?  queueNext,TResult? Function( LibraryIntent_QueuePrevious value)?  queuePrevious,TResult? Function( LibraryIntent_TrackEnded value)?  trackEnded,TResult? Function( LibraryIntent_Playing value)?  playing,TResult? Function( LibraryIntent_TrackProgress value)?  trackProgress,TResult? Function( LibraryIntent_TurnRepeat value)?  turnRepeat,TResult? Function( LibraryIntent_RestorePlayback value)?  restorePlayback,TResult? Function( LibraryIntent_Sound value)?  sound,TResult? Function( LibraryIntent_AnswerReplace value)?  answerReplace,TResult? Function( LibraryIntent_RemoveFromQueue value)?  removeFromQueue,TResult? Function( LibraryIntent_MoveInQueue value)?  moveInQueue,TResult? Function( LibraryIntent_ClearUpcoming value)?  clearUpcoming,TResult? Function( LibraryIntent_ClearPlayed value)?  clearPlayed,TResult? Function( LibraryIntent_ClearQueue value)?  clearQueue,TResult? Function( LibraryIntent_OpenMenu value)?  openMenu,TResult? Function( LibraryIntent_ChooseMenu value)?  chooseMenu,TResult? Function( LibraryIntent_Account value)?  account,TResult? Function( LibraryIntent_OpenDialog value)?  openDialog,TResult? Function( LibraryIntent_CloseDialog value)?  closeDialog,TResult? Function( LibraryIntent_DialogTab value)?  dialogTab,TResult? Function( LibraryIntent_EditField value)?  editField,TResult? Function( LibraryIntent_ConfirmField value)?  confirmField,TResult? Function( LibraryIntent_SetCompilation value)?  setCompilation,TResult? Function( LibraryIntent_SetCover value)?  setCover,TResult? Function( LibraryIntent_SaveDialog value)?  saveDialog,TResult? Function( LibraryIntent_RenamePattern value)?  renamePattern,TResult? Function( LibraryIntent_RenameDirection value)?  renameDirection,TResult? Function( LibraryIntent_RenameTracks value)?  renameTracks,TResult? Function( LibraryIntent_ReadNames value)?  readNames,TResult? Function( LibraryIntent_DeleteTracks value)?  deleteTracks,TResult? Function( LibraryIntent_OpenPlaylistDialog value)?  openPlaylistDialog,TResult? Function( LibraryIntent_ClosePlaylistDialog value)?  closePlaylistDialog,TResult? Function( LibraryIntent_PlaylistName value)?  playlistName,TResult? Function( LibraryIntent_PlaylistRoot value)?  playlistRoot,TResult? Function( LibraryIntent_SubmitPlaylist value)?  submitPlaylist,TResult? Function( LibraryIntent_AddToChosenPlaylist value)?  addToChosenPlaylist,TResult? Function( LibraryIntent_AskCopy value)?  askCopy,TResult? Function( LibraryIntent_CloseCopy value)?  closeCopy,TResult? Function( LibraryIntent_CopyTo value)?  copyTo,TResult? Function( LibraryIntent_DropPatterns value)?  dropPatterns,TResult? Function( LibraryIntent_DropTag value)?  dropTag,TResult? Function( LibraryIntent_ReadDropNames value)?  readDropNames,TResult? Function( LibraryIntent_CloseDrop value)?  closeDrop,TResult? Function( LibraryIntent_ConfirmDrop value)?  confirmDrop,TResult? Function( LibraryIntent_LookupSettings value)?  lookupSettings,TResult? Function( LibraryIntent_ToggleLookupSource value)?  toggleLookupSource,TResult? Function( LibraryIntent_LookupTerms value)?  lookupTerms,TResult? Function( LibraryIntent_SearchReleases value)?  searchReleases,TResult? Function( LibraryIntent_ChooseRelease value)?  chooseRelease,TResult? Function( LibraryIntent_LeaveRelease value)?  leaveRelease,TResult? Function( LibraryIntent_ToggleLookupField value)?  toggleLookupField,TResult? Function( LibraryIntent_ToggleLookupIds value)?  toggleLookupIds,TResult? Function( LibraryIntent_ToggleLookupCover value)?  toggleLookupCover,TResult? Function( LibraryIntent_ApplyLookup value)?  applyLookup,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryIntent_SelectRoot value)?  selectRoot,TResult? Function( LibraryIntent_RefreshRoot value)?  refreshRoot,TResult? Function( LibraryIntent_RescanRoot value)?  rescanRoot,TResult? Function( LibraryIntent_CloseRoot value)?  closeRoot,TResult? Function( LibraryIntent_FlushMeta value)?  flushMeta,TResult? Function( LibraryIntent_ShowTrack value)?  showTrack,TResult? Function( LibraryIntent_Settings value)?  settings,TResult? Function( LibraryIntent_Pick value)?  pick,TResult? Function( LibraryIntent_PickMany value)?  pickMany,TResult? Function( LibraryIntent_ClearSelection value)?  clearSelection,TResult? Function( LibraryIntent_CurrentRow value)?  currentRow,TResult? Function( LibraryIntent_ToggleFolder value)?  toggleFolder,TResult? Function( LibraryIntent_FollowRow value)?  followRow,TResult? Function( LibraryIntent_EnterLevel value)?  enterLevel,TResult? Function( LibraryIntent_LeaveLevel value)?  leaveLevel,TResult? Function( LibraryIntent_SetView value)?  setView,TResult? Function( LibraryIntent_GoToGroup value)?  goToGroup,TResult? Function( LibraryIntent_Search value)?  search,TResult? Function( LibraryIntent_TreeKey value)?  treeKey,TResult? Function( LibraryIntent_Play value)?  play,TResult? Function( LibraryIntent_PlayTracks value)?  playTracks,TResult? Function( LibraryIntent_ShuffleQueue value)?  shuffleQueue,TResult? Function( LibraryIntent_QueueAt value)?  queueAt,TResult? Function( LibraryIntent_QueueNext value)?  queueNext,TResult? Function( LibraryIntent_QueuePrevious value)?  queuePrevious,TResult? Function( LibraryIntent_TrackEnded value)?  trackEnded,TResult? Function( LibraryIntent_Playing value)?  playing,TResult? Function( LibraryIntent_TrackProgress value)?  trackProgress,TResult? Function( LibraryIntent_TurnRepeat value)?  turnRepeat,TResult? Function( LibraryIntent_RestorePlayback value)?  restorePlayback,TResult? Function( LibraryIntent_Sound value)?  sound,TResult? Function( LibraryIntent_AnswerReplace value)?  answerReplace,TResult? Function( LibraryIntent_RemoveFromQueue value)?  removeFromQueue,TResult? Function( LibraryIntent_MoveInQueue value)?  moveInQueue,TResult? Function( LibraryIntent_ClearUpcoming value)?  clearUpcoming,TResult? Function( LibraryIntent_ClearPlayed value)?  clearPlayed,TResult? Function( LibraryIntent_ClearQueue value)?  clearQueue,TResult? Function( LibraryIntent_OpenMenu value)?  openMenu,TResult? Function( LibraryIntent_ChooseMenu value)?  chooseMenu,TResult? Function( LibraryIntent_Account value)?  account,TResult? Function( LibraryIntent_People value)?  people,TResult? Function( LibraryIntent_Server value)?  server,TResult? Function( LibraryIntent_Mine value)?  mine,TResult? Function( LibraryIntent_OpenDialog value)?  openDialog,TResult? Function( LibraryIntent_CloseDialog value)?  closeDialog,TResult? Function( LibraryIntent_DialogTab value)?  dialogTab,TResult? Function( LibraryIntent_EditField value)?  editField,TResult? Function( LibraryIntent_ConfirmField value)?  confirmField,TResult? Function( LibraryIntent_SetCompilation value)?  setCompilation,TResult? Function( LibraryIntent_SetCover value)?  setCover,TResult? Function( LibraryIntent_SaveDialog value)?  saveDialog,TResult? Function( LibraryIntent_RenamePattern value)?  renamePattern,TResult? Function( LibraryIntent_RenameDirection value)?  renameDirection,TResult? Function( LibraryIntent_RenameTracks value)?  renameTracks,TResult? Function( LibraryIntent_ReadNames value)?  readNames,TResult? Function( LibraryIntent_DeleteTracks value)?  deleteTracks,TResult? Function( LibraryIntent_OpenPlaylistDialog value)?  openPlaylistDialog,TResult? Function( LibraryIntent_ClosePlaylistDialog value)?  closePlaylistDialog,TResult? Function( LibraryIntent_PlaylistName value)?  playlistName,TResult? Function( LibraryIntent_PlaylistRoot value)?  playlistRoot,TResult? Function( LibraryIntent_SubmitPlaylist value)?  submitPlaylist,TResult? Function( LibraryIntent_AddToChosenPlaylist value)?  addToChosenPlaylist,TResult? Function( LibraryIntent_AskCopy value)?  askCopy,TResult? Function( LibraryIntent_CloseCopy value)?  closeCopy,TResult? Function( LibraryIntent_CopyTo value)?  copyTo,TResult? Function( LibraryIntent_DropPatterns value)?  dropPatterns,TResult? Function( LibraryIntent_DropTag value)?  dropTag,TResult? Function( LibraryIntent_ReadDropNames value)?  readDropNames,TResult? Function( LibraryIntent_CloseDrop value)?  closeDrop,TResult? Function( LibraryIntent_ConfirmDrop value)?  confirmDrop,TResult? Function( LibraryIntent_LookupSettings value)?  lookupSettings,TResult? Function( LibraryIntent_ToggleLookupSource value)?  toggleLookupSource,TResult? Function( LibraryIntent_LookupTerms value)?  lookupTerms,TResult? Function( LibraryIntent_SearchReleases value)?  searchReleases,TResult? Function( LibraryIntent_ChooseRelease value)?  chooseRelease,TResult? Function( LibraryIntent_LeaveRelease value)?  leaveRelease,TResult? Function( LibraryIntent_ToggleLookupField value)?  toggleLookupField,TResult? Function( LibraryIntent_ToggleLookupIds value)?  toggleLookupIds,TResult? Function( LibraryIntent_ToggleLookupCover value)?  toggleLookupCover,TResult? Function( LibraryIntent_ApplyLookup value)?  applyLookup,}){
 final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot() when selectRoot != null:
@@ -291,7 +297,10 @@ return clearPlayed(_that);case LibraryIntent_ClearQueue() when clearQueue != nul
 return clearQueue(_that);case LibraryIntent_OpenMenu() when openMenu != null:
 return openMenu(_that);case LibraryIntent_ChooseMenu() when chooseMenu != null:
 return chooseMenu(_that);case LibraryIntent_Account() when account != null:
-return account(_that);case LibraryIntent_OpenDialog() when openDialog != null:
+return account(_that);case LibraryIntent_People() when people != null:
+return people(_that);case LibraryIntent_Server() when server != null:
+return server(_that);case LibraryIntent_Mine() when mine != null:
+return mine(_that);case LibraryIntent_OpenDialog() when openDialog != null:
 return openDialog(_that);case LibraryIntent_CloseDialog() when closeDialog != null:
 return closeDialog(_that);case LibraryIntent_DialogTab() when dialogTab != null:
 return dialogTab(_that);case LibraryIntent_EditField() when editField != null:
@@ -345,7 +354,7 @@ return applyLookup(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String root)?  selectRoot,TResult Function( String root)?  refreshRoot,TResult Function( String root)?  rescanRoot,TResult Function( String root)?  closeRoot,TResult Function( String root)?  flushMeta,TResult Function( String root,  String track,  bool details)?  showTrack,TResult Function( Settings field0)?  settings,TResult Function( String track,  bool range)?  pick,TResult Function( List<String> tracks,  bool on_)?  pickMany,TResult Function()?  clearSelection,TResult Function( String? row)?  currentRow,TResult Function( String folder)?  toggleFolder,TResult Function( String row)?  followRow,TResult Function( String row)?  enterLevel,TResult Function( String row)?  leaveLevel,TResult Function( LibraryView view)?  setView,TResult Function( String track,  Group group)?  goToGroup,TResult Function( String query)?  search,TResult Function( String key,  bool shift,  bool levels)?  treeKey,TResult Function( String? row,  String? track,  How how)?  play,TResult Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)?  playTracks,TResult Function()?  shuffleQueue,TResult Function( int at)?  queueAt,TResult Function()?  queueNext,TResult Function()?  queuePrevious,TResult Function()?  trackEnded,TResult Function( bool on_)?  playing,TResult Function( String key,  double at,  double length)?  trackProgress,TResult Function()?  turnRepeat,TResult Function( String? saved)?  restorePlayback,TResult Function( Transition transition,  double crossfadeSeconds)?  sound,TResult Function( Replace? choice)?  answerReplace,TResult Function( int at)?  removeFromQueue,TResult Function( int from,  int to,  bool? queued)?  moveInQueue,TResult Function()?  clearUpcoming,TResult Function()?  clearPlayed,TResult Function()?  clearQueue,TResult Function( MenuFor target,  MenuFacts facts)?  openMenu,TResult Function( String id)?  chooseMenu,TResult Function( AccountAct act,  BigInt? job)?  account,TResult Function( DialogTab tab,  String? track)?  openDialog,TResult Function()?  closeDialog,TResult Function( DialogTab tab)?  dialogTab,TResult Function( String field,  String value)?  editField,TResult Function( String field,  bool on_)?  confirmField,TResult Function( bool on_)?  setCompilation,TResult Function( String? cover)?  setCover,TResult Function( BigInt job)?  saveDialog,TResult Function( String pattern)?  renamePattern,TResult Function( Direction direction)?  renameDirection,TResult Function( BigInt job)?  renameTracks,TResult Function( BigInt job)?  readNames,TResult Function( BigInt job)?  deleteTracks,TResult Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)?  openPlaylistDialog,TResult Function()?  closePlaylistDialog,TResult Function( String name)?  playlistName,TResult Function( String root)?  playlistRoot,TResult Function( BigInt job)?  submitPlaylist,TResult Function( BigInt job,  String path)?  addToChosenPlaylist,TResult Function( String root,  List<String> tracks,  String label)?  askCopy,TResult Function()?  closeCopy,TResult Function( String root)?  copyTo,TResult Function( String pattern,  String readPattern,  String compilationPattern)?  dropPatterns,TResult Function( int index,  TextField tag,  String value)?  dropTag,TResult Function()?  readDropNames,TResult Function()?  closeDrop,TResult Function( BigInt job)?  confirmDrop,TResult Function( List<LookupSource> sources,  String token)?  lookupSettings,TResult Function( LookupSource source,  bool on_)?  toggleLookupSource,TResult Function( String? album,  String? artist)?  lookupTerms,TResult Function()?  searchReleases,TResult Function( LookupSource source,  String id)?  chooseRelease,TResult Function()?  leaveRelease,TResult Function( LookupField field,  bool on_)?  toggleLookupField,TResult Function( bool on_)?  toggleLookupIds,TResult Function( bool on_)?  toggleLookupCover,TResult Function( BigInt job)?  applyLookup,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String root)?  selectRoot,TResult Function( String root)?  refreshRoot,TResult Function( String root)?  rescanRoot,TResult Function( String root)?  closeRoot,TResult Function( String root)?  flushMeta,TResult Function( String root,  String track,  bool details)?  showTrack,TResult Function( Settings field0)?  settings,TResult Function( String track,  bool range)?  pick,TResult Function( List<String> tracks,  bool on_)?  pickMany,TResult Function()?  clearSelection,TResult Function( String? row)?  currentRow,TResult Function( String folder)?  toggleFolder,TResult Function( String row)?  followRow,TResult Function( String row)?  enterLevel,TResult Function( String row)?  leaveLevel,TResult Function( LibraryView view)?  setView,TResult Function( String track,  Group group)?  goToGroup,TResult Function( String query)?  search,TResult Function( String key,  bool shift,  bool levels)?  treeKey,TResult Function( String? row,  String? track,  How how)?  play,TResult Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)?  playTracks,TResult Function()?  shuffleQueue,TResult Function( int at)?  queueAt,TResult Function()?  queueNext,TResult Function()?  queuePrevious,TResult Function()?  trackEnded,TResult Function( bool on_)?  playing,TResult Function( String key,  double at,  double length)?  trackProgress,TResult Function()?  turnRepeat,TResult Function( String? saved)?  restorePlayback,TResult Function( Transition transition,  double crossfadeSeconds)?  sound,TResult Function( Replace? choice)?  answerReplace,TResult Function( int at)?  removeFromQueue,TResult Function( int from,  int to,  bool? queued)?  moveInQueue,TResult Function()?  clearUpcoming,TResult Function()?  clearPlayed,TResult Function()?  clearQueue,TResult Function( MenuFor target,  MenuFacts facts)?  openMenu,TResult Function( String id)?  chooseMenu,TResult Function( AccountAct act,  BigInt? job)?  account,TResult Function( PeopleIntent act,  BigInt? job)?  people,TResult Function( ServerAct act)?  server,TResult Function( MineAct act,  BigInt? job)?  mine,TResult Function( DialogTab tab,  String? track)?  openDialog,TResult Function()?  closeDialog,TResult Function( DialogTab tab)?  dialogTab,TResult Function( String field,  String value)?  editField,TResult Function( String field,  bool on_)?  confirmField,TResult Function( bool on_)?  setCompilation,TResult Function( String? cover)?  setCover,TResult Function( BigInt job)?  saveDialog,TResult Function( String pattern)?  renamePattern,TResult Function( Direction direction)?  renameDirection,TResult Function( BigInt job)?  renameTracks,TResult Function( BigInt job)?  readNames,TResult Function( BigInt job)?  deleteTracks,TResult Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)?  openPlaylistDialog,TResult Function()?  closePlaylistDialog,TResult Function( String name)?  playlistName,TResult Function( String root)?  playlistRoot,TResult Function( BigInt job)?  submitPlaylist,TResult Function( BigInt job,  String path)?  addToChosenPlaylist,TResult Function( String root,  List<String> tracks,  String label)?  askCopy,TResult Function()?  closeCopy,TResult Function( String root)?  copyTo,TResult Function( String pattern,  String readPattern,  String compilationPattern)?  dropPatterns,TResult Function( int index,  TextField tag,  String value)?  dropTag,TResult Function()?  readDropNames,TResult Function()?  closeDrop,TResult Function( BigInt job)?  confirmDrop,TResult Function( List<LookupSource> sources,  String token)?  lookupSettings,TResult Function( LookupSource source,  bool on_)?  toggleLookupSource,TResult Function( String? album,  String? artist)?  lookupTerms,TResult Function()?  searchReleases,TResult Function( LookupSource source,  String id)?  chooseRelease,TResult Function()?  leaveRelease,TResult Function( LookupField field,  bool on_)?  toggleLookupField,TResult Function( bool on_)?  toggleLookupIds,TResult Function( bool on_)?  toggleLookupCover,TResult Function( BigInt job)?  applyLookup,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot() when selectRoot != null:
 return selectRoot(_that.root);case LibraryIntent_RefreshRoot() when refreshRoot != null:
@@ -387,7 +396,10 @@ return clearPlayed();case LibraryIntent_ClearQueue() when clearQueue != null:
 return clearQueue();case LibraryIntent_OpenMenu() when openMenu != null:
 return openMenu(_that.target,_that.facts);case LibraryIntent_ChooseMenu() when chooseMenu != null:
 return chooseMenu(_that.id);case LibraryIntent_Account() when account != null:
-return account(_that.act,_that.job);case LibraryIntent_OpenDialog() when openDialog != null:
+return account(_that.act,_that.job);case LibraryIntent_People() when people != null:
+return people(_that.act,_that.job);case LibraryIntent_Server() when server != null:
+return server(_that.act);case LibraryIntent_Mine() when mine != null:
+return mine(_that.act,_that.job);case LibraryIntent_OpenDialog() when openDialog != null:
 return openDialog(_that.tab,_that.track);case LibraryIntent_CloseDialog() when closeDialog != null:
 return closeDialog();case LibraryIntent_DialogTab() when dialogTab != null:
 return dialogTab(_that.tab);case LibraryIntent_EditField() when editField != null:
@@ -442,7 +454,7 @@ return applyLookup(_that.job);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String root)  selectRoot,required TResult Function( String root)  refreshRoot,required TResult Function( String root)  rescanRoot,required TResult Function( String root)  closeRoot,required TResult Function( String root)  flushMeta,required TResult Function( String root,  String track,  bool details)  showTrack,required TResult Function( Settings field0)  settings,required TResult Function( String track,  bool range)  pick,required TResult Function( List<String> tracks,  bool on_)  pickMany,required TResult Function()  clearSelection,required TResult Function( String? row)  currentRow,required TResult Function( String folder)  toggleFolder,required TResult Function( String row)  followRow,required TResult Function( String row)  enterLevel,required TResult Function( String row)  leaveLevel,required TResult Function( LibraryView view)  setView,required TResult Function( String track,  Group group)  goToGroup,required TResult Function( String query)  search,required TResult Function( String key,  bool shift,  bool levels)  treeKey,required TResult Function( String? row,  String? track,  How how)  play,required TResult Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)  playTracks,required TResult Function()  shuffleQueue,required TResult Function( int at)  queueAt,required TResult Function()  queueNext,required TResult Function()  queuePrevious,required TResult Function()  trackEnded,required TResult Function( bool on_)  playing,required TResult Function( String key,  double at,  double length)  trackProgress,required TResult Function()  turnRepeat,required TResult Function( String? saved)  restorePlayback,required TResult Function( Transition transition,  double crossfadeSeconds)  sound,required TResult Function( Replace? choice)  answerReplace,required TResult Function( int at)  removeFromQueue,required TResult Function( int from,  int to,  bool? queued)  moveInQueue,required TResult Function()  clearUpcoming,required TResult Function()  clearPlayed,required TResult Function()  clearQueue,required TResult Function( MenuFor target,  MenuFacts facts)  openMenu,required TResult Function( String id)  chooseMenu,required TResult Function( AccountAct act,  BigInt? job)  account,required TResult Function( DialogTab tab,  String? track)  openDialog,required TResult Function()  closeDialog,required TResult Function( DialogTab tab)  dialogTab,required TResult Function( String field,  String value)  editField,required TResult Function( String field,  bool on_)  confirmField,required TResult Function( bool on_)  setCompilation,required TResult Function( String? cover)  setCover,required TResult Function( BigInt job)  saveDialog,required TResult Function( String pattern)  renamePattern,required TResult Function( Direction direction)  renameDirection,required TResult Function( BigInt job)  renameTracks,required TResult Function( BigInt job)  readNames,required TResult Function( BigInt job)  deleteTracks,required TResult Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)  openPlaylistDialog,required TResult Function()  closePlaylistDialog,required TResult Function( String name)  playlistName,required TResult Function( String root)  playlistRoot,required TResult Function( BigInt job)  submitPlaylist,required TResult Function( BigInt job,  String path)  addToChosenPlaylist,required TResult Function( String root,  List<String> tracks,  String label)  askCopy,required TResult Function()  closeCopy,required TResult Function( String root)  copyTo,required TResult Function( String pattern,  String readPattern,  String compilationPattern)  dropPatterns,required TResult Function( int index,  TextField tag,  String value)  dropTag,required TResult Function()  readDropNames,required TResult Function()  closeDrop,required TResult Function( BigInt job)  confirmDrop,required TResult Function( List<LookupSource> sources,  String token)  lookupSettings,required TResult Function( LookupSource source,  bool on_)  toggleLookupSource,required TResult Function( String? album,  String? artist)  lookupTerms,required TResult Function()  searchReleases,required TResult Function( LookupSource source,  String id)  chooseRelease,required TResult Function()  leaveRelease,required TResult Function( LookupField field,  bool on_)  toggleLookupField,required TResult Function( bool on_)  toggleLookupIds,required TResult Function( bool on_)  toggleLookupCover,required TResult Function( BigInt job)  applyLookup,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String root)  selectRoot,required TResult Function( String root)  refreshRoot,required TResult Function( String root)  rescanRoot,required TResult Function( String root)  closeRoot,required TResult Function( String root)  flushMeta,required TResult Function( String root,  String track,  bool details)  showTrack,required TResult Function( Settings field0)  settings,required TResult Function( String track,  bool range)  pick,required TResult Function( List<String> tracks,  bool on_)  pickMany,required TResult Function()  clearSelection,required TResult Function( String? row)  currentRow,required TResult Function( String folder)  toggleFolder,required TResult Function( String row)  followRow,required TResult Function( String row)  enterLevel,required TResult Function( String row)  leaveLevel,required TResult Function( LibraryView view)  setView,required TResult Function( String track,  Group group)  goToGroup,required TResult Function( String query)  search,required TResult Function( String key,  bool shift,  bool levels)  treeKey,required TResult Function( String? row,  String? track,  How how)  play,required TResult Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)  playTracks,required TResult Function()  shuffleQueue,required TResult Function( int at)  queueAt,required TResult Function()  queueNext,required TResult Function()  queuePrevious,required TResult Function()  trackEnded,required TResult Function( bool on_)  playing,required TResult Function( String key,  double at,  double length)  trackProgress,required TResult Function()  turnRepeat,required TResult Function( String? saved)  restorePlayback,required TResult Function( Transition transition,  double crossfadeSeconds)  sound,required TResult Function( Replace? choice)  answerReplace,required TResult Function( int at)  removeFromQueue,required TResult Function( int from,  int to,  bool? queued)  moveInQueue,required TResult Function()  clearUpcoming,required TResult Function()  clearPlayed,required TResult Function()  clearQueue,required TResult Function( MenuFor target,  MenuFacts facts)  openMenu,required TResult Function( String id)  chooseMenu,required TResult Function( AccountAct act,  BigInt? job)  account,required TResult Function( PeopleIntent act,  BigInt? job)  people,required TResult Function( ServerAct act)  server,required TResult Function( MineAct act,  BigInt? job)  mine,required TResult Function( DialogTab tab,  String? track)  openDialog,required TResult Function()  closeDialog,required TResult Function( DialogTab tab)  dialogTab,required TResult Function( String field,  String value)  editField,required TResult Function( String field,  bool on_)  confirmField,required TResult Function( bool on_)  setCompilation,required TResult Function( String? cover)  setCover,required TResult Function( BigInt job)  saveDialog,required TResult Function( String pattern)  renamePattern,required TResult Function( Direction direction)  renameDirection,required TResult Function( BigInt job)  renameTracks,required TResult Function( BigInt job)  readNames,required TResult Function( BigInt job)  deleteTracks,required TResult Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)  openPlaylistDialog,required TResult Function()  closePlaylistDialog,required TResult Function( String name)  playlistName,required TResult Function( String root)  playlistRoot,required TResult Function( BigInt job)  submitPlaylist,required TResult Function( BigInt job,  String path)  addToChosenPlaylist,required TResult Function( String root,  List<String> tracks,  String label)  askCopy,required TResult Function()  closeCopy,required TResult Function( String root)  copyTo,required TResult Function( String pattern,  String readPattern,  String compilationPattern)  dropPatterns,required TResult Function( int index,  TextField tag,  String value)  dropTag,required TResult Function()  readDropNames,required TResult Function()  closeDrop,required TResult Function( BigInt job)  confirmDrop,required TResult Function( List<LookupSource> sources,  String token)  lookupSettings,required TResult Function( LookupSource source,  bool on_)  toggleLookupSource,required TResult Function( String? album,  String? artist)  lookupTerms,required TResult Function()  searchReleases,required TResult Function( LookupSource source,  String id)  chooseRelease,required TResult Function()  leaveRelease,required TResult Function( LookupField field,  bool on_)  toggleLookupField,required TResult Function( bool on_)  toggleLookupIds,required TResult Function( bool on_)  toggleLookupCover,required TResult Function( BigInt job)  applyLookup,}) {final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot():
 return selectRoot(_that.root);case LibraryIntent_RefreshRoot():
@@ -484,7 +496,10 @@ return clearPlayed();case LibraryIntent_ClearQueue():
 return clearQueue();case LibraryIntent_OpenMenu():
 return openMenu(_that.target,_that.facts);case LibraryIntent_ChooseMenu():
 return chooseMenu(_that.id);case LibraryIntent_Account():
-return account(_that.act,_that.job);case LibraryIntent_OpenDialog():
+return account(_that.act,_that.job);case LibraryIntent_People():
+return people(_that.act,_that.job);case LibraryIntent_Server():
+return server(_that.act);case LibraryIntent_Mine():
+return mine(_that.act,_that.job);case LibraryIntent_OpenDialog():
 return openDialog(_that.tab,_that.track);case LibraryIntent_CloseDialog():
 return closeDialog();case LibraryIntent_DialogTab():
 return dialogTab(_that.tab);case LibraryIntent_EditField():
@@ -535,7 +550,7 @@ return applyLookup(_that.job);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String root)?  selectRoot,TResult? Function( String root)?  refreshRoot,TResult? Function( String root)?  rescanRoot,TResult? Function( String root)?  closeRoot,TResult? Function( String root)?  flushMeta,TResult? Function( String root,  String track,  bool details)?  showTrack,TResult? Function( Settings field0)?  settings,TResult? Function( String track,  bool range)?  pick,TResult? Function( List<String> tracks,  bool on_)?  pickMany,TResult? Function()?  clearSelection,TResult? Function( String? row)?  currentRow,TResult? Function( String folder)?  toggleFolder,TResult? Function( String row)?  followRow,TResult? Function( String row)?  enterLevel,TResult? Function( String row)?  leaveLevel,TResult? Function( LibraryView view)?  setView,TResult? Function( String track,  Group group)?  goToGroup,TResult? Function( String query)?  search,TResult? Function( String key,  bool shift,  bool levels)?  treeKey,TResult? Function( String? row,  String? track,  How how)?  play,TResult? Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)?  playTracks,TResult? Function()?  shuffleQueue,TResult? Function( int at)?  queueAt,TResult? Function()?  queueNext,TResult? Function()?  queuePrevious,TResult? Function()?  trackEnded,TResult? Function( bool on_)?  playing,TResult? Function( String key,  double at,  double length)?  trackProgress,TResult? Function()?  turnRepeat,TResult? Function( String? saved)?  restorePlayback,TResult? Function( Transition transition,  double crossfadeSeconds)?  sound,TResult? Function( Replace? choice)?  answerReplace,TResult? Function( int at)?  removeFromQueue,TResult? Function( int from,  int to,  bool? queued)?  moveInQueue,TResult? Function()?  clearUpcoming,TResult? Function()?  clearPlayed,TResult? Function()?  clearQueue,TResult? Function( MenuFor target,  MenuFacts facts)?  openMenu,TResult? Function( String id)?  chooseMenu,TResult? Function( AccountAct act,  BigInt? job)?  account,TResult? Function( DialogTab tab,  String? track)?  openDialog,TResult? Function()?  closeDialog,TResult? Function( DialogTab tab)?  dialogTab,TResult? Function( String field,  String value)?  editField,TResult? Function( String field,  bool on_)?  confirmField,TResult? Function( bool on_)?  setCompilation,TResult? Function( String? cover)?  setCover,TResult? Function( BigInt job)?  saveDialog,TResult? Function( String pattern)?  renamePattern,TResult? Function( Direction direction)?  renameDirection,TResult? Function( BigInt job)?  renameTracks,TResult? Function( BigInt job)?  readNames,TResult? Function( BigInt job)?  deleteTracks,TResult? Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)?  openPlaylistDialog,TResult? Function()?  closePlaylistDialog,TResult? Function( String name)?  playlistName,TResult? Function( String root)?  playlistRoot,TResult? Function( BigInt job)?  submitPlaylist,TResult? Function( BigInt job,  String path)?  addToChosenPlaylist,TResult? Function( String root,  List<String> tracks,  String label)?  askCopy,TResult? Function()?  closeCopy,TResult? Function( String root)?  copyTo,TResult? Function( String pattern,  String readPattern,  String compilationPattern)?  dropPatterns,TResult? Function( int index,  TextField tag,  String value)?  dropTag,TResult? Function()?  readDropNames,TResult? Function()?  closeDrop,TResult? Function( BigInt job)?  confirmDrop,TResult? Function( List<LookupSource> sources,  String token)?  lookupSettings,TResult? Function( LookupSource source,  bool on_)?  toggleLookupSource,TResult? Function( String? album,  String? artist)?  lookupTerms,TResult? Function()?  searchReleases,TResult? Function( LookupSource source,  String id)?  chooseRelease,TResult? Function()?  leaveRelease,TResult? Function( LookupField field,  bool on_)?  toggleLookupField,TResult? Function( bool on_)?  toggleLookupIds,TResult? Function( bool on_)?  toggleLookupCover,TResult? Function( BigInt job)?  applyLookup,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String root)?  selectRoot,TResult? Function( String root)?  refreshRoot,TResult? Function( String root)?  rescanRoot,TResult? Function( String root)?  closeRoot,TResult? Function( String root)?  flushMeta,TResult? Function( String root,  String track,  bool details)?  showTrack,TResult? Function( Settings field0)?  settings,TResult? Function( String track,  bool range)?  pick,TResult? Function( List<String> tracks,  bool on_)?  pickMany,TResult? Function()?  clearSelection,TResult? Function( String? row)?  currentRow,TResult? Function( String folder)?  toggleFolder,TResult? Function( String row)?  followRow,TResult? Function( String row)?  enterLevel,TResult? Function( String row)?  leaveLevel,TResult? Function( LibraryView view)?  setView,TResult? Function( String track,  Group group)?  goToGroup,TResult? Function( String query)?  search,TResult? Function( String key,  bool shift,  bool levels)?  treeKey,TResult? Function( String? row,  String? track,  How how)?  play,TResult? Function( String root,  List<String> tracks,  int at,  String label,  bool toggle,  bool shuffle)?  playTracks,TResult? Function()?  shuffleQueue,TResult? Function( int at)?  queueAt,TResult? Function()?  queueNext,TResult? Function()?  queuePrevious,TResult? Function()?  trackEnded,TResult? Function( bool on_)?  playing,TResult? Function( String key,  double at,  double length)?  trackProgress,TResult? Function()?  turnRepeat,TResult? Function( String? saved)?  restorePlayback,TResult? Function( Transition transition,  double crossfadeSeconds)?  sound,TResult? Function( Replace? choice)?  answerReplace,TResult? Function( int at)?  removeFromQueue,TResult? Function( int from,  int to,  bool? queued)?  moveInQueue,TResult? Function()?  clearUpcoming,TResult? Function()?  clearPlayed,TResult? Function()?  clearQueue,TResult? Function( MenuFor target,  MenuFacts facts)?  openMenu,TResult? Function( String id)?  chooseMenu,TResult? Function( AccountAct act,  BigInt? job)?  account,TResult? Function( PeopleIntent act,  BigInt? job)?  people,TResult? Function( ServerAct act)?  server,TResult? Function( MineAct act,  BigInt? job)?  mine,TResult? Function( DialogTab tab,  String? track)?  openDialog,TResult? Function()?  closeDialog,TResult? Function( DialogTab tab)?  dialogTab,TResult? Function( String field,  String value)?  editField,TResult? Function( String field,  bool on_)?  confirmField,TResult? Function( bool on_)?  setCompilation,TResult? Function( String? cover)?  setCover,TResult? Function( BigInt job)?  saveDialog,TResult? Function( String pattern)?  renamePattern,TResult? Function( Direction direction)?  renameDirection,TResult? Function( BigInt job)?  renameTracks,TResult? Function( BigInt job)?  readNames,TResult? Function( BigInt job)?  deleteTracks,TResult? Function( PlaylistMode mode,  String? root,  List<String> tracks,  String? path,  String name,  String label,  bool sub)?  openPlaylistDialog,TResult? Function()?  closePlaylistDialog,TResult? Function( String name)?  playlistName,TResult? Function( String root)?  playlistRoot,TResult? Function( BigInt job)?  submitPlaylist,TResult? Function( BigInt job,  String path)?  addToChosenPlaylist,TResult? Function( String root,  List<String> tracks,  String label)?  askCopy,TResult? Function()?  closeCopy,TResult? Function( String root)?  copyTo,TResult? Function( String pattern,  String readPattern,  String compilationPattern)?  dropPatterns,TResult? Function( int index,  TextField tag,  String value)?  dropTag,TResult? Function()?  readDropNames,TResult? Function()?  closeDrop,TResult? Function( BigInt job)?  confirmDrop,TResult? Function( List<LookupSource> sources,  String token)?  lookupSettings,TResult? Function( LookupSource source,  bool on_)?  toggleLookupSource,TResult? Function( String? album,  String? artist)?  lookupTerms,TResult? Function()?  searchReleases,TResult? Function( LookupSource source,  String id)?  chooseRelease,TResult? Function()?  leaveRelease,TResult? Function( LookupField field,  bool on_)?  toggleLookupField,TResult? Function( bool on_)?  toggleLookupIds,TResult? Function( bool on_)?  toggleLookupCover,TResult? Function( BigInt job)?  applyLookup,}) {final _that = this;
 switch (_that) {
 case LibraryIntent_SelectRoot() when selectRoot != null:
 return selectRoot(_that.root);case LibraryIntent_RefreshRoot() when refreshRoot != null:
@@ -577,7 +592,10 @@ return clearPlayed();case LibraryIntent_ClearQueue() when clearQueue != null:
 return clearQueue();case LibraryIntent_OpenMenu() when openMenu != null:
 return openMenu(_that.target,_that.facts);case LibraryIntent_ChooseMenu() when chooseMenu != null:
 return chooseMenu(_that.id);case LibraryIntent_Account() when account != null:
-return account(_that.act,_that.job);case LibraryIntent_OpenDialog() when openDialog != null:
+return account(_that.act,_that.job);case LibraryIntent_People() when people != null:
+return people(_that.act,_that.job);case LibraryIntent_Server() when server != null:
+return server(_that.act);case LibraryIntent_Mine() when mine != null:
+return mine(_that.act,_that.job);case LibraryIntent_OpenDialog() when openDialog != null:
 return openDialog(_that.tab,_that.track);case LibraryIntent_CloseDialog() when closeDialog != null:
 return closeDialog();case LibraryIntent_DialogTab() when dialogTab != null:
 return dialogTab(_that.tab);case LibraryIntent_EditField() when editField != null:
@@ -3138,6 +3156,246 @@ as BigInt?,
 $AccountActCopyWith<$Res> get act {
   
   return $AccountActCopyWith<$Res>(_self.act, (value) {
+    return _then(_self.copyWith(act: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class LibraryIntent_People extends LibraryIntent {
+  const LibraryIntent_People({required this.act, this.job}): super._();
+  
+
+/// What is done.
+ final  PeopleIntent act;
+/// A job waited on: a `JobDone` patch ends it.
+ final  BigInt? job;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_PeopleCopyWith<LibraryIntent_People> get copyWith => _$LibraryIntent_PeopleCopyWithImpl<LibraryIntent_People>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_People&&(identical(other.act, act) || other.act == act)&&(identical(other.job, job) || other.job == job));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,act,job);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.people(act: $act, job: $job)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_PeopleCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_PeopleCopyWith(LibraryIntent_People value, $Res Function(LibraryIntent_People) _then) = _$LibraryIntent_PeopleCopyWithImpl;
+@useResult
+$Res call({
+ PeopleIntent act, BigInt? job
+});
+
+
+$PeopleIntentCopyWith<$Res> get act;
+
+}
+/// @nodoc
+class _$LibraryIntent_PeopleCopyWithImpl<$Res>
+    implements $LibraryIntent_PeopleCopyWith<$Res> {
+  _$LibraryIntent_PeopleCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_People _self;
+  final $Res Function(LibraryIntent_People) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? act = null,Object? job = freezed,}) {
+  return _then(LibraryIntent_People(
+act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
+as PeopleIntent,job: freezed == job ? _self.job : job // ignore: cast_nullable_to_non_nullable
+as BigInt?,
+  ));
+}
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PeopleIntentCopyWith<$Res> get act {
+  
+  return $PeopleIntentCopyWith<$Res>(_self.act, (value) {
+    return _then(_self.copyWith(act: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Server extends LibraryIntent {
+  const LibraryIntent_Server({required this.act}): super._();
+  
+
+/// What is done.
+ final  ServerAct act;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_ServerCopyWith<LibraryIntent_Server> get copyWith => _$LibraryIntent_ServerCopyWithImpl<LibraryIntent_Server>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Server&&(identical(other.act, act) || other.act == act));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,act);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.server(act: $act)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_ServerCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_ServerCopyWith(LibraryIntent_Server value, $Res Function(LibraryIntent_Server) _then) = _$LibraryIntent_ServerCopyWithImpl;
+@useResult
+$Res call({
+ ServerAct act
+});
+
+
+$ServerActCopyWith<$Res> get act;
+
+}
+/// @nodoc
+class _$LibraryIntent_ServerCopyWithImpl<$Res>
+    implements $LibraryIntent_ServerCopyWith<$Res> {
+  _$LibraryIntent_ServerCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Server _self;
+  final $Res Function(LibraryIntent_Server) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? act = null,}) {
+  return _then(LibraryIntent_Server(
+act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
+as ServerAct,
+  ));
+}
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ServerActCopyWith<$Res> get act {
+  
+  return $ServerActCopyWith<$Res>(_self.act, (value) {
+    return _then(_self.copyWith(act: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class LibraryIntent_Mine extends LibraryIntent {
+  const LibraryIntent_Mine({required this.act, this.job}): super._();
+  
+
+/// What is done.
+ final  MineAct act;
+/// A job waited on: a `JobDone` patch ends it.
+ final  BigInt? job;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryIntent_MineCopyWith<LibraryIntent_Mine> get copyWith => _$LibraryIntent_MineCopyWithImpl<LibraryIntent_Mine>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryIntent_Mine&&(identical(other.act, act) || other.act == act)&&(identical(other.job, job) || other.job == job));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,act,job);
+}
+
+@override
+String toString() {
+    return 'LibraryIntent.mine(act: $act, job: $job)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryIntent_MineCopyWith<$Res> implements $LibraryIntentCopyWith<$Res> {
+  factory $LibraryIntent_MineCopyWith(LibraryIntent_Mine value, $Res Function(LibraryIntent_Mine) _then) = _$LibraryIntent_MineCopyWithImpl;
+@useResult
+$Res call({
+ MineAct act, BigInt? job
+});
+
+
+$MineActCopyWith<$Res> get act;
+
+}
+/// @nodoc
+class _$LibraryIntent_MineCopyWithImpl<$Res>
+    implements $LibraryIntent_MineCopyWith<$Res> {
+  _$LibraryIntent_MineCopyWithImpl(this._self, this._then);
+
+  final LibraryIntent_Mine _self;
+  final $Res Function(LibraryIntent_Mine) _then;
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? act = null,Object? job = freezed,}) {
+  return _then(LibraryIntent_Mine(
+act: null == act ? _self.act : act // ignore: cast_nullable_to_non_nullable
+as MineAct,job: freezed == job ? _self.job : job // ignore: cast_nullable_to_non_nullable
+as BigInt?,
+  ));
+}
+
+/// Create a copy of LibraryIntent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MineActCopyWith<$Res> get act {
+  
+  return $MineActCopyWith<$Res>(_self.act, (value) {
     return _then(_self.copyWith(act: value));
   });
 }
@@ -8200,6 +8458,500 @@ class _$LibraryPatch_SessionTokenCopyWithImpl<$Res>
 server: null == server ? _self.server : server // ignore: cast_nullable_to_non_nullable
 as String,token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$PeopleIntent {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent()';
+}
+
+
+}
+
+/// @nodoc
+class $PeopleIntentCopyWith<$Res>  {
+$PeopleIntentCopyWith(PeopleIntent _, $Res Function(PeopleIntent) __);
+}
+
+
+/// Adds pattern-matching-related methods to [PeopleIntent].
+extension PeopleIntentPatterns on PeopleIntent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PeopleIntent_Show value)?  show_,TResult Function( PeopleIntent_Hide value)?  hide_,TResult Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult Function( PeopleIntent_AddPerson value)?  addPerson,TResult Function( PeopleIntent_SetRole value)?  setRole,TResult Function( PeopleIntent_RemovePerson value)?  removePerson,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case PeopleIntent_Show() when show_ != null:
+return show_(_that);case PeopleIntent_Hide() when hide_ != null:
+return hide_(_that);case PeopleIntent_LoadPeople() when loadPeople != null:
+return loadPeople(_that);case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that);case PeopleIntent_SetRole() when setRole != null:
+return setRole(_that);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PeopleIntent_Show value)  show_,required TResult Function( PeopleIntent_Hide value)  hide_,required TResult Function( PeopleIntent_LoadPeople value)  loadPeople,required TResult Function( PeopleIntent_AddPerson value)  addPerson,required TResult Function( PeopleIntent_SetRole value)  setRole,required TResult Function( PeopleIntent_RemovePerson value)  removePerson,}){
+final _that = this;
+switch (_that) {
+case PeopleIntent_Show():
+return show_(_that);case PeopleIntent_Hide():
+return hide_(_that);case PeopleIntent_LoadPeople():
+return loadPeople(_that);case PeopleIntent_AddPerson():
+return addPerson(_that);case PeopleIntent_SetRole():
+return setRole(_that);case PeopleIntent_RemovePerson():
+return removePerson(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PeopleIntent_Show value)?  show_,TResult? Function( PeopleIntent_Hide value)?  hide_,TResult? Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult? Function( PeopleIntent_AddPerson value)?  addPerson,TResult? Function( PeopleIntent_SetRole value)?  setRole,TResult? Function( PeopleIntent_RemovePerson value)?  removePerson,}){
+final _that = this;
+switch (_that) {
+case PeopleIntent_Show() when show_ != null:
+return show_(_that);case PeopleIntent_Hide() when hide_ != null:
+return hide_(_that);case PeopleIntent_LoadPeople() when loadPeople != null:
+return loadPeople(_that);case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that);case PeopleIntent_SetRole() when setRole != null:
+return setRole(_that);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  show_,TResult Function()?  hide_,TResult Function()?  loadPeople,TResult Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult Function( BigInt id,  Role role,  String lang)?  setRole,TResult Function( BigInt id)?  removePerson,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case PeopleIntent_Show() when show_ != null:
+return show_();case PeopleIntent_Hide() when hide_ != null:
+return hide_();case PeopleIntent_LoadPeople() when loadPeople != null:
+return loadPeople();case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole() when setRole != null:
+return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that.id);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  show_,required TResult Function()  hide_,required TResult Function()  loadPeople,required TResult Function( String name,  String email,  Role role,  String lang)  addPerson,required TResult Function( BigInt id,  Role role,  String lang)  setRole,required TResult Function( BigInt id)  removePerson,}) {final _that = this;
+switch (_that) {
+case PeopleIntent_Show():
+return show_();case PeopleIntent_Hide():
+return hide_();case PeopleIntent_LoadPeople():
+return loadPeople();case PeopleIntent_AddPerson():
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole():
+return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson():
+return removePerson(_that.id);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  show_,TResult? Function()?  hide_,TResult? Function()?  loadPeople,TResult? Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult? Function( BigInt id,  Role role,  String lang)?  setRole,TResult? Function( BigInt id)?  removePerson,}) {final _that = this;
+switch (_that) {
+case PeopleIntent_Show() when show_ != null:
+return show_();case PeopleIntent_Hide() when hide_ != null:
+return hide_();case PeopleIntent_LoadPeople() when loadPeople != null:
+return loadPeople();case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole() when setRole != null:
+return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that.id);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_Show extends PeopleIntent {
+  const PeopleIntent_Show(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_Show);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.show_()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_Hide extends PeopleIntent {
+  const PeopleIntent_Hide(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_Hide);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.hide_()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_LoadPeople extends PeopleIntent {
+  const PeopleIntent_LoadPeople(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_LoadPeople);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.loadPeople()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_AddPerson extends PeopleIntent {
+  const PeopleIntent_AddPerson({required this.name, required this.email, required this.role, required this.lang}): super._();
+  
+
+ final  String name;
+ final  String email;
+ final  Role role;
+ final  String lang;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_AddPersonCopyWith<PeopleIntent_AddPerson> get copyWith => _$PeopleIntent_AddPersonCopyWithImpl<PeopleIntent_AddPerson>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_AddPerson&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.lang, lang) || other.lang == lang));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,email,role,lang);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.addPerson(name: $name, email: $email, role: $role, lang: $lang)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_AddPersonCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_AddPersonCopyWith(PeopleIntent_AddPerson value, $Res Function(PeopleIntent_AddPerson) _then) = _$PeopleIntent_AddPersonCopyWithImpl;
+@useResult
+$Res call({
+ String name, String email, Role role, String lang
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_AddPersonCopyWithImpl<$Res>
+    implements $PeopleIntent_AddPersonCopyWith<$Res> {
+  _$PeopleIntent_AddPersonCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_AddPerson _self;
+  final $Res Function(PeopleIntent_AddPerson) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? email = null,Object? role = null,Object? lang = null,}) {
+  return _then(PeopleIntent_AddPerson(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as Role,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_SetRole extends PeopleIntent {
+  const PeopleIntent_SetRole({required this.id, required this.role, required this.lang}): super._();
+  
+
+ final  BigInt id;
+ final  Role role;
+ final  String lang;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_SetRoleCopyWith<PeopleIntent_SetRole> get copyWith => _$PeopleIntent_SetRoleCopyWithImpl<PeopleIntent_SetRole>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SetRole&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.lang, lang) || other.lang == lang));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,role,lang);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.setRole(id: $id, role: $role, lang: $lang)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_SetRoleCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_SetRoleCopyWith(PeopleIntent_SetRole value, $Res Function(PeopleIntent_SetRole) _then) = _$PeopleIntent_SetRoleCopyWithImpl;
+@useResult
+$Res call({
+ BigInt id, Role role, String lang
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_SetRoleCopyWithImpl<$Res>
+    implements $PeopleIntent_SetRoleCopyWith<$Res> {
+  _$PeopleIntent_SetRoleCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_SetRole _self;
+  final $Res Function(PeopleIntent_SetRole) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? lang = null,}) {
+  return _then(PeopleIntent_SetRole(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as BigInt,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as Role,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_RemovePerson extends PeopleIntent {
+  const PeopleIntent_RemovePerson({required this.id}): super._();
+  
+
+ final  BigInt id;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_RemovePersonCopyWith<PeopleIntent_RemovePerson> get copyWith => _$PeopleIntent_RemovePersonCopyWithImpl<PeopleIntent_RemovePerson>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_RemovePerson&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.removePerson(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_RemovePersonCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_RemovePersonCopyWith(PeopleIntent_RemovePerson value, $Res Function(PeopleIntent_RemovePerson) _then) = _$PeopleIntent_RemovePersonCopyWithImpl;
+@useResult
+$Res call({
+ BigInt id
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_RemovePersonCopyWithImpl<$Res>
+    implements $PeopleIntent_RemovePersonCopyWith<$Res> {
+  _$PeopleIntent_RemovePersonCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_RemovePerson _self;
+  final $Res Function(PeopleIntent_RemovePerson) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(PeopleIntent_RemovePerson(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as BigInt,
   ));
 }
 

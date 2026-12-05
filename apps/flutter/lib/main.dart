@@ -6,7 +6,8 @@
 // The session is kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
 // `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one.
 
-import 'dart:io' show Directory, Platform;
+import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:math' show Random;
 
 import 'package:file_selector/file_selector.dart';
@@ -24,8 +25,7 @@ import 'src/rust/frb_generated.dart';
 
 /// Where the app keeps what it keeps (the session).
 Future<String> dataFolder() async =>
-    Platform.environment['JACKBIRD_DATA_DIR'] ??
-    (await getApplicationSupportDirectory()).path;
+    Platform.environment['JACKBIRD_DATA_DIR'] ?? (await getApplicationSupportDirectory()).path;
 
 Future<void> main() async {
   await RustLib.init();
@@ -39,7 +39,42 @@ Future<void> main() async {
   if (folder != null && reopened.isEmpty && Directory(folder).existsSync()) {
     await model.open(folder);
   }
+  await keepServer(model, File('${await data}/server.json'));
   runApp(JackbirdApp(model: model, player: player));
+}
+
+/// The server the person connected to and the sessions its answers gave, kept in `file` across a
+/// restart (as the web keeps them in its storage): the account speaks to it again at start. Signed
+/// out, the account starts again there.
+Future<void> keepServer(LibraryModel model, File file) async {
+  Map<String, dynamic> kept = {};
+  try {
+    kept = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+  } catch (_) {
+    // None kept yet, or unreadable: none.
+  }
+  final sessions = {
+    for (final MapEntry(:key, :value) in ((kept['sessions'] as Map<String, dynamic>?) ?? {}).entries)
+      if (value is String) key: value,
+  };
+  void write() {
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(jsonEncode({'home': model.home, 'sessions': model.sessions}));
+  }
+
+  model.onSessionToken = (_, _) {
+    write();
+  };
+  model.onHome = (_) {
+    write();
+  };
+  model.onReload = () {
+    if (model.home case final home?) model.startAccount(home);
+  };
+  if (kept['home'] case final String home) {
+    model.home = home;
+    await model.startAccount(home, kept: sessions);
+  }
 }
 
 /// "Open folder": the system's folder dialog, then the folder as a tab in front.
@@ -86,11 +121,8 @@ class JackbirdApp extends StatelessWidget {
                   player: player,
                   child: ListenableBuilder(
                     listenable: Listenable.merge([model, player]),
-                    builder: (context, _) => LibraryFrame(
-                      model: model,
-                      player: player,
-                      onOpen: onOpen ?? () => openFolder(model),
-                    ),
+                    builder: (context, _) =>
+                        LibraryFrame(model: model, player: player, onOpen: onOpen ?? () => openFolder(model)),
                   ),
                 ),
               ),

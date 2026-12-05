@@ -2505,4 +2505,1174 @@ as String?,
 
 }
 
+/// @nodoc
+mixin _$MineAct {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'MineAct()';
+}
+
+
+}
+
+/// @nodoc
+class $MineActCopyWith<$Res>  {
+$MineActCopyWith(MineAct _, $Res Function(MineAct) __);
+}
+
+
+/// Adds pattern-matching-related methods to [MineAct].
+extension MineActPatterns on MineAct {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( MineAct_Start value)?  start,TResult Function( MineAct_ToggleFavourite value)?  toggleFavourite,TResult Function( MineAct_LoadLayers value)?  loadLayers,TResult Function( MineAct_BackToFamily value)?  backToFamily,TResult Function( MineAct_ApplySuggestion value)?  applySuggestion,TResult Function( MineAct_ClearHistory value)?  clearHistory,TResult Function( MineAct_SaveSettings value)?  saveSettings,TResult Function( MineAct_ShowOwnVersion value)?  showOwnVersion,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case MineAct_Start() when start != null:
+return start(_that);case MineAct_ToggleFavourite() when toggleFavourite != null:
+return toggleFavourite(_that);case MineAct_LoadLayers() when loadLayers != null:
+return loadLayers(_that);case MineAct_BackToFamily() when backToFamily != null:
+return backToFamily(_that);case MineAct_ApplySuggestion() when applySuggestion != null:
+return applySuggestion(_that);case MineAct_ClearHistory() when clearHistory != null:
+return clearHistory(_that);case MineAct_SaveSettings() when saveSettings != null:
+return saveSettings(_that);case MineAct_ShowOwnVersion() when showOwnVersion != null:
+return showOwnVersion(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( MineAct_Start value)  start,required TResult Function( MineAct_ToggleFavourite value)  toggleFavourite,required TResult Function( MineAct_LoadLayers value)  loadLayers,required TResult Function( MineAct_BackToFamily value)  backToFamily,required TResult Function( MineAct_ApplySuggestion value)  applySuggestion,required TResult Function( MineAct_ClearHistory value)  clearHistory,required TResult Function( MineAct_SaveSettings value)  saveSettings,required TResult Function( MineAct_ShowOwnVersion value)  showOwnVersion,}){
+final _that = this;
+switch (_that) {
+case MineAct_Start():
+return start(_that);case MineAct_ToggleFavourite():
+return toggleFavourite(_that);case MineAct_LoadLayers():
+return loadLayers(_that);case MineAct_BackToFamily():
+return backToFamily(_that);case MineAct_ApplySuggestion():
+return applySuggestion(_that);case MineAct_ClearHistory():
+return clearHistory(_that);case MineAct_SaveSettings():
+return saveSettings(_that);case MineAct_ShowOwnVersion():
+return showOwnVersion(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( MineAct_Start value)?  start,TResult? Function( MineAct_ToggleFavourite value)?  toggleFavourite,TResult? Function( MineAct_LoadLayers value)?  loadLayers,TResult? Function( MineAct_BackToFamily value)?  backToFamily,TResult? Function( MineAct_ApplySuggestion value)?  applySuggestion,TResult? Function( MineAct_ClearHistory value)?  clearHistory,TResult? Function( MineAct_SaveSettings value)?  saveSettings,TResult? Function( MineAct_ShowOwnVersion value)?  showOwnVersion,}){
+final _that = this;
+switch (_that) {
+case MineAct_Start() when start != null:
+return start(_that);case MineAct_ToggleFavourite() when toggleFavourite != null:
+return toggleFavourite(_that);case MineAct_LoadLayers() when loadLayers != null:
+return loadLayers(_that);case MineAct_BackToFamily() when backToFamily != null:
+return backToFamily(_that);case MineAct_ApplySuggestion() when applySuggestion != null:
+return applySuggestion(_that);case MineAct_ClearHistory() when clearHistory != null:
+return clearHistory(_that);case MineAct_SaveSettings() when saveSettings != null:
+return saveSettings(_that);case MineAct_ShowOwnVersion() when showOwnVersion != null:
+return showOwnVersion(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  start,TResult Function( String path)?  toggleFavourite,TResult Function( String? path)?  loadLayers,TResult Function( String path)?  backToFamily,TResult Function( String path,  BigInt id)?  applySuggestion,TResult Function()?  clearHistory,TResult Function( String? theme,  String? language)?  saveSettings,TResult Function( bool on_)?  showOwnVersion,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case MineAct_Start() when start != null:
+return start();case MineAct_ToggleFavourite() when toggleFavourite != null:
+return toggleFavourite(_that.path);case MineAct_LoadLayers() when loadLayers != null:
+return loadLayers(_that.path);case MineAct_BackToFamily() when backToFamily != null:
+return backToFamily(_that.path);case MineAct_ApplySuggestion() when applySuggestion != null:
+return applySuggestion(_that.path,_that.id);case MineAct_ClearHistory() when clearHistory != null:
+return clearHistory();case MineAct_SaveSettings() when saveSettings != null:
+return saveSettings(_that.theme,_that.language);case MineAct_ShowOwnVersion() when showOwnVersion != null:
+return showOwnVersion(_that.on_);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  start,required TResult Function( String path)  toggleFavourite,required TResult Function( String? path)  loadLayers,required TResult Function( String path)  backToFamily,required TResult Function( String path,  BigInt id)  applySuggestion,required TResult Function()  clearHistory,required TResult Function( String? theme,  String? language)  saveSettings,required TResult Function( bool on_)  showOwnVersion,}) {final _that = this;
+switch (_that) {
+case MineAct_Start():
+return start();case MineAct_ToggleFavourite():
+return toggleFavourite(_that.path);case MineAct_LoadLayers():
+return loadLayers(_that.path);case MineAct_BackToFamily():
+return backToFamily(_that.path);case MineAct_ApplySuggestion():
+return applySuggestion(_that.path,_that.id);case MineAct_ClearHistory():
+return clearHistory();case MineAct_SaveSettings():
+return saveSettings(_that.theme,_that.language);case MineAct_ShowOwnVersion():
+return showOwnVersion(_that.on_);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  start,TResult? Function( String path)?  toggleFavourite,TResult? Function( String? path)?  loadLayers,TResult? Function( String path)?  backToFamily,TResult? Function( String path,  BigInt id)?  applySuggestion,TResult? Function()?  clearHistory,TResult? Function( String? theme,  String? language)?  saveSettings,TResult? Function( bool on_)?  showOwnVersion,}) {final _that = this;
+switch (_that) {
+case MineAct_Start() when start != null:
+return start();case MineAct_ToggleFavourite() when toggleFavourite != null:
+return toggleFavourite(_that.path);case MineAct_LoadLayers() when loadLayers != null:
+return loadLayers(_that.path);case MineAct_BackToFamily() when backToFamily != null:
+return backToFamily(_that.path);case MineAct_ApplySuggestion() when applySuggestion != null:
+return applySuggestion(_that.path,_that.id);case MineAct_ClearHistory() when clearHistory != null:
+return clearHistory();case MineAct_SaveSettings() when saveSettings != null:
+return saveSettings(_that.theme,_that.language);case MineAct_ShowOwnVersion() when showOwnVersion != null:
+return showOwnVersion(_that.on_);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class MineAct_Start extends MineAct {
+  const MineAct_Start(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_Start);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'MineAct.start()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class MineAct_ToggleFavourite extends MineAct {
+  const MineAct_ToggleFavourite({required this.path}): super._();
+  
+
+/// Its path in the root.
+ final  String path;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_ToggleFavouriteCopyWith<MineAct_ToggleFavourite> get copyWith => _$MineAct_ToggleFavouriteCopyWithImpl<MineAct_ToggleFavourite>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_ToggleFavourite&&(identical(other.path, path) || other.path == path));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path);
+}
+
+@override
+String toString() {
+    return 'MineAct.toggleFavourite(path: $path)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_ToggleFavouriteCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_ToggleFavouriteCopyWith(MineAct_ToggleFavourite value, $Res Function(MineAct_ToggleFavourite) _then) = _$MineAct_ToggleFavouriteCopyWithImpl;
+@useResult
+$Res call({
+ String path
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_ToggleFavouriteCopyWithImpl<$Res>
+    implements $MineAct_ToggleFavouriteCopyWith<$Res> {
+  _$MineAct_ToggleFavouriteCopyWithImpl(this._self, this._then);
+
+  final MineAct_ToggleFavourite _self;
+  final $Res Function(MineAct_ToggleFavourite) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = null,}) {
+  return _then(MineAct_ToggleFavourite(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MineAct_LoadLayers extends MineAct {
+  const MineAct_LoadLayers({this.path}): super._();
+  
+
+/// Its path in the root.
+ final  String? path;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_LoadLayersCopyWith<MineAct_LoadLayers> get copyWith => _$MineAct_LoadLayersCopyWithImpl<MineAct_LoadLayers>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_LoadLayers&&(identical(other.path, path) || other.path == path));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path);
+}
+
+@override
+String toString() {
+    return 'MineAct.loadLayers(path: $path)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_LoadLayersCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_LoadLayersCopyWith(MineAct_LoadLayers value, $Res Function(MineAct_LoadLayers) _then) = _$MineAct_LoadLayersCopyWithImpl;
+@useResult
+$Res call({
+ String? path
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_LoadLayersCopyWithImpl<$Res>
+    implements $MineAct_LoadLayersCopyWith<$Res> {
+  _$MineAct_LoadLayersCopyWithImpl(this._self, this._then);
+
+  final MineAct_LoadLayers _self;
+  final $Res Function(MineAct_LoadLayers) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = freezed,}) {
+  return _then(MineAct_LoadLayers(
+path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MineAct_BackToFamily extends MineAct {
+  const MineAct_BackToFamily({required this.path}): super._();
+  
+
+/// Its path in the root.
+ final  String path;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_BackToFamilyCopyWith<MineAct_BackToFamily> get copyWith => _$MineAct_BackToFamilyCopyWithImpl<MineAct_BackToFamily>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_BackToFamily&&(identical(other.path, path) || other.path == path));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path);
+}
+
+@override
+String toString() {
+    return 'MineAct.backToFamily(path: $path)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_BackToFamilyCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_BackToFamilyCopyWith(MineAct_BackToFamily value, $Res Function(MineAct_BackToFamily) _then) = _$MineAct_BackToFamilyCopyWithImpl;
+@useResult
+$Res call({
+ String path
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_BackToFamilyCopyWithImpl<$Res>
+    implements $MineAct_BackToFamilyCopyWith<$Res> {
+  _$MineAct_BackToFamilyCopyWithImpl(this._self, this._then);
+
+  final MineAct_BackToFamily _self;
+  final $Res Function(MineAct_BackToFamily) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = null,}) {
+  return _then(MineAct_BackToFamily(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MineAct_ApplySuggestion extends MineAct {
+  const MineAct_ApplySuggestion({required this.path, required this.id}): super._();
+  
+
+/// The song's path in the root.
+ final  String path;
+/// The suggestion.
+ final  BigInt id;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_ApplySuggestionCopyWith<MineAct_ApplySuggestion> get copyWith => _$MineAct_ApplySuggestionCopyWithImpl<MineAct_ApplySuggestion>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_ApplySuggestion&&(identical(other.path, path) || other.path == path)&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path,id);
+}
+
+@override
+String toString() {
+    return 'MineAct.applySuggestion(path: $path, id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_ApplySuggestionCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_ApplySuggestionCopyWith(MineAct_ApplySuggestion value, $Res Function(MineAct_ApplySuggestion) _then) = _$MineAct_ApplySuggestionCopyWithImpl;
+@useResult
+$Res call({
+ String path, BigInt id
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_ApplySuggestionCopyWithImpl<$Res>
+    implements $MineAct_ApplySuggestionCopyWith<$Res> {
+  _$MineAct_ApplySuggestionCopyWithImpl(this._self, this._then);
+
+  final MineAct_ApplySuggestion _self;
+  final $Res Function(MineAct_ApplySuggestion) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = null,Object? id = null,}) {
+  return _then(MineAct_ApplySuggestion(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as BigInt,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MineAct_ClearHistory extends MineAct {
+  const MineAct_ClearHistory(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_ClearHistory);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'MineAct.clearHistory()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class MineAct_SaveSettings extends MineAct {
+  const MineAct_SaveSettings({this.theme, this.language}): super._();
+  
+
+/// The theme (none: the system's).
+ final  String? theme;
+/// The language.
+ final  String? language;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_SaveSettingsCopyWith<MineAct_SaveSettings> get copyWith => _$MineAct_SaveSettingsCopyWithImpl<MineAct_SaveSettings>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_SaveSettings&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.language, language) || other.language == language));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,theme,language);
+}
+
+@override
+String toString() {
+    return 'MineAct.saveSettings(theme: $theme, language: $language)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_SaveSettingsCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_SaveSettingsCopyWith(MineAct_SaveSettings value, $Res Function(MineAct_SaveSettings) _then) = _$MineAct_SaveSettingsCopyWithImpl;
+@useResult
+$Res call({
+ String? theme, String? language
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_SaveSettingsCopyWithImpl<$Res>
+    implements $MineAct_SaveSettingsCopyWith<$Res> {
+  _$MineAct_SaveSettingsCopyWithImpl(this._self, this._then);
+
+  final MineAct_SaveSettings _self;
+  final $Res Function(MineAct_SaveSettings) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? theme = freezed,Object? language = freezed,}) {
+  return _then(MineAct_SaveSettings(
+theme: freezed == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
+as String?,language: freezed == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MineAct_ShowOwnVersion extends MineAct {
+  const MineAct_ShowOwnVersion({required this.on_}): super._();
+  
+
+/// One's own.
+ final  bool on_;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MineAct_ShowOwnVersionCopyWith<MineAct_ShowOwnVersion> get copyWith => _$MineAct_ShowOwnVersionCopyWithImpl<MineAct_ShowOwnVersion>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MineAct_ShowOwnVersion&&(identical(other.on_, on_) || other.on_ == on_));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,on_);
+}
+
+@override
+String toString() {
+    return 'MineAct.showOwnVersion(on_: $on_)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MineAct_ShowOwnVersionCopyWith<$Res> implements $MineActCopyWith<$Res> {
+  factory $MineAct_ShowOwnVersionCopyWith(MineAct_ShowOwnVersion value, $Res Function(MineAct_ShowOwnVersion) _then) = _$MineAct_ShowOwnVersionCopyWithImpl;
+@useResult
+$Res call({
+ bool on_
+});
+
+
+
+
+}
+/// @nodoc
+class _$MineAct_ShowOwnVersionCopyWithImpl<$Res>
+    implements $MineAct_ShowOwnVersionCopyWith<$Res> {
+  _$MineAct_ShowOwnVersionCopyWithImpl(this._self, this._then);
+
+  final MineAct_ShowOwnVersion _self;
+  final $Res Function(MineAct_ShowOwnVersion) _then;
+
+/// Create a copy of MineAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? on_ = null,}) {
+  return _then(MineAct_ShowOwnVersion(
+on_: null == on_ ? _self.on_ : on_ // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$ServerAct {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ServerAct()';
+}
+
+
+}
+
+/// @nodoc
+class $ServerActCopyWith<$Res>  {
+$ServerActCopyWith(ServerAct _, $Res Function(ServerAct) __);
+}
+
+
+/// Adds pattern-matching-related methods to [ServerAct].
+extension ServerActPatterns on ServerAct {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ServerAct_LoadSharing value)?  loadSharing,TResult Function( ServerAct_ShareWithEveryone value)?  shareWithEveryone,TResult Function( ServerAct_ShareWith value)?  shareWith,TResult Function( ServerAct_LoadUsage value)?  loadUsage,TResult Function( ServerAct_LoadUpdate value)?  loadUpdate,TResult Function( ServerAct_Update value)?  update,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing() when loadSharing != null:
+return loadSharing(_that);case ServerAct_ShareWithEveryone() when shareWithEveryone != null:
+return shareWithEveryone(_that);case ServerAct_ShareWith() when shareWith != null:
+return shareWith(_that);case ServerAct_LoadUsage() when loadUsage != null:
+return loadUsage(_that);case ServerAct_LoadUpdate() when loadUpdate != null:
+return loadUpdate(_that);case ServerAct_Update() when update != null:
+return update(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ServerAct_LoadSharing value)  loadSharing,required TResult Function( ServerAct_ShareWithEveryone value)  shareWithEveryone,required TResult Function( ServerAct_ShareWith value)  shareWith,required TResult Function( ServerAct_LoadUsage value)  loadUsage,required TResult Function( ServerAct_LoadUpdate value)  loadUpdate,required TResult Function( ServerAct_Update value)  update,}){
+final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing():
+return loadSharing(_that);case ServerAct_ShareWithEveryone():
+return shareWithEveryone(_that);case ServerAct_ShareWith():
+return shareWith(_that);case ServerAct_LoadUsage():
+return loadUsage(_that);case ServerAct_LoadUpdate():
+return loadUpdate(_that);case ServerAct_Update():
+return update(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ServerAct_LoadSharing value)?  loadSharing,TResult? Function( ServerAct_ShareWithEveryone value)?  shareWithEveryone,TResult? Function( ServerAct_ShareWith value)?  shareWith,TResult? Function( ServerAct_LoadUsage value)?  loadUsage,TResult? Function( ServerAct_LoadUpdate value)?  loadUpdate,TResult? Function( ServerAct_Update value)?  update,}){
+final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing() when loadSharing != null:
+return loadSharing(_that);case ServerAct_ShareWithEveryone() when shareWithEveryone != null:
+return shareWithEveryone(_that);case ServerAct_ShareWith() when shareWith != null:
+return shareWith(_that);case ServerAct_LoadUsage() when loadUsage != null:
+return loadUsage(_that);case ServerAct_LoadUpdate() when loadUpdate != null:
+return loadUpdate(_that);case ServerAct_Update() when update != null:
+return update(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  loadSharing,TResult Function( bool on_)?  shareWithEveryone,TResult Function( BigInt person,  bool on_)?  shareWith,TResult Function( String? server)?  loadUsage,TResult Function()?  loadUpdate,TResult Function()?  update,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing() when loadSharing != null:
+return loadSharing();case ServerAct_ShareWithEveryone() when shareWithEveryone != null:
+return shareWithEveryone(_that.on_);case ServerAct_ShareWith() when shareWith != null:
+return shareWith(_that.person,_that.on_);case ServerAct_LoadUsage() when loadUsage != null:
+return loadUsage(_that.server);case ServerAct_LoadUpdate() when loadUpdate != null:
+return loadUpdate();case ServerAct_Update() when update != null:
+return update();case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  loadSharing,required TResult Function( bool on_)  shareWithEveryone,required TResult Function( BigInt person,  bool on_)  shareWith,required TResult Function( String? server)  loadUsage,required TResult Function()  loadUpdate,required TResult Function()  update,}) {final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing():
+return loadSharing();case ServerAct_ShareWithEveryone():
+return shareWithEveryone(_that.on_);case ServerAct_ShareWith():
+return shareWith(_that.person,_that.on_);case ServerAct_LoadUsage():
+return loadUsage(_that.server);case ServerAct_LoadUpdate():
+return loadUpdate();case ServerAct_Update():
+return update();}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  loadSharing,TResult? Function( bool on_)?  shareWithEveryone,TResult? Function( BigInt person,  bool on_)?  shareWith,TResult? Function( String? server)?  loadUsage,TResult? Function()?  loadUpdate,TResult? Function()?  update,}) {final _that = this;
+switch (_that) {
+case ServerAct_LoadSharing() when loadSharing != null:
+return loadSharing();case ServerAct_ShareWithEveryone() when shareWithEveryone != null:
+return shareWithEveryone(_that.on_);case ServerAct_ShareWith() when shareWith != null:
+return shareWith(_that.person,_that.on_);case ServerAct_LoadUsage() when loadUsage != null:
+return loadUsage(_that.server);case ServerAct_LoadUpdate() when loadUpdate != null:
+return loadUpdate();case ServerAct_Update() when update != null:
+return update();case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class ServerAct_LoadSharing extends ServerAct {
+  const ServerAct_LoadSharing(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_LoadSharing);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ServerAct.loadSharing()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ServerAct_ShareWithEveryone extends ServerAct {
+  const ServerAct_ShareWithEveryone({required this.on_}): super._();
+  
+
+/// With everyone.
+ final  bool on_;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ServerAct_ShareWithEveryoneCopyWith<ServerAct_ShareWithEveryone> get copyWith => _$ServerAct_ShareWithEveryoneCopyWithImpl<ServerAct_ShareWithEveryone>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_ShareWithEveryone&&(identical(other.on_, on_) || other.on_ == on_));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,on_);
+}
+
+@override
+String toString() {
+    return 'ServerAct.shareWithEveryone(on_: $on_)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ServerAct_ShareWithEveryoneCopyWith<$Res> implements $ServerActCopyWith<$Res> {
+  factory $ServerAct_ShareWithEveryoneCopyWith(ServerAct_ShareWithEveryone value, $Res Function(ServerAct_ShareWithEveryone) _then) = _$ServerAct_ShareWithEveryoneCopyWithImpl;
+@useResult
+$Res call({
+ bool on_
+});
+
+
+
+
+}
+/// @nodoc
+class _$ServerAct_ShareWithEveryoneCopyWithImpl<$Res>
+    implements $ServerAct_ShareWithEveryoneCopyWith<$Res> {
+  _$ServerAct_ShareWithEveryoneCopyWithImpl(this._self, this._then);
+
+  final ServerAct_ShareWithEveryone _self;
+  final $Res Function(ServerAct_ShareWithEveryone) _then;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? on_ = null,}) {
+  return _then(ServerAct_ShareWithEveryone(
+on_: null == on_ ? _self.on_ : on_ // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class ServerAct_ShareWith extends ServerAct {
+  const ServerAct_ShareWith({required this.person, required this.on_}): super._();
+  
+
+/// Who.
+ final  BigInt person;
+/// With them.
+ final  bool on_;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ServerAct_ShareWithCopyWith<ServerAct_ShareWith> get copyWith => _$ServerAct_ShareWithCopyWithImpl<ServerAct_ShareWith>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_ShareWith&&(identical(other.person, person) || other.person == person)&&(identical(other.on_, on_) || other.on_ == on_));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,person,on_);
+}
+
+@override
+String toString() {
+    return 'ServerAct.shareWith(person: $person, on_: $on_)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ServerAct_ShareWithCopyWith<$Res> implements $ServerActCopyWith<$Res> {
+  factory $ServerAct_ShareWithCopyWith(ServerAct_ShareWith value, $Res Function(ServerAct_ShareWith) _then) = _$ServerAct_ShareWithCopyWithImpl;
+@useResult
+$Res call({
+ BigInt person, bool on_
+});
+
+
+
+
+}
+/// @nodoc
+class _$ServerAct_ShareWithCopyWithImpl<$Res>
+    implements $ServerAct_ShareWithCopyWith<$Res> {
+  _$ServerAct_ShareWithCopyWithImpl(this._self, this._then);
+
+  final ServerAct_ShareWith _self;
+  final $Res Function(ServerAct_ShareWith) _then;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? person = null,Object? on_ = null,}) {
+  return _then(ServerAct_ShareWith(
+person: null == person ? _self.person : person // ignore: cast_nullable_to_non_nullable
+as BigInt,on_: null == on_ ? _self.on_ : on_ // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class ServerAct_LoadUsage extends ServerAct {
+  const ServerAct_LoadUsage({this.server}): super._();
+  
+
+/// The server's address.
+ final  String? server;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ServerAct_LoadUsageCopyWith<ServerAct_LoadUsage> get copyWith => _$ServerAct_LoadUsageCopyWithImpl<ServerAct_LoadUsage>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_LoadUsage&&(identical(other.server, server) || other.server == server));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,server);
+}
+
+@override
+String toString() {
+    return 'ServerAct.loadUsage(server: $server)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ServerAct_LoadUsageCopyWith<$Res> implements $ServerActCopyWith<$Res> {
+  factory $ServerAct_LoadUsageCopyWith(ServerAct_LoadUsage value, $Res Function(ServerAct_LoadUsage) _then) = _$ServerAct_LoadUsageCopyWithImpl;
+@useResult
+$Res call({
+ String? server
+});
+
+
+
+
+}
+/// @nodoc
+class _$ServerAct_LoadUsageCopyWithImpl<$Res>
+    implements $ServerAct_LoadUsageCopyWith<$Res> {
+  _$ServerAct_LoadUsageCopyWithImpl(this._self, this._then);
+
+  final ServerAct_LoadUsage _self;
+  final $Res Function(ServerAct_LoadUsage) _then;
+
+/// Create a copy of ServerAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? server = freezed,}) {
+  return _then(ServerAct_LoadUsage(
+server: freezed == server ? _self.server : server // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class ServerAct_LoadUpdate extends ServerAct {
+  const ServerAct_LoadUpdate(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_LoadUpdate);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ServerAct.loadUpdate()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ServerAct_Update extends ServerAct {
+  const ServerAct_Update(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerAct_Update);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ServerAct.update()';
+}
+
+
+}
+
+
+
+
 // dart format on

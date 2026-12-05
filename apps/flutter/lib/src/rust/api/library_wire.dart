@@ -1778,6 +1778,59 @@ class MenuItem {
           disabled == other.disabled;
 }
 
+@freezed
+sealed class MineAct with _$MineAct {
+  const MineAct._();
+
+  /// Someone is in: their settings read.
+  const factory MineAct.start() = MineAct_Start;
+
+  /// A song of the music in view made a favourite, or no longer one.
+  const factory MineAct.toggleFavourite({
+    /// Its path in the root.
+    required String path,
+  }) = MineAct_ToggleFavourite;
+
+  /// What a song of the music in view is made of, read (none: forgotten).
+  const factory MineAct.loadLayers({
+    /// Its path in the root.
+    String? path,
+  }) = MineAct_LoadLayers;
+
+  /// Back to the family's version of a song.
+  const factory MineAct.backToFamily({
+    /// Its path in the root.
+    required String path,
+  }) = MineAct_BackToFamily;
+
+  /// A suggestion applied to the family's version (editors).
+  const factory MineAct.applySuggestion({
+    /// The song's path in the root.
+    required String path,
+
+    /// The suggestion.
+    required BigInt id,
+  }) = MineAct_ApplySuggestion;
+
+  /// One's history cleared.
+  const factory MineAct.clearHistory() = MineAct_ClearHistory;
+
+  /// The theme or the language saved with one (if someone is in).
+  const factory MineAct.saveSettings({
+    /// The theme (none: the system's).
+    String? theme,
+
+    /// The language.
+    String? language,
+  }) = MineAct_SaveSettings;
+
+  /// One's own version seen, or the family's: the page starts again if the library is open.
+  const factory MineAct.showOwnVersion({
+    /// One's own.
+    required bool on_,
+  }) = MineAct_ShowOwnVersion;
+}
+
 /// One's own as the interfaces show it.
 class MineView {
   /// One's settings as the service keeps them, once read (each interface applies the theme and
@@ -3000,6 +3053,41 @@ class SearchView {
           albums == other.albums &&
           results == other.results &&
           total == other.total;
+}
+
+@freezed
+sealed class ServerAct with _$ServerAct {
+  const ServerAct._();
+
+  /// Whom one's music is shared with, read.
+  const factory ServerAct.loadSharing() = ServerAct_LoadSharing;
+
+  /// Shared with everyone, or (off) with the people chosen.
+  const factory ServerAct.shareWithEveryone({
+    /// With everyone.
+    required bool on_,
+  }) = ServerAct_ShareWithEveryone;
+
+  /// Shared with one person more, or one less.
+  const factory ServerAct.shareWith({
+    /// Who.
+    required BigInt person,
+
+    /// With them.
+    required bool on_,
+  }) = ServerAct_ShareWith;
+
+  /// What one's music takes on a server (none: the one the account speaks to), read.
+  const factory ServerAct.loadUsage({
+    /// The server's address.
+    String? server,
+  }) = ServerAct_LoadUsage;
+
+  /// The server's version, and what it could run, read.
+  const factory ServerAct.loadUpdate() = ServerAct_LoadUpdate;
+
+  /// The server updated, then waited for until it answers with the new version.
+  const factory ServerAct.update() = ServerAct_Update;
 }
 
 /// The server's parts as the interfaces show them.

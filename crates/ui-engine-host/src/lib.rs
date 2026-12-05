@@ -11,6 +11,7 @@ pub mod fetch;
 pub mod keeping;
 pub mod library;
 pub mod scan;
+pub mod server_root;
 pub mod service;
 
 use jackbird_core::Root;

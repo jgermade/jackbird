@@ -74,6 +74,7 @@ pub use jackbird_ui_engine::library::MenuAct;
 pub use jackbird_ui_engine::library::MenuFacts;
 pub use jackbird_ui_engine::library::MenuFor;
 pub use jackbird_ui_engine::library::MenuItem;
+pub use jackbird_ui_engine::library::MineAct;
 pub use jackbird_ui_engine::library::MineView;
 pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::MySettings;
@@ -95,6 +96,7 @@ pub use jackbird_ui_engine::library::ScopeView;
 pub use jackbird_ui_engine::library::SearchGroup;
 pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
+pub use jackbird_ui_engine::library::ServerAct;
 pub use jackbird_ui_engine::library::ServerView;
 pub use jackbird_ui_engine::library::SessionInfo;
 pub use jackbird_ui_engine::library::Settings;
@@ -1819,4 +1821,75 @@ pub struct _MineView {
     pub layers: Option<SongLayers>,
     /// What failed last.
     pub error: Option<Text>,
+}
+
+/// What the person does with the server's parts.
+#[frb(mirror(ServerAct))]
+pub enum _ServerAct {
+    /// Whom one's music is shared with, read.
+    LoadSharing,
+    /// Shared with everyone, or (off) with the people chosen.
+    ShareWithEveryone {
+        /// With everyone.
+        on: bool,
+    },
+    /// Shared with one person more, or one less.
+    ShareWith {
+        /// Who.
+        person: u64,
+        /// With them.
+        on: bool,
+    },
+    /// What one's music takes on a server (none: the one the account speaks to), read.
+    LoadUsage {
+        /// The server's address.
+        server: Option<String>,
+    },
+    /// The server's version, and what it could run, read.
+    LoadUpdate,
+    /// The server updated, then waited for until it answers with the new version.
+    Update,
+}
+
+/// What the person does with their own.
+#[frb(mirror(MineAct))]
+pub enum _MineAct {
+    /// Someone is in: their settings read.
+    Start,
+    /// A song of the music in view made a favourite, or no longer one.
+    ToggleFavourite {
+        /// Its path in the root.
+        path: String,
+    },
+    /// What a song of the music in view is made of, read (none: forgotten).
+    LoadLayers {
+        /// Its path in the root.
+        path: Option<String>,
+    },
+    /// Back to the family's version of a song.
+    BackToFamily {
+        /// Its path in the root.
+        path: String,
+    },
+    /// A suggestion applied to the family's version (editors).
+    ApplySuggestion {
+        /// The song's path in the root.
+        path: String,
+        /// The suggestion.
+        id: u64,
+    },
+    /// One's history cleared.
+    ClearHistory,
+    /// The theme or the language saved with one (if someone is in).
+    SaveSettings {
+        /// The theme (none: the system's).
+        theme: Option<String>,
+        /// The language.
+        language: Option<String>,
+    },
+    /// One's own version seen, or the family's: the page starts again if the library is open.
+    ShowOwnVersion {
+        /// One's own.
+        on: bool,
+    },
 }

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/player.dart';
 import 'package:jackbird/src/rust/frb_generated.dart';
 
 void main() {
@@ -74,6 +75,69 @@ void main() {
       expect(model.account?.active, true);
       expect(model.account?.signin, false);
       expect(model.account?.me?.role, Role.owner);
+    },
+    skip: lib == null || service == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_SERVICE_ADDRESS not set' : false,
+  );
+
+  // P6 step 5: the music on that server opened as a tab, its effects asked there natively (every
+  // song listed at once), and a song of it played: downloaded, then played by the app's player
+  // (`JACKBIRD_AUDIO=capture` where there is no sound card). The service's library needs songs
+  // (uploaded before the run).
+  test(
+    "a server's music opens as a tab, and a song of it plays",
+    () async {
+      await load();
+      final model = library();
+      if (model.account?.me == null) {
+        final someone = Completer<void>();
+        void check() {
+          if (model.account?.me != null && !someone.isCompleted) someone.complete();
+        }
+
+        model.addListener(check);
+        await model.startAccount(service!);
+        await someone.future.timeout(const Duration(seconds: 10));
+        model.removeListener(check);
+      }
+      model.home = service;
+      final id = await model.openServerMusic(label: 'My music');
+      final read = Completer<void>();
+      void listed() {
+        final root = model.roots.where((root) => root.id == id).firstOrNull;
+        if (root != null && !root.loading && (model.tracks[id]?.isNotEmpty ?? false) && !read.isCompleted) {
+          read.complete();
+        }
+      }
+
+      model.addListener(listed);
+      listed();
+      await read.future.timeout(const Duration(seconds: 30), onTimeout: () => fail('not listed: ${model.notice}'));
+      model.removeListener(listed);
+      final root = model.roots.firstWhere((root) => root.id == id);
+      expect(root.active, true);
+      expect(root.caps.listed && root.caps.family, true);
+      final songs = model.tracks[id]!.values.toList();
+      expect(songs.every((track) => track.pending != true), true, reason: 'listed whole, none read alone');
+
+      // The longest, so it is caught playing.
+      final song = (songs.toList()..sort((a, b) => b.size.compareTo(a.size))).first;
+      await model.send(LibraryIntent.playTracks(root: id!, tracks: [song.id], at: 0, label: '', toggle: false, shuffle: false));
+      PlayerStatus? now;
+      for (var wait = 0; wait < 200; wait++) {
+        now = playerStatus();
+        if (now?.failed != null || (now?.position ?? 0) > 0) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(now?.failed, isNull);
+      expect(now?.key, '$id:${song.id}');
+      expect(now?.position, greaterThan(0), reason: 'it sounds: $now');
+      expect(now?.codec, isNotNull);
+      await playerToggle();
+      // Its tab closed: the tests after it find the folder in front again.
+      await model.send(LibraryIntent.closeRoot(root: id));
+      for (var wait = 0; wait < 100 && model.roots.any((root) => root.id == id); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
     },
     skip: lib == null || service == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_SERVICE_ADDRESS not set' : false,
   );

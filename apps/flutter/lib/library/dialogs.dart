@@ -16,6 +16,7 @@ import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide DropTarget, TextField;
 import '../src/rust/api/library_wire.dart' as wire show TextField;
 import '../src/rust/api/wire.dart' as text;
+import 'account.dart';
 import 'form.dart';
 import 'frame.dart' show counted, say, words;
 import 'selection.dart';
@@ -86,6 +87,7 @@ class _DialogHostState extends State<DialogHost> {
   bool playlistShown = false;
   bool copyShown = false;
   bool dropShown = false;
+  bool serverShown = false;
 
   /// Files dragged over the window.
   bool over = false;
@@ -152,6 +154,14 @@ class _DialogHostState extends State<DialogHost> {
       show(() => CopyDialog(model: model), maxWidth: 28).whenComplete(() => copyShown = false);
     } else if (!copy && copyShown) {
       copyShown = false;
+      Navigator.of(context).pop();
+    }
+    final server = model.serverOpen;
+    if (server && !serverShown) {
+      serverShown = true;
+      show(() => ServerDialog(model: model), maxWidth: 36).whenComplete(() => serverShown = false);
+    } else if (!server && serverShown) {
+      serverShown = false;
       Navigator.of(context).pop();
     }
     final drop = model.drop?.open ?? false;

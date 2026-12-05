@@ -12,13 +12,23 @@ use std::time::Instant;
 /// A player over the capture output (`speed` times a device's pace), on `fixtures/audio/` as root
 /// `r`, and what it tells the engine.
 fn playing(speed: u32) -> (Arc<Playing>, Arc<Mutex<Capture>>, Receiver<Intent>) {
+    playing_with(speed, Arc::default())
+}
+
+/// The same, with root `s` a server's: its songs are on their way until they are in `arrived`.
+fn playing_with(speed: u32, arrived: Arc<Mutex<Vec<String>>>) -> (Arc<Playing>, Arc<Mutex<Capture>>, Receiver<Intent>) {
     let capture = Arc::new(Mutex::new(Capture::default()));
     let outputs: Outputs = {
         let capture = Arc::clone(&capture);
         Box::new(move |_: &Settings| Box::new(CaptureOutput::new(Arc::clone(&capture), None, speed)) as Box<dyn Output>)
     };
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio");
-    let files: Files = Box::new(move |root, track| (root == "r").then(|| folder.join(track)));
+    let files: Files = Box::new(move |root, track| match root {
+        "r" => File::Here(folder.join(track)),
+        "s" if held(&arrived).iter().any(|here| here == track) => File::Here(folder.join(track)),
+        "s" => File::Coming,
+        _ => File::Missing,
+    });
     let (sender, told) = channel();
     let tell: Tell = Box::new(move |intent| {
         let _ = sender.send(intent);
@@ -185,4 +195,40 @@ fn a_file_it_cannot_play_says_why() {
     }
     playing.follow(view);
     assert_eq!(playing.now().failed.as_deref(), Some("its folder is not open"));
+}
+
+#[test]
+fn a_servers_song_plays_once_it_is_here_and_says_why_if_it_never_comes() {
+    let arrived = Arc::new(Mutex::new(Vec::new()));
+    let (playing, capture, told) = playing_with(4, Arc::clone(&arrived));
+    let mut view = queue(&["flac-16-44.flac", "silence-20s.flac"], 0);
+    if let Some(queue) = view.queue.as_mut() {
+        for item in &mut queue.items {
+            item.root_id = "s".into();
+        }
+    }
+    // Played as soon as it is here: the engine hears it plays at once.
+    assert_eq!(playing.follow(view.clone()), vec![Intent::Playing { on: true }]);
+    let now = playing.now();
+    assert!(now.playing && now.failed.is_none() && now.position == 0.0, "{now:?}");
+    assert!(held(&capture).opens.is_empty(), "nothing sounds before it is here");
+    held(&arrived).push("flac-16-44.flac".into());
+    playing.arrived("s:flac-16-44.flac");
+    let now = settles(&playing, |now| now.codec.is_some());
+    assert_eq!(now.codec.as_deref(), Some("FLAC"));
+    // The next one, once here, follows it.
+    held(&arrived).push("silence-20s.flac".into());
+    playing.arrived("s:silence-20s.flac");
+    until(&told, |intent| matches!(intent, Intent::QueueAdvanced { at: 1 }));
+
+    // One that never comes says why.
+    view.index = 0;
+    if let Some(queue) = view.queue.as_mut() {
+        queue.items[0].track_id = "gone.flac".into();
+    }
+    playing.follow(view);
+    playing.lost("s:gone.flac", "no such song".into());
+    let now = playing.now();
+    assert_eq!(now.failed.as_deref(), Some("no such song"));
+    assert!(!now.playing);
 }

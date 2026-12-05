@@ -12,9 +12,9 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `drop_files`, `held`, `keep_covers`, `keep_playback`, `land`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_server`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `server_mark`, `server_of_mark`, `song_file`, `tell`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
 
 /// Starts the library (once): every change to its view models goes to `patches`.
 Stream<List<LibraryPatch>> startLibrary() =>
@@ -23,6 +23,22 @@ Stream<List<LibraryPatch>> startLibrary() =>
 /// Opens a folder of this device as a tab in front, read natively: its root's id.
 Future<String> openLibraryFolder({required String path}) =>
     RustLib.instance.api.crateApiLibraryOpenLibraryFolder(path: path);
+
+/// Opens the music on a server as a tab in front: one's own (`shelf` none), or someone's shared
+/// with one; named `label`. Its id.
+Future<String> openServerLibrary({
+  required String server,
+  BigInt? shelf,
+  required String label,
+}) => RustLib.instance.api.crateApiLibraryOpenServerLibrary(
+  server: server,
+  shelf: shelf,
+  label: label,
+);
+
+/// The music shared with one on a server (with the session kept for it).
+Future<List<SharedShelf>> libraryShelves({required String server}) =>
+    RustLib.instance.api.crateApiLibraryLibraryShelves(server: server);
 
 /// The session is kept in `file` from now on; what it holds is reopened first (each folder still
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
@@ -332,6 +348,30 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// A job waited on: a `JobDone` patch ends it.
     BigInt? job,
   }) = LibraryIntent_Account;
+
+  /// The people of the server the account speaks to (owners and admins, P6 step 5).
+  const factory LibraryIntent.people({
+    /// What is done.
+    required PeopleIntent act,
+
+    /// A job waited on: a `JobDone` patch ends it.
+    BigInt? job,
+  }) = LibraryIntent_People;
+
+  /// The server's parts: sharing one's music, one's usage, its update.
+  const factory LibraryIntent.server({
+    /// What is done.
+    required ServerAct act,
+  }) = LibraryIntent_Server;
+
+  /// One's own in the family library: favourites, one's version, one's history.
+  const factory LibraryIntent.mine({
+    /// What is done.
+    required MineAct act,
+
+    /// A job waited on: a `JobDone` patch ends it.
+    BigInt? job,
+  }) = LibraryIntent_Mine;
 
   /// The selection's dialog opened on a tab, for a track (a menu's) or the selection.
   const factory LibraryIntent.openDialog({
@@ -854,4 +894,56 @@ class LibraryRead {
           from == other.from &&
           tags == other.tags &&
           status == other.status;
+}
+
+@freezed
+sealed class PeopleIntent with _$PeopleIntent {
+  const PeopleIntent._();
+
+  /// Shown: the people (and, owners, the settings) read.
+  const factory PeopleIntent.show_() = PeopleIntent_Show;
+
+  /// No longer shown.
+  const factory PeopleIntent.hide_() = PeopleIntent_Hide;
+
+  /// The people read again.
+  const factory PeopleIntent.loadPeople() = PeopleIntent_LoadPeople;
+
+  /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
+  const factory PeopleIntent.addPerson({
+    required String name,
+    required String email,
+    required Role role,
+    required String lang,
+  }) = PeopleIntent_AddPerson;
+
+  /// Someone's role changed.
+  const factory PeopleIntent.setRole({
+    required BigInt id,
+    required Role role,
+    required String lang,
+  }) = PeopleIntent_SetRole;
+
+  /// Someone removed.
+  const factory PeopleIntent.removePerson({required BigInt id}) =
+      PeopleIntent_RemovePerson;
+}
+
+/// Someone's music shared with one on a server: whose (their id, the shelf) and their name.
+class SharedShelf {
+  final BigInt shelf;
+  final String name;
+
+  const SharedShelf({required this.shelf, required this.name});
+
+  @override
+  int get hashCode => shelf.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharedShelf &&
+          runtimeType == other.runtimeType &&
+          shelf == other.shelf &&
+          name == other.name;
 }
