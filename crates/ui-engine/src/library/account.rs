@@ -137,7 +137,7 @@ pub struct AccountView {
 
 /// What the person (or the interface) does with the account.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum AccountAct {
     /// The page works through a service, its home server at `home` (empty: the page's own
     /// origin): who is using it is read, and sign-in asked for if no one is.
@@ -228,6 +228,7 @@ pub enum AccountAct {
         id: u64,
     },
 }
+crate::tag_first::tag_first!(AccountAct);
 
 /// How a request to the service treats the session's token, which whoever runs the request holds
 /// for that server (the page's client of it, or the native host).

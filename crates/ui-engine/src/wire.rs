@@ -20,7 +20,8 @@ pub enum Input {
 
 /// What the person did, as the interfaces report it.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Intent {
     /// "Open folder": the host's folder dialog, then the folder as a tab.
     OpenFolder,
@@ -52,6 +53,7 @@ pub enum Intent {
         track: String,
     },
 }
+crate::tag_first::tag_first!(Intent);
 
 /// An effect for a host to run, and the id its outcome comes back with.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -103,7 +105,8 @@ pub struct Done {
 
 /// How an effect went.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Outcome {
     /// A folder chosen: what the host names it by, and its name for its tab.
     Picked {
@@ -136,6 +139,7 @@ pub enum Outcome {
     /// Nothing to say (`Release`).
     Finished,
 }
+crate::tag_first::tag_first!(Outcome);
 
 /// An audio file of a folder.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]

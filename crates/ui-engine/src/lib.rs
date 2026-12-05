@@ -14,6 +14,7 @@
 
 pub mod domain;
 pub mod library;
+mod tag_first;
 pub mod text;
 pub mod tree;
 pub mod wire;

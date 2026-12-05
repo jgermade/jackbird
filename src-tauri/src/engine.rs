@@ -9,8 +9,7 @@
 
 use crate::Roots;
 use jackbird_api::Failure;
-use jackbird_ui_engine::library::Input;
-use jackbird_ui_engine::{Intent, Patch};
+use jackbird_ui_engine::Patch;
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use jackbird_ui_engine_host::{Host, Platform};
 use std::path::PathBuf;
@@ -53,8 +52,9 @@ pub fn start(app: &AppHandle) -> Host {
 
 /// Something the person did.
 #[tauri::command]
-pub fn engine_dispatch(host: State<'_, Host>, intent: Intent) {
-    host.dispatch(intent);
+pub fn engine_dispatch(host: State<'_, Host>, intent: String) -> Result<(), String> {
+    host.dispatch(read(&intent)?);
+    Ok(())
 }
 
 /// Every view model as it is, for a page that starts.
@@ -80,8 +80,15 @@ pub fn start_library(app: &AppHandle) -> LibraryHost {
 /// One input to the library's engine (an intent, or an effect the page ran), and what it gives at
 /// once. Not `async`: the inputs are taken in the order they are sent.
 #[tauri::command]
-pub fn library_input(host: State<'_, LibraryHost>, input: Input) -> Sent {
-    host.input(input)
+pub fn library_input(host: State<'_, LibraryHost>, input: String) -> Result<Sent, String> {
+    Ok(host.input(read(&input)?))
+}
+
+/// An input as the page wrote it: its text, read here so its objects keep their keys' order (the
+/// engine reads each `type` first, `crates/ui-engine/src/tag_first.rs`; a command's arguments
+/// read as a JSON value would sort them).
+fn read<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    serde_json::from_str(text).map_err(|error| error.to_string())
 }
 
 /// An empty library, for a page that starts.

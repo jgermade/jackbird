@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 /// What a menu is for.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum MenuFor {
     /// A tree row: a track, a folder or group, a playlist, or a playlist's entry.
     Row {
@@ -66,6 +66,7 @@ pub enum MenuFor {
         artist: Option<String>,
     },
 }
+crate::tag_first::tag_first!(MenuFor);
 
 /// What only the interface knows yet, given with the menu.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

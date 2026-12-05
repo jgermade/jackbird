@@ -115,7 +115,7 @@ pub struct Caps {
 
 /// What the person did, or the host on their behalf.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Intent {
     /// A root's source picked (or restored): its tracks shown from `.meta/`, then read. With the
     /// id of a root open already, that root is read again from its new source, keeping its view.
@@ -815,6 +815,7 @@ pub enum Intent {
         length: f64,
     },
 }
+crate::tag_first::tag_first!(Intent);
 
 fn yes() -> bool {
     true
@@ -1142,7 +1143,7 @@ pub struct Unread {
 /// How an effect went. Made, read and dropped: its variants' sizes do not matter.
 #[allow(clippy::large_enum_variant)]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Outcome {
     /// `.meta/mp3-manager.json`'s text (none when there is none), and whether it held covers whole
     /// (an older one: written again with them by reference).
@@ -1256,6 +1257,7 @@ pub enum Outcome {
     /// Nothing to say.
     Finished,
 }
+crate::tag_first::tag_first!(Outcome);
 
 /// A file read as text.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

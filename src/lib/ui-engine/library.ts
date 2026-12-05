@@ -34,6 +34,7 @@ import { Opaque } from "../opaque";
 import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
+import { engineText } from "./text";
 import { say } from "./index";
 import type { AccountView, AlbumView, MineView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
@@ -127,7 +128,7 @@ async function startNative(): Promise<Send> {
     const may = can("editor");
     if (may !== told) void invoke("library_may_write", { may: (told = may) });
   });
-  return (input) => invoke<Sent>("library_input", { input }).then(receive);
+  return (input) => invoke<Sent>("library_input", { input: engineText(input) }).then(receive);
 }
 
 /**

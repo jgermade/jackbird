@@ -126,7 +126,7 @@ pub struct ServerView {
 
 /// What the person does with the server's parts.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ServerAct {
     /// Whom one's music is shared with, read.
     LoadSharing,
@@ -153,6 +153,7 @@ pub enum ServerAct {
     /// The server updated, then waited for until it answers with the new version.
     Update,
 }
+crate::tag_first::tag_first!(ServerAct);
 
 /// What an answer is for.
 #[derive(Clone, Debug)]

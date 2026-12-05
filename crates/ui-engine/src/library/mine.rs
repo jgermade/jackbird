@@ -139,7 +139,7 @@ impl Default for MineView {
 
 /// What the person does with their own.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum MineAct {
     /// Someone is in: their settings read.
     Start,
@@ -183,6 +183,7 @@ pub enum MineAct {
         on: bool,
     },
 }
+crate::tag_first::tag_first!(MineAct);
 
 /// What an answer is for.
 #[derive(Clone, Debug)]

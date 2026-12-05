@@ -4,6 +4,7 @@
 // (D3, P0). The module is built by scripts/build-wasm.mjs into `./engine.wasm`.
 
 import type { LibraryInput, LibraryOutput, LibraryPatch } from "./library-wire";
+import { engineText } from "./text";
 import type { Input, Output, Patch } from "./wire";
 
 type Exports = {
@@ -79,7 +80,7 @@ export function engineOf(instance: WebAssembly.Instance): WasmEngine {
     return text;
   };
   const run = (input: unknown, call: () => number): string => {
-    const request = encoder.encode(JSON.stringify(input));
+    const request = encoder.encode(engineText(input));
     const at = exports.engine_input(request.length);
     // The memory may have grown: its buffer is read after every call.
     new Uint8Array(exports.memory.buffer, at, request.length).set(request);

@@ -188,7 +188,7 @@ fn some<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Option<f64>>, D::Er
 
 /// What an owner or admin does in the panel.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PeopleAct {
     /// Shown: the people, email and (owners) the settings read.
     Show,
@@ -301,6 +301,7 @@ pub enum PeopleAct {
         path: String,
     },
 }
+crate::tag_first::tag_first!(PeopleAct);
 
 /// What an answer is for.
 #[derive(Clone, Copy, Debug)]

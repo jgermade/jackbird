@@ -8,6 +8,7 @@
 import { $batch, $reactive } from "jq79";
 import { t, tn, type MessageKey, type PluralKey } from "../i18n";
 import { isDesktop } from "../platform";
+import { engineText } from "./text";
 import type { Details, Input, Intent, Output, Patch, RowsView, Tab, Text } from "./wire";
 
 /** The view models, as the engine last sent them. */
@@ -75,7 +76,7 @@ async function inApp(): Promise<Transport> {
   engineView.runtime = "native";
   await listen<Patch[]>("ui-engine://patch", (event) => apply(event.payload));
   apply(await invoke<Patch[]>("engine_snapshot"));
-  return { dispatch: (intent) => void invoke("engine_dispatch", { intent }) };
+  return { dispatch: (intent) => void invoke("engine_dispatch", { intent: engineText(intent) }) };
 }
 
 /** Starts the engine (once): its view models are in `engineView` from then on. */

@@ -71,7 +71,11 @@ changed there only. The library (`crates/ui-engine/src/library/`: the roots read
 `.meta/`, the tree, Details, the search, the verifier, the session) is the engine's state: the page
 sends it intents (`act`, `dispatch` in `src/lib/ui-engine/library.ts`), runs the effects it asks
 for, and draws the stores its patches keep. A new library rule goes in the engine, not in
-`src/lib/`. In the desktop app (not on a phone) a desktop folder's effects run natively
+`src/lib/`. An enum the interfaces send (an intent, an outcome, an act) is read `type`
+first: `#[serde(remote = "Self", …)]` and `tag_first!` (`crates/ui-engine/src/tag_first.rs`), not
+serde's `tag = "type"`, which buffers every object and costs the wasm a quarter of its size. The
+page writes the engine's JSON with `engineText` (`src/lib/ui-engine/text.ts`), and the desktop
+app's commands take it as text: a JSON value would sort its keys. In the desktop app (not on a phone) a desktop folder's effects run natively
 (`crates/ui-engine-host/src/library.rs`), and only patches reach the webview. Collation (sorting by name) goes through its
 `Collator`: ICU4X's in the native hosts, the page's `Intl.Collator` in the browser; search folds
 text with ICU4X's NFKD and general categories on every platform (`icu_normalizer`,
