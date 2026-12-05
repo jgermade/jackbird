@@ -42,7 +42,7 @@
     { value: "family", label: t("editor.forEveryone") },
     { value: "mine", label: t("editor.forMe") }
   ]
-  const ownFields = (): string[] => Object.keys(mine.layers?.mine ?? {})
+  const ownFields = (): string[] => mine.layers?.ownFields ?? []
   const { library } = await import("../lib/library")
   const { writing } = await import("../lib/progress")
   // While saving or renaming, at the foot's left: the file being written, and "3 of 12" with several.
@@ -420,7 +420,7 @@
             <h4 class="mm-legend">{{ t("info.suggestions") }}</h4>
             <ul>
               <li :each="suggestion in mine.layers?.suggestions ?? []" :key="suggestion.id">
-                {{ suggestion.fields.title }} · {{ suggestion.fields.artist }} · {{ suggestion.fields.album }} <small>{{ t("info.suggestedBy", { name: suggestion.by }) }}</small>
+                {{ suggestion.title }} · {{ suggestion.artist }} · {{ suggestion.album }} <small>{{ t("info.suggestedBy", { name: suggestion.by }) }}</small>
                 <Key :if="can('editor')" size="sm" variant="ghost" @click="applySuggestion(single().relativePath, suggestion.id)">{{ t("info.applyToEveryone") }}</Key>
               </li>
             </ul>

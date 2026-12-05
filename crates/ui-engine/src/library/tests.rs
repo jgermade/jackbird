@@ -5024,3 +5024,226 @@ fn updating_the_server_waits_for_its_new_version() {
         Some(Text::new("server.updateLate"))
     );
 }
+
+// ─── One's own (P5, step 4) ──────────────────────────────────────────────────
+
+fn mine_act(library: &mut Library, act: MineAct) -> Output {
+    library.input(Input::Intent(Intent::Mine { act, job: None }))
+}
+
+fn mine_of(output: &Output) -> Option<MineView> {
+    output.patches.iter().rev().find_map(|patch| match patch {
+        Patch::Mine(view) => Some((**view).clone()),
+        _ => None,
+    })
+}
+
+const FAVOURITES_M3U: &str = "#EXTM3U\n../A/a.mp3\n";
+
+/// One's own music on the home server, signed in as an editor: "A/a.mp3" a favourite.
+fn own_music() -> Library {
+    let mut library = signed_in_as("editor");
+    let meta = meta_text(&[
+        ("A/a.mp3", record("s1", 10.0, 5.0, "One")),
+        ("A/b.mp3", record("s2", 10.0, 5.0, "Two")),
+    ]);
+    let caps = Caps {
+        family: true,
+        ..Caps::default()
+    };
+    let output = opened(&mut library, caps, Some(meta));
+    library.input(intent(Intent::RootOnServer {
+        root: "r".into(),
+        server: String::new(),
+        shelf: None,
+    }));
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(&mut library, walk_id(&output), Outcome::Walked { files: own_files() });
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    let texts = vec![FileText {
+        path: mine::FAVOURITES.into(),
+        text: FAVOURITES_M3U.into(),
+    }];
+    done(&mut library, lists, Outcome::Texts { texts });
+    library
+}
+
+fn own_files() -> Vec<WalkedFile> {
+    vec![
+        file("A/a.mp3", 10.0, 5.0),
+        file("A/b.mp3", 10.0, 5.0),
+        file(mine::FAVOURITES, 1.0, 1.0),
+    ]
+}
+
+fn favourite_label(library: &mut Library, track: &str) -> Option<Text> {
+    let target = MenuFor::Track { track: track.into() };
+    let output = library.input(intent(Intent::OpenMenu {
+        target,
+        facts: editor(),
+    }));
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Menu { items } => items
+            .iter()
+            .find(|item| item.id == "favourite")
+            .map(|item| item.label.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn ones_favourites_are_read_from_the_roots_own_playlist_and_toggled_there() {
+    let mut library = own_music();
+    assert_eq!(
+        favourite_label(&mut library, "A/a.mp3"),
+        Some(Text::new("menu.unfavourite"))
+    );
+    assert_eq!(
+        favourite_label(&mut library, "A/b.mp3"),
+        Some(Text::new("menu.favourite"))
+    );
+    let output = library.input(intent(Intent::ChooseMenu { id: "favourite".into() }));
+    let asked = services(&output);
+    assert_eq!(asked[0].2, "library/favourite");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "path": "A/b.mp3", "on": true, "shelf": null }))
+    );
+    // Saved: the playlists read again, though no file came or went.
+    let output = done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+    let output = done(&mut library, walk_id(&output), Outcome::Walked { files: own_files() });
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    let texts = vec![FileText {
+        path: mine::FAVOURITES.into(),
+        text: format!("{FAVOURITES_M3U}../A/b.mp3\n"),
+    }];
+    done(&mut library, lists, Outcome::Texts { texts });
+    assert_eq!(
+        favourite_label(&mut library, "A/b.mp3"),
+        Some(Text::new("menu.unfavourite"))
+    );
+}
+
+#[test]
+fn a_folder_on_no_server_offers_no_favourite_and_counts_no_play() {
+    let mut library = library();
+    settled(&mut library);
+    assert_eq!(favourite_label(&mut library, "A/a.mp3"), None);
+    let mut requests = Vec::new();
+    library.note_played("r", "A/a.mp3", &mut requests);
+    assert!(requests.is_empty());
+}
+
+#[test]
+fn a_play_is_counted_on_the_roots_own_server_in_its_music() {
+    let mut library = own_music();
+    library.input(intent(Intent::RootOnServer {
+        root: "r".into(),
+        server: "https://far.example/".into(),
+        shelf: Some(7),
+    }));
+    let mut requests = Vec::new();
+    library.note_played("r", "A/a.mp3", &mut requests);
+    let Effect::Service { server, path, body, .. } = &requests[0].effect else {
+        panic!("a request to the server")
+    };
+    assert_eq!(
+        (server.as_str(), path.as_str()),
+        ("https://far.example", "library/played")
+    );
+    assert_eq!(body, &Some(serde_json::json!({ "path": "A/a.mp3", "shelf": 7 })));
+}
+
+#[test]
+fn a_songs_layers_are_read_and_its_family_version_brought_back() {
+    let mut library = own_music();
+    let path = || Some("A/a.mp3".to_string());
+    let asked = services(&mine_act(&mut library, MineAct::LoadLayers { path: path() }));
+    assert_eq!(asked[0].2, "library/layers?path=A%2Fa.mp3");
+    // The same song again asks nothing.
+    assert!(services(&mine_act(&mut library, MineAct::LoadLayers { path: path() })).is_empty());
+    let layers = serde_json::json!({
+        "file": { "title": "One" },
+        "family": {},
+        "mine": { "cover": { "kind": "remove" }, "title": "Uno", "artist": null },
+        "suggestions": [{ "id": 4, "fields": { "title": "Un", "artist": "X", "album": "Y" }, "by": "Ana", "at": 5 }],
+        "favourite": true
+    });
+    let view = mine_of(&done(&mut library, asked[0].0, answered(layers))).unwrap();
+    let layers = view.layers.unwrap();
+    assert_eq!(layers.own_fields, ["title", "cover"]);
+    assert_eq!(layers.suggestions[0].id, 4);
+    assert_eq!(layers.suggestions[0].by, "Ana");
+    assert!(layers.favourite);
+
+    let asked = services(&mine_act(
+        &mut library,
+        MineAct::BackToFamily { path: "A/a.mp3".into() },
+    ));
+    assert_eq!(asked[0].2, "library/mine/forget");
+    let output = done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+    let again = services(&output);
+    assert_eq!(again[0].2, "library/layers?path=A%2Fa.mp3", "read again");
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::Walk { .. }))
+    );
+
+    let asked = services(&mine_act(
+        &mut library,
+        MineAct::ApplySuggestion {
+            path: "A/a.mp3".into(),
+            id: 4,
+        },
+    ));
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "path": "A/a.mp3", "id": 4, "shelf": null }))
+    );
+    let failed = Outcome::Failed {
+        code: "forbidden".into(),
+        message: "No".into(),
+    };
+    assert_eq!(
+        mine_of(&done(&mut library, asked[0].0, failed)).unwrap().error,
+        Some(Text::plain("No"))
+    );
+}
+
+#[test]
+fn ones_settings_are_read_kept_and_the_version_chosen_starts_the_page_again() {
+    let mut library = own_music();
+    let asked = services(&mine_act(&mut library, MineAct::Start));
+    assert_eq!(asked[0].2, "me");
+    let me = serde_json::json!({ "id": 1, "settings": { "theme": "dark", "language": "es", "mine": false } });
+    let view = mine_of(&done(&mut library, asked[0].0, answered(me))).unwrap();
+    let settings = view.settings.unwrap();
+    assert_eq!(
+        (settings.theme.as_deref(), settings.language.as_deref()),
+        (Some("dark"), Some("es"))
+    );
+    assert!(!view.own_version);
+
+    let save = MineAct::SaveSettings {
+        theme: None,
+        language: Some("en".into()),
+    };
+    let asked = services(&mine_act(&mut library, save));
+    assert_eq!(asked[0].3, Some(serde_json::json!({ "theme": null, "language": "en" })));
+
+    let asked = services(&mine_act(&mut library, MineAct::ShowOwnVersion { on: true }));
+    assert_eq!(asked[0].3, Some(serde_json::json!({ "mine": true })));
+    let output = done(&mut library, asked[0].0, answered(serde_json::json!({ "mine": true })));
+    assert!(output.patches.contains(&Patch::Reload));
+    assert!(mine_of(&output).unwrap().own_version);
+
+    let asked = services(&mine_act(&mut library, MineAct::ClearHistory));
+    assert_eq!(asked[0].2, "library/history/clear");
+    let output = done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::Walk { .. }))
+    );
+}

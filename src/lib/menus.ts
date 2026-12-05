@@ -2,7 +2,7 @@
 // playlist entry's, an album's and a list's card in Details, and Details' own. The engine makes
 // their items and does the one chosen (crates/ui-engine/src/library/menus.rs, P3's step 8); this
 // page gives each its glyph and row, tells the engine what only it knows (whether the person may
-// change the files, whether an iPod can take the songs, a family song's favourite), and does what
+// change the files, whether an iPod can take the songs), and does what
 // the engine asks of it (`menuAct`): a pane in view, the iPod's dialogs, the picture dialog.
 // See RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00 and 23:32, W4) and
 // RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
@@ -13,7 +13,6 @@ import { editArtistPicture } from "./artists";
 import { tellIpods } from "./dropping";
 import { askRemove, askSend, canSendFrom } from "./ipod";
 import { library } from "./library";
-import { isFavourite, toggleFavourite } from "./mine";
 import { Opaque } from "./opaque";
 import { ui } from "./ui";
 import { say } from "./ui-engine";
@@ -57,18 +56,12 @@ const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "
 
 /**
  * A menu opened (the theme's `Menu` says so before it draws its items): the engine makes them for
- * `target`. `track` is the track it is for, if any: a family song's favourite is the page's to know.
+ * `target` (a family song's favourite is the engine's: its root's own playlists).
  */
-export function openMenu(target: MenuFor, track?: string | null): void {
+export function openMenu(target: MenuFor): void {
   // Nothing of the menu before shows meanwhile (the desktop app's engine answers a moment later).
   menu.items = new Opaque([]);
-  const root = activeRoot.value.data;
-  const song = track && root?.source.kind === "library" ? root.tracks.find((one) => one.id === track) : undefined;
-  act({
-    type: "openMenu",
-    target,
-    facts: { editor: can("editor"), sendToIpod: canSendFrom(root), favourite: song ? isFavourite(song.relativePath) : null }
-  });
+  act({ type: "openMenu", target, facts: { editor: can("editor"), sendToIpod: canSendFrom(activeRoot.value.data) } });
 }
 
 /** The items of the menu open, with their glyphs and rows. */
@@ -103,9 +96,6 @@ function onAct(asked: MenuAct): void {
     case "copyAsked":
       // Whether an iPod can be written is known once it is looked for.
       void tellIpods();
-      break;
-    case "favourite":
-      void toggleFavourite(asked.path);
       break;
     case "sendToIpod":
       void askSend(asked.root, asked.tracks);

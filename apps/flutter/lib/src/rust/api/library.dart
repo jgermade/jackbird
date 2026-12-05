@@ -477,6 +477,9 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// Sharing, usage and the server's update (none here yet, as the account).
   const factory LibraryPatch.server(ServerView field0) = LibraryPatch_Server;
 
+  /// One's own in the family library (none here yet, as the account).
+  const factory LibraryPatch.mine(MineView field0) = LibraryPatch_Mine;
+
   /// Someone signed in, or signing in was given up.
   const factory LibraryPatch.signedIn({
     /// Signed in.

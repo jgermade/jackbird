@@ -182,6 +182,7 @@ class LibraryModel extends ChangeNotifier {
         case engine.LibraryPatch_Account():
         case engine.LibraryPatch_People():
         case engine.LibraryPatch_Server():
+        case engine.LibraryPatch_Mine():
         case engine.LibraryPatch_SignedIn():
         case engine.LibraryPatch_Reload():
           break;

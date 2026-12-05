@@ -177,6 +177,8 @@ export type LibraryIntent =
   | { type: "account"; act: AccountAct; job?: number }
   | { type: "people"; act: PeopleAct; job?: number }
   | { type: "server"; act: ServerAct }
+  | { type: "mine"; act: MineAct; job?: number }
+  | { type: "rootOnServer"; root: string; server: string; shelf?: number | null }
   | {
       type: "addRoot";
       id?: string;
@@ -441,6 +443,7 @@ export type LibraryPatch =
   | ({ part: "account" } & AccountView)
   | ({ part: "people" } & PeopleView)
   | ({ part: "server" } & ServerView)
+  | ({ part: "mine" } & MineView)
   | { part: "signedIn"; done: boolean }
   | { part: "reload" }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
@@ -470,7 +473,7 @@ export type MenuFor =
   | { type: "shown"; artist?: string | null };
 
 /** What only the interface knows yet, given with the menu. */
-export type MenuFacts = { editor?: boolean; sendToIpod?: boolean; favourite?: boolean | null };
+export type MenuFacts = { editor?: boolean; sendToIpod?: boolean };
 
 /** An item of a menu: its glyph and row are the interface's, by its id. */
 export type MenuItem = { id: string; label: Text; danger: boolean; rule: boolean; disabled: boolean };
@@ -483,7 +486,6 @@ export type MenuAct =
   | { type: "pane"; pane: Pane }
   | { type: "revealed"; root: string; track: string }
   | { type: "copyAsked" }
-  | { type: "favourite"; path: string }
   | { type: "sendToIpod"; root: string; tracks: string[] }
   | { type: "removeFromIpod"; root: string; tracks: string[] }
   | { type: "artistPicture"; artist: string };
@@ -626,3 +628,18 @@ export type ServerAct =
   | { type: "loadUsage"; server?: string | null }
   | { type: "loadUpdate" }
   | { type: "update" };
+
+/** One's own in the family library (library/mine.rs). */
+export type MySettings = { theme: "light" | "dark" | null; language: string | null; mine: boolean };
+export type LayerSuggestion = { id: number; title: string; artist: string; album: string; by: string; at: number };
+export type SongLayers = { ownFields: string[]; suggestions: LayerSuggestion[]; favourite: boolean };
+export type MineView = { settings: MySettings | null; ownVersion: boolean; layersPath: string; layers: SongLayers | null; error: Text | null };
+export type MineAct =
+  | { type: "start" }
+  | { type: "toggleFavourite"; path: string }
+  | { type: "loadLayers"; path?: string | null }
+  | { type: "backToFamily"; path: string }
+  | { type: "applySuggestion"; path: string; id: number }
+  | { type: "clearHistory" }
+  | { type: "saveSettings"; theme?: string | null; language?: string | null }
+  | { type: "showOwnVersion"; on: boolean };

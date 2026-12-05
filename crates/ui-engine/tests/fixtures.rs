@@ -73,9 +73,6 @@ fn functions() -> BTreeMap<&'static str, Call> {
     map.insert("plays.countsAsPlayed", |a| {
         out(plays::counts_as_played(arg(a, 0), arg(a, 1)))
     });
-    map.insert("plays.ownPlaylistPaths", |a| {
-        out(plays::own_playlist_paths(&arg::<String>(a, 0)))
-    });
     map.insert("roles.atLeast", |a| out(roles::at_least(arg(a, 0), arg(a, 1))));
     map.insert("roles.canManage", |a| out(roles::can_manage(arg(a, 0), arg(a, 1))));
     map.insert("roles.assignable", |a| out(roles::assignable(arg(a, 0))));

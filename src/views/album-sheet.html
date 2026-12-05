@@ -313,7 +313,7 @@
                     </button>
                   </td>
                   <td class="menu-cell">
-                    <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId }, entry.trackId)" @select="chooseMenu($event.detail)" />
+                    <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
                   </td>
                 </tr>
               </tbody>
@@ -383,7 +383,7 @@
                       </button>
                     </td>
                     <td class="menu-cell">
-                      <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id }, track.id)" @select="chooseMenu($event.detail)" />
+                      <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
                     </td>
                   </tr>
                 </tbody>

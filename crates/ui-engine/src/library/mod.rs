@@ -16,6 +16,7 @@ mod drops;
 mod find;
 mod lookup;
 mod menus;
+mod mine;
 mod people;
 mod player;
 mod playlist;
@@ -40,6 +41,7 @@ pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
+pub use mine::{LayerSuggestion, MineAct, MineView, MySettings, SongLayers};
 pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleView, SmtpShown, TrashedSong};
 pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
@@ -664,6 +666,26 @@ pub enum Intent {
     Server {
         /// What is done.
         act: ServerAct,
+    },
+    /// One's own in the family library: favourites, a song's layers, one's history and settings
+    /// (library/mine.rs).
+    Mine {
+        /// What is done.
+        act: MineAct,
+        /// A job the interface waits on: ended once the act's request is answered.
+        #[serde(default)]
+        job: Option<u64>,
+    },
+    /// A root's music is on a server (sent after `AddRoot` for a server's library): its plays are
+    /// counted there, and one's own acts on its songs asked there.
+    RootOnServer {
+        /// The root.
+        root: String,
+        /// The server's address.
+        server: String,
+        /// Someone's music shared with one (their id); none, one's own.
+        #[serde(default)]
+        shelf: Option<u64>,
     },
     /// The people panel's: the people, email, sign-in's setup, the log, the trash and the
     /// backups (library/people.rs).
@@ -1399,6 +1421,8 @@ pub enum Patch {
     People(Box<PeopleView>),
     /// Sharing, usage and the server's update (library/server.rs).
     Server(Box<ServerView>),
+    /// One's own in the family library (library/mine.rs).
+    Mine(Box<MineView>),
     /// Someone signed in (`done`), or signing in was given up: whoever waited for it hears.
     SignedIn {
         /// Signed in.
@@ -1495,6 +1519,10 @@ struct Root {
     removed: Vec<String>,
     playlists_changed: bool,
     playlists: Vec<Playlist>,
+    /// Its playlists read again at the next resync, whatever its files (one's favourites changed).
+    relist: bool,
+    /// The server its music is on, if any.
+    served: Option<mine::Served>,
     /// Its tracks selected, and the one a range extends from.
     selected: Vec<String>,
     anchor: Option<String>,
@@ -1593,6 +1621,8 @@ enum Kind {
     People(people::Step, Option<u64>),
     /// The server's parts', its server's address the wait's root.
     Server(server::Step),
+    /// One's own's, its server's address the wait's root.
+    Mine(mine::Step, Option<u64>),
 }
 
 struct Wait {
@@ -1616,6 +1646,7 @@ struct Sent {
     account: Option<AccountView>,
     people: Option<PeopleView>,
     server: Option<ServerView>,
+    mine: Option<MineView>,
     /// The music kept last (`None`: nothing kept yet).
     kept: Option<Option<KeptPlayback>>,
 }
@@ -1668,6 +1699,8 @@ pub struct Library {
     people: people::People,
     /// Sharing, usage, the server's update.
     server_parts: server::Server,
+    /// One's own in the family library.
+    mine: mine::Mine,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1713,6 +1746,7 @@ impl Library {
             account: account::Account::default(),
             people: people::People::default(),
             server_parts: server::Server::default(),
+            mine: mine::Mine::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1819,6 +1853,8 @@ impl Library {
                     Some(root) => {
                         root.label = label;
                         root.caps = caps;
+                        // Its new source says again whether it is on a server.
+                        root.served = None;
                         self.keep_again = true;
                     }
                     None => self.roots.push(Root {
@@ -1843,6 +1879,8 @@ impl Library {
                         put: BTreeSet::new(),
                         removed: Vec::new(),
                         playlists_changed: false,
+                        relist: false,
+                        served: None,
                         playlists: Vec::new(),
                         selected: Vec::new(),
                         anchor: None,
@@ -1925,6 +1963,10 @@ impl Library {
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
             Intent::Account { act, job } => self.account_act(act, job, requests),
             Intent::People { act, job } => self.people_act(act, job, requests),
+            Intent::Mine { act, job } => self.mine_act(act, job, requests),
+            Intent::RootOnServer { root, server, shelf } => {
+                self.root_on_server(&root, Some(mine::Served { server, shelf }));
+            }
             Intent::Server { act } => self.server_act(act, requests),
             Intent::PlayTracks {
                 root,
@@ -1963,7 +2005,7 @@ impl Library {
                 transition,
                 crossfade_seconds,
             } => self.set_sound(&transition, &crossfade_seconds),
-            Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length),
+            Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length, requests),
             Intent::SaveTags {
                 job,
                 root,
@@ -2129,6 +2171,10 @@ impl Library {
         }
         if let Kind::People(step, job) = kind {
             self.people_done(root, step, job, done.outcome, requests);
+            return;
+        }
+        if let Kind::Mine(step, job) = kind {
+            self.mine_done(root, step, job, done.outcome, requests);
             return;
         }
         if let Kind::Server(step) = kind {
@@ -2731,7 +2777,7 @@ impl Library {
             .filter(|path| crate::domain::playlists::is_playlist_file(path))
             .collect();
         let known: HashSet<&str> = root.playlists.iter().map(|playlist| playlist.path.as_str()).collect();
-        let reread_lists = lists != known;
+        let reread_lists = lists != known || std::mem::take(&mut root.relist);
         let same = same_track_files(&paths, |path| root.is_track(path), &root.tracks);
         let label = root.label.clone();
         if reread_lists {
@@ -2865,6 +2911,11 @@ impl Library {
         if self.sent.server.as_ref() != Some(&server) {
             self.sent.server = Some(server.clone());
             patches.push(Patch::Server(Box::new(server)));
+        }
+        let mine = self.mine_view();
+        if self.sent.mine.as_ref() != Some(&mine) {
+            self.sent.mine = Some(mine.clone());
+            patches.push(Patch::Mine(Box::new(mine)));
         }
         let kept = self.kept_playback();
         let keep = match (&kept, &self.sent.kept) {

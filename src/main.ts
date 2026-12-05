@@ -13,7 +13,7 @@ import { keepFaviconLit } from "./lib/favicon";
 import { startBack } from "./lib/back";
 import { startHotkeys } from "./lib/hotkeys";
 import { loadRecent } from "./lib/recent";
-import { loadFavourites, startMine } from "./lib/mine";
+import { startMine } from "./lib/mine";
 import { restorePlayback } from "./lib/player";
 import { embedKind, isDesktop, isEmbed, isPhone } from "./lib/platform";
 import { followActiveRoot, keepSessionSaved, restoreSession } from "./lib/session";
@@ -82,7 +82,6 @@ function startSession(): void {
     .then(() => startMine())
     .then(() => restoreSession())
     .then(() => {
-      void loadFavourites();
       followActiveRoot();
       restorePlayback();
     });

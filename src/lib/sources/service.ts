@@ -346,34 +346,8 @@ export type LibrarySuggestion = {
 export const librarySuggestions = (path: string, shelf?: number): Promise<LibrarySuggestion[]> =>
   json<LibrarySuggestion[]>(`library/suggestions?${inShelf(path, shelf)}`);
 
-// ─── Each person's own (F3) ──────────────────────────────────────────────────
-
-/** What a song's tags are made of: the file's, what the family's layer sets, what one's own sets. */
-export type LayerJson = Partial<Record<"title" | "artist" | "album" | "year" | "genre" | "track" | "disc" | "album_artist" | "compilation", string>> & { cover?: { kind: string } };
-export type SongLayers = {
-  file: LibrarySuggestion["fields"];
-  family: LayerJson;
-  mine: LayerJson;
-  suggestions: (LibrarySuggestion & { id: number })[];
-  favourite: boolean;
-};
-
-// A song's, on a shelf (someone's music shared with one; one's own when none).
-export const songLayers = (path: string, shelf?: number): Promise<SongLayers> => json<SongLayers>(`library/layers?${inShelf(path, shelf)}`);
-export const forgetMine = (path: string, shelf?: number): Promise<void> => json("library/mine/forget", post({ path, shelf }));
-export const setFavourite = (path: string, on: boolean, shelf?: number): Promise<void> => json("library/favourite", post({ path, on, shelf }));
-/** A play of a song of a server's library (F3), counted on that server (the one spoken to now unless given). */
-export const notePlayed = (path: string, client: ServiceClient = current, shelf?: number): Promise<void> =>
-  client.json("library/played", post({ path, shelf }));
-export const clearHistory = (): Promise<void> => json("library/history/clear", post());
-export const applySuggestion = (path: string, id: number, shelf?: number): Promise<Inspection> =>
-  json<Inspection>("library/suggestions/apply", post({ path, id, shelf }));
-export const readLibraryText = async (path: string, shelf?: number): Promise<string> =>
-  new TextDecoder().decode(await (await current.api(`library/read?${inShelf(path, shelf)}`)).arrayBuffer());
-
-/** A person's settings, kept with them on the service. */
-export type MySettings = { theme: "light" | "dark" | null; language: string | null; mine: boolean };
-export const saveMySettings = (change: Partial<MySettings>): Promise<MySettings> => json<MySettings>("me/settings", post(change));
+// Each person's own (F3) is the engine's (crates/ui-engine/src/library/mine.rs), asked through the
+// `service` effect lib/account.ts runs.
 
 /** What importing did. */
 export type ImportReport = { added: number; existing: number; suggested: number; unreadable: [string, string][] };

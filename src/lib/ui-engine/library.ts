@@ -35,7 +35,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AccountView, AlbumView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AccountView, AlbumView, MineView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -263,6 +263,13 @@ let peopleFollower: (view: PeopleView) => void = () => undefined;
 
 /** Sharing, usage and the server's update, as the engine keeps them (library/server.rs). */
 let serverFollower: (view: ServerView) => void = () => undefined;
+
+/** One's own in the family library, as the engine keeps it (library/mine.rs). */
+let mineFollower: (view: MineView) => void = () => undefined;
+
+export function onMine(follow: (view: MineView) => void): void {
+  mineFollower = follow;
+}
 
 export function onServer(follow: (view: ServerView) => void): void {
   serverFollower = follow;
@@ -618,6 +625,11 @@ function apply(patch: LibraryPatch): void {
       serverFollower(view);
       break;
     }
+    case "mine": {
+      const { part: _, ...view } = patch;
+      mineFollower(view);
+      break;
+    }
     case "signedIn":
       signInFollower(patch.done);
       break;
@@ -815,6 +827,8 @@ export async function addRoot(
     activeRowKey: options.activeRowKey ?? null,
     activate: options.activate
   });
+  // A server's library: its plays are counted there, one's own acts on its songs asked there.
+  if (source.kind === "library" && source.server) void dispatch({ type: "rootOnServer", root: id, server: source.server.address, shelf: source.shelf ?? null });
   await ready;
 }
 

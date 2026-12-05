@@ -94,7 +94,6 @@ export function followActiveRoot(): void {
     void followServer(root.source.server).then(async () => {
       if (currentServer() === before) return;
       importing.available = $toRaw(library).roots.some((one) => one.source.kind === "library" && one.source.server === currentServer());
-      await (await import("./mine")).loadFavourites();
     });
   };
   library.$on("activeRootId", follow);

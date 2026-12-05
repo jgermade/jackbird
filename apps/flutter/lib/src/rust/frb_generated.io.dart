@@ -151,6 +151,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata dco_decode_box_autoadd_metadata(dynamic raw);
 
   @protected
+  MineView dco_decode_box_autoadd_mine_view(dynamic raw);
+
+  @protected
+  MySettings dco_decode_box_autoadd_my_settings(dynamic raw);
+
+  @protected
   Notice dco_decode_box_autoadd_notice(dynamic raw);
 
   @protected
@@ -194,6 +200,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown dco_decode_box_autoadd_smtp_shown(dynamic raw);
+
+  @protected
+  SongLayers dco_decode_box_autoadd_song_layers(dynamic raw);
 
   @protected
   TargetKind dco_decode_box_autoadd_target_kind(dynamic raw);
@@ -304,6 +313,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KeyInfo dco_decode_key_info(dynamic raw);
 
   @protected
+  LayerSuggestion dco_decode_layer_suggestion(dynamic raw);
+
+  @protected
   Levels dco_decode_levels(dynamic raw);
 
   @protected
@@ -356,6 +368,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ListKind dco_decode_list_kind(dynamic raw);
+
+  @protected
+  List<LayerSuggestion> dco_decode_list_layer_suggestion(dynamic raw);
 
   @protected
   List<LibraryPatch> dco_decode_list_library_patch(dynamic raw);
@@ -502,7 +517,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata dco_decode_metadata(dynamic raw);
 
   @protected
+  MineView dco_decode_mine_view(dynamic raw);
+
+  @protected
   Moved dco_decode_moved(dynamic raw);
+
+  @protected
+  MySettings dco_decode_my_settings(dynamic raw);
 
   @protected
   Notice dco_decode_notice(dynamic raw);
@@ -568,6 +589,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata? dco_decode_opt_box_autoadd_metadata(dynamic raw);
 
   @protected
+  MySettings? dco_decode_opt_box_autoadd_my_settings(dynamic raw);
+
+  @protected
   PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
 
   @protected
@@ -584,6 +608,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown? dco_decode_opt_box_autoadd_smtp_shown(dynamic raw);
+
+  @protected
+  SongLayers? dco_decode_opt_box_autoadd_song_layers(dynamic raw);
 
   @protected
   TargetKind? dco_decode_opt_box_autoadd_target_kind(dynamic raw);
@@ -743,6 +770,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown dco_decode_smtp_shown(dynamic raw);
+
+  @protected
+  SongLayers dco_decode_song_layers(dynamic raw);
 
   @protected
   Sound dco_decode_sound(dynamic raw);
@@ -939,6 +969,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata sse_decode_box_autoadd_metadata(SseDeserializer deserializer);
 
   @protected
+  MineView sse_decode_box_autoadd_mine_view(SseDeserializer deserializer);
+
+  @protected
+  MySettings sse_decode_box_autoadd_my_settings(SseDeserializer deserializer);
+
+  @protected
   Notice sse_decode_box_autoadd_notice(SseDeserializer deserializer);
 
   @protected
@@ -988,6 +1024,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown sse_decode_box_autoadd_smtp_shown(SseDeserializer deserializer);
+
+  @protected
+  SongLayers sse_decode_box_autoadd_song_layers(SseDeserializer deserializer);
 
   @protected
   TargetKind sse_decode_box_autoadd_target_kind(SseDeserializer deserializer);
@@ -1102,6 +1141,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KeyInfo sse_decode_key_info(SseDeserializer deserializer);
 
   @protected
+  LayerSuggestion sse_decode_layer_suggestion(SseDeserializer deserializer);
+
+  @protected
   Levels sse_decode_levels(SseDeserializer deserializer);
 
   @protected
@@ -1156,6 +1198,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ListKind sse_decode_list_kind(SseDeserializer deserializer);
+
+  @protected
+  List<LayerSuggestion> sse_decode_list_layer_suggestion(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<LibraryPatch> sse_decode_list_library_patch(
@@ -1322,7 +1369,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata sse_decode_metadata(SseDeserializer deserializer);
 
   @protected
+  MineView sse_decode_mine_view(SseDeserializer deserializer);
+
+  @protected
   Moved sse_decode_moved(SseDeserializer deserializer);
+
+  @protected
+  MySettings sse_decode_my_settings(SseDeserializer deserializer);
 
   @protected
   Notice sse_decode_notice(SseDeserializer deserializer);
@@ -1406,6 +1459,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Metadata? sse_decode_opt_box_autoadd_metadata(SseDeserializer deserializer);
 
   @protected
+  MySettings? sse_decode_opt_box_autoadd_my_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlaybackQueue? sse_decode_opt_box_autoadd_playback_queue(
     SseDeserializer deserializer,
   );
@@ -1428,6 +1486,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown? sse_decode_opt_box_autoadd_smtp_shown(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SongLayers? sse_decode_opt_box_autoadd_song_layers(
     SseDeserializer deserializer,
   );
 
@@ -1599,6 +1662,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SmtpShown sse_decode_smtp_shown(SseDeserializer deserializer);
+
+  @protected
+  SongLayers sse_decode_song_layers(SseDeserializer deserializer);
 
   @protected
   Sound sse_decode_sound(SseDeserializer deserializer);
@@ -1850,6 +1916,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_metadata(Metadata self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_mine_view(
+    MineView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_my_settings(
+    MySettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_notice(Notice self, SseSerializer serializer);
 
   @protected
@@ -1924,6 +2002,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_smtp_shown(
     SmtpShown self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_song_layers(
+    SongLayers self,
     SseSerializer serializer,
   );
 
@@ -2051,6 +2135,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_key_info(KeyInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_layer_suggestion(
+    LayerSuggestion self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_levels(Levels self, SseSerializer serializer);
 
   @protected
@@ -2115,6 +2205,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_kind(ListKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_layer_suggestion(
+    List<LayerSuggestion> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_library_patch(
@@ -2327,7 +2423,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_metadata(Metadata self, SseSerializer serializer);
 
   @protected
+  void sse_encode_mine_view(MineView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_moved(Moved self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_my_settings(MySettings self, SseSerializer serializer);
 
   @protected
   void sse_encode_notice(Notice self, SseSerializer serializer);
@@ -2435,6 +2537,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_my_settings(
+    MySettings? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_playback_queue(
     PlaybackQueue? self,
     SseSerializer serializer,
@@ -2467,6 +2575,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_smtp_shown(
     SmtpShown? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_song_layers(
+    SongLayers? self,
     SseSerializer serializer,
   );
 
@@ -2664,6 +2778,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_smtp_shown(SmtpShown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_song_layers(SongLayers self, SseSerializer serializer);
 
   @protected
   void sse_encode_sound(Sound self, SseSerializer serializer);

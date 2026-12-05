@@ -7,10 +7,10 @@
 //!   folder only read, an iPod), what the person may change (an editor and up: S3), how many tracks
 //!   the item acts on (the selection, when the track is in it), and whether there is another tab to
 //!   copy to. What only the interface knows yet comes with the menu ([`MenuFacts`]: one's role, an
-//!   iPod to send to, a family song's favourite; P5 moves them).
+//!   iPod to send to). A family song's favourite is the engine's: its root's own playlists.
 //! - **Choosing one** is the engine's where it can be (a dialog, a playlist changed, tracks played or
 //!   queued, a group or a track shown) and the interface's where it is still its own
-//!   ([`MenuAct`]: a pane shown, the iPod's dialogs, a favourite, an artist's picture).
+//!   ([`MenuAct`]: a pane shown, the iPod's dialogs, an artist's picture).
 //!
 //! Each item's glyph and the row it shares are the interface's, by its id.
 
@@ -73,8 +73,6 @@ pub struct MenuFacts {
     pub editor: bool,
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
-    /// A family library's song: whether it is one of the person's favourites.
-    pub favourite: Option<bool>,
 }
 
 /// An item of a menu.
@@ -121,11 +119,6 @@ pub enum MenuAct {
     },
     /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
     CopyAsked,
-    /// A family song made a favourite, or not (P5).
-    Favourite {
-        /// Its path.
-        path: String,
-    },
     /// Songs to send to an iPod (the iPod's dialog).
     SendToIpod {
         /// Their root.
@@ -295,8 +288,11 @@ impl Library {
             items.push(copy);
         }
         // The family library: one's favourites (F3).
-        if let Some(favourite) = facts.favourite.filter(|_| root.is_some_and(|root| root.caps.family)) {
-            let label = if favourite {
+        let song = root
+            .filter(|root| root.caps.family && root.served.is_some())
+            .and_then(|root| Some((root, root.tracks.iter().find(|one| one.id == track)?)));
+        if let Some((root, song)) = song {
+            let label = if root.is_favourite(&song.relative_path) {
                 "menu.unfavourite"
             } else {
                 "menu.favourite"
@@ -417,7 +413,7 @@ impl Library {
         let Some(root) = self.active.clone() else { return };
         match target {
             MenuFor::Row { key } => self.on_row(&root, &key, id, &facts, requests),
-            MenuFor::Track { track } => self.on_track(&root, &track, id, &facts),
+            MenuFor::Track { track } => self.on_track(&root, &track, id, &facts, requests),
             MenuFor::Album { title, tracks } => self.on_album(&root, &Text::plain(&title), &tracks, id),
             MenuFor::List { name, path, tracks, .. } => self.on_list(&root, &name, path, &tracks, id, requests),
             MenuFor::Shown { artist } => match id {
@@ -484,7 +480,7 @@ impl Library {
         }
     }
 
-    fn on_track(&mut self, root: &str, track: &str, id: &str, facts: &MenuFacts) {
+    fn on_track(&mut self, root: &str, track: &str, id: &str, facts: &MenuFacts, requests: &mut Vec<Request>) {
         let targets = self.menu_targets(track);
         let label = self.targets_label(track, &targets);
         match id {
@@ -515,7 +511,7 @@ impl Library {
                     .and_then(|one| one.tracks.iter().find(|one| one.id == track))
                     .map(|one| one.relative_path.clone());
                 if let Some(path) = path {
-                    self.act(MenuAct::Favourite { path });
+                    self.toggle_favourite(root, path, requests);
                 }
             }
             "edit" | "info" | "rename" | "remove" => {
@@ -598,7 +594,7 @@ impl Library {
             return;
         }
         if let Some(track) = &row.track_id {
-            self.on_track(root, track, id, facts);
+            self.on_track(root, track, id, facts, requests);
         }
     }
 

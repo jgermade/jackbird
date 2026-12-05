@@ -64,6 +64,7 @@ pub use jackbird_ui_engine::library::How;
 pub use jackbird_ui_engine::library::InstanceSettings;
 pub use jackbird_ui_engine::library::JobState;
 pub use jackbird_ui_engine::library::KeyInfo;
+pub use jackbird_ui_engine::library::LayerSuggestion;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
 pub use jackbird_ui_engine::library::LookupView;
@@ -72,7 +73,9 @@ pub use jackbird_ui_engine::library::MenuAct;
 pub use jackbird_ui_engine::library::MenuFacts;
 pub use jackbird_ui_engine::library::MenuFor;
 pub use jackbird_ui_engine::library::MenuItem;
+pub use jackbird_ui_engine::library::MineView;
 pub use jackbird_ui_engine::library::Moved;
+pub use jackbird_ui_engine::library::MySettings;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::Pane;
 pub use jackbird_ui_engine::library::PeopleView;
@@ -99,6 +102,7 @@ pub use jackbird_ui_engine::library::SharingView;
 pub use jackbird_ui_engine::library::ShelfPatch;
 pub use jackbird_ui_engine::library::SignInStep;
 pub use jackbird_ui_engine::library::SmtpShown;
+pub use jackbird_ui_engine::library::SongLayers;
 pub use jackbird_ui_engine::library::Sound;
 pub use jackbird_ui_engine::library::TargetKind;
 pub use jackbird_ui_engine::library::TrashedSong;
@@ -1164,8 +1168,6 @@ pub struct _MenuFacts {
     pub editor: bool,
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
-    /// A family library's song: whether it is one of the person's favourites.
-    pub favourite: Option<bool>,
 }
 
 /// An item of a menu.
@@ -1209,11 +1211,6 @@ pub enum _MenuAct {
     },
     /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
     CopyAsked,
-    /// A family song made a favourite, or not (P5).
-    Favourite {
-        /// Its path.
-        path: String,
-    },
     /// Songs to send to an iPod (the iPod's dialog).
     SendToIpod {
         /// Their root.
@@ -1676,4 +1673,59 @@ pub struct _ServerView {
     pub usage: UsageView,
     /// The server's update.
     pub update: UpdateView,
+}
+
+/// One's settings, kept with one on the service.
+#[frb(mirror(MySettings))]
+pub struct _MySettings {
+    /// The theme ("light", "dark"; none: the system's).
+    pub theme: Option<String>,
+    /// The language (none: the device's).
+    pub language: Option<String>,
+    /// Whether one sees one's own version of the songs (else the family's).
+    pub mine: bool,
+}
+
+/// Other tags brought with a song's audio.
+#[frb(mirror(LayerSuggestion))]
+pub struct _LayerSuggestion {
+    /// Its id, to apply it.
+    pub id: u64,
+    /// The title it brought.
+    pub title: String,
+    /// The artist it brought.
+    pub artist: String,
+    /// The album it brought.
+    pub album: String,
+    /// Who brought it.
+    pub by: String,
+    /// When (milliseconds since 1970).
+    pub at: f64,
+}
+
+/// What a song's tags are made of, for its Info.
+#[frb(mirror(SongLayers))]
+pub struct _SongLayers {
+    /// The fields one's own version sets.
+    pub own_fields: Vec<String>,
+    /// The suggestions.
+    pub suggestions: Vec<LayerSuggestion>,
+    /// Whether it is one of one's favourites.
+    pub favourite: bool,
+}
+
+/// One's own as the interfaces show it.
+#[frb(mirror(MineView))]
+pub struct _MineView {
+    /// One's settings as the service keeps them, once read (each interface applies the theme and
+    /// the language then, and saves them as they change).
+    pub settings: Option<MySettings>,
+    /// Whether one sees one's own version (else the family's).
+    pub own_version: bool,
+    /// The song whose layers are asked ("" none).
+    pub layers_path: String,
+    /// Its layers, once read.
+    pub layers: Option<SongLayers>,
+    /// What failed last.
+    pub error: Option<Text>,
 }

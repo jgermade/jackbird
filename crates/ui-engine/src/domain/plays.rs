@@ -1,5 +1,6 @@
 //! When a play counts (F3): once the song has played half its length, or four minutes of a longer
-//! one, as most players count. From `src/helpers/plays.ts`.
+//! one, as most players count. From `src/helpers/plays.ts` (gone: one's own playlists are read as
+//! any playlist, P5 step 4).
 
 /// Four minutes.
 pub const PLAY_CAP_SECONDS: f64 = 240.0;
@@ -10,15 +11,6 @@ pub fn counts_as_played(position: f64, duration: f64) -> bool {
         return false;
     }
     position >= (duration / 2.0).min(PLAY_CAP_SECONDS)
-}
-
-/// The library paths a playlist of one's own folder lists (`../Music/a.mp3` → `Music/a.mp3`).
-pub fn own_playlist_paths(text: &str) -> Vec<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| line.strip_prefix("../").unwrap_or(line).to_string())
-        .collect()
 }
 
 #[cfg(test)]

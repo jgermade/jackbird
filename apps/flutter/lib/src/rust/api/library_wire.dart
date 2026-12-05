@@ -1041,6 +1041,57 @@ class KeyInfo {
           used == other.used;
 }
 
+/// Other tags brought with a song's audio.
+class LayerSuggestion {
+  /// Its id, to apply it.
+  final BigInt id;
+
+  /// The title it brought.
+  final String title;
+
+  /// The artist it brought.
+  final String artist;
+
+  /// The album it brought.
+  final String album;
+
+  /// Who brought it.
+  final String by;
+
+  /// When (milliseconds since 1970).
+  final double at;
+
+  const LayerSuggestion({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.by,
+    required this.at,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      by.hashCode ^
+      at.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LayerSuggestion &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          by == other.by &&
+          at == other.at;
+}
+
 /// The open folders, and what the last of them holds.
 class Levels {
   /// The open folders, from the top one down: one per level.
@@ -1468,12 +1519,6 @@ sealed class MenuAct with _$MenuAct {
   /// "Copy to…" asked: the interface looks for the iPods (whether each can be written).
   const factory MenuAct.copyAsked() = MenuAct_CopyAsked;
 
-  /// A family song made a favourite, or not (P5).
-  const factory MenuAct.favourite({
-    /// Its path.
-    required String path,
-  }) = MenuAct_Favourite;
-
   /// Songs to send to an iPod (the iPod's dialog).
   const factory MenuAct.sendToIpod({
     /// Their root.
@@ -1507,18 +1552,10 @@ class MenuFacts {
   /// There is an iPod to send the root's songs to (the desktop app's).
   final bool sendToIpod;
 
-  /// A family library's song: whether it is one of the person's favourites.
-  final bool? favourite;
-
-  const MenuFacts({
-    required this.editor,
-    required this.sendToIpod,
-    this.favourite,
-  });
+  const MenuFacts({required this.editor, required this.sendToIpod});
 
   @override
-  int get hashCode =>
-      editor.hashCode ^ sendToIpod.hashCode ^ favourite.hashCode;
+  int get hashCode => editor.hashCode ^ sendToIpod.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1526,8 +1563,7 @@ class MenuFacts {
       other is MenuFacts &&
           runtimeType == other.runtimeType &&
           editor == other.editor &&
-          sendToIpod == other.sendToIpod &&
-          favourite == other.favourite;
+          sendToIpod == other.sendToIpod;
 }
 
 @freezed
@@ -1622,6 +1658,52 @@ class MenuItem {
           disabled == other.disabled;
 }
 
+/// One's own as the interfaces show it.
+class MineView {
+  /// One's settings as the service keeps them, once read (each interface applies the theme and
+  /// the language then, and saves them as they change).
+  final MySettings? settings;
+
+  /// Whether one sees one's own version (else the family's).
+  final bool ownVersion;
+
+  /// The song whose layers are asked ("" none).
+  final String layersPath;
+
+  /// Its layers, once read.
+  final SongLayers? layers;
+
+  /// What failed last.
+  final Text? error;
+
+  const MineView({
+    this.settings,
+    required this.ownVersion,
+    required this.layersPath,
+    this.layers,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      settings.hashCode ^
+      ownVersion.hashCode ^
+      layersPath.hashCode ^
+      layers.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MineView &&
+          runtimeType == other.runtimeType &&
+          settings == other.settings &&
+          ownVersion == other.ownVersion &&
+          layersPath == other.layersPath &&
+          layers == other.layers &&
+          error == other.error;
+}
+
 /// A file renamed: its path before and after.
 class Moved {
   /// Its path before.
@@ -1642,6 +1724,32 @@ class Moved {
           runtimeType == other.runtimeType &&
           from == other.from &&
           to == other.to;
+}
+
+/// One's settings, kept with one on the service.
+class MySettings {
+  /// The theme ("light", "dark"; none: the system's).
+  final String? theme;
+
+  /// The language (none: the device's).
+  final String? language;
+
+  /// Whether one sees one's own version of the songs (else the family's).
+  final bool mine;
+
+  const MySettings({this.theme, this.language, required this.mine});
+
+  @override
+  int get hashCode => theme.hashCode ^ language.hashCode ^ mine.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MySettings &&
+          runtimeType == other.runtimeType &&
+          theme == other.theme &&
+          language == other.language &&
+          mine == other.mine;
 }
 
 /// What the library says to the person: an error, and a word.
@@ -3067,6 +3175,37 @@ class SmtpShown {
           username == other.username &&
           from == other.from &&
           password == other.password;
+}
+
+/// What a song's tags are made of, for its Info.
+class SongLayers {
+  /// The fields one's own version sets.
+  final List<String> ownFields;
+
+  /// The suggestions.
+  final List<LayerSuggestion> suggestions;
+
+  /// Whether it is one of one's favourites.
+  final bool favourite;
+
+  const SongLayers({
+    required this.ownFields,
+    required this.suggestions,
+    required this.favourite,
+  });
+
+  @override
+  int get hashCode =>
+      ownFields.hashCode ^ suggestions.hashCode ^ favourite.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SongLayers &&
+          runtimeType == other.runtimeType &&
+          ownFields == other.ownFields &&
+          suggestions == other.suggestions &&
+          favourite == other.favourite;
 }
 
 /// How one song follows another (Preferences › Sound), as every player is told.

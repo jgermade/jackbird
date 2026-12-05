@@ -83,8 +83,8 @@ token.
 The rows' menus (a track's, a folder's or a view's group's, a playlist's and its entries', an
 album's and a list's card in Details, Details' own ⋮) are the engine's
 (`crates/ui-engine/src/library/menus.rs`). Opening one is an intent (`OpenMenu`, with what only the
-interface knows: whether the person may change the files, whether an iPod can take the songs, a
-family song's favourite); the engine sends its items, each with its words and whether it is a
+interface knows: whether the person may change the files, whether an iPod can take the songs; a
+family song's favourite is the engine's, from its root's own playlists); the engine sends its items, each with its words and whether it is a
 danger, ruled or off, and leaves out what the person may not do here. Choosing one (`ChooseMenu`)
 is done by the engine when it can: songs played or queued (with the toast that says so), the
 dialogs opened, a playlist's entry moved, a list exported. What only the interface can do comes back
@@ -277,8 +277,11 @@ interface reads the tags again when either changes. `Scope` says which layer a s
 family's: editors and up; one's own: anyone). The folder **My playlists** is each person's: their
 playlists, and two made from what they did, `Favourites.m3u` (written, it sets their favourites)
 and `Recently played.m3u` (deleted, it clears their history), so the playlists' own code needs
-nothing new. The web's side is `src/lib/mine.ts`; a play is counted by `src/lib/player.ts`
-(`helpers/plays.ts`).
+nothing new. The interfaces' side is the engine's `crates/ui-engine/src/library/mine.rs` (P5): one's
+favourites are read from each root's own `Favourites.m3u` (the menu's item is the engine's), a play
+is counted on the root's own server once it counts (`domain/plays.rs`), and a song's layers, one's
+history and settings are asked through the `service` effect; `src/lib/mine.ts` applies the theme
+and the language kept with the person.
 
 ### Safety (F4)
 

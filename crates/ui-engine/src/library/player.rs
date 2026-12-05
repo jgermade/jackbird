@@ -7,7 +7,7 @@
 //! itself. Moved from `src/lib/player.ts`.
 
 use super::shelf::{How, ToPlay};
-use super::{Library, Patch};
+use super::{Library, Patch, Request};
 use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, shuffled_order, upcoming};
 use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
@@ -260,7 +260,7 @@ impl Library {
     /// Where the player is in the track `key` (stale reports of another track are ignored): the
     /// track it came back to after a reload is loaded there; past half of it (or four minutes),
     /// its play counts once (`played`).
-    pub(super) fn track_progress(&mut self, key: &str, at: f64, length: f64) {
+    pub(super) fn track_progress(&mut self, key: &str, at: f64, length: f64, requests: &mut Vec<Request>) {
         let Some(item) = self.current() else { return };
         if key_of(item) != key {
             return;
@@ -274,6 +274,8 @@ impl Library {
         }
         if player.counted.as_deref() != Some(key) && counts_as_played(at, length) {
             player.counted = Some(key.to_string());
+            // Counted on the root's own server, if it is on one (F3).
+            self.note_played(&root, &path, requests);
             self.events.push(Patch::Played { root, path });
         }
     }

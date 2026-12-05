@@ -25,13 +25,12 @@ import { preferences } from "./preferences";
 import { coverDataUrlNow } from "./covers";
 import { output } from "./output";
 import { mirror, mirroredSpectrum, sendCommand } from "./mirror";
-import { played } from "./mine";
 import { t } from "./i18n";
 import { library } from "./library";
 import { Opaque } from "./opaque";
 import { playback } from "./playback";
 import { say } from "./ui-engine";
-import { act, dispatch, onKeepPlayback, onPlayed, onPlayerAct, onQueue } from "./ui-engine/library";
+import { act, dispatch, onKeepPlayback, onPlayerAct, onQueue } from "./ui-engine/library";
 import type { PlayerAct, QueueView } from "./ui-engine/library-wire";
 import { SESSION_KEYS, readSession, writeSession } from "./storage";
 
@@ -120,9 +119,6 @@ onQueue((next) => {
 });
 
 onPlayerAct((asked) => obey(asked));
-
-// A play counted by the engine (F3): where its root counts plays (the family library's server).
-onPlayed((root, path) => played(root, path));
 
 // The music as the engine keeps it for this tab across a reload: when the queue, the track or the
 // state changes, and each second it plays.
