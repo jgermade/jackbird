@@ -1,10 +1,12 @@
 // Whom one shares one's own music with, on the server in front (SH-D3, RECORD/2026-08-11.
 // musikmatch-rust-migration.WIP.md, 2026-11-13 03:33): everyone (newcomers included), or the people
-// one picks. Each change is saved at once. The view is the "Share my music" part of
+// one picks. Each change is saved at once, and put back if refused: the engine's (P5, step 3,
+// crates/ui-engine/src/library/server.rs). The view is the "Share my music" part of
 // views/preferences-dialog.html.
 
 import { $reactive } from "jq79";
-import { myShares, setMyShares } from "./sources/service";
+import { followServerView, tellServer } from "./server-parts";
+import { say } from "./ui-engine/index";
 
 export const sharing = $reactive({
   loaded: false,
@@ -17,44 +19,15 @@ export const sharing = $reactive({
   error: ""
 });
 
-/** Reads whom one's music is shared with. */
-export async function loadSharing(): Promise<void> {
-  try {
-    const shares = await myShares();
-    sharing.everyone = shares.everyone;
-    sharing.people = shares.people;
-    sharing.candidates = shares.candidates;
-    sharing.loaded = true;
-    sharing.error = "";
-  } catch {
-    sharing.loaded = false;
-  }
-}
+followServerView(({ sharing: view }) => {
+  Object.assign(sharing, view, { error: view.error ? say(view.error) : "" });
+});
 
-async function save(everyone: boolean, people: number[]): Promise<void> {
-  const before = { everyone: sharing.everyone, people: sharing.people };
-  sharing.everyone = everyone;
-  sharing.people = people;
-  sharing.busy = true;
-  try {
-    await setMyShares(everyone, people);
-    sharing.error = "";
-  } catch (error) {
-    sharing.everyone = before.everyone;
-    sharing.people = before.people;
-    sharing.error = error instanceof Error ? error.message : String(error);
-  } finally {
-    sharing.busy = false;
-  }
-}
+/** Reads whom one's music is shared with. */
+export const loadSharing = (): void => tellServer({ type: "loadSharing" });
 
 /** Shares with everyone, or (off) with the people chosen. */
-export function shareWithEveryone(on: boolean): Promise<void> {
-  return save(on, sharing.people);
-}
+export const shareWithEveryone = (on: boolean): void => tellServer({ type: "shareWithEveryone", on });
 
 /** Shares with one person more, or one less. */
-export function shareWith(person: number, on: boolean): Promise<void> {
-  const rest = sharing.people.filter((one) => one !== person);
-  return save(false, on ? [...rest, person] : rest);
-}
+export const shareWith = (person: number, on: boolean): void => tellServer({ type: "shareWith", person, on });

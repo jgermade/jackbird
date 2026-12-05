@@ -340,15 +340,32 @@ impl Library {
         delay_ms: f64,
         requests: &mut Vec<Request>,
     ) {
+        let server = self.account.server.clone();
+        self.ask_at(server, kind, path, body, token, delay_ms, requests);
+    }
+
+    /// A request to the server at `server` (after `delay_ms`), its answer waited for as `kind`,
+    /// under that server.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn ask_at(
+        &mut self,
+        server: String,
+        kind: Kind,
+        path: &str,
+        body: Option<Value>,
+        token: TokenUse,
+        delay_ms: f64,
+        requests: &mut Vec<Request>,
+    ) {
         let effect = Effect::Service {
-            server: self.account.server.clone(),
+            server: server.clone(),
             path: path.into(),
             body,
             token,
             delay_ms,
         };
         let wait = Wait {
-            root: self.account.server.clone(),
+            root: server,
             generation: 0,
             kind,
         };

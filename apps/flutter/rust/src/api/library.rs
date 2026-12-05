@@ -23,7 +23,7 @@ use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetad
 use jackbird_ui_engine::library::{
     AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView,
     MenuAct, MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PeopleView, PlayerAct, PlaylistDialogView,
-    QueueView, Replace, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    QueueView, Replace, RootView, Scope, SearchView, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -173,6 +173,8 @@ pub enum LibraryPatch {
     Account(AccountView),
     /// The people panel (none here yet, as the account).
     People(PeopleView),
+    /// Sharing, usage and the server's update (none here yet, as the account).
+    Server(ServerView),
     /// Someone signed in, or signing in was given up.
     SignedIn {
         /// Signed in.
@@ -269,6 +271,7 @@ impl From<Patch> for LibraryPatch {
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
             Patch::Account(view) => LibraryPatch::Account(*view),
             Patch::People(view) => LibraryPatch::People(*view),
+            Patch::Server(view) => LibraryPatch::Server(*view),
             Patch::SignedIn { done } => LibraryPatch::SignedIn { done },
             Patch::Reload => LibraryPatch::Reload,
         }

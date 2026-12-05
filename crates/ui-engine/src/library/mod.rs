@@ -21,6 +21,7 @@ mod player;
 mod playlist;
 mod rename;
 mod save;
+mod server;
 mod session;
 mod shelf;
 #[cfg(test)]
@@ -44,6 +45,7 @@ pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sou
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
+pub use server::{Disk, ServerAct, ServerView, ShareCandidate, SharingView, UpdateView, UpdateWay, UsageView};
 pub use session::{Kept, KeptRoot};
 pub use shelf::{AlbumView, DiscView, Group, How, ScopeView, Settings, ShelfPatch, ToPlay};
 pub use verify::SumFound;
@@ -656,6 +658,12 @@ pub enum Intent {
         /// A job the interface waits on: ended once the act's requests are answered.
         #[serde(default)]
         job: Option<u64>,
+    },
+    /// The server's parts: sharing one's music, one's usage, updating the server
+    /// (library/server.rs).
+    Server {
+        /// What is done.
+        act: ServerAct,
     },
     /// The people panel's: the people, email, sign-in's setup, the log, the trash and the
     /// backups (library/people.rs).
@@ -1389,6 +1397,8 @@ pub enum Patch {
     Account(Box<AccountView>),
     /// The people panel (library/people.rs).
     People(Box<PeopleView>),
+    /// Sharing, usage and the server's update (library/server.rs).
+    Server(Box<ServerView>),
     /// Someone signed in (`done`), or signing in was given up: whoever waited for it hears.
     SignedIn {
         /// Signed in.
@@ -1581,6 +1591,8 @@ enum Kind {
     Account(account::Step, Option<u64>),
     /// The people panel's, its server's address the wait's root.
     People(people::Step, Option<u64>),
+    /// The server's parts', its server's address the wait's root.
+    Server(server::Step),
 }
 
 struct Wait {
@@ -1603,6 +1615,7 @@ struct Sent {
     queue: Option<QueueView>,
     account: Option<AccountView>,
     people: Option<PeopleView>,
+    server: Option<ServerView>,
     /// The music kept last (`None`: nothing kept yet).
     kept: Option<Option<KeptPlayback>>,
 }
@@ -1653,6 +1666,8 @@ pub struct Library {
     account: account::Account,
     /// The people panel.
     people: people::People,
+    /// Sharing, usage, the server's update.
+    server_parts: server::Server,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1697,6 +1712,7 @@ impl Library {
             player: player::Player::default(),
             account: account::Account::default(),
             people: people::People::default(),
+            server_parts: server::Server::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1909,6 +1925,7 @@ impl Library {
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
             Intent::Account { act, job } => self.account_act(act, job, requests),
             Intent::People { act, job } => self.people_act(act, job, requests),
+            Intent::Server { act } => self.server_act(act, requests),
             Intent::PlayTracks {
                 root,
                 tracks,
@@ -2112,6 +2129,10 @@ impl Library {
         }
         if let Kind::People(step, job) = kind {
             self.people_done(root, step, job, done.outcome, requests);
+            return;
+        }
+        if let Kind::Server(step) = kind {
+            self.server_done(root, step, done.outcome, requests);
             return;
         }
         let Some(current) = self.root(&root) else { return };
@@ -2839,6 +2860,11 @@ impl Library {
         if self.sent.people.as_ref() != Some(&people) {
             self.sent.people = Some(people.clone());
             patches.push(Patch::People(Box::new(people)));
+        }
+        let server = self.server_view();
+        if self.sent.server.as_ref() != Some(&server) {
+            self.sent.server = Some(server.clone());
+            patches.push(Patch::Server(Box::new(server)));
         }
         let kept = self.kept_playback();
         let keep = match (&kept, &self.sent.kept) {

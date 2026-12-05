@@ -606,6 +606,28 @@ class DiscView {
           trackIds == other.trackIds;
 }
 
+/// The disk the server's music is on (owners).
+class Disk {
+  /// Its size (bytes).
+  final double total;
+
+  /// Its room (bytes).
+  final double free;
+
+  const Disk({required this.total, required this.free});
+
+  @override
+  int get hashCode => total.hashCode ^ free.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Disk &&
+          runtimeType == other.runtimeType &&
+          total == other.total &&
+          free == other.free;
+}
+
 /// A song that could not land, and why.
 class DropFailure {
   /// Its path in what was dropped.
@@ -2752,6 +2774,36 @@ class SearchView {
           total == other.total;
 }
 
+/// The server's parts as the interfaces show them.
+class ServerView {
+  /// Sharing one's music.
+  final SharingView sharing;
+
+  /// One's usage.
+  final UsageView usage;
+
+  /// The server's update.
+  final UpdateView update;
+
+  const ServerView({
+    required this.sharing,
+    required this.usage,
+    required this.update,
+  });
+
+  @override
+  int get hashCode => sharing.hashCode ^ usage.hashCode ^ update.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServerView &&
+          runtimeType == other.runtimeType &&
+          sharing == other.sharing &&
+          usage == other.usage &&
+          update == other.update;
+}
+
 /// One of one's sessions (a device signed in).
 class SessionInfo {
   /// Its id.
@@ -2825,6 +2877,79 @@ class Settings {
           untitled == other.untitled &&
           songsInFolders == other.songsInFolders &&
           songsInViews == other.songsInViews;
+}
+
+/// Someone on the server, to share with.
+class ShareCandidate {
+  /// Their id.
+  final BigInt id;
+
+  /// Their name.
+  final String name;
+
+  const ShareCandidate({required this.id, required this.name});
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShareCandidate &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name;
+}
+
+/// Whom one's music is shared with ("Share my music").
+class SharingView {
+  /// Read from the server.
+  final bool loaded;
+
+  /// With everyone, newcomers included.
+  final bool everyone;
+
+  /// The people chosen, when not everyone.
+  final Uint64List people;
+
+  /// Everyone else on the server, to choose from.
+  final List<ShareCandidate> candidates;
+
+  /// A change being saved.
+  final bool busy;
+
+  /// Why the last one was refused.
+  final Text? error;
+
+  const SharingView({
+    required this.loaded,
+    required this.everyone,
+    required this.people,
+    required this.candidates,
+    required this.busy,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      loaded.hashCode ^
+      everyone.hashCode ^
+      people.hashCode ^
+      candidates.hashCode ^
+      busy.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharingView &&
+          runtimeType == other.runtimeType &&
+          loaded == other.loaded &&
+          everyone == other.everyone &&
+          people == other.people &&
+          candidates == other.candidates &&
+          busy == other.busy &&
+          error == other.error;
 }
 
 /// What changed of the shelf; a part left out is as it was. With another root, every part.
@@ -3458,6 +3583,132 @@ enum TreeRowKind {
 
   /// A song.
   track,
+}
+
+/// Updating the server (owners).
+class UpdateView {
+  /// Asked.
+  final bool loaded;
+
+  /// The version it runs.
+  final String version;
+
+  /// The latest release's (empty while not known).
+  final String latest;
+
+  /// Whether that is newer.
+  final bool newer;
+
+  /// Whether it can update itself.
+  final UpdateWay? can;
+
+  /// What failed.
+  final Text? error;
+
+  /// Updating, until it answers with the new version.
+  final bool busy;
+
+  /// The version it was just updated to.
+  final String done;
+
+  const UpdateView({
+    required this.loaded,
+    required this.version,
+    required this.latest,
+    required this.newer,
+    this.can,
+    this.error,
+    required this.busy,
+    required this.done,
+  });
+
+  @override
+  int get hashCode =>
+      loaded.hashCode ^
+      version.hashCode ^
+      latest.hashCode ^
+      newer.hashCode ^
+      can.hashCode ^
+      error.hashCode ^
+      busy.hashCode ^
+      done.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UpdateView &&
+          runtimeType == other.runtimeType &&
+          loaded == other.loaded &&
+          version == other.version &&
+          latest == other.latest &&
+          newer == other.newer &&
+          can == other.can &&
+          error == other.error &&
+          busy == other.busy &&
+          done == other.done;
+}
+
+/// Whether the server can update itself, and if not, why.
+enum UpdateWay {
+  /// It can.
+  yes,
+
+  /// It runs in a container: its image is updated.
+  container,
+
+  /// A system's package: the system updates it.
+  system,
+
+  /// Installed by hand.
+  manual,
+
+  /// Its files cannot be written.
+  readonly,
+}
+
+/// What one's own music takes on a server.
+class UsageView {
+  /// Read from the server.
+  final bool loaded;
+
+  /// One's songs.
+  final BigInt songs;
+
+  /// What they take (bytes).
+  final double bytes;
+
+  /// What they may take (bytes; none: no limit).
+  final double? quota;
+
+  /// The disk (owners).
+  final Disk? disk;
+
+  const UsageView({
+    required this.loaded,
+    required this.songs,
+    required this.bytes,
+    this.quota,
+    this.disk,
+  });
+
+  @override
+  int get hashCode =>
+      loaded.hashCode ^
+      songs.hashCode ^
+      bytes.hashCode ^
+      quota.hashCode ^
+      disk.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UsageView &&
+          runtimeType == other.runtimeType &&
+          loaded == other.loaded &&
+          songs == other.songs &&
+          bytes == other.bytes &&
+          quota == other.quota &&
+          disk == other.disk;
 }
 
 /// The words and the order a view needs.

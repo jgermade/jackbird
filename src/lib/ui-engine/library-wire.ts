@@ -176,6 +176,7 @@ export type Writing = { at: number; total: number; name: string };
 export type LibraryIntent =
   | { type: "account"; act: AccountAct; job?: number }
   | { type: "people"; act: PeopleAct; job?: number }
+  | { type: "server"; act: ServerAct }
   | {
       type: "addRoot";
       id?: string;
@@ -439,6 +440,7 @@ export type LibraryPatch =
   | { part: "keepPlayback"; saved: string }
   | ({ part: "account" } & AccountView)
   | ({ part: "people" } & PeopleView)
+  | ({ part: "server" } & ServerView)
   | { part: "signedIn"; done: boolean }
   | { part: "reload" }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
@@ -609,3 +611,18 @@ export type PeopleAct =
   | { type: "takeSnapshot" }
   | { type: "startScrub" }
   | { type: "exportLibrary"; path: string };
+
+/** Sharing one's music, one's usage and the server's update (library/server.rs). */
+export type SharingView = { loaded: boolean; everyone: boolean; people: number[]; candidates: { id: number; name: string }[]; busy: boolean; error: Text | null };
+export type UsageView = { loaded: boolean; songs: number; bytes: number; quota: number | null; disk: { total: number; free: number } | null };
+/** Whether the server can update itself, and if not, why. */
+export type UpdateWay = "yes" | "container" | "system" | "manual" | "readonly";
+export type UpdateView = { loaded: boolean; version: string; latest: string; newer: boolean; can: UpdateWay | null; error: Text | null; busy: boolean; done: string };
+export type ServerView = { sharing: SharingView; usage: UsageView; update: UpdateView };
+export type ServerAct =
+  | { type: "loadSharing" }
+  | { type: "shareWithEveryone"; on: boolean }
+  | { type: "shareWith"; person: number; on: boolean }
+  | { type: "loadUsage"; server?: string | null }
+  | { type: "loadUpdate" }
+  | { type: "update" };

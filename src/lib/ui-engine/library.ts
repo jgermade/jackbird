@@ -35,7 +35,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AccountView, AlbumView, PeopleView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AccountView, AlbumView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -260,6 +260,13 @@ let reloader: () => void = () => location.reload();
 
 /** The people panel the engine keeps (library/people.rs). */
 let peopleFollower: (view: PeopleView) => void = () => undefined;
+
+/** Sharing, usage and the server's update, as the engine keeps them (library/server.rs). */
+let serverFollower: (view: ServerView) => void = () => undefined;
+
+export function onServer(follow: (view: ServerView) => void): void {
+  serverFollower = follow;
+}
 
 export function onPeople(follow: (view: PeopleView) => void): void {
   peopleFollower = follow;
@@ -604,6 +611,11 @@ function apply(patch: LibraryPatch): void {
     case "people": {
       const { part: _, ...view } = patch;
       peopleFollower(view);
+      break;
+    }
+    case "server": {
+      const { part: _, ...view } = patch;
+      serverFollower(view);
       break;
     }
     case "signedIn":

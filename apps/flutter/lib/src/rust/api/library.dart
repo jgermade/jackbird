@@ -474,6 +474,9 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// The people panel (none here yet, as the account).
   const factory LibraryPatch.people(PeopleView field0) = LibraryPatch_People;
 
+  /// Sharing, usage and the server's update (none here yet, as the account).
+  const factory LibraryPatch.server(ServerView field0) = LibraryPatch_Server;
+
   /// Someone signed in, or signing in was given up.
   const factory LibraryPatch.signedIn({
     /// Signed in.

@@ -52,6 +52,7 @@ pub use jackbird_ui_engine::library::DeleteWay;
 pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::Direction;
 pub use jackbird_ui_engine::library::DiscView;
+pub use jackbird_ui_engine::library::Disk;
 pub use jackbird_ui_engine::library::DropFailure;
 pub use jackbird_ui_engine::library::DropReport;
 pub use jackbird_ui_engine::library::DropSongView;
@@ -90,14 +91,20 @@ pub use jackbird_ui_engine::library::ScopeView;
 pub use jackbird_ui_engine::library::SearchGroup;
 pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
+pub use jackbird_ui_engine::library::ServerView;
 pub use jackbird_ui_engine::library::SessionInfo;
 pub use jackbird_ui_engine::library::Settings;
+pub use jackbird_ui_engine::library::ShareCandidate;
+pub use jackbird_ui_engine::library::SharingView;
 pub use jackbird_ui_engine::library::ShelfPatch;
 pub use jackbird_ui_engine::library::SignInStep;
 pub use jackbird_ui_engine::library::SmtpShown;
 pub use jackbird_ui_engine::library::Sound;
 pub use jackbird_ui_engine::library::TargetKind;
 pub use jackbird_ui_engine::library::TrashedSong;
+pub use jackbird_ui_engine::library::UpdateView;
+pub use jackbird_ui_engine::library::UpdateWay;
+pub use jackbird_ui_engine::library::UsageView;
 pub use jackbird_ui_engine::library::Writing;
 
 /// What a root's source can do, as the host tells it when the root is added.
@@ -1572,4 +1579,101 @@ pub struct _PeopleView {
     pub setup_email: String,
     /// Whether the code was sent (it is typed back).
     pub setup_asked: bool,
+}
+
+/// Someone on the server, to share with.
+#[frb(mirror(ShareCandidate))]
+pub struct _ShareCandidate {
+    /// Their id.
+    pub id: u64,
+    /// Their name.
+    pub name: String,
+}
+
+/// Whom one's music is shared with ("Share my music").
+#[frb(mirror(SharingView))]
+pub struct _SharingView {
+    /// Read from the server.
+    pub loaded: bool,
+    /// With everyone, newcomers included.
+    pub everyone: bool,
+    /// The people chosen, when not everyone.
+    pub people: Vec<u64>,
+    /// Everyone else on the server, to choose from.
+    pub candidates: Vec<ShareCandidate>,
+    /// A change being saved.
+    pub busy: bool,
+    /// Why the last one was refused.
+    pub error: Option<Text>,
+}
+
+/// The disk the server's music is on (owners).
+#[frb(mirror(Disk))]
+pub struct _Disk {
+    /// Its size (bytes).
+    pub total: f64,
+    /// Its room (bytes).
+    pub free: f64,
+}
+
+/// What one's own music takes on a server.
+#[frb(mirror(UsageView))]
+pub struct _UsageView {
+    /// Read from the server.
+    pub loaded: bool,
+    /// One's songs.
+    pub songs: u64,
+    /// What they take (bytes).
+    pub bytes: f64,
+    /// What they may take (bytes; none: no limit).
+    pub quota: Option<f64>,
+    /// The disk (owners).
+    pub disk: Option<Disk>,
+}
+
+/// Whether the server can update itself, and if not, why.
+#[frb(mirror(UpdateWay))]
+pub enum _UpdateWay {
+    /// It can.
+    Yes,
+    /// It runs in a container: its image is updated.
+    Container,
+    /// A system's package: the system updates it.
+    System,
+    /// Installed by hand.
+    Manual,
+    /// Its files cannot be written.
+    Readonly,
+}
+
+/// Updating the server (owners).
+#[frb(mirror(UpdateView))]
+pub struct _UpdateView {
+    /// Asked.
+    pub loaded: bool,
+    /// The version it runs.
+    pub version: String,
+    /// The latest release's (empty while not known).
+    pub latest: String,
+    /// Whether that is newer.
+    pub newer: bool,
+    /// Whether it can update itself.
+    pub can: Option<UpdateWay>,
+    /// What failed.
+    pub error: Option<Text>,
+    /// Updating, until it answers with the new version.
+    pub busy: bool,
+    /// The version it was just updated to.
+    pub done: String,
+}
+
+/// The server's parts as the interfaces show them.
+#[frb(mirror(ServerView))]
+pub struct _ServerView {
+    /// Sharing one's music.
+    pub sharing: SharingView,
+    /// One's usage.
+    pub usage: UsageView,
+    /// The server's update.
+    pub update: UpdateView,
 }

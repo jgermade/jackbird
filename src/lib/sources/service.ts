@@ -239,10 +239,6 @@ export type Shelf = { shelf: number; name: string };
 /** The music shared with one on a server (the one spoken to now unless given). */
 export const sharedShelves = (client: ServiceClient = current): Promise<Shelf[]> => client.json<Shelf[]>("library/shelves");
 
-/** Whom one's own music is shared with, and everyone who could be chosen (SH-D3). */
-export type Shares = { everyone: boolean; people: number[]; candidates: { id: number; name: string }[] };
-export const myShares = (): Promise<Shares> => json<Shares>("library/shares");
-export const setMyShares = (everyone: boolean, people: number[]): Promise<void> => json("library/shares", post({ everyone, people }));
 
 /**
  * The family library as a root: songs by their places in it, small files beside them. A small

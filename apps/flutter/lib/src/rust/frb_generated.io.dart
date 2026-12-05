@@ -97,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Details dco_decode_box_autoadd_details(dynamic raw);
 
   @protected
+  Disk dco_decode_box_autoadd_disk(dynamic raw);
+
+  @protected
   DropReport dco_decode_box_autoadd_drop_report(dynamic raw);
 
   @protected
@@ -181,6 +184,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView dco_decode_box_autoadd_search_view(dynamic raw);
 
   @protected
+  ServerView dco_decode_box_autoadd_server_view(dynamic raw);
+
+  @protected
   Settings dco_decode_box_autoadd_settings(dynamic raw);
 
   @protected
@@ -203,6 +209,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  UpdateWay dco_decode_box_autoadd_update_way(dynamic raw);
 
   @protected
   Writing dco_decode_box_autoadd_writing(dynamic raw);
@@ -242,6 +251,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DiscView dco_decode_disc_view(dynamic raw);
+
+  @protected
+  Disk dco_decode_disk(dynamic raw);
 
   @protected
   DropFailure dco_decode_drop_failure(dynamic raw);
@@ -394,6 +406,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
+  Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -428,6 +443,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SessionInfo> dco_decode_list_session_info(dynamic raw);
+
+  @protected
+  List<ShareCandidate> dco_decode_list_share_candidate(dynamic raw);
 
   @protected
   List<Tab> dco_decode_list_tab(dynamic raw);
@@ -517,6 +535,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Details? dco_decode_opt_box_autoadd_details(dynamic raw);
 
   @protected
+  Disk? dco_decode_opt_box_autoadd_disk(dynamic raw);
+
+  @protected
   DropReport? dco_decode_opt_box_autoadd_drop_report(dynamic raw);
 
   @protected
@@ -575,6 +596,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  UpdateWay? dco_decode_opt_box_autoadd_update_way(dynamic raw);
 
   @protected
   List<String>? dco_decode_opt_list_String(dynamic raw);
@@ -697,10 +721,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView dco_decode_search_view(dynamic raw);
 
   @protected
+  ServerView dco_decode_server_view(dynamic raw);
+
+  @protected
   SessionInfo dco_decode_session_info(dynamic raw);
 
   @protected
   Settings dco_decode_settings(dynamic raw);
+
+  @protected
+  ShareCandidate dco_decode_share_candidate(dynamic raw);
+
+  @protected
+  SharingView dco_decode_sharing_view(dynamic raw);
 
   @protected
   ShelfPatch dco_decode_shelf_patch(dynamic raw);
@@ -755,6 +788,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  UpdateView dco_decode_update_view(dynamic raw);
+
+  @protected
+  UpdateWay dco_decode_update_way(dynamic raw);
+
+  @protected
+  UsageView dco_decode_usage_view(dynamic raw);
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
@@ -837,6 +879,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Details sse_decode_box_autoadd_details(SseDeserializer deserializer);
+
+  @protected
+  Disk sse_decode_box_autoadd_disk(SseDeserializer deserializer);
 
   @protected
   DropReport sse_decode_box_autoadd_drop_report(SseDeserializer deserializer);
@@ -933,6 +978,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView sse_decode_box_autoadd_search_view(SseDeserializer deserializer);
 
   @protected
+  ServerView sse_decode_box_autoadd_server_view(SseDeserializer deserializer);
+
+  @protected
   Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
 
   @protected
@@ -959,6 +1007,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  UpdateWay sse_decode_box_autoadd_update_way(SseDeserializer deserializer);
 
   @protected
   Writing sse_decode_box_autoadd_writing(SseDeserializer deserializer);
@@ -998,6 +1049,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DiscView sse_decode_disc_view(SseDeserializer deserializer);
+
+  @protected
+  Disk sse_decode_disk(SseDeserializer deserializer);
 
   @protected
   DropFailure sse_decode_drop_failure(SseDeserializer deserializer);
@@ -1162,6 +1216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
+  Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -1204,6 +1261,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SessionInfo> sse_decode_list_session_info(SseDeserializer deserializer);
+
+  @protected
+  List<ShareCandidate> sse_decode_list_share_candidate(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<Tab> sse_decode_list_tab(SseDeserializer deserializer);
@@ -1301,6 +1363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Details? sse_decode_opt_box_autoadd_details(SseDeserializer deserializer);
 
   @protected
+  Disk? sse_decode_opt_box_autoadd_disk(SseDeserializer deserializer);
+
+  @protected
   DropReport? sse_decode_opt_box_autoadd_drop_report(
     SseDeserializer deserializer,
   );
@@ -1381,6 +1446,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  UpdateWay? sse_decode_opt_box_autoadd_update_way(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
@@ -1507,10 +1577,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView sse_decode_search_view(SseDeserializer deserializer);
 
   @protected
+  ServerView sse_decode_server_view(SseDeserializer deserializer);
+
+  @protected
   SessionInfo sse_decode_session_info(SseDeserializer deserializer);
 
   @protected
   Settings sse_decode_settings(SseDeserializer deserializer);
+
+  @protected
+  ShareCandidate sse_decode_share_candidate(SseDeserializer deserializer);
+
+  @protected
+  SharingView sse_decode_sharing_view(SseDeserializer deserializer);
 
   @protected
   ShelfPatch sse_decode_shelf_patch(SseDeserializer deserializer);
@@ -1565,6 +1644,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  UpdateView sse_decode_update_view(SseDeserializer deserializer);
+
+  @protected
+  UpdateWay sse_decode_update_way(SseDeserializer deserializer);
+
+  @protected
+  UsageView sse_decode_usage_view(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
@@ -1676,6 +1764,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_details(Details self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_disk(Disk self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_drop_report(
@@ -1816,6 +1907,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_server_view(
+    ServerView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
 
   @protected
@@ -1855,6 +1952,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_update_way(
+    UpdateWay self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_writing(Writing self, SseSerializer serializer);
 
   @protected
@@ -1892,6 +1995,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_disc_view(DiscView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_disk(Disk self, SseSerializer serializer);
 
   @protected
   void sse_encode_drop_failure(DropFailure self, SseSerializer serializer);
@@ -2086,6 +2192,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_64_strict(
+    Uint64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -2145,6 +2257,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_session_info(
     List<SessionInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_share_candidate(
+    List<ShareCandidate> self,
     SseSerializer serializer,
   );
 
@@ -2260,6 +2378,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_disk(Disk? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_drop_report(
     DropReport? self,
     SseSerializer serializer,
@@ -2366,6 +2487,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_update_way(
+    UpdateWay? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
@@ -2512,10 +2639,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_server_view(ServerView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_session_info(SessionInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_share_candidate(
+    ShareCandidate self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sharing_view(SharingView self, SseSerializer serializer);
 
   @protected
   void sse_encode_shelf_patch(ShelfPatch self, SseSerializer serializer);
@@ -2570,6 +2709,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_update_view(UpdateView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_update_way(UpdateWay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_usage_view(UsageView self, SseSerializer serializer);
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);

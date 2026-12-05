@@ -4871,3 +4871,156 @@ fn the_trash_and_the_backups() {
     let running = serde_json::json!({ "export": { "running": true } });
     assert!(follow(&done(&mut library, id, answered(running))).is_none());
 }
+
+fn server_act(library: &mut Library, act: ServerAct) -> Output {
+    library.input(Input::Intent(Intent::Server { act }))
+}
+
+fn server_of(output: &Output) -> Option<ServerView> {
+    output.patches.iter().rev().find_map(|patch| match patch {
+        Patch::Server(view) => Some((**view).clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn sharing_ones_music_is_saved_at_once_and_put_back_if_refused() {
+    let mut library = signed_in_as("editor");
+    let asked = services(&server_act(&mut library, ServerAct::LoadSharing));
+    assert_eq!(asked[0].2, "library/shares");
+    let shares = serde_json::json!({ "everyone": false, "people": [3], "candidates": [{ "id": 3, "name": "Ana" }, { "id": 4, "name": "Luis" }] });
+    let view = server_of(&done(&mut library, asked[0].0, answered(shares))).unwrap();
+    assert!(view.sharing.loaded && view.sharing.people == [3] && view.sharing.candidates.len() == 2);
+
+    let output = server_act(&mut library, ServerAct::ShareWith { person: 4, on: true });
+    let view = server_of(&output).unwrap();
+    assert!(view.sharing.busy && view.sharing.people == [3, 4], "shown at once");
+    let asked = services(&output);
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "everyone": false, "people": [3, 4] }))
+    );
+    done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+
+    let output = server_act(&mut library, ServerAct::ShareWithEveryone { on: true });
+    assert!(server_of(&output).unwrap().sharing.everyone);
+    let refused = Outcome::Failed {
+        code: "io".into(),
+        message: "No".into(),
+    };
+    let view = server_of(&done(&mut library, services(&output)[0].0, refused)).unwrap();
+    assert!(
+        !view.sharing.everyone && !view.sharing.busy && view.sharing.people == [3, 4],
+        "put back"
+    );
+    assert_eq!(view.sharing.error, Some(Text::plain("No")));
+}
+
+#[test]
+fn ones_usage_on_a_server() {
+    let mut library = signed_in_as("owner");
+    let asked = services(&server_act(&mut library, ServerAct::LoadUsage { server: None }));
+    assert_eq!((asked[0].1.as_str(), asked[0].2.as_str()), ("", "library/usage"));
+    let usage =
+        serde_json::json!({ "songs": 12, "bytes": 3e8, "quota": null, "disk": { "total": 1e12, "free": 4e11 } });
+    let view = server_of(&done(&mut library, asked[0].0, answered(usage))).unwrap();
+    assert!(view.usage.loaded && view.usage.songs == 12 && view.usage.quota.is_none());
+    assert_eq!(view.usage.disk.map(|disk| disk.free), Some(4e11));
+    // Another server's (a root's foot): asked there, and taken though the account is elsewhere.
+    let asked = services(&server_act(
+        &mut library,
+        ServerAct::LoadUsage {
+            server: Some("https://b.example/".into()),
+        },
+    ));
+    assert_eq!(asked[0].1, "https://b.example");
+    let usage = serde_json::json!({ "songs": 1, "bytes": 5.0, "quota": 10.0, "disk": null });
+    let view = server_of(&done(&mut library, asked[0].0, answered(usage))).unwrap();
+    assert_eq!((view.usage.songs, view.usage.quota), (1, Some(10.0)));
+    let refused = Outcome::Failed {
+        code: "io".into(),
+        message: "gone".into(),
+    };
+    let asked = services(&server_act(&mut library, ServerAct::LoadUsage { server: None }));
+    assert!(
+        !server_of(&done(&mut library, asked[0].0, refused))
+            .unwrap()
+            .usage
+            .loaded
+    );
+}
+
+#[test]
+fn updating_the_server_waits_for_its_new_version() {
+    let clock = Arc::new(Mutex::new(NOW));
+    let mut library = Library::new(Box::new(Fixed(clock.clone())), Box::new(Plain));
+    let asked = services(&act(&mut library, AccountAct::Start { home: String::new() }));
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": false, "me": { "id": 1, "name": "O", "role": "owner" } })),
+    );
+
+    let asked = services(&server_act(&mut library, ServerAct::LoadUpdate));
+    let state = serde_json::json!({ "version": "1.2.0", "latest": "1.3.0", "newer": true, "can": "yes" });
+    let view = server_of(&done(&mut library, asked[0].0, answered(state))).unwrap();
+    assert!(view.update.loaded && view.update.newer && view.update.can == Some(UpdateWay::Yes));
+    let asked = services(&server_act(&mut library, ServerAct::LoadUpdate));
+    let state = serde_json::json!({ "version": "1.2.0", "latest": null, "newer": false, "can": "readonly" });
+    let view = server_of(&done(&mut library, asked[0].0, answered(state))).unwrap();
+    assert!(view.update.latest.is_empty() && view.update.can == Some(UpdateWay::Readonly));
+
+    let output = server_act(&mut library, ServerAct::Update);
+    assert!(server_of(&output).unwrap().update.busy);
+    let asked = services(&output);
+    assert_eq!(asked[0].2, "update");
+    let ask_again = |output: &Output| {
+        output.requests.iter().find_map(|request| match &request.effect {
+            Effect::Service { path, delay_ms, .. } if path == "info" => Some((request.id, *delay_ms)),
+            _ => None,
+        })
+    };
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "version": "1.3.0" })),
+    );
+    let (id, delay) = ask_again(&output).unwrap();
+    assert_eq!(delay, 2000.0);
+    // Restarting: no answer, then the old version, then the new one.
+    let gone = Outcome::Failed {
+        code: "io".into(),
+        message: "refused".into(),
+    };
+    let (id, _) = ask_again(&done(&mut library, id, gone)).unwrap();
+    let (id, _) = ask_again(&done(
+        &mut library,
+        id,
+        answered(serde_json::json!({ "version": "1.2.0" })),
+    ))
+    .unwrap();
+    let output = done(
+        &mut library,
+        id,
+        answered(serde_json::json!({ "name": "jackbird-service", "version": "1.3.0" })),
+    );
+    assert!(ask_again(&output).is_none());
+    let update = server_of(&output).unwrap().update;
+    assert!(!update.busy && !update.newer && update.version == "1.3.0" && update.done == "1.3.0");
+
+    // Not back within three minutes: said so.
+    let asked = services(&server_act(&mut library, ServerAct::Update));
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "version": "1.4.0" })),
+    );
+    let (id, _) = ask_again(&output).unwrap();
+    *clock.lock().unwrap() = NOW + 181_000.0;
+    let output = done(&mut library, id, answered(serde_json::json!({ "version": "1.3.0" })));
+    assert!(ask_again(&output).is_none());
+    assert_eq!(
+        server_of(&output).unwrap().update.error,
+        Some(Text::new("server.updateLate"))
+    );
+}
