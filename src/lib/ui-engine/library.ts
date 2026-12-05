@@ -35,7 +35,7 @@ import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } 
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { say } from "./index";
-import type { AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AccountView, AlbumView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -242,6 +242,26 @@ let fetcher: (effect: Fetch) => Promise<LibraryOutcome> = async () => ({ type: "
 
 export function onFetch(run: (effect: Fetch) => Promise<LibraryOutcome>): void {
   fetcher = run;
+}
+
+type Service = Extract<LibraryEffect, { type: "service" | "passkey" }>;
+
+/** Speaks to a server's API through its client, which holds the session (or asks the browser for a passkey): lib/account.ts. */
+let servicer: (effect: Service) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+
+export function onService(run: (effect: Service) => Promise<LibraryOutcome>): void {
+  servicer = run;
+}
+
+/** The account the engine keeps (library/account.rs), whoever waited for a sign-in, and a page started again. */
+let accountFollower: (view: AccountView) => void = () => undefined;
+let signInFollower: (done: boolean) => void = () => undefined;
+let reloader: () => void = () => location.reload();
+
+export function onAccount(follow: (view: AccountView) => void, signedIn: (done: boolean) => void, reload?: () => void): void {
+  accountFollower = follow;
+  signInFollower = signedIn;
+  if (reload) reloader = reload;
 }
 
 type Land = Extract<LibraryEffect, { type: "copyIn" | "sendStaged" }>;
@@ -569,6 +589,17 @@ function apply(patch: LibraryPatch): void {
     case "keepPlayback":
       playbackKeeper(patch.saved);
       break;
+    case "account": {
+      const { part: _, ...view } = patch;
+      accountFollower(view);
+      break;
+    }
+    case "signedIn":
+      signInFollower(patch.done);
+      break;
+    case "reload":
+      reloader();
+      break;
   }
 }
 
@@ -834,6 +865,10 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
   }
   if (effect.type === "fetch" || effect.type === "fetchCover") {
     give(await fetcher(effect).catch(failed));
+    return;
+  }
+  if (effect.type === "service" || effect.type === "passkey") {
+    give(await servicer(effect).catch(failed));
     return;
   }
   const keep = held.get(effect.root);

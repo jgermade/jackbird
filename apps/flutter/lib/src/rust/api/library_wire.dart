@@ -13,6 +13,117 @@ part 'library_wire.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Direction`
 
+/// The account as the interfaces show it: the sign-in dialog, the preferences' "Account".
+class AccountView {
+  /// Whether the page works through a service, which has people.
+  final bool active;
+
+  /// Whether the server spoken to signs people in (off: an open instance).
+  final bool signin;
+
+  /// Who is in.
+  final Me? me;
+
+  /// The profiles to pick (an open instance with several people).
+  final List<Profile>? profiles;
+
+  /// Whether the server can send email (the code's step is offered).
+  final bool smtp;
+
+  /// The server's own address for people, as it says it.
+  final String address;
+
+  /// Whether the sign-in dialog (or the profiles) is shown.
+  final bool needed;
+
+  /// The sign-in's step.
+  final SignInStep step;
+
+  /// The address the code was asked for.
+  final String email;
+
+  /// Whether a request of the person's is under way.
+  final bool busy;
+
+  /// Whether the server's state is being read (after following another server).
+  final bool loading;
+
+  /// What failed.
+  final Text? error;
+
+  /// One's sessions, passkeys and keys for other apps (read by [`AccountAct::LoadMine`]).
+  final List<SessionInfo> sessions;
+
+  /// One's passkeys.
+  final List<KeyInfo> passkeys;
+
+  /// One's keys for other apps (OpenSubsonic).
+  final List<KeyInfo> keys;
+
+  /// The key just made, shown once.
+  final String newKey;
+
+  const AccountView({
+    required this.active,
+    required this.signin,
+    this.me,
+    this.profiles,
+    required this.smtp,
+    required this.address,
+    required this.needed,
+    required this.step,
+    required this.email,
+    required this.busy,
+    required this.loading,
+    this.error,
+    required this.sessions,
+    required this.passkeys,
+    required this.keys,
+    required this.newKey,
+  });
+
+  @override
+  int get hashCode =>
+      active.hashCode ^
+      signin.hashCode ^
+      me.hashCode ^
+      profiles.hashCode ^
+      smtp.hashCode ^
+      address.hashCode ^
+      needed.hashCode ^
+      step.hashCode ^
+      email.hashCode ^
+      busy.hashCode ^
+      loading.hashCode ^
+      error.hashCode ^
+      sessions.hashCode ^
+      passkeys.hashCode ^
+      keys.hashCode ^
+      newKey.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AccountView &&
+          runtimeType == other.runtimeType &&
+          active == other.active &&
+          signin == other.signin &&
+          me == other.me &&
+          profiles == other.profiles &&
+          smtp == other.smtp &&
+          address == other.address &&
+          needed == other.needed &&
+          step == other.step &&
+          email == other.email &&
+          busy == other.busy &&
+          loading == other.loading &&
+          error == other.error &&
+          sessions == other.sessions &&
+          passkeys == other.passkeys &&
+          keys == other.keys &&
+          newKey == other.newKey;
+}
+
 /// An album of Details.
 class AlbumView {
   /// Who it is by and its title, without case.
@@ -698,6 +809,42 @@ enum How {
   list,
 }
 
+/// One of one's passkeys, or of one's keys for other apps.
+class KeyInfo {
+  /// Its id.
+  final BigInt id;
+
+  /// Its name.
+  final String name;
+
+  /// When it was made (ms).
+  final double created;
+
+  /// When it was last used (ms).
+  final double? used;
+
+  const KeyInfo({
+    required this.id,
+    required this.name,
+    required this.created,
+    this.used,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ created.hashCode ^ used.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KeyInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          created == other.created &&
+          used == other.used;
+}
+
 /// The open folders, and what the last of them holds.
 class Levels {
   /// The open folders, from the top one down: one per level.
@@ -1044,6 +1191,63 @@ class LookupView {
           fields == other.fields &&
           cover == other.cover &&
           count == other.count;
+}
+
+/// The person signed in.
+class Me {
+  /// Their id.
+  final BigInt id;
+
+  /// Their name.
+  final String name;
+
+  /// Their address (none on an open instance).
+  final String? email;
+
+  /// Whether their address was confirmed.
+  final bool confirmed;
+
+  /// Their role.
+  final Role role;
+
+  /// Whether they may sign in.
+  final bool enabled;
+
+  /// How many bytes they may keep (none: no limit).
+  final double? quota;
+
+  const Me({
+    required this.id,
+    required this.name,
+    this.email,
+    required this.confirmed,
+    required this.role,
+    required this.enabled,
+    this.quota,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      email.hashCode ^
+      confirmed.hashCode ^
+      role.hashCode ^
+      enabled.hashCode ^
+      quota.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Me &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          email == other.email &&
+          confirmed == other.confirmed &&
+          role == other.role &&
+          enabled == other.enabled &&
+          quota == other.quota;
 }
 
 @freezed
@@ -1556,6 +1760,32 @@ enum PlaylistMode {
   rename,
 }
 
+/// A profile to pick, on an open instance with several people.
+class Profile {
+  /// Its id.
+  final BigInt id;
+
+  /// Its name.
+  final String name;
+
+  /// Its role.
+  final Role role;
+
+  const Profile({required this.id, required this.name, required this.role});
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ role.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Profile &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          role == other.role;
+}
+
 /// One track of the queue: which open root it is in, and its id there.
 class QueueItem {
   /// Its root.
@@ -1954,6 +2184,21 @@ class Resume {
           play == other.play;
 }
 
+/// A role, from the least to the most.
+enum Role {
+  /// Listens.
+  listener,
+
+  /// Edits tags.
+  editor,
+
+  /// Manages editors and listeners.
+  admin,
+
+  /// Manages everyone.
+  owner,
+}
+
 /// A root as its tab and the library around it show it.
 class RootView {
   /// Its id.
@@ -2246,6 +2491,42 @@ class SearchView {
           total == other.total;
 }
 
+/// One of one's sessions (a device signed in).
+class SessionInfo {
+  /// Its id.
+  final BigInt id;
+
+  /// The browser or app it is.
+  final String agent;
+
+  /// When it began (ms).
+  final double created;
+
+  /// When it was last seen (ms).
+  final double seen;
+
+  const SessionInfo({
+    required this.id,
+    required this.agent,
+    required this.created,
+    required this.seen,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ agent.hashCode ^ created.hashCode ^ seen.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          agent == other.agent &&
+          created == other.created &&
+          seen == other.seen;
+}
+
 /// What the shelf is laid out with: the interface's words and preferences.
 class Settings {
   /// The views' words, and the language.
@@ -2340,6 +2621,15 @@ class ShelfPatch {
           crumbs == other.crumbs &&
           albums == other.albums &&
           lists == other.lists;
+}
+
+/// The sign-in's step: the address, or the code sent to it.
+enum SignInStep {
+  /// The address is typed.
+  email,
+
+  /// The code sent to it is typed.
+  code,
 }
 
 /// How one song follows another (Preferences › Sound), as every player is told.

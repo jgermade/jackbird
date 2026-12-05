@@ -6,6 +6,7 @@
 
 import type { Levels } from "../../helpers/levels";
 import type { AudioProps, Transition, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
@@ -173,6 +174,7 @@ export type Moved = { from: string; to: string };
 export type Writing = { at: number; total: number; name: string };
 
 export type LibraryIntent =
+  | { type: "account"; act: AccountAct; job?: number }
   | {
       type: "addRoot";
       id?: string;
@@ -329,7 +331,9 @@ export type LibraryEffect =
   | { type: "copyIn"; root: string; song: SongSource; path: string; tags: TrackMetadata }
   | { type: "sendStaged"; root: string; any: boolean }
   | { type: "fetch"; url: string; headers: Record<string, string>; delayMs: number }
-  | { type: "fetchCover"; url: string; max: number };
+  | { type: "fetchCover"; url: string; max: number }
+  | { type: "service"; server: string; path: string; body: unknown; token: TokenUse }
+  | { type: "passkey"; create: boolean; options: { publicKey: Record<string, unknown> & { challenge: string } } };
 
 export type Inspection = {
   size: number;
@@ -361,6 +365,8 @@ export type LibraryOutcome =
   | { type: "sent"; count: number }
   | { type: "fetched"; status: number; text: string }
   | { type: "picture"; dataUrl: string }
+  | { type: "answered"; json: unknown }
+  | { type: "credential"; credential: unknown }
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
@@ -430,6 +436,9 @@ export type LibraryPatch =
   | { part: "player"; act: PlayerAct }
   | { part: "played"; root: string; path: string }
   | { part: "keepPlayback"; saved: string }
+  | ({ part: "account" } & AccountView)
+  | { part: "signedIn"; done: boolean }
+  | { part: "reload" }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
   | ({ part: "toast" } & Text)
   | { part: "menu"; items: MenuItem[] }
@@ -506,3 +515,50 @@ export type PlayerAct = "play" | "toggle" | "restart";
 
 /** The answer about a disc waiting to replace the queue. */
 export type Replace = "keep" | "save" | "replace";
+
+/** The account (library/account.rs). */
+export type Me = { id: number; name: string; email: string | null; confirmed: boolean; role: Role; enabled: boolean; quota: number | null };
+export type Profile = { id: number; name: string; role: Role };
+export type SessionInfo = { id: number; agent: string; created: number; seen: number };
+/** One of one's passkeys, or a key another app signs in with. */
+export type KeyInfo = { id: number; name: string; created: number; used: number | null };
+export type AccountView = {
+  active: boolean;
+  signin: boolean;
+  me: Me | null;
+  profiles: Profile[] | null;
+  smtp: boolean;
+  address: string;
+  needed: boolean;
+  step: "email" | "code";
+  email: string;
+  busy: boolean;
+  loading: boolean;
+  error: Text | null;
+  sessions: SessionInfo[];
+  passkeys: KeyInfo[];
+  keys: KeyInfo[];
+  newKey: string;
+};
+/** How a request to the service treats the session's token (`ask`: a sign-in; `forget`: a sign-out). */
+export type TokenUse = "send" | "ask" | "forget";
+export type AccountAct =
+  | { type: "start"; home: string }
+  | { type: "followServer"; server: string | null; quiet?: boolean }
+  | { type: "askSignIn" }
+  | { type: "cancelSignIn" }
+  | { type: "unauthorized"; server: string }
+  | { type: "pickProfile"; id: number }
+  | { type: "askCode"; email: string; lang: string }
+  | { type: "checkCode"; code: string }
+  | { type: "otherAddress" }
+  | { type: "passkeySignIn" }
+  | { type: "signOut" }
+  | { type: "loadMine" }
+  | { type: "renameMe"; name: string }
+  | { type: "endSession"; id: number }
+  | { type: "addPasskey"; name: string }
+  | { type: "renamePasskey"; id: number; name: string }
+  | { type: "removePasskey"; id: number }
+  | { type: "addKey"; name: string }
+  | { type: "removeKey"; id: number };

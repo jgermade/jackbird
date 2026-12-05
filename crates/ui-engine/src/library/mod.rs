@@ -9,6 +9,7 @@
 //! (`lib/covers.ts`), whether this person may write the folder, the queue's tracks dropped when a
 //! root is closed.
 
+mod account;
 mod delete;
 mod dialog;
 mod drops;
@@ -25,6 +26,7 @@ mod shelf;
 mod tests;
 mod verify;
 
+pub use account::{AccountAct, AccountView, KeyInfo, Me, Profile, SessionInfo, SignInStep, TokenUse};
 pub use delete::DeleteWay;
 pub use dialog::{DialogTab, DialogView};
 pub use drops::{
@@ -645,6 +647,14 @@ pub enum Intent {
         /// What to do with it.
         how: How,
     },
+    /// The account's: who is using the service, signing in, one's own account (library/account.rs).
+    Account {
+        /// What is done.
+        act: AccountAct,
+        /// A job the interface waits on: ended once the act's requests are answered.
+        #[serde(default)]
+        job: Option<u64>,
+    },
     /// Tracks of a root played from the `at`-th, in place of the queue (an album or a list of
     /// Details, or them mixed): with `toggle`, the one playing pauses or resumes instead.
     PlayTracks {
@@ -975,6 +985,29 @@ pub enum Effect {
         /// The longer side's largest.
         max: u32,
     },
+    /// A request to a server's API (the account's, people's): `body` sent as JSON (a POST), or
+    /// none (a GET), through the interface's client of the server at `server` (empty: the page's own
+    /// origin), which holds the session: [`Outcome::Answered`] with the JSON answered (null: none),
+    /// or [`Outcome::Failed`] with the service's code and message.
+    Service {
+        /// The server's address.
+        server: String,
+        /// The API's path (`auth/state`).
+        path: String,
+        /// The JSON sent.
+        body: Option<serde_json::Value>,
+        /// What happens with the session's token.
+        token: TokenUse,
+    },
+    /// A passkey's ceremony, the browser's: one made (`create`) or one used to sign in, from the
+    /// service's options: [`Outcome::Credential`], or [`Outcome::Failed`] with `passkey` (and the
+    /// text's key that says why) or `cancelled`.
+    Passkey {
+        /// One made.
+        create: bool,
+        /// The service's options (webauthn's JSON).
+        options: serde_json::Value,
+    },
     /// Move a song to the server's trash (a family library's): [`Outcome::Finished`].
     Trash {
         /// The root.
@@ -1156,6 +1189,17 @@ pub enum Outcome {
         /// Its body.
         text: String,
     },
+    /// What a service answered.
+    Answered {
+        /// Its JSON (null: nothing).
+        #[serde(default)]
+        json: serde_json::Value,
+    },
+    /// A passkey's credential, as JSON.
+    Credential {
+        /// The credential.
+        credential: serde_json::Value,
+    },
     /// A picture, as a data URL.
     Picture {
         /// The picture.
@@ -1327,6 +1371,15 @@ pub enum Patch {
         /// What to keep.
         saved: String,
     },
+    /// The account (library/account.rs).
+    Account(Box<AccountView>),
+    /// Someone signed in (`done`), or signing in was given up: whoever waited for it hears.
+    SignedIn {
+        /// Signed in.
+        done: bool,
+    },
+    /// The page starts again (signed out, or the session ended).
+    Reload,
     /// A track played (past half of it, or four minutes): counted where its root counts plays (F3).
     Played {
         /// Its root.
@@ -1508,6 +1561,8 @@ enum Kind {
         run: u64,
         step: verify::Step,
     },
+    /// The account's, its server's address the wait's root.
+    Account(account::Step, Option<u64>),
 }
 
 struct Wait {
@@ -1528,6 +1583,7 @@ struct Sent {
     copy: Option<CopyView>,
     lookup: Option<LookupView>,
     queue: Option<QueueView>,
+    account: Option<AccountView>,
     /// The music kept last (`None`: nothing kept yet).
     kept: Option<Option<KeptPlayback>>,
 }
@@ -1574,6 +1630,8 @@ pub struct Library {
     lists: playlist::Lists,
     /// The queue and what plays next.
     player: player::Player,
+    /// Who is using the service.
+    account: account::Account,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1616,6 +1674,7 @@ impl Library {
             menu: menus::Menu::default(),
             lists: playlist::Lists::default(),
             player: player::Player::default(),
+            account: account::Account::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1826,6 +1885,7 @@ impl Library {
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Restored { active } => self.restored(active),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
+            Intent::Account { act, job } => self.account_act(act, job, requests),
             Intent::PlayTracks {
                 root,
                 tracks,
@@ -2021,6 +2081,10 @@ impl Library {
         // The album lookup's requests are no root's.
         if let Kind::Lookup(step, attempt) = kind {
             self.lookup_done(step, attempt, done.outcome, requests);
+            return;
+        }
+        if let Kind::Account(step, job) = kind {
+            self.account_done(root, step, job, done.outcome, requests);
             return;
         }
         let Some(current) = self.root(&root) else { return };
@@ -2738,6 +2802,11 @@ impl Library {
         if self.sent.queue.as_ref() != Some(&queue) {
             self.sent.queue = Some(queue.clone());
             patches.push(Patch::Queue(Box::new(queue)));
+        }
+        let account = self.account_view();
+        if self.sent.account.as_ref() != Some(&account) {
+            self.sent.account = Some(account.clone());
+            patches.push(Patch::Account(Box::new(account)));
         }
         let kept = self.kept_playback();
         let keep = match (&kept, &self.sent.kept) {

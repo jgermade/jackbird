@@ -21,9 +21,9 @@ use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView, MenuAct,
-    MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlayerAct, PlaylistDialogView, QueueView, Replace,
-    RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView,
+    MenuAct, MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlayerAct, PlaylistDialogView, QueueView,
+    Replace, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -169,6 +169,15 @@ pub enum LibraryPatch {
         /// A song someone else saved meanwhile was read again.
         stale: bool,
     },
+    /// Who is using the service (none here yet: the app speaks to no server before P5's end).
+    Account(AccountView),
+    /// Someone signed in, or signing in was given up.
+    SignedIn {
+        /// Signed in.
+        done: bool,
+    },
+    /// The app starts again (signed out, or the session ended).
+    Reload,
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -256,6 +265,9 @@ impl From<Patch> for LibraryPatch {
             Patch::Menu { items } => LibraryPatch::Menu { items },
             Patch::MenuAct(act) => LibraryPatch::MenuAct(act),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
+            Patch::Account(view) => LibraryPatch::Account(*view),
+            Patch::SignedIn { done } => LibraryPatch::SignedIn { done },
+            Patch::Reload => LibraryPatch::Reload,
         }
     }
 }

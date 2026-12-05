@@ -195,15 +195,18 @@ impl LibraryHost {
                     }
                     // The page's: a file for the person, a server's listing, songs landing (their
                     // bytes are the page's, dropped or read from another tab, and so is uploading),
-                    // and the album lookup's requests (the page's `fetch`; a cover scaled on its
-                    // canvas).
+                    // the album lookup's requests (the page's `fetch`; a cover scaled on its
+                    // canvas), and the service's (the page's client of each server holds its
+                    // session; a passkey is the browser's).
                     Effect::Keep { .. }
                     | Effect::Export { .. }
                     | Effect::ListTracks { .. }
                     | Effect::CopyIn { .. }
                     | Effect::SendStaged { .. }
                     | Effect::Fetch { .. }
-                    | Effect::FetchCover { .. } => {
+                    | Effect::FetchCover { .. }
+                    | Effect::Service { .. }
+                    | Effect::Passkey { .. } => {
                         sent.requests.push(request);
                     }
                     effect => {
@@ -428,6 +431,8 @@ impl LibraryHost {
             | Effect::SendStaged { .. }
             | Effect::Fetch { .. }
             | Effect::FetchCover { .. }
+            | Effect::Service { .. }
+            | Effect::Passkey { .. }
             | Effect::Wait { .. }
             | Effect::Release { .. }
             | Effect::Keep { .. } => {}
@@ -462,7 +467,9 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::CopyIn { .. }
         | Effect::SendStaged { .. }
         | Effect::Fetch { .. }
-        | Effect::FetchCover { .. } => None,
+        | Effect::FetchCover { .. }
+        | Effect::Service { .. }
+        | Effect::Passkey { .. } => None,
     }
 }
 

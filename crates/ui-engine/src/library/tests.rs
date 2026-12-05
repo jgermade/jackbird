@@ -4,6 +4,7 @@ use super::*;
 use crate::domain::lists::ListKind;
 use crate::domain::order::Repeat;
 use crate::domain::queue::{PlaybackQueue, QueueItem};
+use crate::domain::roles::Role;
 use crate::domain::types::{Ordered, TreeRow};
 use std::sync::{Arc, Mutex};
 
@@ -4058,4 +4059,560 @@ fn details_shuffle_plays_every_track_once_in_an_order_of_chance() {
     assert_eq!(library.queue_view().label, None, "named after no list");
     ids.sort();
     assert_eq!(ids, tracks, "every track once");
+}
+
+/// The account's service requests in an output: (id, server, path, body, token).
+fn services(output: &Output) -> Vec<(u64, String, String, Option<serde_json::Value>, TokenUse)> {
+    output
+        .requests
+        .iter()
+        .filter_map(|request| match &request.effect {
+            Effect::Service {
+                server,
+                path,
+                body,
+                token,
+            } => Some((request.id, server.clone(), path.clone(), body.clone(), *token)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn account_of(output: &Output) -> Option<AccountView> {
+    output.patches.iter().rev().find_map(|patch| match patch {
+        Patch::Account(view) => Some((**view).clone()),
+        _ => None,
+    })
+}
+
+fn act(library: &mut Library, act: AccountAct) -> Output {
+    library.input(Input::Intent(Intent::Account { act, job: None }))
+}
+
+fn answered(json: serde_json::Value) -> Outcome {
+    Outcome::Answered { json }
+}
+
+fn signed_in(output: &Output) -> Option<bool> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::SignedIn { done } => Some(*done),
+        _ => None,
+    })
+}
+
+const ME: &str = r#"{"id":2,"name":"Ana","email":"ana@example.org","confirmed":true,"role":"editor","enabled":true}"#;
+
+#[test]
+fn signing_in_by_a_code_sent_by_email() {
+    let mut library = library();
+    // With no service behind the page, everything is allowed.
+    assert!(library.can(Role::Owner));
+    let output = act(&mut library, AccountAct::Start { home: String::new() });
+    let asked = services(&output);
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        (asked[0].1.as_str(), asked[0].2.as_str(), &asked[0].3),
+        ("", "auth/state", &None)
+    );
+    assert!(account_of(&output).is_some_and(|view| view.active && view.loading && !view.needed));
+    assert!(!library.can(Role::Listener), "no one in yet");
+
+    let state = serde_json::json!({ "signin": true, "me": null, "profiles": null, "smtp": true, "address": "https://music.example.org" });
+    let output = done(&mut library, asked[0].0, answered(state));
+    let view = account_of(&output).unwrap();
+    assert!(view.needed && view.signin && view.smtp && !view.loading && view.me.is_none());
+    assert_eq!(view.address, "https://music.example.org");
+
+    let output = act(
+        &mut library,
+        AccountAct::AskCode {
+            email: "ana@example.org".into(),
+            lang: "es".into(),
+        },
+    );
+    let asked = services(&output);
+    assert_eq!(asked[0].2, "auth/code");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "email": "ana@example.org", "lang": "es" }))
+    );
+    assert!(account_of(&output).unwrap().busy);
+    // A refusal is said, and the step stays.
+    let refused = Outcome::Failed {
+        code: "smtp".into(),
+        message: "Could not send".into(),
+    };
+    let view = account_of(&done(&mut library, asked[0].0, refused)).unwrap();
+    assert!(!view.busy && view.step == SignInStep::Email);
+    assert_eq!(view.error, Some(Text::plain("Could not send")));
+
+    let asked = services(&act(
+        &mut library,
+        AccountAct::AskCode {
+            email: "ana@example.org".into(),
+            lang: "es".into(),
+        },
+    ));
+    let view = account_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "a1" })),
+    ))
+    .unwrap();
+    assert!(view.step == SignInStep::Code && view.error.is_none() && view.email == "ana@example.org");
+
+    let output = act(&mut library, AccountAct::CheckCode { code: "123456".into() });
+    let asked = services(&output);
+    assert_eq!(asked[0].2, "auth/code/check");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "attempt": "a1", "code": "123456" }))
+    );
+    assert_eq!(asked[0].4, TokenUse::Ask, "a sign-in keeps the token answered");
+    let me: serde_json::Value = serde_json::from_str(ME).unwrap();
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "me": me, "token": "secret" })),
+    );
+    assert_eq!(signed_in(&output), Some(true));
+    let view = account_of(&output).unwrap();
+    assert!(!view.needed && view.step == SignInStep::Email);
+    assert_eq!(
+        view.me.as_ref().map(|me| (me.name.as_str(), me.role)),
+        Some(("Ana", Role::Editor))
+    );
+    assert!(library.can(Role::Editor) && !library.can(Role::Admin));
+    assert!(
+        !serde_json::to_string(&view).unwrap().contains("secret"),
+        "the token stays with the client"
+    );
+}
+
+#[test]
+fn the_account_follows_the_server_of_the_root_in_front() {
+    let mut library = library();
+    let output = act(
+        &mut library,
+        AccountAct::Start {
+            home: "http://127.0.0.1:4646/".into(),
+        },
+    );
+    let home = services(&output)[0].0;
+    let me: serde_json::Value = serde_json::from_str(ME).unwrap();
+    done(
+        &mut library,
+        home,
+        answered(serde_json::json!({ "signin": true, "me": me })),
+    );
+
+    // Another server, quietly: its state read there, its sign-in asked for by the caller.
+    let output = act(
+        &mut library,
+        AccountAct::FollowServer {
+            server: Some("https://other.example".into()),
+            quiet: true,
+        },
+    );
+    let asked = services(&output);
+    assert_eq!(
+        (asked[0].1.as_str(), asked[0].2.as_str()),
+        ("https://other.example", "auth/state")
+    );
+    assert!(account_of(&output).is_some_and(|view| view.me.is_none() && view.loading));
+    let view = account_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": true, "me": null })),
+    ))
+    .unwrap();
+    assert!(!view.needed, "quiet");
+    assert!(account_of(&act(&mut library, AccountAct::AskSignIn)).unwrap().needed);
+
+    // Given up: back home (the interface follows it there).
+    let output = act(&mut library, AccountAct::CancelSignIn);
+    assert_eq!(signed_in(&output), Some(false));
+    assert!(!account_of(&output).unwrap().needed);
+    let output = act(
+        &mut library,
+        AccountAct::FollowServer {
+            server: None,
+            quiet: false,
+        },
+    );
+    let asked = services(&output);
+    assert_eq!(asked[0].1, "http://127.0.0.1:4646");
+    // An answer from the server left meanwhile is dropped.
+    let output = act(
+        &mut library,
+        AccountAct::FollowServer {
+            server: Some("https://other.example".into()),
+            quiet: false,
+        },
+    );
+    assert!(
+        account_of(&done(
+            &mut library,
+            asked[0].0,
+            answered(serde_json::json!({ "me": me }))
+        ))
+        .is_none()
+    );
+    let again = services(&output)[0].0;
+    assert!(
+        account_of(&done(
+            &mut library,
+            again,
+            answered(serde_json::json!({ "signin": true }))
+        ))
+        .unwrap()
+        .needed
+    );
+
+    // The home server's own sign-in cannot be given up.
+    let asked = services(&act(
+        &mut library,
+        AccountAct::FollowServer {
+            server: None,
+            quiet: false,
+        },
+    ));
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": true })),
+    );
+    let output = act(&mut library, AccountAct::CancelSignIn);
+    assert_eq!(signed_in(&output), None);
+    assert!(account_of(&output).is_none(), "still asked");
+
+    // Another server's refusal is not the account's; this one's asks to sign in, or starts again.
+    assert!(
+        account_of(&act(
+            &mut library,
+            AccountAct::Unauthorized {
+                server: "https://x.example".into()
+            }
+        ))
+        .is_none()
+    );
+    let asked = services(&act(&mut library, AccountAct::PickProfile { id: 2 }));
+    assert_eq!((asked[0].2.as_str(), asked[0].4), ("auth/profile", TokenUse::Ask));
+    done(&mut library, asked[0].0, answered(serde_json::json!({ "me": me })));
+    let output = act(
+        &mut library,
+        AccountAct::Unauthorized {
+            server: "http://127.0.0.1:4646".into(),
+        },
+    );
+    assert!(output.patches.contains(&Patch::Reload));
+
+    let output = act(&mut library, AccountAct::SignOut);
+    let asked = services(&output);
+    assert_eq!((asked[0].2.as_str(), asked[0].4), ("auth/signout", TokenUse::Forget));
+    let refused = Outcome::Failed {
+        code: "io".into(),
+        message: "gone".into(),
+    };
+    assert!(
+        done(&mut library, asked[0].0, refused).patches.contains(&Patch::Reload),
+        "starts again however it went"
+    );
+}
+
+/// The passkey effect in an output: (id, create, options).
+fn passkey(output: &Output) -> Option<(u64, bool, serde_json::Value)> {
+    output.requests.iter().find_map(|request| match &request.effect {
+        Effect::Passkey { create, options } => Some((request.id, *create, options.clone())),
+        _ => None,
+    })
+}
+
+#[test]
+fn passkeys_sign_in_and_are_added() {
+    let mut library = library();
+    let asked = services(&act(&mut library, AccountAct::Start { home: String::new() }));
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": true })),
+    );
+
+    let asked = services(&act(&mut library, AccountAct::PasskeySignIn));
+    assert_eq!(asked[0].2, "auth/passkey/options");
+    let options = serde_json::json!({ "publicKey": { "challenge": "abc" } });
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "options": options, "ceremony": "c1" })),
+    );
+    let (id, create, given) = passkey(&output).unwrap();
+    assert!(!create && given == options);
+    // Refused by the browser: said with the text it names.
+    let refused = Outcome::Failed {
+        code: "passkey".into(),
+        message: "account.passkeyNotAllowed".into(),
+    };
+    let view = account_of(&done(&mut library, id, refused)).unwrap();
+    assert!(!view.busy);
+    assert_eq!(view.error, Some(Text::new("account.passkeyNotAllowed")));
+
+    let asked = services(&act(&mut library, AccountAct::PasskeySignIn));
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "options": options, "ceremony": "c2" })),
+    );
+    let (id, _, _) = passkey(&output).unwrap();
+    let credential = serde_json::json!({ "id": "k" });
+    let asked = services(&done(
+        &mut library,
+        id,
+        Outcome::Credential {
+            credential: credential.clone(),
+        },
+    ));
+    assert_eq!(asked[0].2, "auth/passkey");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "ceremony": "c2", "credential": credential }))
+    );
+    let me: serde_json::Value = serde_json::from_str(ME).unwrap();
+    assert_eq!(
+        signed_in(&done(
+            &mut library,
+            asked[0].0,
+            answered(serde_json::json!({ "me": me }))
+        )),
+        Some(true)
+    );
+
+    // One added on this device, named; given up by the person, nothing said.
+    let asked = services(&act(&mut library, AccountAct::AddPasskey { name: "Phone".into() }));
+    assert_eq!(asked[0].2, "me/passkeys/options");
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "options": options, "ceremony": "c3" })),
+    );
+    let (id, create, _) = passkey(&output).unwrap();
+    assert!(create);
+    let cancelled = Outcome::Failed {
+        code: "cancelled".into(),
+        message: String::new(),
+    };
+    let output = done(&mut library, id, cancelled);
+    assert!(account_of(&output).is_some_and(|view| view.error.is_none() && !view.busy));
+    assert_eq!(
+        services(&output)
+            .iter()
+            .map(|asked| asked.2.as_str())
+            .collect::<Vec<_>>(),
+        ["me", "me/keys"]
+    );
+
+    let asked = services(&act(&mut library, AccountAct::AddPasskey { name: "Phone".into() }));
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "options": options, "ceremony": "c4" })),
+    );
+    let (id, _, _) = passkey(&output).unwrap();
+    let asked = services(&done(
+        &mut library,
+        id,
+        Outcome::Credential {
+            credential: credential.clone(),
+        },
+    ));
+    assert_eq!(asked[0].2, "me/passkeys");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "ceremony": "c4", "name": "Phone", "credential": credential }))
+    );
+}
+
+#[test]
+fn ones_own_account() {
+    let mut library = library();
+    let asked = services(&act(&mut library, AccountAct::Start { home: String::new() }));
+    let me: serde_json::Value = serde_json::from_str(ME).unwrap();
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": true, "me": me })),
+    );
+
+    let asked = services(&act(&mut library, AccountAct::LoadMine));
+    let mine = serde_json::json!({
+        "me": { "id": 2, "name": "Ana B", "email": null, "confirmed": false, "role": "admin", "enabled": true, "quota": 1000 },
+        "sessions": [{ "id": 7, "agent": "Firefox", "created": 1.0, "seen": 2.0 }],
+        "passkeys": [{ "id": 3, "name": "Laptop", "created": 1.0, "used": null }]
+    });
+    done(&mut library, asked[0].0, answered(mine));
+    let keys = serde_json::json!([{ "id": 9, "name": "Phone app", "created": 5.0, "used": 6.0 }]);
+    let view = account_of(&done(&mut library, asked[1].0, answered(keys))).unwrap();
+    assert_eq!(
+        view.me.as_ref().map(|me| (me.name.as_str(), me.quota)),
+        Some(("Ana B", Some(1000.0)))
+    );
+    assert_eq!(
+        (view.sessions.len(), view.passkeys[0].name.as_str(), view.keys[0].used),
+        (1, "Laptop", Some(6.0))
+    );
+
+    let asked = services(&act(&mut library, AccountAct::RenameMe { name: "Ana C".into() }));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        ("me", &Some(serde_json::json!({ "name": "Ana C" })))
+    );
+    let output = done(
+        &mut library,
+        asked[0].0,
+        Outcome::Answered {
+            json: serde_json::Value::Null,
+        },
+    );
+    assert_eq!(
+        services(&output)
+            .iter()
+            .map(|asked| asked.2.as_str())
+            .collect::<Vec<_>>(),
+        ["me", "me/keys"],
+        "read again"
+    );
+
+    let asked = services(&act(&mut library, AccountAct::AddKey { name: "Phone".into() }));
+    let view = account_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "secret": "s3cr3t" })),
+    ))
+    .unwrap();
+    assert_eq!(view.new_key, "s3cr3t");
+    let output = act(&mut library, AccountAct::RemoveKey { id: 9 });
+    assert_eq!(account_of(&output).unwrap().new_key, "", "shown once");
+    assert_eq!(services(&output)[0].3, Some(serde_json::json!({ "id": 9 })));
+    for (act_, path) in [
+        (AccountAct::EndSession { id: 7 }, "me/sessions/end"),
+        (
+            AccountAct::RenamePasskey {
+                id: 3,
+                name: "L".into(),
+            },
+            "me/passkeys/rename",
+        ),
+        (AccountAct::RemovePasskey { id: 3 }, "me/passkeys/remove"),
+    ] {
+        assert_eq!(services(&act(&mut library, act_))[0].2, path);
+    }
+}
+
+#[test]
+fn the_accounts_wire() {
+    let intent: Intent =
+        serde_json::from_str(r#"{"type":"account","act":{"type":"askCode","email":"a@b.c","lang":"en"}}"#).unwrap();
+    assert_eq!(
+        intent,
+        Intent::Account {
+            act: AccountAct::AskCode {
+                email: "a@b.c".into(),
+                lang: "en".into()
+            },
+            job: None
+        }
+    );
+    let intent: Intent =
+        serde_json::from_str(r#"{"type":"account","act":{"type":"followServer","server":null}}"#).unwrap();
+    assert_eq!(
+        intent,
+        Intent::Account {
+            act: AccountAct::FollowServer {
+                server: None,
+                quiet: false
+            },
+            job: None
+        }
+    );
+    let effect = Effect::Service {
+        server: String::new(),
+        path: "auth/state".into(),
+        body: None,
+        token: TokenUse::Ask,
+    };
+    assert_eq!(
+        serde_json::to_value(&effect).unwrap(),
+        serde_json::json!({ "type": "service", "server": "", "path": "auth/state", "body": null, "token": "ask" })
+    );
+    let outcome: Outcome = serde_json::from_str(r#"{"type":"answered"}"#).unwrap();
+    assert_eq!(
+        outcome,
+        Outcome::Answered {
+            json: serde_json::Value::Null
+        }
+    );
+    assert_eq!(
+        serde_json::to_value(Patch::Reload).unwrap(),
+        serde_json::json!({ "part": "reload" })
+    );
+    assert_eq!(
+        serde_json::to_value(Patch::SignedIn { done: true }).unwrap(),
+        serde_json::json!({ "part": "signedIn", "done": true })
+    );
+    let view = serde_json::to_value(Patch::Account(Box::default())).unwrap();
+    assert_eq!(
+        (view["part"].as_str(), view["step"].as_str(), view["newKey"].as_str()),
+        (Some("account"), Some("email"), Some(""))
+    );
+}
+
+#[test]
+fn an_accounts_act_ends_its_job_once_answered() {
+    let mut library = library();
+    let job_done = |output: &Output| {
+        output.patches.iter().find_map(|patch| match patch {
+            Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+            _ => None,
+        })
+    };
+    let start = Intent::Account {
+        act: AccountAct::Start { home: String::new() },
+        job: Some(1),
+    };
+    let output = library.input(Input::Intent(start));
+    assert_eq!(job_done(&output), None, "waits for the state");
+    let asked = services(&output);
+    assert_eq!(
+        job_done(&done(
+            &mut library,
+            asked[0].0,
+            answered(serde_json::json!({ "signin": true }))
+        )),
+        Some((1, true))
+    );
+    // Nothing asked: ended at once.
+    let output = library.input(Input::Intent(Intent::Account {
+        act: AccountAct::OtherAddress,
+        job: Some(2),
+    }));
+    assert_eq!(job_done(&output), Some((2, true)));
+    // A passkey's: through its ceremony.
+    let output = library.input(Input::Intent(Intent::Account {
+        act: AccountAct::PasskeySignIn,
+        job: Some(3),
+    }));
+    let asked = services(&output);
+    let options = serde_json::json!({ "publicKey": { "challenge": "abc" } });
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "options": options, "ceremony": "c" })),
+    );
+    assert_eq!(job_done(&output), None);
+    let (id, _, _) = passkey(&output).unwrap();
+    let refused = Outcome::Failed {
+        code: "passkey".into(),
+        message: "account.passkeyNotAllowed".into(),
+    };
+    assert_eq!(job_done(&done(&mut library, id, refused)), Some((3, false)));
 }

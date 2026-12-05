@@ -467,6 +467,18 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// A song someone else saved meanwhile was read again.
     required bool stale,
   }) = LibraryPatch_JobDone;
+
+  /// Who is using the service (none here yet: the app speaks to no server before P5's end).
+  const factory LibraryPatch.account(AccountView field0) = LibraryPatch_Account;
+
+  /// Someone signed in, or signing in was given up.
+  const factory LibraryPatch.signedIn({
+    /// Signed in.
+    required bool done,
+  }) = LibraryPatch_SignedIn;
+
+  /// The app starts again (signed out, or the session ended).
+  const factory LibraryPatch.reload() = LibraryPatch_Reload;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).

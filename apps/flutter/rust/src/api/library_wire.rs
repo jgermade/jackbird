@@ -25,6 +25,7 @@ pub use jackbird_ui_engine::domain::queue::QueueItem;
 pub use jackbird_ui_engine::domain::rename::ReadStatus;
 pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
+pub use jackbird_ui_engine::domain::roles::Role;
 pub use jackbird_ui_engine::domain::scope::Crumb;
 pub use jackbird_ui_engine::domain::transition::Transition;
 pub use jackbird_ui_engine::domain::types::AudioProps;
@@ -37,6 +38,7 @@ pub use jackbird_ui_engine::domain::types::TrackMetadata;
 pub use jackbird_ui_engine::domain::types::TreeRow;
 pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
+pub use jackbird_ui_engine::library::AccountView;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Candidate;
 pub use jackbird_ui_engine::library::Caps;
@@ -56,9 +58,11 @@ pub use jackbird_ui_engine::library::DropView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
+pub use jackbird_ui_engine::library::KeyInfo;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
 pub use jackbird_ui_engine::library::LookupView;
+pub use jackbird_ui_engine::library::Me;
 pub use jackbird_ui_engine::library::MenuAct;
 pub use jackbird_ui_engine::library::MenuFacts;
 pub use jackbird_ui_engine::library::MenuFor;
@@ -71,6 +75,7 @@ pub use jackbird_ui_engine::library::PlayerAct;
 pub use jackbird_ui_engine::library::PlaylistChoice;
 pub use jackbird_ui_engine::library::PlaylistDialogView;
 pub use jackbird_ui_engine::library::PlaylistMode;
+pub use jackbird_ui_engine::library::Profile;
 pub use jackbird_ui_engine::library::QueueView;
 pub use jackbird_ui_engine::library::Replace;
 pub use jackbird_ui_engine::library::Resume;
@@ -80,8 +85,10 @@ pub use jackbird_ui_engine::library::ScopeView;
 pub use jackbird_ui_engine::library::SearchGroup;
 pub use jackbird_ui_engine::library::SearchResult;
 pub use jackbird_ui_engine::library::SearchView;
+pub use jackbird_ui_engine::library::SessionInfo;
 pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShelfPatch;
+pub use jackbird_ui_engine::library::SignInStep;
 pub use jackbird_ui_engine::library::Sound;
 pub use jackbird_ui_engine::library::TargetKind;
 pub use jackbird_ui_engine::library::Writing;
@@ -1324,4 +1331,119 @@ pub enum _Transition {
     Gapless,
     /// Crossfaded.
     Crossfade,
+}
+
+/// A role, from the least to the most.
+#[frb(mirror(Role))]
+pub enum _Role {
+    /// Listens.
+    Listener,
+    /// Edits tags.
+    Editor,
+    /// Manages editors and listeners.
+    Admin,
+    /// Manages everyone.
+    Owner,
+}
+
+/// The person signed in.
+#[frb(mirror(Me))]
+pub struct _Me {
+    /// Their id.
+    pub id: u64,
+    /// Their name.
+    pub name: String,
+    /// Their address (none on an open instance).
+    pub email: Option<String>,
+    /// Whether their address was confirmed.
+    pub confirmed: bool,
+    /// Their role.
+    pub role: Role,
+    /// Whether they may sign in.
+    pub enabled: bool,
+    /// How many bytes they may keep (none: no limit).
+    pub quota: Option<f64>,
+}
+
+/// A profile to pick, on an open instance with several people.
+#[frb(mirror(Profile))]
+pub struct _Profile {
+    /// Its id.
+    pub id: u64,
+    /// Its name.
+    pub name: String,
+    /// Its role.
+    pub role: Role,
+}
+
+/// One of one's sessions (a device signed in).
+#[frb(mirror(SessionInfo))]
+pub struct _SessionInfo {
+    /// Its id.
+    pub id: u64,
+    /// The browser or app it is.
+    pub agent: String,
+    /// When it began (ms).
+    pub created: f64,
+    /// When it was last seen (ms).
+    pub seen: f64,
+}
+
+/// One of one's passkeys, or of one's keys for other apps.
+#[frb(mirror(KeyInfo))]
+pub struct _KeyInfo {
+    /// Its id.
+    pub id: u64,
+    /// Its name.
+    pub name: String,
+    /// When it was made (ms).
+    pub created: f64,
+    /// When it was last used (ms).
+    pub used: Option<f64>,
+}
+
+/// The sign-in's step: the address, or the code sent to it.
+#[frb(mirror(SignInStep))]
+pub enum _SignInStep {
+    /// The address is typed.
+    Email,
+    /// The code sent to it is typed.
+    Code,
+}
+
+/// The account as the interfaces show it: the sign-in dialog, the preferences' "Account".
+#[frb(mirror(AccountView))]
+pub struct _AccountView {
+    /// Whether the page works through a service, which has people.
+    pub active: bool,
+    /// Whether the server spoken to signs people in (off: an open instance).
+    pub signin: bool,
+    /// Who is in.
+    pub me: Option<Me>,
+    /// The profiles to pick (an open instance with several people).
+    pub profiles: Option<Vec<Profile>>,
+    /// Whether the server can send email (the code's step is offered).
+    pub smtp: bool,
+    /// The server's own address for people, as it says it.
+    pub address: String,
+    /// Whether the sign-in dialog (or the profiles) is shown.
+    pub needed: bool,
+    /// The sign-in's step.
+    pub step: SignInStep,
+    /// The address the code was asked for.
+    pub email: String,
+    /// Whether a request of the person's is under way.
+    pub busy: bool,
+    /// Whether the server's state is being read (after following another server).
+    pub loading: bool,
+    /// What failed.
+    pub error: Option<Text>,
+    /// One's sessions, passkeys and keys for other apps (read by [`AccountAct::LoadMine`]).
+    pub sessions: Vec<SessionInfo>,
+    /// One's passkeys.
+    pub passkeys: Vec<KeyInfo>,
+    /// One's keys for other apps (OpenSubsonic).
+    pub keys: Vec<KeyInfo>,
+    /// The key just made, shown once.
+    pub new_key: String,
 }
