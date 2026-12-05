@@ -4207,6 +4207,7 @@ dependencies = [
  "jackbird-api",
  "jackbird-audio",
  "jackbird-core",
+ "jackbird-tags",
  "jackbird-ui-engine",
  "jackbird-ui-engine-host",
  "serde_json",

@@ -7,23 +7,29 @@
 //! the engine gains or changes fails to compile here):
 //! - `LibraryPatch`: the engine's patches without the records `.meta/` holds (the host writes it;
 //!   an interface draws the tracks).
-//! - `LibraryIntent`: what an interface sends. Opening a folder is `open_library_folder`; what the
-//!   modules P3–P5 move (`record`, `saving`, the session's `restored`) is not offered yet.
+//! - `LibraryIntent`: what an interface sends, the dialogs' included (P6 step 4). Opening a folder
+//!   is `open_library_folder`; what only a host sends (`record`, `saving`, the session's
+//!   `restored`) is not offered.
 //!
 //! The effects the host hands to an interface are answered here: the session kept in a file
-//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere yet (F2 saves it), a server's library not listed. A folder's playlists
-//! are read and written natively (P3's step 4), and so are a server's API requests (P5's step 5:
-//! the account signs in; the tokens its answers bring come as `SessionToken` patches, for the app
-//! to keep, and go back with `library_token`). A passkey is the browser's: refused here.
+//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere yet,
+//! a server's library not listed. A folder's playlists are read and written natively (P3's step 4),
+//! and so are a server's API requests (P5's step 5: the account signs in; the tokens its answers
+//! bring come as `SessionToken` patches, for the app to keep, and go back with `library_token`) and
+//! the album lookup's (the shared host's, P6 step 4). A song lands natively (`CopyIn`,
+//! `landing.rs`): from a file dropped on the app (`library_drop` reads them for the drop's dialog)
+//! or from another open folder ("Copy to…"). A passkey is the browser's: refused here.
 
 use crate::frb_generated::StreamSink;
 use crate::playing::{Files, Playing, Tell};
 use flutter_rust_bridge::frb;
 use jackbird_api::CoverJson;
 use jackbird_ui_engine::Text;
+use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::transition::Transition;
+use jackbird_ui_engine::domain::types::TextField;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
@@ -31,6 +37,8 @@ use jackbird_ui_engine::library::{
     PlayerAct, PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerView, Settings, ShelfPatch,
     Writing,
 };
+use jackbird_ui_engine::library::{CopyResult, SongSource};
+use jackbird_ui_engine::library::{Direction, PlaylistMode};
 use jackbird_ui_engine_host::keeping::Keeping;
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use jackbird_ui_engine_host::scan::COVERS_DIR;
@@ -512,6 +520,213 @@ pub enum LibraryIntent {
         /// A job waited on: a `JobDone` patch ends it.
         job: Option<u64>,
     },
+    // The dialogs (P6 step 4). A job's number is the app's: its `JobDone` patch ends it.
+    /// The selection's dialog opened on a tab, for a track (a menu's) or the selection.
+    OpenDialog {
+        /// The tab.
+        tab: DialogTab,
+        /// The track; none: the selection.
+        track: Option<String>,
+    },
+    /// The dialog closed.
+    CloseDialog,
+    /// Another of its tabs.
+    DialogTab {
+        /// The tab.
+        tab: DialogTab,
+    },
+    /// A field of its form typed.
+    EditField {
+        /// The field (`title`, `trackNumber`…).
+        field: String,
+        /// What it holds now.
+        value: String,
+    },
+    /// A varied field's "Override" box.
+    ConfirmField {
+        /// The field.
+        field: String,
+        /// Ticked.
+        on: bool,
+    },
+    /// The "Compilation" box.
+    SetCompilation {
+        /// Ticked.
+        on: bool,
+    },
+    /// The form's cover (a data URL), or none: removed.
+    SetCover {
+        /// The picture.
+        cover: Option<String>,
+    },
+    /// The form saved.
+    SaveDialog {
+        /// The job.
+        job: u64,
+    },
+    /// The Rename tab's pattern.
+    RenamePattern {
+        /// The pattern.
+        pattern: String,
+    },
+    /// The Rename tab's way.
+    RenameDirection {
+        /// Which.
+        direction: Direction,
+    },
+    /// The files renamed as the pattern says.
+    RenameTracks {
+        /// The job.
+        job: u64,
+    },
+    /// The tags read from the names as the pattern says.
+    ReadNames {
+        /// The job.
+        job: u64,
+    },
+    /// The dialog's tracks deleted (its Delete tab).
+    DeleteTracks {
+        /// The job.
+        job: u64,
+    },
+    /// The playlist dialog opened.
+    OpenPlaylistDialog {
+        /// What it asks.
+        mode: PlaylistMode,
+        /// The root it is for.
+        root: Option<String>,
+        /// The tracks added.
+        tracks: Vec<String>,
+        /// The playlist renamed or deleted.
+        path: Option<String>,
+        /// Its name.
+        name: String,
+        /// What the tracks are (a menu's words).
+        label: String,
+        /// Over the queue's dialog.
+        sub: bool,
+    },
+    /// The playlist dialog closed.
+    ClosePlaylistDialog,
+    /// The name typed in it.
+    PlaylistName {
+        /// The name.
+        name: String,
+    },
+    /// The root the queue is saved to.
+    PlaylistRoot {
+        /// The root.
+        root: String,
+    },
+    /// Its main key.
+    SubmitPlaylist {
+        /// The job.
+        job: u64,
+    },
+    /// The tracks added to one of the root's playlists.
+    AddToChosenPlaylist {
+        /// The job.
+        job: u64,
+        /// The playlist.
+        path: String,
+    },
+    /// "Copy to…" asked for songs.
+    AskCopy {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+        /// What they are called.
+        label: String,
+    },
+    /// "Copy to…" closed.
+    CloseCopy,
+    /// The songs copied to another tab.
+    CopyTo {
+        /// The tab.
+        root: String,
+    },
+    /// The patterns a drop's songs land by.
+    DropPatterns {
+        /// A song's path.
+        pattern: String,
+        /// What its dropped path gives.
+        read_pattern: String,
+        /// A compilation's path.
+        compilation_pattern: String,
+    },
+    /// A tag typed for a dropped song.
+    DropTag {
+        /// Its place in the dialog.
+        index: u32,
+        /// The tag.
+        tag: TextField,
+        /// What it holds now.
+        value: String,
+    },
+    /// The tags the dropped songs lack read from their paths.
+    ReadDropNames,
+    /// The drop's dialog closed.
+    CloseDrop,
+    /// The dropped songs landed.
+    ConfirmDrop {
+        /// The job.
+        job: u64,
+    },
+    /// Where the lookup looks, and Discogs' token.
+    LookupSettings {
+        /// The sources.
+        sources: Vec<LookupSource>,
+        /// The token ("" for none).
+        token: String,
+    },
+    /// A source of the lookup ticked or not.
+    ToggleLookupSource {
+        /// The source.
+        source: LookupSource,
+        /// Ticked.
+        on: bool,
+    },
+    /// What the lookup looks for.
+    LookupTerms {
+        /// The album.
+        album: Option<String>,
+        /// Its artist.
+        artist: Option<String>,
+    },
+    /// The releases looked for.
+    SearchReleases,
+    /// A release chosen.
+    ChooseRelease {
+        /// Its source.
+        source: LookupSource,
+        /// Its id there.
+        id: String,
+    },
+    /// Back to the releases found.
+    LeaveRelease,
+    /// A tag the release gives ticked or not.
+    ToggleLookupField {
+        /// The tag.
+        field: LookupField,
+        /// Ticked.
+        on: bool,
+    },
+    /// The ids ticked or not.
+    ToggleLookupIds {
+        /// Ticked.
+        on: bool,
+    },
+    /// The release's cover ticked or not.
+    ToggleLookupCover {
+        /// Ticked.
+        on: bool,
+    },
+    /// The tags ticked written.
+    ApplyLookup {
+        /// The job.
+        job: u64,
+    },
 }
 
 impl From<LibraryIntent> for Intent {
@@ -577,6 +792,67 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
             LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
             LibraryIntent::Account { act, job } => Intent::Account { act, job },
+            LibraryIntent::OpenDialog { tab, track } => Intent::OpenDialog { tab, track },
+            LibraryIntent::CloseDialog => Intent::CloseDialog,
+            LibraryIntent::DialogTab { tab } => Intent::DialogTab { tab },
+            LibraryIntent::EditField { field, value } => Intent::EditField { field, value },
+            LibraryIntent::ConfirmField { field, on } => Intent::ConfirmField { field, on },
+            LibraryIntent::SetCompilation { on } => Intent::SetCompilation { on },
+            LibraryIntent::SetCover { cover } => Intent::SetCover { cover },
+            LibraryIntent::SaveDialog { job } => Intent::SaveDialog { job },
+            LibraryIntent::RenamePattern { pattern } => Intent::RenamePattern { pattern },
+            LibraryIntent::RenameDirection { direction } => Intent::RenameDirection { direction },
+            LibraryIntent::RenameTracks { job } => Intent::RenameTracks { job },
+            LibraryIntent::ReadNames { job } => Intent::ReadNames { job },
+            LibraryIntent::DeleteTracks { job } => Intent::DeleteTracks { job },
+            LibraryIntent::OpenPlaylistDialog {
+                mode,
+                root,
+                tracks,
+                path,
+                name,
+                label,
+                sub,
+            } => Intent::OpenPlaylistDialog {
+                mode,
+                root,
+                tracks,
+                path,
+                name,
+                label,
+                sub,
+            },
+            LibraryIntent::ClosePlaylistDialog => Intent::ClosePlaylistDialog,
+            LibraryIntent::PlaylistName { name } => Intent::PlaylistName { name },
+            LibraryIntent::PlaylistRoot { root } => Intent::PlaylistRoot { root },
+            LibraryIntent::SubmitPlaylist { job } => Intent::SubmitPlaylist { job },
+            LibraryIntent::AddToChosenPlaylist { job, path } => Intent::AddToChosenPlaylist { job, path },
+            LibraryIntent::AskCopy { root, tracks, label } => Intent::AskCopy { root, tracks, label },
+            LibraryIntent::CloseCopy => Intent::CloseCopy,
+            LibraryIntent::CopyTo { root } => Intent::CopyTo { root },
+            LibraryIntent::DropPatterns {
+                pattern,
+                read_pattern,
+                compilation_pattern,
+            } => Intent::DropPatterns {
+                pattern,
+                read_pattern,
+                compilation_pattern,
+            },
+            LibraryIntent::DropTag { index, tag, value } => Intent::DropTag { index, tag, value },
+            LibraryIntent::ReadDropNames => Intent::ReadDropNames,
+            LibraryIntent::CloseDrop => Intent::CloseDrop,
+            LibraryIntent::ConfirmDrop { job } => Intent::ConfirmDrop { job },
+            LibraryIntent::LookupSettings { sources, token } => Intent::LookupSettings { sources, token },
+            LibraryIntent::ToggleLookupSource { source, on } => Intent::ToggleLookupSource { source, on },
+            LibraryIntent::LookupTerms { album, artist } => Intent::LookupTerms { album, artist },
+            LibraryIntent::SearchReleases => Intent::SearchReleases,
+            LibraryIntent::ChooseRelease { source, id } => Intent::ChooseRelease { source, id },
+            LibraryIntent::LeaveRelease => Intent::LeaveRelease,
+            LibraryIntent::ToggleLookupField { field, on } => Intent::ToggleLookupField { field, on },
+            LibraryIntent::ToggleLookupIds { on } => Intent::ToggleLookupIds { on },
+            LibraryIntent::ToggleLookupCover { on } => Intent::ToggleLookupCover { on },
+            LibraryIntent::ApplyLookup { job } => Intent::ApplyLookup { job },
         }
     }
 }
@@ -601,6 +877,8 @@ pub(crate) struct Bridge {
     pub(crate) playing: Arc<Playing>,
     /// Where the music is kept across a restart (beside the session).
     playback: Mutex<Option<PathBuf>>,
+    /// The files dropped from the system, by the handle the engine knows them by.
+    dropped: Mutex<HashMap<String, PathBuf>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -644,7 +922,7 @@ impl Bridge {
                     let _ = self.patches.add(patches);
                 }
                 answers.extend(one.requests.into_iter().filter_map(|request| {
-                    self.answer(&request.effect).map(|outcome| Done {
+                    self.answer(request.id, &request.effect).map(|outcome| Done {
                         id: request.id,
                         outcome,
                     })
@@ -679,7 +957,7 @@ impl Bridge {
     }
 
     /// An effect the host handed to the interface, answered; none when no outcome is waited for.
-    fn answer(&self, effect: &Effect) -> Option<Outcome> {
+    fn answer(&self, id: u64, effect: &Effect) -> Option<Outcome> {
         match effect {
             Effect::Keep { session } => {
                 if let Some(keeping) = held(&self.keeping).as_ref() {
@@ -694,11 +972,73 @@ impl Bridge {
                 None
             }
             Effect::Export { .. } => None,
+            Effect::CopyIn { root, song, path, tags } => {
+                self.land(id, root, song, path, tags);
+                None
+            }
             _ => Some(Outcome::Failed {
                 code: "unsupported".into(),
                 message: "only a folder of this device can be opened here".into(),
             }),
         }
+    }
+
+    /// A song written into a folder, on a thread of its own: its outcome given when it is.
+    fn land(&self, id: u64, root: &str, song: &SongSource, path: &str, tags: &TrackMetadata) {
+        let paths = held(&self.paths);
+        let source = match song {
+            SongSource::Dropped { handle } => held(&self.dropped).get(handle).cloned(),
+            SongSource::Track { root, path } => paths
+                .get(root)
+                .and_then(|folder| jackbird_core::Root::open(folder).ok()?.resolve(path).ok()),
+        };
+        let target = paths.get(root).cloned();
+        // A cover held by reference: in the folder it comes from, the one it lands in, or the app's.
+        let mut covers: Vec<PathBuf> = match song {
+            SongSource::Track { root, .. } => paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)),
+            SongSource::Dropped { .. } => None,
+        }
+        .into_iter()
+        .collect();
+        covers.extend(target.as_ref().map(|folder| Path::new(folder).join(COVERS_DIR)));
+        covers.extend(held(&self.covers).clone());
+        drop(paths);
+        let (path, tags) = (path.to_string(), tags.clone());
+        std::thread::spawn(move || {
+            let outcome = match (source, target.map(jackbird_core::Root::open)) {
+                (Some(source), Some(Ok(target))) => crate::landing::land(&source, &target, &path, &tags, &covers),
+                _ => Outcome::Copied {
+                    result: CopyResult::Failed,
+                    why: "its folder is not open".into(),
+                },
+            };
+            if let Ok(bridge) = bridge() {
+                let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+                bridge.deliver(sent);
+            }
+        });
+    }
+
+    /// Files dropped from the system: the drop's dialog opens at once, and their songs are read for it
+    /// on a thread of their own.
+    fn drop_files(&self, paths: Vec<String>) {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        self.tell(Intent::DropStarted);
+        std::thread::spawn(move || {
+            let first = NEXT.fetch_add(1 << 20, Ordering::Relaxed);
+            let (handles, songs, left_out) = crate::landing::read_dropped(&paths, first);
+            let Ok(bridge) = bridge() else { return };
+            {
+                let mut dropped = held(&bridge.dropped);
+                dropped.clear();
+                dropped.extend(handles);
+            }
+            bridge.tell(Intent::DropRead {
+                songs,
+                left_out,
+                error: None,
+            });
+        });
     }
 
     /// Covers a folder could not keep (it may not be written): kept in the app's folder, by name.
@@ -793,6 +1133,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             covers: Mutex::new(None),
             playing,
             playback: Mutex::new(None),
+            dropped: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -839,6 +1180,13 @@ pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
     let bridge = bridge()?;
     let sent = bridge.host.input(Input::Intent(intent.into()));
     bridge.deliver(sent);
+    Ok(())
+}
+
+/// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens
+/// on the tab in front, and their songs' tags are read for it.
+pub fn library_drop(paths: Vec<String>) -> Result<(), String> {
+    bridge()?.drop_files(paths);
     Ok(())
 }
 

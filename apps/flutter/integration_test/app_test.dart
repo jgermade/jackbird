@@ -1,7 +1,9 @@
-// The built app, driven (P6 steps 1 to 3): run on the desktop (`flutter test integration_test -d
+// The built app, driven (P6 steps 1 to 4): run on the desktop (`flutter test integration_test -d
 // linux`, under Xvfb here) with a folder of songs in JACKBIRD_LIBRARY_FOLDER and an empty folder for
 // its data in JACKBIRD_DATA_DIR, the player on no device (JACKBIRD_AUDIO=capture, at a device's
-// pace). The first run opens the folder (the session holds none), sees it read and kept, then opens
+// pace). The first run opens the folder (the session holds none), sees it read and kept, goes
+// through the dialogs on it (a title saved and read back from the file, the file renamed, put in a
+// playlist and deleted into the quarantine, a song dropped from the system), then opens
 // JACKBIRD_PLAYER_FOLDER (`1-silence.flac`, twenty seconds; `2-short.flac` and `3-short.mp3`, a
 // quarter of a second each) and plays it: a skip, the rest played through to the end, a track
 // repeated, and a second kept. A second run on the same data (JACKBIRD_CHECK_REOPENED=1) finds both
@@ -17,7 +19,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:jackbird/deck/deck.dart' show Tabs;
 import 'package:jackbird/library/sheet.dart' show AlbumCard;
 import 'package:jackbird/main.dart' as app;
-import 'package:jackbird/src/rust/api/library.dart' show openLibraryFolder;
+import 'package:jackbird/src/rust/api/library.dart' show LibraryIntent, libraryDrop, libraryIntent, openLibraryFolder;
+import 'package:jackbird/src/rust/api/library_wire.dart' show DialogTab, PlaylistMode;
 import 'package:jackbird/src/rust/api/player.dart';
 
 void main() {
@@ -39,7 +42,8 @@ void main() {
     final songs = Directory(folder)
         .listSync(recursive: true)
         .whereType<File>()
-        .where((file) => RegExp(r'\.(mp3|flac)$').hasMatch(file.path))
+        // Not what the app keeps out of sight: the quarantine of the first run's deletion.
+        .where((file) => RegExp(r'\.(mp3|flac)$').hasMatch(file.path) && !file.path.contains('/.'))
         .length;
     // Read: its tab shows every song, and its rows are drawn.
     for (var wait = 0; wait < 300 && find.text('$songs').evaluate().isEmpty; wait++) {
@@ -103,6 +107,84 @@ void main() {
       expect(now().position, inInclusiveRange(at, at + 3), reason: 'from the second it was at');
       return;
     }
+
+    // The dialogs (P6 step 4), on a FLAC of the folder (its tags are text a reader finds in it).
+    final root = kept['activeRootId'] as String;
+    Future<void> shown(String key, {bool gone = false, int seconds = 10}) =>
+        until(() => find.byKey(ValueKey(key)).evaluate().isEmpty == gone, seconds: seconds);
+    Future<void> pick(String track, DialogTab tab) async {
+      await libraryIntent(intent: const LibraryIntent.clearSelection());
+      await libraryIntent(intent: LibraryIntent.pick(track: track, range: false));
+      await libraryIntent(intent: LibraryIntent.openDialog(tab: tab));
+      await shown('selection-dialog');
+      await tester.pumpAndSettle();
+    }
+
+    // A title typed and saved: the dialog closes, and the file holds it.
+    await pick('flac-full.flac', DialogTab.edit);
+    await tester.enterText(find.byKey(const ValueKey('field:title')), 'Edited in Flutter');
+    await tester.tap(find.byKey(const ValueKey('dialog-save')));
+    await shown('selection-dialog', gone: true);
+    expect(find.byKey(const ValueKey('selection-dialog')), findsNothing, reason: 'saved, it closes');
+    final edited = File('$folder/flac-full.flac').readAsBytesSync();
+    expect(latin1.decode(edited).contains('TITLE=Edited in Flutter'), isTrue, reason: 'the file holds the title');
+
+    // Renamed into a folder the pattern names.
+    await pick('flac-full.flac', DialogTab.rename);
+    await tester.tap(find.byKey(const ValueKey('direction:toName')));
+    await tester.enterText(find.byKey(const ValueKey('field:rename-pattern')), 'Renamed/%filename% (flutter)');
+    const renamed = 'Renamed/flac-full (flutter).flac';
+    await until(() => find.text('Renamed/flac-full (flutter).flac').evaluate().isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('dialog-rename')));
+    await shown('selection-dialog', gone: true);
+    expect(File('$folder/$renamed').existsSync(), isTrue, reason: 'renamed');
+    expect(File('$folder/flac-full.flac').existsSync(), isFalse);
+
+    // A playlist made of it, named in the playlist dialog.
+    await libraryIntent(
+      intent: LibraryIntent.openPlaylistDialog(mode: PlaylistMode.add, root: root, tracks: const [renamed], name: '', label: 'flac-full', sub: false),
+    );
+    await shown('playlist-dialog');
+    await tester.enterText(find.byKey(const ValueKey('field:playlist-name')), 'Flutter');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('playlist-submit')));
+    await shown('playlist-dialog', gone: true);
+    final list = File('$folder/Playlists/Flutter.m3u8');
+    await until(list.existsSync);
+    expect(list.readAsStringSync(), contains(renamed), reason: 'the playlist holds it');
+
+    // Deleted: into the folder's quarantine.
+    await pick(renamed, DialogTab.danger);
+    await tester.tap(find.byKey(const ValueKey('dialog-delete')));
+    await shown('selection-dialog', gone: true);
+    expect(File('$folder/$renamed').existsSync(), isFalse, reason: 'gone from its place');
+    final quarantined = Directory('$folder/.jackbird-trash')
+        .listSync(recursive: true)
+        .any((entry) => entry.path.endsWith(renamed));
+    expect(quarantined, isTrue, reason: "in the folder's quarantine");
+
+    // A file dropped from the system: the drop's dialog, then the song landed where its pattern says.
+    final dropped = Directory.systemTemp.createTempSync('jackbird-drop-');
+    File('$folder/mp3-odd-years.mp3').copySync('${dropped.path}/dropped.mp3');
+    await libraryDrop(paths: [dropped.path]);
+    await shown('drop-dialog');
+    await until(() => find.byKey(const ValueKey('field:drop-pattern')).evaluate().isNotEmpty);
+    await tester.enterText(find.byKey(const ValueKey('field:drop-pattern')), 'Dropped/%title%');
+    await tester.pump(const Duration(milliseconds: 300));
+    final anyway = find.byKey(const ValueKey('drop-anyway'));
+    await tester.tap(anyway.evaluate().isNotEmpty ? anyway : find.byKey(const ValueKey('drop-add')));
+    await shown('drop-report');
+    expect(find.byKey(const ValueKey('drop-report')), findsOneWidget);
+    final landed = Directory('$folder/Dropped').existsSync()
+        ? Directory('$folder/Dropped').listSync().whereType<File>().toList()
+        : <File>[];
+    expect(landed, hasLength(1), reason: 'the song landed');
+    expect(landed.single.lengthSync(), greaterThan(0));
+    await tester.tap(find.byKey(const ValueKey('drop-close')));
+    await shown('drop-dialog', gone: true);
+    // Taken out again, so the second run finds the folder as it was counted (less the deleted one).
+    landed.single.deleteSync();
+    dropped.deleteSync(recursive: true);
 
     // The player's folder, opened as a tab of its own: in front, its one album in Details, played
     // from its first song.

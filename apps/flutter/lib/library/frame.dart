@@ -11,8 +11,10 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../engine/player.dart';
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart' as wire_lib show Pane;
 import '../src/rust/api/texts.dart' as texts;
 import '../src/rust/api/wire.dart' as wire;
+import 'dialogs.dart';
 import 'faceplate.dart';
 import 'queue.dart';
 import 'sheet.dart';
@@ -27,6 +29,10 @@ String say(wire.Text text) => texts.say(text: text, language: language());
 /// One of the catalogues' texts by its key (the web's own words, `locales/*.json`).
 String words(String key, [Map<String, String> params = const {}]) =>
     say(wire.Text(key: key, params: params, texts: const {}));
+
+/// A counted text (its `.one` and `.other` forms), `{count}` filled with `n`.
+String counted(String key, int n, [Map<String, String> params = const {}]) =>
+    say(wire.Text(key: key, n: n, params: {'count': '$n', ...params}, texts: const {}));
 
 /// The open roots as tabs: each with its songs read of all while it is read.
 List<TabItem> tabItems(LibraryModel model) => [
@@ -122,67 +128,79 @@ class _LibraryFrameState extends State<LibraryFrame> {
       ),
     );
     final player = widget.player;
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Faceplate(
-            model: model,
-            player: player,
-            phone: phone,
-            queueOpen: queueOpen,
-            onQueue: () => openQueue(context, phone),
-          ),
-          tabs,
-          if (notice != null)
-            Padding(
-              padding: EdgeInsets.all(context.rem(DeckRem.space2)),
-              child: Text(
-                say(notice),
-                key: const ValueKey('notice'),
-                style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
+    return DialogHost(
+      model: model,
+      onPane: (pane) {
+        if (phone && panes.hasClients) {
+          panes.animateToPage(
+            pane == wire_lib.Pane.details ? 1 : 0,
+            duration: DeckMotion.durationSlow,
+            curve: DeckMotion.ease,
+          );
+        }
+      },
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Faceplate(
+              model: model,
+              player: player,
+              phone: phone,
+              queueOpen: queueOpen,
+              onQueue: () => openQueue(context, phone),
+            ),
+            tabs,
+            if (notice != null)
+              Padding(
+                padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                child: Text(
+                  say(notice),
+                  key: const ValueKey('notice'),
+                  style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
+                ),
+              ),
+            Expanded(
+              child: ColoredBox(
+                color: tone.surface,
+                child: model.roots.isEmpty
+                    ? Nothing(onOpen: widget.onOpen)
+                    : phone
+                    ? PageView(
+                        key: const ValueKey('panes'),
+                        controller: panes,
+                        children: [
+                          LibraryPane(model: model, phone: true, onShown: showDetails),
+                          Sheet(model: model, phone: true),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: context.rem(22),
+                            child: LibraryPane(model: model, phone: false),
+                          ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border(left: BorderSide(color: tone.border)),
+                            ),
+                            child: const SizedBox(height: double.infinity),
+                          ),
+                          Expanded(
+                            child: ColoredBox(
+                              color: tone.bg,
+                              child: Sheet(model: model, phone: false),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ),
-          Expanded(
-            child: ColoredBox(
-              color: tone.surface,
-              child: model.roots.isEmpty
-                  ? Nothing(onOpen: widget.onOpen)
-                  : phone
-                  ? PageView(
-                      key: const ValueKey('panes'),
-                      controller: panes,
-                      children: [
-                        LibraryPane(model: model, phone: true, onShown: showDetails),
-                        Sheet(model: model, phone: true),
-                      ],
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: context.rem(22),
-                          child: LibraryPane(model: model, phone: false),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border(left: BorderSide(color: tone.border)),
-                          ),
-                          child: const SizedBox(height: double.infinity),
-                        ),
-                        Expanded(
-                          child: ColoredBox(
-                            color: tone.bg,
-                            child: Sheet(model: model, phone: false),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          if (phone)
-            FooterKeys(model: model, player: player, queueOpen: queueOpen, onQueue: () => openQueue(context, phone)),
-        ],
+            if (phone)
+              FooterKeys(model: model, player: player, queueOpen: queueOpen, onQueue: () => openQueue(context, phone)),
+          ],
+        ),
       ),
     );
   }

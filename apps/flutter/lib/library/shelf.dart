@@ -10,6 +10,7 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
+import 'dialogs.dart' show MenuArea;
 import 'frame.dart' show words;
 
 /// The views a root can be listed by, in the web's order, and their names in the catalogues.
@@ -155,7 +156,7 @@ class _SearchFieldState extends State<SearchField> {
 }
 
 /// One of the shelf's rows as the Deck draws it.
-ListRow shelfRow(
+Widget shelfRow(
   BuildContext context,
   LibraryModel model,
   TreeRow row, {
@@ -165,28 +166,33 @@ ListRow shelfRow(
   final root = model.active;
   final song = row.kind == TreeRowKind.track;
   final track = row.trackId;
-  return ListRow(
-    key: ValueKey('row:${row.key}'),
-    folder: !song,
-    depth: row.depth,
-    expanded: row.expanded ?? false,
-    chosen: track != null && (root?.selected.contains(track) ?? false),
-    current: row.key == root?.activeRowKey,
-    lead: song ? (row.trackNumber ?? '') : '',
-    label: row.label,
-    sub: song ? (row.artist ?? '') : (row.sub ?? ''),
-    meta: row.meta ?? '',
-    format: song ? (row.format ?? '') : '',
-    height: DeckRem.rowTwo,
-    selectable: song,
-    onSelect: onSelect,
-    onToggle: onToggle,
-    onPick: song && track != null
-        ? () {
-            model.send(engine.LibraryIntent.currentRow(row: row.key));
-            model.send(engine.LibraryIntent.pick(track: track, range: false));
-          }
-        : null,
+  return MenuArea(
+    key: ValueKey('menu-row:${row.key}'),
+    model: model,
+    target: MenuFor.row(key: row.key),
+    child: ListRow(
+      key: ValueKey('row:${row.key}'),
+      folder: !song,
+      depth: row.depth,
+      expanded: row.expanded ?? false,
+      chosen: track != null && (root?.selected.contains(track) ?? false),
+      current: row.key == root?.activeRowKey,
+      lead: song ? (row.trackNumber ?? '') : '',
+      label: row.label,
+      sub: song ? (row.artist ?? '') : (row.sub ?? ''),
+      meta: row.meta ?? '',
+      format: song ? (row.format ?? '') : '',
+      height: DeckRem.rowTwo,
+      selectable: song,
+      onSelect: onSelect,
+      onToggle: onToggle,
+      onPick: song && track != null
+          ? () {
+              model.send(engine.LibraryIntent.currentRow(row: row.key));
+              model.send(engine.LibraryIntent.pick(track: track, range: false));
+            }
+          : null,
+    ),
   );
 }
 

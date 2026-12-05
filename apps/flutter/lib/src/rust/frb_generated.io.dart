@@ -272,6 +272,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DialogTab dco_decode_dialog_tab(dynamic raw);
 
   @protected
+  Direction dco_decode_direction(dynamic raw);
+
+  @protected
   DiscView dco_decode_disc_view(dynamic raw);
 
   @protected
@@ -1121,6 +1124,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DialogTab sse_decode_dialog_tab(SseDeserializer deserializer);
+
+  @protected
+  Direction sse_decode_direction(SseDeserializer deserializer);
 
   @protected
   DiscView sse_decode_disc_view(SseDeserializer deserializer);
@@ -2141,6 +2147,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_dialog_tab(DialogTab self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_direction(Direction self, SseSerializer serializer);
 
   @protected
   void sse_encode_disc_view(DiscView self, SseSerializer serializer);

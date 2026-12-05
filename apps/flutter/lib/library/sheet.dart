@@ -8,14 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
-import '../src/rust/api/library_wire.dart';
-import '../src/rust/api/wire.dart' as wire;
+import '../src/rust/api/library_wire.dart' hide TextField;
 import 'cover.dart';
-import 'frame.dart' show say, words;
+import 'dialogs.dart' show MenuArea;
+import 'frame.dart' show counted, words;
 import 'shelf.dart' show viewLabels;
 
 /// A counted text of the catalogues (`tracks.count`: "1 track", "3 tracks").
-String counted(String key, int n) => say(wire.Text(key: key, n: n, params: {'count': '$n'}, texts: const {}));
 
 /// A length in minutes and seconds.
 String minutes(double ms) {
@@ -177,48 +176,52 @@ class AlbumCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.all(context.rem(DeckRem.space3)),
-              child: Row(
-                children: [
-                  Cover(root: root, cover: album.coverDataUrl, size: 4.5),
-                  SizedBox(width: context.rem(DeckRem.space3)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          album.title,
-                          style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
-                        ),
-                        SizedBox(height: context.rem(DeckRem.space1)),
-                        Text(line, style: DeckText.sans(context, color: tone.fgMuted)),
-                        SizedBox(height: context.rem(DeckRem.space1)),
-                        Text(counted('tracks.count', count), style: DeckText.mono(context)),
-                      ],
-                    ),
-                  ),
-                  // The album played from its first song, the queue named after it.
-                  if (root != null)
-                    DeckKey(
-                      key: ValueKey('play-album:${album.key}'),
-                      label: words('lists.playLabel', {'name': album.title}),
-                      variant: KeyVariant.ghost,
-                      size: KeySize.sm,
-                      square: true,
-                      onPressed: () => model.send(
-                        engine.LibraryIntent.playTracks(
-                          root: root,
-                          tracks: [for (final disc in album.discs) ...disc.trackIds],
-                          at: 0,
-                          label: album.title,
-                          toggle: false,
-                          shuffle: false,
-                        ),
+            MenuArea(
+              model: model,
+              target: MenuFor.album(title: album.title, tracks: [for (final disc in album.discs) ...disc.trackIds]),
+              child: Padding(
+                padding: EdgeInsets.all(context.rem(DeckRem.space3)),
+                child: Row(
+                  children: [
+                    Cover(root: root, cover: album.coverDataUrl, size: 4.5),
+                    SizedBox(width: context.rem(DeckRem.space3)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            album.title,
+                            style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
+                          ),
+                          SizedBox(height: context.rem(DeckRem.space1)),
+                          Text(line, style: DeckText.sans(context, color: tone.fgMuted)),
+                          SizedBox(height: context.rem(DeckRem.space1)),
+                          Text(counted('tracks.count', count), style: DeckText.mono(context)),
+                        ],
                       ),
-                      child: const Glyph(Glyphs.play),
                     ),
-                ],
+                    // The album played from its first song, the queue named after it.
+                    if (root != null)
+                      DeckKey(
+                        key: ValueKey('play-album:${album.key}'),
+                        label: words('lists.playLabel', {'name': album.title}),
+                        variant: KeyVariant.ghost,
+                        size: KeySize.sm,
+                        square: true,
+                        onPressed: () => model.send(
+                          engine.LibraryIntent.playTracks(
+                            root: root,
+                            tracks: [for (final disc in album.discs) ...disc.trackIds],
+                            at: 0,
+                            label: album.title,
+                            toggle: false,
+                            shuffle: false,
+                          ),
+                        ),
+                        child: const Glyph(Glyphs.play),
+                      ),
+                  ],
+                ),
               ),
             ),
             for (final disc in album.discs) ...[
@@ -254,19 +257,23 @@ class SongRow extends StatelessWidget {
     final selected = model.active?.selected.contains(track.id) ?? false;
     final length = track.audio?.durationMs;
     void pick() => model.send(engine.LibraryIntent.pick(track: track.id, range: false));
-    return ListRow(
-      key: ValueKey('song:${track.id}'),
-      chosen: selected,
-      playing: model.currentKey == '${model.active?.id}:${track.id}',
-      lead: tags.trackNumber,
-      label: tags.title.isEmpty ? track.name : tags.title,
-      sub: tags.artist == albumArtist ? '' : tags.artist,
-      meta: length == null ? '' : minutes(length),
-      format: codecOf(track),
-      selectable: true,
-      // A song tapped plays (what Details shows becomes the queue); its box picks it.
-      onSelect: () => model.send(engine.LibraryIntent.play(track: track.id, how: How.play)),
-      onPick: pick,
+    return MenuArea(
+      model: model,
+      target: MenuFor.track(track: track.id),
+      child: ListRow(
+        key: ValueKey('song:${track.id}'),
+        chosen: selected,
+        playing: model.currentKey == '${model.active?.id}:${track.id}',
+        lead: tags.trackNumber,
+        label: tags.title.isEmpty ? track.name : tags.title,
+        sub: tags.artist == albumArtist ? '' : tags.artist,
+        meta: length == null ? '' : minutes(length),
+        format: codecOf(track),
+        selectable: true,
+        // A song tapped plays (what Details shows becomes the queue); its box picks it.
+        onSelect: () => model.send(engine.LibraryIntent.play(track: track.id, how: How.play)),
+        onPick: pick,
+      ),
     );
   }
 }

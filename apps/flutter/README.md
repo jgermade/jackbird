@@ -6,10 +6,12 @@ by step: the plan and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-en
 ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
 
 - `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/playing.rs` and
-  `src/api/player.rs`, the player; `src/api/engine.rs`, P0's), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
+  `src/api/player.rs`, the player; `src/landing.rs`, songs dropped or copied landing in a folder;
+  `src/api/engine.rs`, P0's), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
-  where the player is; `lib/library/`: what draws them (the faceplate and the queue included);
+  where the player is; `lib/library/`: what draws them (the faceplate, the queue, the menus, the
+  toasts and the dialogs: `dialogs.dart`, `selection.dart`, `lookup.dart`, their parts in `form.dart`);
   `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck.
 - `lib/spike.dart` and `lib/engine/view.dart`: P0's slice over the old engine, until P6 ends.
 - `rust_builder/`: cargokit, which builds the crate within `flutter build`.
@@ -30,6 +32,12 @@ output; the bridge's player follows the engine's queue by itself and tells it wh
 `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines without
 sound).
 
+A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the
+selection's Info, Edit, Rename and Delete, the album lookup, playlists, "Copy to…") are the
+engine's, shown while it holds them open. Files dropped on the window from the system land in the
+folder in front through the drop's dialog (`desktop_drop`). The lookup's requests go out natively,
+from the shared host.
+
 The tests: `flutter test` runs the model's and the Deck's; the library's drawing (its tests and
 goldens, `test/goldens/library-*.png`) and the native ones need the built library (`cargo build
 --release -p rust_lib_jackbird`):
@@ -41,9 +49,11 @@ JACKBIRD_RUST_LIB=../../target/release/librust_lib_jackbird.so JACKBIRD_LIBRARY_
 The built app, driven (under `xvfb-run` without a display), on a copy of the tag fixtures'
 `.mp3` and `.flac` files (some have covers, which it looks for), then a folder it plays: copies of
 `fixtures/audio/`'s `silence-20s.flac`, `flac-16-44.flac` and `mp3-44.mp3` named `1-silence.flac`,
-`2-short.flac` and `3-short.mp3`. It skips, plays to the end, repeats a track and keeps a second; a
-second run on the same data, with `JACKBIRD_CHECK_REOPENED=1`, finds both folders reopened from
-the session and the music back at that second:
+`2-short.flac` and `3-short.mp3`. On the fixtures it goes through the dialogs: a title edited and
+read back from its file, the file renamed, a playlist made of it, the file deleted into the
+folder's quarantine, a song dropped. Then it plays: it skips, plays to the end, repeats a track and
+keeps a second. A second run on the same data, with `JACKBIRD_CHECK_REOPENED=1`, finds both folders
+reopened from the session and the music back at that second:
 
 ```bash
 JACKBIRD_AUDIO=capture JACKBIRD_LIBRARY_FOLDER=<fixtures copy> JACKBIRD_PLAYER_FOLDER=<the three> JACKBIRD_DATA_DIR=<empty folder> flutter test integration_test -d linux

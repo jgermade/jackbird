@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `held`, `keep_covers`, `keep_playback`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `answer`, `bridge`, `deliver`, `drop_files`, `held`, `keep_covers`, `keep_playback`, `land`, `tell`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
@@ -32,6 +32,11 @@ Future<List<String>> restoreLibrary({required String file}) =>
 /// Something the person did.
 Future<void> libraryIntent({required LibraryIntent intent}) =>
     RustLib.instance.api.crateApiLibraryLibraryIntent(intent: intent);
+
+/// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens
+/// on the tab in front, and their songs' tags are read for it.
+Future<void> libraryDrop({required List<String> paths}) =>
+    RustLib.instance.api.crateApiLibraryLibraryDrop(paths: paths);
 
 /// Whether the folders' `.meta/` may be written.
 Future<void> libraryMayWrite({required bool may}) =>
@@ -327,6 +332,271 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// A job waited on: a `JobDone` patch ends it.
     BigInt? job,
   }) = LibraryIntent_Account;
+
+  /// The selection's dialog opened on a tab, for a track (a menu's) or the selection.
+  const factory LibraryIntent.openDialog({
+    /// The tab.
+    required DialogTab tab,
+
+    /// The track; none: the selection.
+    String? track,
+  }) = LibraryIntent_OpenDialog;
+
+  /// The dialog closed.
+  const factory LibraryIntent.closeDialog() = LibraryIntent_CloseDialog;
+
+  /// Another of its tabs.
+  const factory LibraryIntent.dialogTab({
+    /// The tab.
+    required DialogTab tab,
+  }) = LibraryIntent_DialogTab;
+
+  /// A field of its form typed.
+  const factory LibraryIntent.editField({
+    /// The field (`title`, `trackNumber`…).
+    required String field,
+
+    /// What it holds now.
+    required String value,
+  }) = LibraryIntent_EditField;
+
+  /// A varied field's "Override" box.
+  const factory LibraryIntent.confirmField({
+    /// The field.
+    required String field,
+
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_ConfirmField;
+
+  /// The "Compilation" box.
+  const factory LibraryIntent.setCompilation({
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_SetCompilation;
+
+  /// The form's cover (a data URL), or none: removed.
+  const factory LibraryIntent.setCover({
+    /// The picture.
+    String? cover,
+  }) = LibraryIntent_SetCover;
+
+  /// The form saved.
+  const factory LibraryIntent.saveDialog({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_SaveDialog;
+
+  /// The Rename tab's pattern.
+  const factory LibraryIntent.renamePattern({
+    /// The pattern.
+    required String pattern,
+  }) = LibraryIntent_RenamePattern;
+
+  /// The Rename tab's way.
+  const factory LibraryIntent.renameDirection({
+    /// Which.
+    required Direction direction,
+  }) = LibraryIntent_RenameDirection;
+
+  /// The files renamed as the pattern says.
+  const factory LibraryIntent.renameTracks({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_RenameTracks;
+
+  /// The tags read from the names as the pattern says.
+  const factory LibraryIntent.readNames({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_ReadNames;
+
+  /// The dialog's tracks deleted (its Delete tab).
+  const factory LibraryIntent.deleteTracks({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_DeleteTracks;
+
+  /// The playlist dialog opened.
+  const factory LibraryIntent.openPlaylistDialog({
+    /// What it asks.
+    required PlaylistMode mode,
+
+    /// The root it is for.
+    String? root,
+
+    /// The tracks added.
+    required List<String> tracks,
+
+    /// The playlist renamed or deleted.
+    String? path,
+
+    /// Its name.
+    required String name,
+
+    /// What the tracks are (a menu's words).
+    required String label,
+
+    /// Over the queue's dialog.
+    required bool sub,
+  }) = LibraryIntent_OpenPlaylistDialog;
+
+  /// The playlist dialog closed.
+  const factory LibraryIntent.closePlaylistDialog() =
+      LibraryIntent_ClosePlaylistDialog;
+
+  /// The name typed in it.
+  const factory LibraryIntent.playlistName({
+    /// The name.
+    required String name,
+  }) = LibraryIntent_PlaylistName;
+
+  /// The root the queue is saved to.
+  const factory LibraryIntent.playlistRoot({
+    /// The root.
+    required String root,
+  }) = LibraryIntent_PlaylistRoot;
+
+  /// Its main key.
+  const factory LibraryIntent.submitPlaylist({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_SubmitPlaylist;
+
+  /// The tracks added to one of the root's playlists.
+  const factory LibraryIntent.addToChosenPlaylist({
+    /// The job.
+    required BigInt job,
+
+    /// The playlist.
+    required String path,
+  }) = LibraryIntent_AddToChosenPlaylist;
+
+  /// "Copy to…" asked for songs.
+  const factory LibraryIntent.askCopy({
+    /// Their root.
+    required String root,
+
+    /// The songs.
+    required List<String> tracks,
+
+    /// What they are called.
+    required String label,
+  }) = LibraryIntent_AskCopy;
+
+  /// "Copy to…" closed.
+  const factory LibraryIntent.closeCopy() = LibraryIntent_CloseCopy;
+
+  /// The songs copied to another tab.
+  const factory LibraryIntent.copyTo({
+    /// The tab.
+    required String root,
+  }) = LibraryIntent_CopyTo;
+
+  /// The patterns a drop's songs land by.
+  const factory LibraryIntent.dropPatterns({
+    /// A song's path.
+    required String pattern,
+
+    /// What its dropped path gives.
+    required String readPattern,
+
+    /// A compilation's path.
+    required String compilationPattern,
+  }) = LibraryIntent_DropPatterns;
+
+  /// A tag typed for a dropped song.
+  const factory LibraryIntent.dropTag({
+    /// Its place in the dialog.
+    required int index,
+
+    /// The tag.
+    required TextField tag,
+
+    /// What it holds now.
+    required String value,
+  }) = LibraryIntent_DropTag;
+
+  /// The tags the dropped songs lack read from their paths.
+  const factory LibraryIntent.readDropNames() = LibraryIntent_ReadDropNames;
+
+  /// The drop's dialog closed.
+  const factory LibraryIntent.closeDrop() = LibraryIntent_CloseDrop;
+
+  /// The dropped songs landed.
+  const factory LibraryIntent.confirmDrop({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_ConfirmDrop;
+
+  /// Where the lookup looks, and Discogs' token.
+  const factory LibraryIntent.lookupSettings({
+    /// The sources.
+    required List<LookupSource> sources,
+
+    /// The token ("" for none).
+    required String token,
+  }) = LibraryIntent_LookupSettings;
+
+  /// A source of the lookup ticked or not.
+  const factory LibraryIntent.toggleLookupSource({
+    /// The source.
+    required LookupSource source,
+
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_ToggleLookupSource;
+
+  /// What the lookup looks for.
+  const factory LibraryIntent.lookupTerms({
+    /// The album.
+    String? album,
+
+    /// Its artist.
+    String? artist,
+  }) = LibraryIntent_LookupTerms;
+
+  /// The releases looked for.
+  const factory LibraryIntent.searchReleases() = LibraryIntent_SearchReleases;
+
+  /// A release chosen.
+  const factory LibraryIntent.chooseRelease({
+    /// Its source.
+    required LookupSource source,
+
+    /// Its id there.
+    required String id,
+  }) = LibraryIntent_ChooseRelease;
+
+  /// Back to the releases found.
+  const factory LibraryIntent.leaveRelease() = LibraryIntent_LeaveRelease;
+
+  /// A tag the release gives ticked or not.
+  const factory LibraryIntent.toggleLookupField({
+    /// The tag.
+    required LookupField field,
+
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_ToggleLookupField;
+
+  /// The ids ticked or not.
+  const factory LibraryIntent.toggleLookupIds({
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_ToggleLookupIds;
+
+  /// The release's cover ticked or not.
+  const factory LibraryIntent.toggleLookupCover({
+    /// Ticked.
+    required bool on_,
+  }) = LibraryIntent_ToggleLookupCover;
+
+  /// The tags ticked written.
+  const factory LibraryIntent.applyLookup({
+    /// The job.
+    required BigInt job,
+  }) = LibraryIntent_ApplyLookup;
 }
 
 @freezed

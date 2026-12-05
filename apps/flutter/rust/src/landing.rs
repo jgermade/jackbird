@@ -1,0 +1,180 @@
+//! Songs landing in a folder (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 4), as
+//! `src/lib/dropping.ts` lands them in a browser: files dropped from the system read for the drop's
+//! dialog (their tags, each kept under a handle), and a song written where the engine says
+//! (`CopyIn`), from a file dropped or from another open folder ("Copy to…"), with the tags and the
+//! cover it lands with written over what the file holds (the same bytes when they are its own).
+
+use jackbird_api::{Metadata, cover_name, cover_ref, edit_for, metadata_of};
+use jackbird_core::Root;
+use jackbird_tags::{Cover, CoverEdit};
+use jackbird_ui_engine::domain::formats::is_audio_file;
+use jackbird_ui_engine::domain::js::base64_encode;
+use jackbird_ui_engine::domain::types::TrackMetadata;
+use jackbird_ui_engine::library::{CopyResult, DroppedSong, Outcome};
+use std::path::{Path, PathBuf};
+
+/// A file dropped, with its path in what was dropped (folders walked).
+fn files_of(path: &Path, shown: &str, found: &mut Vec<(PathBuf, String)>) {
+    if path.is_dir() {
+        let Ok(entries) = std::fs::read_dir(path) else { return };
+        let mut entries: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+        entries.sort();
+        for entry in entries {
+            let name = entry
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            // Hidden files (a folder's `.meta/`, `.DS_Store`) are not what was meant.
+            if !name.starts_with('.') {
+                files_of(&entry, &format!("{shown}/{name}"), found);
+            }
+        }
+    } else if path.is_file() {
+        found.push((path.to_path_buf(), shown.to_string()));
+    }
+}
+
+/// The tags of a file of this device, its cover as a data URL.
+fn tags_of(path: &Path) -> Option<(Metadata, u64)> {
+    let root = Root::open(path.parent()?).ok()?;
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    let tagged = jackbird_core::read_tags(&root, &name).ok()?;
+    let (fields, cover) = tagged.tags;
+    let url = cover.map(|cover| format!("data:{};base64,{}", cover.mime, base64_encode(&cover.data)));
+    Some((metadata_of(fields, url), tagged.stat.size))
+}
+
+/// The engine's shape of the tags, from the interface's (the same JSON).
+fn engine_of(metadata: &Metadata) -> Option<TrackMetadata> {
+    serde_json::to_value(metadata)
+        .ok()
+        .and_then(|value| serde_json::from_value(value).ok())
+}
+
+fn ours_of(metadata: &TrackMetadata) -> Option<Metadata> {
+    serde_json::to_value(metadata)
+        .ok()
+        .and_then(|value| serde_json::from_value(value).ok())
+}
+
+/// Files dropped, read: each song with its handle (`drop-N`, from `first`), and how many were left
+/// out (not songs, or not read).
+pub fn read_dropped(paths: &[String], first: u64) -> (Vec<(String, PathBuf)>, Vec<DroppedSong>, u32) {
+    let mut found = Vec::new();
+    for path in paths {
+        let path = Path::new(path);
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        files_of(path, &name, &mut found);
+    }
+    let mut handles = Vec::new();
+    let mut songs = Vec::new();
+    let mut left_out = 0;
+    for (path, from) in found {
+        let read = is_audio_file(&from)
+            .then(|| tags_of(&path))
+            .flatten()
+            .and_then(|(metadata, size)| Some((engine_of(&metadata)?, size)));
+        let Some((read, size)) = read else {
+            left_out += 1;
+            continue;
+        };
+        let handle = format!("drop-{}", first + handles.len() as u64);
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        handles.push((handle.clone(), path));
+        songs.push(DroppedSong {
+            handle,
+            name,
+            size: size as f64,
+            from,
+            read,
+        });
+    }
+    (handles, songs, left_out)
+}
+
+fn copied(result: CopyResult, why: impl Into<String>) -> Outcome {
+    Outcome::Copied {
+        result,
+        why: why.into(),
+    }
+}
+
+/// A song from `source` written at `path` in `target`, with `tags` (and their cover) over its own.
+/// `covers`: where a cover held by reference (`jackbird-cover:<name>`) may be found.
+pub fn land(source: &Path, target: &Root, path: &str, tags: &TrackMetadata, covers: &[PathBuf]) -> Outcome {
+    let bytes = match std::fs::read(source) {
+        Ok(bytes) => bytes,
+        Err(error) => return copied(CopyResult::Failed, error.to_string()),
+    };
+    if let Err(error) = target.write(path, &bytes) {
+        return copied(CopyResult::Failed, error.to_string());
+    }
+    match retag(target, path, tags, covers) {
+        Ok(()) => copied(CopyResult::Added, ""),
+        Err(why) => {
+            // Not left half done.
+            let _ = target.delete(path);
+            copied(CopyResult::Failed, why)
+        }
+    }
+}
+
+/// The tags a song lands with written into it, unless they are the file's already.
+fn retag(target: &Root, path: &str, tags: &TrackMetadata, covers: &[PathBuf]) -> Result<(), String> {
+    let tagged = jackbird_core::read_tags(target, path).map_err(|error| error.to_string())?;
+    let (fields, cover) = tagged.tags;
+    // The file's cover, by the name a library holds it under.
+    let held = cover.as_ref().map(|cover| cover_ref(&cover_name(cover)));
+    let before = metadata_of(fields, held.clone());
+    let mut after = ours_of(tags).ok_or("the tags could not be read")?;
+    // A listing with no cover leaves the file's as it is.
+    if after.cover_data_url.is_none() {
+        after.cover_data_url.clone_from(&held);
+    }
+    let by_reference = after
+        .cover_data_url
+        .as_deref()
+        .filter(|now| held.as_deref() != Some(*now))
+        .and_then(|now| now.strip_prefix("jackbird-cover:"))
+        .map(|name| kept_cover(name, covers).ok_or("the cover could not be found"))
+        .transpose()?;
+    let unchanged = serde_json::to_value(&before).ok() == serde_json::to_value(&after).ok();
+    if unchanged {
+        return Ok(());
+    }
+    let mut edit = edit_for(&before, after);
+    // A data URL is the picture itself (`edit_for`); a reference is a picture kept by name.
+    if let Some(cover) = by_reference {
+        edit.cover = CoverEdit::Set(cover);
+    }
+    jackbird_core::save(target, path, &edit)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+/// A cover kept by name in one of `covers`' folders.
+fn kept_cover(name: &str, covers: &[PathBuf]) -> Option<Cover> {
+    if name.contains(['/', '\\']) || name.starts_with('.') {
+        return None;
+    }
+    let data = covers.iter().find_map(|folder| std::fs::read(folder.join(name)).ok())?;
+    let mime = match name.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        _ => "image/jpeg",
+    };
+    Some(Cover {
+        data,
+        mime: mime.into(),
+    })
+}
+
+#[cfg(test)]
+mod tests;

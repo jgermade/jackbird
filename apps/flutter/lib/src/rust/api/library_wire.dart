@@ -11,8 +11,6 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library_wire.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Direction`
-
 @freezed
 sealed class AccountAct with _$AccountAct {
   const AccountAct._();
@@ -696,6 +694,18 @@ enum DialogTab {
 
   /// Removing them.
   danger,
+}
+
+/// Which way the Rename tab works.
+enum Direction {
+  /// The tags give the file's name.
+  toName,
+
+  /// The name (and its folders) gives the tags.
+  fromName,
+
+  /// A database gives them (lookup, step 7).
+  lookup,
 }
 
 /// A disc of an album of Details.
