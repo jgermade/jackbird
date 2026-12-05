@@ -123,6 +123,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
+  FolderAnswer dco_decode_box_autoadd_folder_answer(dynamic raw);
+
+  @protected
+  FolderAsk dco_decode_box_autoadd_folder_ask(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
@@ -315,6 +321,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FolderAnswer dco_decode_folder_answer(dynamic raw);
+
+  @protected
+  FolderAsk dco_decode_folder_ask(dynamic raw);
+
+  @protected
+  FolderEntry dco_decode_folder_entry(dynamic raw);
+
+  @protected
   Group dco_decode_group(dynamic raw);
 
   @protected
@@ -394,6 +409,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ListEntry dco_decode_list_entry(dynamic raw);
+
+  @protected
+  List<FolderEntry> dco_decode_list_folder_entry(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -685,6 +703,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ListCard>? dco_decode_opt_list_list_card(dynamic raw);
+
+  @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
   List<Profile>? dco_decode_opt_list_profile(dynamic raw);
@@ -1005,6 +1026,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
+  FolderAnswer sse_decode_box_autoadd_folder_answer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FolderAsk sse_decode_box_autoadd_folder_ask(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -1215,6 +1244,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FolderAnswer sse_decode_folder_answer(SseDeserializer deserializer);
+
+  @protected
+  FolderAsk sse_decode_folder_ask(SseDeserializer deserializer);
+
+  @protected
+  FolderEntry sse_decode_folder_entry(SseDeserializer deserializer);
+
+  @protected
   Group sse_decode_group(SseDeserializer deserializer);
 
   @protected
@@ -1296,6 +1334,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ListEntry sse_decode_list_entry(SseDeserializer deserializer);
+
+  @protected
+  List<FolderEntry> sse_decode_list_folder_entry(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -1647,6 +1688,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ListCard>? sse_decode_opt_list_list_card(SseDeserializer deserializer);
+
+  @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   List<Profile>? sse_decode_opt_list_profile(SseDeserializer deserializer);
@@ -2013,6 +2057,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_folder_answer(
+    FolderAnswer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_folder_ask(
+    FolderAsk self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
     SseSerializer serializer,
@@ -2292,6 +2348,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_folder_answer(FolderAnswer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_folder_ask(FolderAsk self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_folder_entry(FolderEntry self, SseSerializer serializer);
+
+  @protected
   void sse_encode_group(Group self, SseSerializer serializer);
 
   @protected
@@ -2389,6 +2454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_entry(ListEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_folder_entry(
+    List<FolderEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);
@@ -2837,6 +2908,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_list_card(
     List<ListCard>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
     SseSerializer serializer,
   );
 

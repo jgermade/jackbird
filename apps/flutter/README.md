@@ -6,7 +6,7 @@ by step: the plan and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-en
 ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
 
 - `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/playing.rs` and
-  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/landing.rs`, songs dropped or copied landing in a folder;
+  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder;
   `src/api/engine.rs`, P0's), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
@@ -42,7 +42,11 @@ output; the bridge's player follows the engine's queue by itself and tells it wh
 sound). On Android the music plays in the phone's own player instead, as the Tauri app's does:
 Media3 in a media session's service (the notification's and the lock screen's controls, a USB DAC
 bit-perfect), which `lib/engine/phone.dart` hands the bridge's calls and whose events it hands back.
-A phone draws the narrow layout (720px and less).
+A phone draws the narrow layout (720px and less). "Open folder" there is Android's folder picker:
+the folder chosen is kept (across restarts) and read through the plugin's `Folders.kt`
+(`rust/src/tree.rs`: a `content://` tree as a `jackbird_core::Root`, each call answered through
+Dart), its files' tags and checksums read from the descriptors Android opens
+(`crates/phone-fd`), and its songs played at their `content://` addresses.
 
 A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the
 selection's Info, Edit, Rename and Delete, the album lookup, playlists, "Copy to…") are the

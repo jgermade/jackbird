@@ -1,6 +1,7 @@
 // The phone's player's calls and events as the plugin's channel carries them (lib/engine/phone.dart;
 // P6 step 6). No engine runs: the generated classes are plain Dart.
 
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/phone.dart';
 import 'package:jackbird/src/rust/api/phone.dart';
@@ -69,5 +70,42 @@ void main() {
     );
     expect(phoneEventOf({'event': 'insets'}), isNull);
     expect(phoneEventOf('nonsense'), isNull);
+  });
+
+  test("a phone's folder's calls and answers, as the plugin takes and gives them", () {
+    final ask = FolderAsk(
+      method: 'write',
+      tree: 'content://t',
+      path: 'A/x.json',
+      to: '',
+      data: Uint8List.fromList([1, 2]),
+      write: false,
+    );
+    sent(PhoneCall.folder(id: BigInt.from(3), ask: ask), 'folder', {
+      'method': 'write',
+      'tree': 'content://t',
+      'path': 'A/x.json',
+      'to': '',
+      'data': Uint8List.fromList([1, 2]),
+      'write': false,
+    });
+    final walked = folderAnswerOf({
+      'entries': [
+        {'path': 'A/One.flac', 'name': 'One.flac', 'folder': false, 'size': 10, 'mtime': 1700000000000},
+      ],
+    });
+    expect(walked.error, isNull);
+    expect(walked.fd, -1);
+    expect(walked.entries.single.path, 'A/One.flac');
+    expect(walked.entries.single.mtime, BigInt.from(1700000000000));
+    final opened = folderAnswerOf({'fd': 42});
+    expect(opened.fd, 42);
+    final read = folderAnswerOf({
+      'data': Uint8List.fromList([7]),
+    });
+    expect(read.data, [7]);
+    final missing = folderAnswerOf({'error': 'A/Two.flac', 'missing': true});
+    expect((missing.error, missing.missing), ('A/Two.flac', true));
+    expect(folderAnswerOf(null).error, 'no answer');
   });
 }

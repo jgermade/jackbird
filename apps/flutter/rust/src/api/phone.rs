@@ -44,6 +44,53 @@ pub enum PhoneCall {
     SetTransition {
         crossfade: f64,
     },
+    /// Something asked of a folder the person chose in Android's picker (`crate::tree`): its
+    /// answer is given back with `id` ([`phone_answered`]).
+    Folder {
+        id: u64,
+        ask: FolderAsk,
+    },
+}
+
+/// What a phone's folder is asked: one of `Folders.kt`'s calls, on `tree` (its `content://`
+/// address), a path in it (`path`, and `to` for a move), the bytes written (`data`), and whether
+/// a file opened is for writing too.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FolderAsk {
+    /// `check`, `walk`, `list`, `stat`, `read`, `write`, `delete`, `rename`, `mkdir`, `open`,
+    /// `beside`, `replace` or `address`.
+    pub method: String,
+    pub tree: String,
+    pub path: String,
+    pub to: String,
+    pub data: Option<Vec<u8>>,
+    pub write: bool,
+}
+
+/// A phone's folder's answer: why not (and whether nothing was there), or what it gave.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FolderAnswer {
+    pub error: Option<String>,
+    /// Nothing at the path (with `error`), or nothing there (`stat`).
+    pub missing: bool,
+    /// What `walk`, `list` and `stat` found (`stat`: one, or none).
+    pub entries: Vec<FolderEntry>,
+    /// What `read` read.
+    pub data: Option<Vec<u8>>,
+    /// The folder's name (`check`), the file made beside (`beside`), the address (`address`).
+    pub text: Option<String>,
+    /// The descriptor `open` and `beside` opened, given up for Rust alone (-1: none).
+    pub fd: i32,
+}
+
+/// One of a phone's folder's entries.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FolderEntry {
+    pub path: String,
+    pub name: String,
+    pub folder: bool,
+    pub size: u64,
+    pub mtime: u64,
 }
 
 /// What the phone's player says.
@@ -106,6 +153,22 @@ pub(crate) fn listened() -> bool {
     calls().sink.is_some()
 }
 
+/// A phone's folder's answer to the call `id`.
+pub fn phone_answered(id: u64, answer: FolderAnswer) {
+    crate::tree::answered(id, answer);
+}
+
+/// Sends a call to the phone (waiting until Dart listens).
+pub(crate) fn send(call: PhoneCall) {
+    let mut calls = calls();
+    match &calls.sink {
+        Some(sink) => {
+            let _ = sink.add(call);
+        }
+        None => calls.waiting.push(call),
+    }
+}
+
 /// What the phone's player said.
 pub fn phone_heard(event: PhoneEvent) {
     if let Some(phone) = PHONE.get() {
@@ -115,18 +178,7 @@ pub fn phone_heard(event: PhoneEvent) {
 
 /// The phone's player as the library's sound, telling what it hears to `hear`.
 pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
-    let phone = Arc::new(Phone::new(
-        Box::new(|call| {
-            let mut calls = calls();
-            match &calls.sink {
-                Some(sink) => {
-                    let _ = sink.add(call);
-                }
-                None => calls.waiting.push(call),
-            }
-        }),
-        hear,
-    ));
+    let phone = Arc::new(Phone::new(Box::new(send), hear));
     let _ = PHONE.set(Arc::clone(&phone));
     Box::new(phone)
 }

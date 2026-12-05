@@ -1,8 +1,10 @@
-// The phone's player (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 6): on Android
-// the engine's player (rust/src/phone.rs) plays in Media3's, through the app's plugin
-// (android/app/src/main/kotlin/…/PlayerChannel.kt, over crates/player/android/core, the player
-// Tauri's plugin drives too). Its calls are handed to the plugin's channel here, in order, and what
-// the plugin says goes back to it.
+// The phone's player and folders (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 6): on
+// Android the engine's player (rust/src/phone.rs) plays in Media3's, and a folder chosen in
+// Android's picker is read and written (rust/src/tree.rs), through the app's plugin
+// (android/app/src/main/kotlin/…/PlayerChannel.kt, over crates/player/android/core, which Tauri's
+// plugin drives too). The player's calls are handed to the plugin's channel here, in order, and
+// what the plugin says goes back; a folder's calls go at once, each answer given back to the
+// thread waiting for it.
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -14,6 +16,12 @@ import '../src/rust/api/phone.dart';
 
 /// A call as the plugin's channel takes it: its method and arguments.
 (String, Map<String, Object?>?) phoneMethod(PhoneCall call) {
+  if (call case PhoneCall_Folder(:final ask)) {
+    return (
+      'folder',
+      {'method': ask.method, 'tree': ask.tree, 'path': ask.path, 'to': ask.to, 'data': ask.data, 'write': ask.write},
+    );
+  }
   Map<String, Object?> song(PhoneSong song) => {'key': song.key, 'url': song.url, 'title': song.title};
   return switch (call) {
     PhoneCall_SetQueue(:final songs, :final at, :final play) => (
@@ -26,6 +34,7 @@ import '../src/rust/api/phone.dart';
     PhoneCall_Seek(:final seconds) => ('seek', {'seconds': seconds}),
     PhoneCall_Stop() => ('stop', null),
     PhoneCall_SetTransition(:final crossfade) => ('setTransition', {'crossfade': crossfade}),
+    PhoneCall_Folder() => throw StateError('answered above'),
   };
 }
 
@@ -56,6 +65,36 @@ PhoneEvent? phoneEventOf(Object? said) {
   };
 }
 
+BigInt _big(Object? value) => BigInt.from(value is num ? value.toInt() : 0);
+
+/// A folder's answer, as the plugin gives it (`{ error, missing, entries, data, text, fd }`).
+FolderAnswer folderAnswerOf(Object? said) {
+  if (said is! Map) return const FolderAnswer(error: 'no answer', missing: false, entries: [], fd: -1);
+  final data = said['data'];
+  return FolderAnswer(
+    error: said['error'] as String?,
+    missing: said['missing'] == true,
+    entries: [
+      for (final found in (said['entries'] as List?) ?? const [])
+        if (found is Map)
+          FolderEntry(
+            path: '${found['path']}',
+            name: '${found['name']}',
+            folder: found['folder'] == true,
+            size: _big(found['size']),
+            mtime: _big(found['mtime']),
+          ),
+    ],
+    data: data is Uint8List ? data : null,
+    text: said['text'] as String?,
+    fd: (said['fd'] as num?)?.toInt() ?? -1,
+  );
+}
+
+/// Android's folder picker: the folder chosen (kept for good), its `content://` address; none if
+/// the person chose none.
+Future<String?> pickPhoneFolder() => const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder');
+
 /// On Android, the engine's player's calls handed to the plugin, one after the other, and what the
 /// plugin says handed back; elsewhere, nothing (the desktop's player plays). Before the library
 /// starts, so its first call is heard.
@@ -70,6 +109,16 @@ void startPhone() {
   var last = Future<void>.value();
   phoneCalls().listen((call) {
     final (method, arguments) = phoneMethod(call);
+    if (call case PhoneCall_Folder(:final id)) {
+      // At once, not behind the player's calls; the thread that asked waits for it.
+      unawaited(
+        channel
+            .invokeMethod<Object?>(method, arguments)
+            .then(folderAnswerOf, onError: (Object error) => folderAnswerOf({'error': '$error'}))
+            .then((answer) => phoneAnswered(id: id, answer: answer)),
+      );
+      return;
+    }
     last = last.then((_) async {
       try {
         await channel.invokeMethod<Object?>(method, arguments);

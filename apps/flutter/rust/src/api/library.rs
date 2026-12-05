@@ -26,6 +26,7 @@
 //! until it is here).
 
 use crate::frb_generated::StreamSink;
+use crate::landing::Source;
 use crate::playing::{File, Files, Playing, Tell};
 use flutter_rust_bridge::frb;
 use jackbird_api::CoverJson;
@@ -971,8 +972,10 @@ pub(crate) struct Bridge {
     order: Mutex<Order>,
     /// Where the session is kept, once the app named it (`restore_library`).
     keeping: Mutex<Option<Keeping>>,
-    /// Each open folder's path, by root.
+    /// Each open folder's path (a phone's: its `content://` address), by root.
     paths: Mutex<HashMap<String, String>>,
+    /// Each open folder, by root.
+    folders: Mutex<HashMap<String, jackbird_core::Root>>,
     /// Where the covers a folder could not keep are kept (beside the session).
     covers: Mutex<Option<PathBuf>>,
     /// The app's player, following the queue (P6 step 3).
@@ -1085,6 +1088,7 @@ impl Bridge {
             }
             Effect::Release { root } => {
                 held(&self.paths).remove(root);
+                held(&self.folders).remove(root);
                 held(&self.servers).remove(root);
                 None
             }
@@ -1103,13 +1107,15 @@ impl Bridge {
     /// A song written into a folder, on a thread of its own: its outcome given when it is.
     fn land(&self, id: u64, root: &str, song: &SongSource, path: &str, tags: &TrackMetadata) {
         let paths = held(&self.paths);
+        let folders = held(&self.folders);
         let source = match song {
-            SongSource::Dropped { handle } => held(&self.dropped).get(handle).cloned(),
-            SongSource::Track { root, path } => paths
-                .get(root)
-                .and_then(|folder| jackbird_core::Root::open(folder).ok()?.resolve(path).ok()),
+            SongSource::Dropped { handle } => held(&self.dropped).get(handle).cloned().map(Source::Path),
+            SongSource::Track { root, path } => {
+                folders.get(root).map(|folder| Source::In(folder.clone(), path.clone()))
+            }
         };
-        let target = paths.get(root).cloned();
+        let target = folders.get(root).cloned();
+        drop(folders);
         // A cover held by reference: in the folder it comes from, the one it lands in, or the app's.
         let mut covers: Vec<PathBuf> = match song {
             SongSource::Track { root, .. } => paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)),
@@ -1117,13 +1123,13 @@ impl Bridge {
         }
         .into_iter()
         .collect();
-        covers.extend(target.as_ref().map(|folder| Path::new(folder).join(COVERS_DIR)));
+        covers.extend(paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)));
         covers.extend(held(&self.covers).clone());
         drop(paths);
         let (path, tags) = (path.to_string(), tags.clone());
         std::thread::spawn(move || {
-            let outcome = match (source, target.map(jackbird_core::Root::open)) {
-                (Some(source), Some(Ok(target))) => crate::landing::land(&source, &target, &path, &tags, &covers),
+            let outcome = match (source, target) {
+                (Some(source), Some(target)) => crate::landing::land(&source, &target, &path, &tags, &covers),
                 _ => Outcome::Copied {
                     result: CopyResult::Failed,
                     why: "its folder is not open".into(),
@@ -1177,9 +1183,11 @@ impl Bridge {
     /// A queue's track as a file of this device: a folder's, at once; a server's, once downloaded
     /// (on a thread of its own; the player hears when it is here).
     fn file_of(&self, root: &str, track: &str) -> File {
-        if let Some(folder) = held(&self.paths).get(root).cloned() {
-            return match jackbird_core::Root::open(&folder).and_then(|root| root.resolve(track)) {
-                Ok(path) => File::Here(path),
+        let folder = held(&self.folders).get(root).cloned();
+        if let Some(folder) = folder {
+            // A phone's folder's file is played at its `content://` address.
+            return match folder.media(track) {
+                Ok(at) => File::Here(PathBuf::from(at)),
                 Err(_) => File::Missing,
             };
         }
@@ -1263,18 +1271,19 @@ impl Bridge {
 
     /// Opens a folder natively and adds it as a root (in front, or behind as a session restores).
     fn add_folder(&self, path: &str, kept: Option<KeptRoot>, activate: bool) -> Result<String, String> {
-        let root = jackbird_core::Root::open(path).map_err(|error| error.to_string())?;
+        // A folder from Android's picker is a `content://` tree, reached through the app's plugin.
+        let root = if path.starts_with("content://") {
+            crate::tree::PhoneTree::open(path)
+                .map(|tree| jackbird_core::Root::tree(Arc::new(tree)))
+                .map_err(|error| error.to_string())?
+        } else {
+            jackbird_core::Root::open(path).map_err(|error| error.to_string())?
+        };
         let id = kept.as_ref().map_or_else(made_id, |kept| kept.id.clone());
-        let label = kept.as_ref().map_or_else(
-            || {
-                Path::new(path)
-                    .file_name()
-                    .map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned())
-            },
-            |kept| kept.label.clone(),
-        );
-        self.host.native(id.clone(), root);
+        let label = kept.as_ref().map_or_else(|| root.name(), |kept| kept.label.clone());
+        self.host.native(id.clone(), root.clone());
         held(&self.paths).insert(id.clone(), path.to_string());
+        held(&self.folders).insert(id.clone(), root);
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
             label,
@@ -1343,6 +1352,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             }),
             keeping: Mutex::new(None),
             paths: Mutex::new(HashMap::new()),
+            folders: Mutex::new(HashMap::new()),
             covers: Mutex::new(None),
             playing,
             playback: Mutex::new(None),

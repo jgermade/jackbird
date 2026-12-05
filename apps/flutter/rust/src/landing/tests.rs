@@ -35,8 +35,9 @@ fn files_dropped_are_read_folders_walked_and_what_is_not_a_song_left_out() {
 #[test]
 fn a_song_lands_with_the_tags_it_is_given_and_its_own_cover() {
     let folder = scratch("target");
-    let source = fixtures().join("flac-full.flac");
-    let (metadata, _) = tags_of(&source).unwrap();
+    let file = fixtures().join("flac-full.flac");
+    let (metadata, _) = tags_of(&file).unwrap();
+    let source = Source::Path(file);
     let had_cover = metadata.cover_data_url.is_some();
     let mut tags = engine_of(&metadata).unwrap();
     tags.title = "Landed".into();
@@ -54,8 +55,9 @@ fn a_song_lands_with_the_tags_it_is_given_and_its_own_cover() {
 #[test]
 fn the_same_tags_land_the_same_bytes_and_a_missing_cover_fails_it() {
     let folder = scratch("same");
-    let source = fixtures().join("mp3-odd-years.mp3");
-    let (metadata, _) = tags_of(&source).unwrap();
+    let file = fixtures().join("mp3-odd-years.mp3");
+    let (metadata, _) = tags_of(&file).unwrap();
+    let source = Source::Path(file.clone());
     let tags = engine_of(&metadata).unwrap();
     let target = Root::open(&folder).unwrap();
     assert_eq!(
@@ -64,7 +66,7 @@ fn the_same_tags_land_the_same_bytes_and_a_missing_cover_fails_it() {
     );
     assert_eq!(
         std::fs::read(folder.join("same.mp3")).unwrap(),
-        std::fs::read(&source).unwrap()
+        std::fs::read(&file).unwrap()
     );
     // A cover by reference that is nowhere: not landed, and nothing left behind.
     let mut covered = tags.clone();

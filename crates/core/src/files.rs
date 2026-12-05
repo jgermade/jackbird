@@ -202,6 +202,9 @@ fn found(head: &[u8], layout: &FileLayout) -> (jackbird_tags::Fields, Option<Cov
 /// A file's size, date and checksums; its tags too, unless its full checksum
 /// is `known`.
 pub fn inspect(root: &Root, relative: &str, known: Option<&str>) -> Result<Inspection, Error> {
+    if root.is_tree() {
+        return inspect_handle(&mut root.open_file(relative, false)?, relative, known);
+    }
     let path = root.resolve(relative)?;
     inspect_path(&path, relative, known)
 }
@@ -247,8 +250,7 @@ pub struct Tagged {
 
 /// A file's tags, from its head: [`Tagged`].
 pub fn read_tags(root: &Root, relative: &str) -> Result<Tagged, Error> {
-    let path = root.resolve(relative)?;
-    let mut file = File::open(&path).map_err(io(relative))?;
+    let mut file = root.open_file(relative, false)?;
     let metadata = file.metadata().map_err(io(relative))?;
     let (layout, head) = layout_of(&mut file, metadata.len(), relative)?;
     Ok(Tagged {
@@ -272,8 +274,7 @@ pub struct Sums {
 
 /// A file's checksums: [`Sums`].
 pub fn checksums(root: &Root, relative: &str) -> Result<Sums, Error> {
-    let path = root.resolve(relative)?;
-    let mut file = File::open(&path).map_err(io(relative))?;
+    let mut file = root.open_file(relative, false)?;
     let metadata = file.metadata().map_err(io(relative))?;
     let (layout, _) = layout_of(&mut file, metadata.len(), relative)?;
     let (full_checksum, audio_checksum) = hashes(&mut file, &layout.audio, relative)?;
@@ -295,6 +296,9 @@ pub fn checksums(root: &Root, relative: &str) -> Result<Sums, Error> {
 /// the old file whole. Either way, the file's audio region is hashed after
 /// and must be the source's.
 pub fn save(root: &Root, relative: &str, edit: &Edit) -> Result<Inspection, Error> {
+    if let Some(tree) = root.as_tree() {
+        return save_in_tree(tree.as_ref(), &crate::root::within(relative)?, edit);
+    }
     let path = root.resolve(relative)?;
     let (layout, splice, before) = {
         let mut file = File::open(&path).map_err(io(relative))?;
@@ -371,6 +375,30 @@ where
         return Err(Error::Tags(jackbird_tags::Error::Refused(Refusal::Audio)));
     }
     Ok(saved(inspection))
+}
+
+/// `save` in a folder with no paths (`crate::tree`): the file opened for reading and writing by
+/// whoever holds the folder, saved as `save_open` saves; a new file beside it, when the tags no
+/// longer fit, put in its place after it was checked, and removed on an error before.
+fn save_in_tree(tree: &dyn crate::Tree, relative: &str, edit: &Edit) -> Result<Inspection, Error> {
+    let file = tree.open(relative, true)?;
+    let mut made: Option<String> = None;
+    let saved = save_open(file, relative, edit, || {
+        let (beside, file) = tree.beside(relative)?;
+        made = Some(beside);
+        Ok(file)
+    });
+    match (saved, made) {
+        (Ok(Saved::Done(after)), _) => Ok(after),
+        (Ok(Saved::Beside(after)), Some(beside)) => tree.replace(&beside, relative).map(|()| after),
+        (Ok(Saved::Beside(_)), None) => Err(Error::Io(format!("{relative}: the file beside was not made"))),
+        (Err(error), made) => {
+            if let Some(beside) = made {
+                let _ = tree.delete(&beside);
+            }
+            Err(error)
+        }
+    }
 }
 
 /// How long a layout's tags are.

@@ -79,9 +79,10 @@ Future<void> keepServer(LibraryModel model, File file) async {
   }
 }
 
-/// "Open folder": the system's folder dialog, then the folder as a tab in front.
+/// "Open folder": the system's folder dialog (on Android, its folder picker: a folder kept for good),
+/// then the folder as a tab in front.
 Future<void> openFolder(LibraryModel model) async {
-  final path = await getDirectoryPath();
+  final path = Platform.isAndroid ? await pickPhoneFolder() : await getDirectoryPath();
   if (path != null) await model.open(path);
 }
 

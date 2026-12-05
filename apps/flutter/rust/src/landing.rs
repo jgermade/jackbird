@@ -105,10 +105,20 @@ fn copied(result: CopyResult, why: impl Into<String>) -> Outcome {
     }
 }
 
+/// Where a song landing comes from: a file dropped, or a song of an open folder (a phone's too).
+pub enum Source {
+    Path(PathBuf),
+    In(Root, String),
+}
+
 /// A song from `source` written at `path` in `target`, with `tags` (and their cover) over its own.
 /// `covers`: where a cover held by reference (`jackbird-cover:<name>`) may be found.
-pub fn land(source: &Path, target: &Root, path: &str, tags: &TrackMetadata, covers: &[PathBuf]) -> Outcome {
-    let bytes = match std::fs::read(source) {
+pub fn land(source: &Source, target: &Root, path: &str, tags: &TrackMetadata, covers: &[PathBuf]) -> Outcome {
+    let read = match source {
+        Source::Path(file) => std::fs::read(file).map_err(|error| error.to_string()),
+        Source::In(root, song) => root.read(song).map_err(|error| error.to_string()),
+    };
+    let bytes = match read {
         Ok(bytes) => bytes,
         Err(error) => return copied(CopyResult::Failed, error.to_string()),
     };

@@ -9,16 +9,156 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'phone.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `listened`, `sound`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `calls`, `listened`, `send`, `sound`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Calls`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// The phone's player's calls, from now on (Android's app listens before the library starts).
 Stream<PhoneCall> phoneCalls() =>
     RustLib.instance.api.crateApiPhonePhoneCalls();
 
+/// A phone's folder's answer to the call `id`.
+Future<void> phoneAnswered({
+  required BigInt id,
+  required FolderAnswer answer,
+}) => RustLib.instance.api.crateApiPhonePhoneAnswered(id: id, answer: answer);
+
 /// What the phone's player said.
 Future<void> phoneHeard({required PhoneEvent event}) =>
     RustLib.instance.api.crateApiPhonePhoneHeard(event: event);
+
+/// A phone's folder's answer: why not (and whether nothing was there), or what it gave.
+class FolderAnswer {
+  final String? error;
+
+  /// Nothing at the path (with `error`), or nothing there (`stat`).
+  final bool missing;
+
+  /// What `walk`, `list` and `stat` found (`stat`: one, or none).
+  final List<FolderEntry> entries;
+
+  /// What `read` read.
+  final Uint8List? data;
+
+  /// The folder's name (`check`), the file made beside (`beside`), the address (`address`).
+  final String? text;
+
+  /// The descriptor `open` and `beside` opened, given up for Rust alone (-1: none).
+  final int fd;
+
+  const FolderAnswer({
+    this.error,
+    required this.missing,
+    required this.entries,
+    this.data,
+    this.text,
+    required this.fd,
+  });
+
+  static Future<FolderAnswer> default_() =>
+      RustLib.instance.api.crateApiPhoneFolderAnswerDefault();
+
+  @override
+  int get hashCode =>
+      error.hashCode ^
+      missing.hashCode ^
+      entries.hashCode ^
+      data.hashCode ^
+      text.hashCode ^
+      fd.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FolderAnswer &&
+          runtimeType == other.runtimeType &&
+          error == other.error &&
+          missing == other.missing &&
+          entries == other.entries &&
+          data == other.data &&
+          text == other.text &&
+          fd == other.fd;
+}
+
+/// What a phone's folder is asked: one of `Folders.kt`'s calls, on `tree` (its `content://`
+/// address), a path in it (`path`, and `to` for a move), the bytes written (`data`), and whether
+/// a file opened is for writing too.
+class FolderAsk {
+  /// `check`, `walk`, `list`, `stat`, `read`, `write`, `delete`, `rename`, `mkdir`, `open`,
+  /// `beside`, `replace` or `address`.
+  final String method;
+  final String tree;
+  final String path;
+  final String to;
+  final Uint8List? data;
+  final bool write;
+
+  const FolderAsk({
+    required this.method,
+    required this.tree,
+    required this.path,
+    required this.to,
+    this.data,
+    required this.write,
+  });
+
+  @override
+  int get hashCode =>
+      method.hashCode ^
+      tree.hashCode ^
+      path.hashCode ^
+      to.hashCode ^
+      data.hashCode ^
+      write.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FolderAsk &&
+          runtimeType == other.runtimeType &&
+          method == other.method &&
+          tree == other.tree &&
+          path == other.path &&
+          to == other.to &&
+          data == other.data &&
+          write == other.write;
+}
+
+/// One of a phone's folder's entries.
+class FolderEntry {
+  final String path;
+  final String name;
+  final bool folder;
+  final BigInt size;
+  final BigInt mtime;
+
+  const FolderEntry({
+    required this.path,
+    required this.name,
+    required this.folder,
+    required this.size,
+    required this.mtime,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      name.hashCode ^
+      folder.hashCode ^
+      size.hashCode ^
+      mtime.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FolderEntry &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          name == other.name &&
+          folder == other.folder &&
+          size == other.size &&
+          mtime == other.mtime;
+}
 
 @freezed
 sealed class PhoneCall with _$PhoneCall {
@@ -44,6 +184,11 @@ sealed class PhoneCall with _$PhoneCall {
   /// The crossfade's length in seconds (0: none).
   const factory PhoneCall.setTransition({required double crossfade}) =
       PhoneCall_SetTransition;
+
+  /// Something asked of a folder the person chose in Android's picker (`crate::tree`): its
+  /// answer is given back with `id` ([`phone_answered`]).
+  const factory PhoneCall.folder({required BigInt id, required FolderAsk ask}) =
+      PhoneCall_Folder;
 }
 
 @freezed

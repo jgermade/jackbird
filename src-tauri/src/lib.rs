@@ -355,28 +355,18 @@ async fn phone_save(
     .map(Into::into)
 }
 
-/// The one place the app takes a file descriptor it did not open itself (E6b-D9; the second unsafe
-/// code the workspace allows, after `crates/tags-wasm`'s exports: see AGENTS.md).
+/// A file descriptor the plugin opened (E6b-D9), taken over by `jackbird-phone-fd` (the one place
+/// the workspace takes one, shared with the Flutter app).
 #[cfg(target_os = "android")]
 mod phone {
     use std::fs::File;
-    use std::os::fd::FromRawFd;
 
     use jackbird_api::{Failure, failure};
 
     /// The file behind a descriptor the plugin opened and gave up for Rust alone
-    /// (`tauri_plugin_jackbird_player::open_file`, whose number never comes from the page): owned
-    /// here, closed when the file is dropped.
+    /// (`tauri_plugin_jackbird_player::open_file`, whose number never comes from the page).
     pub fn take(fd: i32) -> Result<File, Failure> {
-        if fd < 0 {
-            return Err(failure("io", "Android opened no file"));
-        }
-        // SAFETY: `fd` was opened by Android's document provider and detached from its
-        // ParcelFileDescriptor (`detachFd`) for this call alone, so it is open and owned by nothing
-        // else; the `File` takes it over and is its only owner.
-        #[allow(unsafe_code)]
-        let file = unsafe { File::from_raw_fd(fd) };
-        Ok(file)
+        jackbird_phone_fd::take(fd).map_err(|error| failure("io", error.to_string()))
     }
 }
 
