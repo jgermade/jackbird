@@ -229,8 +229,8 @@ pub enum AccountAct {
     },
 }
 
-/// How a request to the service treats the session's token, which only the interface's client of
-/// that server holds.
+/// How a request to the service treats the session's token, which whoever runs the request holds
+/// for that server (the page's client of it, or the native host).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum TokenUse {

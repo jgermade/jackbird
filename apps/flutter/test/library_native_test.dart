@@ -16,11 +16,17 @@ import 'package:jackbird/src/rust/frb_generated.dart';
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
   final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
+  // The library is loaded once, for every test.
+  Future<void>? loaded;
+  Future<void> load() => loaded ??= RustLib.init(externalLibrary: ExternalLibrary.open(lib!));
+  // The bridge starts the library once: one model hears it.
+  LibraryModel? shared;
+  LibraryModel library() => shared ??= LibraryModel()..start();
   test(
     'a folder opened is read natively, its view models sent typed',
     () async {
-      await RustLib.init(externalLibrary: ExternalLibrary.open(lib!));
-      final model = LibraryModel()..start();
+      await load();
+      final model = library();
       final id = await model.open(folder!);
       final read = Completer<void>();
       void check() {
@@ -41,5 +47,28 @@ void main() {
       expect(model.rows.first.inView, LibraryView.albums, reason: 'the Albums view laid out');
     },
     skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false,
+  );
+
+  // P5 step 5: the account's requests asked natively, of a service at JACKBIRD_SERVICE_ADDRESS that
+  // has one person and sign-in off (a fresh one): they are in at once.
+  final service = Platform.environment['JACKBIRD_SERVICE_ADDRESS'];
+  test(
+    'the account asks a server natively, and who is in comes typed',
+    () async {
+      await load();
+      final model = library();
+      final someone = Completer<void>();
+      void check() {
+        if (model.account?.me != null && !someone.isCompleted) someone.complete();
+      }
+
+      model.addListener(check);
+      await model.startAccount(service!);
+      await someone.future.timeout(const Duration(seconds: 10), onTimeout: () => fail('no one in: ${model.account}'));
+      expect(model.account?.active, true);
+      expect(model.account?.signin, false);
+      expect(model.account?.me?.role, Role.owner);
+    },
+    skip: lib == null || service == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_SERVICE_ADDRESS not set' : false,
   );
 }

@@ -9,6 +9,7 @@
 
 pub mod library;
 pub mod scan;
+pub mod service;
 
 use jackbird_core::Root;
 use jackbird_ui_engine::{

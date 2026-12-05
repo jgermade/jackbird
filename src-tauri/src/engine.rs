@@ -108,3 +108,10 @@ pub fn library_native(
 pub fn library_may_write(host: State<'_, LibraryHost>, may: bool) {
     host.may_write(may);
 }
+
+/// The session's token the page keeps for a server (none: no session there): the requests the
+/// engine makes of that server natively send it.
+#[tauri::command]
+pub fn library_token(host: State<'_, LibraryHost>, server: String, token: Option<String>) {
+    host.token(&server, token);
+}

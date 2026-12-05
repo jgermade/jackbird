@@ -249,7 +249,7 @@ export async function runCheckIfAsked(): Promise<void> {
       const engine = await import("../ui-engine/library");
       engine.act({ type: "clearSelection" });
       engine.act({ type: "pick", track: track.id });
-      await engine.dispatch({ type: "openDialog", tab: "rename", editor: true });
+      await engine.dispatch({ type: "openDialog", tab: "rename" });
       await engine.dispatch({ type: "renameDirection", direction: "toName" });
       await engine.dispatch({ type: "renamePattern", pattern: "Renamed/%filename% (engine)" });
       const renamed = await engine.renameTracks();
@@ -270,7 +270,7 @@ export async function runCheckIfAsked(): Promise<void> {
       // The renamed song deleted (P3, step 5): into the folder's quarantine, natively.
       engine.act({ type: "clearSelection" });
       engine.act({ type: "pick", track: to });
-      await engine.dispatch({ type: "openDialog", tab: "danger", editor: true });
+      await engine.dispatch({ type: "openDialog", tab: "danger" });
       const deleted = await engine.deleteTracks();
       const day = new Date().toISOString().slice(0, 10);
       const left = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];

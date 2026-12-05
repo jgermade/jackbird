@@ -306,9 +306,6 @@ pub enum Intent {
         /// The track whose menu opened it.
         #[serde(default)]
         track: Option<String>,
-        /// The person may change files (an editor, S3).
-        #[serde(default)]
-        editor: bool,
     },
     /// The dialog closed.
     CloseDialog,
@@ -2012,7 +2009,7 @@ impl Library {
                 items,
                 scope,
             } => self.save_tags(job, &root, items, scope, requests),
-            Intent::OpenDialog { tab, track, editor } => self.open_dialog(tab, track.as_deref(), editor),
+            Intent::OpenDialog { tab, track } => self.open_dialog(tab, track.as_deref()),
             Intent::CloseDialog => self.close_dialog(),
             Intent::DialogTab { tab } => self.dialog_tab(tab),
             Intent::DialogTargets { targets } => self.dialog_targets(targets),

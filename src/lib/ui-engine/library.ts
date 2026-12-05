@@ -64,6 +64,8 @@ type Sent = LibraryOutput & {
   written?: { root: string; error: string | null }[];
   /** Covers their folder could not keep: kept here. */
   covers?: { name: string; data: string }[];
+  /** Sessions' tokens a server's answer brought (or ended), asked natively: kept here too. */
+  tokens?: { server: string; token: string | null }[];
 };
 
 /** Gives the engine one input; what it gives is handled (`handle`) before this resolves. */
@@ -75,6 +77,9 @@ const native = isDesktop && !isPhone;
 let engine: Promise<Send> | null = null;
 /** The engine once started: inputs go to it at once, in the order they are made. */
 let ready: Send | null = null;
+
+/** Keeps the sessions' tokens the desktop app's engine was given by a server. */
+let keepTokens: (tokens: { server: string; token: string | null }[]) => void = () => undefined;
 
 /** The roots whose effects the desktop app runs (desktop folders), by id. */
 const nativeRoots = new Set<string>();
@@ -106,6 +111,13 @@ async function startNative(): Promise<Send> {
       }
     });
   await invoke("library_reset");
+  // A server with an address is asked by the app (P5 step 5) with the session the page keeps, and
+  // the session an answer brings is kept by the page for its own requests (a root's songs).
+  const { onToken, serviceAt } = await import("../sources/service");
+  onToken((server, token) => void invoke("library_token", { server, token }));
+  keepTokens = (tokens) => {
+    for (const { server, token } of tokens) serviceAt(server).setToken(token);
+  };
   await listen<Sent>("ui-engine://library", (event) => void receive(event.payload));
   // A listener may not write a folder's `.meta/` (S3).
   const { can } = await import("../account");
@@ -318,13 +330,6 @@ let playbackKeeper: (saved: string) => void = () => undefined;
 
 export function onKeepPlayback(keep: (saved: string) => void): void {
   playbackKeeper = keep;
-}
-
-/** A play the engine counted (F3): lib/player.ts has it counted where its root counts plays. */
-let playCounter: (root: string, path: string) => void = () => undefined;
-
-export function onPlayed(count: (root: string, path: string) => void): void {
-  playCounter = count;
 }
 
 /** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
@@ -605,7 +610,7 @@ function apply(patch: LibraryPatch): void {
       playerActor(patch.act);
       break;
     case "played":
-      playCounter(patch.root, patch.path);
+      // Counted by the engine itself on the root's server (P5 step 4): nothing for the page.
       break;
     case "keepPlayback":
       playbackKeeper(patch.saved);
@@ -683,6 +688,8 @@ export function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolea
 
 /** Queues what the engine sent and runs the effects it asks of this page. */
 function handle(sent: Sent): void {
+  // A session kept before anything it opens is asked for (a root's songs, once someone is in).
+  if (sent.tokens?.length) keepTokens(sent.tokens);
   let ended = false;
   for (const patch of sent.patches) {
     // Which file is being written: shown at once, not at a reading's pace. So are the queue and

@@ -32,6 +32,13 @@ Future<void> libraryIntent({required LibraryIntent intent}) =>
 Future<void> libraryMayWrite({required bool may}) =>
     RustLib.instance.api.crateApiLibraryLibraryMayWrite(may: may);
 
+/// The session's token the app keeps for a server (none: no session there): the engine's requests
+/// to that server send it.
+Future<void> libraryToken({required String server, String? token}) => RustLib
+    .instance
+    .api
+    .crateApiLibraryLibraryToken(server: server, token: token);
+
 @freezed
 sealed class LibraryIntent with _$LibraryIntent {
   const LibraryIntent._();
@@ -277,6 +284,15 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// Its id.
     required String id,
   }) = LibraryIntent_ChooseMenu;
+
+  /// The account: signing in to a server, who is in (P5 step 5; its requests are asked natively).
+  const factory LibraryIntent.account({
+    /// What is done.
+    required AccountAct act,
+
+    /// A job waited on: a `JobDone` patch ends it.
+    BigInt? job,
+  }) = LibraryIntent_Account;
 }
 
 @freezed
@@ -488,6 +504,16 @@ sealed class LibraryPatch with _$LibraryPatch {
 
   /// The app starts again (signed out, or the session ended).
   const factory LibraryPatch.reload() = LibraryPatch_Reload;
+
+  /// A server's answer brought a session's token (or ended it): the app keeps it, and gives it
+  /// back with `library_token` when it starts again.
+  const factory LibraryPatch.sessionToken({
+    /// The server's address.
+    required String server,
+
+    /// The token; none, forgotten.
+    String? token,
+  }) = LibraryPatch_SessionToken;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).

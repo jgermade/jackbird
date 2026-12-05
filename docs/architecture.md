@@ -245,9 +245,15 @@ session nothing but signing in is; the home network is an owner's switch, which 
 of the machine's addresses; `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the
 listed proxies (loopback by default), and over HTTPS the session cookie is `__Host-`, `Secure`,
 `HttpOnly`, `SameSite=Strict`. The desktop app, whose page is another origin, keeps a session token
-and sends it as a bearer; its media URLs carry a short-lived media token. The interface's side is
-`src/lib/account.ts` (who is in, the sign-in dialog, Account) and `src/lib/people.ts` (People and
-sign-in); `can(role)` hides what a role may not do.
+and sends it as a bearer; its media URLs carry a short-lived media token. The interfaces' side is
+the UI engine's (`crates/ui-engine/src/library/account.rs`, `people.rs`, `server.rs`, `mine.rs`):
+who is in, signing in, Account, People and the server's parts, its requests made through the
+`Service` effect. The web page runs them with its client of each server (`src/lib/account.ts`);
+the desktop app and the Flutter app run them natively (`crates/ui-engine-host/src/service.rs`, with
+`ureq`), the session's token kept by server in the host and in the page (or the app), each telling
+the other; a request that changes something carries the server's own origin, which the service
+asks of a change made without a session. The engine's account also decides what a role may do (a
+menu's items, the dialog's tabs); the page's `can(role)` hides the rest.
 
 ### The family library (F1)
 

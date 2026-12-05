@@ -13,6 +13,120 @@ part 'library_wire.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Direction`
 
+@freezed
+sealed class AccountAct with _$AccountAct {
+  const AccountAct._();
+
+  /// The page works through a service, its home server at `home` (empty: the page's own
+  /// origin): who is using it is read, and sign-in asked for if no one is.
+  const factory AccountAct.start({
+    /// The home server's address.
+    required String home,
+  }) = AccountAct_Start;
+
+  /// The root in front is on `server` (none: on no server, the home one is spoken to, if any).
+  /// Its state is read; sign-in is asked for if its session is gone, unless `quiet` (the caller
+  /// asks, once it has done what comes first: [`AccountAct::AskSignIn`]).
+  const factory AccountAct.followServer({
+    /// The server's address.
+    String? server,
+
+    /// Not asked to sign in yet.
+    required bool quiet,
+  }) = AccountAct_FollowServer;
+
+  /// Sign-in asked for, if no one is in on the server spoken to.
+  const factory AccountAct.askSignIn() = AccountAct_AskSignIn;
+
+  /// Signing in given up: the account goes back to the home server
+  /// ([`Patch::SignedIn`] with `done` false). The home server's own cannot be given up.
+  const factory AccountAct.cancelSignIn() = AccountAct_CancelSignIn;
+
+  /// A server refused a request: no one is signed in there (any more).
+  const factory AccountAct.unauthorized({
+    /// The server's address.
+    required String server,
+  }) = AccountAct_Unauthorized;
+
+  /// Picks who is listening, on an open instance with several people.
+  const factory AccountAct.pickProfile({
+    /// The profile.
+    required BigInt id,
+  }) = AccountAct_PickProfile;
+
+  /// Asks for a code at an address.
+  const factory AccountAct.askCode({
+    /// The address.
+    required String email,
+
+    /// The language the email is written in.
+    required String lang,
+  }) = AccountAct_AskCode;
+
+  /// The code sent by email, typed.
+  const factory AccountAct.checkCode({
+    /// The code.
+    required String code,
+  }) = AccountAct_CheckCode;
+
+  /// Back to the address, for another one or a new code.
+  const factory AccountAct.otherAddress() = AccountAct_OtherAddress;
+
+  /// Signs in with a passkey, with no address first.
+  const factory AccountAct.passkeySignIn() = AccountAct_PasskeySignIn;
+
+  /// Signs out (or, open, stops being this profile): the page starts again ([`Patch::Reload`]).
+  const factory AccountAct.signOut() = AccountAct_SignOut;
+
+  /// One's own sessions, passkeys and keys read, for "Account".
+  const factory AccountAct.loadMine() = AccountAct_LoadMine;
+
+  /// One's own name changed.
+  const factory AccountAct.renameMe({
+    /// The name.
+    required String name,
+  }) = AccountAct_RenameMe;
+
+  /// One of one's sessions (another device) ended.
+  const factory AccountAct.endSession({
+    /// The session.
+    required BigInt id,
+  }) = AccountAct_EndSession;
+
+  /// A passkey added on this device.
+  const factory AccountAct.addPasskey({
+    /// Its name.
+    required String name,
+  }) = AccountAct_AddPasskey;
+
+  /// One of one's passkeys renamed.
+  const factory AccountAct.renamePasskey({
+    /// The passkey.
+    required BigInt id,
+
+    /// Its name.
+    required String name,
+  }) = AccountAct_RenamePasskey;
+
+  /// One of one's passkeys removed.
+  const factory AccountAct.removePasskey({
+    /// The passkey.
+    required BigInt id,
+  }) = AccountAct_RemovePasskey;
+
+  /// A key for another app made; it is shown once (`newKey`).
+  const factory AccountAct.addKey({
+    /// Its name.
+    required String name,
+  }) = AccountAct_AddKey;
+
+  /// A key for another app removed.
+  const factory AccountAct.removeKey({
+    /// The key.
+    required BigInt id,
+  }) = AccountAct_RemoveKey;
+}
+
 /// The account as the interfaces show it: the sign-in dialog, the preferences' "Account".
 class AccountView {
   /// Whether the page works through a service, which has people.
@@ -1546,23 +1660,19 @@ sealed class MenuAct with _$MenuAct {
 
 /// What only the interface knows yet, given with the menu.
 class MenuFacts {
-  /// The person may change the files (an editor and up, S3).
-  final bool editor;
-
   /// There is an iPod to send the root's songs to (the desktop app's).
   final bool sendToIpod;
 
-  const MenuFacts({required this.editor, required this.sendToIpod});
+  const MenuFacts({required this.sendToIpod});
 
   @override
-  int get hashCode => editor.hashCode ^ sendToIpod.hashCode;
+  int get hashCode => sendToIpod.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MenuFacts &&
           runtimeType == other.runtimeType &&
-          editor == other.editor &&
           sendToIpod == other.sendToIpod;
 }
 

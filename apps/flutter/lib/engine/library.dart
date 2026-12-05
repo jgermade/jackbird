@@ -80,7 +80,7 @@ class LibraryModel extends ChangeNotifier {
   /// What the engine asks of the app's player (play, pause or resume, again from the start).
   void Function(PlayerAct act)? onPlayerAct;
 
-  /// A play the engine counted (F3): the app counts it where its root counts plays.
+  /// A play the engine counted (F3), and already told the root's server if it is on one.
   void Function(String root, String path)? onPlayed;
 
   /// The music to keep across a restart (a JSON text, "" for none): given back with `restorePlayback`.
@@ -91,6 +91,22 @@ class LibraryModel extends ChangeNotifier {
 
   /// What a menu's item asks of the interface (a pane in view, the iPod's or the picture's dialog).
   void Function(MenuAct act)? onMenuAct;
+
+  /// Who is using the server the app speaks to (P5 step 5): signing in, who is in. Null until
+  /// the account starts (`startAccount`).
+  AccountView? account;
+
+  /// The sessions' tokens, by server: kept by the app (`onSessionToken`) and given back at start.
+  final Map<String, String> sessions = {};
+
+  /// A session's token a server gave (or, null, ended): the app keeps it across a restart.
+  void Function(String server, String? token)? onSessionToken;
+
+  /// Someone signed in (true), or signing in was given up (false).
+  void Function(bool done)? onSignedIn;
+
+  /// The app starts again (signed out, or the session ended while someone was in).
+  void Function()? onReload;
 
   /// The root in front.
   RootView? get active {
@@ -108,6 +124,16 @@ class LibraryModel extends ChangeNotifier {
 
   /// Something the person did.
   Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
+
+  /// The account speaks to the server at `home` (`https://music.example.org`), with the sessions
+  /// the app kept: who is in there, or what signing in asks.
+  Future<void> startAccount(String home, {Map<String, String> kept = const {}}) async {
+    for (final MapEntry(:key, :value) in kept.entries) {
+      sessions[key] = value;
+      await engine.libraryToken(server: key, token: value);
+    }
+    await send(engine.LibraryIntent.account(act: AccountAct.start(home: home)));
+  }
 
   /// Puts what the engine sent in the model.
   void apply(List<engine.LibraryPatch> patches) {
@@ -178,13 +204,24 @@ class LibraryModel extends ChangeNotifier {
         case engine.LibraryPatch_Renamed():
         case engine.LibraryPatch_Removed():
         case engine.LibraryPatch_JobDone():
-        // The app speaks to no server yet (P5's end): no one signs in.
-        case engine.LibraryPatch_Account():
+          break;
+        case engine.LibraryPatch_Account(:final field0):
+          account = field0;
+        case engine.LibraryPatch_SignedIn(:final done):
+          onSignedIn?.call(done);
+        case engine.LibraryPatch_Reload():
+          onReload?.call();
+        case engine.LibraryPatch_SessionToken(:final server, :final token):
+          if (token == null) {
+            sessions.remove(server);
+          } else {
+            sessions[server] = token;
+          }
+          onSessionToken?.call(server, token);
+        // The app opens no server's music yet: its people, its parts and one's own there wait for it.
         case engine.LibraryPatch_People():
         case engine.LibraryPatch_Server():
         case engine.LibraryPatch_Mine():
-        case engine.LibraryPatch_SignedIn():
-        case engine.LibraryPatch_Reload():
           break;
       }
     }

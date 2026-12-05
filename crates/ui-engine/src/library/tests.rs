@@ -2484,12 +2484,20 @@ fn dialog_form(output: &Output) -> Option<&TrackMetadata> {
     })
 }
 
+/// The dialog opened by an editor, or (not `editor`) by a listener, signed in for it and then
+/// signed in as an editor again (one's role is the account's).
 fn open_dialog(library: &mut Library, tab: DialogTab, track: Option<&str>, editor: bool) -> Output {
-    library.input(intent(Intent::OpenDialog {
+    if !editor {
+        sign_in_as(library, "listener");
+    }
+    let output = library.input(intent(Intent::OpenDialog {
         tab,
         track: track.map(Into::into),
-        editor,
-    }))
+    }));
+    if !editor {
+        sign_in_as(library, "editor");
+    }
+    output
 }
 
 #[test]
@@ -3704,11 +3712,10 @@ fn menu(library: &mut Library, target: MenuFor, facts: MenuFacts) -> Vec<String>
         .unwrap()
 }
 
+/// What the interface tells with a menu (an editor's role is the account's: with no service
+/// behind the interface, everyone may do everything).
 fn editor() -> MenuFacts {
-    MenuFacts {
-        editor: true,
-        ..MenuFacts::default()
-    }
+    MenuFacts::default()
 }
 
 #[test]
@@ -3727,8 +3734,11 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
         ]
     );
     // A listener: nothing that changes the files.
+    let mut listening = signed_in_as("listener");
+    shelf_root(&mut listening);
+    listening.input(intent(Intent::ToggleFolder { folder: "A".into() }));
     assert_eq!(
-        menu(&mut library, row.clone(), MenuFacts::default()),
+        menu(&mut listening, row.clone(), MenuFacts::default()),
         vec!["next", "queue", "album", "artist", "info"]
     );
     // With the selection: the labels say how many; another tab to copy to; an iPod to send to.
@@ -3747,10 +3757,7 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     }));
     let output = library.input(intent(Intent::OpenMenu {
         target: row,
-        facts: MenuFacts {
-            send_to_ipod: true,
-            ..editor()
-        },
+        facts: MenuFacts { send_to_ipod: true },
     }));
     let Some(Patch::Menu { items }) = output.patches.iter().find(|patch| matches!(patch, Patch::Menu { .. })) else {
         panic!("its items")
@@ -3812,6 +3819,7 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
     );
 
     // Not offered to a listener: not done.
+    sign_in_as(&mut library, "listener");
     menu(&mut library, row, MenuFacts::default());
     library.input(intent(Intent::ChooseMenu { id: "rename".into() }));
     assert!(!library.dialog_view().open);
@@ -4633,14 +4641,19 @@ fn people_of(output: &Output) -> Option<PeopleView> {
 /// A library whose account is signed in on the home server as `role`.
 fn signed_in_as(role: &str) -> Library {
     let mut library = library();
-    let asked = services(&act(&mut library, AccountAct::Start { home: String::new() }));
+    sign_in_as(&mut library, role);
+    library
+}
+
+/// The account started on the home server, signed in as `role`.
+fn sign_in_as(library: &mut Library, role: &str) {
+    let asked = services(&act(library, AccountAct::Start { home: String::new() }));
     let me = serde_json::json!({ "id": 1, "name": "Olga", "role": role });
     done(
-        &mut library,
+        library,
         asked[0].0,
         answered(serde_json::json!({ "signin": true, "me": me })),
     );
-    library
 }
 
 #[test]

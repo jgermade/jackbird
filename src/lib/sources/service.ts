@@ -62,6 +62,18 @@ export function onUnauthorized(listener: (code: string, client: ServiceClient) =
 }
 
 const clients = new Map<string, ServiceClient>();
+
+/** Who hears each server's session token as it is kept here (the desktop app's engine, which asks servers too). */
+let tokenFollower: (address: string, token: string | null) => void = () => undefined;
+
+/** Hears each client's token now, then as it changes (P5 step 5: the desktop app's engine asks servers natively). */
+export function onToken(follow: (address: string, token: string | null) => void): void {
+  tokenFollower = follow;
+  for (const client of clients.values()) {
+    const authorization = client.authorization();
+    if (client.usesToken) follow(client.address, authorization ? authorization.slice("Bearer ".length) : null);
+  }
+}
 /** The home server's address: the one the page started with, whose token was kept before E6b under TOKEN_KEY. */
 let home = "";
 
@@ -76,6 +88,7 @@ function makeClient(address: string): ServiceClient {
       grant = null;
       writeKey(key, token);
       if (address === home) writeKey(TOKEN_KEY, null);
+      if (client.usesToken) tokenFollower(address, token);
     },
     authorization() {
       const token = client.usesToken ? (readKey(key) ?? (address === home ? readKey(TOKEN_KEY) : null)) : null;
@@ -119,6 +132,8 @@ export function serviceAt(address: string): ServiceClient {
   if (!client) {
     client = makeClient(clean);
     clients.set(clean, client);
+    const authorization = client.authorization();
+    if (client.usesToken && authorization) tokenFollower(clean, authorization.slice("Bearer ".length));
   }
   return client;
 }

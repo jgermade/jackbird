@@ -37,7 +37,7 @@ export function canChange(): boolean {
  * Switching tabs afterwards keeps what was typed.
  */
 export function openSelection(tab: SelectionTab = "edit"): void {
-  act({ type: "openDialog", tab, editor: can("editor") });
+  act({ type: "openDialog", tab });
 }
 
 export function closeSelection(): void {

@@ -38,6 +38,7 @@ pub use jackbird_ui_engine::domain::types::TrackMetadata;
 pub use jackbird_ui_engine::domain::types::TreeRow;
 pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
+pub use jackbird_ui_engine::library::AccountAct;
 pub use jackbird_ui_engine::library::AccountView;
 pub use jackbird_ui_engine::library::AlbumView;
 pub use jackbird_ui_engine::library::Backups;
@@ -1164,8 +1165,6 @@ pub enum _MenuFor {
 /// What only the interface knows yet, given with the menu.
 #[frb(mirror(MenuFacts))]
 pub struct _MenuFacts {
-    /// The person may change the files (an editor and up, S3).
-    pub editor: bool,
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
 }
@@ -1457,6 +1456,98 @@ pub struct _AccountView {
     pub keys: Vec<KeyInfo>,
     /// The key just made, shown once.
     pub new_key: String,
+}
+
+/// What the person (or the interface) does with the account.
+#[frb(mirror(AccountAct))]
+pub enum _AccountAct {
+    /// The page works through a service, its home server at `home` (empty: the page's own
+    /// origin): who is using it is read, and sign-in asked for if no one is.
+    Start {
+        /// The home server's address.
+        home: String,
+    },
+    /// The root in front is on `server` (none: on no server, the home one is spoken to, if any).
+    /// Its state is read; sign-in is asked for if its session is gone, unless `quiet` (the caller
+    /// asks, once it has done what comes first: [`AccountAct::AskSignIn`]).
+    FollowServer {
+        /// The server's address.
+        server: Option<String>,
+        /// Not asked to sign in yet.
+        quiet: bool,
+    },
+    /// Sign-in asked for, if no one is in on the server spoken to.
+    AskSignIn,
+    /// Signing in given up: the account goes back to the home server
+    /// ([`Patch::SignedIn`] with `done` false). The home server's own cannot be given up.
+    CancelSignIn,
+    /// A server refused a request: no one is signed in there (any more).
+    Unauthorized {
+        /// The server's address.
+        server: String,
+    },
+    /// Picks who is listening, on an open instance with several people.
+    PickProfile {
+        /// The profile.
+        id: u64,
+    },
+    /// Asks for a code at an address.
+    AskCode {
+        /// The address.
+        email: String,
+        /// The language the email is written in.
+        lang: String,
+    },
+    /// The code sent by email, typed.
+    CheckCode {
+        /// The code.
+        code: String,
+    },
+    /// Back to the address, for another one or a new code.
+    OtherAddress,
+    /// Signs in with a passkey, with no address first.
+    PasskeySignIn,
+    /// Signs out (or, open, stops being this profile): the page starts again ([`Patch::Reload`]).
+    SignOut,
+    /// One's own sessions, passkeys and keys read, for "Account".
+    LoadMine,
+    /// One's own name changed.
+    RenameMe {
+        /// The name.
+        name: String,
+    },
+    /// One of one's sessions (another device) ended.
+    EndSession {
+        /// The session.
+        id: u64,
+    },
+    /// A passkey added on this device.
+    AddPasskey {
+        /// Its name.
+        name: String,
+    },
+    /// One of one's passkeys renamed.
+    RenamePasskey {
+        /// The passkey.
+        id: u64,
+        /// Its name.
+        name: String,
+    },
+    /// One of one's passkeys removed.
+    RemovePasskey {
+        /// The passkey.
+        id: u64,
+    },
+    /// A key for another app made; it is shown once (`newKey`).
+    AddKey {
+        /// Its name.
+        name: String,
+    },
+    /// A key for another app removed.
+    RemoveKey {
+        /// The key.
+        id: u64,
+    },
 }
 
 /// A change in the log.

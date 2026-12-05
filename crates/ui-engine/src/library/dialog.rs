@@ -13,6 +13,7 @@
 
 use super::{Library, Patch, Scope, Track};
 use crate::domain::metadata::{TEXT_FIELDS, compute_common_metadata, field_name, get_varied_fields, merge_draft};
+use crate::domain::roles::Role;
 use crate::domain::selection::{dialog_track_ids, menu_dialog_targets};
 use crate::domain::types::{Ordered, TrackMetadata};
 use serde::{Deserialize, Serialize};
@@ -93,9 +94,10 @@ impl Library {
     }
 
     /// Opens the dialog on `tab`: on a track's menu's track (`track`) when it is not selected, else
-    /// on the selection. `editor`: the person may change files (S3). The form takes the values the
+    /// on the selection. What the person may change is their role's (S3, the account's). The form takes the values the
     /// tracks share.
-    pub(super) fn open_dialog(&mut self, tab: DialogTab, track: Option<&str>, editor: bool) {
+    pub(super) fn open_dialog(&mut self, tab: DialogTab, track: Option<&str>) {
+        let editor = self.can(Role::Editor);
         let Some(root) = self.active_root() else { return };
         let targets = track.and_then(|track| menu_dialog_targets(&root.selected, track));
         let (family, read_only, shared) = (root.caps.family, root.caps.read_only, root.caps.shared);

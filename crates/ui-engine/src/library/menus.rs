@@ -6,8 +6,9 @@
 //! - **Which items.** By what the row is, what the root is (one's own, someone's shared with one, a
 //!   folder only read, an iPod), what the person may change (an editor and up: S3), how many tracks
 //!   the item acts on (the selection, when the track is in it), and whether there is another tab to
-//!   copy to. What only the interface knows yet comes with the menu ([`MenuFacts`]: one's role, an
-//!   iPod to send to). A family song's favourite is the engine's: its root's own playlists.
+//!   copy to. What only the interface knows yet comes with the menu ([`MenuFacts`]: an iPod to send
+//!   to). One's role is the account's (P5 step 5), a family song's favourite its root's own
+//!   playlists.
 //! - **Choosing one** is the engine's where it can be (a dialog, a playlist changed, tracks played or
 //!   queued, a group or a track shown) and the interface's where it is still its own
 //!   ([`MenuAct`]: a pane shown, the iPod's dialogs, an artist's picture).
@@ -19,6 +20,7 @@ use super::shelf::{Group, How, ToPlay};
 use super::{DialogTab, PlaylistMode};
 use super::{Library, Patch, Request};
 use crate::domain::lists::ListKind;
+use crate::domain::roles::Role;
 use crate::domain::tracks::order_detail_playlist;
 use crate::domain::types::TreeRowKind;
 use crate::wire::Text;
@@ -69,8 +71,6 @@ pub enum MenuFor {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MenuFacts {
-    /// The person may change the files (an editor and up, S3).
-    pub editor: bool,
     /// There is an iPod to send the root's songs to (the desktop app's).
     pub send_to_ipod: bool,
 }
@@ -201,8 +201,8 @@ impl Library {
         match target {
             MenuFor::Row { key } => self.row_menu(key, facts),
             MenuFor::Track { track } => self.track_menu(track, true, facts),
-            MenuFor::Album { .. } => self.allowed(self.album_menu(), facts),
-            MenuFor::List { kind, tracks, .. } => self.allowed(list_menu(*kind, tracks.is_empty()), facts),
+            MenuFor::Album { .. } => self.allowed(self.album_menu()),
+            MenuFor::List { kind, tracks, .. } => self.allowed(list_menu(*kind, tracks.is_empty())),
             MenuFor::Shown { artist } => {
                 let mut items = vec![
                     item("next", Text::counted("menu.playNext", 1)),
@@ -218,11 +218,11 @@ impl Library {
 
     /// What the person may do here: a listener's menus, and a folder only read, leave out what
     /// changes the files; someone's music shared with one is theirs to rearrange (SH-D4).
-    fn allowed(&self, items: Vec<MenuItem>, facts: &MenuFacts) -> Vec<MenuItem> {
+    fn allowed(&self, items: Vec<MenuItem>) -> Vec<MenuItem> {
         let caps = self.active_root().map(|root| root.caps).unwrap_or_default();
         let left_out: &[&str] = if caps.family && caps.shared {
             &LIBRARY_CHANGES
-        } else if facts.editor && !caps.read_only {
+        } else if self.can(Role::Editor) && !caps.read_only {
             &[]
         } else if caps.family {
             &LIBRARY_CHANGES
@@ -306,7 +306,7 @@ impl Library {
             danger(ruled(item("remove", Text::counted("menu.remove", count)))),
         ]);
         let Some(root) = root.filter(|root| root.caps.ipod) else {
-            return self.allowed(items, facts);
+            return self.allowed(items);
         };
         // An iPod's songs are its database's: never edited, renamed or removed as a folder's files
         // are. Only Apple's library, in the desktop app, has them taken off it.
@@ -364,7 +364,7 @@ impl Library {
     fn row_menu(&self, key: &str, facts: &MenuFacts) -> Vec<MenuItem> {
         let Some(row) = self.row_of(key) else { return Vec::new() };
         if row.kind == Some(TreeRowKind::Album) {
-            return self.allowed(self.folder_menu(row.playlist.is_some()), facts);
+            return self.allowed(self.folder_menu(row.playlist.is_some()));
         }
         let entry = match (&row.playlist, row.playlist_index) {
             (Some(path), Some(index)) => {
@@ -385,7 +385,7 @@ impl Library {
         };
         let items = self.track_menu(track, false, facts);
         if entry.is_empty() {
-            return self.allowed(items, facts);
+            return self.allowed(items);
         }
         // The entry's own items go before the track's danger zone.
         let at = items.iter().position(|item| item.danger).unwrap_or(items.len());
@@ -393,7 +393,7 @@ impl Library {
         let rest = all.split_off(at);
         all.extend(entry);
         all.extend(rest);
-        self.allowed(all, facts)
+        self.allowed(all)
     }
 
     /// An item of the menu open chosen.
@@ -412,8 +412,8 @@ impl Library {
         }
         let Some(root) = self.active.clone() else { return };
         match target {
-            MenuFor::Row { key } => self.on_row(&root, &key, id, &facts, requests),
-            MenuFor::Track { track } => self.on_track(&root, &track, id, &facts, requests),
+            MenuFor::Row { key } => self.on_row(&root, &key, id, requests),
+            MenuFor::Track { track } => self.on_track(&root, &track, id, requests),
             MenuFor::Album { title, tracks } => self.on_album(&root, &Text::plain(&title), &tracks, id),
             MenuFor::List { name, path, tracks, .. } => self.on_list(&root, &name, path, &tracks, id, requests),
             MenuFor::Shown { artist } => match id {
@@ -480,7 +480,7 @@ impl Library {
         }
     }
 
-    fn on_track(&mut self, root: &str, track: &str, id: &str, facts: &MenuFacts, requests: &mut Vec<Request>) {
+    fn on_track(&mut self, root: &str, track: &str, id: &str, requests: &mut Vec<Request>) {
         let targets = self.menu_targets(track);
         let label = self.targets_label(track, &targets);
         match id {
@@ -521,7 +521,7 @@ impl Library {
                     "rename" => DialogTab::Rename,
                     _ => DialogTab::Danger,
                 };
-                self.open_dialog(tab, Some(track), facts.editor);
+                self.open_dialog(tab, Some(track));
             }
             _ => {}
         }
@@ -561,7 +561,7 @@ impl Library {
         }
     }
 
-    fn on_row(&mut self, root: &str, key: &str, id: &str, facts: &MenuFacts, requests: &mut Vec<Request>) {
+    fn on_row(&mut self, root: &str, key: &str, id: &str, requests: &mut Vec<Request>) {
         let Some(row) = self.row_of(key) else { return };
         if row.kind == Some(TreeRowKind::Album) {
             match (&row.playlist, id) {
@@ -594,7 +594,7 @@ impl Library {
             return;
         }
         if let Some(track) = &row.track_id {
-            self.on_track(root, track, id, facts, requests);
+            self.on_track(root, track, id, requests);
         }
     }
 

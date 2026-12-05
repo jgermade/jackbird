@@ -11,10 +11,13 @@
 //! in either order, and it applies them in theirs.
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
+use crate::service::{KeptToken, Sessions, served_here};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
 use jackbird_ui_engine::domain::playlists::decode_playlist;
-use jackbird_ui_engine::library::{Clock, Done, Effect, FileText, Input, Inspection, Library, Outcome, Patch, Request};
+use jackbird_ui_engine::library::{
+    AccountAct, Clock, Done, Effect, FileText, Input, Inspection, Intent, Library, Outcome, Patch, Request,
+};
 use jackbird_ui_engine::text::Icu;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -55,6 +58,8 @@ pub struct Sent {
     pub written: Vec<Written>,
     /// Covers that could not be written into their folder: the page keeps them.
     pub covers: Vec<CoverJson>,
+    /// Sessions' tokens kept or forgotten by a server's answer: the page keeps them too.
+    pub tokens: Vec<KeptToken>,
 }
 
 /// The system's clock.
@@ -99,6 +104,8 @@ struct Shared {
     state: Mutex<State>,
     publish: Box<dyn Fn(Sent) + Send + Sync>,
     jobs: Mutex<Sender<Job>>,
+    /// The servers' sessions, for the requests asked here.
+    sessions: Sessions,
 }
 
 /// The library's engine, running.
@@ -125,6 +132,7 @@ impl LibraryHost {
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
+            sessions: Sessions::default(),
         });
         let host = LibraryHost { shared };
         for _ in 0..WORKERS {
@@ -169,6 +177,40 @@ impl LibraryHost {
         self.state().may_write = may;
     }
 
+    /// The session's token the embedder keeps for a server (none: no session there).
+    pub fn token(&self, server: &str, token: Option<String>) {
+        self.shared.sessions.set(server, token);
+    }
+
+    /// A server asked, on a thread of its own: its answer given, the token it brings kept, and a
+    /// refusal that asks to sign in told to the account, as the page's client tells it.
+    fn serve(&self, id: u64, effect: Effect) {
+        let Effect::Service {
+            server,
+            path,
+            body,
+            token,
+            delay_ms,
+        } = effect
+        else {
+            return;
+        };
+        let host = self.clone();
+        thread::spawn(move || {
+            let asked = host.shared.sessions.ask(&server, &path, body, token, delay_ms);
+            let extra = Sent {
+                tokens: asked.kept.into_iter().collect(),
+                ..Sent::default()
+            };
+            host.give(id, asked.outcome, extra);
+            if asked.unauthorized {
+                let act = AccountAct::Unauthorized { server };
+                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
+                (host.shared.publish)(sent);
+            }
+        });
+    }
+
     /// One input from the page, and what it gives at once.
     pub fn input(&self, input: Input) -> Sent {
         self.take(input, Sent::default())
@@ -176,6 +218,7 @@ impl LibraryHost {
 
     /// Gives the engine an input: its native effects queued, its others and its patches returned.
     fn take(&self, input: Input, extra: Sent) -> Sent {
+        let mut serve = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
@@ -189,6 +232,8 @@ impl LibraryHost {
             for request in output.requests {
                 match &request.effect {
                     Effect::Wait { ms, .. } => self.wait(request.id, *ms),
+                    // A server with an address: asked here (the page's own origin is the page's).
+                    Effect::Service { server, .. } if served_here(server) => serve.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
                         sent.requests.push(request);
@@ -196,8 +241,7 @@ impl LibraryHost {
                     // The page's: a file for the person, a server's listing, songs landing (their
                     // bytes are the page's, dropped or read from another tab, and so is uploading),
                     // the album lookup's requests (the page's `fetch`; a cover scaled on its
-                    // canvas), and the service's (the page's client of each server holds its
-                    // session; a passkey is the browser's).
+                    // canvas), the page's own origin's requests, and a passkey (the browser's).
                     Effect::Keep { .. }
                     | Effect::Export { .. }
                     | Effect::ListTracks { .. }
@@ -233,6 +277,9 @@ impl LibraryHost {
             for job in jobs {
                 let _ = queue.send(job);
             }
+        }
+        for request in serve {
+            self.serve(request.id, request.effect);
         }
         sent
     }
@@ -909,7 +956,6 @@ mod tests {
         host.input(Input::Intent(Intent::OpenDialog {
             tab: jackbird_ui_engine::library::DialogTab::Rename,
             track: None,
-            editor: true,
         }));
         host.input(Input::Intent(Intent::RenamePattern {
             pattern: "Moved/%filename% (renamed)".into(),
@@ -973,7 +1019,6 @@ mod tests {
         host.input(Input::Intent(Intent::OpenDialog {
             tab: jackbird_ui_engine::library::DialogTab::Danger,
             track: None,
-            editor: true,
         }));
         let mut next = Some(host.input(Input::Intent(Intent::DeleteTracks { job: 5 })));
         let ended = loop {

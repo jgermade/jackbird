@@ -9,7 +9,9 @@
 // (crates/ui-engine/src/library/account.rs). Its `account` patches fill the store below; what this
 // module keeps is the engine's effects run with the page's own means: a server's API through its
 // client (lib/sources/service.ts, which holds the session's token), and a passkey's ceremony
-// through the browser's `navigator.credentials`.
+// through the browser's `navigator.credentials`. In the desktop app a server with an address is
+// asked by the app itself (P5 step 5: crates/ui-engine-host/src/service.rs), the tokens kept in
+// both (lib/ui-engine/library.ts); only the page's own origin and the passkeys come here.
 
 import { $reactive } from "jq79";
 import { creationOptions, credentialJson, passkeyProblem, requestOptions, type BrowserCredential } from "../helpers/passkeys";

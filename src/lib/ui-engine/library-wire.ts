@@ -239,7 +239,7 @@ export type LibraryIntent =
   | { type: "restored"; active: string | null }
   | { type: "play"; row?: string | null; track?: string | null; how: How }
   | { type: "saveTags"; job: number; root: string; items: SaveItem[]; scope?: Scope }
-  | { type: "openDialog"; tab: Tab; track?: string | null; editor: boolean }
+  | { type: "openDialog"; tab: Tab; track?: string | null }
   | { type: "closeDialog" }
   | { type: "dialogTab"; tab: Tab }
   | { type: "dialogTargets"; targets: string[] | null }
@@ -473,7 +473,7 @@ export type MenuFor =
   | { type: "shown"; artist?: string | null };
 
 /** What only the interface knows yet, given with the menu. */
-export type MenuFacts = { editor?: boolean; sendToIpod?: boolean };
+export type MenuFacts = { sendToIpod?: boolean };
 
 /** An item of a menu: its glyph and row are the interface's, by its id. */
 export type MenuItem = { id: string; label: Text; danger: boolean; rule: boolean; disabled: boolean };

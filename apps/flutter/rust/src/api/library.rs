@@ -12,7 +12,9 @@
 //!
 //! The effects the host hands to an interface are answered here: the session kept nowhere yet (F1),
 //! a list exported nowhere yet (F2 saves it), a server's library not listed. A folder's playlists
-//! are read and written natively (P3's step 4).
+//! are read and written natively (P3's step 4), and so are a server's API requests (P5's step 5:
+//! the account signs in; the tokens its answers bring come as `SessionToken` patches, for the app
+//! to keep, and go back with `library_token`). A passkey is the browser's: refused here.
 
 use crate::frb_generated::StreamSink;
 use jackbird_ui_engine::Text;
@@ -21,8 +23,8 @@ use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView,
-    MenuAct, MenuFacts, MenuFor, MenuItem, MineView, Moved, Notice, Outcome, Patch, PeopleView, PlayerAct,
+    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
+    LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineView, Moved, Notice, Outcome, Patch, PeopleView, PlayerAct,
     PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
@@ -184,6 +186,14 @@ pub enum LibraryPatch {
     },
     /// The app starts again (signed out, or the session ended).
     Reload,
+    /// A server's answer brought a session's token (or ended it): the app keeps it, and gives it
+    /// back with `library_token` when it starts again.
+    SessionToken {
+        /// The server's address.
+        server: String,
+        /// The token; none, forgotten.
+        token: Option<String>,
+    },
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -471,6 +481,13 @@ pub enum LibraryIntent {
         /// Its id.
         id: String,
     },
+    /// The account: signing in to a server, who is in (P5 step 5; its requests are asked natively).
+    Account {
+        /// What is done.
+        act: AccountAct,
+        /// A job waited on: a `JobDone` patch ends it.
+        job: Option<u64>,
+    },
 }
 
 impl From<LibraryIntent> for Intent {
@@ -531,6 +548,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ClearQueue => Intent::ClearQueue,
             LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
             LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
+            LibraryIntent::Account { act, job } => Intent::Account { act, job },
         }
     }
 }
@@ -561,7 +579,13 @@ impl Bridge {
                 let next = order.next;
                 let Some(one) = order.waiting.remove(&next) else { break };
                 order.next += 1;
-                let patches: Vec<LibraryPatch> = one.patches.into_iter().map(LibraryPatch::from).collect();
+                let tokens = one.tokens.into_iter().map(|kept| LibraryPatch::SessionToken {
+                    server: kept.server,
+                    token: kept.token,
+                });
+                // A session kept first: what follows may need it.
+                let patches: Vec<LibraryPatch> =
+                    tokens.chain(one.patches.into_iter().map(LibraryPatch::from)).collect();
                 if !patches.is_empty() {
                     let _ = self.patches.add(patches);
                 }
@@ -657,5 +681,12 @@ pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
 /// Whether the folders' `.meta/` may be written.
 pub fn library_may_write(may: bool) -> Result<(), String> {
     bridge()?.host.may_write(may);
+    Ok(())
+}
+
+/// The session's token the app keeps for a server (none: no session there): the engine's requests
+/// to that server send it.
+pub fn library_token(server: String, token: Option<String>) -> Result<(), String> {
+    bridge()?.host.token(&server, token);
     Ok(())
 }
