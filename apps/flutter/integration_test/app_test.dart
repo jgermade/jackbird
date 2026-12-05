@@ -17,7 +17,7 @@ import 'package:flutter/widgets.dart' show Image, Navigator, ResizeImage, ValueK
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:jackbird/deck/deck.dart' show Tabs;
-import 'package:jackbird/library/sheet.dart' show AlbumCard;
+import 'package:jackbird/library/sheet.dart' show AlbumHead;
 import 'package:jackbird/main.dart' as app;
 import 'package:jackbird/src/rust/api/library.dart' show LibraryIntent, libraryDrop, libraryIntent, openLibraryFolder;
 import 'package:jackbird/src/rust/api/library_wire.dart' show DialogTab, PlaylistMode;
@@ -57,7 +57,7 @@ void main() {
     // Details shows the whole root's albums (nothing current yet), their covers drawn from the
     // folder's files (the tag fixtures have some).
     expect(find.byKey(const ValueKey('sheet')), findsOneWidget);
-    expect(find.byType(AlbumCard), findsWidgets);
+    expect(find.byType(AlbumHead), findsWidgets);
     if (!again) {
       expect(
         find.byWidgetPredicate((widget) => widget is Image && widget.image is ResizeImage),

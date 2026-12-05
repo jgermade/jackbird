@@ -50,20 +50,96 @@ class Sheet extends StatelessWidget {
         Expanded(
           child: empty
               ? const Prompt()
-              : ListView(
-                  key: const ValueKey('sheet'),
-                  padding: EdgeInsets.all(context.rem(DeckRem.space3)),
-                  children: [
-                    if (listing)
-                      for (final list in model.lists) ListCardView(model: model, list: list)
-                    else
-                      for (final album in model.albums) AlbumCard(model: model, album: album),
-                  ],
-                ),
+              // One line each (a card's head, a disc's label, a song), built only when in view: a
+              // large root's scope can be one album of thousands of songs.
+              : _lazy(context, listing),
         ),
       ],
     );
   }
+
+  Widget _lazy(BuildContext context, bool listing) {
+    final lines = listing
+        ? [for (final list in model.lists) () => ListCardView(model: model, list: list)]
+        : [for (final album in model.albums) ...albumLines(model, album)];
+    return ListView.builder(
+      key: const ValueKey('sheet'),
+      padding: EdgeInsets.all(context.rem(DeckRem.space3)),
+      itemCount: lines.length,
+      itemBuilder: (context, at) => lines[at](),
+    );
+  }
+}
+
+/// An album of the scope as Details' lines: its head (cover, who and when), then its discs'
+/// labels and songs, each line a slice of the album's card.
+List<Widget Function()> albumLines(LibraryModel model, AlbumView album) {
+  final held = model.tracks[model.active?.id] ?? const <String, Track>{};
+  final parts = <Widget Function()>[
+    for (final disc in album.discs) ...[
+      if (album.discs.length > 1) () => _DiscLabel(number: disc.number.toInt()),
+      for (final id in disc.trackIds)
+        if (held[id] case final track?) () => SongRow(model: model, track: track, albumArtist: album.artist),
+    ],
+  ];
+  return [
+    () => CardSlice(
+      key: ValueKey('album:${album.key}'),
+      first: true,
+      last: parts.isEmpty,
+      child: AlbumHead(model: model, album: album),
+    ),
+    for (final (at, part) in parts.indexed) () => CardSlice(last: at == parts.length - 1, child: part()),
+  ];
+}
+
+/// A slice of a card (a `Panel`'s frame): its top edge on the first, its bottom on the last.
+class CardSlice extends StatelessWidget {
+  const CardSlice({super.key, this.first = false, this.last = false, required this.child});
+  final bool first;
+  final bool last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final radius = context.rem(DeckRem.radiusMd);
+    final space = context.rem(DeckRem.space4);
+    // The whole frame drawn, its open edges past the slice and clipped away.
+    final past = 2 * (radius + DeckPx.borderWidth);
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? space : 0),
+      child: ClipRect(
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: first ? 0 : -past,
+              bottom: last ? 0 : -past,
+              child: DeckBox(
+                color: tone.surface,
+                radius: BorderRadius.circular(radius),
+                border: Border.all(color: tone.border, width: DeckPx.borderWidth),
+              ),
+            ),
+            Padding(padding: EdgeInsets.fromLTRB(space, first ? space : 0, space, last ? space : 0), child: child),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscLabel extends StatelessWidget {
+  const _DiscLabel({required this.number});
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3), vertical: context.rem(DeckRem.space1)),
+    child: DeckText.legend(context, 'CD $number'),
+  );
 }
 
 /// Nothing in scope: what Details is for.
@@ -152,9 +228,9 @@ class Crumbs extends StatelessWidget {
   }
 }
 
-/// An album of the scope: its cover, who and when, then its discs' songs.
-class AlbumCard extends StatelessWidget {
-  const AlbumCard({super.key, required this.model, required this.album});
+/// An album's head in Details: its cover, who and when, how many songs, and a key that plays it.
+class AlbumHead extends StatelessWidget {
+  const AlbumHead({super.key, required this.model, required this.album});
   final LibraryModel model;
   final AlbumView album;
 
@@ -162,80 +238,56 @@ class AlbumCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = context.tone;
     final root = model.active?.id;
-    final held = model.tracks[root] ?? const <String, Track>{};
     final count = album.discs.fold(0, (sum, disc) => sum + disc.trackIds.length);
     final line = [
       album.artist.isEmpty ? words('album.unknownArtist') : album.artist,
       album.year,
       album.genre,
     ].where((part) => part.isNotEmpty).join(' · ');
-    return Padding(
-      padding: EdgeInsets.only(bottom: context.rem(DeckRem.space4)),
-      child: Panel(
-        key: ValueKey('album:${album.key}'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return MenuArea(
+      model: model,
+      target: MenuFor.album(title: album.title, tracks: [for (final disc in album.discs) ...disc.trackIds]),
+      child: Padding(
+        padding: EdgeInsets.all(context.rem(DeckRem.space3)),
+        child: Row(
           children: [
-            MenuArea(
-              model: model,
-              target: MenuFor.album(title: album.title, tracks: [for (final disc in album.discs) ...disc.trackIds]),
-              child: Padding(
-                padding: EdgeInsets.all(context.rem(DeckRem.space3)),
-                child: Row(
-                  children: [
-                    Cover(root: root, cover: album.coverDataUrl, size: 4.5),
-                    SizedBox(width: context.rem(DeckRem.space3)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            album.title,
-                            style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
-                          ),
-                          SizedBox(height: context.rem(DeckRem.space1)),
-                          Text(line, style: DeckText.sans(context, color: tone.fgMuted)),
-                          SizedBox(height: context.rem(DeckRem.space1)),
-                          Text(counted('tracks.count', count), style: DeckText.mono(context)),
-                        ],
-                      ),
-                    ),
-                    // The album played from its first song, the queue named after it.
-                    if (root != null)
-                      DeckKey(
-                        key: ValueKey('play-album:${album.key}'),
-                        label: words('lists.playLabel', {'name': album.title}),
-                        variant: KeyVariant.ghost,
-                        size: KeySize.sm,
-                        square: true,
-                        onPressed: () => model.send(
-                          engine.LibraryIntent.playTracks(
-                            root: root,
-                            tracks: [for (final disc in album.discs) ...disc.trackIds],
-                            at: 0,
-                            label: album.title,
-                            toggle: false,
-                            shuffle: false,
-                          ),
-                        ),
-                        child: const Glyph(Glyphs.play),
-                      ),
-                  ],
-                ),
+            Cover(root: root, cover: album.coverDataUrl, size: 4.5),
+            SizedBox(width: context.rem(DeckRem.space3)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    album.title,
+                    style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
+                  ),
+                  SizedBox(height: context.rem(DeckRem.space1)),
+                  Text(line, style: DeckText.sans(context, color: tone.fgMuted)),
+                  SizedBox(height: context.rem(DeckRem.space1)),
+                  Text(counted('tracks.count', count), style: DeckText.mono(context)),
+                ],
               ),
             ),
-            for (final disc in album.discs) ...[
-              if (album.discs.length > 1)
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.rem(DeckRem.space3),
-                    vertical: context.rem(DeckRem.space1),
+            // The album played from its first song, the queue named after it.
+            if (root != null)
+              DeckKey(
+                key: ValueKey('play-album:${album.key}'),
+                label: words('lists.playLabel', {'name': album.title}),
+                variant: KeyVariant.ghost,
+                size: KeySize.sm,
+                square: true,
+                onPressed: () => model.send(
+                  engine.LibraryIntent.playTracks(
+                    root: root,
+                    tracks: [for (final disc in album.discs) ...disc.trackIds],
+                    at: 0,
+                    label: album.title,
+                    toggle: false,
+                    shuffle: false,
                   ),
-                  child: DeckText.legend(context, 'CD ${disc.number.toInt()}'),
                 ),
-              for (final id in disc.trackIds)
-                if (held[id] case final track?) SongRow(model: model, track: track, albumArtist: album.artist),
-            ],
+                child: const Glyph(Glyphs.play),
+              ),
           ],
         ),
       ),
@@ -411,37 +463,43 @@ class Found extends StatelessWidget {
         ),
       ),
     );
-    return ListView(
-      key: const ValueKey('found'),
-      children: [
-        if (found.total == 0 && found.artists.isEmpty && found.albums.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(context.rem(DeckRem.space4)),
-            child: Text(words('search.none'), style: DeckText.sans(context, color: tone.fgMuted)),
-          ),
-        if (found.artists.isNotEmpty) ...[head('search.artists'), for (final one in found.artists) group(one)],
-        if (found.albums.isNotEmpty) ...[head('search.albums'), for (final one in found.albums) group(one)],
-        if (found.results.isNotEmpty) ...[
-          head('search.songs'),
-          for (final result in found.results)
-            ListRow(
-              key: ValueKey('found:song:${result.id}'),
-              label: result.title,
-              sub: [
-                result.artist.isEmpty ? words('album.unknownArtist') : result.artist,
-                result.album,
-              ].where((part) => part.isNotEmpty).join(' - '),
-              meta: result.duration,
-              format: result.codec,
-              onSelect: () {
-                if (root != null) {
-                  model.send(engine.LibraryIntent.showTrack(root: root, track: result.id, details: true));
-                }
-                chosen();
-              },
-            ),
-        ],
+    // Built as they come into view, as the songs found can be thousands.
+    final lines = <Widget Function()>[
+      if (found.total == 0 && found.artists.isEmpty && found.albums.isEmpty)
+        () => Padding(
+          padding: EdgeInsets.all(context.rem(DeckRem.space4)),
+          child: Text(words('search.none'), style: DeckText.sans(context, color: tone.fgMuted)),
+        ),
+      if (found.artists.isNotEmpty) ...[
+        () => head('search.artists'),
+        for (final one in found.artists) () => group(one),
       ],
+      if (found.albums.isNotEmpty) ...[() => head('search.albums'), for (final one in found.albums) () => group(one)],
+      if (found.results.isNotEmpty) ...[
+        () => head('search.songs'),
+        for (final result in found.results)
+          () => ListRow(
+            key: ValueKey('found:song:${result.id}'),
+            label: result.title,
+            sub: [
+              result.artist.isEmpty ? words('album.unknownArtist') : result.artist,
+              result.album,
+            ].where((part) => part.isNotEmpty).join(' - '),
+            meta: result.duration,
+            format: result.codec,
+            onSelect: () {
+              if (root != null) {
+                model.send(engine.LibraryIntent.showTrack(root: root, track: result.id, details: true));
+              }
+              chosen();
+            },
+          ),
+      ],
+    ];
+    return ListView.builder(
+      key: const ValueKey('found'),
+      itemCount: lines.length,
+      itemBuilder: (context, at) => lines[at](),
     );
   }
 }
