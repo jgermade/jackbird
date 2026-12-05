@@ -6,7 +6,6 @@
 
 import { $computed, $toRaw } from "jq79";
 import type { Levels } from "../helpers/levels";
-import { shuffledOrder } from "../helpers/order";
 import { dialogTrackIds } from "../helpers/selection";
 import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Scope, WizardTreeRow } from "../types";
 import { t } from "./i18n";
@@ -236,13 +235,10 @@ export function detailPlayList(): { trackIds: string[]; label: string } {
   return { trackIds, label: scope.label };
 }
 
-/** Plays tracks of the active root in an order of chance, the queue named after no list. */
+/** Plays tracks of the active root in an order of chance (the engine's), the queue named after no list. */
 export function shuffleTrackIds(trackIds: readonly string[]): void {
   const root = current();
-  if (!root || trackIds.length === 0) return;
-  const order = shuffledOrder(trackIds.length, Math.floor(Math.random() * trackIds.length));
-  // Mixed, it is no longer the list in its order: the queue is not named after it (the owner, 2026-11-25).
-  playTrackIds(order.map((at) => trackIds[at]), "");
+  if (root && trackIds.length > 0) act({ type: "playTracks", root: root.id, tracks: [...trackIds], shuffle: true });
 }
 
 /** Plays a list's songs from one of them (Details' Lists): the one playing pauses or resumes. */

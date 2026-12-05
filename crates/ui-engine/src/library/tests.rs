@@ -1482,6 +1482,7 @@ fn the_queue_goes_on_in_its_order_and_repeats() {
         at: 0,
         label: "Mine".into(),
         toggle: true,
+        shuffle: false,
     }));
     assert_eq!(played(&output), Some((tracks.clone(), 0)));
     assert_eq!(library.queue_view().label, Some(Text::plain("Mine")));
@@ -1533,6 +1534,7 @@ fn the_queue_is_edited_and_follows_the_library() {
         at: 0,
         label: String::new(),
         toggle: false,
+        shuffle: false,
     }));
     assert_eq!(library.queue_view().label, None);
     let ids = |library: &Library| -> Vec<String> {
@@ -1601,6 +1603,7 @@ fn a_disc_waiting_replaces_the_queue_once_it_is_saved() {
         at: 0,
         label: "B".into(),
         toggle: false,
+        shuffle: false,
     }));
     assert!(library.queue_view().asking);
     // Saved first: the dialog closed unsaved, nothing plays.
@@ -1625,6 +1628,7 @@ fn a_disc_waiting_replaces_the_queue_once_it_is_saved() {
         at: 0,
         label: "B".into(),
         toggle: false,
+        shuffle: false,
     }));
     library.input(intent(Intent::AnswerReplace {
         choice: Some(Replace::Save),
@@ -3909,6 +3913,7 @@ fn a_play_counts_once_and_a_reload_comes_back_where_it_was() {
         at: 0,
         label: "A".into(),
         toggle: false,
+        shuffle: false,
     }));
     let progress = |library: &mut Library, key: &str, at: f64| {
         library.input(intent(Intent::TrackProgress {
@@ -4032,4 +4037,25 @@ fn the_sound_is_told_as_preferences_keep_it() {
         crossfade_seconds: serde_json::Value::Null,
     }));
     assert_eq!(library.queue_view().sound, Sound::default());
+}
+
+#[test]
+fn details_shuffle_plays_every_track_once_in_an_order_of_chance() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let tracks: Vec<String> = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"].map(String::from).into();
+    let output = library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: tracks.clone(),
+        at: 2,
+        label: "Mine".into(),
+        toggle: false,
+        shuffle: true,
+    }));
+    let (mut ids, index) = played(&output).expect("it plays");
+    assert_eq!(index, 0, "from the first of the order");
+    assert_eq!(player_acts(&output), vec![PlayerAct::Play]);
+    assert_eq!(library.queue_view().label, None, "named after no list");
+    ids.sort();
+    assert_eq!(ids, tracks, "every track once");
 }

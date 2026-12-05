@@ -192,7 +192,7 @@ export type LibraryIntent =
   | { type: "tracksGone"; root: string; tracks: string[] }
   | { type: "openMenu"; target: MenuFor; facts?: MenuFacts }
   | { type: "chooseMenu"; id: string }
-  | { type: "playTracks"; root: string; tracks: string[]; at?: number; label?: string; toggle?: boolean }
+  | { type: "playTracks"; root: string; tracks: string[]; at?: number; label?: string; toggle?: boolean; shuffle?: boolean }
   | { type: "queueAt"; at: number }
   | { type: "queueAdvanced"; at: number }
   | { type: "queueNext" }

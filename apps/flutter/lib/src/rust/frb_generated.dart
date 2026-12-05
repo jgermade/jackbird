@@ -1117,44 +1117,55 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           how: dco_decode_how(raw[3]),
         );
       case 20:
-        return LibraryIntent_QueueAt(at: dco_decode_u_32(raw[1]));
+        return LibraryIntent_PlayTracks(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+          at: dco_decode_u_32(raw[3]),
+          label: dco_decode_String(raw[4]),
+          toggle: dco_decode_bool(raw[5]),
+          shuffle: dco_decode_bool(raw[6]),
+        );
       case 21:
-        return LibraryIntent_QueueNext();
+        return LibraryIntent_ShuffleQueue();
       case 22:
-        return LibraryIntent_QueuePrevious();
+        return LibraryIntent_QueueAt(at: dco_decode_u_32(raw[1]));
       case 23:
-        return LibraryIntent_TrackEnded();
+        return LibraryIntent_QueueNext();
       case 24:
-        return LibraryIntent_Playing(on_: dco_decode_bool(raw[1]));
+        return LibraryIntent_QueuePrevious();
       case 25:
+        return LibraryIntent_TrackEnded();
+      case 26:
+        return LibraryIntent_Playing(on_: dco_decode_bool(raw[1]));
+      case 27:
         return LibraryIntent_TrackProgress(
           key: dco_decode_String(raw[1]),
           at: dco_decode_f_64(raw[2]),
           length: dco_decode_f_64(raw[3]),
         );
-      case 26:
+      case 28:
         return LibraryIntent_TurnRepeat();
-      case 27:
+      case 29:
         return LibraryIntent_RestorePlayback(
           saved: dco_decode_opt_String(raw[1]),
         );
-      case 28:
+      case 30:
         return LibraryIntent_Sound(
           transition: dco_decode_transition(raw[1]),
           crossfadeSeconds: dco_decode_f_64(raw[2]),
         );
-      case 29:
+      case 31:
         return LibraryIntent_AnswerReplace(
           choice: dco_decode_opt_box_autoadd_replace(raw[1]),
         );
-      case 30:
+      case 32:
         return LibraryIntent_ClearQueue();
-      case 31:
+      case 33:
         return LibraryIntent_OpenMenu(
           target: dco_decode_box_autoadd_menu_for(raw[1]),
           facts: dco_decode_box_autoadd_menu_facts(raw[2]),
         );
-      case 32:
+      case 34:
         return LibraryIntent_ChooseMenu(id: dco_decode_String(raw[1]));
       default:
         throw Exception("unreachable");
@@ -3330,18 +3341,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_how = sse_decode_how(deserializer);
         return LibraryIntent_Play(row: var_row, track: var_track, how: var_how);
       case 20:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        var var_at = sse_decode_u_32(deserializer);
+        var var_label = sse_decode_String(deserializer);
+        var var_toggle = sse_decode_bool(deserializer);
+        var var_shuffle = sse_decode_bool(deserializer);
+        return LibraryIntent_PlayTracks(
+          root: var_root,
+          tracks: var_tracks,
+          at: var_at,
+          label: var_label,
+          toggle: var_toggle,
+          shuffle: var_shuffle,
+        );
+      case 21:
+        return LibraryIntent_ShuffleQueue();
+      case 22:
         var var_at = sse_decode_u_32(deserializer);
         return LibraryIntent_QueueAt(at: var_at);
-      case 21:
-        return LibraryIntent_QueueNext();
-      case 22:
-        return LibraryIntent_QueuePrevious();
       case 23:
-        return LibraryIntent_TrackEnded();
+        return LibraryIntent_QueueNext();
       case 24:
+        return LibraryIntent_QueuePrevious();
+      case 25:
+        return LibraryIntent_TrackEnded();
+      case 26:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_Playing(on_: var_on_);
-      case 25:
+      case 27:
         var var_key = sse_decode_String(deserializer);
         var var_at = sse_decode_f_64(deserializer);
         var var_length = sse_decode_f_64(deserializer);
@@ -3350,28 +3378,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           at: var_at,
           length: var_length,
         );
-      case 26:
+      case 28:
         return LibraryIntent_TurnRepeat();
-      case 27:
+      case 29:
         var var_saved = sse_decode_opt_String(deserializer);
         return LibraryIntent_RestorePlayback(saved: var_saved);
-      case 28:
+      case 30:
         var var_transition = sse_decode_transition(deserializer);
         var var_crossfadeSeconds = sse_decode_f_64(deserializer);
         return LibraryIntent_Sound(
           transition: var_transition,
           crossfadeSeconds: var_crossfadeSeconds,
         );
-      case 29:
+      case 31:
         var var_choice = sse_decode_opt_box_autoadd_replace(deserializer);
         return LibraryIntent_AnswerReplace(choice: var_choice);
-      case 30:
+      case 32:
         return LibraryIntent_ClearQueue();
-      case 31:
+      case 33:
         var var_target = sse_decode_box_autoadd_menu_for(deserializer);
         var var_facts = sse_decode_box_autoadd_menu_facts(deserializer);
         return LibraryIntent_OpenMenu(target: var_target, facts: var_facts);
-      case 32:
+      case 34:
         var var_id = sse_decode_String(deserializer);
         return LibraryIntent_ChooseMenu(id: var_id);
       default:
@@ -6151,50 +6179,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_String(row, serializer);
         sse_encode_opt_String(track, serializer);
         sse_encode_how(how, serializer);
-      case LibraryIntent_QueueAt(at: final at):
+      case LibraryIntent_PlayTracks(
+        root: final root,
+        tracks: final tracks,
+        at: final at,
+        label: final label,
+        toggle: final toggle,
+        shuffle: final shuffle,
+      ):
         sse_encode_i_32(20, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
+        sse_encode_u_32(at, serializer);
+        sse_encode_String(label, serializer);
+        sse_encode_bool(toggle, serializer);
+        sse_encode_bool(shuffle, serializer);
+      case LibraryIntent_ShuffleQueue():
+        sse_encode_i_32(21, serializer);
+      case LibraryIntent_QueueAt(at: final at):
+        sse_encode_i_32(22, serializer);
         sse_encode_u_32(at, serializer);
       case LibraryIntent_QueueNext():
-        sse_encode_i_32(21, serializer);
-      case LibraryIntent_QueuePrevious():
-        sse_encode_i_32(22, serializer);
-      case LibraryIntent_TrackEnded():
         sse_encode_i_32(23, serializer);
-      case LibraryIntent_Playing(on_: final on_):
+      case LibraryIntent_QueuePrevious():
         sse_encode_i_32(24, serializer);
+      case LibraryIntent_TrackEnded():
+        sse_encode_i_32(25, serializer);
+      case LibraryIntent_Playing(on_: final on_):
+        sse_encode_i_32(26, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_TrackProgress(
         key: final key,
         at: final at,
         length: final length,
       ):
-        sse_encode_i_32(25, serializer);
+        sse_encode_i_32(27, serializer);
         sse_encode_String(key, serializer);
         sse_encode_f_64(at, serializer);
         sse_encode_f_64(length, serializer);
       case LibraryIntent_TurnRepeat():
-        sse_encode_i_32(26, serializer);
+        sse_encode_i_32(28, serializer);
       case LibraryIntent_RestorePlayback(saved: final saved):
-        sse_encode_i_32(27, serializer);
+        sse_encode_i_32(29, serializer);
         sse_encode_opt_String(saved, serializer);
       case LibraryIntent_Sound(
         transition: final transition,
         crossfadeSeconds: final crossfadeSeconds,
       ):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(30, serializer);
         sse_encode_transition(transition, serializer);
         sse_encode_f_64(crossfadeSeconds, serializer);
       case LibraryIntent_AnswerReplace(choice: final choice):
-        sse_encode_i_32(29, serializer);
+        sse_encode_i_32(31, serializer);
         sse_encode_opt_box_autoadd_replace(choice, serializer);
       case LibraryIntent_ClearQueue():
-        sse_encode_i_32(30, serializer);
+        sse_encode_i_32(32, serializer);
       case LibraryIntent_OpenMenu(target: final target, facts: final facts):
-        sse_encode_i_32(31, serializer);
+        sse_encode_i_32(33, serializer);
         sse_encode_box_autoadd_menu_for(target, serializer);
         sse_encode_box_autoadd_menu_facts(facts, serializer);
       case LibraryIntent_ChooseMenu(id: final id):
-        sse_encode_i_32(32, serializer);
+        sse_encode_i_32(34, serializer);
         sse_encode_String(id, serializer);
     }
   }

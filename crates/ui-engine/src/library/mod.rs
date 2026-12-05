@@ -661,6 +661,9 @@ pub enum Intent {
         /// The one playing pauses or resumes.
         #[serde(default)]
         toggle: bool,
+        /// In an order of chance, the queue named after no list (`at` and `label` unused).
+        #[serde(default)]
+        shuffle: bool,
     },
     /// A track of the queue chosen: it plays (the current one pauses or resumes).
     QueueAt {
@@ -1829,7 +1832,14 @@ impl Library {
                 at,
                 label,
                 toggle,
-            } => self.play_tracks_at(&root, &tracks, at, &label, toggle),
+                shuffle,
+            } => {
+                if shuffle {
+                    self.shuffle_tracks(&root, &tracks)
+                } else {
+                    self.play_tracks_at(&root, &tracks, at, &label, toggle)
+                }
+            }
             Intent::QueueAt { at } => self.queue_at(at),
             Intent::QueueAdvanced { at } => self.queue_advanced(at),
             Intent::QueueNext => self.queue_next(),

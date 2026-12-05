@@ -1,6 +1,6 @@
 //! The order the queue plays in, with repeat and shuffle: which tracks come after the current one,
-//! which one before it, and the shuffled order itself. Indices are the queue's. From
-//! `src/helpers/order.ts`.
+//! which one before it, and the shuffled order itself. Indices are the queue's. Once
+//! `src/helpers/order.ts` (deleted in P4).
 
 use serde::{Deserialize, Serialize};
 

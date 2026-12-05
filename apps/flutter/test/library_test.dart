@@ -90,9 +90,9 @@ void main() {
     model.onPlayed = (root, path) => plays.add('$root:$path');
     model.apply([
       LibraryPatch.queue(QueueView(
-        queue: PlaybackQueue(items: [QueueItem(rootId: 'a', trackId: 'x.mp3')], sourceLabel: ''),
+        queue: PlaybackQueue(items: [QueueItem(rootId: 'a', trackId: 'w.mp3'), QueueItem(rootId: 'a', trackId: 'x.mp3'), QueueItem(rootId: 'a', trackId: 'y.mp3', queued: true), QueueItem(rootId: 'a', trackId: 'z.mp3')], sourceLabel: ''),
         label: Text(key: '{text}', params: {'text': 'A'}, texts: {}),
-        index: 0,
+        index: 1,
         repeat: Repeat.off,
         upcoming: Uint32List(0),
         hasNext: false,
@@ -104,7 +104,8 @@ void main() {
       const LibraryPatch.player(act: PlayerAct.play),
       const LibraryPatch.played(root: 'a', path: 'x.mp3'),
     ]);
-    expect(model.queue?.queue?.items.single.trackId, 'x.mp3');
+    expect(model.currentKey, 'a:x.mp3');
+    expect([for (var at = 0; at < 4; at++) model.partOf(at)], [QueuePart.played, QueuePart.current, QueuePart.queued, QueuePart.suggested]);
     expect(acts, [PlayerAct.play]);
     expect(plays, ['a:x.mp3']);
   });

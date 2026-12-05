@@ -178,6 +178,30 @@ sealed class LibraryIntent with _$LibraryIntent {
     required How how,
   }) = LibraryIntent_Play;
 
+  /// Tracks of a root played from the `at`-th (an album or a list), or in an order of chance.
+  const factory LibraryIntent.playTracks({
+    /// Their root.
+    required String root,
+
+    /// The tracks, in the order they play.
+    required List<String> tracks,
+
+    /// The one to start from.
+    required int at,
+
+    /// The queue's name ("" for none).
+    required String label,
+
+    /// The one playing pauses or resumes.
+    required bool toggle,
+
+    /// In an order of chance, named after no list.
+    required bool shuffle,
+  }) = LibraryIntent_PlayTracks;
+
+  /// The shuffle key: what is left mixed.
+  const factory LibraryIntent.shuffleQueue() = LibraryIntent_ShuffleQueue;
+
   /// A track of the queue chosen: it plays (the current one pauses or resumes).
   const factory LibraryIntent.queueAt({
     /// Its place.

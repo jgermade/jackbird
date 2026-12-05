@@ -1,7 +1,7 @@
 //! The play queue as a list: tracks of any open roots, and which one is current. Every change
 //! gives a new position and leaves the one given untouched; an empty queue is none. After the
 //! current track, the ones queued on purpose, then the suggested ones (see `settle`). From
-//! `src/helpers/queue.ts`.
+//! `src/helpers/queue.ts` (deleted in P4).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

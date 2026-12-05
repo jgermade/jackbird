@@ -61,6 +61,22 @@ class LibraryModel extends ChangeNotifier {
   /// The queue, as the engine keeps it (its current track, what follows, the keys); null before any.
   QueueView? queue;
 
+  /// The current track's key (`root:track`), as the player loads it; null with nothing queued.
+  String? get currentKey {
+    final items = queue?.queue?.items;
+    final at = queue?.index ?? 0;
+    if (items == null || at >= items.length) return null;
+    return '${items[at].rootId}:${items[at].trackId}';
+  }
+
+  /// A queue row's part, as the queue's dialog shows it: played, playing, queued on purpose, or suggested.
+  QueuePart partOf(int at) {
+    final index = queue?.index ?? 0;
+    if (at < index) return QueuePart.played;
+    if (at == index) return QueuePart.current;
+    return queue?.queue?.items[at].queued == true ? QueuePart.queued : QueuePart.suggested;
+  }
+
   /// What the engine asks of the app's player (play, pause or resume, again from the start).
   void Function(PlayerAct act)? onPlayerAct;
 
@@ -168,3 +184,6 @@ class LibraryModel extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// A queue row's part (`LibraryModel.partOf`).
+enum QueuePart { played, current, queued, suggested }

@@ -116,7 +116,10 @@ moved a second, the page writes it into `sessionStorage`, and gives it back as i
 (`restorePlayback`). How one song follows another (normal, gapless, crossfade, and its length) is
 told to the engine by Preferences and comes back in the queue's view (`sound`), from which every
 player is configured; timing the fade stays each player's (`helpers/transition.ts`, `crates/audio`,
-the phone's). The queue's patch is applied at once, not at a
+the phone's). The landing page's two frames share the engine's queue: what one sends is told to
+the other's engine (`setQueue`), and the phone's play key is the windows' (`src/lib/mirror.ts`).
+Flutter's model keeps the queue's view and hands the player's acts, the plays counted and the
+music to keep to the app (`apps/flutter/lib/engine/library.dart`). The queue's patch is applied at once, not at a
 reading's pace, after any patch waiting before it (a rename's new ids), so the player never sees a
 track missing.
 

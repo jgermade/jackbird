@@ -374,6 +374,23 @@ pub enum LibraryIntent {
         /// What to do.
         how: How,
     },
+    /// Tracks of a root played from the `at`-th (an album or a list), or in an order of chance.
+    PlayTracks {
+        /// Their root.
+        root: String,
+        /// The tracks, in the order they play.
+        tracks: Vec<String>,
+        /// The one to start from.
+        at: u32,
+        /// The queue's name ("" for none).
+        label: String,
+        /// The one playing pauses or resumes.
+        toggle: bool,
+        /// In an order of chance, named after no list.
+        shuffle: bool,
+    },
+    /// The shuffle key: what is left mixed.
+    ShuffleQueue,
     /// A track of the queue chosen: it plays (the current one pauses or resumes).
     QueueAt {
         /// Its place.
@@ -458,6 +475,22 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::Search { query } => Intent::Search { query },
             LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
             LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
+            LibraryIntent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            } => Intent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            },
+            LibraryIntent::ShuffleQueue => Intent::ShuffleQueue,
             LibraryIntent::QueueAt { at } => Intent::QueueAt { at },
             LibraryIntent::QueueNext => Intent::QueueNext,
             LibraryIntent::QueuePrevious => Intent::QueuePrevious,

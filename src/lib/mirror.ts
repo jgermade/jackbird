@@ -2,7 +2,7 @@
 // (`?embed=phone`) follows them: over a BroadcastChannel (the two frames share the origin) the
 // windows tell the phone what they play (the queue and the track, whether it plays, where it is,
 // what the display shows, the spectrum's levels), and the phone tells the windows what it changes
-// (the queue, the track, repeat and shuffle) and its play key. The phone then plays nothing
+// (the queue, the track and repeat) and its play key. The phone then plays nothing
 // itself. A phone with no windows to answer it (the frame opened alone) plays by itself after a
 // moment. See RECORD/2026-11-12.landing-page.WIP.md (2026-11-12 19:40 UTC).
 
@@ -33,12 +33,12 @@ export function sendCommand(name: "toggle" | "play"): void {
   channel?.postMessage({ type: "command", name });
 }
 
-type Order = { queue: unknown; index: number; repeat: string; shuffle: boolean; order: number[] };
+type Order = { queue: unknown; index: number; repeat: string };
 
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value ?? null));
 const orderNow = (): Order => {
   const raw = $toRaw(playback);
-  return plain({ queue: raw.queue, index: raw.index, repeat: raw.repeat, shuffle: raw.shuffle, order: raw.order });
+  return plain({ queue: raw.queue, index: raw.index, repeat: raw.repeat });
 };
 
 /**
@@ -54,7 +54,7 @@ export async function startMirror(): Promise<boolean> {
   const leading = embedKind === "windows";
   channel = new BroadcastChannel(CHANNEL);
 
-  // The order (queue, track, repeat, shuffle) goes both ways, whole; what was just received is not
+  // The order (queue, track, repeat) goes both ways, whole; what was just received is not
   // sent back.
   let seen = "";
   let joined = leading;
@@ -75,8 +75,6 @@ export async function startMirror(): Promise<boolean> {
     void playback.queue;
     void playback.index;
     void playback.repeat;
-    void playback.shuffle;
-    void playback.order;
     sendOrder();
   });
 

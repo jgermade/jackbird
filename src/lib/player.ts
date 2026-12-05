@@ -977,7 +977,7 @@ export function turnRepeat(): void {
 /**
  * The shuffle key, an action (the owner, 2026-11-25): what is left in the queue mixed, all of it
  * queued now and the queue no longer named after its list. Each press mixes again; no mode is
- * left on (`playback.shuffle` stays off, its order empty).
+ * left on.
  */
 export function shuffleQueue(): void {
   act({ type: "shuffleQueue" });

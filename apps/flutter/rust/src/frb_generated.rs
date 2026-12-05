@@ -1583,23 +1583,42 @@ impl SseDecode for crate::api::library::LibraryIntent {
                 };
             }
             20 => {
+                let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
+                let mut var_at = <u32>::sse_decode(deserializer);
+                let mut var_label = <String>::sse_decode(deserializer);
+                let mut var_toggle = <bool>::sse_decode(deserializer);
+                let mut var_shuffle = <bool>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::PlayTracks {
+                    root: var_root,
+                    tracks: var_tracks,
+                    at: var_at,
+                    label: var_label,
+                    toggle: var_toggle,
+                    shuffle: var_shuffle,
+                };
+            }
+            21 => {
+                return crate::api::library::LibraryIntent::ShuffleQueue;
+            }
+            22 => {
                 let mut var_at = <u32>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::QueueAt { at: var_at };
             }
-            21 => {
+            23 => {
                 return crate::api::library::LibraryIntent::QueueNext;
             }
-            22 => {
+            24 => {
                 return crate::api::library::LibraryIntent::QueuePrevious;
             }
-            23 => {
+            25 => {
                 return crate::api::library::LibraryIntent::TrackEnded;
             }
-            24 => {
+            26 => {
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Playing { on: var_on_ };
             }
-            25 => {
+            27 => {
                 let mut var_key = <String>::sse_decode(deserializer);
                 let mut var_at = <f64>::sse_decode(deserializer);
                 let mut var_length = <f64>::sse_decode(deserializer);
@@ -1609,14 +1628,14 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     length: var_length,
                 };
             }
-            26 => {
+            28 => {
                 return crate::api::library::LibraryIntent::TurnRepeat;
             }
-            27 => {
+            29 => {
                 let mut var_saved = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RestorePlayback { saved: var_saved };
             }
-            28 => {
+            30 => {
                 let mut var_transition = <crate::api::library_wire::Transition>::sse_decode(deserializer);
                 let mut var_crossfadeSeconds = <f64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Sound {
@@ -1624,14 +1643,14 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     crossfade_seconds: var_crossfadeSeconds,
                 };
             }
-            29 => {
+            31 => {
                 let mut var_choice = <Option<crate::api::library_wire::Replace>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::AnswerReplace { choice: var_choice };
             }
-            30 => {
+            32 => {
                 return crate::api::library::LibraryIntent::ClearQueue;
             }
-            31 => {
+            33 => {
                 let mut var_target = <crate::api::library_wire::MenuFor>::sse_decode(deserializer);
                 let mut var_facts = <crate::api::library_wire::MenuFacts>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::OpenMenu {
@@ -1639,7 +1658,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     facts: var_facts,
                 };
             }
-            32 => {
+            34 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ChooseMenu { id: var_id };
             }
@@ -4529,47 +4548,65 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 how.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library::LibraryIntent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            } => [
+                20.into_dart(),
+                root.into_into_dart().into_dart(),
+                tracks.into_into_dart().into_dart(),
+                at.into_into_dart().into_dart(),
+                label.into_into_dart().into_dart(),
+                toggle.into_into_dart().into_dart(),
+                shuffle.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::LibraryIntent::ShuffleQueue => [21.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::QueueAt { at } => {
-                [20.into_dart(), at.into_into_dart().into_dart()].into_dart()
+                [22.into_dart(), at.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::QueueNext => [21.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::QueuePrevious => [22.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::TrackEnded => [23.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::QueueNext => [23.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::QueuePrevious => [24.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::TrackEnded => [25.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::Playing { on } => {
-                [24.into_dart(), on.into_into_dart().into_dart()].into_dart()
+                [26.into_dart(), on.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::TrackProgress { key, at, length } => [
-                25.into_dart(),
+                27.into_dart(),
                 key.into_into_dart().into_dart(),
                 at.into_into_dart().into_dart(),
                 length.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::TurnRepeat => [26.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::TurnRepeat => [28.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::RestorePlayback { saved } => {
-                [27.into_dart(), saved.into_into_dart().into_dart()].into_dart()
+                [29.into_dart(), saved.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::Sound {
                 transition,
                 crossfade_seconds,
             } => [
-                28.into_dart(),
+                30.into_dart(),
                 transition.into_into_dart().into_dart(),
                 crossfade_seconds.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::AnswerReplace { choice } => {
-                [29.into_dart(), choice.into_into_dart().into_dart()].into_dart()
+                [31.into_dart(), choice.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::ClearQueue => [30.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearQueue => [32.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::OpenMenu { target, facts } => [
-                31.into_dart(),
+                33.into_dart(),
                 target.into_into_dart().into_dart(),
                 facts.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                [32.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [34.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -6647,58 +6684,77 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <Option<String>>::sse_encode(track, serializer);
                 <crate::api::library_wire::How>::sse_encode(how, serializer);
             }
-            crate::api::library::LibraryIntent::QueueAt { at } => {
+            crate::api::library::LibraryIntent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            } => {
                 <i32>::sse_encode(20, serializer);
+                <String>::sse_encode(root, serializer);
+                <Vec<String>>::sse_encode(tracks, serializer);
+                <u32>::sse_encode(at, serializer);
+                <String>::sse_encode(label, serializer);
+                <bool>::sse_encode(toggle, serializer);
+                <bool>::sse_encode(shuffle, serializer);
+            }
+            crate::api::library::LibraryIntent::ShuffleQueue => {
+                <i32>::sse_encode(21, serializer);
+            }
+            crate::api::library::LibraryIntent::QueueAt { at } => {
+                <i32>::sse_encode(22, serializer);
                 <u32>::sse_encode(at, serializer);
             }
             crate::api::library::LibraryIntent::QueueNext => {
-                <i32>::sse_encode(21, serializer);
-            }
-            crate::api::library::LibraryIntent::QueuePrevious => {
-                <i32>::sse_encode(22, serializer);
-            }
-            crate::api::library::LibraryIntent::TrackEnded => {
                 <i32>::sse_encode(23, serializer);
             }
-            crate::api::library::LibraryIntent::Playing { on } => {
+            crate::api::library::LibraryIntent::QueuePrevious => {
                 <i32>::sse_encode(24, serializer);
+            }
+            crate::api::library::LibraryIntent::TrackEnded => {
+                <i32>::sse_encode(25, serializer);
+            }
+            crate::api::library::LibraryIntent::Playing { on } => {
+                <i32>::sse_encode(26, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::TrackProgress { key, at, length } => {
-                <i32>::sse_encode(25, serializer);
+                <i32>::sse_encode(27, serializer);
                 <String>::sse_encode(key, serializer);
                 <f64>::sse_encode(at, serializer);
                 <f64>::sse_encode(length, serializer);
             }
             crate::api::library::LibraryIntent::TurnRepeat => {
-                <i32>::sse_encode(26, serializer);
+                <i32>::sse_encode(28, serializer);
             }
             crate::api::library::LibraryIntent::RestorePlayback { saved } => {
-                <i32>::sse_encode(27, serializer);
+                <i32>::sse_encode(29, serializer);
                 <Option<String>>::sse_encode(saved, serializer);
             }
             crate::api::library::LibraryIntent::Sound {
                 transition,
                 crossfade_seconds,
             } => {
-                <i32>::sse_encode(28, serializer);
+                <i32>::sse_encode(30, serializer);
                 <crate::api::library_wire::Transition>::sse_encode(transition, serializer);
                 <f64>::sse_encode(crossfade_seconds, serializer);
             }
             crate::api::library::LibraryIntent::AnswerReplace { choice } => {
-                <i32>::sse_encode(29, serializer);
+                <i32>::sse_encode(31, serializer);
                 <Option<crate::api::library_wire::Replace>>::sse_encode(choice, serializer);
             }
             crate::api::library::LibraryIntent::ClearQueue => {
-                <i32>::sse_encode(30, serializer);
+                <i32>::sse_encode(32, serializer);
             }
             crate::api::library::LibraryIntent::OpenMenu { target, facts } => {
-                <i32>::sse_encode(31, serializer);
+                <i32>::sse_encode(33, serializer);
                 <crate::api::library_wire::MenuFor>::sse_encode(target, serializer);
                 <crate::api::library_wire::MenuFacts>::sse_encode(facts, serializer);
             }
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                <i32>::sse_encode(32, serializer);
+                <i32>::sse_encode(34, serializer);
                 <String>::sse_encode(id, serializer);
             }
             _ => {

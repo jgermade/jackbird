@@ -8,7 +8,7 @@
 
 use super::shelf::{How, ToPlay};
 use super::{Library, Patch};
-use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, upcoming};
+use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, shuffled_order, upcoming};
 use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
     PlaybackQueue, QueueItem, QueuePosition, add_to, clear_played, clear_upcoming, drop_items, has_queued, jump_to,
@@ -331,6 +331,21 @@ impl Library {
 
     /// Tracks of a root played from the `at`-th (an album or a list of Details, mixed or not);
     /// with `toggle`, the one playing pauses or resumes instead.
+    /// Tracks of a root played in an order of chance (Details' Shuffle): the queue named after no
+    /// list, as mixed it is no longer the list in its order (the owner, 2026-11-25).
+    pub(super) fn shuffle_tracks(&mut self, root: &str, tracks: &[String]) {
+        if tracks.is_empty() {
+            return;
+        }
+        let total = tracks.len() as i64;
+        let first = ((self.chance() * total as f64).floor() as i64).min(total - 1);
+        let order: Vec<String> = shuffled_order(total, first, || self.chance())
+            .into_iter()
+            .map(|at| tracks[at as usize].clone())
+            .collect();
+        self.play_tracks_at(root, &order, 0, "", false);
+    }
+
     pub(super) fn play_tracks_at(&mut self, root: &str, tracks: &[String], at: u32, label: &str, toggle: bool) {
         let Some(track) = tracks.get(at as usize) else { return };
         if toggle
@@ -472,15 +487,17 @@ impl Library {
     }
 
     /// What is left in the queue mixed, all of it queued now, the queue no longer named.
-    pub(super) fn shuffle_queue(&mut self) {
+    /// A chance from 0 to 1, from the clock's randomness.
+    fn chance(&self) -> f64 {
         let mut bytes = [0u8; 16];
-        let mut chance = || {
-            self.clock.random(&mut bytes);
-            let mut word = [0u8; 8];
-            word.copy_from_slice(&bytes[..8]);
-            (u64::from_le_bytes(word) >> 11) as f64 / (1u64 << 53) as f64
-        };
-        let next = shuffle_upcoming(&self.player.position, &mut chance);
+        self.clock.random(&mut bytes);
+        let mut word = [0u8; 8];
+        word.copy_from_slice(&bytes[..8]);
+        (u64::from_le_bytes(word) >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    pub(super) fn shuffle_queue(&mut self) {
+        let next = shuffle_upcoming(&self.player.position, || self.chance());
         self.put_position(next, None, false);
     }
 
