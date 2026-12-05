@@ -238,6 +238,42 @@ class AudioProps {
           kind == other.kind;
 }
 
+/// The family library's backups (owners).
+class Backups {
+  /// Where they are kept.
+  final String folder;
+
+  /// Its snapshots, oldest first.
+  final List<String> snapshots;
+
+  /// The scrub.
+  final JobState scrub;
+
+  /// The export.
+  final JobState export_;
+
+  const Backups({
+    required this.folder,
+    required this.snapshots,
+    required this.scrub,
+    required this.export_,
+  });
+
+  @override
+  int get hashCode =>
+      folder.hashCode ^ snapshots.hashCode ^ scrub.hashCode ^ export_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Backups &&
+          runtimeType == other.runtimeType &&
+          folder == other.folder &&
+          snapshots == other.snapshots &&
+          scrub == other.scrub &&
+          export_ == other.export_;
+}
+
 /// A release found, and how well it fits the files, 0 to 100.
 class Candidate {
   /// Its summary.
@@ -329,6 +365,51 @@ class Caps {
           allTracks == other.allTracks &&
           family == other.family &&
           shared == other.shared;
+}
+
+/// A change in the log.
+class Change {
+  /// When (seconds).
+  final double at;
+
+  /// Who.
+  final String person;
+
+  /// What (`save`, `rename`…).
+  final String action;
+
+  /// The root.
+  final String root;
+
+  /// The file.
+  final String path;
+
+  const Change({
+    required this.at,
+    required this.person,
+    required this.action,
+    required this.root,
+    required this.path,
+  });
+
+  @override
+  int get hashCode =>
+      at.hashCode ^
+      person.hashCode ^
+      action.hashCode ^
+      root.hashCode ^
+      path.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Change &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          person == other.person &&
+          action == other.action &&
+          root == other.root &&
+          path == other.path;
 }
 
 /// The release chosen.
@@ -807,6 +888,99 @@ enum How {
 
   /// Nothing: the interface wants the list (a menu's).
   list,
+}
+
+/// The instance's settings (owners).
+class InstanceSettings {
+  /// Whether people sign in.
+  final bool signin;
+
+  /// Its address for people.
+  final String address;
+
+  /// Whether the home network reaches it.
+  final bool network;
+
+  /// The proxies it trusts.
+  final List<String> proxies;
+
+  const InstanceSettings({
+    required this.signin,
+    required this.address,
+    required this.network,
+    required this.proxies,
+  });
+
+  @override
+  int get hashCode =>
+      signin.hashCode ^ address.hashCode ^ network.hashCode ^ proxies.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InstanceSettings &&
+          runtimeType == other.runtimeType &&
+          signin == other.signin &&
+          address == other.address &&
+          network == other.network &&
+          proxies == other.proxies;
+}
+
+/// A job in the background (the scrub, the export): under way, or how the last one ended.
+class JobState {
+  /// Whether it is under way.
+  final bool running;
+
+  /// Done so far.
+  final BigInt done;
+
+  /// In all.
+  final BigInt total;
+
+  /// When the last one ended (ms).
+  final double? at;
+
+  /// Why it stopped, if it failed.
+  final String? error;
+
+  /// What went wrong in it: the scrub's damaged files, the export's songs not written.
+  final BigInt problems;
+
+  /// The export's songs written.
+  final BigInt written;
+
+  const JobState({
+    required this.running,
+    required this.done,
+    required this.total,
+    this.at,
+    this.error,
+    required this.problems,
+    required this.written,
+  });
+
+  @override
+  int get hashCode =>
+      running.hashCode ^
+      done.hashCode ^
+      total.hashCode ^
+      at.hashCode ^
+      error.hashCode ^
+      problems.hashCode ^
+      written.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JobState &&
+          runtimeType == other.runtimeType &&
+          running == other.running &&
+          done == other.done &&
+          total == other.total &&
+          at == other.at &&
+          error == other.error &&
+          problems == other.problems &&
+          written == other.written;
 }
 
 /// One of one's passkeys, or of one's keys for other apps.
@@ -1477,6 +1651,93 @@ enum Pane {
 
   /// Details.
   details,
+}
+
+/// The people panel as the interfaces show it (the server's details' tabs).
+class PeopleView {
+  /// Whether it shows (its jobs are followed only then).
+  final bool open;
+
+  /// The people.
+  final List<Me> list;
+
+  /// The log of changes.
+  final List<Change> log;
+
+  /// Email, once set up.
+  final SmtpShown? smtp;
+
+  /// The instance's settings (owners).
+  final InstanceSettings? settings;
+
+  /// Whether a request of the person's is under way.
+  final bool busy;
+
+  /// What failed.
+  final Text? error;
+
+  /// What was done.
+  final Text? notice;
+
+  /// The family library's trash.
+  final List<TrashedSong> trash;
+
+  /// Its backups.
+  final Backups? backups;
+
+  /// Turning sign-in on: the address the code went to, once asked for.
+  final String setupEmail;
+
+  /// Whether the code was sent (it is typed back).
+  final bool setupAsked;
+
+  const PeopleView({
+    required this.open,
+    required this.list,
+    required this.log,
+    this.smtp,
+    this.settings,
+    required this.busy,
+    this.error,
+    this.notice,
+    required this.trash,
+    this.backups,
+    required this.setupEmail,
+    required this.setupAsked,
+  });
+
+  @override
+  int get hashCode =>
+      open.hashCode ^
+      list.hashCode ^
+      log.hashCode ^
+      smtp.hashCode ^
+      settings.hashCode ^
+      busy.hashCode ^
+      error.hashCode ^
+      notice.hashCode ^
+      trash.hashCode ^
+      backups.hashCode ^
+      setupEmail.hashCode ^
+      setupAsked.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PeopleView &&
+          runtimeType == other.runtimeType &&
+          open == other.open &&
+          list == other.list &&
+          log == other.log &&
+          smtp == other.smtp &&
+          settings == other.settings &&
+          busy == other.busy &&
+          error == other.error &&
+          notice == other.notice &&
+          trash == other.trash &&
+          backups == other.backups &&
+          setupEmail == other.setupEmail &&
+          setupAsked == other.setupAsked;
 }
 
 /// One file of the chosen release's plan, as the table shows it.
@@ -2632,6 +2893,57 @@ enum SignInStep {
   code,
 }
 
+/// Email as the service shows it (its password never: only whether there is one).
+class SmtpShown {
+  /// The server.
+  final String host;
+
+  /// Its port.
+  final int port;
+
+  /// `starttls`, `tls` or `none`.
+  final String security;
+
+  /// Who signs in to it.
+  final String username;
+
+  /// Who the mail is from.
+  final String from;
+
+  /// Whether a password is kept.
+  final bool password;
+
+  const SmtpShown({
+    required this.host,
+    required this.port,
+    required this.security,
+    required this.username,
+    required this.from,
+    required this.password,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      port.hashCode ^
+      security.hashCode ^
+      username.hashCode ^
+      from.hashCode ^
+      password.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SmtpShown &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          port == other.port &&
+          security == other.security &&
+          username == other.username &&
+          from == other.from &&
+          password == other.password;
+}
+
 /// How one song follows another (Preferences › Sound), as every player is told.
 class Sound {
   /// As it always did, without a pause, or crossfaded.
@@ -2922,6 +3234,41 @@ enum Transition {
 
   /// Crossfaded.
   crossfade,
+}
+
+/// A song in the family library's trash.
+class TrashedSong {
+  /// Its id.
+  final BigInt id;
+
+  /// Where it was.
+  final String path;
+
+  /// Who removed it.
+  final String by;
+
+  /// When (seconds).
+  final double at;
+
+  const TrashedSong({
+    required this.id,
+    required this.path,
+    required this.by,
+    required this.at,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ path.hashCode ^ by.hashCode ^ at.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrashedSong &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          path == other.path &&
+          by == other.by &&
+          at == other.at;
 }
 
 /// One row of the library's tree (`WizardTreeRow`).

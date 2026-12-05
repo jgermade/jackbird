@@ -16,6 +16,7 @@ mod drops;
 mod find;
 mod lookup;
 mod menus;
+mod people;
 mod player;
 mod playlist;
 mod rename;
@@ -38,6 +39,7 @@ pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
 };
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
+pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleView, SmtpShown, TrashedSong};
 pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use rename::{Direction, Moved, RenameView};
@@ -655,6 +657,15 @@ pub enum Intent {
         #[serde(default)]
         job: Option<u64>,
     },
+    /// The people panel's: the people, email, sign-in's setup, the log, the trash and the
+    /// backups (library/people.rs).
+    People {
+        /// What is done.
+        act: PeopleAct,
+        /// A job the interface waits on: ended once the act's request is answered.
+        #[serde(default)]
+        job: Option<u64>,
+    },
     /// Tracks of a root played from the `at`-th, in place of the queue (an album or a list of
     /// Details, or them mixed): with `toggle`, the one playing pauses or resumes instead.
     PlayTracks {
@@ -985,7 +996,7 @@ pub enum Effect {
         /// The longer side's largest.
         max: u32,
     },
-    /// A request to a server's API (the account's, people's): `body` sent as JSON (a POST), or
+    /// A request to a server's API (the account's, people's), after `delay_ms`: `body` sent as JSON (a POST), or
     /// none (a GET), through the interface's client of the server at `server` (empty: the page's own
     /// origin), which holds the session: [`Outcome::Answered`] with the JSON answered (null: none),
     /// or [`Outcome::Failed`] with the service's code and message.
@@ -998,6 +1009,9 @@ pub enum Effect {
         body: Option<serde_json::Value>,
         /// What happens with the session's token.
         token: TokenUse,
+        /// How long to wait first (a job's progress, asked again).
+        #[serde(default)]
+        delay_ms: f64,
     },
     /// A passkey's ceremony, the browser's: one made (`create`) or one used to sign in, from the
     /// service's options: [`Outcome::Credential`], or [`Outcome::Failed`] with `passkey` (and the
@@ -1373,6 +1387,8 @@ pub enum Patch {
     },
     /// The account (library/account.rs).
     Account(Box<AccountView>),
+    /// The people panel (library/people.rs).
+    People(Box<PeopleView>),
     /// Someone signed in (`done`), or signing in was given up: whoever waited for it hears.
     SignedIn {
         /// Signed in.
@@ -1563,6 +1579,8 @@ enum Kind {
     },
     /// The account's, its server's address the wait's root.
     Account(account::Step, Option<u64>),
+    /// The people panel's, its server's address the wait's root.
+    People(people::Step, Option<u64>),
 }
 
 struct Wait {
@@ -1584,6 +1602,7 @@ struct Sent {
     lookup: Option<LookupView>,
     queue: Option<QueueView>,
     account: Option<AccountView>,
+    people: Option<PeopleView>,
     /// The music kept last (`None`: nothing kept yet).
     kept: Option<Option<KeptPlayback>>,
 }
@@ -1632,6 +1651,8 @@ pub struct Library {
     player: player::Player,
     /// Who is using the service.
     account: account::Account,
+    /// The people panel.
+    people: people::People,
     /// Whether the session is kept (once restored), what was kept last, and whether it is kept
     /// again whatever changed (a root read from a new source).
     keeping: bool,
@@ -1675,6 +1696,7 @@ impl Library {
             lists: playlist::Lists::default(),
             player: player::Player::default(),
             account: account::Account::default(),
+            people: people::People::default(),
             keeping: false,
             kept: None,
             keep_again: false,
@@ -1886,6 +1908,7 @@ impl Library {
             Intent::Restored { active } => self.restored(active),
             Intent::Play { row, track, how } => self.play(row.as_deref(), track.as_deref(), how),
             Intent::Account { act, job } => self.account_act(act, job, requests),
+            Intent::People { act, job } => self.people_act(act, job, requests),
             Intent::PlayTracks {
                 root,
                 tracks,
@@ -2085,6 +2108,10 @@ impl Library {
         }
         if let Kind::Account(step, job) = kind {
             self.account_done(root, step, job, done.outcome, requests);
+            return;
+        }
+        if let Kind::People(step, job) = kind {
+            self.people_done(root, step, job, done.outcome, requests);
             return;
         }
         let Some(current) = self.root(&root) else { return };
@@ -2807,6 +2834,11 @@ impl Library {
         if self.sent.account.as_ref() != Some(&account) {
             self.sent.account = Some(account.clone());
             patches.push(Patch::Account(Box::new(account)));
+        }
+        let people = self.people_view();
+        if self.sent.people.as_ref() != Some(&people) {
+            self.sent.people = Some(people.clone());
+            patches.push(Patch::People(Box::new(people)));
         }
         let kept = self.kept_playback();
         let keep = match (&kept, &self.sent.kept) {

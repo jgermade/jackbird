@@ -471,6 +471,9 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// Who is using the service (none here yet: the app speaks to no server before P5's end).
   const factory LibraryPatch.account(AccountView field0) = LibraryPatch_Account;
 
+  /// The people panel (none here yet, as the account).
+  const factory LibraryPatch.people(PeopleView field0) = LibraryPatch_People;
+
   /// Someone signed in, or signing in was given up.
   const factory LibraryPatch.signedIn({
     /// Signed in.

@@ -240,6 +240,9 @@ pub enum TokenUse {
     /// A sign-in: the body gets `token` (whether the client keeps a token: any server but the
     /// page's own origin), and the token answered is kept.
     Ask,
+    /// A token answered is kept, if the client keeps one (the one person of an open instance gets
+    /// a session once a second is added).
+    Keep,
     /// A sign-out: the token is forgotten after, however it went.
     Forget,
 }
@@ -317,24 +320,44 @@ impl Library {
 
     /// A request to the server spoken to now.
     fn service(&mut self, step: Step, path: &str, body: Option<Value>, token: TokenUse, requests: &mut Vec<Request>) {
-        let effect = Effect::Service {
-            server: self.account.server.clone(),
-            path: path.into(),
-            body,
-            token,
-        };
         // Reading one's account again is no part of the job that changed it.
         let job = if matches!(step, Step::Mine | Step::Keys) {
             None
         } else {
             self.account.job.take()
         };
+        self.ask_server(Kind::Account(step, job), path, body, token, 0.0, requests);
+    }
+
+    /// A request to the server spoken to now (after `delay_ms`), its answer waited for as `kind`,
+    /// under that server.
+    pub(super) fn ask_server(
+        &mut self,
+        kind: Kind,
+        path: &str,
+        body: Option<Value>,
+        token: TokenUse,
+        delay_ms: f64,
+        requests: &mut Vec<Request>,
+    ) {
+        let effect = Effect::Service {
+            server: self.account.server.clone(),
+            path: path.into(),
+            body,
+            token,
+            delay_ms,
+        };
         let wait = Wait {
             root: self.account.server.clone(),
             generation: 0,
-            kind: Kind::Account(step, job),
+            kind,
         };
         self.request(effect, Some(wait), requests);
+    }
+
+    /// The server spoken to now.
+    pub(super) fn server(&self) -> &str {
+        &self.account.server
     }
 
     /// The job at hand ended (none waits on it any more).

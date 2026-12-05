@@ -34,7 +34,7 @@
   void loadUsage()
   if (can("owner")) void loadServerUpdate()
   watchMachine(can("owner"))
-  if (can("admin")) void showPeople(can("owner"))
+  if (can("admin")) showPeople()
   $destroyed(() => {
     watchMachine(false)
     hidePeople()

@@ -180,6 +180,7 @@ class LibraryModel extends ChangeNotifier {
         case engine.LibraryPatch_JobDone():
         // The app speaks to no server yet (P5's end): no one signs in.
         case engine.LibraryPatch_Account():
+        case engine.LibraryPatch_People():
         case engine.LibraryPatch_SignedIn():
         case engine.LibraryPatch_Reload():
           break;

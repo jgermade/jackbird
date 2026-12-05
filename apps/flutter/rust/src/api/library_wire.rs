@@ -40,8 +40,10 @@ pub use jackbird_ui_engine::domain::types::TreeRowKind;
 pub use jackbird_ui_engine::domain::views::ViewLabels;
 pub use jackbird_ui_engine::library::AccountView;
 pub use jackbird_ui_engine::library::AlbumView;
+pub use jackbird_ui_engine::library::Backups;
 pub use jackbird_ui_engine::library::Candidate;
 pub use jackbird_ui_engine::library::Caps;
+pub use jackbird_ui_engine::library::Change;
 pub use jackbird_ui_engine::library::ChosenView;
 pub use jackbird_ui_engine::library::CopyTab;
 pub use jackbird_ui_engine::library::CopyView;
@@ -58,6 +60,8 @@ pub use jackbird_ui_engine::library::DropView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
+pub use jackbird_ui_engine::library::InstanceSettings;
+pub use jackbird_ui_engine::library::JobState;
 pub use jackbird_ui_engine::library::KeyInfo;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
@@ -70,6 +74,7 @@ pub use jackbird_ui_engine::library::MenuItem;
 pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::Pane;
+pub use jackbird_ui_engine::library::PeopleView;
 pub use jackbird_ui_engine::library::PlanView;
 pub use jackbird_ui_engine::library::PlayerAct;
 pub use jackbird_ui_engine::library::PlaylistChoice;
@@ -89,8 +94,10 @@ pub use jackbird_ui_engine::library::SessionInfo;
 pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShelfPatch;
 pub use jackbird_ui_engine::library::SignInStep;
+pub use jackbird_ui_engine::library::SmtpShown;
 pub use jackbird_ui_engine::library::Sound;
 pub use jackbird_ui_engine::library::TargetKind;
+pub use jackbird_ui_engine::library::TrashedSong;
 pub use jackbird_ui_engine::library::Writing;
 
 /// What a root's source can do, as the host tells it when the root is added.
@@ -1446,4 +1453,123 @@ pub struct _AccountView {
     pub keys: Vec<KeyInfo>,
     /// The key just made, shown once.
     pub new_key: String,
+}
+
+/// A change in the log.
+#[frb(mirror(Change))]
+pub struct _Change {
+    /// When (seconds).
+    pub at: f64,
+    /// Who.
+    pub person: String,
+    /// What (`save`, `rename`…).
+    pub action: String,
+    /// The root.
+    pub root: String,
+    /// The file.
+    pub path: String,
+}
+
+/// Email as the service shows it (its password never: only whether there is one).
+#[frb(mirror(SmtpShown))]
+pub struct _SmtpShown {
+    /// The server.
+    pub host: String,
+    /// Its port.
+    pub port: u32,
+    /// `starttls`, `tls` or `none`.
+    pub security: String,
+    /// Who signs in to it.
+    pub username: String,
+    /// Who the mail is from.
+    pub from: String,
+    /// Whether a password is kept.
+    pub password: bool,
+}
+
+/// The instance's settings (owners).
+#[frb(mirror(InstanceSettings))]
+pub struct _InstanceSettings {
+    /// Whether people sign in.
+    pub signin: bool,
+    /// Its address for people.
+    pub address: String,
+    /// Whether the home network reaches it.
+    pub network: bool,
+    /// The proxies it trusts.
+    pub proxies: Vec<String>,
+}
+
+/// A song in the family library's trash.
+#[frb(mirror(TrashedSong))]
+pub struct _TrashedSong {
+    /// Its id.
+    pub id: u64,
+    /// Where it was.
+    pub path: String,
+    /// Who removed it.
+    pub by: String,
+    /// When (seconds).
+    pub at: f64,
+}
+
+/// A job in the background (the scrub, the export): under way, or how the last one ended.
+#[frb(mirror(JobState))]
+pub struct _JobState {
+    /// Whether it is under way.
+    pub running: bool,
+    /// Done so far.
+    pub done: u64,
+    /// In all.
+    pub total: u64,
+    /// When the last one ended (ms).
+    pub at: Option<f64>,
+    /// Why it stopped, if it failed.
+    pub error: Option<String>,
+    /// What went wrong in it: the scrub's damaged files, the export's songs not written.
+    pub problems: u64,
+    /// The export's songs written.
+    pub written: u64,
+}
+
+/// The family library's backups (owners).
+#[frb(mirror(Backups))]
+pub struct _Backups {
+    /// Where they are kept.
+    pub folder: String,
+    /// Its snapshots, oldest first.
+    pub snapshots: Vec<String>,
+    /// The scrub.
+    pub scrub: JobState,
+    /// The export.
+    pub export: JobState,
+}
+
+/// The people panel as the interfaces show it (the server's details' tabs).
+#[frb(mirror(PeopleView))]
+pub struct _PeopleView {
+    /// Whether it shows (its jobs are followed only then).
+    pub open: bool,
+    /// The people.
+    pub list: Vec<Me>,
+    /// The log of changes.
+    pub log: Vec<Change>,
+    /// Email, once set up.
+    pub smtp: Option<SmtpShown>,
+    /// The instance's settings (owners).
+    pub settings: Option<InstanceSettings>,
+    /// Whether a request of the person's is under way.
+    pub busy: bool,
+    /// What failed.
+    pub error: Option<Text>,
+    /// What was done.
+    pub notice: Option<Text>,
+    /// The family library's trash.
+    pub trash: Vec<TrashedSong>,
+    /// Its backups.
+    pub backups: Option<Backups>,
+    /// Turning sign-in on: the address the code went to, once asked for.
+    pub setup_email: String,
+    /// Whether the code was sent (it is typed back).
+    pub setup_asked: bool,
 }

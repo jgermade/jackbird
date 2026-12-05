@@ -22,8 +22,8 @@ use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent, LookupView,
-    MenuAct, MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PlayerAct, PlaylistDialogView, QueueView,
-    Replace, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
+    MenuAct, MenuFacts, MenuFor, MenuItem, Moved, Notice, Outcome, Patch, PeopleView, PlayerAct, PlaylistDialogView,
+    QueueView, Replace, RootView, Scope, SearchView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
 use std::collections::{BTreeMap, HashMap};
@@ -171,6 +171,8 @@ pub enum LibraryPatch {
     },
     /// Who is using the service (none here yet: the app speaks to no server before P5's end).
     Account(AccountView),
+    /// The people panel (none here yet, as the account).
+    People(PeopleView),
     /// Someone signed in, or signing in was given up.
     SignedIn {
         /// Signed in.
@@ -266,6 +268,7 @@ impl From<Patch> for LibraryPatch {
             Patch::MenuAct(act) => LibraryPatch::MenuAct(act),
             Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
             Patch::Account(view) => LibraryPatch::Account(*view),
+            Patch::People(view) => LibraryPatch::People(*view),
             Patch::SignedIn { done } => LibraryPatch::SignedIn { done },
             Patch::Reload => LibraryPatch::Reload,
         }

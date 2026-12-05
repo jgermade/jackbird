@@ -175,6 +175,7 @@ export type Writing = { at: number; total: number; name: string };
 
 export type LibraryIntent =
   | { type: "account"; act: AccountAct; job?: number }
+  | { type: "people"; act: PeopleAct; job?: number }
   | {
       type: "addRoot";
       id?: string;
@@ -332,7 +333,7 @@ export type LibraryEffect =
   | { type: "sendStaged"; root: string; any: boolean }
   | { type: "fetch"; url: string; headers: Record<string, string>; delayMs: number }
   | { type: "fetchCover"; url: string; max: number }
-  | { type: "service"; server: string; path: string; body: unknown; token: TokenUse }
+  | { type: "service"; server: string; path: string; body: unknown; token: TokenUse; delayMs: number }
   | { type: "passkey"; create: boolean; options: { publicKey: Record<string, unknown> & { challenge: string } } };
 
 export type Inspection = {
@@ -437,6 +438,7 @@ export type LibraryPatch =
   | { part: "played"; root: string; path: string }
   | { part: "keepPlayback"; saved: string }
   | ({ part: "account" } & AccountView)
+  | ({ part: "people" } & PeopleView)
   | { part: "signedIn"; done: boolean }
   | { part: "reload" }
   | { part: "artists"; root: string; artists: Record<string, string> | null }
@@ -540,8 +542,8 @@ export type AccountView = {
   keys: KeyInfo[];
   newKey: string;
 };
-/** How a request to the service treats the session's token (`ask`: a sign-in; `forget`: a sign-out). */
-export type TokenUse = "send" | "ask" | "forget";
+/** How a request to the service treats the session's token (`ask`: a sign-in; `keep`: one answered kept; `forget`: a sign-out). */
+export type TokenUse = "send" | "ask" | "keep" | "forget";
 export type AccountAct =
   | { type: "start"; home: string }
   | { type: "followServer"; server: string | null; quiet?: boolean }
@@ -562,3 +564,48 @@ export type AccountAct =
   | { type: "removePasskey"; id: number }
   | { type: "addKey"; name: string }
   | { type: "removeKey"; id: number };
+
+/** The people panel (library/people.rs). */
+export type Change = { at: number; person: string; action: string; root: string; path: string };
+export type SmtpShown = { host: string; port: number; security: string; username: string; from: string; password: boolean };
+export type InstanceSettings = { signin: boolean; address: string; network: boolean; proxies: string[] };
+export type TrashedSong = { id: number; path: string; by: string; at: number };
+/** A job in the background: `problems` are the scrub's damaged files or the export's songs not written. */
+export type JobState = { running: boolean; done: number; total: number; at: number | null; error: string | null; problems: number; written: number };
+export type Backups = { folder: string; snapshots: string[]; scrub: JobState; export: JobState };
+export type PeopleView = {
+  open: boolean;
+  list: Me[];
+  log: Change[];
+  smtp: SmtpShown | null;
+  settings: InstanceSettings | null;
+  busy: boolean;
+  error: Text | null;
+  notice: Text | null;
+  trash: TrashedSong[];
+  backups: Backups | null;
+  setupEmail: string;
+  setupAsked: boolean;
+};
+export type PeopleAct =
+  | { type: "show" }
+  | { type: "hide" }
+  | { type: "loadPeople" }
+  | { type: "loadLog" }
+  | { type: "loadTrash" }
+  | { type: "loadBackups" }
+  | { type: "addPerson"; name: string; email: string; role: Role; lang: string }
+  | { type: "updatePerson"; id: number; name?: string; email?: string; role?: Role; quota?: number | null; lang: string }
+  | { type: "removePerson"; id: number }
+  | { type: "saveSmtp"; host: string; port: number; security: string; username: string; password: string; from: string }
+  | { type: "testSmtp"; to: string }
+  | { type: "saveSettings"; address?: string; network?: boolean }
+  | { type: "sendSetupCode"; email: string; lang: string }
+  | { type: "confirmSetupCode"; code: string; lang: string }
+  | { type: "cancelSetup" }
+  | { type: "signinOff" }
+  | { type: "restoreSong"; id: number }
+  | { type: "emptyTrash" }
+  | { type: "takeSnapshot" }
+  | { type: "startScrub" }
+  | { type: "exportLibrary"; path: string };

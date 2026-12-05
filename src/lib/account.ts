@@ -85,12 +85,14 @@ onAccount(
 /** A server's API, through its client; a passkey, through the browser. */
 onService(async (effect): Promise<LibraryOutcome> => {
   if (effect.type === "passkey") return ceremony(effect.create, effect.options);
+  if (effect.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, effect.delayMs));
   const client = serviceAt(effect.server);
   const signs = effect.token === "ask";
   const body = signs ? { ...(effect.body as object), token: client.usesToken } : effect.body;
   try {
     const json = await client.json<unknown>(effect.path, body === null || body === undefined ? undefined : post(body));
-    const token = signs ? (json as { token?: string | null } | null)?.token : null;
+    const keeps = signs || (effect.token === "keep" && client.usesToken);
+    const token = keeps ? (json as { token?: string | null } | null)?.token : null;
     if (token) client.setToken(token);
     return { type: "answered", json: json ?? null };
   } catch (error) {

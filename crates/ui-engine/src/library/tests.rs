@@ -4072,6 +4072,7 @@ fn services(output: &Output) -> Vec<(u64, String, String, Option<serde_json::Val
                 path,
                 body,
                 token,
+                ..
             } => Some((request.id, server.clone(), path.clone(), body.clone(), *token)),
             _ => None,
         })
@@ -4539,10 +4540,11 @@ fn the_accounts_wire() {
         path: "auth/state".into(),
         body: None,
         token: TokenUse::Ask,
+        delay_ms: 0.0,
     };
     assert_eq!(
         serde_json::to_value(&effect).unwrap(),
-        serde_json::json!({ "type": "service", "server": "", "path": "auth/state", "body": null, "token": "ask" })
+        serde_json::json!({ "type": "service", "server": "", "path": "auth/state", "body": null, "token": "ask", "delayMs": 0.0 })
     );
     let outcome: Outcome = serde_json::from_str(r#"{"type":"answered"}"#).unwrap();
     assert_eq!(
@@ -4615,4 +4617,257 @@ fn an_accounts_act_ends_its_job_once_answered() {
         message: "account.passkeyNotAllowed".into(),
     };
     assert_eq!(job_done(&done(&mut library, id, refused)), Some((3, false)));
+}
+
+fn people_act(library: &mut Library, act: PeopleAct) -> Output {
+    library.input(Input::Intent(Intent::People { act, job: None }))
+}
+
+fn people_of(output: &Output) -> Option<PeopleView> {
+    output.patches.iter().rev().find_map(|patch| match patch {
+        Patch::People(view) => Some((**view).clone()),
+        _ => None,
+    })
+}
+
+/// A library whose account is signed in on the home server as `role`.
+fn signed_in_as(role: &str) -> Library {
+    let mut library = library();
+    let asked = services(&act(&mut library, AccountAct::Start { home: String::new() }));
+    let me = serde_json::json!({ "id": 1, "name": "Olga", "role": role });
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "signin": true, "me": me })),
+    );
+    library
+}
+
+#[test]
+fn the_people_panel_reads_and_changes_the_people() {
+    let mut library = signed_in_as("owner");
+    let output = people_act(&mut library, PeopleAct::Show);
+    let asked = services(&output);
+    assert_eq!(
+        asked.iter().map(|asked| asked.2.as_str()).collect::<Vec<_>>(),
+        ["people", "smtp", "settings"]
+    );
+    assert!(people_of(&output).unwrap().open);
+    let list = serde_json::json!([{ "id": 1, "name": "Olga", "role": "owner" }, { "id": 2, "name": "Luis", "email": "l@x.es", "role": "editor" }]);
+    done(&mut library, asked[0].0, answered(list));
+    done(&mut library, asked[1].0, answered(serde_json::Value::Null));
+    let settings =
+        serde_json::json!({ "signin": true, "address": "https://m.example", "network": false, "proxies": [] });
+    let view = people_of(&done(&mut library, asked[2].0, answered(settings))).unwrap();
+    assert_eq!(view.list.len(), 2);
+    assert!(view.smtp.is_none());
+    assert_eq!(
+        view.settings.as_ref().map(|settings| settings.address.as_str()),
+        Some("https://m.example")
+    );
+
+    // Added and invited: said, the people read again; the one person's token kept, if any.
+    let output = people_act(
+        &mut library,
+        PeopleAct::AddPerson {
+            name: "Ana".into(),
+            email: "".into(),
+            role: Role::Listener,
+            lang: "es".into(),
+        },
+    );
+    let asked = services(&output);
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "name": "Ana", "email": null, "role": "listener", "lang": "es" }))
+    );
+    assert_eq!(asked[0].4, TokenUse::Keep);
+    assert!(people_of(&output).unwrap().busy);
+    let output = done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "person": {}, "invited": true })),
+    );
+    let view = people_of(&output).unwrap();
+    assert!(!view.busy);
+    assert_eq!(view.notice, Some(Text::new("people.invited")));
+    assert_eq!(services(&output)[0].2, "people");
+
+    // Only what changed is sent; a quota given as none is sent as null.
+    let update: Intent = serde_json::from_str(
+        r#"{"type":"people","act":{"type":"updatePerson","id":2,"name":"Luis","quota":null,"lang":"en"}}"#,
+    )
+    .unwrap();
+    let asked = services(&library.input(Input::Intent(update)));
+    assert_eq!(asked[0].2, "people/update");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "id": 2, "name": "Luis", "quota": null, "lang": "en" }))
+    );
+    let refused = Outcome::Failed {
+        code: "forbidden".into(),
+        message: "Not yours".into(),
+    };
+    let output = done(&mut library, asked[0].0, refused);
+    assert_eq!(people_of(&output).unwrap().error, Some(Text::plain("Not yours")));
+    assert_eq!(services(&output)[0].2, "people", "read again however it went");
+
+    let asked = services(&people_act(&mut library, PeopleAct::RemovePerson { id: 2 }));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        ("people/remove", &Some(serde_json::json!({ "id": 2 })))
+    );
+
+    // An admin's panel has no settings.
+    let mut library = signed_in_as("admin");
+    let asked = services(&people_act(&mut library, PeopleAct::Show));
+    assert_eq!(
+        asked.iter().map(|asked| asked.2.as_str()).collect::<Vec<_>>(),
+        ["people", "smtp"]
+    );
+}
+
+#[test]
+fn email_and_turning_sign_in_on() {
+    let mut library = signed_in_as("owner");
+    let smtp = PeopleAct::SaveSmtp {
+        host: "mail.x".into(),
+        port: 587,
+        security: "starttls".into(),
+        username: "u".into(),
+        password: "".into(),
+        from: "m@x".into(),
+    };
+    let asked = services(&people_act(&mut library, smtp));
+    assert_eq!(
+        asked[0].3.as_ref().unwrap().get("password"),
+        None,
+        "an empty password keeps the one there is"
+    );
+    let shown = serde_json::json!({ "host": "mail.x", "port": 587, "security": "starttls", "username": "u", "from": "m@x", "password": true });
+    let view = people_of(&done(&mut library, asked[0].0, answered(shown))).unwrap();
+    assert!(view.smtp.is_some_and(|smtp| smtp.password));
+    assert_eq!(view.notice, Some(Text::new("smtp.saved")));
+    let asked = services(&people_act(&mut library, PeopleAct::TestSmtp { to: "o@x".into() }));
+    let view = people_of(&done(&mut library, asked[0].0, answered(serde_json::Value::Null))).unwrap();
+    assert_eq!(view.notice, Some(Text::new("smtp.sent")));
+
+    let asked = services(&people_act(
+        &mut library,
+        PeopleAct::SaveSettings {
+            address: None,
+            network: Some(true),
+        },
+    ));
+    assert_eq!(asked[0].3, Some(serde_json::json!({ "network": true })));
+
+    let asked = services(&people_act(
+        &mut library,
+        PeopleAct::SendSetupCode {
+            email: "o@x".into(),
+            lang: "en".into(),
+        },
+    ));
+    let view = people_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "s1" })),
+    ))
+    .unwrap();
+    assert!(view.setup_asked && view.setup_email == "o@x");
+    let asked = services(&people_act(
+        &mut library,
+        PeopleAct::ConfirmSetupCode {
+            code: "654321".into(),
+            lang: "en".into(),
+        },
+    ));
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "attempt": "s1", "code": "654321", "lang": "en" }))
+    );
+    let refused = Outcome::Failed {
+        code: "code".into(),
+        message: "Wrong code".into(),
+    };
+    assert!(!done(&mut library, asked[0].0, refused).patches.contains(&Patch::Reload));
+    let asked = services(&people_act(
+        &mut library,
+        PeopleAct::ConfirmSetupCode {
+            code: "123456".into(),
+            lang: "en".into(),
+        },
+    ));
+    assert!(
+        done(&mut library, asked[0].0, answered(serde_json::json!({})))
+            .patches
+            .contains(&Patch::Reload)
+    );
+
+    let view = people_of(&people_act(&mut library, PeopleAct::CancelSetup)).unwrap();
+    assert!(!view.setup_asked && view.setup_email.is_empty());
+    let asked = services(&people_act(&mut library, PeopleAct::SigninOff));
+    assert_eq!(asked[0].3, Some(serde_json::json!({ "on": false })));
+}
+
+#[test]
+fn the_trash_and_the_backups() {
+    let mut library = signed_in_as("owner");
+    people_act(&mut library, PeopleAct::Show);
+    let asked = services(&people_act(&mut library, PeopleAct::LoadTrash));
+    let trash = serde_json::json!([{ "id": 4, "path": "A/b.mp3", "by": "Luis", "at": 1.0 }]);
+    assert_eq!(
+        people_of(&done(&mut library, asked[0].0, answered(trash)))
+            .unwrap()
+            .trash
+            .len(),
+        1
+    );
+    let asked = services(&people_act(&mut library, PeopleAct::RestoreSong { id: 4 }));
+    let output = done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+    assert_eq!(people_of(&output).unwrap().notice, Some(Text::new("trash.restored")));
+    assert_eq!(services(&output)[0].2, "library/trash", "read again");
+
+    // The scrub: followed while it runs, at the engine's pace, then no more.
+    let asked = services(&people_act(&mut library, PeopleAct::StartScrub));
+    assert_eq!(asked[0].2, "library/backups/scrub");
+    let output = done(&mut library, asked[0].0, answered(serde_json::Value::Null));
+    let follow = |output: &Output| {
+        output.requests.iter().find_map(|request| match &request.effect {
+            Effect::Service { path, delay_ms, .. } if path == "library/backups" => Some((request.id, *delay_ms)),
+            _ => None,
+        })
+    };
+    let (id, delay) = follow(&output).unwrap();
+    assert_eq!(delay, people::FOLLOW_MS);
+    let running = serde_json::json!({ "folder": "/b", "snapshots": ["s1"], "scrub": { "running": true, "done": 3, "total": 9 }, "export": {} });
+    let output = done(&mut library, id, answered(running));
+    let view = people_of(&output).unwrap();
+    let scrub = &view.backups.as_ref().unwrap().scrub;
+    assert!(scrub.running && scrub.done == 3 && scrub.total == 9);
+    let (id, _) = follow(&output).unwrap();
+    // Asked by hand meanwhile: still one asked again.
+    assert!(follow(&people_act(&mut library, PeopleAct::LoadBackups)).is_some_and(|(_, delay)| delay == 0.0));
+    let ended = serde_json::json!({ "scrub": { "running": false, "at": 5.0, "result": [{ "path": "x" }, { "path": "y" }] },
+        "export": { "at": 6.0, "result": { "written": 7, "failed": [{}] } } });
+    let output = done(&mut library, id, answered(ended));
+    assert!(follow(&output).is_none(), "no longer followed");
+    let backups = people_of(&output).unwrap().backups.unwrap();
+    assert_eq!(
+        (backups.scrub.problems, backups.export.written, backups.export.problems),
+        (2, 7, 1)
+    );
+    // The view read back as it was sent.
+    let again: Backups = serde_json::from_value(serde_json::to_value(&backups).unwrap()).unwrap();
+    assert_eq!(again, backups);
+
+    // Hidden: a job running is no longer followed.
+    let asked = services(&people_act(
+        &mut library,
+        PeopleAct::ExportLibrary { path: "/out".into() },
+    ));
+    let (id, _) = follow(&done(&mut library, asked[0].0, answered(serde_json::Value::Null))).unwrap();
+    people_act(&mut library, PeopleAct::Hide);
+    let running = serde_json::json!({ "export": { "running": true } });
+    assert!(follow(&done(&mut library, id, answered(running))).is_none());
 }
