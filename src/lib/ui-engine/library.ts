@@ -28,7 +28,6 @@
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
-import { emptySnapshot } from "../../helpers/snapshot";
 import type { Crumb, GroupingMode, ListCard, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import { Opaque } from "../opaque";
 import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
@@ -406,7 +405,7 @@ function apply(patch: LibraryPatch): void {
           loadingMetadata: true,
           loadedCount: 0,
           groupingMode: keep.groupingMode,
-          metaSnapshot: emptySnapshot(),
+          artistPictures: {},
           expandedAlbums: view.expandedAlbums,
           expandedDiscs: [],
           activeRowKey: view.activeRowKey,
@@ -453,15 +452,7 @@ function apply(patch: LibraryPatch): void {
           const known = new Set(tracks.map((track) => track.id));
           for (const track of patch.put) if (!known.has(track.id)) tracks.push(track);
         }
-        let metaSnapshot: MetaSnapshot = patch.meta ?? root.metaSnapshot;
-        const records = Object.entries(patch.records);
-        if (!patch.meta && (records.length > 0 || patch.removed.some((path) => path in root.metaSnapshot.tracks))) {
-          const kept: Record<string, MetaRecord> = { ...root.metaSnapshot.tracks };
-          for (const path of patch.removed) delete kept[path];
-          for (const [path, record] of records) kept[path] = record;
-          metaSnapshot = { ...root.metaSnapshot, tracks: kept };
-        }
-        return { ...root, tracks, metaSnapshot };
+        return { ...root, tracks };
       });
       break;
     }
@@ -532,9 +523,7 @@ function apply(patch: LibraryPatch): void {
           const to = renames.get(track.id);
           return to ? { ...track, id: to, relativePath: to, name: nameOf(to) } : track;
         });
-        const records: Record<string, MetaRecord> = {};
-        for (const [path, record] of Object.entries(root.metaSnapshot.tracks)) records[renames.get(path) ?? path] = record;
-        return { ...root, tracks, metaSnapshot: { ...root.metaSnapshot, tracks: records } };
+        return { ...root, tracks };
       });
       follower(patch.root, renames);
       break;
@@ -583,10 +572,16 @@ function apply(patch: LibraryPatch): void {
     }
     case "artists": {
       const artists = patch.artists ?? undefined;
-      library.roots = library.roots.map((root) => (root.id === patch.root ? { ...root, metaSnapshot: { ...root.metaSnapshot, artists } } : root));
+      library.roots = library.roots.map((root) => (root.id === patch.root ? { ...root, artistPictures: artists ?? {} } : root));
       // A desktop folder's pictures are in its `.meta/covers/`: the one the page has is written there.
       const vfs = held.get(patch.root)?.source.vfs;
-      if (nativeRoots.has(patch.root) && vfs) void writeCovers(vfs, { version: 1, tracks: {}, artists });
+      if (nativeRoots.has(patch.root) && vfs) {
+        void writeCovers(vfs, { version: 1, tracks: {}, artists });
+        for (const ref of Object.values(artists ?? {})) {
+          const name = refName(ref);
+          if (name) coverAt(name, vfs);
+        }
+      }
       break;
     }
     case "toast": {
@@ -735,13 +730,10 @@ function coversOf(patch: Extract<LibraryPatch, { part: "tracks" }>): void {
   if (!vfs) return;
   // A picture the page has that the folder lacks (one the editor set): written there, as the page's
   // own writing of `.meta/` did.
-  if (Object.keys(patch.records).length > 0) void writeCovers(vfs, { version: 1, tracks: patch.records });
+  // (Its songs changed one by one: a whole root's come from the folder.)
+  if (!patch.reset && patch.put.length > 0) void writeCovers(vfs, { version: 1, tracks: Object.fromEntries(patch.put.map((track) => [track.relativePath, { metadata: track.metadata } as MetaRecord])) });
   for (const track of patch.put) {
     const name = refName(track.metadata.coverDataUrl);
-    if (name) coverAt(name, vfs);
-  }
-  for (const ref of Object.values(patch.meta?.artists ?? {})) {
-    const name = refName(ref);
     if (name) coverAt(name, vfs);
   }
 }

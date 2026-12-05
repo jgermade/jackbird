@@ -161,7 +161,7 @@
   }
   const artistPictureSrc = (): string | null => {
     const artist = shownArtist()
-    return artist ? coverSrc(root()?.metaSnapshot.artists?.[artistName(artist.label)] ?? null) : null
+    return artist ? coverSrc(root()?.artistPictures[artistName(artist.label)] ?? null) : null
   }
   // What it shows, played: Play, Shuffle and its ⋮ (lib/workspace.ts `detailPlayList`).
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")

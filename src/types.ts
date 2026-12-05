@@ -199,7 +199,8 @@ export type RootWorkspace = {
   /** While loading, how many tracks the folder has (its walk's count): its tracks may not all be in the list yet. */
   total?: number;
   groupingMode: GroupingMode;
-  metaSnapshot: MetaSnapshot;
+  /** Its artists' pictures, by name without case (`MetaSnapshot.artists`, the engine's `artists` patch). */
+  artistPictures: Record<string, string>;
   expandedAlbums: string[];
   expandedDiscs: string[];
   activeRowKey: string | null;

@@ -44,7 +44,7 @@ export async function setArtistPicture(rootId: string, artist: string, file: Blo
  */
 export async function editArtistPicture(rootId: string, artist: string): Promise<void> {
   const root = $toRaw(library).roots.find((item) => item.id === rootId);
-  const current = coverSrc(root?.metaSnapshot.artists?.[artistName(artist)] ?? null);
+  const current = coverSrc(root?.artistPictures[artistName(artist)] ?? null);
   const result = await openPicture({ eyebrow: t("artist.dialogEyebrow"), title: artist, round: true, removable: !!current, max: 512, place: "modal" }, current);
   if (result !== undefined) await setArtistPicture(rootId, artist, result);
 }

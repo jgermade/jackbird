@@ -1330,7 +1330,8 @@ pub enum Patch {
         roots: Vec<RootView>,
     },
     /// A root's tracks: all of them again (`reset`), or those put (new or changed, by id) and
-    /// removed since the last patch. New ones go last, as the root holds them.
+    /// removed since the last patch. New ones go last, as the root holds them. (`.meta/` is the
+    /// engine's: written from its own snapshot, not sent.)
     Tracks {
         /// The root.
         root: String,
@@ -1338,14 +1339,11 @@ pub enum Patch {
         reset: bool,
         /// Tracks new or changed.
         put: Vec<Track>,
-        /// Tracks gone, by id (their records too, by path).
+        /// Tracks gone, by id.
         removed: Vec<String>,
-        /// With `reset`, the whole snapshot `.meta/` is written from.
-        meta: Option<MetaSnapshot>,
-        /// The records of the tracks put, by path, as `.meta/` holds them.
-        records: Ordered<MetaRecord>,
     },
-    /// A root's artists' pictures, as they changed.
+    /// A root's artists' pictures: as `.meta/` held them when the root came whole, then as they
+    /// changed.
     Artists {
         /// The root.
         root: String,
@@ -2825,26 +2823,17 @@ impl Library {
                         .cloned()
                         .collect()
                 };
-                let records = if root.reset {
-                    Ordered::default()
-                } else {
-                    put.iter()
-                        .filter_map(|track| {
-                            let path = &track.relative_path;
-                            root.snapshot
-                                .tracks
-                                .get(path)
-                                .map(|record| (path.clone(), record.clone()))
-                        })
-                        .collect()
-                };
+                if root.reset && root.snapshot.artists.is_some() {
+                    patches.push(Patch::Artists {
+                        root: root.id.clone(),
+                        artists: root.snapshot.artists.clone(),
+                    });
+                }
                 patches.push(Patch::Tracks {
                     root: root.id.clone(),
                     reset: root.reset,
                     put,
                     removed: std::mem::take(&mut root.removed),
-                    meta: root.reset.then(|| root.snapshot.clone()),
-                    records,
                 });
                 root.reset = false;
                 root.put.clear();

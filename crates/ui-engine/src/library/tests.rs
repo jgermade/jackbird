@@ -1159,46 +1159,33 @@ fn an_artists_picture_is_kept_said_and_written_when_asked() {
 }
 
 #[test]
-fn a_tracks_patch_carries_their_records() {
+fn a_root_read_whole_sends_its_artists_pictures_not_its_meta() {
     let mut library = library();
+    let mut artists = Ordered::default();
+    artists.set("ac/dc", "cover:acdc.jpg".to_string());
+    let meta = serialize_meta_snapshot(&MetaSnapshot {
+        version: 1,
+        tracks: Ordered::default(),
+        artists: Some(artists.clone()),
+    });
+    let output = opened(&mut library, Caps::default(), Some(meta));
+    let tracks = output
+        .patches
+        .iter()
+        .position(|patch| matches!(patch, Patch::Tracks { reset: true, .. }));
+    let pictures = output.patches.iter().position(
+        |patch| matches!(patch, Patch::Artists { root, artists: Some(sent) } if root == "r" && *sent == artists),
+    );
+    assert!(tracks.is_some() && pictures.is_some(), "{:?}", output.patches);
+    // Read without pictures, a root sends none.
+    let mut library = self::library();
     let output = opened(&mut library, Caps::default(), None);
-    let Some(Patch::Tracks { meta, .. }) = output
-        .patches
-        .iter()
-        .find(|patch| matches!(patch, Patch::Tracks { .. }))
-    else {
-        panic!("the tracks");
-    };
-    assert_eq!(
-        meta.as_ref().map(|meta| meta.tracks.len()),
-        Some(0),
-        "the whole snapshot on a reset"
+    assert!(
+        !output
+            .patches
+            .iter()
+            .any(|patch| matches!(patch, Patch::Artists { .. }))
     );
-    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
-    let output = done(
-        &mut library,
-        walk_id(&output),
-        Outcome::Walked {
-            files: vec![file("a.mp3", 1.0, 1.0)],
-        },
-    );
-    let read = id_of(&output, |effect| matches!(effect, Effect::Inspect { .. }));
-    let output = done(
-        &mut library,
-        read,
-        Outcome::Inspected {
-            inspection: inspection("s1", "One"),
-        },
-    );
-    let Some(Patch::Tracks { records, meta, .. }) = output
-        .patches
-        .iter()
-        .find(|patch| matches!(patch, Patch::Tracks { .. }))
-    else {
-        panic!("the tracks");
-    };
-    assert!(meta.is_none());
-    assert_eq!(records.get("a.mp3").map(|record| record.checksum.as_str()), Some("s1"));
 }
 
 // The shelf (P2, step 3): the tree, Details, the selection and the keys.

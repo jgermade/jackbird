@@ -5,7 +5,7 @@
 // writes_it`) and by this app's use.
 
 import type { Levels } from "../../helpers/levels";
-import type { AudioProps, Transition, Crumb, ListCard, LibraryView, MetaRecord, MetaSnapshot, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
@@ -429,8 +429,6 @@ export type LibraryPatch =
       reset: boolean;
       put: Track[];
       removed: string[];
-      meta: MetaSnapshot | null;
-      records: Record<string, MetaRecord>;
     }
   | { part: "playlists"; root: string; playlists: Playlist[] }
   | ({ part: "notice" } & Notice)

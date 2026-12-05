@@ -5,8 +5,7 @@
 //!
 //! Two types are the bridge's own, made from the engine's by an exhaustive conversion (a variant
 //! the engine gains or changes fails to compile here):
-//! - `LibraryPatch`: the engine's patches without the records `.meta/` holds (the host writes it;
-//!   an interface draws the tracks).
+//! - `LibraryPatch`: the engine's patches, as Dart reads them.
 //! - `LibraryIntent`: what an interface sends, the dialogs' included (P6 step 4). Opening a folder
 //!   is `open_library_folder`; what only a host sends (`record`, `saving`, the session's
 //!   `restored`) is not offered.
@@ -238,8 +237,6 @@ impl From<Patch> for LibraryPatch {
                 reset,
                 put,
                 removed,
-                meta: _,
-                records: _,
             } => LibraryPatch::Tracks {
                 root,
                 reset,
