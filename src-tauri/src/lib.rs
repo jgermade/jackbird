@@ -8,6 +8,7 @@
 
 #[cfg(desktop)]
 mod audio;
+mod engine;
 #[cfg(desktop)]
 mod ipod;
 mod media;
@@ -385,6 +386,12 @@ fn check_folder() -> Option<String> {
     std::env::var("JACKBIRD_CHECK_FOLDER").ok()
 }
 
+/// Whether the unattended check measures the library on its folder instead (`JACKBIRD_CHECK_MEASURE`, P2 step 7).
+#[tauri::command]
+fn check_measure() -> bool {
+    std::env::var_os("JACKBIRD_CHECK_MEASURE").is_some()
+}
+
 /// Whether this run of the unattended check is the one after a restart (`JACKBIRD_CHECK_RESTORE`).
 #[tauri::command]
 fn check_restore() -> bool {
@@ -406,6 +413,12 @@ fn check_report(app: AppHandle, report: String) {
 macro_rules! commands {
     ($($extra:path),*) => {
         tauri::generate_handler![
+            engine::engine_dispatch,
+            engine::engine_snapshot,
+            engine::library_input,
+            engine::library_reset,
+            engine::library_native,
+            engine::library_may_write,
             pick_folder,
             open_root,
             close_root,
@@ -426,6 +439,7 @@ macro_rules! commands {
             media_url,
             check_folder,
             check_restore,
+            check_measure,
             check_report,
             service::service_status,
             service::service_install,
@@ -487,10 +501,25 @@ pub fn run() {
         .invoke_handler(commands![]);
     builder
         .setup(|app| {
+            // The UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0): its host runs
+            // with the app; the spike page is its only interface yet.
+            app.manage(engine::start(app.handle()));
+            // The library's engine (P2, step 7): the page's, a desktop folder's effects run here.
+            app.manage(engine::start_library(app.handle()));
+            // `JACKBIRD_SPIKE=1` opens the UI engine's spike page in place of the app.
+            // With `JACKBIRD_SPIKE_FOLDER` too, it measures itself on that folder and reports
+            // (`check_report`).
+            let page = if std::env::var_os("JACKBIRD_SPIKE_FOLDER").is_some() {
+                "spike/ui-engine/index.html?measure"
+            } else if std::env::var_os("JACKBIRD_SPIKE").is_some() {
+                "spike/ui-engine/index.html"
+            } else {
+                "index.html"
+            };
             #[cfg(desktop)]
             {
                 app.manage(audio::Audio::start(app.handle().clone()));
-                let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into()))
                     .title("jackbird")
                     .inner_size(1280.0, 800.0)
                     .min_inner_size(360.0, 480.0)
@@ -505,7 +534,7 @@ pub fn run() {
                 window.build()?;
             }
             #[cfg(mobile)]
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into())).build()?;
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into())).build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

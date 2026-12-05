@@ -1,0 +1,852 @@
+{
+  "module": "playlists",
+  "cases": [
+    {
+      "name": "recorded",
+      "fn": "entryFor",
+      "calls": [
+        [
+          [
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Jazz/So What.mp3",
+            "raw": "Jazz/So What.mp3",
+            "title": "Miles Davis - So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "knows a playlist by its extension",
+      "fn": "isPlaylistFile",
+      "calls": [
+        [
+          [
+            "Playlists/Road.m3u8"
+          ],
+          true
+        ],
+        [
+          [
+            "OLD.M3U"
+          ],
+          true
+        ],
+        [
+          [
+            "song.mp3"
+          ],
+          false
+        ],
+        [
+          [
+            "notes.m3u.txt"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "puts a new playlist in Playlists/, its name made safe, and none for an empty name",
+      "fn": "newPlaylistPath",
+      "calls": [
+        [
+          [
+            " Road: Trip "
+          ],
+          "Playlists/Road_ Trip.m3u8"
+        ],
+        [
+          [
+            "  ..  "
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "puts a new playlist in Playlists/, its name made safe, and none for an empty name",
+      "fn": "pathTaken",
+      "calls": [
+        [
+          [
+            "Playlists/road.m3u8",
+            [
+              "Playlists/Road.m3u8"
+            ]
+          ],
+          true
+        ],
+        [
+          [
+            "Playlists/Road 2.m3u8",
+            [
+              "Playlists/Road.m3u8"
+            ]
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "gives a track's path, and Artist - Title, or the title, or nothing",
+      "fn": "entryFor",
+      "calls": [
+        [
+          [
+            {
+              "id": "Jazz/x.mp3",
+              "name": "x.mp3",
+              "relativePath": "Jazz/x.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Jazz/x.mp3",
+            "raw": "Jazz/x.mp3",
+            "title": "Miles Davis - So What"
+          }
+        ],
+        [
+          [
+            {
+              "id": "x.mp3",
+              "name": "x.mp3",
+              "relativePath": "x.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "x.mp3",
+            "raw": "x.mp3",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            {
+              "id": "x.mp3",
+              "name": "x.mp3",
+              "relativePath": "x.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "x.mp3",
+            "raw": "x.mp3"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "moves an entry, and leaves them as they were when out of range",
+      "fn": "moveEntry",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/c"
+              }
+            ],
+            0,
+            2
+          ],
+          [
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            },
+            {
+              "path": null,
+              "raw": "http://radio/c"
+            },
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/c"
+              }
+            ],
+            2,
+            0
+          ],
+          [
+            {
+              "path": null,
+              "raw": "http://radio/c"
+            },
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/c"
+              }
+            ],
+            0,
+            3
+          ],
+          [
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            },
+            {
+              "path": null,
+              "raw": "http://radio/c"
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/c"
+              }
+            ],
+            -1,
+            0
+          ],
+          [
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            },
+            {
+              "path": null,
+              "raw": "http://radio/c"
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/c"
+              }
+            ],
+            1,
+            1
+          ],
+          [
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            },
+            {
+              "path": null,
+              "raw": "http://radio/c"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "takes one out by its place, a duplicate staying",
+      "fn": "withoutEntry",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              },
+              {
+                "path": "B.mp3",
+                "raw": "B.mp3",
+                "title": "B"
+              },
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              }
+            ],
+            2
+          ],
+          [
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "B"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "writes a track's entry as other players read it",
+      "fn": "entryFor",
+      "calls": [
+        [
+          [
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Jazz/So What.mp3",
+            "raw": "Jazz/So What.mp3",
+            "title": "Miles Davis - So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "replaces the playlist at its path, or adds it",
+      "fn": "withPlaylist",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Playlists/Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "A.mp3",
+                    "raw": "A.mp3"
+                  }
+                ]
+              },
+              {
+                "path": "x.m3u",
+                "name": "x",
+                "entries": []
+              }
+            ],
+            {
+              "path": "Playlists/Road.m3u8",
+              "name": "Road",
+              "entries": [
+                {
+                  "path": "B.mp3",
+                  "raw": "B.mp3",
+                  "title": "B"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "path": "Playlists/Road.m3u8",
+              "name": "Road",
+              "entries": [
+                {
+                  "path": "B.mp3",
+                  "raw": "B.mp3",
+                  "title": "B"
+                }
+              ]
+            },
+            {
+              "path": "x.m3u",
+              "name": "x",
+              "entries": []
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "path": "x.m3u",
+                "name": "x",
+                "entries": []
+              }
+            ],
+            {
+              "path": "Playlists/Road.m3u8",
+              "name": "Road",
+              "entries": [
+                {
+                  "path": "A.mp3",
+                  "raw": "A.mp3"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "path": "x.m3u",
+              "name": "x",
+              "entries": []
+            },
+            {
+              "path": "Playlists/Road.m3u8",
+              "name": "Road",
+              "entries": [
+                {
+                  "path": "A.mp3",
+                  "raw": "A.mp3"
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "makes the list on the first like, and adds at its end",
+      "fn": "toggledLike",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Playlists/Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ],
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Liked.m3u8",
+            "name": "Liked",
+            "entries": [
+              {
+                "path": "Jazz/So What.mp3",
+                "raw": "Jazz/So What.mp3",
+                "title": "Miles Davis - So What"
+              }
+            ]
+          }
+        ],
+        [
+          [
+            [
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ],
+            {
+              "id": "Rock/B.mp3",
+              "name": "B.mp3",
+              "relativePath": "Rock/B.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "B",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Liked.m3u8",
+            "name": "Liked",
+            "entries": [
+              {
+                "path": "Jazz/So What.mp3",
+                "raw": "Jazz/So What.mp3",
+                "title": "Miles Davis - So What"
+              },
+              {
+                "path": "Rock/B.mp3",
+                "raw": "Rock/B.mp3",
+                "title": "B"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "makes the list on the first like, and adds at its end",
+      "fn": "entryFor",
+      "calls": [
+        [
+          [
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Jazz/So What.mp3",
+            "raw": "Jazz/So What.mp3",
+            "title": "Miles Davis - So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes every entry of a liked track out",
+      "fn": "entryFor",
+      "calls": [
+        [
+          [
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "Jazz/So What.mp3",
+            "raw": "Jazz/So What.mp3",
+            "title": "Miles Davis - So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes every entry of a liked track out",
+      "fn": "toggledLike",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "liked.m3u8",
+                "name": "liked",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  },
+                  {
+                    "path": "A.mp3",
+                    "raw": "A.mp3"
+                  },
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ],
+            {
+              "id": "Jazz/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Jazz/So What.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "path": "liked.m3u8",
+            "name": "liked",
+            "entries": [
+              {
+                "path": "A.mp3",
+                "raw": "A.mp3"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps a renamed playlist where it was, as .m3u8",
+      "fn": "renamedPlaylistPath",
+      "calls": [
+        [
+          [
+            "Playlists/Road.m3u8",
+            " Road: Trip "
+          ],
+          "Playlists/Road_ Trip.m3u8"
+        ],
+        [
+          [
+            "Mix.m3u",
+            "Calm"
+          ],
+          "Calm.m3u8"
+        ],
+        [
+          [
+            "Playlists/Road.m3u8",
+            "  ..  "
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

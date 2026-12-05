@@ -1,0 +1,28 @@
+[package]
+name = "jackbird-ui-engine"
+description = "jackbird's interface as logic and state, drawing nothing: intents in, effects and view models out, with no I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# CLDR's collation for the native hosts (feature `icu`, on by default); the wasm engine leaves it out
+# and sorts with the page's own `Intl.Collator` (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1).
+icu_collator = { version = "2", default-features = false, features = ["compiled_data"], optional = true }
+icu_locale_core = { version = "2", optional = true }
+# Search folds accents and marks (`domain::search`): Unicode's NFKD and general categories, on
+# every platform, the browser's too.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "2", default-features = false, features = ["compiled_data"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.145"
+# The wire's TypeScript, generated from these types (src/lib/ui-engine/wire.ts).
+ts-rs = "=12.0.1"
+
+[lints]
+workspace = true
+
+[features]
+default = ["icu"]
+icu = ["dep:icu_collator", "dep:icu_locale_core"]

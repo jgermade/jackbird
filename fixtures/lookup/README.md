@@ -1,7 +1,8 @@
 # Lookup fixtures
 
-Responses saved as the services gave them on 2026-11-25, for `src/helpers/lookup.test.ts`
-(RECORD/2026-11-03.deck-design-system.WIP.md, 2026-11-25, "the album lookup", L1):
+Responses saved as the services gave them on 2026-11-25 (RECORD/2026-11-03.deck-design-system.WIP.md,
+2026-11-25, "the album lookup", L1). The checks of the lookup answer with them, so no service is
+reached from a check (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P3's step 7):
 
 | File | Request |
 | --- | --- |

@@ -1,0 +1,396 @@
+{
+  "module": "m3u",
+  "cases": [
+    {
+      "name": "writes a track's entry as other players read it",
+      "fn": "serializeM3u",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Jazz/So What.mp3",
+                "raw": "Jazz/So What.mp3",
+                "title": "Miles Davis - So What"
+              }
+            ],
+            "Playlists/Road.m3u8"
+          ],
+          "#EXTM3U\n#EXTINF:-1,Miles Davis - So What\n../Jazz/So What.mp3\n"
+        ]
+      ]
+    },
+    {
+      "name": "writes a track's entry as other players read it",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "#EXTM3U\n#EXTINF:-1,Miles Davis - So What\n../Jazz/So What.mp3\n",
+            "Playlists/Road.m3u8"
+          ],
+          [
+            {
+              "path": "Jazz/So What.mp3",
+              "raw": "../Jazz/So What.mp3",
+              "title": "Miles Davis - So What"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "names a playlist and its folder",
+      "fn": "playlistName",
+      "calls": [
+        [
+          [
+            "Playlists/Road Trip.m3u8"
+          ],
+          "Road Trip"
+        ],
+        [
+          [
+            "x.m3u"
+          ],
+          "x"
+        ],
+        [
+          [
+            ".hidden"
+          ],
+          ".hidden"
+        ]
+      ]
+    },
+    {
+      "name": "names a playlist and its folder",
+      "fn": "folderOf",
+      "calls": [
+        [
+          [
+            "Playlists/Road Trip.m3u8"
+          ],
+          "Playlists"
+        ],
+        [
+          [
+            "x.m3u"
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "resolves a written path against the playlist's folder",
+      "fn": "resolvePath",
+      "calls": [
+        [
+          [
+            "Playlists",
+            "../Jazz/So What.mp3"
+          ],
+          "Jazz/So What.mp3"
+        ],
+        [
+          [
+            "",
+            "Jazz\\So What.mp3"
+          ],
+          "Jazz/So What.mp3"
+        ],
+        [
+          [
+            "A/B",
+            "./c/../d.mp3"
+          ],
+          "A/B/d.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "cannot resolve an absolute path, a URL, or one leaving the root",
+      "fn": "resolvePath",
+      "calls": [
+        [
+          [
+            "Playlists",
+            "/home/me/x.mp3"
+          ],
+          null
+        ],
+        [
+          [
+            "Playlists",
+            "C:\\Music\\x.mp3"
+          ],
+          null
+        ],
+        [
+          [
+            "Playlists",
+            "http://example.com/x.mp3"
+          ],
+          null
+        ],
+        [
+          [
+            "Playlists",
+            "file:///x.mp3"
+          ],
+          null
+        ],
+        [
+          [
+            "Playlists",
+            "../../x.mp3"
+          ],
+          null
+        ],
+        [
+          [
+            "",
+            ".."
+          ],
+          null
+        ],
+        [
+          [
+            "",
+            "  "
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "writes a path relative to a folder",
+      "fn": "relativePath",
+      "calls": [
+        [
+          [
+            "Playlists",
+            "Jazz/So What.mp3"
+          ],
+          "../Jazz/So What.mp3"
+        ],
+        [
+          [
+            "",
+            "Jazz/So What.mp3"
+          ],
+          "Jazz/So What.mp3"
+        ],
+        [
+          [
+            "Jazz",
+            "Jazz/So What.mp3"
+          ],
+          "So What.mp3"
+        ],
+        [
+          [
+            "A/B",
+            "A/C/x.mp3"
+          ],
+          "../C/x.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "reads entries, their #EXTINF, and skips the other directives",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "﻿#EXTM3U\r\n#PLAYLIST:Road\r\n#EXTINF:123,Miles Davis - So What\r\n../Jazz/So What.mp3\r\n\r\n#EXTGRP:x\r\nhttp://radio/stream\r\n../Gone.mp3\r\n",
+            "Playlists/Road.m3u8"
+          ],
+          [
+            {
+              "path": "Jazz/So What.mp3",
+              "raw": "../Jazz/So What.mp3",
+              "title": "Miles Davis - So What",
+              "duration": 123
+            },
+            {
+              "path": null,
+              "raw": "http://radio/stream"
+            },
+            {
+              "path": "Gone.mp3",
+              "raw": "../Gone.mp3"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "takes an unknown length, an empty title and old Mac line ends",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "#EXTINF:-1,\rA.mp3\r#EXTINF:5 tvg-id=\"x\",T\rB.mp3",
+            ""
+          ],
+          [
+            {
+              "path": "A.mp3",
+              "raw": "A.mp3"
+            },
+            {
+              "path": "B.mp3",
+              "raw": "B.mp3",
+              "title": "T",
+              "duration": 5
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "finds the root's file for a path written outside it, as VLC writes them",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "#EXTM3U\n#EXTINF:545,Miles Davis - So What\n/home/me/Music/Jazz/So What.mp3\n/home/me/Elsewhere/y.mp3\n",
+            "Playlists/VLC.m3u",
+            [
+              "Jazz/So What.mp3"
+            ]
+          ],
+          [
+            {
+              "path": "Jazz/So What.mp3",
+              "raw": "/home/me/Music/Jazz/So What.mp3",
+              "title": "Miles Davis - So What",
+              "duration": 545
+            },
+            {
+              "path": null,
+              "raw": "/home/me/Elsewhere/y.mp3"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "reads a relative URL's escapes when that is a file of the root, and keeps an unknown path as written",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "Jazz/So%20What.mp3\nJazz/100%25.mp3\nJazz/Gone%20.mp3\nJazz/%E0%A4%A.mp3\n",
+            "x.m3u",
+            [
+              "Jazz/So What.mp3",
+              "Jazz/100%.mp3"
+            ]
+          ],
+          [
+            {
+              "path": "Jazz/So What.mp3",
+              "raw": "Jazz/So%20What.mp3"
+            },
+            {
+              "path": "Jazz/100%.mp3",
+              "raw": "Jazz/100%25.mp3"
+            },
+            {
+              "path": "Jazz/Gone%20.mp3",
+              "raw": "Jazz/Gone%20.mp3"
+            },
+            {
+              "path": "Jazz/%E0%A4%A.mp3",
+              "raw": "Jazz/%E0%A4%A.mp3"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "is empty for an empty file",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "",
+            "x.m3u8"
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "writes #EXTM3U, the #EXTINF of each entry and its path relative to the playlist",
+      "fn": "serializeM3u",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Jazz/So What.mp3",
+                "raw": "",
+                "title": "Miles Davis - So What"
+              },
+              {
+                "path": null,
+                "raw": "http://radio/stream"
+              },
+              {
+                "path": "Jazz/Blue.mp3",
+                "raw": "",
+                "title": "Blue",
+                "duration": 61.6
+              }
+            ],
+            "Playlists/Road.m3u8"
+          ],
+          "#EXTM3U\n#EXTINF:-1,Miles Davis - So What\n../Jazz/So What.mp3\nhttp://radio/stream\n#EXTINF:62,Blue\n../Jazz/Blue.mp3\n"
+        ]
+      ]
+    },
+    {
+      "name": "reads back what it wrote",
+      "fn": "serializeM3u",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Jazz/So What.mp3",
+                "raw": "../Jazz/So What.mp3",
+                "title": "So What",
+                "duration": 120
+              }
+            ],
+            "Playlists/Road.m3u8"
+          ],
+          "#EXTM3U\n#EXTINF:120,So What\n../Jazz/So What.mp3\n"
+        ]
+      ]
+    },
+    {
+      "name": "reads back what it wrote",
+      "fn": "parseM3u",
+      "calls": [
+        [
+          [
+            "#EXTM3U\n#EXTINF:120,So What\n../Jazz/So What.mp3\n",
+            "Playlists/Road.m3u8"
+          ],
+          [
+            {
+              "path": "Jazz/So What.mp3",
+              "raw": "../Jazz/So What.mp3",
+              "title": "So What",
+              "duration": 120
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "module": "session",
+  "cases": [
+    {
+      "name": "reads the panel and the scroll positions",
+      "fn": "parseViewState",
+      "calls": [
+        [
+          [
+            "{\"panel\":\"details\",\"treeScroll\":120,\"sheetScroll\":40.5}"
+          ],
+          {
+            "panel": "details",
+            "treeScroll": 120,
+            "sheetScroll": 40.5
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads anything missing or wrong as the start",
+      "fn": "parseViewState",
+      "calls": [
+        [
+          [
+            null
+          ],
+          {
+            "panel": "library",
+            "treeScroll": 0,
+            "sheetScroll": 0
+          }
+        ],
+        [
+          [
+            "{"
+          ],
+          {
+            "panel": "library",
+            "treeScroll": 0,
+            "sheetScroll": 0
+          }
+        ],
+        [
+          [
+            "7"
+          ],
+          {
+            "panel": "library",
+            "treeScroll": 0,
+            "sheetScroll": 0
+          }
+        ],
+        [
+          [
+            "{\"panel\":\"elsewhere\",\"treeScroll\":-5,\"sheetScroll\":\"x\"}"
+          ],
+          {
+            "panel": "library",
+            "treeScroll": 0,
+            "sheetScroll": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps each tab's id and name, in order",
+      "fn": "sessionTabsOf",
+      "calls": [
+        [
+          [
+            {
+              "roots": [
+                {
+                  "id": "a",
+                  "label": "Music",
+                  "handle": "x",
+                  "groupingMode": "wizard"
+                },
+                {
+                  "id": "b",
+                  "label": "iPod",
+                  "handle": "y",
+                  "groupingMode": "wizard"
+                }
+              ],
+              "activeRootId": "b"
+            }
+          ],
+          [
+            {
+              "id": "a",
+              "label": "Music"
+            },
+            {
+              "id": "b",
+              "label": "iPod"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "keeps each tab's id and name, in order",
+      "fn": "parseSessionTabs",
+      "calls": [
+        [
+          [
+            "[{\"id\":\"a\",\"label\":\"Music\"},{\"id\":\"b\",\"label\":\"iPod\"}]"
+          ],
+          [
+            {
+              "id": "a",
+              "label": "Music"
+            },
+            {
+              "id": "b",
+              "label": "iPod"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "reads none from nothing, from what is not a list, and leaves out what is not a tab",
+      "fn": "parseSessionTabs",
+      "calls": [
+        [
+          [
+            null
+          ],
+          []
+        ],
+        [
+          [
+            ""
+          ],
+          []
+        ],
+        [
+          [
+            "{"
+          ],
+          []
+        ],
+        [
+          [
+            "{\"id\":\"a\"}"
+          ],
+          []
+        ],
+        [
+          [
+            "[{\"id\":\"a\",\"label\":\"A\"},{\"id\":1},null,\"x\"]"
+          ],
+          [
+            {
+              "id": "a",
+              "label": "A"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "reads a saved view as one there is: Songs, gone, as Lists; the unknown as Files",
+      "fn": "knownView",
+      "calls": [
+        [
+          [
+            "artists"
+          ],
+          "artists"
+        ],
+        [
+          [
+            "playlists"
+          ],
+          "playlists"
+        ],
+        [
+          [
+            "songs"
+          ],
+          "playlists"
+        ],
+        [
+          [
+            "nope"
+          ],
+          "files"
+        ]
+      ]
+    }
+  ]
+}

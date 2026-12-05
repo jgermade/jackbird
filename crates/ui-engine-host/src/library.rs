@@ -1,0 +1,1132 @@
+//! The library's engine run natively (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P2, step
+//! 7): the desktop app's, in its Rust process. A desktop folder's effects run here, over
+//! `jackbird-core` (walked, its tags and checksums read in bulk, `.meta/` read and written, its
+//! covers kept in `.meta/covers/`): nothing of it crosses to the page but patches. Every other
+//! effect (a server's library, an iPod, the samples; the session kept, the playlists read, a source
+//! released) is handed to the page, whose executor runs it as in a browser and gives its outcome
+//! back.
+//!
+//! Each output carries a number: those an input gives back at once ([`LibraryHost::input`]) and
+//! those the native effects' outcomes send ([`LibraryHost::start`]'s `publish`) can reach the page
+//! in either order, and it applies them in theirs.
+
+use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
+use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
+use jackbird_core::Root;
+use jackbird_ui_engine::domain::playlists::decode_playlist;
+use jackbird_ui_engine::library::{Clock, Done, Effect, FileText, Input, Inspection, Library, Outcome, Patch, Request};
+use jackbird_ui_engine::text::Icu;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// Where a folder's library is kept.
+pub const META_FILE: &str = ".meta/mp3-manager.json";
+
+/// How many native effects run at once (a bulk scan reads on threads of its own besides).
+const WORKERS: usize = 4;
+
+/// A `.meta/` written, or not.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Written {
+    /// The root.
+    pub root: String,
+    /// Why it was not, in English.
+    pub error: Option<String>,
+}
+
+/// What the engine gave for one input, for the page.
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Sent {
+    /// Its place among the outputs.
+    pub seq: u64,
+    /// What changed.
+    pub patches: Vec<Patch>,
+    /// The effects the page runs.
+    pub requests: Vec<Request>,
+    /// The roots whose `.meta/` is now shown (an opening waits for it).
+    pub shown: Vec<String>,
+    /// The `.meta/` written (a flush waits for it).
+    pub written: Vec<Written>,
+    /// Covers that could not be written into their folder: the page keeps them.
+    pub covers: Vec<CoverJson>,
+}
+
+/// The system's clock.
+struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> f64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |since| since.as_millis() as f64)
+    }
+
+    fn random(&self, bytes: &mut [u8; 16]) {
+        // The system's random numbers; failing that (never seen), the clock's nanoseconds.
+        if getrandom::fill(bytes).is_err() {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos());
+            bytes.copy_from_slice(&nanos.to_le_bytes());
+        }
+    }
+}
+
+struct State {
+    library: Library,
+    seq: u64,
+    /// The desktop folders, by the root's id.
+    native: HashMap<String, Root>,
+    /// Whether `.meta/` may be written (a listener may not write a folder: the page says).
+    may_write: bool,
+}
+
+/// One native effect, with its folder.
+struct Job {
+    id: u64,
+    root_id: String,
+    root: Root,
+    effect: Effect,
+}
+
+struct Shared {
+    state: Mutex<State>,
+    publish: Box<dyn Fn(Sent) + Send + Sync>,
+    jobs: Mutex<Sender<Job>>,
+}
+
+/// The library's engine, running.
+#[derive(Clone)]
+pub struct LibraryHost {
+    shared: Arc<Shared>,
+}
+
+fn fresh() -> Library {
+    Library::new(Box::new(SystemClock), Box::new(Icu::new()))
+}
+
+impl LibraryHost {
+    /// Starts the engine and its workers; `publish` gets what the native effects' outcomes give.
+    pub fn start(publish: impl Fn(Sent) + Send + Sync + 'static) -> LibraryHost {
+        let (jobs, queue) = channel::<Job>();
+        let queue = Arc::new(Mutex::new(queue));
+        let shared = Arc::new(Shared {
+            state: Mutex::new(State {
+                library: fresh(),
+                seq: 0,
+                native: HashMap::new(),
+                may_write: true,
+            }),
+            publish: Box::new(publish),
+            jobs: Mutex::new(jobs),
+        });
+        let host = LibraryHost { shared };
+        for _ in 0..WORKERS {
+            let queue = Arc::clone(&queue);
+            let host = host.clone();
+            thread::spawn(move || {
+                loop {
+                    let next = queue
+                        .lock()
+                        .map_err(|_| ())
+                        .and_then(|queue| queue.recv().map_err(|_| ()));
+                    let Ok(job) = next else { return };
+                    host.run(job);
+                }
+            });
+        }
+        host
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// An empty library, for a page that starts (its sources are gone with the page before).
+    pub fn reset(&self) {
+        let mut state = self.state();
+        state.library = fresh();
+        state.seq = 0;
+        state.native.clear();
+    }
+
+    /// A root's effects run here: it is this desktop folder.
+    pub fn native(&self, root_id: String, root: Root) {
+        self.state().native.insert(root_id, root);
+    }
+
+    /// Whether `.meta/` may be written.
+    pub fn may_write(&self, may: bool) {
+        self.state().may_write = may;
+    }
+
+    /// One input from the page, and what it gives at once.
+    pub fn input(&self, input: Input) -> Sent {
+        self.take(input, Sent::default())
+    }
+
+    /// Gives the engine an input: its native effects queued, its others and its patches returned.
+    fn take(&self, input: Input, extra: Sent) -> Sent {
+        let (sent, jobs) = {
+            let mut state = self.state();
+            let output = state.library.input(input);
+            state.seq += 1;
+            let mut sent = Sent {
+                seq: state.seq,
+                patches: output.patches,
+                ..extra
+            };
+            let mut jobs = Vec::new();
+            for request in output.requests {
+                match &request.effect {
+                    Effect::Wait { ms, .. } => self.wait(request.id, *ms),
+                    Effect::Release { root } => {
+                        state.native.remove(root);
+                        sent.requests.push(request);
+                    }
+                    // The page's: a file for the person, a server's listing, songs landing (their
+                    // bytes are the page's, dropped or read from another tab, and so is uploading),
+                    // the album lookup's requests (the page's `fetch`; a cover scaled on its
+                    // canvas), and the service's (the page's client of each server holds its
+                    // session; a passkey is the browser's).
+                    Effect::Keep { .. }
+                    | Effect::Export { .. }
+                    | Effect::ListTracks { .. }
+                    | Effect::CopyIn { .. }
+                    | Effect::SendStaged { .. }
+                    | Effect::Fetch { .. }
+                    | Effect::FetchCover { .. }
+                    | Effect::Service { .. }
+                    | Effect::Passkey { .. } => {
+                        sent.requests.push(request);
+                    }
+                    effect => {
+                        let native = root_of(effect).and_then(|root| state.native.get(root).map(|found| (root, found)));
+                        // A cover the page set by reference, which the folder does not have yet:
+                        // only the page has its picture, and writes the tags itself.
+                        let native =
+                            native.filter(|(_, root)| new_cover(effect).is_none_or(|name| covered(root, name)));
+                        match native {
+                            Some((root_id, root)) => jobs.push(Job {
+                                id: request.id,
+                                root_id: root_id.to_string(),
+                                root: root.clone(),
+                                effect: request.effect.clone(),
+                            }),
+                            None => sent.requests.push(request),
+                        }
+                    }
+                }
+            }
+            (sent, jobs)
+        };
+        if let Ok(queue) = self.shared.jobs.lock() {
+            for job in jobs {
+                let _ = queue.send(job);
+            }
+        }
+        sent
+    }
+
+    /// An outcome of a native effect, and what it gives, published.
+    fn give(&self, id: u64, outcome: Outcome, extra: Sent) {
+        let sent = self.take(Input::Done(Done { id, outcome }), extra);
+        (self.shared.publish)(sent);
+    }
+
+    /// The verifier's pause, on a thread of its own.
+    fn wait(&self, id: u64, ms: f64) {
+        let host = self.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(ms.max(0.0) as u64));
+            host.give(id, Outcome::Finished, Sent::default());
+        });
+    }
+
+    fn run(&self, job: Job) {
+        let Job {
+            id,
+            root_id,
+            root,
+            effect,
+        } = job;
+        let may_write = self.state().may_write;
+        match effect {
+            Effect::ReadMeta { .. } => {
+                let (outcome, covers) = read_meta(&root, may_write);
+                let extra = Sent {
+                    shown: vec![root_id],
+                    covers,
+                    ..Sent::default()
+                };
+                self.give(id, outcome, extra);
+            }
+            Effect::Walk { .. } => self.give(id, walk(&root), Sent::default()),
+            Effect::MissingCovers { names, .. } => {
+                let names = names
+                    .into_iter()
+                    .filter(|name| !matches!(root.stat(&format!("{COVERS_DIR}/{name}")), Ok(Some(_))))
+                    .collect();
+                self.give(id, Outcome::Missing { names }, Sent::default());
+            }
+            Effect::Inspect { path, known, .. } => {
+                let (outcome, covers) = inspect(&root, &path, known.as_deref(), may_write);
+                self.give(
+                    id,
+                    outcome,
+                    Sent {
+                        covers,
+                        ..Sent::default()
+                    },
+                );
+            }
+            Effect::ScanTags { paths, .. } => {
+                let mut ended = false;
+                scan_tags_with(
+                    &root,
+                    paths,
+                    Vec::new(),
+                    |batch| {
+                        ended |= batch.done;
+                        let outcome = Outcome::Tags {
+                            done: batch.done,
+                            tracks: convert(&batch.tracks).unwrap_or_default(),
+                            covered: convert(&batch.covered).unwrap_or_default(),
+                            unread: convert(&batch.unread).unwrap_or_default(),
+                        };
+                        let extra = Sent {
+                            covers: batch.covers,
+                            ..Sent::default()
+                        };
+                        self.give(id, outcome, extra);
+                    },
+                    COVERS_DIR,
+                );
+                if !ended {
+                    let outcome = Outcome::Tags {
+                        done: true,
+                        tracks: Vec::new(),
+                        covered: Vec::new(),
+                        unread: Vec::new(),
+                    };
+                    self.give(id, outcome, Sent::default());
+                }
+            }
+            Effect::Sums { paths, .. } => {
+                let mut ended = false;
+                scan_sums(&root, paths, |batch| {
+                    ended |= batch.done;
+                    let outcome = Outcome::Sums {
+                        done: batch.done,
+                        sums: convert(&batch.sums).unwrap_or_default(),
+                        unread: convert(&batch.unread).unwrap_or_default(),
+                    };
+                    self.give(id, outcome, Sent::default());
+                });
+                if !ended {
+                    let outcome = Outcome::Sums {
+                        done: true,
+                        sums: Vec::new(),
+                        unread: Vec::new(),
+                    };
+                    self.give(id, outcome, Sent::default());
+                }
+            }
+            Effect::WriteMeta { text, .. } => {
+                // A listener may not write the folder (S3): not kept, read again next time.
+                let error = if may_write {
+                    root.write(META_FILE, text.as_bytes())
+                        .err()
+                        .map(|error| error.to_string())
+                } else {
+                    None
+                };
+                let outcome = match &error {
+                    None => Outcome::Finished,
+                    Some(message) => Outcome::Failed {
+                        code: "io".into(),
+                        message: message.clone(),
+                    },
+                };
+                let extra = Sent {
+                    written: vec![Written { root: root_id, error }],
+                    ..Sent::default()
+                };
+                self.give(id, outcome, extra);
+            }
+            Effect::SaveTags {
+                path,
+                previous,
+                metadata,
+                ..
+            } => {
+                let outcome = save(&root, &path, &previous, &metadata);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Stat { path, .. } => {
+                let outcome = match root.stat(&path) {
+                    Ok(found) => Outcome::Stat { found: found.is_some() },
+                    Err(error) => failed(error),
+                };
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Mkdir { path, .. } => {
+                let outcome = root.mkdir(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Rename { from, to, .. } => {
+                let outcome = root.rename(&from, &to).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::ReadPlaylists { paths, .. } => {
+                let texts = paths
+                    .into_iter()
+                    .filter_map(|path| match root.read(&path) {
+                        Ok(bytes) => Some(FileText {
+                            text: decode_playlist(&bytes, &path),
+                            path,
+                        }),
+                        Err(error) => {
+                            eprintln!("jackbird: could not read the playlist {path}: {error}");
+                            None
+                        }
+                    })
+                    .collect();
+                self.give(id, Outcome::Texts { texts }, Sent::default());
+            }
+            Effect::WritePlaylist { path, text, .. } => {
+                let outcome = root
+                    .write(&path, text.as_bytes())
+                    .map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Trash { path, .. } => {
+                let outcome = root.delete(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::DeletePlaylist { path, .. } => {
+                let outcome = root.delete(&path).map_or_else(failed, |()| Outcome::Finished);
+                self.give(id, outcome, Sent::default());
+            }
+            Effect::Delete { paths, .. } => {
+                for path in paths {
+                    if let Err(error) = root.delete(&path) {
+                        eprintln!("jackbird: could not delete {path} from the quarantine: {error}");
+                    }
+                }
+            }
+            // Handed to the page, or run on a thread of their own (`take`).
+            Effect::ListTracks { .. }
+            | Effect::Export { .. }
+            | Effect::CopyIn { .. }
+            | Effect::SendStaged { .. }
+            | Effect::Fetch { .. }
+            | Effect::FetchCover { .. }
+            | Effect::Service { .. }
+            | Effect::Passkey { .. }
+            | Effect::Wait { .. }
+            | Effect::Release { .. }
+            | Effect::Keep { .. } => {}
+        }
+    }
+}
+
+/// The root an effect is for.
+fn root_of(effect: &Effect) -> Option<&str> {
+    match effect {
+        Effect::ReadMeta { root }
+        | Effect::Walk { root }
+        | Effect::MissingCovers { root, .. }
+        | Effect::ListTracks { root }
+        | Effect::Inspect { root, .. }
+        | Effect::ScanTags { root, .. }
+        | Effect::WriteMeta { root, .. }
+        | Effect::Delete { root, .. }
+        | Effect::ReadPlaylists { root, .. }
+        | Effect::WritePlaylist { root, .. }
+        | Effect::DeletePlaylist { root, .. }
+        | Effect::Wait { root, .. }
+        | Effect::Sums { root, .. }
+        | Effect::SaveTags { root, .. }
+        | Effect::Stat { root, .. }
+        | Effect::Mkdir { root, .. }
+        | Effect::Rename { root, .. }
+        | Effect::Trash { root, .. }
+        | Effect::Release { root } => Some(root),
+        Effect::Keep { .. }
+        | Effect::Export { .. }
+        | Effect::CopyIn { .. }
+        | Effect::SendStaged { .. }
+        | Effect::Fetch { .. }
+        | Effect::FetchCover { .. }
+        | Effect::Service { .. }
+        | Effect::Passkey { .. } => None,
+    }
+}
+
+/// The JSON the commands send, as the engine reads it (the same shape the page passed on).
+fn convert<From: Serialize, Into: serde::de::DeserializeOwned>(from: &From) -> Option<Into> {
+    serde_json::to_value(from)
+        .ok()
+        .and_then(|value| serde_json::from_value(value).ok())
+}
+
+fn failed(error: jackbird_core::Error) -> Outcome {
+    Outcome::Failed {
+        code: error.code().into(),
+        message: error.to_string(),
+    }
+}
+
+/// The cover a save sets by reference (one the page interned), by its name.
+fn new_cover(effect: &Effect) -> Option<&str> {
+    let Effect::SaveTags { previous, metadata, .. } = effect else {
+        return None;
+    };
+    let now = metadata.cover_data_url.as_deref()?;
+    (previous.cover_data_url.as_deref() != Some(now))
+        .then(|| now.strip_prefix("jackbird-cover:"))
+        .flatten()
+}
+
+/// Whether a folder keeps a cover in its `.meta/covers/`.
+fn covered(root: &Root, name: &str) -> bool {
+    matches!(root.stat(&format!("{COVERS_DIR}/{name}")), Ok(Some(_)))
+}
+
+/// A cover kept in the folder's `.meta/covers/`, by its name.
+fn kept_cover(root: &Root, name: &str) -> Option<jackbird_tags::Cover> {
+    let data = root.read(&format!("{COVERS_DIR}/{name}")).ok()?;
+    let mime = match name.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        _ => "image/jpeg",
+    };
+    Some(jackbird_tags::Cover {
+        data,
+        mime: mime.into(),
+    })
+}
+
+/// New tags written into a file (`jackbird_core::save`, as the app's `save` command): the file as
+/// it is after. A cover set by reference is the folder's own (`.meta/covers/`).
+fn save(
+    root: &Root,
+    path: &str,
+    previous: &jackbird_ui_engine::domain::types::TrackMetadata,
+    metadata: &jackbird_ui_engine::domain::types::TrackMetadata,
+) -> Outcome {
+    let (Some(before), Some(after)) = (convert::<_, Metadata>(previous), convert::<_, Metadata>(metadata)) else {
+        return Outcome::Failed {
+            code: "engine-failed".into(),
+            message: "the tags could not be read".into(),
+        };
+    };
+    let cover = metadata
+        .cover_data_url
+        .as_deref()
+        .filter(|now| previous.cover_data_url.as_deref() != Some(*now))
+        .and_then(|now| now.strip_prefix("jackbird-cover:"))
+        .and_then(|name| kept_cover(root, name));
+    let mut edit = edit_for(&before, after);
+    if let Some(cover) = cover {
+        edit.cover = jackbird_tags::CoverEdit::Set(cover);
+    }
+    match jackbird_core::save(root, path, &edit) {
+        Ok(found) => Outcome::Saved {
+            inspection: Inspection {
+                size: found.stat.size as f64,
+                last_modified: Some(found.stat.mtime as f64),
+                full_checksum: found.full_checksum,
+                audio_checksum: found.audio_checksum,
+                metadata: None,
+                audio: None,
+            },
+        },
+        Err(error) => failed(error),
+    }
+}
+
+fn walk(root: &Root) -> Outcome {
+    match root.walk() {
+        Ok(entries) => Outcome::Walked {
+            files: entries
+                .into_iter()
+                .map(|entry| jackbird_ui_engine::library::WalkedFile {
+                    path: entry.path,
+                    size: entry.stat.size as f64,
+                    modified: entry.stat.mtime as f64,
+                })
+                .collect(),
+        },
+        Err(error) => failed(error),
+    }
+}
+
+/// A cover kept in `.meta/covers/` (written unless there, when it may be), and its reference; one
+/// that could not be is handed to the page.
+fn keep_cover(root: &Root, cover: &jackbird_tags::Cover, may_write: bool, covers: &mut Vec<CoverJson>) -> String {
+    let name = cover_name(cover);
+    let at = format!("{COVERS_DIR}/{name}");
+    let kept = matches!(root.stat(&at), Ok(Some(_))) || (may_write && root.write(&at, &cover.data).is_ok());
+    if !kept && !covers.iter().any(|one| one.name == name) {
+        covers.push(CoverJson {
+            name: name.clone(),
+            data: jackbird_core::base64_encode(&cover.data),
+        });
+    }
+    cover_ref(&name)
+}
+
+/// `.meta/`'s text, its covers taken by reference (an older one held them whole: it is written
+/// again so), as the page's `internSnapshot` did.
+fn read_meta(root: &Root, may_write: bool) -> (Outcome, Vec<CoverJson>) {
+    let mut covers = Vec::new();
+    let text = match root.stat(META_FILE) {
+        Ok(None) => None,
+        Ok(Some(_)) => match root.read(META_FILE) {
+            Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+            Err(error) => return (failed(error), covers),
+        },
+        Err(error) => return (failed(error), covers),
+    };
+    let Some(text) = text else {
+        return (
+            Outcome::Meta {
+                text: None,
+                older: false,
+            },
+            covers,
+        );
+    };
+    let (text, older) = intern_covers(&text, |url| {
+        cover_of(url).map(|cover| keep_cover(root, &cover, may_write, &mut covers))
+    });
+    (
+        Outcome::Meta {
+            text: Some(text),
+            older,
+        },
+        covers,
+    )
+}
+
+/// `text` with each track's cover given whole (`"coverDataUrl": "data:…"`) replaced by what
+/// `keep` gives for it, and whether any was.
+pub fn intern_covers(text: &str, mut keep: impl FnMut(&str) -> Option<String>) -> (String, bool) {
+    const KEY: &str = "\"coverDataUrl\"";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut changed = false;
+    while let Some(at) = rest.find(KEY) {
+        let after_key = at + KEY.len();
+        out.push_str(&rest[..after_key]);
+        rest = &rest[after_key..];
+        let value_at = rest
+            .char_indices()
+            .find(|(_, char)| !matches!(char, ':' | ' ' | '\n' | '\r' | '\t'))
+            .map_or(rest.len(), |(at, _)| at);
+        let value = &rest[value_at..];
+        if let Some(url) = value.strip_prefix("\"data:")
+            && let Some(end) = url.find('"')
+        {
+            let whole = format!("data:{}", url[..end].replace("\\/", "/"));
+            if let Some(reference) = keep(&whole) {
+                out.push_str(&rest[..value_at]);
+                out.push('"');
+                out.push_str(&reference);
+                out.push('"');
+                rest = &url[end + 1..];
+                changed = true;
+                continue;
+            }
+        }
+        out.push_str(&rest[..value_at]);
+        rest = value;
+    }
+    out.push_str(rest);
+    (out, changed)
+}
+
+/// A file inspected, its cover by reference.
+fn inspect(root: &Root, path: &str, known: Option<&str>, may_write: bool) -> (Outcome, Vec<CoverJson>) {
+    let mut covers = Vec::new();
+    let found = match jackbird_core::inspect(root, path, known) {
+        Ok(found) => found,
+        Err(error) => return (failed(error), covers),
+    };
+    let metadata = found.tags.map(|(fields, cover)| {
+        let reference = cover.map(|cover| keep_cover(root, &cover, may_write, &mut covers));
+        metadata_of(fields, reference)
+    });
+    let inspection = Inspection {
+        size: found.stat.size as f64,
+        last_modified: Some(found.stat.mtime as f64),
+        full_checksum: found.full_checksum,
+        audio_checksum: found.audio_checksum,
+        metadata: metadata.as_ref().and_then(convert),
+        audio: found
+            .audio
+            .map(jackbird_api::AudioJson::from)
+            .as_ref()
+            .and_then(convert),
+    };
+    (Outcome::Inspected { inspection }, covers)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jackbird_ui_engine::library::{Caps, Intent, RootView};
+    use std::path::PathBuf;
+    use std::sync::mpsc::Receiver;
+
+    /// The tag fixtures, copied into a folder of their own (`.meta/` is written into it).
+    fn folder(name: &str) -> PathBuf {
+        let from = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tags"));
+        let at = std::env::temp_dir().join(format!("jackbird-library-host-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&at);
+        std::fs::create_dir_all(&at).unwrap();
+        for entry in std::fs::read_dir(&from).unwrap().filter_map(Result::ok) {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if [".mp3", ".flac", ".m4a"].iter().any(|end| name.ends_with(end)) {
+                std::fs::copy(entry.path(), at.join(&name)).unwrap();
+            }
+        }
+        at
+    }
+
+    fn audio_files(at: &PathBuf) -> usize {
+        std::fs::read_dir(at)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_file())
+            .count()
+    }
+
+    fn add(host: &LibraryHost) -> Sent {
+        host.input(Input::Intent(Intent::AddRoot {
+            id: Some("r".into()),
+            label: "Music".into(),
+            caps: Caps {
+                bulk: true,
+                sums: true,
+                ..Caps::default()
+            },
+            view: None,
+            expanded_albums: vec![],
+            active_row_key: None,
+            activate: true,
+        }))
+    }
+
+    /// Takes what the host sends (answering the effects handed to a page as a page would) until
+    /// `done` says so; what was shown and written meanwhile.
+    fn until(
+        host: &LibraryHost,
+        first: Sent,
+        sent: &Receiver<Sent>,
+        done: impl Fn(&RootView) -> bool,
+    ) -> (Vec<String>, Vec<Written>) {
+        let (mut shown, mut written) = (Vec::new(), Vec::new());
+        let mut finished = false;
+        let mut next = vec![first];
+        loop {
+            let one = match next.pop() {
+                Some(one) => one,
+                None => sent
+                    .recv_timeout(Duration::from_secs(20))
+                    .expect("the host stopped sending"),
+            };
+            shown.extend(one.shown);
+            written.extend(one.written);
+            for request in one.requests {
+                let outcome = match request.effect {
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
+                    _ => Outcome::Finished,
+                };
+                next.push(host.input(Input::Done(Done {
+                    id: request.id,
+                    outcome,
+                })));
+            }
+            finished |= one.patches.iter().any(|patch| match patch {
+                Patch::Roots { roots } => roots.first().is_some_and(&done),
+                _ => false,
+            });
+            if finished && !written.is_empty() {
+                return (shown, written);
+            }
+        }
+    }
+
+    #[test]
+    fn a_desktop_folder_is_read_and_its_meta_written_here() {
+        let at = folder("read");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        // Nothing of the folder is handed to the page: its effects run here.
+        assert!(first.requests.is_empty(), "{:?}", first.requests.len());
+        let (shown, written) = until(&host, first, &sent, |root| !root.loading);
+        assert_eq!(shown, vec!["r".to_string()]);
+        assert_eq!(
+            written[0],
+            Written {
+                root: "r".into(),
+                error: None
+            }
+        );
+        let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
+        // Its covers by reference, each kept in `.meta/covers/`.
+        assert!(!meta.contains("data:image"));
+        assert!(meta.contains("jackbird-cover:"));
+        assert!(std::fs::read_dir(at.join(COVERS_DIR)).unwrap().count() > 0);
+        let files = audio_files(&at);
+        let tracks = meta.matches("\"checksum\"").count();
+        assert_eq!(tracks, files);
+
+        // Opened again (a page started again): shown from `.meta/` at once.
+        host.reset();
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        let mut count = 0;
+        let mut next = Some(first);
+        while count == 0 {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).unwrap());
+            for patch in &one.patches {
+                if let Patch::Tracks { put, .. } = patch {
+                    count = count.max(put.len());
+                }
+            }
+        }
+        assert_eq!(count, files);
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn tags_are_written_here_and_the_library_follows() {
+        let at = folder("save");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        let mut metadata = track.metadata.clone();
+        metadata.title = "Written Natively".into();
+        let mut next = Some(host.input(Input::Intent(Intent::SaveTags {
+            job: 9,
+            root: "r".into(),
+            items: vec![jackbird_ui_engine::library::SaveItem {
+                track: track.id.clone(),
+                metadata,
+            }],
+            scope: jackbird_ui_engine::library::Scope::Family,
+        })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the save's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (9, true));
+        let file = jackbird_core::inspect(&Root::open(&at).unwrap(), &track.relative_path, None).unwrap();
+        let (fields, _) = file.tags.expect("its tags");
+        assert_eq!(fields.title, "Written Natively");
+        assert_eq!(fields.jackbird_track_id.len(), 36, "jackbird's own id given");
+        let held = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|one| one.id == track.id)
+            .cloned()
+            .unwrap();
+        assert_eq!(held.full_checksum.as_deref(), Some(file.full_checksum.as_str()));
+        let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
+        assert!(meta.contains("Written Natively"));
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn files_are_renamed_here_into_a_folder_the_pattern_names() {
+        let at = folder("rename");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        host.input(Input::Intent(Intent::PickMany {
+            tracks: vec![track.id.clone()],
+            on: true,
+        }));
+        host.input(Input::Intent(Intent::OpenDialog {
+            tab: jackbird_ui_engine::library::DialogTab::Rename,
+            track: None,
+            editor: true,
+        }));
+        host.input(Input::Intent(Intent::RenamePattern {
+            pattern: "Moved/%filename% (renamed)".into(),
+        }));
+        let mut next = Some(host.input(Input::Intent(Intent::RenameTracks { job: 4 })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the renaming's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (4, true));
+        let stem = track.name.trim_end_matches(".mp3");
+        let to = format!("Moved/{stem} (renamed).mp3");
+        assert!(at.join(&to).is_file(), "moved into the new folder");
+        assert!(!at.join(&track.relative_path).exists());
+        let ids: Vec<String> = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .map(|one| one.id.clone())
+            .collect();
+        assert!(ids.contains(&to));
+        let meta = std::fs::read_to_string(at.join(META_FILE)).unwrap();
+        assert!(meta.contains(&to));
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_song_deleted_here_goes_into_the_folders_quarantine() {
+        let at = folder("delete");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        until(&host, first, &sent, |root| !root.loading);
+        let track = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.relative_path.ends_with(".mp3"))
+            .cloned()
+            .expect("an MP3");
+        host.input(Input::Intent(Intent::PickMany {
+            tracks: vec![track.id.clone()],
+            on: true,
+        }));
+        host.input(Input::Intent(Intent::OpenDialog {
+            tab: jackbird_ui_engine::library::DialogTab::Danger,
+            track: None,
+            editor: true,
+        }));
+        let mut next = Some(host.input(Input::Intent(Intent::DeleteTracks { job: 5 })));
+        let ended = loop {
+            let one = next
+                .take()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(20)).expect("the deleting's end"));
+            assert!(one.requests.is_empty(), "nothing of it handed to the page");
+            let end = one.patches.iter().find_map(|patch| match patch {
+                Patch::JobDone { job, ok, .. } => Some((*job, *ok)),
+                _ => None,
+            });
+            if let Some(end) = end {
+                break end;
+            }
+        };
+        assert_eq!(ended, (5, true));
+        assert!(!at.join(&track.relative_path).exists(), "gone from its place");
+        let day = std::fs::read_dir(at.join(".jackbird-trash"))
+            .unwrap()
+            .next()
+            .expect("the day's folder")
+            .unwrap()
+            .path();
+        assert!(day.join(&track.relative_path).is_file(), "in the quarantine");
+        let held = host
+            .state()
+            .library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .any(|one| one.id == track.id);
+        assert!(!held, "out of the library");
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_listener_writes_no_meta() {
+        let at = folder("listener");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.may_write(false);
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        let (_, written) = until(&host, first, &sent, |root| !root.loading);
+        assert_eq!(written[0].error, None);
+        assert!(!at.join(META_FILE).exists());
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn the_roots_of_a_page_are_handed_to_it() {
+        let (publish, _sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        let first = add(&host);
+        assert_eq!(first.seq, 1);
+        assert!(matches!(first.requests[0].effect, Effect::ReadMeta { .. }));
+        // Every output numbered, in the order the engine gave them.
+        let second = host.input(Input::Intent(Intent::Search { query: "a".into() }));
+        assert_eq!(second.seq, 2);
+    }
+
+    #[test]
+    fn covers_given_whole_are_taken_by_reference() {
+        let text = r#"{"tracks":{"a.mp3":{"metadata":{"coverDataUrl": "data:image/png;base64,AAA\/B"}},"b.mp3":{"metadata":{"coverDataUrl":"jackbird-cover:x.jpg"}},"c.mp3":{"metadata":{"coverDataUrl":null}}}}"#;
+        let mut seen = Vec::new();
+        let (out, changed) = intern_covers(text, |url| {
+            seen.push(url.to_string());
+            Some("jackbird-cover:y.png".into())
+        });
+        assert!(changed);
+        assert_eq!(seen, vec!["data:image/png;base64,AAA/B".to_string()]);
+        assert_eq!(
+            out,
+            r#"{"tracks":{"a.mp3":{"metadata":{"coverDataUrl": "jackbird-cover:y.png"}},"b.mp3":{"metadata":{"coverDataUrl":"jackbird-cover:x.jpg"}},"c.mp3":{"metadata":{"coverDataUrl":null}}}}"#
+        );
+        let (same, changed) = intern_covers(&out, |_| None);
+        assert!(!changed);
+        assert_eq!(same, out);
+    }
+}
+
+#[cfg(test)]
+mod bench {
+    use super::*;
+    use jackbird_ui_engine::library::{Caps, Intent};
+    use std::time::Instant;
+
+    /// `JACKBIRD_BENCH_FOLDER`: the host alone on a large folder, its times printed.
+    #[test]
+    #[ignore]
+    fn a_large_folder() {
+        let Some(at) = std::env::var_os("JACKBIRD_BENCH_FOLDER") else {
+            return;
+        };
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(std::path::PathBuf::from(at)).unwrap());
+        let start = Instant::now();
+        let mut pending = vec![host.input(Input::Intent(Intent::AddRoot {
+            id: Some("r".into()),
+            label: "Music".into(),
+            caps: Caps {
+                bulk: true,
+                sums: true,
+                ..Caps::default()
+            },
+            view: Some(jackbird_ui_engine::domain::types::LibraryView::Files),
+            expanded_albums: vec![],
+            active_row_key: None,
+            activate: true,
+        }))];
+        let (mut bytes, mut outputs) = (0usize, 0usize);
+        let mut read_once = false;
+        loop {
+            let one = pending
+                .pop()
+                .unwrap_or_else(|| sent.recv_timeout(Duration::from_secs(120)).unwrap());
+            outputs += 1;
+            bytes += serde_json::to_string(&one).unwrap().len();
+            for request in one.requests {
+                let outcome = match request.effect {
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
+                    _ => Outcome::Finished,
+                };
+                pending.push(host.input(Input::Done(Done {
+                    id: request.id,
+                    outcome,
+                })));
+            }
+            if !one.shown.is_empty() {
+                eprintln!("shown: {:?}", start.elapsed());
+            }
+            let done = one.patches.iter().any(
+                |patch| matches!(patch, Patch::Roots { roots } if roots.first().is_some_and(|root| !root.loading)),
+            );
+            if !one.written.is_empty() {
+                eprintln!("written: {:?}", start.elapsed());
+                return;
+            }
+            if done && !read_once {
+                read_once = true;
+                eprintln!(
+                    "read: {:?}, {outputs} outputs, {} MB of JSON",
+                    start.elapsed(),
+                    bytes / 1_000_000
+                );
+            }
+        }
+    }
+}

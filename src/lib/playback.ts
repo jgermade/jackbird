@@ -2,7 +2,7 @@
 // where in the track it is. lib/player.ts drives the audio and writes here.
 
 import { $reactive } from "jq79";
-import type { Repeat } from "../helpers/order";
+import type { Repeat } from "./ui-engine/library-wire";
 import type { PlaybackQueue } from "../types";
 
 export const playback = $reactive({
@@ -16,9 +16,6 @@ export const playback = $reactive({
   buffered: 0,
   loading: false,
   error: null as string | null,
-  /** Repeat: off, the whole queue, or one track (helpers/order.ts). */
-  repeat: "off" as Repeat,
-  /** Shuffle, and its order of the queue's indices (the track playing when it was turned on first). */
-  shuffle: false,
-  order: [] as number[]
+  /** Repeat: off, the whole queue, or one track (the engine's: crates/ui-engine/src/domain/order.rs). */
+  repeat: "off" as Repeat
 });

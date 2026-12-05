@@ -1,0 +1,351 @@
+{
+  "module": "transition",
+  "cases": [
+    {
+      "name": "names a way, else the default",
+      "fn": "transitionOf",
+      "calls": [
+        [
+          [
+            "normal"
+          ],
+          "normal"
+        ],
+        [
+          [
+            "gapless"
+          ],
+          "gapless"
+        ],
+        [
+          [
+            "crossfade"
+          ],
+          "crossfade"
+        ],
+        [
+          [
+            "fade"
+          ],
+          "gapless"
+        ],
+        [
+          [
+            null
+          ],
+          "gapless"
+        ]
+      ]
+    },
+    {
+      "name": "takes whole seconds from 1 to 12",
+      "fn": "crossfadeSecondsOf",
+      "calls": [
+        [
+          [
+            "4"
+          ],
+          4
+        ],
+        [
+          [
+            7.4
+          ],
+          7
+        ],
+        [
+          [
+            0
+          ],
+          1
+        ],
+        [
+          [
+            "30"
+          ],
+          12
+        ]
+      ]
+    },
+    {
+      "name": "is the default when nothing, or nothing of a number, is saved",
+      "fn": "crossfadeSecondsOf",
+      "calls": [
+        [
+          [
+            null
+          ],
+          6
+        ],
+        [
+          [
+            ""
+          ],
+          6
+        ],
+        [
+          [
+            "six"
+          ],
+          6
+        ]
+      ]
+    },
+    {
+      "name": "is the crossfade, at most half of either song",
+      "fn": "overlapOf",
+      "calls": [
+        [
+          [
+            6,
+            200,
+            180
+          ],
+          6
+        ],
+        [
+          [
+            6,
+            8,
+            180
+          ],
+          4
+        ],
+        [
+          [
+            6,
+            200,
+            5
+          ],
+          2.5
+        ]
+      ]
+    },
+    {
+      "name": "is none when a length is not known",
+      "fn": "overlapOf",
+      "calls": [
+        [
+          [
+            6,
+            0,
+            180
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "goes from the ending song to the starting one at equal power",
+      "fn": "fadeLevels",
+      "calls": [
+        [
+          [
+            0
+          ],
+          {
+            "ending": 1,
+            "starting": 0
+          }
+        ],
+        [
+          [
+            1
+          ],
+          {
+            "ending": 6.123233995736766e-17,
+            "starting": 1
+          }
+        ],
+        [
+          [
+            0.5
+          ],
+          {
+            "ending": 0.7071067811865476,
+            "starting": 0.7071067811865475
+          }
+        ]
+      ]
+    },
+    {
+      "name": "holds outside 0 to 1",
+      "fn": "fadeLevels",
+      "calls": [
+        [
+          [
+            -1
+          ],
+          {
+            "ending": 1,
+            "starting": 0
+          }
+        ],
+        [
+          [
+            0
+          ],
+          {
+            "ending": 1,
+            "starting": 0
+          }
+        ],
+        [
+          [
+            2
+          ],
+          {
+            "ending": 6.123233995736766e-17,
+            "starting": 1
+          }
+        ],
+        [
+          [
+            1
+          ],
+          {
+            "ending": 6.123233995736766e-17,
+            "starting": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "never acts as it always did",
+      "fn": "transitionStep",
+      "calls": [
+        [
+          [
+            "normal",
+            0.1,
+            200,
+            180,
+            6
+          ],
+          {
+            "kind": "wait"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "starts the next song gapless as this one ends",
+      "fn": "transitionStep",
+      "calls": [
+        [
+          [
+            "gapless",
+            30,
+            200,
+            180,
+            6
+          ],
+          {
+            "kind": "wait"
+          }
+        ],
+        [
+          [
+            "gapless",
+            0.4,
+            200,
+            180,
+            6
+          ],
+          {
+            "kind": "start",
+            "delay": 0.4
+          }
+        ],
+        [
+          [
+            "gapless",
+            1,
+            200,
+            0,
+            6
+          ],
+          {
+            "kind": "start",
+            "delay": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "fades the next song in over the crossfade's last seconds",
+      "fn": "transitionStep",
+      "calls": [
+        [
+          [
+            "crossfade",
+            7,
+            200,
+            180,
+            6
+          ],
+          {
+            "kind": "wait"
+          }
+        ],
+        [
+          [
+            "crossfade",
+            5.8,
+            200,
+            180,
+            6
+          ],
+          {
+            "kind": "fade",
+            "overlap": 6
+          }
+        ],
+        [
+          [
+            "crossfade",
+            3,
+            8,
+            180,
+            6
+          ],
+          {
+            "kind": "fade",
+            "overlap": 4
+          }
+        ]
+      ]
+    },
+    {
+      "name": "follows gapless when a crossfade's length cannot be known",
+      "fn": "transitionStep",
+      "calls": [
+        [
+          [
+            "crossfade",
+            5,
+            200,
+            0,
+            6
+          ],
+          {
+            "kind": "wait"
+          }
+        ],
+        [
+          [
+            "crossfade",
+            0.5,
+            200,
+            0,
+            6
+          ],
+          {
+            "kind": "start",
+            "delay": 0.5
+          }
+        ]
+      ]
+    }
+  ]
+}

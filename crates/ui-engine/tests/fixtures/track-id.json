@@ -1,0 +1,152 @@
+{
+  "module": "track-id",
+  "cases": [
+    {
+      "name": "is a UUID v4",
+      "fn": "uuidOf",
+      "calls": [
+        [
+          [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "00000000-0000-4000-8000-000000000000"
+        ],
+        [
+          [
+            [
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255,
+              255
+            ]
+          ],
+          "ffffffff-ffff-4fff-bfff-ffffffffffff"
+        ],
+        [
+          [
+            [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19
+            ]
+          ],
+          "00010203-0405-4607-8809-0a0b0c0d0e0f"
+        ]
+      ]
+    },
+    {
+      "name": "needs 16 bytes",
+      "fn": "uuidOf",
+      "throws": true,
+      "calls": [
+        [
+          [
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "is given once: the one written, else the file's",
+      "fn": "withTrackId",
+      "calls": [
+        [
+          [
+            {
+              "title": "a",
+              "jackbirdTrackId": "mine"
+            },
+            {
+              "jackbirdTrackId": "file"
+            }
+          ],
+          {
+            "title": "a",
+            "jackbirdTrackId": "mine"
+          }
+        ],
+        [
+          [
+            {
+              "title": "a"
+            },
+            {
+              "jackbirdTrackId": "file"
+            }
+          ],
+          {
+            "title": "a",
+            "jackbirdTrackId": "file"
+          }
+        ],
+        [
+          [
+            {
+              "title": "a",
+              "jackbirdTrackId": ""
+            },
+            {
+              "jackbirdTrackId": "file"
+            }
+          ],
+          {
+            "title": "a",
+            "jackbirdTrackId": "file"
+          }
+        ]
+      ]
+    }
+  ]
+}

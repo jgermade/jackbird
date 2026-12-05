@@ -1,0 +1,392 @@
+{
+  "module": "metadata",
+  "cases": [
+    {
+      "name": "has every field empty and no cover",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "returns a new object each time",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is empty for no tracks",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "empties every field that differs, and drops a differing cover",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes the draft whole when nothing varied, empty fields and no cover included",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the track's value where the selection varied and the draft is empty",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "writes what the draft says over a varied field",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "clears a varied field the draft left empty when it is confirmed",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes a varied cover when its removal was confirmed",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "knows metadata kept before them, and fills them empty",
+      "fn": "readsEveryField",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "coverDataUrl": null
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "coverDataUrl": null,
+              "discNumber": "",
+              "albumArtist": ""
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "coverDataUrl": null,
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": ""
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "knows metadata kept before them, and fills them empty",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads a compilation from its 1 only",
+      "fn": "isCompilation",
+      "calls": [
+        [
+          [
+            {
+              "compilation": "1"
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "compilation": " 1 "
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "compilation": "0"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "compilation": ""
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "keeps each track's ids, which the form does not hold",
+      "fn": "emptyMetadata",
+      "calls": [
+        [
+          [],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    }
+  ]
+}

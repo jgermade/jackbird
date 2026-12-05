@@ -23,14 +23,20 @@ jackbird runs entirely in the browser: there is no backend. This page gives the 
 
 1. **Pick.** `openFolder()` (`src/lib/roots.ts`) asks for a folder (`src/lib/sources/`): the
    browser's picker, or the desktop app's dialog. The root keeps its `RootSource`.
-2. **Render what is known.** `hydrateRoot()` reads `.meta/mp3-manager.json` (`src/lib/meta.ts`)
-   and shows its tracks at once.
-3. **Walk.** In the background, `walk()` lists the folder's `.mp3` and `.flac` files (`src/helpers/formats.ts`), and its `.m3u8` and
-   `.m3u` playlists, which `src/lib/playlists.ts` reads beside the tracks (see below).
-4. **Read.** New and changed files go to the source's `inspect()`: in the browser they are read as
-   bytes, `readTags()` (`src/lib/tags/`) parses their tags and `checksums()` hashes the whole file
-   and its audio alone (without the tags); in the desktop app one command does it by path. The
-   snapshot in `.meta/` is written again.
+2. **Render what is known.** `hydrateRoot()` hands the root to the UI engine
+   (`crates/ui-engine/src/library/`, through `src/lib/ui-engine/library.ts`), which asks for
+   `.meta/mp3-manager.json` first and shows its tracks at once. From here on the engine decides
+   what is read and when; the page runs what it asks for (its effects) with the root's source,
+   and puts its patches in the stores the views draw.
+3. **Walk.** In the background, the source's `walk()` lists the folder's `.mp3` and `.flac` files
+   (`src/helpers/formats.ts`), and its `.m3u8` and `.m3u` playlists, which `src/lib/playlists.ts`
+   reads beside the tracks (see below).
+4. **Read.** New and changed files go to the source's `inspect()` or, where it reads in bulk,
+   `scanTags()`: in the browser they are read as bytes, `readTags()` (`src/lib/tags/`) parses
+   their tags and `checksums()` hashes the whole file and its audio alone (without the tags). The
+   engine writes the snapshot in `.meta/` again once. In the desktop app a desktop folder is read
+   by the engine in the app's own process (`crates/ui-engine-host`), and only its patches reach
+   the page.
 5. **Edit.** The edit dialog fills the `editor` store (`src/lib/editor.ts`) with the values the
    selected tracks share.
 6. **Serialize.** `saveEdits()` merges the form into each track's tags, and `writeTags()` writes
@@ -41,20 +47,91 @@ jackbird runs entirely in the browser: there is no backend. This page gives the 
 
 ## Playlists
 
-`src/lib/playlists.ts` is what the library does with a root's playlists (make one, add to it, move
-and take out its entries, delete it, save the queue as one), over one interface, `PlaylistStore`
-(list, exists, save, delete), so the views do not know where a playlist lives. In a folder, local
-or in the cloud, it is an M3U file over the root's `VFSAdapter` (`m3uPlaylists`): read and written
-by `src/helpers/m3u.ts`, its entries' paths relative to its own folder. On the family instance it
-will be rows of its database, behind the same interface. A playlist's change shows at once and its
-file is written after the writes before it, so the last one written is what the library shows.
+A root's playlists (make one, add to it, move and take out its entries, like a track, rename, delete
+and export it, save the queue as one) are the engine's (`crates/ui-engine/src/library/playlist.rs`):
+it parses and writes their M3U text (`domain/m3u.rs`, each entry's path relative to the file's own
+folder), runs their changes one at a time, and keeps the playlist dialog. The files themselves are
+effects (`ReadPlaylists`, `WritePlaylist`, `DeletePlaylist`) run over the root's source, natively on
+the desktop. A change shows at once and is then written; a new playlist or a like that cannot be
+written is taken back. `src/lib/playlists.ts` tells the engine what the person did, and gives it
+the queue's tracks when the queue is saved (the queue is still the page's).
+
+## Dropping and copying
+
+Songs dropped on a tab, and songs copied to another tab ("Copy to…" in the rows' menus), go
+through the same dialog, the engine's (`crates/ui-engine/src/library/drops.rs`): where they can go
+(a folder, a server, a writable iPod) or why not, each song's new path by the drop's pattern, the
+tags it lacks, tags read from the dropped paths, and the report. Confirming is a job: the songs land
+one at a time, each at a free path, and the tab is read again (an iPod's are staged, then sent in
+one go). The page reads the dropped files' tags for the dialog and keeps their bytes by handle;
+each copy in (`CopyIn`, and `SendStaged` for an iPod) is an effect the page runs
+(`src/lib/dropping.ts`): an upload to a server, a write through the tab's VFS, or a file staged
+for the iPod.
+
+## The album lookup
+
+The rename tab's "From a database" is the engine's (`crates/ui-engine/src/library/lookup.rs`): the
+album and artist to look for, the releases MusicBrainz and Discogs find (best fit first), each
+source's pace and retries, the release chosen paired with the dialog's tracks, the fields ticked,
+and their writing as a save. Reading the databases' answers, pairing and planning are
+`domain/lookup.rs`. The requests are effects the page runs (`Fetch` after the wait the engine says,
+`FetchCover` scaled on a canvas: `src/lib/lookup.ts`), which keeps where to look and Discogs'
+token.
+
+## Menus
+
+The rows' menus (a track's, a folder's or a view's group's, a playlist's and its entries', an
+album's and a list's card in Details, Details' own ⋮) are the engine's
+(`crates/ui-engine/src/library/menus.rs`). Opening one is an intent (`OpenMenu`, with what only the
+interface knows: whether the person may change the files, whether an iPod can take the songs; a
+family song's favourite is the engine's, from its root's own playlists); the engine sends its items, each with its words and whether it is a
+danger, ruled or off, and leaves out what the person may not do here. Choosing one (`ChooseMenu`)
+is done by the engine when it can: songs played or queued (with the toast that says so), the
+dialogs opened, a playlist's entry moved, a list exported. What only the interface can do comes back
+as a `MenuAct`: a pane in view, the list scrolled to a track, the iPod's and the picture's dialogs.
+`src/lib/menus.ts` draws each item's glyph and does those acts; the theme's `Menu` says `open`
+before it draws, so the items are asked for only then.
+
+## Playback
+
+The queue is the engine's (`crates/ui-engine/src/library/player.rs`, its list rules in
+`domain/queue.rs` and its order in `domain/order.rs`): what plays, what is queued on purpose and
+what is suggested, the current track, repeat, and the question asked when a disc played would
+replace tracks queued on purpose. Playing a row, the keys, a queue row clicked, a track that ended
+and the queue's edits are intents. The engine sends the queue as a `queue` patch (its tracks, the
+current one, the places of the ones that follow in the order they play, whether the keys have a
+track to go to, the track to load paused) and asks the player to `play`, `toggle` or `restart`
+(`player`).
+
+The sound stays each interface's: `src/lib/player.ts` drives the browser's elements, the desktop
+app's native player and the phone's, loads the current track, hands the next ones ahead from the
+queue's `upcoming`, and tells the engine what happened (`playing`, `trackEnded`, `queueAdvanced`
+when a player began the next one by itself, and `trackProgress`: where it is in the track it
+holds). From those reports the engine counts a play once the song played half its length or four
+minutes (`played`, F3: the page has it counted on the family library's server), and after a reload
+it gives back the current track with where to resume (`resume`) until the player has loaded it
+there. What the tab keeps across a reload is the engine's too: it sends it as `keepPlayback` (the
+queue, its name as said, the track, the second, whether it played) when it changed or the music
+moved a second, the page writes it into `sessionStorage`, and gives it back as it is
+(`restorePlayback`). How one song follows another (normal, gapless, crossfade, and its length) is
+told to the engine by Preferences and comes back in the queue's view (`sound`), from which every
+player is configured; timing the fade stays each player's (`helpers/transition.ts`, `crates/audio`,
+the phone's). The landing page's two frames share the engine's queue: what one sends is told to
+the other's engine (`setQueue`), and the phone's play key is the windows' (`src/lib/mirror.ts`).
+Flutter's model keeps the queue's view and hands the player's acts, the plays counted and the
+music to keep to the app (`apps/flutter/lib/engine/library.dart`). The queue's patch is applied at once, not at a
+reading's pace, after any patch waiting before it (a rename's new ids), so the player never sees a
+track missing.
+
+Nothing but the engine writes the library's store: a module tells it what happened (an artist's
+picture chosen, songs taken off an iPod) and its patches bring the change back.
 
 Beside that flow, `src/main.ts` starts three things:
 
-- **The session** (`src/lib/session.ts`): the open roots and the active one are kept in IndexedDB
-  and reopened on load, when the browser still grants permission.
-- **The verifier** (`src/lib/verifier.ts`): re-reads, one at a time, the tracks whose checksums are
-  missing or more than a day old.
+- **The session** (`src/lib/session.ts`): the open roots and the active one, as the engine says to
+  keep them, are kept in IndexedDB and reopened on load, when the browser still grants permission.
+- **The verifier**, the engine's (`crates/ui-engine/src/library/verify.rs`): re-reads, one at a
+  time, the tracks whose checksums are missing or more than a day old.
 - **The root view** (`src/views/app.html`).
 
 ## The tag engine
@@ -200,8 +277,11 @@ interface reads the tags again when either changes. `Scope` says which layer a s
 family's: editors and up; one's own: anyone). The folder **My playlists** is each person's: their
 playlists, and two made from what they did, `Favourites.m3u` (written, it sets their favourites)
 and `Recently played.m3u` (deleted, it clears their history), so the playlists' own code needs
-nothing new. The web's side is `src/lib/mine.ts`; a play is counted by `src/lib/player.ts`
-(`helpers/plays.ts`).
+nothing new. The interfaces' side is the engine's `crates/ui-engine/src/library/mine.rs` (P5): one's
+favourites are read from each root's own `Favourites.m3u` (the menu's item is the engine's), a play
+is counted on the root's own server once it counts (`domain/plays.rs`), and a song's layers, one's
+history and settings are asked through the `service` effect; `src/lib/mine.ts` applies the theme
+and the language kept with the person.
 
 ### Safety (F4)
 

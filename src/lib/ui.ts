@@ -19,6 +19,9 @@ export type PlaylistDialog =
   | { mode: "delete"; rootId: string; path: string; name: string }
   | { mode: "rename"; rootId: string; path: string; name: string };
 
+/** The playlist dialog as it shows (the engine's, lib/ui-engine/library.ts): what it asks, of which root and playlist. */
+export type ShownPlaylistDialog = { mode: PlaylistDialog["mode"]; rootId: string; path: string; name: string; label: string; sub: boolean };
+
 export type Pane = "library" | "details";
 
 export const ui = $reactive({
@@ -30,10 +33,10 @@ export const ui = $reactive({
   selectionTab: "edit" as SelectionTab,
   /**
    * The tracks the selection dialog works on when a track's menu opened it on a track not selected
-   * (helpers/selection.ts `menuDialogTargets`): the selection is left as it is. Null: the selection.
+   * (the engine's `menu_dialog_targets`, library/dialog.rs; this is its mirror): the selection is left as it is. Null: the selection.
    */
   selectionTargets: null as string[] | null,
-  playlist: null as PlaylistDialog | null,
+  playlist: null as ShownPlaylistDialog | null,
   pane: "library" as Pane,
   /** Bumped when a track is shown in the library (lib/workspace.ts `revealTrack`): the list scrolls to its row. */
   revealed: 0,
@@ -43,7 +46,5 @@ export const ui = $reactive({
   /** The active root's duplicates dialog (views/duplicates-dialog.html). */
   duplicatesOpen: false,
   /** The track of the active root whose own info dialog is open (views/track-info-dialog.html), from its length in Details. */
-  trackInfo: null as string | null,
-  /** Asking whether a disc played replaces a queue holding tracks put there on purpose (views/replace-queue-dialog.html, lib/player.ts playTracks). */
-  replaceQueue: false
+  trackInfo: null as string | null
 });

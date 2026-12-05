@@ -1,0 +1,2215 @@
+{
+  "module": "albums",
+  "cases": [
+    {
+      "name": "groups by album artist, and keeps a compilation's tracks of many artists together",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "c1",
+                "name": "01.mp3",
+                "relativePath": "m/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "One",
+                  "artist": "Ana",
+                  "album": "Mix",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "1",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c2",
+                "name": "02.mp3",
+                "relativePath": "m/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Two",
+                  "artist": "Bea",
+                  "album": "Mix",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "1",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b1",
+                "name": "01.mp3",
+                "relativePath": "b/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Live",
+                  "artist": "Guest",
+                  "album": "Live",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "Band",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b2",
+                "name": "02.mp3",
+                "relativePath": "b/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Encore",
+                  "artist": "Band",
+                  "album": "Live",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "Untitled",
+            "en"
+          ],
+          [
+            {
+              "key": "band::live",
+              "title": "Live",
+              "artist": "Band",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "b1",
+                      "name": "01.mp3",
+                      "relativePath": "b/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Live",
+                        "artist": "Guest",
+                        "album": "Live",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "Band",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "b2",
+                      "name": "02.mp3",
+                      "relativePath": "b/02.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Encore",
+                        "artist": "Band",
+                        "album": "Live",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "\u0000compilation::mix",
+              "title": "Mix",
+              "artist": "Ana",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "c1",
+                      "name": "01.mp3",
+                      "relativePath": "m/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "One",
+                        "artist": "Ana",
+                        "album": "Mix",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "1",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "c2",
+                      "name": "02.mp3",
+                      "relativePath": "m/02.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Two",
+                        "artist": "Bea",
+                        "album": "Mix",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "1",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "groups by artist and album, ignoring case, taking the first track's details",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "a/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Freddie",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "2",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:kob"
+                }
+              },
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "a/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "kind of blue",
+                  "year": "1960",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:kob"
+                }
+              }
+            ],
+            "No album",
+            "en"
+          ],
+          [
+            {
+              "key": "miles davis::kind of blue",
+              "title": "Kind of Blue",
+              "artist": "Miles Davis",
+              "year": "1959",
+              "genre": "Jazz",
+              "coverDataUrl": "data:kob",
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "t1",
+                      "name": "01.mp3",
+                      "relativePath": "a/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "So What",
+                        "artist": "Miles Davis",
+                        "album": "kind of blue",
+                        "year": "1960",
+                        "genre": "Jazz",
+                        "trackNumber": "1",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": "data:kob"
+                      }
+                    },
+                    {
+                      "id": "t2",
+                      "name": "02.mp3",
+                      "relativePath": "a/02.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Freddie",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "Jazz",
+                        "trackNumber": "2",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": "data:kob"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "shows the first cover one of its tracks has, when the first track has none",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "a/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "a/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Freddie",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:kob"
+                }
+              },
+              {
+                "id": "t3",
+                "name": "03.mp3",
+                "relativePath": "a/03.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Blue",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:other"
+                }
+              }
+            ],
+            "No album",
+            "en"
+          ],
+          [
+            {
+              "key": "miles davis::kind of blue",
+              "title": "Kind of Blue",
+              "artist": "Miles Davis",
+              "year": "1959",
+              "genre": "Jazz",
+              "coverDataUrl": "data:kob",
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "t1",
+                      "name": "01.mp3",
+                      "relativePath": "a/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "So What",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "Jazz",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "t2",
+                      "name": "02.mp3",
+                      "relativePath": "a/02.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Freddie",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "Jazz",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": "data:kob"
+                      }
+                    },
+                    {
+                      "id": "t3",
+                      "name": "03.mp3",
+                      "relativePath": "a/03.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "Blue",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "Jazz",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": "data:other"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "keeps two artists' albums of the same name apart",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "A",
+                  "album": "Greatest Hits",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "B",
+                  "album": "Greatest Hits",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "No album",
+            "en"
+          ],
+          [
+            {
+              "key": "a::greatest hits",
+              "title": "Greatest Hits",
+              "artist": "A",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "a.mp3",
+                      "name": "a.mp3",
+                      "relativePath": "a.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "A",
+                        "album": "Greatest Hits",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "b::greatest hits",
+              "title": "Greatest Hits",
+              "artist": "B",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "b.mp3",
+                      "name": "b.mp3",
+                      "relativePath": "b.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "B",
+                        "album": "Greatest Hits",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "puts untagged tracks under the untitled name, sorted with the rest",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "x.mp3",
+                "name": "x.mp3",
+                "relativePath": "x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "y.mp3",
+                "name": "y.mp3",
+                "relativePath": "y.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Abbey Road",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "No album",
+            "en"
+          ],
+          [
+            {
+              "key": "::abbey road",
+              "title": "Abbey Road",
+              "artist": "",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "y.mp3",
+                      "name": "y.mp3",
+                      "relativePath": "y.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Abbey Road",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "::",
+              "title": "No album",
+              "artist": "",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "x.mp3",
+                      "name": "x.mp3",
+                      "relativePath": "x.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "orders discs by number and tracks by number, unnumbered last in arrival order",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "d2t1",
+                "name": "01.mp3",
+                "relativePath": "Album/CD2/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Album",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d1x",
+                "name": "x.mp3",
+                "relativePath": "Album/CD1/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Album",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d1y",
+                "name": "y.mp3",
+                "relativePath": "Album/CD1/y.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Album",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d1t3",
+                "name": "03.mp3",
+                "relativePath": "Album/CD1/03.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Album",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "3/12",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d1t1",
+                "name": "01.mp3",
+                "relativePath": "Album/CD1/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "Album",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "1/12",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "No album",
+            "en"
+          ],
+          [
+            {
+              "key": "::album",
+              "title": "Album",
+              "artist": "",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "d1t1",
+                      "name": "01.mp3",
+                      "relativePath": "Album/CD1/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Album",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "1/12",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "d1t3",
+                      "name": "03.mp3",
+                      "relativePath": "Album/CD1/03.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Album",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "3/12",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "d1x",
+                      "name": "x.mp3",
+                      "relativePath": "Album/CD1/x.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Album",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "d1y",
+                      "name": "y.mp3",
+                      "relativePath": "Album/CD1/y.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Album",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                },
+                {
+                  "number": 2,
+                  "tracks": [
+                    {
+                      "id": "d2t1",
+                      "name": "01.mp3",
+                      "relativePath": "Album/CD2/01.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "",
+                        "album": "Album",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "1",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "is empty for no tracks",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [],
+            "No album",
+            "en"
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "reads a year tag's place, oldest first, none last",
+      "fn": "yearOrder",
+      "calls": [
+        [
+          [
+            "1959"
+          ],
+          1959
+        ],
+        [
+          [
+            "1970-03-30"
+          ],
+          1970
+        ],
+        [
+          [
+            ""
+          ],
+          9007199254740991
+        ],
+        [
+          [
+            "2999"
+          ],
+          2999
+        ],
+        [
+          [
+            "unknown"
+          ],
+          9007199254740991
+        ]
+      ]
+    },
+    {
+      "name": "sorts by year, then by title, when asked; by title otherwise",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "a/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "b/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Bitches Brew",
+                  "year": "1970-03-30",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "c/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "c/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "d/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Aura",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "e/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "e/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Miles Ahead",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "Untitled",
+            "en",
+            true
+          ],
+          [
+            {
+              "key": "miles davis::birth of the cool",
+              "title": "Birth of the Cool",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "c/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "c/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "c/2.mp3",
+                      "name": "2.mp3",
+                      "relativePath": "c/2.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::miles ahead",
+              "title": "Miles Ahead",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "e/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "e/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Miles Ahead",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::kind of blue",
+              "title": "Kind of Blue",
+              "artist": "Miles Davis",
+              "year": "1959",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "a/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "a/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::bitches brew",
+              "title": "Bitches Brew",
+              "artist": "Miles Davis",
+              "year": "1970-03-30",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "b/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "b/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Bitches Brew",
+                        "year": "1970-03-30",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::aura",
+              "title": "Aura",
+              "artist": "Miles Davis",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "d/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "d/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Aura",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          [
+            [
+              {
+                "id": "a/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "a/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "b/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Bitches Brew",
+                  "year": "1970-03-30",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "c/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "c/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "d/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Aura",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "e/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "e/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Miles Ahead",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "Untitled",
+            "en"
+          ],
+          [
+            {
+              "key": "miles davis::aura",
+              "title": "Aura",
+              "artist": "Miles Davis",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "d/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "d/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Aura",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::birth of the cool",
+              "title": "Birth of the Cool",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "c/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "c/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "c/2.mp3",
+                      "name": "2.mp3",
+                      "relativePath": "c/2.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::bitches brew",
+              "title": "Bitches Brew",
+              "artist": "Miles Davis",
+              "year": "1970-03-30",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "b/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "b/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Bitches Brew",
+                        "year": "1970-03-30",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::kind of blue",
+              "title": "Kind of Blue",
+              "artist": "Miles Davis",
+              "year": "1959",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "a/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "a/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::miles ahead",
+              "title": "Miles Ahead",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "e/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "e/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Miles Ahead",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "takes an album's first year among its tracks",
+      "fn": "groupAlbums",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "a/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "b/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Bitches Brew",
+                  "year": "1970-03-30",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "c/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "c/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Birth of the Cool",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "d/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Aura",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "e/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "e/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "Miles Davis",
+                  "album": "Miles Ahead",
+                  "year": "1957",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "Untitled",
+            "en"
+          ],
+          [
+            {
+              "key": "miles davis::aura",
+              "title": "Aura",
+              "artist": "Miles Davis",
+              "year": "",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "d/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "d/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Aura",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::birth of the cool",
+              "title": "Birth of the Cool",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "c/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "c/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    },
+                    {
+                      "id": "c/2.mp3",
+                      "name": "2.mp3",
+                      "relativePath": "c/2.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Birth of the Cool",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::bitches brew",
+              "title": "Bitches Brew",
+              "artist": "Miles Davis",
+              "year": "1970-03-30",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "b/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "b/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Bitches Brew",
+                        "year": "1970-03-30",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::kind of blue",
+              "title": "Kind of Blue",
+              "artist": "Miles Davis",
+              "year": "1959",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "a/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "a/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Kind of Blue",
+                        "year": "1959",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "miles davis::miles ahead",
+              "title": "Miles Ahead",
+              "artist": "Miles Davis",
+              "year": "1957",
+              "genre": "",
+              "coverDataUrl": null,
+              "discs": [
+                {
+                  "number": 1,
+                  "tracks": [
+                    {
+                      "id": "e/1.mp3",
+                      "name": "1.mp3",
+                      "relativePath": "e/1.mp3",
+                      "size": 1000,
+                      "checksum": "",
+                      "metadata": {
+                        "title": "",
+                        "artist": "Miles Davis",
+                        "album": "Miles Ahead",
+                        "year": "1957",
+                        "genre": "",
+                        "trackNumber": "",
+                        "discNumber": "",
+                        "albumArtist": "",
+                        "compilation": "",
+                        "composer": "",
+                        "comment": "",
+                        "lyrics": "",
+                        "bpm": "",
+                        "coverDataUrl": null
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

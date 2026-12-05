@@ -1,0 +1,552 @@
+{
+  "module": "order",
+  "cases": [
+    {
+      "name": "in the queue's order, to the end",
+      "fn": "upcoming",
+      "calls": [
+        [
+          [
+            1,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "in the queue's order, to the end",
+      "fn": "nextIndex",
+      "calls": [
+        [
+          [
+            1,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          2
+        ],
+        [
+          [
+            3,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          3
+        ],
+        [
+          [
+            0,
+            0,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "in the queue's order, to the end",
+      "fn": "previousIndex",
+      "calls": [
+        [
+          [
+            1,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          0
+        ],
+        [
+          [
+            0,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "repeating all goes round; repeating one stays",
+      "fn": "upcoming",
+      "calls": [
+        [
+          [
+            2,
+            4,
+            {
+              "repeat": "all",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          [
+            3,
+            0,
+            1,
+            2
+          ]
+        ],
+        [
+          [
+            2,
+            4,
+            {
+              "repeat": "one",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          []
+        ],
+        [
+          [
+            0,
+            1,
+            {
+              "repeat": "all",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          [
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "repeating all goes round; repeating one stays",
+      "fn": "nextIndex",
+      "calls": [
+        [
+          [
+            3,
+            4,
+            {
+              "repeat": "all",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          0
+        ],
+        [
+          [
+            2,
+            4,
+            {
+              "repeat": "one",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          2
+        ]
+      ]
+    },
+    {
+      "name": "repeating all goes round; repeating one stays",
+      "fn": "previousIndex",
+      "calls": [
+        [
+          [
+            0,
+            4,
+            {
+              "repeat": "all",
+              "shuffle": false,
+              "order": []
+            }
+          ],
+          3
+        ]
+      ]
+    },
+    {
+      "name": "shuffled, the order given; a stale one is the queue's",
+      "fn": "upcoming",
+      "calls": [
+        [
+          [
+            2,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                2,
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          [
+            0,
+            3,
+            1
+          ]
+        ],
+        [
+          [
+            1,
+            4,
+            {
+              "repeat": "all",
+              "shuffle": true,
+              "order": [
+                2,
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          [
+            2,
+            0,
+            3,
+            1
+          ]
+        ],
+        [
+          [
+            1,
+            5,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                2,
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          [
+            2,
+            3,
+            4
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "shuffled, the order given; a stale one is the queue's",
+      "fn": "nextIndex",
+      "calls": [
+        [
+          [
+            3,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                2,
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "name": "shuffled, the order given; a stale one is the queue's",
+      "fn": "previousIndex",
+      "calls": [
+        [
+          [
+            3,
+            4,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                2,
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "shuffledOrder puts the first first and every index once",
+      "fn": "isOrderOf",
+      "calls": [
+        [
+          [
+            [
+              4,
+              1,
+              2,
+              0,
+              3,
+              5
+            ],
+            6
+          ],
+          true
+        ],
+        [
+          [
+            [
+              1,
+              0,
+              2
+            ],
+            3
+          ],
+          true
+        ],
+        [
+          [
+            [
+              0,
+              0,
+              1
+            ],
+            3
+          ],
+          false
+        ],
+        [
+          [
+            [
+              0,
+              1
+            ],
+            3
+          ],
+          false
+        ],
+        [
+          [
+            [
+              0,
+              1,
+              3
+            ],
+            3
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "shuffledOrder puts the first first and every index once",
+      "fn": "shuffledOrder",
+      "calls": [
+        [
+          [
+            1,
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "nextRepeat turns off, the whole queue, this track, off",
+      "fn": "nextRepeat",
+      "calls": [
+        [
+          [
+            "off"
+          ],
+          "all"
+        ],
+        [
+          [
+            "all"
+          ],
+          "one"
+        ],
+        [
+          [
+            "one"
+          ],
+          "off"
+        ]
+      ]
+    },
+    {
+      "name": "the tracks queued on purpose play first, in their order, shuffled or not",
+      "fn": "upcoming",
+      "calls": [
+        [
+          [
+            1,
+            6,
+            {
+              "repeat": "off",
+              "shuffle": false,
+              "order": []
+            },
+            2
+          ],
+          [
+            2,
+            3,
+            4,
+            5
+          ]
+        ],
+        [
+          [
+            1,
+            6,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                5,
+                1,
+                4,
+                0,
+                3,
+                2
+              ]
+            },
+            2
+          ],
+          [
+            2,
+            3,
+            4,
+            0
+          ]
+        ],
+        [
+          [
+            4,
+            6,
+            {
+              "repeat": "all",
+              "shuffle": false,
+              "order": []
+            },
+            9
+          ],
+          [
+            5,
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        [
+          [
+            1,
+            6,
+            {
+              "repeat": "one",
+              "shuffle": false,
+              "order": []
+            },
+            2
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "the tracks queued on purpose play first, in their order, shuffled or not",
+      "fn": "nextIndex",
+      "calls": [
+        [
+          [
+            1,
+            6,
+            {
+              "repeat": "off",
+              "shuffle": true,
+              "order": [
+                1,
+                5,
+                4,
+                0,
+                3,
+                2
+              ]
+            },
+            2
+          ],
+          2
+        ]
+      ]
+    }
+  ]
+}

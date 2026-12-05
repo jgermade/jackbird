@@ -5,11 +5,12 @@
 
 import { $toRaw } from "jq79";
 import { artistName } from "../helpers/views";
-import { internCoverBytes } from "./covers";
+import { coverSrc, internCoverBytes } from "./covers";
 import { t } from "./i18n";
 import { library } from "./library";
 import { flushMeta } from "./meta";
-import { updateRoots } from "./roots";
+import { openPicture } from "./picture";
+import { act } from "./ui-engine/library";
 
 /**
  * Gives `artist` in the root `rootId` a picture (`file`, an image: the dialog's crop), or takes it
@@ -28,18 +29,22 @@ export async function setArtistPicture(rootId: string, artist: string, file: Blo
       return;
     }
   }
-  updateRoots((roots) =>
-    roots.map((root) => {
-      if (root.id !== rootId) return root;
-      const artists = { ...(root.metaSnapshot.artists ?? {}) };
-      if (ref) artists[key] = ref;
-      else delete artists[key];
-      return { ...root, metaSnapshot: { ...root.metaSnapshot, artists } };
-    })
-  );
+  // The engine keeps it (library/shelf.rs) and sends the root's pictures back (`artists`).
+  act({ type: "artistPicture", root: rootId, artist: key, picture: ref });
   const root = $toRaw(library).roots.find((item) => item.id === rootId);
   if (!root || root.source.readOnly) return;
   await flushMeta(rootId).catch(() => {
     library.errorMessage = t("artist.pictureNotKept");
   });
+}
+
+/**
+ * The picture dialog for an artist of a root (Details' ⋮, while it shows them): round, to paste,
+ * drop or choose one and crop it (lib/picture.ts); what is chosen is kept as `setArtistPicture` does.
+ */
+export async function editArtistPicture(rootId: string, artist: string): Promise<void> {
+  const root = $toRaw(library).roots.find((item) => item.id === rootId);
+  const current = coverSrc(root?.metaSnapshot.artists?.[artistName(artist)] ?? null);
+  const result = await openPicture({ eyebrow: t("artist.dialogEyebrow"), title: artist, round: true, removable: !!current, max: 512, place: "modal" }, current);
+  if (result !== undefined) await setArtistPicture(rootId, artist, result);
 }

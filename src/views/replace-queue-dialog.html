@@ -1,6 +1,6 @@
 <script :setup lang="ts">
   // Asked when a disc (a folder, a playlist) starts playing while the queue holds tracks put there
-  // on purpose (lib/player.ts playTracks): keep them, the disc coming in as the track playing and
+  // on purpose (crates/ui-engine/src/library/player.rs, `asking`): keep them, the disc coming in as the track playing and
   // the suggested ones; save the queue as a playlist and then replace it (the playlist dialog, and
   // the disc plays once saved); or replace it now. Closed, nothing changes. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-17 12:40, the owner's answers).
@@ -9,9 +9,8 @@
   const Modal = await import("../../theme/default/components/modal.html")
 
   const { t } = await import("../lib/i18n")
-  const { answerReplace } = await import("../lib/player")
+  const { answerReplace, queueKeys } = await import("../lib/player")
   const { openPlaylistDialog } = await import("../lib/playlists")
-  const { ui } = await import("../lib/ui")
 
   const save = () => {
     answerReplace("save")
@@ -20,7 +19,7 @@
 </script>
 
 <div class="replace-queue-dialog">
-  <Modal :open="ui.replaceQueue" :eyebrow="t('queue.title')" :title="t('replaceQueue.title')" size="sm" :close-label="t('queue.close')" @close="answerReplace(null)">
+  <Modal :open="queueKeys.asking" :eyebrow="t('queue.title')" :title="t('replaceQueue.title')" size="sm" :close-label="t('queue.close')" @close="answerReplace(null)">
     <p class="text">{{ t("replaceQueue.text") }}</p>
     <template :slot.foot>
       <span class="keys">

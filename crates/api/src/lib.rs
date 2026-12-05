@@ -266,7 +266,7 @@ impl From<jackbird_tags::Audio> for AudioJson {
 }
 
 /// A cover, the first time a scan meets it: its name and its bytes in base64.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct CoverJson {
     /// Its name ([`cover_name`]).

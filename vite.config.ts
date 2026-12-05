@@ -21,7 +21,10 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         // The default theme's demo, served at /theme/default/.
-        theme: fileURLToPath(new URL("./theme/default/index.html", import.meta.url))
+        theme: fileURLToPath(new URL("./theme/default/index.html", import.meta.url)),
+        // The UI engine's spike (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0), at /spike/ui-engine/:
+        // always on the dev server, in a build only with JACKBIRD_SPIKE=1 (not shipped).
+        ...(process.env.JACKBIRD_SPIKE ? { spike: fileURLToPath(new URL("./spike/ui-engine/index.html", import.meta.url)) } : {})
       }
     }
   }

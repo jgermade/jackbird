@@ -2,13 +2,16 @@
 // (`?embed=phone`) follows them: over a BroadcastChannel (the two frames share the origin) the
 // windows tell the phone what they play (the queue and the track, whether it plays, where it is,
 // what the display shows, the spectrum's levels), and the phone tells the windows what it changes
-// (the queue, the track, repeat and shuffle) and its play key. The phone then plays nothing
+// (the queue, the track and repeat) and its play key. The phone then plays nothing
 // itself. A phone with no windows to answer it (the frame opened alone) plays by itself after a
 // moment. See RECORD/2026-11-12.landing-page.WIP.md (2026-11-12 19:40 UTC).
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import { embedKind } from "./platform";
 import { playback } from "./playback";
+import { act } from "./ui-engine/library";
+import type { Repeat } from "./ui-engine/library-wire";
+import type { PlaybackQueue } from "../types";
 
 const CHANNEL = "jackbird:embed";
 /** How long the phone waits for the windows before playing by itself. */
@@ -30,12 +33,12 @@ export function sendCommand(name: "toggle" | "play"): void {
   channel?.postMessage({ type: "command", name });
 }
 
-type Order = { queue: unknown; index: number; repeat: string; shuffle: boolean; order: number[] };
+type Order = { queue: unknown; index: number; repeat: string };
 
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value ?? null));
 const orderNow = (): Order => {
   const raw = $toRaw(playback);
-  return plain({ queue: raw.queue, index: raw.index, repeat: raw.repeat, shuffle: raw.shuffle, order: raw.order });
+  return plain({ queue: raw.queue, index: raw.index, repeat: raw.repeat });
 };
 
 /**
@@ -51,16 +54,15 @@ export async function startMirror(): Promise<boolean> {
   const leading = embedKind === "windows";
   channel = new BroadcastChannel(CHANNEL);
 
-  // The order (queue, track, repeat, shuffle) goes both ways, whole: its fields are written in one
-  // $batch on both sides, so the effect below sees it once; what was just received is not sent back.
+  // The order (queue, track, repeat) goes both ways, whole; what was just received is not
+  // sent back.
   let seen = "";
   let joined = leading;
-  let applying = false;
+  // The queue is the engine's (library/player.rs): what comes in is told to it, and comes back as
+  // the same order, not sent again (the engine may answer later: the desktop app's).
   const applyOrder = (order: Order) => {
-    applying = true;
-    $batch(() => Object.assign(playback, { queue: order.queue, index: order.index, repeat: order.repeat, shuffle: order.shuffle, order: order.order }));
-    applying = false;
-    seen = JSON.stringify(orderNow());
+    seen = JSON.stringify(plain(order));
+    act({ type: "setQueue", queue: order.queue as PlaybackQueue | null, index: order.index, repeat: order.repeat as Repeat });
   };
   const sendOrder = () => {
     const order = orderNow();
@@ -73,9 +75,6 @@ export async function startMirror(): Promise<boolean> {
     void playback.queue;
     void playback.index;
     void playback.repeat;
-    void playback.shuffle;
-    void playback.order;
-    if (applying) return;
     sendOrder();
   });
 

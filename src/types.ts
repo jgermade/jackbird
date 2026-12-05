@@ -63,7 +63,7 @@ export type WizardTreeRow = {
   depth: number;
   disc?: string;
   expanded?: boolean;
-  /** With the songs out of the tree (helpers/folders.ts): a folder or group that holds no other, which a phone opens in Details. */
+  /** With the songs out of the tree (crates/ui-engine's domain/folders.rs): a folder or group that holds no other, which a phone opens in Details. */
   leaf?: boolean;
   trackId?: string;
   trackNumber?: string;
@@ -90,7 +90,7 @@ export type WizardTreeRow = {
   playlistIndex?: number;
   /** The liked songs' list (helpers/playlists.ts `LIKED_PATH`): drawn with a heart. */
   liked?: boolean;
-  /** "All songs", the first of the lists (helpers/lists.ts `ALL_SONGS_KEY`): every song of the root. */
+  /** "All songs", the first of the lists (its key `@all-songs`): every song of the root. */
   allSongs?: boolean;
   /** A playlist entry that is not in the library. */
   missing?: boolean;
@@ -216,7 +216,7 @@ export type QueueItem = {
   /** Put in the queue on purpose (Play next, Add to queue), not suggested by a disc played. */
   queued?: boolean;
   /**
-   * Queued by Shuffle, not by the person (helpers/queue.ts `shuffleUpcoming`): shown with the queued
+   * Queued by Shuffle, not by the person (crates/ui-engine/src/domain/queue.rs `shuffle_upcoming`): shown with the queued
    * ones, mixed again by the next Shuffle, where the ones put there on purpose keep their place.
    */
   mixed?: boolean;
@@ -225,7 +225,7 @@ export type QueueItem = {
 /**
  * What is playing: tracks of any open roots, in order, and where they came from. Before the
  * current one, the tracks played; right after it, the ones queued on purpose (`queued`), then the
- * ones suggested (helpers/queue.ts keeps that order).
+ * ones suggested (crates/ui-engine/src/domain/queue.rs keeps that order).
  */
 export type PlaybackQueue = {
   items: QueueItem[];
@@ -365,4 +365,68 @@ export type RootSource = {
     /** Drops what it read of the iPod, so it is read again the next time it is shown (its database changed). */
     forget?(): void;
   };
+};
+
+// What Details shows of the active root, as the UI engine lays it out (crates/ui-engine's
+// library/shelf.rs; its scope, crumbs, albums and lists) and the page draws it.
+
+/** What the album sheet shows: a label and the tracks under it. */
+export type Scope = {
+  label: string;
+  tracks: Track[];
+  /** Whether `tracks` are in the order to play (a view's group, a playlist), not to be sorted by folder and number. */
+  ordered?: boolean;
+  /** Whether it is the whole root: its label is then the root's, which its tab already shows. */
+  whole?: boolean;
+};
+
+/** One step of the album sheet's breadcrumb: a row of the library to go back to, or the root's top (`key` null). */
+export type Crumb = { key: string | null; label: string };
+
+/** An album as Details shows it. */
+export type AlbumDisc = {
+  number: number;
+  /** In track-number order; tracks without one last, as they came. */
+  tracks: Track[];
+};
+
+/** An album of Details: its discs, each with its tracks. */
+export type AlbumGroup = {
+  key: string;
+  title: string;
+  artist: string;
+  year: string;
+  genre: string;
+  coverDataUrl: string | null;
+  /** In disc-number order. */
+  discs: AlbumDisc[];
+};
+
+/** One song of a list's card: found in the root, or an entry whose file is not there. */
+export type ListEntry = {
+  /** Unique in its card: the song's id, or the entry's place for one missing. */
+  key: string;
+  /** Its place in the list (a playlist's entry index). */
+  index: number;
+  trackId?: string;
+  title: string;
+  /** Who and which album, under its title. */
+  sub: string;
+  /** Its own cover, by reference (`jackbird-cover:<name>`); none for a song without one, or missing. */
+  cover?: string;
+  missing: boolean;
+};
+
+/** A list as Details shows it. */
+export type ListCard = {
+  key: string;
+  name: string;
+  kind: "all" | "liked" | "playlist";
+  /** A playlist's file (the liked songs' too); none for "All songs". */
+  path?: string;
+  entries: ListEntry[];
+  /** Its songs found, in its order: what plays. */
+  trackIds: string[];
+  /** How long its songs found last, all told. */
+  durationMs: number;
 };

@@ -20,6 +20,9 @@ jackbird-core = { path = "../crates/core" }
 # The iPod panel (RECORD/2026-11-14.ipod-sync.WIP.md): its databases, and its SysInfoExtended over USB.
 jackbird-ipod = { path = "../crates/ipod" }
 jackbird-ipod-sync = { path = "../crates/ipod-sync" }
+# The UI engine and its native host (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0).
+jackbird-ui-engine = { path = "../crates/ui-engine" }
+jackbird-ui-engine-host = { path = "../crates/ui-engine-host" }
 tauri = { version = "=2.12.5", features = ["protocol-asset"] }
 tauri-plugin-dialog = "=2.8.4"
 serde = { version = "1", features = ["derive"] }

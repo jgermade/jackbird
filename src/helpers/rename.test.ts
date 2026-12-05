@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RENAME_FIELDS, RENAME_PRESETS, completeField, fieldQuery, fieldsFor, fillPattern, inferredMetadata, planReads, planRenames, readTags, safeName, trackWidths } from "./rename.ts";
+import { RENAME_FIELDS, RENAME_PRESETS, completeField, fieldQuery, fieldsFor, fillPattern, readTags, safeName } from "./rename.ts";
 
 const track = (relativePath: string, metadata: Partial<{ title: string; artist: string; album: string; year: string; genre: string; trackNumber: string }> = {}) => ({
   id: relativePath,
@@ -35,19 +35,6 @@ describe("fillPattern", () => {
   });
 });
 
-describe("trackWidths", () => {
-  it("is the widest of each folder's totals and numbers, two at least", () => {
-    const widths = trackWidths([
-      track("A/1.mp3", { trackNumber: "3/12" }),
-      track("B/1.mp3", { trackNumber: "7" }),
-      track("C/1.mp3", { trackNumber: "100" }),
-      track("C/2.mp3", { trackNumber: "4/9" }),
-      track("D/1.mp3")
-    ]);
-    assert.deepEqual([...widths], [["A/", 2], ["B/", 2], ["C/", 3], ["D/", 2]]);
-  });
-});
-
 describe("safeName", () => {
   it("replaces what a file name cannot hold, and trims", () => {
     assert.equal(safeName(' AC/DC: "Back" <In> Black? * | \\ '), 'AC_DC_ _Back_ _In_ Black_ _ _ _');
@@ -57,48 +44,8 @@ describe("safeName", () => {
   });
 });
 
-describe("planRenames", () => {
-  const library = ["Album/01 - Intro.mp3", "Album/b.mp3", "Album/c.mp3", "Other/x.mp3"];
-
-  it("gives each track its new path in its folder, with its extension", () => {
-    const [plan] = planRenames([track("Album/b.mp3", { title: "Blue", trackNumber: "2/10" })], "%track% - %title%", library);
-    assert.deepEqual(plan, { trackId: "Album/b.mp3", from: "Album/b.mp3", to: "Album/02 - Blue.mp3", name: "02 - Blue.mp3", shownFrom: "b.mp3", shown: "02 - Blue.mp3", status: "ok" });
-  });
-
-  it("says when nothing changes", () => {
-    const [plan] = planRenames([track("Album/b.mp3", { title: "b" })], "%title%", library);
-    assert.equal(plan.status, "same");
-  });
-
-  it("says when nothing is left of the name", () => {
-    const [plan] = planRenames([track("Album/b.mp3")], "%title%", library);
-    assert.equal(plan.status, "empty");
-    assert.equal(plan.to, "Album/b.mp3");
-    assert.equal(plan.name, "");
-  });
-
-  it("finds two tracks of the batch given one name, without case", () => {
-    const plans = planRenames([track("Album/b.mp3", { title: "Same" }), track("Album/c.mp3", { title: "same" })], "%title%", library);
-    assert.deepEqual(plans.map((plan) => plan.status), ["clash", "clash"]);
-  });
-
-  it("finds a name another track of the library has", () => {
-    const [plan] = planRenames([track("Album/b.mp3", { title: "Intro", trackNumber: "1" })], "%track% - %title%", library);
-    assert.equal(plan.status, "clash");
-  });
-
-  it("lets a track change only the case of its own name", () => {
-    const [plan] = planRenames([track("Album/b.mp3", { title: "B" })], "%title%", library);
-    assert.equal(plan.status, "ok");
-    assert.equal(plan.to, "Album/B.mp3");
-  });
-
-  it("keeps the same name in two folders apart, and a name without an extension", () => {
-    const plans = planRenames([track("Album/b.mp3", { title: "x" }), track("Other/y", { title: "z" })], "%title%", library);
-    assert.deepEqual(plans.map((plan) => [plan.to, plan.status]), [["Album/x.mp3", "ok"], ["Other/z", "ok"]]);
-  });
-
-  it("offers the fields and the presets", () => {
+describe("the fields and the presets", () => {
+  it("offers them", () => {
     assert.ok(RENAME_FIELDS.includes("title"));
     assert.equal(RENAME_PRESETS[0], "%track% - %title%");
   });
@@ -143,19 +90,6 @@ describe("readTags: tags from a file's name", () => {
   });
 });
 
-describe("planReads", () => {
-  it("marks what would change, what would not, and what does not match", () => {
-    const tracks = [track("A/01 - New.mp3", { title: "Old", trackNumber: "1" }), track("A/02 - Same.mp3", { title: "Same", trackNumber: "2" }), track("A/Other.mp3")];
-    const plans = planReads(tracks, "%track% - %title%");
-    assert.deepEqual(plans.map((plan) => [plan.trackId, plan.status, plan.from]), [
-      ["A/01 - New.mp3", "ok", "01 - New"],
-      ["A/02 - Same.mp3", "same", "02 - Same"],
-      ["A/Other.mp3", "nomatch", "Other"]
-    ]);
-    assert.deepEqual(plans[0].tags, { trackNumber: "1", title: "New" });
-  });
-});
-
 describe("typing a field: fieldQuery, fieldsFor, completeField", () => {
   it("knows a field is being typed after an opening %, not after a closing one", () => {
     assert.deepEqual(fieldQuery("%", 1), { start: 0, query: "" });
@@ -183,62 +117,10 @@ describe("typing a field: fieldQuery, fieldsFor, completeField", () => {
   });
 });
 
-describe("planRenames with /: the folders above the file", () => {
-  const smash = (path: string, title: string, number: string) => track(path, { title, artist: "The Offspring", album: "Smash", trackNumber: number });
-
-  it("names the folder the file is in, from the end of its path; the folders above stay", () => {
-    const [plan] = planRenames([smash("Music/The Offspring - Smash/08-self_esteem.mp3", "Self Esteem", "8")], "%album%/%track% - %title%", []);
-    assert.equal(plan.to, "Music/Smash/08 - Self Esteem.mp3");
-    assert.equal(plan.shownFrom, "The Offspring - Smash/08-self_esteem.mp3");
-    assert.equal(plan.shown, "Smash/08 - Self Esteem.mp3");
-    assert.equal(plan.name, "08 - Self Esteem.mp3");
-    assert.equal(plan.status, "ok");
-  });
-
-  it("makes the folders a file has fewer of, and makes each one's name safe", () => {
-    const [plan] = planRenames([track("loose.mp3", { title: "One", artist: "AC/DC", album: "Live" })], "%artist%/%album%/%title%", []);
-    assert.equal(plan.to, "AC_DC/Live/One.mp3");
-    assert.equal(plan.shownFrom, "loose.mp3");
-  });
-
-  it("is empty when a folder's name would be, and finds clashes on the whole path", () => {
-    const [empty] = planRenames([track("A/x.mp3", { title: "T" })], "%album%/%title%", []);
-    assert.equal(empty.status, "empty");
-    const plans = planRenames([smash("A/1.mp3", "Same", "1"), smash("B/2.mp3", "Same", "1")], "%album%/%track% - %title%", []);
-    assert.deepEqual(plans.map((plan) => plan.status), ["clash", "clash"]);
-  });
-
-  it("keeps the file's folder without /, as before", () => {
-    const [plan] = planRenames([smash("Music/Smash/x.mp3", "Self Esteem", "8")], "%track% - %title%", []);
-    assert.equal(plan.to, "Music/Smash/08 - Self Esteem.mp3");
-    assert.equal(plan.shown, "08 - Self Esteem.mp3");
-    assert.equal(plan.shownFrom, "x.mp3");
-  });
-});
-
 describe("the composer and the comment in patterns", () => {
   it("fills them, and reads them back from a name", () => {
     const piece = track("Classical/Bolero.mp3", { title: "Boléro", composer: "Ravel" } as never);
     assert.equal(fillPattern("%composer% - %title%", piece), "Ravel - Boléro");
     assert.deepEqual(readTags("%composer% - %title%", track("x/Ravel - Boléro.mp3")), { composer: "Ravel", title: "Boléro" });
-  });
-});
-
-describe("tags guessed from a file's name, before they are read", () => {
-  const guessed = (path: string) => {
-    const { title, artist, album, trackNumber } = inferredMetadata(path);
-    return { title, artist, album, trackNumber };
-  };
-  it("reads a number and a title", () => {
-    assert.deepEqual(guessed("Music/FLAC/Metallica/1988/01 - Blackened.flac"), { title: "Blackened", artist: "", album: "", trackNumber: "1" });
-    assert.deepEqual(guessed("x/02. Eye of the Beholder.mp3"), { title: "Eye of the Beholder", artist: "", album: "", trackNumber: "2" });
-    assert.deepEqual(guessed("x/03 One.mp3"), { title: "One", artist: "", album: "", trackNumber: "3" });
-  });
-  it("reads an artist and a title", () => {
-    assert.deepEqual(guessed("mp3/Amy Winehouse - Rehab.mp3"), { title: "Rehab", artist: "Amy Winehouse", album: "", trackNumber: "" });
-  });
-  it("takes the name as the title otherwise, and never the folders", () => {
-    assert.deepEqual(guessed("Music/mp3/Blackened.mp3"), { title: "Blackened", artist: "", album: "", trackNumber: "" });
-    assert.deepEqual(guessed("song"), { title: "song", artist: "", album: "", trackNumber: "" });
   });
 });

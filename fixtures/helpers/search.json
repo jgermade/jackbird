@@ -1,0 +1,262 @@
+{
+  "module": "search",
+  "cases": [
+    {
+      "name": "foldText: no capitals, accents, marks or punctuation",
+      "fn": "foldText",
+      "calls": [
+        [
+          [
+            "Canción  Ñandú"
+          ],
+          "cancion nandu"
+        ],
+        [
+          [
+            "AC/DC — Back in Black!"
+          ],
+          "ac dc back in black"
+        ],
+        [
+          [
+            "Don't Stop"
+          ],
+          "dont stop"
+        ],
+        [
+          [
+            "Straße Œuvre Øresund Łódź đ Æon"
+          ],
+          "strasse oeuvre oresund lodz d aeon"
+        ],
+        [
+          [
+            "ｆｕｌｌ"
+          ],
+          "full"
+        ],
+        [
+          [
+            "  ¿?  "
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "queryWords: the folded words, none for an empty query",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            " Pink  FLOYD "
+          ],
+          [
+            "pink",
+            "floyd"
+          ]
+        ],
+        [
+          [
+            "   "
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: every word somewhere, the title first",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            "wish you"
+          ],
+          [
+            "wish",
+            "you"
+          ]
+        ],
+        [
+          [
+            "were here"
+          ],
+          [
+            "were",
+            "here"
+          ]
+        ],
+        [
+          [
+            "floyd wish"
+          ],
+          [
+            "floyd",
+            "wish"
+          ]
+        ],
+        [
+          [
+            "flac"
+          ],
+          [
+            "flac"
+          ]
+        ],
+        [
+          [
+            "floyd metallica"
+          ],
+          [
+            "floyd",
+            "metallica"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "searchRank: written together or apart",
+      "fn": "queryWords",
+      "calls": [
+        [
+          [
+            "acdc"
+          ],
+          [
+            "acdc"
+          ]
+        ],
+        [
+          [
+            "ac dc"
+          ],
+          [
+            "ac",
+            "dc"
+          ]
+        ],
+        [
+          [
+            "beyonce"
+          ],
+          [
+            "beyonce"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "highlightParts: the words found lit, as written",
+      "fn": "highlightParts",
+      "calls": [
+        [
+          [
+            "Canción Ñandú",
+            "nan"
+          ],
+          [
+            {
+              "text": "Canción ",
+              "hit": false
+            },
+            {
+              "text": "Ñan",
+              "hit": true
+            },
+            {
+              "text": "dú",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "Blackbird",
+            "BIRD black"
+          ],
+          [
+            {
+              "text": "Blackbird",
+              "hit": true
+            }
+          ]
+        ],
+        [
+          [
+            "Straße",
+            "strasse"
+          ],
+          [
+            {
+              "text": "Straße",
+              "hit": true
+            }
+          ]
+        ],
+        [
+          [
+            "Don't Stop",
+            "dont"
+          ],
+          [
+            {
+              "text": "Don't",
+              "hit": true
+            },
+            {
+              "text": " Stop",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "AC/DC",
+            "acdc"
+          ],
+          [
+            {
+              "text": "AC/DC",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "Song",
+            "  "
+          ],
+          [
+            {
+              "text": "Song",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "",
+            "a"
+          ],
+          []
+        ],
+        [
+          [
+            "éxito",
+            "exi"
+          ],
+          [
+            {
+              "text": "éxi",
+              "hit": true
+            },
+            {
+              "text": "to",
+              "hit": false
+            }
+          ]
+        ]
+      ]
+    }
+  ]
+}

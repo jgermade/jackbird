@@ -1,0 +1,25 @@
+[package]
+name = "jackbird-ui-engine-wasm"
+description = "jackbird's UI engine for the browser's page: a few plain WebAssembly exports over two buffers, JSON in and out, with no bindings dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Without ICU4X: the page sorts text for the engine, with its own `Intl.Collator`.
+jackbird-ui-engine = { path = "../ui-engine", default-features = false }
+serde_json = "=1.0.145"
+
+# As crates/tags-wasm: `unsafe_code` is "deny", not "forbid", since an export needs
+# `#[unsafe(no_mangle)]`, and the one import (the page's collator) an `unsafe extern` block; each
+# allows it alone, and the crate has no unsafe block (the import is declared `safe`).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

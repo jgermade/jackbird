@@ -1,0 +1,149 @@
+{
+  "module": "quarantine",
+  "cases": [
+    {
+      "name": "puts a deleted song under the day's folder, with its path",
+      "fn": "quarantinePath",
+      "calls": [
+        [
+          [
+            "Album/01 - Song.mp3",
+            {
+              "$date": "2026-11-25T15:00:00Z"
+            }
+          ],
+          ".jackbird-trash/2026-11-25/Album/01 - Song.mp3"
+        ],
+        [
+          [
+            "/top.flac",
+            {
+              "$date": "2026-11-25T15:00:00Z"
+            }
+          ],
+          ".jackbird-trash/2026-11-25/top.flac"
+        ],
+        [
+          [
+            "a.mp3",
+            {
+              "$date": "2026-11-25T23:59:59.999Z"
+            }
+          ],
+          ".jackbird-trash/2026-11-25/a.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "gives the folder a path is in",
+      "fn": "folderOf",
+      "calls": [
+        [
+          [
+            "a/b/c.mp3"
+          ],
+          "a/b"
+        ],
+        [
+          [
+            "c.mp3"
+          ],
+          ""
+        ],
+        [
+          [
+            "/c.mp3"
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "tells what is in it",
+      "fn": "inQuarantine",
+      "calls": [
+        [
+          [
+            ".jackbird-trash/2026-11-25/a.mp3"
+          ],
+          true
+        ],
+        [
+          [
+            ".jackbird-trash"
+          ],
+          true
+        ],
+        [
+          [
+            ".jackbird-trashy/a.mp3"
+          ],
+          false
+        ],
+        [
+          [
+            "Album/a.mp3"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "finds what has been there 30 days or more",
+      "fn": "expiredInQuarantine",
+      "calls": [
+        [
+          [
+            [
+              ".jackbird-trash/2026-10-26/old.mp3",
+              ".jackbird-trash/2026-10-27/young.mp3",
+              ".jackbird-trash/2026-11-25/today.mp3",
+              ".jackbird-trash/stray.mp3",
+              ".jackbird-trash/2026-99-99/bad.mp3",
+              "Album/a.mp3",
+              ".jackbird-trash/2026-10-01/"
+            ],
+            {
+              "$date": "2026-11-25T15:00:00Z"
+            }
+          ],
+          [
+            ".jackbird-trash/2026-10-26/old.mp3"
+          ]
+        ],
+        [
+          [
+            [
+              ".jackbird-trash/2026-10-26/old.mp3",
+              ".jackbird-trash/2026-10-27/young.mp3",
+              ".jackbird-trash/2026-11-25/today.mp3",
+              ".jackbird-trash/stray.mp3"
+            ],
+            {
+              "$date": "2026-11-25T15:00:00Z"
+            },
+            0
+          ],
+          [
+            ".jackbird-trash/2026-10-26/old.mp3",
+            ".jackbird-trash/2026-10-27/young.mp3",
+            ".jackbird-trash/2026-11-25/today.mp3"
+          ]
+        ],
+        [
+          [
+            [
+              ".jackbird-trash/2026-02-31/rolled.mp3"
+            ],
+            {
+              "$date": "2026-04-02T00:00:00Z"
+            }
+          ],
+          [
+            ".jackbird-trash/2026-02-31/rolled.mp3"
+          ]
+        ]
+      ]
+    }
+  ]
+}

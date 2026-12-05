@@ -1,0 +1,1592 @@
+{
+  "module": "duplicates",
+  "cases": [
+    {
+      "name": "groups the same audio as exact copies, and the same song with other audio as probable",
+      "fn": "findDuplicates",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Smash/01 Time to Relax.mp3",
+                "name": "01 Time to Relax.mp3",
+                "relativePath": "Smash/01 Time to Relax.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Time to Relax",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "T"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Live/Self Esteem (Live).flac",
+                "name": "Self Esteem (Live).flac",
+                "relativePath": "Live/Self Esteem (Live).flac",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self-Esteem",
+                  "artist": "the offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "L"
+              },
+              {
+                "id": "x/untitled.mp3",
+                "name": "untitled.mp3",
+                "relativePath": "x/untitled.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U"
+              },
+              {
+                "id": "y/untitled copy.mp3",
+                "name": "untitled copy.mp3",
+                "relativePath": "y/untitled copy.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U2"
+              }
+            ]
+          ],
+          {
+            "exact": [
+              {
+                "key": "audio:A",
+                "title": "Self Esteem",
+                "artist": "The Offspring",
+                "trackIds": [
+                  "Loose/self esteem.mp3",
+                  "Smash/08 Self Esteem.mp3"
+                ]
+              }
+            ],
+            "probable": [
+              {
+                "key": "song:selfesteem\u0000theoffspring",
+                "title": "Self-Esteem",
+                "artist": "the offspring",
+                "trackIds": [
+                  "Live/Self Esteem (Live).flac",
+                  "Loose/self esteem.mp3",
+                  "Smash/08 Self Esteem.mp3"
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "leaves out tracks with no audio checksum from exact copies, and untitled ones from probable",
+      "fn": "findDuplicates",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Same",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "c.mp3",
+                "name": "c.mp3",
+                "relativePath": "c.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "d.mp3",
+                "name": "d.mp3",
+                "relativePath": "d.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          {
+            "exact": [],
+            "probable": [
+              {
+                "key": "song:same\u0000",
+                "title": "Same",
+                "artist": "",
+                "trackIds": [
+                  "a.mp3",
+                  "b.mp3"
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the copy in its album's folder, then the fullest tags, a cover, the shortest path",
+      "fn": "keptOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              }
+            ],
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Smash/01 Time to Relax.mp3",
+                "name": "01 Time to Relax.mp3",
+                "relativePath": "Smash/01 Time to Relax.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Time to Relax",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "T"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Live/Self Esteem (Live).flac",
+                "name": "Self Esteem (Live).flac",
+                "relativePath": "Live/Self Esteem (Live).flac",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self-Esteem",
+                  "artist": "the offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "L"
+              },
+              {
+                "id": "x/untitled.mp3",
+                "name": "untitled.mp3",
+                "relativePath": "x/untitled.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U"
+              },
+              {
+                "id": "y/untitled copy.mp3",
+                "name": "untitled copy.mp3",
+                "relativePath": "y/untitled copy.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U2"
+              }
+            ]
+          ],
+          {
+            "id": "Smash/08 Self Esteem.mp3",
+            "name": "08 Self Esteem.mp3",
+            "relativePath": "Smash/08 Self Esteem.mp3",
+            "size": 1000,
+            "checksum": "",
+            "metadata": {
+              "title": "Self Esteem",
+              "artist": "The Offspring",
+              "album": "Smash",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "A"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "b/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "b/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "a/longer/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/longer/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "Y",
+                  "album": "",
+                  "year": "2000",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              }
+            ],
+            [
+              {
+                "id": "b/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "b/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "a/longer/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/longer/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "Y",
+                  "album": "",
+                  "year": "2000",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              }
+            ]
+          ],
+          {
+            "id": "a/longer/x.mp3",
+            "name": "x.mp3",
+            "relativePath": "a/longer/x.mp3",
+            "size": 1000,
+            "checksum": "",
+            "metadata": {
+              "title": "X",
+              "artist": "Y",
+              "album": "",
+              "year": "2000",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "Z"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "a/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "b/longer/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "b/longer/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:c.jpg"
+                },
+                "audioChecksum": "Z"
+              }
+            ],
+            [
+              {
+                "id": "a/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "b/longer/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "b/longer/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "jackbird-cover:c.jpg"
+                },
+                "audioChecksum": "Z"
+              }
+            ]
+          ],
+          {
+            "id": "b/longer/x.mp3",
+            "name": "x.mp3",
+            "relativePath": "b/longer/x.mp3",
+            "size": 1000,
+            "checksum": "",
+            "metadata": {
+              "title": "X",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "jackbird-cover:c.jpg"
+            },
+            "audioChecksum": "Z"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "long/path/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "long/path/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "a/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              }
+            ],
+            [
+              {
+                "id": "long/path/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "long/path/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              },
+              {
+                "id": "a/x.mp3",
+                "name": "x.mp3",
+                "relativePath": "a/x.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "X",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "Z"
+              }
+            ]
+          ],
+          {
+            "id": "a/x.mp3",
+            "name": "x.mp3",
+            "relativePath": "a/x.mp3",
+            "size": 1000,
+            "checksum": "",
+            "metadata": {
+              "title": "X",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "Z"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the copy in its album's folder, then the fullest tags, a cover, the shortest path",
+      "fn": "tagsFilled",
+      "calls": [
+        [
+          [
+            {
+              "id": "Smash/08 Self Esteem.mp3",
+              "name": "08 Self Esteem.mp3",
+              "relativePath": "Smash/08 Self Esteem.mp3",
+              "size": 1000,
+              "checksum": "",
+              "metadata": {
+                "title": "Self Esteem",
+                "artist": "The Offspring",
+                "album": "Smash",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              },
+              "audioChecksum": "A"
+            }
+          ],
+          3
+        ]
+      ]
+    },
+    {
+      "name": "marks every exact copy but the one kept",
+      "fn": "findDuplicates",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Smash/01 Time to Relax.mp3",
+                "name": "01 Time to Relax.mp3",
+                "relativePath": "Smash/01 Time to Relax.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Time to Relax",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "T"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Live/Self Esteem (Live).flac",
+                "name": "Self Esteem (Live).flac",
+                "relativePath": "Live/Self Esteem (Live).flac",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self-Esteem",
+                  "artist": "the offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "L"
+              },
+              {
+                "id": "x/untitled.mp3",
+                "name": "untitled.mp3",
+                "relativePath": "x/untitled.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U"
+              },
+              {
+                "id": "y/untitled copy.mp3",
+                "name": "untitled copy.mp3",
+                "relativePath": "y/untitled copy.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U2"
+              }
+            ]
+          ],
+          {
+            "exact": [
+              {
+                "key": "audio:A",
+                "title": "Self Esteem",
+                "artist": "The Offspring",
+                "trackIds": [
+                  "Loose/self esteem.mp3",
+                  "Smash/08 Self Esteem.mp3"
+                ]
+              }
+            ],
+            "probable": [
+              {
+                "key": "song:selfesteem\u0000theoffspring",
+                "title": "Self-Esteem",
+                "artist": "the offspring",
+                "trackIds": [
+                  "Live/Self Esteem (Live).flac",
+                  "Loose/self esteem.mp3",
+                  "Smash/08 Self Esteem.mp3"
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks every exact copy but the one kept",
+      "fn": "extraCopies",
+      "calls": [
+        [
+          [
+            [
+              {
+                "key": "audio:A",
+                "title": "Self Esteem",
+                "artist": "The Offspring",
+                "trackIds": [
+                  "Loose/self esteem.mp3",
+                  "Smash/08 Self Esteem.mp3"
+                ]
+              }
+            ],
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Smash/01 Time to Relax.mp3",
+                "name": "01 Time to Relax.mp3",
+                "relativePath": "Smash/01 Time to Relax.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Time to Relax",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "T"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Live/Self Esteem (Live).flac",
+                "name": "Self Esteem (Live).flac",
+                "relativePath": "Live/Self Esteem (Live).flac",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self-Esteem",
+                  "artist": "the offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "L"
+              },
+              {
+                "id": "x/untitled.mp3",
+                "name": "untitled.mp3",
+                "relativePath": "x/untitled.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U"
+              },
+              {
+                "id": "y/untitled copy.mp3",
+                "name": "untitled copy.mp3",
+                "relativePath": "y/untitled copy.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "U2"
+              }
+            ]
+          ],
+          [
+            "Loose/self esteem.mp3"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "points out the best in quality: lossless, then the largest",
+      "fn": "bestOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "Smash/08 Self Esteem.mp3",
+                "name": "08 Self Esteem.mp3",
+                "relativePath": "Smash/08 Self Esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "Smash",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Loose/self esteem.mp3",
+                "name": "self esteem.mp3",
+                "relativePath": "Loose/self esteem.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self Esteem",
+                  "artist": "The Offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "A"
+              },
+              {
+                "id": "Live/Self Esteem (Live).flac",
+                "name": "Self Esteem (Live).flac",
+                "relativePath": "Live/Self Esteem (Live).flac",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Self-Esteem",
+                  "artist": "the offspring",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "L"
+              }
+            ]
+          ],
+          {
+            "id": "Live/Self Esteem (Live).flac",
+            "name": "Self Esteem (Live).flac",
+            "relativePath": "Live/Self Esteem (Live).flac",
+            "size": 9000,
+            "checksum": "",
+            "metadata": {
+              "title": "Self-Esteem",
+              "artist": "the offspring",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "L"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 10,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "1"
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 20,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "2"
+              }
+            ]
+          ],
+          {
+            "id": "b.mp3",
+            "name": "b.mp3",
+            "relativePath": "b.mp3",
+            "size": 20,
+            "checksum": "",
+            "metadata": {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "2"
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "big.mp3",
+                "name": "big.mp3",
+                "relativePath": "big.mp3",
+                "size": 9000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "big.mp3",
+                "audio": {
+                  "durationMs": 1,
+                  "bitrate": 128,
+                  "sampleRate": 44100,
+                  "channels": 2,
+                  "bits": 0,
+                  "vbr": false
+                }
+              },
+              {
+                "id": "good.mp3",
+                "name": "good.mp3",
+                "relativePath": "good.mp3",
+                "size": 5000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "audioChecksum": "good.mp3",
+                "audio": {
+                  "durationMs": 1,
+                  "bitrate": 320,
+                  "sampleRate": 44100,
+                  "channels": 2,
+                  "bits": 0,
+                  "vbr": false
+                }
+              }
+            ]
+          ],
+          {
+            "id": "good.mp3",
+            "name": "good.mp3",
+            "relativePath": "good.mp3",
+            "size": 5000,
+            "checksum": "",
+            "metadata": {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            "audioChecksum": "good.mp3",
+            "audio": {
+              "durationMs": 1,
+              "bitrate": 320,
+              "sampleRate": 44100,
+              "channels": 2,
+              "bits": 0,
+              "vbr": false
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

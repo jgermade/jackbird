@@ -1,0 +1,19 @@
+[package]
+name = "jackbird-ui-engine-host"
+description = "jackbird's UI engine run natively: the engine on a thread of its own, its effects over jackbird-core, for the desktop app, Tauri's phones and the Flutter app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+jackbird-ui-engine = { path = "../ui-engine" }
+jackbird-core = { path = "../core" }
+jackbird-api = { path = "../api" }
+jackbird-tags = { path = "../tags" }
+getrandom = "=0.3.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.145"
+
+[lints]
+workspace = true

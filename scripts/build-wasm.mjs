@@ -22,7 +22,9 @@ const force = process.argv.includes("--force");
  */
 const modules = [
   { crate: "jackbird-tags-wasm", file: "jackbird_tags_wasm.wasm", profile: "wasm", output: "src/lib/tags/engine.wasm" },
-  { crate: "jackbird-ipod-wasm", file: "jackbird_ipod_wasm.wasm", profile: "wasm-speed", output: "src/lib/ipod-db/ipod.wasm" }
+  { crate: "jackbird-ipod-wasm", file: "jackbird_ipod_wasm.wasm", profile: "wasm-speed", output: "src/lib/ipod-db/ipod.wasm" },
+  // The UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0): built for size, as the tag engine.
+  { crate: "jackbird-ui-engine-wasm", file: "jackbird_ui_engine_wasm.wasm", profile: "wasm", output: "src/lib/ui-engine/engine.wasm" }
 ];
 
 function newest(path) {

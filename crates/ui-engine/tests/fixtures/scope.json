@@ -1,0 +1,3528 @@
+{
+  "module": "scope",
+  "cases": [
+    {
+      "name": "is empty without a root",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            null,
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "",
+            "tracks": []
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is the whole root without an active row, or with one not shown",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": null
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Music",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Bill/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t4",
+                "name": "loose.mp3",
+                "relativePath": "loose.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "whole": true
+          }
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Jazz"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Jazz",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Bill/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Gone"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Music",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Bill/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t4",
+                "name": "loose.mp3",
+                "relativePath": "loose.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "whole": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is a folder's tracks, at any depth, under the folder's name",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Jazz"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Jazz",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Bill/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          }
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Jazz/Miles"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Miles",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is a track's folder, under the folder's path",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:t2"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Jazz/Miles",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is the whole root for a track at the top",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:t4"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          {
+            "label": "Music",
+            "tracks": [
+              {
+                "id": "t1",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t2",
+                "name": "02.mp3",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t3",
+                "name": "01.mp3",
+                "relativePath": "Jazz/Bill/01.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "t4",
+                "name": "loose.mp3",
+                "relativePath": "loose.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "whole": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "shows a group's tracks in its order",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "A/1.mp3",
+                  "name": "1.mp3",
+                  "relativePath": "A/1.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "One",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "B/2.mp3",
+                  "name": "2.mp3",
+                  "relativePath": "B/2.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Two",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "@artist:x"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "B/2.mp3",
+                  "A/1.mp3"
+                ],
+                "inView": "artists"
+              },
+              {
+                "key": "track:B/2.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackId": "B/2.mp3",
+                "inView": "artists"
+              },
+              {
+                "key": "track:A/1.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "A/1.mp3",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          {
+            "label": "X",
+            "tracks": [
+              {
+                "id": "B/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "B/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Two",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "A/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "One",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "ordered": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "shows a track's group",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "A/1.mp3",
+                  "name": "1.mp3",
+                  "relativePath": "A/1.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "One",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "B/2.mp3",
+                  "name": "2.mp3",
+                  "relativePath": "B/2.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Two",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:B/2.mp3"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "B/2.mp3",
+                  "A/1.mp3"
+                ],
+                "inView": "artists"
+              },
+              {
+                "key": "track:B/2.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackId": "B/2.mp3",
+                "inView": "artists"
+              },
+              {
+                "key": "track:A/1.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "A/1.mp3",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          {
+            "label": "X",
+            "tracks": [
+              {
+                "id": "B/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "B/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Two",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "A/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "One",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "ordered": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "shows the view's tracks for a track without a group",
+      "fn": "detailScope",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "A/1.mp3",
+                  "name": "1.mp3",
+                  "relativePath": "A/1.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "One",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "B/2.mp3",
+                  "name": "2.mp3",
+                  "relativePath": "B/2.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "Two",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:A/1.mp3"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "B/2.mp3",
+                  "A/1.mp3"
+                ],
+                "inView": "artists"
+              },
+              {
+                "key": "track:B/2.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackId": "B/2.mp3",
+                "inView": "artists"
+              },
+              {
+                "key": "track:A/1.mp3",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "A/1.mp3",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          {
+            "label": "Music",
+            "tracks": [
+              {
+                "id": "B/2.mp3",
+                "name": "2.mp3",
+                "relativePath": "B/2.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Two",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              },
+              {
+                "id": "A/1.mp3",
+                "name": "1.mp3",
+                "relativePath": "A/1.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "One",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ],
+            "ordered": true,
+            "whole": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is nothing without a root, the root alone for the whole of it",
+      "fn": "scopeCrumbs",
+      "calls": [
+        [
+          [
+            null,
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          []
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": null
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          [
+            {
+              "key": null,
+              "label": "Music"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:t4"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          [
+            {
+              "key": null,
+              "label": "Music"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Gone"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          [
+            {
+              "key": null,
+              "label": "Music"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "is the root and each folder down to the one shown, or to a track's",
+      "fn": "scopeCrumbs",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "folder:Jazz/Miles"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          [
+            {
+              "key": null,
+              "label": "Music"
+            },
+            {
+              "key": "folder:Jazz",
+              "label": "Jazz"
+            },
+            {
+              "key": "folder:Jazz/Miles",
+              "label": "Miles"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [
+                {
+                  "id": "t1",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Miles/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t2",
+                  "name": "02.mp3",
+                  "relativePath": "Jazz/Miles/02.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t3",
+                  "name": "01.mp3",
+                  "relativePath": "Jazz/Bill/01.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                },
+                {
+                  "id": "t4",
+                  "name": "loose.mp3",
+                  "relativePath": "loose.mp3",
+                  "size": 1000,
+                  "checksum": "",
+                  "metadata": {
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "year": "",
+                    "genre": "",
+                    "trackNumber": "",
+                    "discNumber": "",
+                    "albumArtist": "",
+                    "compilation": "",
+                    "composer": "",
+                    "comment": "",
+                    "lyrics": "",
+                    "bpm": "",
+                    "coverDataUrl": null
+                  }
+                }
+              ],
+              "activeRowKey": "track:t2"
+            },
+            [
+              {
+                "key": "folder:Jazz",
+                "kind": "album",
+                "album": "Jazz",
+                "label": "Jazz",
+                "expanded": true,
+                "parentKey": null,
+                "depth": 0
+              },
+              {
+                "key": "folder:Jazz/Bill",
+                "kind": "album",
+                "album": "Jazz/Bill",
+                "label": "Bill",
+                "expanded": false,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "folder:Jazz/Miles",
+                "kind": "album",
+                "album": "Jazz/Miles",
+                "label": "Miles",
+                "expanded": true,
+                "parentKey": "folder:Jazz",
+                "depth": 1
+              },
+              {
+                "key": "track:t1",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "01.mp3",
+                "trackId": "t1",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/01.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t2",
+                "kind": "track",
+                "album": "Jazz/Miles",
+                "label": "02.mp3",
+                "trackId": "t2",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "Jazz/Miles/02.mp3",
+                "format": "MP3",
+                "parentKey": "folder:Jazz/Miles",
+                "depth": 2
+              },
+              {
+                "key": "track:t4",
+                "kind": "track",
+                "album": "",
+                "label": "loose.mp3",
+                "trackId": "t4",
+                "trackNumber": "",
+                "artist": "",
+                "relativePath": "loose.mp3",
+                "format": "MP3",
+                "parentKey": null,
+                "depth": 0
+              }
+            ]
+          ],
+          [
+            {
+              "key": null,
+              "label": "Music"
+            },
+            {
+              "key": "folder:Jazz",
+              "label": "Jazz"
+            },
+            {
+              "key": "folder:Jazz/Miles",
+              "label": "Miles"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "is each group down to the one shown in the other views",
+      "fn": "scopeCrumbs",
+      "calls": [
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [],
+              "activeRowKey": "@artist:x",
+              "view": "albumsByArtist"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "b",
+                  "a"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "@aba:x::y",
+                "kind": "album",
+                "album": "@aba:x::y",
+                "label": "Y",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackIds": [
+                  "b"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:b",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@aba:x::y",
+                "depth": 2,
+                "trackId": "b",
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:a",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "a",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          [
+            {
+              "key": "@artist:x",
+              "label": "X"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [],
+              "activeRowKey": "track:b",
+              "view": "albumsByArtist"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "b",
+                  "a"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "@aba:x::y",
+                "kind": "album",
+                "album": "@aba:x::y",
+                "label": "Y",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackIds": [
+                  "b"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:b",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@aba:x::y",
+                "depth": 2,
+                "trackId": "b",
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:a",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "a",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          [
+            {
+              "key": "@artist:x",
+              "label": "X"
+            },
+            {
+              "key": "@aba:x::y",
+              "label": "Y"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [],
+              "activeRowKey": "track:a",
+              "view": "albumsByArtist"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "b",
+                  "a"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "@aba:x::y",
+                "kind": "album",
+                "album": "@aba:x::y",
+                "label": "Y",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackIds": [
+                  "b"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:b",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@aba:x::y",
+                "depth": 2,
+                "trackId": "b",
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:a",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "a",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          []
+        ],
+        [
+          [
+            {
+              "label": "Music",
+              "tracks": [],
+              "activeRowKey": "@gone",
+              "view": "albumsByArtist"
+            },
+            [
+              {
+                "key": "@artist:x",
+                "kind": "album",
+                "album": "@artist:x",
+                "label": "X",
+                "parentKey": null,
+                "depth": 0,
+                "trackIds": [
+                  "b",
+                  "a"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "@aba:x::y",
+                "kind": "album",
+                "album": "@aba:x::y",
+                "label": "Y",
+                "parentKey": "@artist:x",
+                "depth": 1,
+                "trackIds": [
+                  "b"
+                ],
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:b",
+                "kind": "track",
+                "album": "",
+                "label": "Two",
+                "parentKey": "@aba:x::y",
+                "depth": 2,
+                "trackId": "b",
+                "inView": "albumsByArtist"
+              },
+              {
+                "key": "track:a",
+                "kind": "track",
+                "album": "",
+                "label": "One",
+                "parentKey": null,
+                "depth": 0,
+                "trackId": "a",
+                "inView": "playlists"
+              }
+            ]
+          ],
+          []
+        ]
+      ]
+    }
+  ]
+}

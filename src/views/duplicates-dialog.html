@@ -11,6 +11,7 @@
 
   const { t, tn } = await import("../lib/i18n")
   const { ui } = await import("../lib/ui")
+  const { openSelection } = await import("../lib/editor")
   const { activeRoot, clearSelection, revealTrack, selectTracks } = await import("../lib/workspace")
   const { bestOf, extraCopies, findDuplicates, keptOf } = await import("../helpers/duplicates")
   const { audioLine, formatBytes } = await import("../helpers/format")
@@ -77,8 +78,7 @@
     close()
     clearSelection()
     selectTracks(chosen, true)
-    ui.selectionTab = "danger"
-    ui.selectionOpen = true
+    openSelection("danger")
   }
   // Its format, rates and length (helpers/format.ts), then its size: what "best" is told by.
   const factsOf = (track: Track): string => [audioLine(track.audio, (track.name.split(".").pop() ?? "").toUpperCase(), preferences.language), formatBytes(track.size)].join(" · ")

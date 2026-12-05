@@ -3,8 +3,8 @@
 // source the app uses, inspects every track, saves a title into one of them
 // and reads it back, plays one MP3 and one FLAC for a few seconds through a
 // Web Audio analyser and a 24/96 FLAC through the native player (E5), then opens the folder in the library as a person would
-// (so the session keeps it), turns the window compact and back (C2), and reports what it found as JSON; then the app
-// quits. Started again with JACKBIRD_CHECK_RESTORE, it reports what the
+// (so the session keeps it), saves a title as the editor does (the engine's job, P3), turns the window compact and back
+// (C2), and reports what it found as JSON; then the app quits. Started again with JACKBIRD_CHECK_RESTORE, it reports what the
 // session reopened. Nothing happens otherwise. See RECORD/2026-08-11.musikmatch-rust-migration.WIP.md.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isAudioFile } from "../../helpers/formats";
 import { emptyMetadata } from "../../helpers/metadata";
 import { library } from "../library";
+import { isNativeRoot } from "../ui-engine/library";
 import { hydrateRoot } from "../roots";
 import { restoreSource } from "./index";
 
@@ -131,17 +132,73 @@ async function settled(): Promise<void> {
   }
 }
 
-/** What the library holds: each root's path and how many tracks it shows. */
-const holding = () => library.roots.map((root) => ({ path: root.source.saved, tracks: root.tracks.length, kind: root.source.kind }));
+/** Waits until `ready` says so (or 120 s); how long it took, in milliseconds. */
+async function until(ready: () => boolean): Promise<number> {
+  const start = performance.now();
+  for (let step = 0; step < 24000 && !ready(); step += 1) await wait(5);
+  return Math.round(performance.now() - start);
+}
+
+/** Two frames: what was put in the store is drawn. */
+const drawn = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+/**
+ * The library's times on a large folder (P2, step 7: `JACKBIRD_CHECK_MEASURE`), opened as a person
+ * opens one: until its tree's first rows are drawn, until every file is read, a folder opened, and
+ * a scroll of the tree.
+ */
+async function measure(folder: string): Promise<Record<string, unknown>> {
+  const { act, shelf } = await import("../ui-engine/library");
+  const source = await restoreSource(folder);
+  if (!source) throw new Error("the folder could not be opened");
+  const rows = (): number => document.querySelectorAll('.library [role="treeitem"]').length;
+  const start = performance.now();
+  const opening = hydrateRoot(source, { view: "files" });
+  const firstRows = await until(() => rows() > 0);
+  await opening;
+  const root = (): (typeof library.roots)[number] | undefined => library.roots.find((one) => one.source.saved === folder);
+  const read = Math.round(performance.now() - start) + (await until(() => !!root() && !root()?.loadingMetadata && root()?.tracks.length === 20000));
+  await wait(1000);
+  const folderRow = shelf.rows.data.find((row) => row.kind === "album" && !row.leaf && !row.expanded);
+  let opened = -1;
+  if (folderRow) {
+    const before = shelf.rows;
+    const at = performance.now();
+    act({ type: "toggleFolder", folder: folderRow.album });
+    await until(() => shelf.rows !== before);
+    await drawn();
+    opened = Math.round(performance.now() - at);
+  }
+  const tree = document.querySelector(".library .tree, .library [role='tree']");
+  let scrolled = -1;
+  if (tree) {
+    const at = performance.now();
+    tree.scrollTop += 4000;
+    await drawn();
+    scrolled = Math.round(performance.now() - at);
+  }
+  return { measure: { tracks: root()?.tracks.length ?? 0, native: isNativeRoot(root()?.id ?? ""), firstRows, read, opened, scrolled, rowsDrawn: rows() } };
+}
+
+/** What the library holds: each root's path, how many tracks it shows, and whether the app's engine reads it (P2, step 7). */
+const holding = () =>
+  library.roots.map((root) => ({ path: root.source.saved, tracks: root.tracks.length, kind: root.source.kind, native: isNativeRoot(root.id) }));
 
 export async function runCheckIfAsked(): Promise<void> {
+  const measuring = await invoke<boolean>("check_measure").catch(() => false);
   if (await invoke<boolean>("check_restore").catch(() => false)) {
     await settled();
-    await invoke("check_report", { report: JSON.stringify({ restored: holding() }) });
+    // Measuring: how long after the page started the session's folder was shown, then read.
+    const restoredAt = measuring ? Math.round(performance.now()) : undefined;
+    await invoke("check_report", { report: JSON.stringify({ restored: holding(), restoredAt }) });
     return;
   }
   const folder = await invoke<string | null>("check_folder").catch(() => null);
   if (!folder) {
+    return;
+  }
+  if (measuring) {
+    await invoke("check_report", { report: JSON.stringify(await measure(folder).catch((error: unknown) => ({ error: String(error) }))) });
     return;
   }
   const report: Record<string, unknown> = { folder, userAgent: navigator.userAgent, drawn: Boolean(document.querySelector("#app")?.children.length) };
@@ -179,6 +236,79 @@ export async function runCheckIfAsked(): Promise<void> {
     await hydrateRoot(source, {});
     await settled();
     report.library = holding();
+    // A save as the editor makes it (P3, step 1): the engine's job, run natively for a desktop folder.
+    const root = library.roots.find((one) => one.source.saved === folder);
+    const track = root?.tracks.find((one) => /padded\.mp3$/.test(one.relativePath));
+    if (root && track) {
+      const { saveTags } = await import("../ui-engine/library");
+      const end = await saveTags(root.id, [{ track: track.id, metadata: { ...track.metadata, title: "Saved by the engine" } }], "family");
+      const after = await source.inspect(track.relativePath);
+      const held = library.roots.find((one) => one.id === root.id)?.tracks.find((one) => one.id === track.id);
+      report.engineSave = { ...end, title: after.metadata?.title, held: held?.metadata.title, id: !!after.metadata?.jackbirdTrackId, native: isNativeRoot(root.id) };
+      // A rename into a folder the pattern names (P3, step 3): the engine's job, natively too.
+      const engine = await import("../ui-engine/library");
+      engine.act({ type: "clearSelection" });
+      engine.act({ type: "pick", track: track.id });
+      await engine.dispatch({ type: "openDialog", tab: "rename", editor: true });
+      await engine.dispatch({ type: "renameDirection", direction: "toName" });
+      await engine.dispatch({ type: "renamePattern", pattern: "Renamed/%filename% (engine)" });
+      const renamed = await engine.renameTracks();
+      const to = `Renamed/${track.name.replace(/\.mp3$/, "")} (engine).mp3`;
+      const ids = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineRename = { ...renamed, to, moved: !!(await source.vfs.stat(to)), gone: !(await source.vfs.stat(track.relativePath)), held: ids.includes(to) };
+      // A playlist made and a track liked (P3, step 4): written natively, then read back natively
+      // when the folder is read again.
+      const made = await engine.job((id) => ({ type: "createPlaylist", job: id, root: root.id, name: "Engine", tracks: [to] }));
+      const liked = await engine.job((id) => ({ type: "toggleLike", job: id, root: root.id, track: to }));
+      const text = async (path: string) => new TextDecoder().decode(await source.vfs.read(path).catch(() => new Uint8Array()));
+      const written = await text("Playlists/Engine.m3u8");
+      await engine.dispatch({ type: "refreshRoot", root: root.id });
+      await settled();
+      const lists = library.roots.find((one) => one.id === root.id)?.playlists ?? [];
+      const read = lists.find((one) => one.path === "Playlists/Engine.m3u8")?.entries.map((one) => one.path) ?? [];
+      report.enginePlaylist = { made: made.ok, liked: liked.ok, written: written.includes(`../${to}`), likedFile: (await text("Liked.m3u8")).includes(to), read: read.join() === to };
+      // The renamed song deleted (P3, step 5): into the folder's quarantine, natively.
+      engine.act({ type: "clearSelection" });
+      engine.act({ type: "pick", track: to });
+      await engine.dispatch({ type: "openDialog", tab: "danger", editor: true });
+      const deleted = await engine.deleteTracks();
+      const day = new Date().toISOString().slice(0, 10);
+      const left = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineDelete = { ok: deleted.ok, gone: !(await source.vfs.stat(to)), quarantined: !!(await source.vfs.stat(`.jackbird-trash/${day}/${to}`)), held: left.includes(to) };
+      // A song dropped on the folder (P3, step 6): the engine's dialog and its job; the page writes it.
+      const dropping = await import("../dropping");
+      const kept = dropping.dropping.pattern;
+      dropping.setDropPattern("Dropped/%title%");
+      const song = library.roots.find((one) => one.id === root.id)?.tracks.find((one) => one.relativePath.endsWith(".mp3"));
+      const from = song ? await source.vfs.read(song.relativePath) : new Uint8Array();
+      await dropping.drop({ dataTransfer: { items: [], files: [new File([from as BlobPart], "dropped.mp3", { type: "audio/mpeg" })] }, preventDefault() {} } as unknown as DragEvent);
+      // Natively, what the engine sent comes once its call returns.
+      for (let i = 0; i < 50 && dropping.drops.songs.data.length === 0; i++) await wait(100);
+      const shown = { open: dropping.drops.open, songs: dropping.drops.songs.data.length, to: dropping.drops.songs.data[0]?.to ?? "" };
+      const landed = await engine.job((id) => ({ type: "confirmDrop", job: id }));
+      await settled();
+      // The folder is read again natively: the song is listed when that reading is in.
+      const listed = () => library.roots.find((one) => one.id === root.id)?.tracks.some((one) => one.id === shown.to);
+      for (let i = 0; i < 50 && !listed(); i++) await wait(100);
+      const there = library.roots.find((one) => one.id === root.id)?.tracks.map((one) => one.id) ?? [];
+      report.engineDrop = { ...shown, ok: landed.ok, added: dropping.drops.report?.added ?? 0, written: !!shown.to && !!(await source.vfs.stat(shown.to)), held: there.includes(shown.to) };
+      dropping.closeDrop();
+      dropping.setDropPattern(kept);
+    }
+    // A song's menu (P3, step 8): its items made natively, a moment later; one chosen and said.
+    const menuRoot = library.roots.find((one) => one.source.saved === folder);
+    const menuTrack = menuRoot?.tracks[0];
+    if (menuRoot && menuTrack) {
+      const menus = await import("../menus");
+      const { menu } = await import("../ui-engine/library");
+      const { toast } = await import("../toast");
+      menus.openMenu({ type: "track", track: menuTrack.id });
+      for (let i = 0; i < 50 && menu.items.data.length === 0; i++) await wait(100);
+      const items = menus.menuItems().map((item) => item.id);
+      menus.chooseMenu("queue");
+      for (let i = 0; i < 50 && !toast.text; i++) await wait(100);
+      report.engineMenu = { items, toast: toast.text };
+    }
     report.compact = await checkCompact().catch((error: unknown) => ({ error: String(error) }));
     await wait(1500);
   } catch (error) {

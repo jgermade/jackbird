@@ -1,0 +1,2942 @@
+{
+  "module": "queue",
+  "cases": [
+    {
+      "name": "recorded",
+      "fn": "queueOf",
+      "calls": [
+        [
+          [
+            "music",
+            [
+              "a",
+              "b",
+              "c",
+              "d"
+            ],
+            "Jazz"
+          ],
+          {
+            "items": [
+              {
+                "rootId": "music",
+                "trackId": "a"
+              },
+              {
+                "rootId": "music",
+                "trackId": "b"
+              },
+              {
+                "rootId": "music",
+                "trackId": "c"
+              },
+              {
+                "rootId": "music",
+                "trackId": "d"
+              }
+            ],
+            "sourceLabel": "Jazz"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "makes a queue of one root's tracks, in order",
+      "fn": "queueOf",
+      "calls": [
+        [
+          [
+            "music",
+            [
+              "a",
+              "b"
+            ],
+            "Jazz"
+          ],
+          {
+            "items": [
+              {
+                "rootId": "music",
+                "trackId": "a"
+              },
+              {
+                "rootId": "music",
+                "trackId": "b"
+              }
+            ],
+            "sourceLabel": "Jazz"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "tells the same track of the same root",
+      "fn": "sameItem",
+      "calls": [
+        [
+          [
+            {
+              "rootId": "music",
+              "trackId": "a"
+            },
+            {
+              "rootId": "music",
+              "trackId": "a"
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "rootId": "music",
+              "trackId": "a"
+            },
+            {
+              "rootId": "talk",
+              "trackId": "a"
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "rootId": "music",
+              "trackId": "a"
+            },
+            {
+              "rootId": "music",
+              "trackId": "b"
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "puts tracks right after the current one, in their order, from any root",
+      "fn": "playNextIn",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "x"
+              },
+              {
+                "rootId": "talk",
+                "trackId": "y"
+              }
+            ],
+            "ignored"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "y",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "starts a queue when there is none, the first track current",
+      "fn": "playNextIn",
+      "calls": [
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "x"
+              }
+            ],
+            "Talk"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                }
+              ],
+              "sourceLabel": "Talk"
+            },
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "changes nothing with no tracks",
+      "fn": "playNextIn",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [],
+            "x"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "puts tracks after the ones queued on purpose, before the suggested ones",
+      "fn": "addTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "x"
+              }
+            ],
+            "ignored"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "starts a queue when there is none, and changes nothing with no tracks",
+      "fn": "addTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "x"
+              }
+            ],
+            "Talk"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                }
+              ],
+              "sourceLabel": "Talk"
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [],
+            "x"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes a track after the current one",
+      "fn": "removeAt",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            2
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes a track before the current one, which stays current",
+      "fn": "removeAt",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            0
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "does not remove the current track, or one that is not there",
+      "fn": "removeAt",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            1
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            9
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            -1
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            0
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "moves the current track, which stays current",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            1,
+            3
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 3
+          }
+        ]
+      ]
+    },
+    {
+      "name": "moves a track from before the current one to after it",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            0,
+            2
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "moves a track from after the current one to before it",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            3,
+            0
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 2
+          }
+        ]
+      ]
+    },
+    {
+      "name": "moves a track on one side of the current one",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            3,
+            2
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "changes nothing for no move, or a place that is not there",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            2,
+            2
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            2,
+            7
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            -1,
+            0
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            0,
+            1
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the queue up to the current track",
+      "fn": "clearUpcoming",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            }
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            }
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the queue from the current track on",
+      "fn": "clearPlayed",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            }
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            }
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "queues on purpose: Play next first of the queued, Add to queue after them, both before the suggested",
+      "fn": "playNextIn",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "x"
+              }
+            ],
+            "ignored"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "talk",
+                    "trackId": "x",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "talk",
+                    "trackId": "y",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "z"
+              }
+            ],
+            "ignored"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "z",
+                  "queued": true
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "y",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "queues on purpose: Play next first of the queued, Add to queue after them, both before the suggested",
+      "fn": "addTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "talk",
+                    "trackId": "x",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "talk",
+                "trackId": "y"
+              }
+            ],
+            "ignored"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "x",
+                  "queued": true
+                },
+                {
+                  "rootId": "talk",
+                  "trackId": "y",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d"
+                }
+              ],
+              "sourceLabel": "Jazz"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "queues on purpose: Play next first of the queued, Add to queue after them, both before the suggested",
+      "fn": "queuedCount",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "talk",
+                    "trackId": "x",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "talk",
+                    "trackId": "y",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            }
+          ],
+          2
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            }
+          ],
+          0
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            }
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "name": "tells a queue holding tracks put there on purpose, played ones too",
+      "fn": "hasQueued",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d"
+                  }
+                ],
+                "sourceLabel": "Jazz"
+              },
+              "index": 1
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 1
+            }
+          ],
+          true
+        ]
+      ]
+    },
+    {
+      "name": "puts the queued ones first after the current track, and keeps a queue in order as it is",
+      "fn": "settle",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q1",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q2",
+                    "queued": true
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            }
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q1",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q2",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q1",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q2",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            }
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q1",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q2",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            }
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "jumps: forward, the tracks jumped over count as played; back, the ones after put in order",
+      "fn": "jumpTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 1
+            },
+            3
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 3
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 1
+            },
+            0
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 1
+            },
+            9
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 1
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            0
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "replaces the queue with a disc from a track: the ones before left out, the ones after suggested",
+      "fn": "replaceWith",
+      "calls": [
+        [
+          [
+            [
+              {
+                "rootId": "m",
+                "trackId": "1",
+                "queued": true
+              },
+              {
+                "rootId": "m",
+                "trackId": "2"
+              },
+              {
+                "rootId": "m",
+                "trackId": "3"
+              }
+            ],
+            1,
+            "Disc"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "2"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "3"
+                }
+              ],
+              "sourceLabel": "Disc"
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            [
+              {
+                "rootId": "m",
+                "trackId": "1",
+                "queued": true
+              },
+              {
+                "rootId": "m",
+                "trackId": "2"
+              },
+              {
+                "rootId": "m",
+                "trackId": "3"
+              }
+            ],
+            5,
+            "Disc"
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "plays a disc keeping the queue: played and playing stay played, the queued ones after the disc's track, the old suggested ones gone",
+      "fn": "playFrom",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s"
+                  }
+                ],
+                "sourceLabel": "Old"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "d",
+                "trackId": "1"
+              },
+              {
+                "rootId": "d",
+                "trackId": "2"
+              },
+              {
+                "rootId": "d",
+                "trackId": "3"
+              }
+            ],
+            1,
+            "Disc"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "d",
+                  "trackId": "2"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "d",
+                  "trackId": "3"
+                }
+              ],
+              "sourceLabel": "Disc"
+            },
+            "index": 2
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            [
+              {
+                "rootId": "d",
+                "trackId": "1"
+              },
+              {
+                "rootId": "d",
+                "trackId": "2"
+              },
+              {
+                "rootId": "d",
+                "trackId": "3"
+              }
+            ],
+            2,
+            "Disc"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "d",
+                  "trackId": "3"
+                }
+              ],
+              "sourceLabel": "Disc"
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s"
+                  }
+                ],
+                "sourceLabel": "Old"
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "d",
+                "trackId": "1"
+              },
+              {
+                "rootId": "d",
+                "trackId": "2"
+              },
+              {
+                "rootId": "d",
+                "trackId": "3"
+              }
+            ],
+            7,
+            "Disc"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s"
+                }
+              ],
+              "sourceLabel": "Old"
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "plays a disc keeping the queue: played and playing stay played, the queued ones after the disc's track, the old suggested ones gone",
+      "fn": "replaceWith",
+      "calls": [
+        [
+          [
+            [
+              {
+                "rootId": "d",
+                "trackId": "1"
+              },
+              {
+                "rootId": "d",
+                "trackId": "2"
+              },
+              {
+                "rootId": "d",
+                "trackId": "3"
+              }
+            ],
+            2,
+            "Disc"
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "d",
+                  "trackId": "3"
+                }
+              ],
+              "sourceLabel": "Disc"
+            },
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks a track queued or suggested where it is, and moves one into the other part",
+      "fn": "markQueued",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            2,
+            true
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            1,
+            false
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            0,
+            true
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            1,
+            true
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": null,
+              "index": 0
+            },
+            1,
+            true
+          ],
+          {
+            "queue": null,
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks a track queued or suggested where it is, and moves one into the other part",
+      "fn": "moveTo",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            3,
+            1,
+            true
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            1,
+            3,
+            false
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            2,
+            2,
+            true
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ],
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "m",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "q",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s1"
+                  },
+                  {
+                    "rootId": "m",
+                    "trackId": "s2"
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 0
+            },
+            2,
+            2
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "m",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "q",
+                  "queued": true
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s1"
+                },
+                {
+                  "rootId": "m",
+                  "trackId": "s2"
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "mixes the tracks after the current one, all of them queued now, and drops the list's name",
+      "fn": "queueOf",
+      "calls": [
+        [
+          [
+            "music",
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ],
+            "Jazz"
+          ],
+          {
+            "items": [
+              {
+                "rootId": "music",
+                "trackId": "a"
+              },
+              {
+                "rootId": "music",
+                "trackId": "b"
+              },
+              {
+                "rootId": "music",
+                "trackId": "c"
+              },
+              {
+                "rootId": "music",
+                "trackId": "d"
+              },
+              {
+                "rootId": "music",
+                "trackId": "e"
+              }
+            ],
+            "sourceLabel": "Jazz"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the ones queued on purpose first, in their order, and mixes only the rest",
+      "fn": "playNextIn",
+      "calls": [
+        [
+          [
+            {
+              "queue": {
+                "items": [
+                  {
+                    "rootId": "music",
+                    "trackId": "a"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "b"
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "c",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "d",
+                    "queued": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "g",
+                    "queued": true,
+                    "mixed": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "e",
+                    "queued": true,
+                    "mixed": true
+                  },
+                  {
+                    "rootId": "music",
+                    "trackId": "f",
+                    "queued": true,
+                    "mixed": true
+                  }
+                ],
+                "sourceLabel": ""
+              },
+              "index": 1
+            },
+            [
+              {
+                "rootId": "music",
+                "trackId": "h"
+              }
+            ],
+            ""
+          ],
+          {
+            "queue": {
+              "items": [
+                {
+                  "rootId": "music",
+                  "trackId": "a"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "b"
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "h",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "c",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "d",
+                  "queued": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "g",
+                  "queued": true,
+                  "mixed": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "e",
+                  "queued": true,
+                  "mixed": true
+                },
+                {
+                  "rootId": "music",
+                  "trackId": "f",
+                  "queued": true,
+                  "mixed": true
+                }
+              ],
+              "sourceLabel": ""
+            },
+            "index": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps every track, and leaves no queue as none",
+      "fn": "shuffleUpcoming",
+      "calls": [
+        [
+          [
+            {
+              "queue": null,
+              "index": -1
+            }
+          ],
+          {
+            "queue": null,
+            "index": -1
+          }
+        ]
+      ]
+    }
+  ]
+}

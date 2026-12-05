@@ -50,6 +50,20 @@ if (report.error) problems.push(`error: ${report.error}`);
 if (report.tracks !== audio.length) problems.push(`tracks: ${report.tracks} of ${audio.length}`);
 if (report.titles?.["mp3-v23-padded.mp3"] !== "Before") problems.push("mp3-v23-padded.mp3 does not read as Before");
 if (report.save?.title !== "Checked by the desktop app" || !report.save?.audioKept) problems.push("the save did not read back, or changed the audio");
+// The editor's save, the engine's job (P3, step 1): a desktop folder's run natively.
+const engineSave = report.engineSave;
+if (!engineSave?.ok || engineSave.title !== "Saved by the engine" || engineSave.held !== engineSave.title || !engineSave.id) problems.push(`the engine's save: ${JSON.stringify(engineSave)}`);
+else if ((process.env.JACKBIRD_CHECK_KIND ?? "desktop") === "desktop" && !engineSave.native) problems.push("the engine's save did not run natively");
+const engineRename = report.engineRename;
+if (!engineRename?.ok || !engineRename.moved || !engineRename.gone || !engineRename.held) problems.push(`the engine's rename: ${JSON.stringify(engineRename)}`);
+const enginePlaylist = report.enginePlaylist;
+if (!enginePlaylist?.made || !enginePlaylist.liked || !enginePlaylist.written || !enginePlaylist.likedFile || !enginePlaylist.read) problems.push(`the engine's playlists: ${JSON.stringify(enginePlaylist)}`);
+const engineDelete = report.engineDelete;
+if (!engineDelete?.ok || !engineDelete.gone || !engineDelete.quarantined || engineDelete.held) problems.push(`the engine's deleting: ${JSON.stringify(engineDelete)}`);
+const engineMenu = report.engineMenu;
+if (!engineMenu?.items?.includes("queue") || !engineMenu.items.includes("show") || !engineMenu.toast) problems.push(`the engine's menus: ${JSON.stringify(engineMenu)}`);
+const engineDrop = report.engineDrop;
+if (!engineDrop?.open || engineDrop.songs !== 1 || !engineDrop.ok || engineDrop.added !== 1 || !engineDrop.written || !engineDrop.held) problems.push(`the engine's dropping: ${JSON.stringify(engineDrop)}`);
 for (const extension of [".mp3", ".flac"]) {
   const played = report.played?.[extension];
   if (!played || played.error || !(played.played > 0)) problems.push(`${extension} did not play: ${JSON.stringify(played)}`);
@@ -64,6 +78,8 @@ const shown = (holding) => (holding ?? []).find((root) => root.path === folder);
 const kind = process.env.JACKBIRD_CHECK_KIND ?? "desktop";
 if (shown(report.library)?.kind !== kind) problems.push(`the root is ${shown(report.library)?.kind}, not ${kind}`);
 if (shown(report.library)?.tracks !== audio.length) problems.push(`the library shows ${JSON.stringify(report.library)}`);
+// A desktop folder is read by the library's engine in the app's process (P2, step 7).
+if (kind === "desktop" && shown(report.library)?.native !== true) problems.push(`the folder was not read natively: ${JSON.stringify(report.library)}`);
 // Back at its size: the whole window's, title bar and all (its inside is not the same measure
 // with and without the bar on macOS).
 const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 2;
@@ -75,7 +91,10 @@ else if (!(compact.during?.mode === "window" && compact.during?.drawn && compact
   problems.push(`the window did not turn compact: ${JSON.stringify(compact)}`);
 else if (!(compact.after?.mode === "full" && compact.after?.decorated && backAtSize(compact.after, compact.before)))
   problems.push(`the window did not come back from compact: ${JSON.stringify(compact)}`);
-if (shown(restored.restored)?.tracks !== audio.length) problems.push(`after a restart: ${JSON.stringify(restored.restored)}`);
+// The song the engine deleted (into the quarantine) is not read again; the one dropped is.
+const kept = audio.length - (report.engineDelete?.gone ? 1 : 0) + (engineDrop?.written ? 1 : 0);
+if (shown(restored.restored)?.tracks !== kept) problems.push(`after a restart: ${JSON.stringify(restored.restored)}`);
+if (kind === "desktop" && shown(restored.restored)?.native !== true) problems.push(`the folder restored was not read natively: ${JSON.stringify(restored.restored)}`);
 if (problems.length > 0) {
   console.error(`desktop-check: ${problems.join("; ")}`);
   process.exit(1);

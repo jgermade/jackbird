@@ -1,0 +1,35 @@
+{
+  "module": "views",
+  "cases": [
+    {
+      "name": "keeps a picture by the artist's name without case, and reads it back from a group's key",
+      "fn": "artistName",
+      "calls": [
+        [
+          [
+            "  Bad Brains "
+          ],
+          "bad brains"
+        ]
+      ]
+    },
+    {
+      "name": "keeps a picture by the artist's name without case, and reads it back from a group's key",
+      "fn": "artistOfKey",
+      "calls": [
+        [
+          [
+            "@artist:fugazi"
+          ],
+          "fugazi"
+        ],
+        [
+          [
+            "@album:x::y"
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

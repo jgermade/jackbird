@@ -6,46 +6,35 @@
   // with several folders open, the folder; the queue's tracks of other
   // folders cannot be in it, and it says how many are left out), or asking
   // before **deleting** one. Its keys are PlaylistKeys. A view over
-  // lib/playlists.ts. See RECORD/2026-11-04.github-actions-workflows.WIP.md
+  // lib/playlists.ts, whose state is the engine's (P3's step 4). See RECORD/2026-11-04.github-actions-workflows.WIP.md
   // (22:12, W8's plan, and the sub-modal).
 
   const Field = await import("../../theme/default/components/field.html")
   const Select = await import("../../theme/default/components/select.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
 
-  const { compareText } = await import("../helpers/compare")
-  const { newPlaylistPath } = await import("../helpers/playlists")
   const { t, tn } = await import("../lib/i18n")
   const { library } = await import("../lib/library")
-  const { preferences } = await import("../lib/preferences")
   const { ui } = await import("../lib/ui")
-  const { addToChosenPlaylist, playlistForm, playlistProblem, queueSplit, submitPlaylistDialog } = await import("../lib/playlists")
-
-  type Choice = { path: string; name: string; entries: unknown[] }
+  const { addToChosenPlaylist, playlistForm, playlistProblem, queueSplit, setPlaylistName, setPlaylistRoot, submitPlaylistDialog } = await import("../lib/playlists")
 
   const mode = (): string => ui.playlist?.mode ?? ""
   const root = () => library.roots.find((item) => item.id === playlistForm.rootId)
   const folderName = (): string => root()?.label ?? ""
 
-  const existing = (): Choice[] =>
-    [...(root()?.playlists ?? [])].sort((left: Choice, right: Choice) => compareText(left.name, right.name, preferences.language))
+  // The root's playlists, in the engine's order.
+  const existing = () => playlistForm.choices.data
 
   // The name: where it will be written, or why it cannot be (once typed); a
-  // failure on saving in place of either.
+  // failure on saving in place of either. The engine says each.
   const nameError = (): string => playlistProblem() || playlistForm.error
-  const nameHint = (): string => {
-    const path = newPlaylistPath(playlistForm.name)
-    return path ? t("playlist.where", { path }) : ""
-  }
+  const nameHint = (): string => playlistForm.hint
 
   const folderOptions = () => library.roots.map((item: { id: string; label: string }) => ({ value: item.id, label: item.label }))
   const split = () => queueSplit(playlistForm.rootId)
   const deletePath = (): string => (ui.playlist?.mode === "delete" ? ui.playlist.path : "")
 
-  const typed = (value: string) => {
-    playlistForm.name = value
-    playlistForm.error = ""
-  }
+  const typed = (value: string) => setPlaylistName(value)
   const submit = (event: Event) => {
     event.preventDefault()
     void submitPlaylistDialog()
@@ -60,7 +49,7 @@
       <li :each="playlist in existing()" :key="playlist.path">
         <button type="button" class="choice" :disabled="playlistForm.busy" @click="addToChosenPlaylist(playlist.path)">
           <span class="name">{{ playlist.name }}</span>
-          <span class="meta">{{ tn("tracks.count", playlist.entries.length) }}</span>
+          <span class="meta">{{ tn("tracks.count", playlist.count) }}</span>
         </button>
       </li>
     </ul>
@@ -69,7 +58,7 @@
     <TextInput id="playlist-name" :model="playlistForm.name" :placeholder="t('playlist.namePlaceholder')" describedby="playlist-name-note" :invalid="!!nameError()" @input="typed($event.detail)" />
   </Field>
   <Field :if="mode() === 'queue' && library.roots.length > 1" :label="t('playlist.folder')" control="playlist-folder">
-    <Select id="playlist-folder" :model="playlistForm.rootId" :options="folderOptions()" @change="playlistForm.rootId = $event.detail" />
+    <Select id="playlist-folder" :model="playlistForm.rootId" :options="folderOptions()" @change="setPlaylistRoot($event.detail)" />
   </Field>
   <div :if="mode() === 'queue'" class="notes">
     <p class="hint">{{ tn("playlist.queueCount", split().inRoot) }}</p>

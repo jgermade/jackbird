@@ -8,16 +8,17 @@ Check [THESAURUS.md](THESAURUS.md)
 
 The UI is built with [jq79](https://github.com/jgermade/jq79) components, and nothing else: no
 other UI framework, and no app-wide stylesheet (each view and component styles itself over the
-Deck theme's tokens). Code lives in four layers, and an import that crosses them the wrong way fails
+Deck theme's tokens). Code lives in five layers, and an import that crosses them the wrong way fails
 `npm test` (`scripts/check-layers.mjs`; `import type` is exempt, since it is erased, and so are
-assets such as styles, fonts and images):
+assets such as styles, fonts and images, and the texts' catalogues in `locales/`):
 
 | Folder | What | May import |
 | --- | --- | --- |
 | `src/helpers/` | Pure TypeScript functions, ideally with no package dependencies. Every helper has a `.test.ts` beside it; coverage stays at 90% or more of lines, branches and functions. | `src/helpers/` |
-| `src/lib/` | Factories, services and stores (`$reactive`). | `src/helpers/`, `src/lib/`, packages |
+| `src/lib/` | Factories, services and stores (`$reactive`): the executors of the UI engine's effects (each source's reading and writing), the stores the engine's patches keep, and what the engine does not do yet (editing, playlists, the queue: P3–P5 of `ROADMAP/2026-12-03/jackbird-rust-ui-engine.md`). | `src/helpers/`, `src/lib/`, `src/lib/ui-engine/`, packages |
+| `src/lib/ui-engine/` | The bridge to the UI engine (`crates/ui-engine`): its WebAssembly build, or the desktop app's own process (`LibraryHost`); the mirror that puts its patches in the stores; the runner of its effects. Only `src/lib/` reaches it; views read the stores. | what `src/lib/` may |
 | `src/components/`, `theme/default/components/` | jq79 components that depend on no store: only on themselves and on helpers. | `src/helpers/`, components |
-| `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above |
+| `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above but `src/lib/ui-engine/` |
 
 `npm test` runs the layer check, a type check of the helpers and their tests, the unit tests
 (Node's own runner, no framework), and a coverage check that holds **every** helper file to the
@@ -45,13 +46,58 @@ tests only. `crates/tags-wasm` is the web app's WebAssembly module, built by
 workspace allows, and it has no unsafe block. The only other is one block in `src-tauri`
 (`phone::take`, Android only, approved by the owner on 2026-11-12): it takes a file descriptor
 Android's document provider opened for a folder the person chose (E6b-D9), handed to Rust by the
-app's plugin and never by the page. Both crates set `unsafe_code` to "deny" instead of the
-workspace's "forbid", and allow it only where it is. They are written from the formats' specifications; other libraries are references for
+app's plugin and never by the page. The third is flutter_rust_bridge's generated module in the
+Flutter app's bridge (`apps/flutter/rust/src/frb_generated.rs`, approved by the owner on
+2026-12-04): its blocks decode what Dart sends, as any bridge over `dart:ffi` must; the generator
+is pinned (`=2.13.0`) and its output read again at each upgrade, and the crate's own code has none.
+The three crates set `unsafe_code` to "deny" instead of the workspace's "forbid", and allow it only
+where it is. They are written from the formats' specifications; other libraries are references for
 behaviour and edge cases, and no code is copied from GPL or LGPL ones. Tests run on the shared
 fixtures in `fixtures/tags/` (made by `fixtures/tags/make.mjs`, whose expectations come from how
 each file is built). Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --
 -D warnings` and `cargo test --workspace` (or `make test-crates`, and `make desktop-test` for the
 desktop app, which needs WebKitGTK on Linux) before committing a change to them.
+
+`crates/ui-engine` is the interface's logic in Rust, drawing nothing, shared by the web (its
+WebAssembly build, `crates/ui-engine-wasm`, which `scripts/build-wasm.mjs` builds into
+`src/lib/ui-engine/engine.wasm`), the desktop app and the Flutter app (`apps/flutter/`). Its
+`domain/` holds the rules of `src/helpers/`, one module per helper and under the same name; each
+pair is held to the same cases by the shared fixtures in `fixtures/helpers/` (see its README),
+which `npm test` runs against the TypeScript and `cargo test -p jackbird-ui-engine` against the
+Rust. A change to a helper that has a twin changes both, and its fixture is recorded again
+(`node scripts/record-fixtures.mjs <module>`). A rule the engine took over has no TypeScript
+twin left: its cases are in `crates/ui-engine/tests/fixtures/`, run by Rust alone, and it is
+changed there only. The library (`crates/ui-engine/src/library/`: the roots read and their
+`.meta/`, the tree, Details, the search, the verifier, the session) is the engine's state: the page
+sends it intents (`act`, `dispatch` in `src/lib/ui-engine/library.ts`), runs the effects it asks
+for, and draws the stores its patches keep. A new library rule goes in the engine, not in
+`src/lib/`. In the desktop app (not on a phone) a desktop folder's effects run natively
+(`crates/ui-engine-host/src/library.rs`), and only patches reach the webview. Collation (sorting by name) goes through its
+`Collator`: ICU4X's in the native hosts, the page's `Intl.Collator` in the browser; search folds
+text with ICU4X's NFKD and general categories on every platform (`icu_normalizer`,
+`icu_properties`). ICU4X's data is built in from `crates/ui-engine/icu-data/`, English and
+Spanish alone (`.cargo/config.toml` sets `ICU4X_DATA_DIR`, which every `icu_*_data` crate reads):
+when the icu crates change version, or another locale is wanted, write it again with
+`node scripts/icu-data.mjs` (it needs `icu4x-datagen` of the same version); a stale one fails the
+build for a marker it lacks. The crate keeps 90% of its lines covered (`cargo llvm-cov -p
+jackbird-ui-engine --fail-under-lines 90`). Times are formatted by the host, and a handle a host
+keeps (a folder's) is a string, so the fixtures carry it.
+
+The Flutter app reaches the library through `apps/flutter/rust/src/api/library.rs` (the desktop
+app's `LibraryHost`, a folder read natively) and mirrors its view models in
+`apps/flutter/lib/engine/library.dart`. Their Dart classes are generated from mirrors of the
+engine's types (`apps/flutter/rust/src/api/library_wire.rs`, the engine's definitions copied with
+their serde attributes left out). When one of those types changes, its mirror changes with it,
+and `flutter_rust_bridge_codegen generate` is run again in `apps/flutter/` (a mirror that differs
+fails to compile). `test/library_native_test.dart` runs the bridge against the built library
+(`JACKBIRD_RUST_LIB`) and a folder (`JACKBIRD_LIBRARY_FOLDER`).
+
+The Flutter app draws with the Deck (`apps/flutter/lib/deck/`): its `tokens.dart` is generated
+from `theme/default/tokens.css` by `node scripts/deck-tokens.mjs` (never edited; `npm test` fails
+when it is stale), and its components draw only from it, as the web's draw only from the CSS. A
+change to the theme's look is made in the CSS and in the Flutter component beside it, and checked
+in `apps/flutter/test/goldens/` (`flutter test --update-goldens`) against the web's
+(`node scripts/deck-screens.mjs`).
 
 jq79 pitfalls found here (details in `RECORD/2026-11-03.deck-design-system.WIP.md`):
 
@@ -92,10 +138,12 @@ The one exception is UI translations. The interface is available in English and 
 English as the source and the fallback: every string is written in English first, and its
 Spanish translation lives only in the Spanish translation file.
 
-So no UI text is written inline. Each one is a key in `src/lib/locales/en.ts`, with its Spanish in
-`src/lib/locales/es.ts`, and is read with `t("key", { param })`. A counted text has `.one` and
+So no UI text is written inline. Each one is a key in `locales/en.json`, with its Spanish in
+`locales/es.json` (data every interface reads: the web app through `src/lib/locales/`, the UI
+engine and the Flutter app), and is read with `t("key", { param })`. A counted text has `.one` and
 `.other` forms and is read with `t.n("key", count)`. The compiler rejects a Spanish catalogue
-missing a key, and `npm test` rejects one whose `{placeholders}` differ from the English. A view
+missing a key, and `cargo test -p jackbird-ui-engine` rejects one with a key English lacks or whose
+`{placeholders}` differ from the English, and a key the engine uses that English lacks. A view
 gets `t` from `src/lib/i18n.ts`; a component, which may not import `lib/`, receives it as a prop.
 The app's name is the `app.name` key.
 

@@ -31,8 +31,7 @@
   const { bpmJob, cancelBpms } = await import("../lib/bpm")
   const { audioFormatOf } = await import("../helpers/formats")
   const { allFacts, trackFacts } = await import("../helpers/track-facts")
-  const { getVariedFields } = await import("../helpers/metadata")
-  const { calculateBpm, canChange, closeSelection, confirmField, editor, inSharedMusic, saveEdits, setCompilation } = await import("../lib/editor")
+  const { calculateBpm, canChange, closeSelection, confirmField, editor, inSharedMusic, saveEdits, selectTab, setCompilation, setCover, setField, setScope } = await import("../lib/editor")
   const { t, tn } = await import("../lib/i18n")
   const { coverSrc } = await import("../lib/covers")
   const { can } = await import("../lib/account")
@@ -43,7 +42,7 @@
     { value: "family", label: t("editor.forEveryone") },
     { value: "mine", label: t("editor.forMe") }
   ]
-  const ownFields = (): string[] => Object.keys(mine.layers?.mine ?? {})
+  const ownFields = (): string[] => mine.layers?.ownFields ?? []
   const { library } = await import("../lib/library")
   const { writing } = await import("../lib/progress")
   // While saving or renaming, at the foot's left: the file being written, and "3 of 12" with several.
@@ -52,8 +51,8 @@
   const { ui } = await import("../lib/ui")
   const { activeRoot, dialogTracks } = await import("../lib/workspace")
   const { deleteDialogTracks, deleteWay } = await import("../lib/deleting")
-  const { canRename, readPlan, readSelected, renamePlan, renameSelected, renamer, setRenameDirection, setRenamePattern } = await import("../lib/rename")
-  const { RENAME_PRESETS, completeField, fieldQuery, fieldsFor, fillPattern, patternReader, readSubject } = await import("../helpers/rename")
+  const { readSelected, renameSelected, renamer, renaming, setRenameDirection, setRenamePattern } = await import("../lib/rename")
+  const { RENAME_PRESETS, completeField, fieldQuery, fieldsFor } = await import("../helpers/rename")
   const { nameDiff } = await import("../helpers/namediff")
 
   type Track = {
@@ -86,9 +85,7 @@
   // The longer ones, in text areas under the fields: the comment, and the lyrics (folded).
   type LongField = "comment" | "lyrics"
   const longPlaceholder = (key: LongField): string => (varied()[key] ? t("editor.multipleValues") : "")
-  const setLong = (key: LongField, value: string) => {
-    editor.form = { ...editor.form, [key]: value }
-  }
+  const setLong = (key: LongField, value: string) => setField(key, value)
   const longConfirmed = (key: LongField): boolean => !!editor.form[key] || editor.confirmed.includes(key)
   type FieldSpec = (typeof FIELDS)[number]
 
@@ -96,7 +93,8 @@
   // Opaque in lib/workspace.ts) and must not land in this store.
   const tracks = (): Track[] => dialogTracks.value.data
   const single = (): Track | null => (tracks().length === 1 ? tracks()[0] : null)
-  const varied = () => getVariedFields(dialogTracks.value.data)
+  // The fields its tracks differ in, as the engine found them (library/dialog.rs).
+  const varied = (): Record<string, boolean> => Object.fromEntries(editor.varied.map((field: string) => [field, true]))
 
   // In the order Info, Edit, Rename, Delete, each with its stripe colour: green, orange, orange, red.
   // A listener's are Info alone (S3).
@@ -152,10 +150,8 @@
     const current = editor.form.coverDataUrl
     const result = await openPicture({ eyebrow: t("cover.dialogEyebrow"), title: t("cover.dialogEyebrow"), round: false, removable: !!current, max: 1000, place: "sub" }, file ?? coverSrc(current))
     if (result === undefined) return
-    editor.form.coverDataUrl = result ? await blobToDataUrl(result) : null
-    // Removed on purpose: every track loses it, even where they had different ones (helpers/metadata.ts).
-    const rest = editor.confirmed.filter((one) => one !== "coverDataUrl")
-    editor.confirmed = result ? rest : [...rest, "coverDataUrl"]
+    // Removed on purpose: every track loses it, even where they had different ones (library/dialog.rs).
+    setCover(result ? await blobToDataUrl(result) : null)
   }
 
   // Info: a file's format by its extension (AAC on an iPod too), and its audio as one line in the list.
@@ -171,7 +167,8 @@
 
   // Rename: the pattern (typed, or a preset), its fields, the preview, and its key.
   type Plan = { trackId: string; from: string; name: string; shownFrom: string; shown: string; status: "ok" | "same" | "empty" | "clash" }
-  const plans = (): Plan[] => renamePlan.value.data
+  // The plans are the engine's (library/rename.rs), worked out while this tab shows.
+  const plans = (): Plan[] => renaming.plans.data
   const presetOptions = () => [{ value: "", label: t("rename.custom") }, ...RENAME_PRESETS.map((preset: string) => ({ value: preset, label: preset }))]
   const presetValue = (): string => ((RENAME_PRESETS as readonly string[]).includes(renamer.pattern) ? renamer.pattern : "")
   const pickPreset = (value: string) => {
@@ -179,22 +176,8 @@
   }
   // Under the pattern, examples made from the first track chosen (the fields themselves are offered
   // as a % is typed): what two patterns name it; the other way, the part of its path a pattern with
-  // folders reads.
-  // Patterns to show, the first two whose fields the track has all filled (no example with gaps).
-  const EXAMPLES = ["%track% - %title%", "%artist% - %album% (%year%)", "%artist% - %title%", "%artist% - %album%", "%title%"]
-  // The other way, the deepest its folders allow.
-  const READ_EXAMPLES = ["%artist%/%album%/%track% - %title%", "%album%/%title%", "%title%"]
-  const filled = (pattern: string, track: Track): boolean => (pattern.match(/%\w+%/g) ?? []).every((field) => fillPattern(field, track) !== "")
-  const examples = (): string => {
-    const track = tracks()[0]
-    if (!track) return ""
-    if (fromName()) {
-      const pattern = READ_EXAMPLES.find((one) => readSubject(track.relativePath, one.split("/").length) !== null) ?? "%title%"
-      return t("rename.exampleRead", { pattern, name: readSubject(track.relativePath, pattern.split("/").length) ?? track.name })
-    }
-    const shown = EXAMPLES.filter((pattern) => filled(pattern, track)).slice(0, 2)
-    return t("rename.examples", { examples: shown.map((pattern) => `${pattern} → ${fillPattern(pattern, track)}`).join(" · ") })
-  }
+  // folders reads. The engine's.
+  const examples = (): string => renaming.example
   const fileName = (path: string): string => path.split("/").pop() ?? path
   // The preview's names with what changes marked, when asked for (and when the name changes).
   let diffShown = false
@@ -209,7 +192,7 @@
   const inLibrary = (): boolean => activeRoot.value.data?.source.kind === "library"
   $: loadSongExtras(ui.selectionOpen && ui.selectionTab === "info" && inLibrary() && single() ? single().relativePath : null)
   $: loadLayers(ui.selectionOpen && ui.selectionTab === "info" && inLibrary() && single() ? single().relativePath : null)
-  const renameCount = (): number => plans().filter((plan) => plan.status === "ok").length
+  const renameCount = (): number => renaming.count
   const rename = async () => {
     if (await renameSelected()) closeSelection()
   }
@@ -227,7 +210,7 @@
   const writeLookup = async () => {
     if (await applyLookup()) setRenameDirection("toName")
   }
-  const reads = (): Read[] => readPlan.value.data
+  const reads = (): Read[] => renaming.reads.data
   // The pattern's fields, once each, as the preview's columns: the tag each sets, and its name.
   const READ_COLUMNS: Record<string, { tag: string; label: string }> = {
     track: { tag: "trackNumber", label: "field.track" },
@@ -240,8 +223,8 @@
     composer: { tag: "composer", label: "field.composer" },
     comment: { tag: "comment", label: "field.comment" }
   }
-  const readColumns = () => [...new Set(patternReader(renamer.pattern)?.fields ?? [])].flatMap((field: string) => (READ_COLUMNS[field] ? [READ_COLUMNS[field]] : []))
-  const readCount = (): number => reads().filter((read) => read.status === "ok").length
+  const readColumns = () => renaming.fields.flatMap((field: string) => (READ_COLUMNS[field] ? [READ_COLUMNS[field]] : []))
+  const readCount = (): number => renaming.readCount
   const readLabel = (read: Read): string => (read.status === "same" ? t("rename.same") : read.status === "nomatch" ? t("rename.nomatch") : "")
   const readNames = async () => {
     if (await readSelected()) closeSelection()
@@ -313,7 +296,7 @@
 
   // Delete: the tab is the confirmation, so its key removes at once.
   // Delete: to the server's trash, into the folder's quarantine, or only out of the list (lib/deleting.ts).
-  const way = (): "trash" | "quarantine" | "list" => deleteWay(activeRoot.value.data?.source)
+  const way = (): "trash" | "quarantine" | "list" => deleteWay()
   const DANGER = {
     trash: { title: "danger.trashTitle", body: "danger.trashBody", key: "danger.trash" },
     quarantine: { title: "danger.quarantineTitle", body: "danger.quarantineBody", key: "danger.quarantine" },
@@ -327,7 +310,7 @@
 <div class="selection-dialog">
   <Modal :open="ui.selectionOpen" :eyebrow="t('selection.eyebrow')" :title="heading()" size="lg" :close-label="t('selection.close')" @close="closeSelection()">
     <template :slot.nav>
-      <Tabs plain :label="t('selection.tabs')" :items="tabs()" :model="ui.selectionTab" @change="ui.selectionTab = $event.detail" />
+      <Tabs plain :label="t('selection.tabs')" :items="tabs()" :model="ui.selectionTab" @change="selectTab($event.detail)" />
     </template>
 
     <p :if="tracks().length === 0" class="none">{{ t("selection.none") }}</p>
@@ -365,7 +348,8 @@
                          :model="editor.form[field.key]"
                          :placeholder="placeholder(field)"
                          :numeric="'numeric' in field"
-                         :inputmode="field.key === 'year' ? 'numeric' : ''">
+                         :inputmode="field.key === 'year' ? 'numeric' : ''"
+                         @input="setField(field.key, $event.detail)">
                 <template :slot.end>
                   <label :if="field.key === 'albumArtist'" class="override compilation" :class.on="compilationOn()" :class.mixed="compilationMixed()" :title="t('field.compilationTitle')">
                     <input type="checkbox" class="override-input" :checked="compilationOn()" @change="setCompilation($event.target.checked)">
@@ -436,7 +420,7 @@
             <h4 class="mm-legend">{{ t("info.suggestions") }}</h4>
             <ul>
               <li :each="suggestion in mine.layers?.suggestions ?? []" :key="suggestion.id">
-                {{ suggestion.fields.title }} · {{ suggestion.fields.artist }} · {{ suggestion.fields.album }} <small>{{ t("info.suggestedBy", { name: suggestion.by }) }}</small>
+                {{ suggestion.title }} · {{ suggestion.artist }} · {{ suggestion.album }} <small>{{ t("info.suggestedBy", { name: suggestion.by }) }}</small>
                 <Key :if="can('editor')" size="sm" variant="ghost" @click="applySuggestion(single().relativePath, suggestion.id)">{{ t("info.applyToEveryone") }}</Key>
               </li>
             </ul>
@@ -528,7 +512,7 @@
     <template :slot.foot>
       <span class="writing" role="status" :title="writing.total > 0 ? writingText() : bpmJob.total > 0 ? bpmText() : null">{{ writing.total > 0 ? writingText() : bpmJob.total > 0 ? bpmText() : "" }}</span>
       <span :if="ui.selectionTab === 'edit'" class="keys">
-        <span :if="inLibrary() && can('editor') && !inSharedMusic()" class="scope"><Select id="save-scope" :model="editor.scope" :options="scopes()" @change="editor.scope = $event.detail" /></span>
+        <span :if="inLibrary() && can('editor') && !inSharedMusic()" class="scope"><Select id="save-scope" :model="editor.scope" :options="scopes()" @change="setScope($event.detail)" /></span>
         <span :elseif="inLibrary()" class="scope-note">{{ t("editor.forMeOnly") }}</span>
         <Key variant="ghost" :disabled="library.saving" @click="closeSelection()">{{ t("editor.cancel") }}</Key>
         <Key variant="primary" :disabled="library.saving || tracks().length === 0" @click="saveEdits()">{{ library.saving ? t("editor.saving") : t("editor.save") }}</Key>
@@ -543,7 +527,7 @@
       </span>
       <span :elseif="ui.selectionTab === 'rename'" class="keys">
         <Key variant="ghost" :disabled="library.saving" @click="closeSelection()">{{ t("editor.cancel") }}</Key>
-        <Key variant="primary" :disabled="library.saving || reading() || !canRename(plans())" @click="rename()">{{ library.saving ? t("rename.renaming") : tn("rename.run", renameCount()) }}</Key>
+        <Key variant="primary" :disabled="library.saving || reading() || !renaming.runnable" @click="rename()">{{ library.saving ? t("rename.renaming") : tn("rename.run", renameCount()) }}</Key>
       </span>
       <span :elseif="ui.selectionTab === 'danger'" class="keys">
         <Key variant="ghost" @click="closeSelection()">{{ t("editor.cancel") }}</Key>
