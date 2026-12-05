@@ -7,6 +7,7 @@
 //! outcomes go back to the engine. What only the shell can do (the system's folder dialog) is the
 //! [`Platform`]'s.
 
+pub mod fetch;
 pub mod keeping;
 pub mod library;
 pub mod scan;

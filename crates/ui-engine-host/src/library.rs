@@ -1,9 +1,10 @@
 //! The library's engine run natively (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P2, step
 //! 7): the desktop app's, in its Rust process. A desktop folder's effects run here, over
 //! `jackbird-core` (walked, its tags and checksums read in bulk, `.meta/` read and written, its
-//! covers kept in `.meta/covers/`): nothing of it crosses to the page but patches. Every other
-//! effect (a server's library, an iPod, the samples; the session kept, the playlists read, a source
-//! released) is handed to the page, whose executor runs it as in a browser and gives its outcome
+//! covers kept in `.meta/covers/`): nothing of it crosses to the page but patches. A server with an
+//! address and the album lookup's requests are asked here too. Every other effect (a server's
+//! library, an iPod, the samples; the session kept, the playlists read, a source released) is
+//! handed to the page, whose executor runs it as in a browser and gives its outcome
 //! back.
 //!
 //! Each output carries a number: those an input gives back at once ([`LibraryHost::input`]) and
@@ -211,6 +212,19 @@ impl LibraryHost {
         });
     }
 
+    /// The album lookup's request, asked on a thread of its own (`fetch`).
+    fn lookup(&self, id: u64, effect: Effect) {
+        let host = self.clone();
+        thread::spawn(move || {
+            let outcome = match effect {
+                Effect::Fetch { url, headers, delay_ms } => crate::fetch::fetch(&url, &headers, delay_ms),
+                Effect::FetchCover { url, max } => crate::fetch::fetch_cover(&url, max),
+                _ => return,
+            };
+            host.give(id, outcome, Sent::default());
+        });
+    }
+
     /// One input from the page, and what it gives at once.
     pub fn input(&self, input: Input) -> Sent {
         self.take(input, Sent::default())
@@ -219,6 +233,7 @@ impl LibraryHost {
     /// Gives the engine an input: its native effects queued, its others and its patches returned.
     fn take(&self, input: Input, extra: Sent) -> Sent {
         let mut serve = Vec::new();
+        let mut lookup = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
@@ -234,21 +249,20 @@ impl LibraryHost {
                     Effect::Wait { ms, .. } => self.wait(request.id, *ms),
                     // A server with an address: asked here (the page's own origin is the page's).
                     Effect::Service { server, .. } if served_here(server) => serve.push(request),
+                    // The album lookup's: a database's JSON, a cover scaled and written as a JPEG.
+                    Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
                         sent.requests.push(request);
                     }
                     // The page's: a file for the person, a server's listing, songs landing (their
                     // bytes are the page's, dropped or read from another tab, and so is uploading),
-                    // the album lookup's requests (the page's `fetch`; a cover scaled on its
-                    // canvas), the page's own origin's requests, and a passkey (the browser's).
+                    // the page's own origin's requests, and a passkey (the browser's).
                     Effect::Keep { .. }
                     | Effect::Export { .. }
                     | Effect::ListTracks { .. }
                     | Effect::CopyIn { .. }
                     | Effect::SendStaged { .. }
-                    | Effect::Fetch { .. }
-                    | Effect::FetchCover { .. }
                     | Effect::Service { .. }
                     | Effect::Passkey { .. } => {
                         sent.requests.push(request);
@@ -280,6 +294,9 @@ impl LibraryHost {
         }
         for request in serve {
             self.serve(request.id, request.effect);
+        }
+        for request in lookup {
+            self.lookup(request.id, request.effect);
         }
         sent
     }
