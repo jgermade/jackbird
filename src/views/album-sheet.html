@@ -28,6 +28,8 @@
   const { codecFamily, codecLabel } = await import("../helpers/formats")
   const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../lib/workspace")
   const { ui } = await import("../lib/ui")
+  const { preferences } = await import("../lib/preferences")
+  const { rowHeights, rowPixels } = await import("../helpers/density")
   const { chosenState } = await import("../helpers/selection")
   const logoUrl: string = (await import("../assets/brand/jackbird-metal.svg?url")).default
 
@@ -51,8 +53,34 @@
   const numberOf = (track: Track): string => cleanTrackNumber(track.metadata.trackNumber)
   const durationOf = (track: Track): string => formatDuration(track.audio?.durationMs)
 
-  // A track shown here from the search (lib/workspace.ts `revealTrack`): its row brought to the
-  // middle of the pane once drawn, and marked a moment (`found`).
+  // A disc's songs and a list's entries are drawn a window at a time (jq79's `:window`): only the
+  // rows in view and a few around them, as a root's scope can be one album of thousands of songs.
+  // Their rows are all one height, as the density says (helpers/density.ts: `--mm-row` a disc's,
+  // `--mm-row-two` a list's), which `:window` takes in pixels.
+  const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const rounds = (): boolean => typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)")
+  const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
+  const entryPx = (): number => rowPixels(rowHeights(preferences.density).song, rootPx(), rounds())
+  // Where a track's row is: its rows' body (`data-rows`) and its place in them.
+  const placeOf = (id: string): { rows: string; index: number } | null => {
+    if (listing()) {
+      for (const list of lists()) {
+        const index = list.entries.findIndex((entry) => entry.trackId === id)
+        if (index >= 0) return { rows: `list:${list.key}`, index }
+      }
+      return null
+    }
+    for (const album of albums()) {
+      for (const disc of album.discs) {
+        const index = disc.tracks.findIndex((track) => track.id === id)
+        if (index >= 0) return { rows: `${album.key}|${disc.number}`, index }
+      }
+    }
+    return null
+  }
+
+  // A track shown here from the search (lib/workspace.ts `revealTrack`): its row drawn and brought
+  // to the middle of the pane, and marked a moment (`found`).
   let found: string | null = null
   const scrollToShown = (() => {
     let seen = 0
@@ -61,6 +89,9 @@
         const id = ui.shownTrack
         found = id
         requestAnimationFrame(() => requestAnimationFrame(() => {
+          const place = placeOf(id)
+          const body = place ? [...document.querySelectorAll<HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }>(".sheet-pane tbody[data-rows]")].find((one) => one.dataset.rows === place.rows) : undefined
+          body?.$scrollTo?.(place!.index, { block: "center" })
           const row = [...document.querySelectorAll<HTMLElement>(".sheet-pane tr[data-track]")].find((item) => item.dataset.track === id)
           row?.scrollIntoView({ block: "center" })
           window.setTimeout(() => {
@@ -279,9 +310,10 @@
           <p :if="list.entries.length === 0" class="list-empty">{{ t("lists.empty") }}</p>
           <div :else class="mm-table-wrap">
             <table class="mm-table" :aria-label="list.name">
-              <tbody>
+              <tbody :data-rows="`list:${list.key}`">
                 <tr :each="entry in list.entries"
                     :key="entry.key"
+                    :window="entryPx()"
                     :tabindex="entry.missing ? null : '0'"
                     :class.missing="entry.missing"
                     :aria-selected="String(!!trackOf(entry.trackId) && isChosen(trackOf(entry.trackId)))"
@@ -363,9 +395,10 @@
             </header>
             <div class="mm-table-wrap">
               <table class="mm-table" :aria-label="`${album.title} — ${t('album.disc', { number: disc.number })}`">
-                <tbody>
+                <tbody :data-rows="`${album.key}|${disc.number}`">
                   <tr :each="track in disc.tracks"
                       :key="track.id"
+                      :window="rowPx()"
                       tabindex="0"
                       :aria-selected="String(isChosen(track))"
                       :data-playing="String(track.id === playingId())"
@@ -509,7 +542,9 @@
   /* A track is as tall as the density says for a row of one line (tokens.css), as the tree's. */
   .mm-table td { box-sizing: border-box; height: var(--mm-row); padding-block: 0; }
   /* No line under a disc's last track. */
-  .mm-table tbody tr:last-child td { border-bottom: 0; }
+  /* The last song's line drawn by none: the last row, or the one before the window's spacer below,
+     which is out of view unless the song is the last. */
+  .mm-table tbody tr:last-child td, .mm-table tbody tr:has(+ tr[aria-hidden="true"]:last-child) td { border-bottom: 0; }
   /* A little room before the box (the owner, 2026-11-16). A numbered disc's box holds its
      track's number and always shows (SelectBox's `number`); with a pointer (a computer) a disc
      without numbers shows its box only on the row pointed at, chosen or with the keyboard's focus. */
