@@ -213,6 +213,11 @@ void dropInQueue(LibraryModel model, int from, int to) {
   model.send(engine.LibraryIntent.moveInQueue(from: from, to: to, queued: model.partOf(to) == QueuePart.queued));
 }
 
+/// A row's grip, its cover, and the cover of the one playing, in rem (queue-list.html's grid).
+const _gripRem = 1.25;
+const _coverRem = 2.25;
+const _playingCoverRem = 3.0;
+
 /// One track of the queue: dragged by its grip, a row it can land on marked.
 class QueueRow extends StatelessWidget {
   const QueueRow({super.key, required this.model, required this.player, required this.at, this.rootLabel});
@@ -258,10 +263,18 @@ class QueueRow extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
         child: Row(
           children: [
-            // The grip: the one playing has none.
+            // The grip, then the cover, as the web's grid (queue-list.html). The one playing has no
+            // grip: its larger cover takes the grip's room and the cover's, its right edge on the
+            // others'.
             if (current)
-              SizedBox(width: context.rem(1.25))
-            else
+              SizedBox(
+                width: context.rem(_gripRem + DeckRem.space3 + _coverRem),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: _playingCoverRem),
+                ),
+              )
+            else ...[
               Draggable<int>(
                 key: ValueKey('queue-grip:$at'),
                 data: at,
@@ -277,13 +290,15 @@ class QueueRow extends StatelessWidget {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.grab,
                   child: SizedBox(
-                    width: context.rem(1.25),
+                    width: context.rem(_gripRem),
                     height: context.rem(DeckRem.rowQueue),
                     child: Center(child: Glyph(Glyphs.grip, size: .75, color: tone.fgSubtle)),
                   ),
                 ),
               ),
-            Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: current ? 2.5 : 2),
+              SizedBox(width: context.rem(DeckRem.space3)),
+              Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: _coverRem),
+            ],
             SizedBox(width: context.rem(DeckRem.space3)),
             Expanded(
               child: Column(
