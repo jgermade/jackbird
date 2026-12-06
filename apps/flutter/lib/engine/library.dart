@@ -372,6 +372,11 @@ class LibraryModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows the Rockbox library of the iPod of the tab `root` (`rockbox`), or its Apple one, read
+  /// again in the same tab; the library shown kept for the next time it opens.
+  Future<void> showIpodLibrary(String root, {required bool rockbox}) =>
+      ipod.showIpodLibrary(root: root, rockbox: rockbox);
+
   /// Asks the bridge to eject the iPod of the tab `root`: its tabs closed, then its drive let go.
   Future<void> ejectDrive(String root) => ipod.ejectIpod(root: root);
 

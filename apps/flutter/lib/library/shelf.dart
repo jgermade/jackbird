@@ -138,7 +138,7 @@ class ViewPicker extends StatelessWidget {
             Text(words(viewLabels[view]!), style: DeckText.sans(context, weight: DeckType.weightMedium)),
             SizedBox(width: context.rem(DeckRem.space1)),
             // ▾, drawn: the faces have no such glyph.
-            CustomPaint(size: Size(context.rem(.5), context.rem(.3)), painter: _Caret(tone.fgMuted)),
+            CustomPaint(size: Size(context.rem(.5), context.rem(.3)), painter: Caret(tone.fgMuted)),
           ],
         ),
       ),
@@ -332,8 +332,8 @@ class Levels extends StatelessWidget {
 }
 
 /// A small triangle pointing down.
-class _Caret extends CustomPainter {
-  const _Caret(this.color);
+class Caret extends CustomPainter {
+  const Caret(this.color);
   final Color color;
 
   @override
@@ -347,7 +347,7 @@ class _Caret extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Caret old) => old.color != color;
+  bool shouldRepaint(Caret old) => old.color != color;
 }
 
 /// A row's glyph, as the web's `glyphOf` (views/library.html): the liked songs, all of them, or

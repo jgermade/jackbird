@@ -1265,6 +1265,8 @@ pub(crate) struct Bridge {
     labels: Mutex<HashMap<String, String>>,
     /// The iPods open as tabs (a computer's), by root: their drives' mount points.
     pub(crate) ipods: Mutex<HashMap<String, PathBuf>>,
+    /// Where the library last shown of each iPod is kept (beside the session, P7 step 7c).
+    pub(crate) ipod_libraries: Mutex<Option<PathBuf>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -1784,30 +1786,44 @@ impl Bridge {
 }
 
 impl Bridge {
-    /// Adds an iPod as a tab in front (its Apple library, answered from its database by the host),
-    /// or shows its tab when it is open: its root's id.
-    pub(crate) fn add_ipod(&self, drive: &Path, label: String) -> String {
+    /// Adds an iPod as a tab in front, or shows its tab when it is open: its root's id. Its Apple
+    /// library (answered from its database by the host), or its Rockbox library (`rockbox`: its
+    /// drive's music files, read as a folder's).
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn add_ipod(&self, drive: &Path, label: String, rockbox: bool) -> Result<String, String> {
         let open = held(&self.ipods)
             .iter()
             .find(|(_, at)| at.as_path() == drive)
             .map(|(id, _)| id.clone());
         if let Some(id) = open {
             self.tell(Intent::SelectRoot { root: id.clone() });
-            return id;
+            return Ok(id);
         }
         let id = made_id();
-        #[cfg(not(target_os = "android"))]
-        self.host.on_ipod(id.clone(), drive);
-        held(&self.ipods).insert(id.clone(), drive.to_path_buf());
+        self.ipod_library(&id, drive, label, rockbox)?;
+        Ok(id)
+    }
+
+    /// The tab `id` shows the iPod at `drive`'s Apple library, or its Rockbox library (the foot's
+    /// switch, P7 step 7c): its source told to the host, then the tab read again from it, its view
+    /// and its name kept.
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn ipod_library(&self, id: &str, drive: &Path, label: String, rockbox: bool) -> Result<(), String> {
+        if rockbox {
+            self.host.on_rockbox(id.to_owned(), drive, label.clone())?;
+        } else {
+            self.host.on_ipod(id.to_owned(), drive);
+        }
+        held(&self.ipods).insert(id.to_owned(), drive.to_path_buf());
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
-            id: Some(id.clone()),
+            id: Some(id.to_owned()),
             label,
             caps: Caps {
                 bulk: true,
                 read_only: true,
                 ipod: true,
-                ipod_apple: true,
-                all_tracks: true,
+                ipod_apple: !rockbox,
+                all_tracks: !rockbox,
                 ..Caps::default()
             },
             view: None,
@@ -1816,7 +1832,12 @@ impl Bridge {
             activate: true,
         }));
         self.deliver(sent);
-        id
+        Ok(())
+    }
+
+    /// A root's tab's name, as the engine last said it.
+    pub(crate) fn label_of(&self, root: &str) -> Option<String> {
+        held(&self.labels).get(root).cloned()
     }
 }
 
@@ -1887,6 +1908,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             recent: Mutex::new(None),
             labels: Mutex::new(HashMap::new()),
             ipods: Mutex::new(HashMap::new()),
+            ipod_libraries: Mutex::new(None),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -2170,6 +2192,7 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     let closed = recent.read();
     *held(&bridge.recent) = Some(recent);
     bridge.send_recent(closed);
+    *held(&bridge.ipod_libraries) = Some(Path::new(&file).with_file_name("ipod-libraries.json"));
     let mut reopened = Vec::new();
     let data = Path::new(&file).parent().map(Path::to_path_buf);
     *held(&bridge.covers) = data.as_ref().map(|folder| folder.join("covers"));

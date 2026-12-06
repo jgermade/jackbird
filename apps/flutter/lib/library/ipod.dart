@@ -15,6 +15,7 @@ import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
 import 'frame.dart' show counted, words;
 import 'server_details.dart' show UsageBar, UsagePart, driveSize, grouped;
+import 'shelf.dart' show Caret;
 import 'sources.dart' show SourceGlyphs;
 
 /// The row an iPod's sheet shows at, as the engine knows it (`IPOD_ROW`).
@@ -63,6 +64,8 @@ class IpodFoot extends StatelessWidget {
     final shown = model.ipodsShown[root.id];
     final open = root.activeRowKey == ipodRow;
     final space = shown?.space;
+    // Which library it shows, where Rockbox is on its drive: its own switch, beside the key.
+    final switches = shown?.rockbox != null;
     final figures = shown == null
         ? ''
         : '${space == null ? words('ipod.foot.music', {'size': driveSize(shown.music)}) : words('ipod.foot.space', {'used': driveSize(space.used), 'total': driveSize(space.total)})}'
@@ -73,85 +76,160 @@ class IpodFoot extends StatelessWidget {
         color: tone.surface,
         border: Border(top: BorderSide(color: tone.border)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Hovered(
-              id: 'ipod-foot-open',
-              label: words('ipod.foot.open', {'name': root.label}),
-              onTap: () {
-                model.send(const engine.LibraryIntent.currentRow(row: ipodRow));
-                onShown?.call();
-              },
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  context.rem(DeckRem.space4),
-                  context.rem(DeckRem.space2),
-                  context.rem(DeckRem.space4),
-                  context.rem(DeckRem.space3),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: context.rem(DeckRem.space2),
-                  children: [
-                    // The name gives way to the figures, as the page's: they keep their width
-                    // (all but the glyph's and 3rem of the name's), the name ends in an ellipsis.
-                    LayoutBuilder(
-                      builder: (context, room) => Row(
-                        spacing: context.rem(DeckRem.space2),
-                        children: [
-                          Glyph(SourceGlyphs.ipod, size: .875, color: tone.fgMuted),
-                          Expanded(
-                            child: Text(
-                              root.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: DeckText.sans(
-                                context,
-                                weight: DeckType.weightMedium,
-                                color: open ? tone.accent : tone.fg,
-                              ),
+      child: LayoutBuilder(
+        builder: (context, room) {
+          final openKey = _Hovered(
+            id: 'ipod-foot-open',
+            label: words('ipod.foot.open', {'name': root.label}),
+            onTap: () {
+              model.send(const engine.LibraryIntent.currentRow(row: ipodRow));
+              onShown?.call();
+            },
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.rem(DeckRem.space4),
+                context.rem(DeckRem.space2),
+                context.rem(DeckRem.space4),
+                context.rem(DeckRem.space3),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: context.rem(DeckRem.space2),
+                children: [
+                  // The name gives way to the figures, as the page's: they keep their width
+                  // (all but the glyph's and 3rem of the name's), the name ends in an ellipsis.
+                  LayoutBuilder(
+                    builder: (context, room) => Row(
+                      spacing: context.rem(DeckRem.space2),
+                      children: [
+                        Glyph(SourceGlyphs.ipod, size: .875, color: tone.fgMuted),
+                        Expanded(
+                          child: Text(
+                            root.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DeckText.sans(
+                              context,
+                              weight: DeckType.weightMedium,
+                              color: open ? tone.accent : tone.fg,
                             ),
                           ),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: (room.maxWidth - context.rem(.875 + 2 * DeckRem.space2 + 3)).clamp(
-                                0,
-                                room.maxWidth,
-                              ),
-                            ),
-                            child: Text(
-                              figures,
-                              key: const ValueKey('ipod-foot-figures'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: DeckText.mono(context, color: tone.fgMuted),
+                        ),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: (room.maxWidth - context.rem(.875 + 2 * DeckRem.space2 + 3)).clamp(
+                              0,
+                              room.maxWidth,
                             ),
                           ),
-                        ],
-                      ),
+                          child: Text(
+                            figures,
+                            key: const ValueKey('ipod-foot-figures'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DeckText.mono(context, color: tone.fgMuted),
+                          ),
+                        ),
+                      ],
                     ),
-                    if (shown != null && space != null)
-                      UsageBar(parts: spaceParts(tone, shown), max: space.total, label: words('ipod.foot.meter')),
-                  ],
+                  ),
+                  if (shown != null && space != null)
+                    UsageBar(parts: spaceParts(tone, shown), max: space.total, label: words('ipod.foot.meter')),
+                ],
+              ),
+            ),
+          );
+          final extras = [
+            if (switches)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2)),
+                child: LibrarySwitch(model: model, root: root),
+              ),
+            if (model.ipodsHere)
+              Padding(
+                padding: EdgeInsets.only(right: context.rem(DeckRem.space2)),
+                child: DeckKey(
+                  key: const ValueKey('ipod-eject'),
+                  label: words('ipod.ejectLabel', {'name': root.label}),
+                  variant: KeyVariant.ghost,
+                  size: KeySize.sm,
+                  square: true,
+                  onPressed: model.ejecting ? null : () => model.ejectIpod(root.id, root.label),
+                  child: Glyph(ejectGlyph, color: tone.fg),
                 ),
               ),
+          ];
+          // The key to the sheet keeps room for its name and figures (17rem, as the page's):
+          // where the switch and the eject key would squeeze it, they go under it, at the right.
+          if (!switches || room.maxWidth >= context.rem(17 + 9)) {
+            return Row(
+              children: [
+                Expanded(child: openKey),
+                ...extras,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              openKey,
+              Padding(
+                padding: EdgeInsets.only(bottom: context.rem(DeckRem.space1)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: extras),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Which of an iPod's libraries its tab shows (the page's W7): Apple's, its database's songs, or
+/// Rockbox's, the music files on its drive; read again in the same tab when another is chosen.
+class LibrarySwitch extends StatelessWidget {
+  const LibrarySwitch({super.key, required this.model, required this.root});
+  final LibraryModel model;
+  final RootView root;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final rockbox = !root.caps.ipodApple;
+    String name(bool rockbox) => words(rockbox ? 'ipod.library.rockbox' : 'ipod.library.apple');
+    return PopupMenuButton<bool>(
+      key: const ValueKey('ipod-library'),
+      tooltip: words('ipod.library.label'),
+      color: tone.surface,
+      initialValue: rockbox,
+      onSelected: (chosen) {
+        if (chosen != rockbox) model.showIpodLibrary(root.id, rockbox: chosen);
+      },
+      itemBuilder: (context) => [
+        for (final one in const [false, true])
+          PopupMenuItem(
+            key: ValueKey('ipod-library:${one ? 'rockbox' : 'apple'}'),
+            value: one,
+            child: Tooltip(
+              message: words(one ? 'ipod.library.rockboxTitle' : 'ipod.library.appleTitle'),
+              child: Text(name(one), style: DeckText.sans(context, weight: DeckType.weightMedium)),
             ),
           ),
-          if (model.ipodsHere)
-            Padding(
-              padding: EdgeInsets.only(right: context.rem(DeckRem.space2)),
-              child: DeckKey(
-                key: const ValueKey('ipod-eject'),
-                label: words('ipod.ejectLabel', {'name': root.label}),
-                variant: KeyVariant.ghost,
-                size: KeySize.sm,
-                square: true,
-                onPressed: model.ejecting ? null : () => model.ejectIpod(root.id, root.label),
-                child: Glyph(ejectGlyph, color: tone.fg),
-              ),
-            ),
-        ],
+      ],
+      child: DeckBox(
+        height: context.rem(DeckRem.controlSm),
+        color: tone.field,
+        radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+        border: Border.all(color: tone.borderStrong),
+        padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(name(rockbox), style: DeckText.sans(context, weight: DeckType.weightMedium)),
+            SizedBox(width: context.rem(DeckRem.space1)),
+            CustomPaint(size: Size(context.rem(.5), context.rem(.3)), painter: Caret(tone.fgMuted)),
+          ],
+        ),
       ),
     );
   }

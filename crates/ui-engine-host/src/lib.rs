@@ -12,6 +12,8 @@ pub mod fetch;
 pub mod ipod_root;
 pub mod keeping;
 pub mod library;
+#[cfg(feature = "ipod")]
+pub mod rockbox_root;
 pub mod scan;
 pub mod server_root;
 pub mod service;

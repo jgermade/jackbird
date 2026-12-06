@@ -22,7 +22,8 @@ Future<List<String>> ipodMounts() =>
 /// Opens the iPod mounted at `path` as a tab in front (its tab, if it is open): its root's id; why
 /// not, when it is no iPod. When all it lacks to be written is its SysInfoExtended, that is read
 /// over USB first (the one plugged in), as the desktop app does; where it cannot be (another
-/// plugged in too, Windows), the iPod opens all the same, only read, as its sheet says.
+/// plugged in too, Windows), the iPod opens all the same, only read, as its sheet says. It shows
+/// the library last shown of it: Rockbox's, when that was and Rockbox is still on its drive.
 Future<String> openIpod({required String path}) =>
     RustLib.instance.api.crateApiIpodOpenIpod(path: path);
 
@@ -36,6 +37,16 @@ Future<IpodShown> ipodShown({required String root, required bool again}) =>
 /// to let its drive go; what the system said, when it would not.
 Future<void> ejectIpod({required String root}) =>
     RustLib.instance.api.crateApiIpodEjectIpod(root: root);
+
+/// The tab `root` shows its iPod's Rockbox library (`rockbox`), or its Apple one (the foot's
+/// switch, the page's W7): read again from it in the same tab, its view kept; the library shown
+/// kept for the next time the iPod opens (beside the session, by its drive's name). Refused when
+/// Rockbox is not on its drive.
+Future<void> showIpodLibrary({required String root, required bool rockbox}) =>
+    RustLib.instance.api.crateApiIpodShowIpodLibrary(
+      root: root,
+      rockbox: rockbox,
+    );
 
 /// An iPod mounted on this computer.
 class IpodFound {

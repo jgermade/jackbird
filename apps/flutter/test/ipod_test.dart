@@ -42,8 +42,10 @@ const nano = IpodShown(
 );
 
 /// An iPod's tab in front, its songs read; its sheet shown when `row` is the iPod's.
-List<LibraryPatch> ipodTab({String? row}) => [
-  LibraryPatch.roots(roots: [root('nano', active: true, ipod: true, row: row)]),
+List<LibraryPatch> ipodTab({String? row, bool rockbox = false}) => [
+  LibraryPatch.roots(
+    roots: [root('nano', active: true, ipod: true, rockbox: rockbox, row: row)],
+  ),
   LibraryPatch.tracks(root: 'nano', reset: true, put: [song('a/1.mp3', 'First song', 1)], removed: const []),
   const LibraryPatch.shelf(ShelfPatch(root: 'nano', rows: rows)),
 ];
@@ -54,14 +56,20 @@ void main() {
     if (lib != null) await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
   });
 
-  Future<Heard> draw(WidgetTester tester, Size size, {String? row, IpodShown? shown = nano}) async {
+  Future<Heard> draw(
+    WidgetTester tester,
+    Size size, {
+    String? row,
+    IpodShown? shown = nano,
+    bool rockbox = false,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final model = Heard()
       ..reachesIpods = true
       ..shownIpod = shown
-      ..apply(ipodTab(row: row));
+      ..apply(ipodTab(row: row, rockbox: rockbox));
     await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
     await tester.pumpAndSettle();
     return model;
@@ -186,6 +194,51 @@ void main() {
     expect(model.sent, [const LibraryIntent.currentRow(row: '@ipod')]);
     expect(find.byKey(const ValueKey('ipod-sheet')), findsOneWidget);
     expect(find.text('IPOD NANO (7TH GENERATION)'), findsOneWidget, reason: 'Details slid in');
+  }, skip: lib == null);
+
+  testWidgets("where Rockbox is on its drive, the foot's switch shows its other library", (tester) async {
+    const withRockbox = IpodShown(
+      drive: '/media/jo/IPOD',
+      model: 'hash58',
+      songs: 3,
+      albums: 1,
+      artists: 1,
+      music: 1.5e7,
+      rockbox: '3.15',
+      writing: 'sources.ipodReadOnly',
+    );
+    final model = await draw(tester, const Size(1280, 800), shown: withRockbox);
+    expect(find.byKey(const ValueKey('ipod-library')), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget, reason: "its Apple library shown");
+    // The pane is narrow: the switch and the eject key go under the key to the sheet.
+    final key = tester.getRect(find.byKey(const ValueKey('ipod-foot-open')));
+    expect(tester.getRect(find.byKey(const ValueKey('ipod-library'))).top, greaterThanOrEqualTo(key.bottom));
+    expect(tester.getRect(find.byKey(const ValueKey('ipod-eject'))).top, greaterThanOrEqualTo(key.bottom));
+    await tester.tap(find.byKey(const ValueKey('ipod-library')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ipod-library:rockbox')));
+    await tester.pumpAndSettle();
+    expect(model.librariesShown, [('nano', true)]);
+    // Its Rockbox library shown: Apple's chosen back; the one shown chosen again, nothing asked.
+    model.apply(ipodTab(rockbox: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Rockbox'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('ipod-library')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ipod-library:rockbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ipod-library')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ipod-library:apple')));
+    await tester.pumpAndSettle();
+    expect(model.librariesShown, [('nano', true), ('nano', false)]);
+  }, skip: lib == null);
+
+  testWidgets('no switch where Rockbox is not on the drive; the foot on one line', (tester) async {
+    await draw(tester, const Size(1280, 800));
+    expect(find.byKey(const ValueKey('ipod-library')), findsNothing);
+    final key = tester.getRect(find.byKey(const ValueKey('ipod-foot-open')));
+    expect(tester.getRect(find.byKey(const ValueKey('ipod-eject'))).center.dy, closeTo(key.center.dy, 1));
   }, skip: lib == null);
 
   testWidgets('a computer that reaches no iPod has no eject key', (tester) async {

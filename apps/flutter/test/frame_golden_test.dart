@@ -415,6 +415,33 @@ void main() {
     }, skip: lib == null);
   }
 
+  // Its Rockbox library shown (P7 step 7c): the foot's switch, under its key with the eject key.
+  testWidgets("an iPod's Rockbox library at 1280x800, silver", (tester) async {
+    await shot(
+      tester,
+      'ipod-rockbox-1280x800-silver',
+      const Size(1280, 800),
+      Brightness.light,
+      [
+        LibraryPatch.roots(roots: [root('a', active: true, ipod: true, rockbox: true, label: "Jo's nano")]),
+        ...library().skip(1),
+      ],
+      setup: (model) => model
+        ..reachesIpods = true
+        ..shownIpod = IpodShown(
+          drive: ipodShown.drive,
+          model: 'hash58',
+          songs: 2,
+          albums: 1,
+          artists: 1,
+          music: 1.8e7,
+          space: ipodShown.space,
+          rockbox: '3.15',
+          writing: 'sources.ipodReadOnly',
+        ),
+    );
+  }, skip: lib == null);
+
   // The server's dialog (P7 step 6): an owner in, the Account section and the Server one.
   final owner = Me(
     id: BigInt.one,

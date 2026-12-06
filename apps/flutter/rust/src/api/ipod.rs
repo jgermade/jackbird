@@ -234,6 +234,63 @@ mod here {
         listing::eject(&drive)
     }
 
+    /// A drive's name, as the library last shown of it is kept: the last part of its mount point
+    /// (the page's `driveName`).
+    fn drive_name(drive: &Path) -> String {
+        drive.file_name().map_or_else(
+            || drive.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        )
+    }
+
+    /// The libraries last shown, by drive's name (`"apple"` or `"rockbox"`), as kept beside the
+    /// session; none before it is named.
+    fn kept_libraries() -> (Option<PathBuf>, serde_json::Map<String, serde_json::Value>) {
+        let file = bridge()
+            .ok()
+            .and_then(|bridge| crate::api::library::held(&bridge.ipod_libraries).clone());
+        let kept = file
+            .as_ref()
+            .and_then(|file| std::fs::read(file).ok())
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default();
+        (file, kept)
+    }
+
+    /// Whether the library last shown of the iPod at `drive` was Rockbox's.
+    pub(super) fn shows_rockbox(drive: &Path) -> bool {
+        kept_libraries()
+            .1
+            .get(&drive_name(drive))
+            .and_then(|value| value.as_str())
+            == Some("rockbox")
+    }
+
+    /// The library shown of the iPod at `drive`, kept for the next time it opens.
+    fn remember(drive: &Path, rockbox: bool) {
+        let (Some(file), mut kept) = kept_libraries() else {
+            return;
+        };
+        kept.insert(drive_name(drive), (if rockbox { "rockbox" } else { "apple" }).into());
+        let text = serde_json::Value::Object(kept).to_string();
+        if let Err(error) = std::fs::write(&file, text) {
+            eprintln!("jackbird: could not keep {}: {error}", file.display());
+        }
+    }
+
+    /// The tab `root` shows its iPod's Rockbox library, or its Apple one; kept for next time.
+    pub(super) fn show_library(root: &str, rockbox: bool) -> Result<(), String> {
+        let bridge = bridge()?;
+        let drive = drive_of(root)?;
+        if rockbox && !drive.join(".rockbox").is_dir() {
+            return Err(format!("{}: Rockbox is not on this iPod", drive.display()));
+        }
+        remember(&drive, rockbox);
+        let label = bridge.label_of(root).unwrap_or_else(|| drive_name(&drive));
+        bridge.ipod_library(root, &drive, label, rockbox)
+    }
+
     /// The iPods' tabs whose iPod is no longer plugged in, closed (the queue lets go of their
     /// songs).
     pub(super) fn close_unplugged(plugged: &[IpodFound]) {
@@ -282,7 +339,8 @@ pub fn ipod_mounts() -> Vec<String> {
 /// Opens the iPod mounted at `path` as a tab in front (its tab, if it is open): its root's id; why
 /// not, when it is no iPod. When all it lacks to be written is its SysInfoExtended, that is read
 /// over USB first (the one plugged in), as the desktop app does; where it cannot be (another
-/// plugged in too, Windows), the iPod opens all the same, only read, as its sheet says.
+/// plugged in too, Windows), the iPod opens all the same, only read, as its sheet says. It shows
+/// the library last shown of it: Rockbox's, when that was and Rockbox is still on its drive.
 pub fn open_ipod(path: String) -> Result<String, String> {
     #[cfg(not(target_os = "android"))]
     {
@@ -293,7 +351,9 @@ pub fn open_ipod(path: String) -> Result<String, String> {
         {
             eprintln!("jackbird: could not read the SysInfoExtended of {path}: {why}");
         }
-        Ok(bridge.add_ipod(&found.root, found.name))
+        // The library last shown of it, Rockbox's while Rockbox is still on its drive.
+        let rockbox = here::shows_rockbox(&found.root) && found.root.join(".rockbox").is_dir();
+        bridge.add_ipod(&found.root, found.name, rockbox)
     }
     #[cfg(target_os = "android")]
     Err(format!("{path:?}: a phone reaches no iPod"))
@@ -320,4 +380,17 @@ pub fn eject_ipod(root: String) -> Result<(), String> {
     }
     #[cfg(target_os = "android")]
     Err(format!("{root:?}: a phone reaches no iPod"))
+}
+
+/// The tab `root` shows its iPod's Rockbox library (`rockbox`), or its Apple one (the foot's
+/// switch, the page's W7): read again from it in the same tab, its view kept; the library shown
+/// kept for the next time the iPod opens (beside the session, by its drive's name). Refused when
+/// Rockbox is not on its drive.
+pub fn show_ipod_library(root: String, rockbox: bool) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        here::show_library(&root, rockbox)
+    }
+    #[cfg(target_os = "android")]
+    Err(format!("{root:?}: a phone reaches no iPod ({rockbox})"))
 }

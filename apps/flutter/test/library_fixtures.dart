@@ -149,6 +149,12 @@ class Heard extends LibraryModel {
     return shownIpod ?? (throw 'not read yet');
   }
 
+  /// The libraries an iPod's tab was asked to show, heard: its root, and whether Rockbox's.
+  final librariesShown = <(String, bool)>[];
+
+  @override
+  Future<void> showIpodLibrary(String root, {required bool rockbox}) async => librariesShown.add((root, rockbox));
+
   /// The iPods' tabs ejected, heard; why the system would not, if it would not.
   final ejected = <String>[];
   String? ejectRefused;
@@ -169,6 +175,7 @@ RootView root(
   bool family = false,
   bool shared = false,
   bool ipod = false,
+  bool rockbox = false,
   String? row = 'a/1.mp3',
   String? label,
 }) => RootView(
@@ -181,8 +188,8 @@ RootView root(
     readOnly: ipod,
     sums: !family && !ipod,
     ipod: ipod,
-    ipodApple: ipod,
-    allTracks: ipod,
+    ipodApple: ipod && !rockbox,
+    allTracks: ipod && !rockbox,
     family: family,
     shared: shared,
   ),

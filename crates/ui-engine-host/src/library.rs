@@ -211,7 +211,23 @@ impl LibraryHost {
     /// its database (`ipod_root`), its covers kept with a server's songs' pictures.
     #[cfg(feature = "ipod")]
     pub fn on_ipod(&self, root_id: String, drive: &Path) {
-        self.state().ipods.insert(root_id, crate::ipod_root::OnIpod::new(drive));
+        let mut state = self.state();
+        state.native.remove(&root_id);
+        state.ipods.insert(root_id, crate::ipod_root::OnIpod::new(drive));
+    }
+
+    /// A root is the Rockbox library of the iPod mounted at `drive` (`rockbox_root`): its drive's
+    /// music files read as a folder's, its `.meta/` kept in `iPod_Control/jackbird/`. In place of
+    /// its Apple library, when the same root showed that.
+    #[cfg(feature = "ipod")]
+    pub fn on_rockbox(&self, root_id: String, drive: &Path, name: String) -> Result<(), String> {
+        let root = crate::rockbox_root::RockboxTree::open(drive, name)
+            .map_err(|error| error.to_string())?
+            .root();
+        let mut state = self.state();
+        state.ipods.remove(&root_id);
+        state.native.insert(root_id, root);
+        Ok(())
     }
 
     /// What `read` makes of a root's tracks, as the engine holds them now; none for a root not open.
@@ -1169,6 +1185,128 @@ mod tests {
         let _ = std::fs::remove_dir_all(&at);
         copy(&from, &at);
         at
+    }
+
+    /// Reads what the host sends until `done` says so: each track put, by its path, with its title.
+    #[cfg(feature = "ipod")]
+    fn until_loaded(
+        first: Sent,
+        sent: &Receiver<Sent>,
+        tracks: &mut std::collections::BTreeMap<String, String>,
+        done: impl Fn(&std::collections::BTreeMap<String, String>) -> bool,
+    ) {
+        let mut next = Some(first);
+        let mut loaded = false;
+        while !(loaded && done(tracks)) {
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(20))
+                    .expect("the host stopped sending")
+            });
+            for patch in one.patches {
+                match patch {
+                    Patch::Tracks {
+                        put, removed, reset, ..
+                    } => {
+                        if reset {
+                            tracks.clear();
+                        }
+                        for path in removed {
+                            tracks.remove(&path);
+                        }
+                        for track in put {
+                            tracks.insert(track.relative_path.clone(), track.metadata.title.clone());
+                        }
+                    }
+                    Patch::Roots { roots } => loaded = roots.first().is_some_and(|root| !root.loading),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "ipod")]
+    #[test]
+    fn an_ipods_rockbox_library_shows_in_its_tab_its_meta_kept_in_apples_folder() {
+        let drive = ipod_drive("rockbox");
+        std::fs::create_dir_all(drive.join(".rockbox")).unwrap();
+        let music = drive.join("Music/Someone");
+        std::fs::create_dir_all(&music).unwrap();
+        let from = folder("rockbox-songs");
+        let mut songs = 0;
+        for entry in std::fs::read_dir(&from).unwrap().filter_map(Result::ok) {
+            std::fs::copy(entry.path(), music.join(entry.file_name())).unwrap();
+            songs += 1;
+        }
+        let before = files_under(&drive);
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.may_write(true);
+        let apple = Caps {
+            bulk: true,
+            read_only: true,
+            ipod: true,
+            ipod_apple: true,
+            all_tracks: true,
+            ..Caps::default()
+        };
+        let add = |caps: Caps| {
+            host.input(Input::Intent(Intent::AddRoot {
+                id: Some("r".into()),
+                label: "IPOD".into(),
+                caps,
+                view: None,
+                expanded_albums: vec![],
+                active_row_key: None,
+                activate: true,
+            }))
+        };
+        host.on_ipod("r".into(), &drive);
+        let mut tracks = std::collections::BTreeMap::new();
+        until_loaded(add(apple), &sent, &mut tracks, |tracks| tracks.len() == 3);
+        assert!(
+            tracks.keys().all(|path| path.starts_with("iPod_Control/Music/")),
+            "{tracks:?}"
+        );
+
+        // Its Rockbox library, in the same tab: the drive's music files, not Apple's.
+        host.on_rockbox("r".into(), &drive, "IPOD".into()).unwrap();
+        let rockbox = Caps {
+            bulk: true,
+            read_only: true,
+            ipod: true,
+            ..Caps::default()
+        };
+        let first = add(rockbox);
+        assert!(first.requests.is_empty(), "its folder's effects run here");
+        until_loaded(first, &sent, &mut tracks, |tracks| {
+            tracks.len() == songs && tracks.keys().all(|path| path.starts_with("Music/"))
+        });
+        assert_eq!(host.read_tracks("r", <[_]>::len), Some(songs));
+        // Its `.meta/` written in Apple's folder, which Rockbox's library leaves out.
+        let meta = drive.join("iPod_Control/jackbird/mp3-manager.json");
+        for _ in 0..100 {
+            if meta.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(meta.exists(), "{:?}", files_under(&drive.join("iPod_Control")));
+        // Nothing else on the drive written.
+        let after: Vec<(PathBuf, u64)> = files_under(&drive)
+            .into_iter()
+            .filter(|(path, _)| !path.starts_with(drive.join("iPod_Control/jackbird")))
+            .collect();
+        assert_eq!(after, before);
+
+        // Apple's again: its database's songs.
+        host.on_ipod("r".into(), &drive);
+        until_loaded(add(apple), &sent, &mut tracks, |tracks| {
+            tracks.len() == 3 && tracks.keys().all(|path| path.starts_with("iPod_Control/Music/"))
+        });
+        let _ = std::fs::remove_dir_all(&drive);
+        let _ = std::fs::remove_dir_all(&from);
     }
 
     /// Every file under `at`, with its size.
