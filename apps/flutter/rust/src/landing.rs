@@ -14,7 +14,7 @@ use jackbird_ui_engine::library::{CopyResult, DroppedSong, Outcome};
 use std::path::{Path, PathBuf};
 
 /// A file dropped, with its path in what was dropped (folders walked).
-fn files_of(path: &Path, shown: &str, found: &mut Vec<(PathBuf, String)>) {
+pub(crate) fn files_of(path: &Path, shown: &str, found: &mut Vec<(PathBuf, String)>) {
     if path.is_dir() {
         let Ok(entries) = std::fs::read_dir(path) else { return };
         let mut entries: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();

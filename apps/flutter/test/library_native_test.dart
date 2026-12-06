@@ -355,4 +355,62 @@ void main() {
     await model.send(LibraryIntent.closeRoot(root: id));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 5: songs and a folder added to a folder tab, copied in where they were, the one already
+  // there left as it is, and the folder read again; then the tab closed, remembered beside the
+  // session (`recent.json`) under its name, and opened again from there, no longer offered.
+  test('music added to a folder is copied in; the folder closed is offered again and reopened', () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-sources');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final into = Directory('${data.path}/into')..createSync();
+    final from = Directory('${data.path}/from')..createSync();
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${into.path}/$name');
+    File('../../samples/$name').copySync('${from.path}/$name');
+    Directory('${from.path}/Album').createSync();
+    File('../../samples/Kuroi Shin Kikan.mp3').copySync('${from.path}/Album/Kuroi.mp3');
+    File('${from.path}/notes.txt').writeAsStringSync('not a song');
+    final id = await model.open(into.path);
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 1);
+
+    final told = await model.addMusic(id, [
+      '${from.path}/$name',
+      '${from.path}/Album',
+      '${from.path}/notes.txt',
+    ]).toList();
+    final last = told.last;
+    expect(last.done, 2, reason: 'songs only');
+    expect(last.total, 2);
+    expect(last.bytesDone, last.bytesTotal);
+    expect(last.report?.added, 1);
+    expect(last.report?.existing, 1);
+    expect(last.report?.leftOut, isEmpty);
+    expect(File('${into.path}/Album/Kuroi.mp3').lengthSync(), File('${from.path}/Album/Kuroi.mp3').lengthSync());
+    expect(File('${into.path}/notes.txt').existsSync(), isFalse);
+    // Read again: the song added is in the tab.
+    await until(() => model.tracks[id]?.containsKey('Album/Kuroi.mp3') ?? false);
+
+    final label = model.active!.label;
+    await model.send(LibraryIntent.closeRoot(root: id));
+    await until(() => model.recent.any((closed) => closed.saved == into.path));
+    final closed = model.recent.firstWhere((closed) => closed.saved == into.path);
+    expect(closed.label, label);
+    expect(model.recent.first, closed, reason: 'newest first');
+    expect(File('${data.path}/recent.json').readAsStringSync(), contains(label));
+    await model.reopenRecent(closed);
+    await until(() => model.roots.any((root) => root.label == label));
+    await until(() => model.recent.every((one) => one.saved != into.path));
+    await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

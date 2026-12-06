@@ -36,18 +36,19 @@ void main() {
     return model;
   }
 
-  testWidgets('with nothing open, it says what it is for and opens a folder', (tester) async {
+  testWidgets('with nothing open, the welcome: a folder of this device chosen, or a server', (tester) async {
     var opened = 0;
     await draw(tester, onOpen: () => opened++);
-    expect(
-      find.text(
-        'Open a music folder to browse its albums, review their metadata and edit covers without uploading your files anywhere.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Where is your music? A folder of this device, or a jackbird server.'), findsOneWidget);
     expect(find.byKey(const ValueKey('shelf-rows')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('open-folder')).last);
+    // No "Open" key over nothing: the welcome is "Open".
+    expect(find.byKey(const ValueKey('open-sources')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('open-folder')));
     expect(opened, 1);
+    await tester.tap(find.text('Server'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('field:server-address')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-folder')), findsNothing);
   }, skip: lib == null);
 
   testWidgets('the roots as tabs, the notice, the tree; what the person does is sent', (tester) async {

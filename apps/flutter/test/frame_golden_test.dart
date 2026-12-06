@@ -312,6 +312,27 @@ void main() {
     }, skip: lib == null);
   }
 
+  // Sources (P7 step 5): the welcome while nothing is open, "Open" over a tab, "Add music".
+  const closed = LibraryPatch.recent(
+    closed: [
+      ClosedRoot(label: 'Vinyl rips', saved: '/music/Vinyl rips'),
+      ClosedRoot(label: "Ana's music", saved: 'jackbird-server:2|https://music.example.org'),
+    ],
+  );
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    for (final MapEntry(key: name, value: tone) in tones.entries) {
+      testWidgets('the welcome at $size, $name', (tester) async {
+        await shot(tester, 'welcome-$size-$name', at, tone, [closed]);
+      }, skip: lib == null);
+    }
+    testWidgets('"Open" at $size, silver', (tester) async {
+      await shot(tester, 'open-$size-silver', at, Brightness.light, [closed, ...library()], press: 'open-sources');
+    }, skip: lib == null);
+    testWidgets('"Add music" at $size, silver', (tester) async {
+      await shot(tester, 'add-music-$size-silver', at, Brightness.light, library(), press: 'add-music');
+    }, skip: lib == null);
+  }
+
   testWidgets('what the search finds, at 1280x800, silver', (tester) async {
     await shot(
       tester,

@@ -230,6 +230,86 @@ pub enum LibraryPatch {
         /// What it holds.
         text: String,
     },
+    /// The tabs closed lately, newest first (P7 step 5): "Open" offers them again.
+    Recent {
+        /// Each one.
+        closed: Vec<ClosedRoot>,
+    },
+}
+
+/// A tab closed lately: its name, and where it was (as the session keeps it).
+pub struct ClosedRoot {
+    /// Its tab's name.
+    pub label: String,
+    /// Where it was: a folder's path (a phone's `content://` tree), or a server's music by its mark.
+    pub saved: String,
+}
+
+impl From<crate::recent::Closed> for ClosedRoot {
+    fn from(closed: crate::recent::Closed) -> ClosedRoot {
+        ClosedRoot {
+            label: closed.label,
+            saved: closed.saved,
+        }
+    }
+}
+
+/// A song "Add music" left out, and why.
+pub struct AddLeftOut {
+    /// Its name.
+    pub name: String,
+    /// What went wrong.
+    pub why: String,
+}
+
+/// What became of the songs "Add music" copied.
+pub struct AddReport {
+    /// Copied in.
+    pub added: u32,
+    /// A file of that name was there: left as it was.
+    pub existing: u32,
+    /// Not copied.
+    pub left_out: Vec<AddLeftOut>,
+}
+
+/// How far "Add music" is: songs and bytes done, the one going; at the end, its report.
+pub struct AddProgress {
+    /// Songs done.
+    pub done: u32,
+    /// Songs in all.
+    pub total: u32,
+    /// Their bytes done.
+    pub bytes_done: u64,
+    /// Their bytes in all (0: not known).
+    pub bytes_total: u64,
+    /// The song going.
+    pub current: String,
+    /// At the end, what became of them.
+    pub report: Option<AddReport>,
+}
+
+impl From<crate::adding::Copying> for AddProgress {
+    fn from(progress: crate::adding::Copying) -> AddProgress {
+        AddProgress {
+            done: progress.done,
+            total: progress.total,
+            bytes_done: progress.bytes_done,
+            bytes_total: progress.bytes_total,
+            current: progress.current,
+            report: progress.report.map(|report| AddReport {
+                added: report.added,
+                existing: report.existing,
+                left_out: report
+                    .left_out
+                    .into_iter()
+                    .map(|left| AddLeftOut {
+                        name: left.name,
+                        why: left.why,
+                    })
+                    .collect(),
+            }),
+        }
+    }
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -1099,6 +1179,10 @@ pub(crate) struct Bridge {
     songs: Mutex<Option<PathBuf>>,
     /// The songs being downloaded, by their queue key.
     fetching: Mutex<HashSet<String>>,
+    /// The tabs closed lately, kept beside the session (P7 step 5).
+    recent: Mutex<Option<crate::recent::Recent>>,
+    /// Each root's tab's name, as the engine last said it: remembered when the tab closes.
+    labels: Mutex<HashMap<String, String>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -1132,6 +1216,10 @@ impl Bridge {
                         Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
                         Patch::Player { act } => told.extend(self.playing.act(*act)),
                         Patch::KeepPlayback { saved } => self.keep_playback(saved),
+                        Patch::Roots { roots } => {
+                            let mut labels = held(&self.labels);
+                            labels.extend(roots.iter().map(|root| (root.id.clone(), root.label.clone())));
+                        }
                         _ => {}
                     }
                 }
@@ -1210,9 +1298,15 @@ impl Bridge {
                 None
             }
             Effect::Release { root } => {
-                held(&self.paths).remove(root);
+                let path = held(&self.paths).remove(root);
                 held(&self.folders).remove(root);
-                held(&self.servers).remove(root);
+                let server = held(&self.servers).remove(root);
+                let label = held(&self.labels).remove(root);
+                // Remembered as closed lately, where it was as the session keeps it.
+                let saved = path.or_else(|| server.map(|(server, shelf)| server_mark(&server, shelf)));
+                if let (Some(saved), Some(label)) = (saved, label) {
+                    self.remember_closed(label, saved);
+                }
                 None
             }
             // Sent to the app as an `Export` patch.
@@ -1355,6 +1449,32 @@ impl Bridge {
         folder.join(format!("{:016x}.{extension}", hasher.finish()))
     }
 
+    /// A tab closed: remembered first among the closed lately, and the list sent to the app.
+    fn remember_closed(&self, label: String, saved: String) {
+        let list = held(&self.recent)
+            .as_ref()
+            .and_then(|recent| recent.remember(crate::recent::Closed { label, saved }).ok());
+        if let Some(list) = list {
+            self.send_recent(list);
+        }
+    }
+
+    /// A folder opened (or one that could not be): no longer among the closed lately.
+    fn forget_closed(&self, saved: &str) {
+        let list = held(&self.recent)
+            .as_ref()
+            .and_then(|recent| recent.forget(saved).ok().flatten());
+        if let Some(list) = list {
+            self.send_recent(list);
+        }
+    }
+
+    fn send_recent(&self, list: Vec<crate::recent::Closed>) {
+        let _ = self.patches.add(vec![LibraryPatch::Recent {
+            closed: list.into_iter().map(ClosedRoot::from).collect(),
+        }]);
+    }
+
     /// Adds the music on a server as a root (in front, or behind as a session restores): one's
     /// own, or someone's shared with one (`shelf`). Its effects are asked there by the host.
     fn add_server(
@@ -1369,6 +1489,7 @@ impl Bridge {
         let label = kept.as_ref().map_or(label, |kept| kept.label.clone());
         self.host.on_server(id.clone(), server, shelf);
         held(&self.servers).insert(id.clone(), (server.to_string(), shelf));
+        self.forget_closed(&server_mark(server, shelf));
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
             label,
@@ -1407,6 +1528,7 @@ impl Bridge {
         let label = kept.as_ref().map_or_else(|| root.name(), |kept| kept.label.clone());
         self.host.native(id.clone(), root.clone());
         held(&self.paths).insert(id.clone(), path.to_string());
+        self.forget_closed(path);
         held(&self.folders).insert(id.clone(), root);
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
@@ -1489,6 +1611,8 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             servers: Mutex::new(HashMap::new()),
             songs: Mutex::new(None),
             fetching: Mutex::new(HashSet::new()),
+            recent: Mutex::new(None),
+            labels: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -1508,6 +1632,39 @@ pub fn open_library_folder(path: String) -> Result<String, String> {
 /// with one; named `label`. Its id.
 pub fn open_server_library(server: String, shelf: Option<u64>, label: String) -> Result<String, String> {
     Ok(bridge()?.add_server(&server, shelf, label, None, true))
+}
+
+/// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
+/// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
+pub fn reopen_recent(saved: String, label: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    if let Some((server, shelf)) = server_of_mark(&saved) {
+        return Ok(bridge.add_server(&server, shelf, label, None, true));
+    }
+    bridge
+        .add_folder(&saved, None, true)
+        .inspect_err(|_| bridge.forget_closed(&saved))
+}
+
+/// "Add music" into a folder tab (P7 step 5): the songs among the files and folders picked
+/// (`paths`), each copied in where it was in what was picked, a file of that name there left as it
+/// is; how far it is told to `progress` as it goes, its report last. The folder is read again after.
+pub fn add_music(root: String, paths: Vec<String>, progress: StreamSink<AddProgress>) -> Result<(), String> {
+    let bridge = bridge()?;
+    let folder = held(&bridge.folders)
+        .get(&root)
+        .cloned()
+        .ok_or_else(|| "its folder is not open".to_string())?;
+    std::thread::spawn(move || {
+        let songs = crate::adding::songs_picked(&paths);
+        crate::adding::add_songs(&folder, &songs, &mut |now| {
+            let _ = progress.add(AddProgress::from(now));
+        });
+        if let Ok(bridge) = self::bridge() {
+            bridge.tell(Intent::RefreshRoot { root });
+        }
+    });
+    Ok(())
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.
@@ -1538,6 +1695,11 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     let bridge = bridge()?;
     let keeping = Keeping::new(&file);
     let kept = keeping.read();
+    // The tabs closed lately, beside it: sent at once, for "Open".
+    let recent = crate::recent::Recent::new(Path::new(&file).with_file_name("recent.json"));
+    let closed = recent.read();
+    *held(&bridge.recent) = Some(recent);
+    bridge.send_recent(closed);
     let mut reopened = Vec::new();
     let data = Path::new(&file).parent().map(Path::to_path_buf);
     *held(&bridge.covers) = data.as_ref().map(|folder| folder.join("covers"));

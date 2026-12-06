@@ -266,7 +266,8 @@ class DisplayUnit extends StatelessWidget {
         : failed != null
         ? words('playback.loadFailed')
         : now?.title ?? words('faceplate.idle.$idleLine');
-    final artist = marquee ? words('faceplate.marqueeSub') : (failed ?? now?.artist ?? '');
+    // No sample music here: a folder, or a server (the welcome's two tabs).
+    final artist = marquee ? words('faceplate.marqueeSubApp') : (failed ?? now?.artist ?? '');
     final sounding = now != null && status?.key == now.key;
     final position = sounding ? player.position : 0.0;
     final length = sounding && player.duration > 0 ? player.duration : (now?.track?.audio?.durationMs ?? 0) / 1000;

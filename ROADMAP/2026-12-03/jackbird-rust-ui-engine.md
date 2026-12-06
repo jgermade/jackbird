@@ -6,17 +6,19 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-06 13:47 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-06 15:46 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
   playlists, likes and the queue in Flutter) merged into `main`
   (https://github.com/jgermade/jackbird/pull/72); step 3 (editing, the rest: a cover chosen by
   hand with a crop, the BPM measured natively, the scope's choice, an artist's picture, and the
-  tree's pictures) and step 4 (duplicates: the engine works them out, Flutter draws the page's
-  dialog) done on `claude/determined-davinci-zj57qs`, not yet in a pull request. Next: sources,
-  the account's rest, and the iPod last. The record's entry of 2026-12-06 13:47 UTC says where
-  things are. The dates from P7 step 5 on are an estimate.
+  tree's pictures), step 4 (duplicates: the engine works them out, Flutter draws the page's
+  dialog) and step 5 (sources: "Open" with the folders closed lately, the welcome, "Add music"
+  into a folder; no samples, as the desktop app) done on `claude/determined-davinci-zj57qs`, not
+  yet in a pull request. Next: the account's rest with a server's folders and uploads, and the iPod
+  last. The record's entry of 2026-12-06 15:46 UTC says where things are. The dates from P7 step 6
+  on are an estimate.
 
 ```mermaid
 gantt
@@ -38,8 +40,8 @@ gantt
     P7.2 Playlists, likes, the queue dragged           :done, p72, 2026-12-06, 1d
     P7.3 Editing, the rest (cover, BPM, scope, artist) :done, p73, 2026-12-06, 1d
     P7.4 Duplicates                                    :done, p74, 2026-12-06, 1d
-    P7.5 Sources (panel, samples, import)              :p75, after p74, 2d
-    P7.6 The account, the rest                         :p76, after p75, 2d
+    P7.5 Sources (Open, the welcome, Add music)        :done, p75, 2026-12-06, 1d
+    P7.6 The account, the rest; a server's folders     :p76, after p75, 2d
     P7.7 The iPod                                      :p77, after p76, 3d
     F4 iOS                                             :f4, after p77, 14d
 ```

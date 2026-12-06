@@ -163,6 +163,15 @@ class _DialogHostState extends State<DialogHost> {
       copyShown = false;
       Navigator.of(context).pop();
     }
+    // Connected from "Open": once someone is in, their music opens as a tab and the dialog closes.
+    if (model.openWhenIn && model.account?.me != null) {
+      model.openWhenIn = false;
+      model.signInEmail = null;
+      Future.microtask(() {
+        model.openServerMusic(label: words('roots.myMusic'));
+        model.closeServer();
+      });
+    }
     final server = model.serverOpen;
     if (server && !serverShown) {
       serverShown = true;

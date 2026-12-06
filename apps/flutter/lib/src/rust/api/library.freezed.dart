@@ -6571,7 +6571,7 @@ extension LibraryPatchPatterns on LibraryPatch {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Duplicates value)?  duplicates,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Queue value)?  queue,TResult Function( LibraryPatch_Player value)?  player,TResult Function( LibraryPatch_KeepPlayback value)?  keepPlayback,TResult Function( LibraryPatch_Preferences value)?  preferences,TResult Function( LibraryPatch_Played value)?  played,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_Dialog value)?  dialog,TResult Function( LibraryPatch_DialogForm value)?  dialogForm,TResult Function( LibraryPatch_Rename value)?  rename,TResult Function( LibraryPatch_Renamed value)?  renamed,TResult Function( LibraryPatch_Removed value)?  removed,TResult Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult Function( LibraryPatch_Drop value)?  drop,TResult Function( LibraryPatch_Copy value)?  copy,TResult Function( LibraryPatch_Lookup value)?  lookup,TResult Function( LibraryPatch_Artists value)?  artists,TResult Function( LibraryPatch_Toast value)?  toast,TResult Function( LibraryPatch_Menu value)?  menu,TResult Function( LibraryPatch_MenuAct value)?  menuAct,TResult Function( LibraryPatch_JobDone value)?  jobDone,TResult Function( LibraryPatch_Account value)?  account,TResult Function( LibraryPatch_People value)?  people,TResult Function( LibraryPatch_Server value)?  server,TResult Function( LibraryPatch_Mine value)?  mine,TResult Function( LibraryPatch_SignedIn value)?  signedIn,TResult Function( LibraryPatch_Reload value)?  reload,TResult Function( LibraryPatch_SessionToken value)?  sessionToken,TResult Function( LibraryPatch_Export value)?  export_,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( LibraryPatch_Roots value)?  roots,TResult Function( LibraryPatch_Tracks value)?  tracks,TResult Function( LibraryPatch_Playlists value)?  playlists,TResult Function( LibraryPatch_Notice value)?  notice,TResult Function( LibraryPatch_Search value)?  search,TResult Function( LibraryPatch_Duplicates value)?  duplicates,TResult Function( LibraryPatch_Shelf value)?  shelf,TResult Function( LibraryPatch_Queue value)?  queue,TResult Function( LibraryPatch_Player value)?  player,TResult Function( LibraryPatch_KeepPlayback value)?  keepPlayback,TResult Function( LibraryPatch_Preferences value)?  preferences,TResult Function( LibraryPatch_Played value)?  played,TResult Function( LibraryPatch_Writing value)?  writing,TResult Function( LibraryPatch_Dialog value)?  dialog,TResult Function( LibraryPatch_DialogForm value)?  dialogForm,TResult Function( LibraryPatch_Rename value)?  rename,TResult Function( LibraryPatch_Renamed value)?  renamed,TResult Function( LibraryPatch_Removed value)?  removed,TResult Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult Function( LibraryPatch_Drop value)?  drop,TResult Function( LibraryPatch_Copy value)?  copy,TResult Function( LibraryPatch_Lookup value)?  lookup,TResult Function( LibraryPatch_Artists value)?  artists,TResult Function( LibraryPatch_Toast value)?  toast,TResult Function( LibraryPatch_Menu value)?  menu,TResult Function( LibraryPatch_MenuAct value)?  menuAct,TResult Function( LibraryPatch_JobDone value)?  jobDone,TResult Function( LibraryPatch_Account value)?  account,TResult Function( LibraryPatch_People value)?  people,TResult Function( LibraryPatch_Server value)?  server,TResult Function( LibraryPatch_Mine value)?  mine,TResult Function( LibraryPatch_SignedIn value)?  signedIn,TResult Function( LibraryPatch_Reload value)?  reload,TResult Function( LibraryPatch_SessionToken value)?  sessionToken,TResult Function( LibraryPatch_Export value)?  export_,TResult Function( LibraryPatch_Recent value)?  recent,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -6609,7 +6609,8 @@ return mine(_that);case LibraryPatch_SignedIn() when signedIn != null:
 return signedIn(_that);case LibraryPatch_Reload() when reload != null:
 return reload(_that);case LibraryPatch_SessionToken() when sessionToken != null:
 return sessionToken(_that);case LibraryPatch_Export() when export_ != null:
-return export_(_that);case _:
+return export_(_that);case LibraryPatch_Recent() when recent != null:
+return recent(_that);case _:
   return orElse();
 
 }
@@ -6627,7 +6628,7 @@ return export_(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Duplicates value)  duplicates,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Queue value)  queue,required TResult Function( LibraryPatch_Player value)  player,required TResult Function( LibraryPatch_KeepPlayback value)  keepPlayback,required TResult Function( LibraryPatch_Preferences value)  preferences,required TResult Function( LibraryPatch_Played value)  played,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_Dialog value)  dialog,required TResult Function( LibraryPatch_DialogForm value)  dialogForm,required TResult Function( LibraryPatch_Rename value)  rename,required TResult Function( LibraryPatch_Renamed value)  renamed,required TResult Function( LibraryPatch_Removed value)  removed,required TResult Function( LibraryPatch_PlaylistDialog value)  playlistDialog,required TResult Function( LibraryPatch_Drop value)  drop,required TResult Function( LibraryPatch_Copy value)  copy,required TResult Function( LibraryPatch_Lookup value)  lookup,required TResult Function( LibraryPatch_Artists value)  artists,required TResult Function( LibraryPatch_Toast value)  toast,required TResult Function( LibraryPatch_Menu value)  menu,required TResult Function( LibraryPatch_MenuAct value)  menuAct,required TResult Function( LibraryPatch_JobDone value)  jobDone,required TResult Function( LibraryPatch_Account value)  account,required TResult Function( LibraryPatch_People value)  people,required TResult Function( LibraryPatch_Server value)  server,required TResult Function( LibraryPatch_Mine value)  mine,required TResult Function( LibraryPatch_SignedIn value)  signedIn,required TResult Function( LibraryPatch_Reload value)  reload,required TResult Function( LibraryPatch_SessionToken value)  sessionToken,required TResult Function( LibraryPatch_Export value)  export_,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( LibraryPatch_Roots value)  roots,required TResult Function( LibraryPatch_Tracks value)  tracks,required TResult Function( LibraryPatch_Playlists value)  playlists,required TResult Function( LibraryPatch_Notice value)  notice,required TResult Function( LibraryPatch_Search value)  search,required TResult Function( LibraryPatch_Duplicates value)  duplicates,required TResult Function( LibraryPatch_Shelf value)  shelf,required TResult Function( LibraryPatch_Queue value)  queue,required TResult Function( LibraryPatch_Player value)  player,required TResult Function( LibraryPatch_KeepPlayback value)  keepPlayback,required TResult Function( LibraryPatch_Preferences value)  preferences,required TResult Function( LibraryPatch_Played value)  played,required TResult Function( LibraryPatch_Writing value)  writing,required TResult Function( LibraryPatch_Dialog value)  dialog,required TResult Function( LibraryPatch_DialogForm value)  dialogForm,required TResult Function( LibraryPatch_Rename value)  rename,required TResult Function( LibraryPatch_Renamed value)  renamed,required TResult Function( LibraryPatch_Removed value)  removed,required TResult Function( LibraryPatch_PlaylistDialog value)  playlistDialog,required TResult Function( LibraryPatch_Drop value)  drop,required TResult Function( LibraryPatch_Copy value)  copy,required TResult Function( LibraryPatch_Lookup value)  lookup,required TResult Function( LibraryPatch_Artists value)  artists,required TResult Function( LibraryPatch_Toast value)  toast,required TResult Function( LibraryPatch_Menu value)  menu,required TResult Function( LibraryPatch_MenuAct value)  menuAct,required TResult Function( LibraryPatch_JobDone value)  jobDone,required TResult Function( LibraryPatch_Account value)  account,required TResult Function( LibraryPatch_People value)  people,required TResult Function( LibraryPatch_Server value)  server,required TResult Function( LibraryPatch_Mine value)  mine,required TResult Function( LibraryPatch_SignedIn value)  signedIn,required TResult Function( LibraryPatch_Reload value)  reload,required TResult Function( LibraryPatch_SessionToken value)  sessionToken,required TResult Function( LibraryPatch_Export value)  export_,required TResult Function( LibraryPatch_Recent value)  recent,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
@@ -6665,7 +6666,8 @@ return mine(_that);case LibraryPatch_SignedIn():
 return signedIn(_that);case LibraryPatch_Reload():
 return reload(_that);case LibraryPatch_SessionToken():
 return sessionToken(_that);case LibraryPatch_Export():
-return export_(_that);}
+return export_(_that);case LibraryPatch_Recent():
+return recent(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -6679,7 +6681,7 @@ return export_(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Duplicates value)?  duplicates,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Queue value)?  queue,TResult? Function( LibraryPatch_Player value)?  player,TResult? Function( LibraryPatch_KeepPlayback value)?  keepPlayback,TResult? Function( LibraryPatch_Preferences value)?  preferences,TResult? Function( LibraryPatch_Played value)?  played,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_Dialog value)?  dialog,TResult? Function( LibraryPatch_DialogForm value)?  dialogForm,TResult? Function( LibraryPatch_Rename value)?  rename,TResult? Function( LibraryPatch_Renamed value)?  renamed,TResult? Function( LibraryPatch_Removed value)?  removed,TResult? Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult? Function( LibraryPatch_Drop value)?  drop,TResult? Function( LibraryPatch_Copy value)?  copy,TResult? Function( LibraryPatch_Lookup value)?  lookup,TResult? Function( LibraryPatch_Artists value)?  artists,TResult? Function( LibraryPatch_Toast value)?  toast,TResult? Function( LibraryPatch_Menu value)?  menu,TResult? Function( LibraryPatch_MenuAct value)?  menuAct,TResult? Function( LibraryPatch_JobDone value)?  jobDone,TResult? Function( LibraryPatch_Account value)?  account,TResult? Function( LibraryPatch_People value)?  people,TResult? Function( LibraryPatch_Server value)?  server,TResult? Function( LibraryPatch_Mine value)?  mine,TResult? Function( LibraryPatch_SignedIn value)?  signedIn,TResult? Function( LibraryPatch_Reload value)?  reload,TResult? Function( LibraryPatch_SessionToken value)?  sessionToken,TResult? Function( LibraryPatch_Export value)?  export_,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( LibraryPatch_Roots value)?  roots,TResult? Function( LibraryPatch_Tracks value)?  tracks,TResult? Function( LibraryPatch_Playlists value)?  playlists,TResult? Function( LibraryPatch_Notice value)?  notice,TResult? Function( LibraryPatch_Search value)?  search,TResult? Function( LibraryPatch_Duplicates value)?  duplicates,TResult? Function( LibraryPatch_Shelf value)?  shelf,TResult? Function( LibraryPatch_Queue value)?  queue,TResult? Function( LibraryPatch_Player value)?  player,TResult? Function( LibraryPatch_KeepPlayback value)?  keepPlayback,TResult? Function( LibraryPatch_Preferences value)?  preferences,TResult? Function( LibraryPatch_Played value)?  played,TResult? Function( LibraryPatch_Writing value)?  writing,TResult? Function( LibraryPatch_Dialog value)?  dialog,TResult? Function( LibraryPatch_DialogForm value)?  dialogForm,TResult? Function( LibraryPatch_Rename value)?  rename,TResult? Function( LibraryPatch_Renamed value)?  renamed,TResult? Function( LibraryPatch_Removed value)?  removed,TResult? Function( LibraryPatch_PlaylistDialog value)?  playlistDialog,TResult? Function( LibraryPatch_Drop value)?  drop,TResult? Function( LibraryPatch_Copy value)?  copy,TResult? Function( LibraryPatch_Lookup value)?  lookup,TResult? Function( LibraryPatch_Artists value)?  artists,TResult? Function( LibraryPatch_Toast value)?  toast,TResult? Function( LibraryPatch_Menu value)?  menu,TResult? Function( LibraryPatch_MenuAct value)?  menuAct,TResult? Function( LibraryPatch_JobDone value)?  jobDone,TResult? Function( LibraryPatch_Account value)?  account,TResult? Function( LibraryPatch_People value)?  people,TResult? Function( LibraryPatch_Server value)?  server,TResult? Function( LibraryPatch_Mine value)?  mine,TResult? Function( LibraryPatch_SignedIn value)?  signedIn,TResult? Function( LibraryPatch_Reload value)?  reload,TResult? Function( LibraryPatch_SessionToken value)?  sessionToken,TResult? Function( LibraryPatch_Export value)?  export_,TResult? Function( LibraryPatch_Recent value)?  recent,}){
 final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
@@ -6717,7 +6719,8 @@ return mine(_that);case LibraryPatch_SignedIn() when signedIn != null:
 return signedIn(_that);case LibraryPatch_Reload() when reload != null:
 return reload(_that);case LibraryPatch_SessionToken() when sessionToken != null:
 return sessionToken(_that);case LibraryPatch_Export() when export_ != null:
-return export_(_that);case _:
+return export_(_that);case LibraryPatch_Recent() when recent != null:
+return recent(_that);case _:
   return null;
 
 }
@@ -6734,7 +6737,7 @@ return export_(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( DuplicatesView field0)?  duplicates,TResult Function( ShelfPatch field0)?  shelf,TResult Function( QueueView field0)?  queue,TResult Function( PlayerAct act)?  player,TResult Function( String saved)?  keepPlayback,TResult Function( Preferences preferences,  String saved)?  preferences,TResult Function( String root,  String path)?  played,TResult Function( Writing field0)?  writing,TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult Function( TrackMetadata field0)?  dialogForm,TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult Function( String root,  List<Moved> moved)?  renamed,TResult Function( String root,  List<String> tracks)?  removed,TResult Function( PlaylistDialogView field0)?  playlistDialog,TResult Function( DropView field0)?  drop,TResult Function( CopyView field0)?  copy,TResult Function( LookupView field0)?  lookup,TResult Function( String root,  Map<String, String>? artists)?  artists,TResult Function( Text field0)?  toast,TResult Function( List<MenuItem> items)?  menu,TResult Function( MenuAct field0)?  menuAct,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,TResult Function( AccountView field0)?  account,TResult Function( PeopleView field0)?  people,TResult Function( ServerView field0)?  server,TResult Function( MineView field0)?  mine,TResult Function( bool done)?  signedIn,TResult Function()?  reload,TResult Function( String server,  String? token)?  sessionToken,TResult Function( String name,  String text)?  export_,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<RootView> roots)?  roots,TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult Function( String root,  List<Playlist> playlists)?  playlists,TResult Function( Notice field0)?  notice,TResult Function( SearchView field0)?  search,TResult Function( DuplicatesView field0)?  duplicates,TResult Function( ShelfPatch field0)?  shelf,TResult Function( QueueView field0)?  queue,TResult Function( PlayerAct act)?  player,TResult Function( String saved)?  keepPlayback,TResult Function( Preferences preferences,  String saved)?  preferences,TResult Function( String root,  String path)?  played,TResult Function( Writing field0)?  writing,TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult Function( TrackMetadata field0)?  dialogForm,TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult Function( String root,  List<Moved> moved)?  renamed,TResult Function( String root,  List<String> tracks)?  removed,TResult Function( PlaylistDialogView field0)?  playlistDialog,TResult Function( DropView field0)?  drop,TResult Function( CopyView field0)?  copy,TResult Function( LookupView field0)?  lookup,TResult Function( String root,  Map<String, String>? artists)?  artists,TResult Function( Text field0)?  toast,TResult Function( List<MenuItem> items)?  menu,TResult Function( MenuAct field0)?  menuAct,TResult Function( BigInt job,  bool ok,  bool stale)?  jobDone,TResult Function( AccountView field0)?  account,TResult Function( PeopleView field0)?  people,TResult Function( ServerView field0)?  server,TResult Function( MineView field0)?  mine,TResult Function( bool done)?  signedIn,TResult Function()?  reload,TResult Function( String server,  String? token)?  sessionToken,TResult Function( String name,  String text)?  export_,TResult Function( List<ClosedRoot> closed)?  recent,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -6771,7 +6774,8 @@ return mine(_that.field0);case LibraryPatch_SignedIn() when signedIn != null:
 return signedIn(_that.done);case LibraryPatch_Reload() when reload != null:
 return reload();case LibraryPatch_SessionToken() when sessionToken != null:
 return sessionToken(_that.server,_that.token);case LibraryPatch_Export() when export_ != null:
-return export_(_that.name,_that.text);case _:
+return export_(_that.name,_that.text);case LibraryPatch_Recent() when recent != null:
+return recent(_that.closed);case _:
   return orElse();
 
 }
@@ -6789,7 +6793,7 @@ return export_(_that.name,_that.text);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( DuplicatesView field0)  duplicates,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( QueueView field0)  queue,required TResult Function( PlayerAct act)  player,required TResult Function( String saved)  keepPlayback,required TResult Function( Preferences preferences,  String saved)  preferences,required TResult Function( String root,  String path)  played,required TResult Function( Writing field0)  writing,required TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)  dialog,required TResult Function( TrackMetadata field0)  dialogForm,required TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)  rename,required TResult Function( String root,  List<Moved> moved)  renamed,required TResult Function( String root,  List<String> tracks)  removed,required TResult Function( PlaylistDialogView field0)  playlistDialog,required TResult Function( DropView field0)  drop,required TResult Function( CopyView field0)  copy,required TResult Function( LookupView field0)  lookup,required TResult Function( String root,  Map<String, String>? artists)  artists,required TResult Function( Text field0)  toast,required TResult Function( List<MenuItem> items)  menu,required TResult Function( MenuAct field0)  menuAct,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,required TResult Function( AccountView field0)  account,required TResult Function( PeopleView field0)  people,required TResult Function( ServerView field0)  server,required TResult Function( MineView field0)  mine,required TResult Function( bool done)  signedIn,required TResult Function()  reload,required TResult Function( String server,  String? token)  sessionToken,required TResult Function( String name,  String text)  export_,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<RootView> roots)  roots,required TResult Function( String root,  bool reset,  List<Track> put,  List<String> removed)  tracks,required TResult Function( String root,  List<Playlist> playlists)  playlists,required TResult Function( Notice field0)  notice,required TResult Function( SearchView field0)  search,required TResult Function( DuplicatesView field0)  duplicates,required TResult Function( ShelfPatch field0)  shelf,required TResult Function( QueueView field0)  queue,required TResult Function( PlayerAct act)  player,required TResult Function( String saved)  keepPlayback,required TResult Function( Preferences preferences,  String saved)  preferences,required TResult Function( String root,  String path)  played,required TResult Function( Writing field0)  writing,required TResult Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)  dialog,required TResult Function( TrackMetadata field0)  dialogForm,required TResult Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)  rename,required TResult Function( String root,  List<Moved> moved)  renamed,required TResult Function( String root,  List<String> tracks)  removed,required TResult Function( PlaylistDialogView field0)  playlistDialog,required TResult Function( DropView field0)  drop,required TResult Function( CopyView field0)  copy,required TResult Function( LookupView field0)  lookup,required TResult Function( String root,  Map<String, String>? artists)  artists,required TResult Function( Text field0)  toast,required TResult Function( List<MenuItem> items)  menu,required TResult Function( MenuAct field0)  menuAct,required TResult Function( BigInt job,  bool ok,  bool stale)  jobDone,required TResult Function( AccountView field0)  account,required TResult Function( PeopleView field0)  people,required TResult Function( ServerView field0)  server,required TResult Function( MineView field0)  mine,required TResult Function( bool done)  signedIn,required TResult Function()  reload,required TResult Function( String server,  String? token)  sessionToken,required TResult Function( String name,  String text)  export_,required TResult Function( List<ClosedRoot> closed)  recent,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots():
 return roots(_that.roots);case LibraryPatch_Tracks():
@@ -6826,7 +6830,8 @@ return mine(_that.field0);case LibraryPatch_SignedIn():
 return signedIn(_that.done);case LibraryPatch_Reload():
 return reload();case LibraryPatch_SessionToken():
 return sessionToken(_that.server,_that.token);case LibraryPatch_Export():
-return export_(_that.name,_that.text);}
+return export_(_that.name,_that.text);case LibraryPatch_Recent():
+return recent(_that.closed);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -6840,7 +6845,7 @@ return export_(_that.name,_that.text);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( DuplicatesView field0)?  duplicates,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( QueueView field0)?  queue,TResult? Function( PlayerAct act)?  player,TResult? Function( String saved)?  keepPlayback,TResult? Function( Preferences preferences,  String saved)?  preferences,TResult? Function( String root,  String path)?  played,TResult? Function( Writing field0)?  writing,TResult? Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult? Function( TrackMetadata field0)?  dialogForm,TResult? Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult? Function( String root,  List<Moved> moved)?  renamed,TResult? Function( String root,  List<String> tracks)?  removed,TResult? Function( PlaylistDialogView field0)?  playlistDialog,TResult? Function( DropView field0)?  drop,TResult? Function( CopyView field0)?  copy,TResult? Function( LookupView field0)?  lookup,TResult? Function( String root,  Map<String, String>? artists)?  artists,TResult? Function( Text field0)?  toast,TResult? Function( List<MenuItem> items)?  menu,TResult? Function( MenuAct field0)?  menuAct,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,TResult? Function( AccountView field0)?  account,TResult? Function( PeopleView field0)?  people,TResult? Function( ServerView field0)?  server,TResult? Function( MineView field0)?  mine,TResult? Function( bool done)?  signedIn,TResult? Function()?  reload,TResult? Function( String server,  String? token)?  sessionToken,TResult? Function( String name,  String text)?  export_,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<RootView> roots)?  roots,TResult? Function( String root,  bool reset,  List<Track> put,  List<String> removed)?  tracks,TResult? Function( String root,  List<Playlist> playlists)?  playlists,TResult? Function( Notice field0)?  notice,TResult? Function( SearchView field0)?  search,TResult? Function( DuplicatesView field0)?  duplicates,TResult? Function( ShelfPatch field0)?  shelf,TResult? Function( QueueView field0)?  queue,TResult? Function( PlayerAct act)?  player,TResult? Function( String saved)?  keepPlayback,TResult? Function( Preferences preferences,  String saved)?  preferences,TResult? Function( String root,  String path)?  played,TResult? Function( Writing field0)?  writing,TResult? Function( bool open,  DialogTab tab,  List<String>? targets,  List<String> confirmed,  Scope scope,  Map<String, String> bpms,  List<String> varied,  DeleteWay way)?  dialog,TResult? Function( TrackMetadata field0)?  dialogForm,TResult? Function( List<RenamePlan> plans,  List<LibraryRead> reads,  List<String> fields,  bool runnable,  int count,  int readCount,  Text? example)?  rename,TResult? Function( String root,  List<Moved> moved)?  renamed,TResult? Function( String root,  List<String> tracks)?  removed,TResult? Function( PlaylistDialogView field0)?  playlistDialog,TResult? Function( DropView field0)?  drop,TResult? Function( CopyView field0)?  copy,TResult? Function( LookupView field0)?  lookup,TResult? Function( String root,  Map<String, String>? artists)?  artists,TResult? Function( Text field0)?  toast,TResult? Function( List<MenuItem> items)?  menu,TResult? Function( MenuAct field0)?  menuAct,TResult? Function( BigInt job,  bool ok,  bool stale)?  jobDone,TResult? Function( AccountView field0)?  account,TResult? Function( PeopleView field0)?  people,TResult? Function( ServerView field0)?  server,TResult? Function( MineView field0)?  mine,TResult? Function( bool done)?  signedIn,TResult? Function()?  reload,TResult? Function( String server,  String? token)?  sessionToken,TResult? Function( String name,  String text)?  export_,TResult? Function( List<ClosedRoot> closed)?  recent,}) {final _that = this;
 switch (_that) {
 case LibraryPatch_Roots() when roots != null:
 return roots(_that.roots);case LibraryPatch_Tracks() when tracks != null:
@@ -6877,7 +6882,8 @@ return mine(_that.field0);case LibraryPatch_SignedIn() when signedIn != null:
 return signedIn(_that.done);case LibraryPatch_Reload() when reload != null:
 return reload();case LibraryPatch_SessionToken() when sessionToken != null:
 return sessionToken(_that.server,_that.token);case LibraryPatch_Export() when export_ != null:
-return export_(_that.name,_that.text);case _:
+return export_(_that.name,_that.text);case LibraryPatch_Recent() when recent != null:
+return recent(_that.closed);case _:
   return null;
 
 }
@@ -9436,6 +9442,82 @@ class _$LibraryPatch_ExportCopyWithImpl<$Res>
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class LibraryPatch_Recent extends LibraryPatch {
+  const LibraryPatch_Recent({required  List<ClosedRoot> closed}): _closed = closed,super._();
+  
+
+/// Each one.
+ final  List<ClosedRoot> _closed;
+/// Each one.
+ List<ClosedRoot> get closed {
+  if (_closed is EqualUnmodifiableListView) return _closed;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_closed);
+}
+
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LibraryPatch_RecentCopyWith<LibraryPatch_Recent> get copyWith => _$LibraryPatch_RecentCopyWithImpl<LibraryPatch_Recent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryPatch_Recent&&const DeepCollectionEquality().equals(other.closed, _closed));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_closed));
+}
+
+@override
+String toString() {
+    return 'LibraryPatch.recent(closed: $closed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LibraryPatch_RecentCopyWith<$Res> implements $LibraryPatchCopyWith<$Res> {
+  factory $LibraryPatch_RecentCopyWith(LibraryPatch_Recent value, $Res Function(LibraryPatch_Recent) _then) = _$LibraryPatch_RecentCopyWithImpl;
+@useResult
+$Res call({
+ List<ClosedRoot> closed
+});
+
+
+
+
+}
+/// @nodoc
+class _$LibraryPatch_RecentCopyWithImpl<$Res>
+    implements $LibraryPatch_RecentCopyWith<$Res> {
+  _$LibraryPatch_RecentCopyWithImpl(this._self, this._then);
+
+  final LibraryPatch_Recent _self;
+  final $Res Function(LibraryPatch_Recent) _then;
+
+/// Create a copy of LibraryPatch
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? closed = null,}) {
+  return _then(LibraryPatch_Recent(
+closed: null == closed ? _self._closed : closed // ignore: cast_nullable_to_non_nullable
+as List<ClosedRoot>,
   ));
 }
 

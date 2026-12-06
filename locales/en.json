@@ -122,6 +122,7 @@
   "faceplate.readingCount": "{loaded} of {total}",
   "faceplate.marquee": "Welcome to jackbird · Your music, its tags in order",
   "faceplate.marqueeSub": "Choose a folder, or try the sample music",
+  "faceplate.marqueeSubApp": "Choose a folder, or connect to a jackbird server",
   "compact.window": "Compact window",
   "compact.float": "Float the player",
   "compact.page": "Compact view",

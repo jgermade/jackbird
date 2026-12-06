@@ -122,6 +122,7 @@
   "faceplate.readingCount": "{loaded} de {total}",
   "faceplate.marquee": "Bienvenido a jackbird · Tu música, con sus etiquetas en orden",
   "faceplate.marqueeSub": "Elige una carpeta o prueba la música de ejemplo",
+  "faceplate.marqueeSubApp": "Elige una carpeta o conéctate a un servidor jackbird",
   "compact.window": "Ventana compacta",
   "compact.float": "Reproductor flotante",
   "compact.page": "Vista compacta",

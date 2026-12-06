@@ -12,9 +12,9 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_server`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `server_mark`, `server_of_mark`, `song_file`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_server`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `forget_closed`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `remember_closed`, `send_recent`, `server_mark`, `server_of_mark`, `song_file`, `tell`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
 /// Starts the library (once): every change to its view models goes to `patches`. Its first batch
 /// is empty and says the library answers from now on: each call runs on a thread of the bridge's
@@ -38,6 +38,22 @@ Future<String> openServerLibrary({
   shelf: shelf,
   label: label,
 );
+
+/// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
+/// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
+Future<String> reopenRecent({required String saved, required String label}) =>
+    RustLib.instance.api.crateApiLibraryReopenRecent(
+      saved: saved,
+      label: label,
+    );
+
+/// "Add music" into a folder tab (P7 step 5): the songs among the files and folders picked
+/// (`paths`), each copied in where it was in what was picked, a file of that name there left as it
+/// is; how far it is told to `progress` as it goes, its report last. The folder is read again after.
+Stream<AddProgress> addMusic({
+  required String root,
+  required List<String> paths,
+}) => RustLib.instance.api.crateApiLibraryAddMusic(root: root, paths: paths);
 
 /// The music shared with one on a server (with the session kept for it).
 Future<List<SharedShelf>> libraryShelves({required String server}) =>
@@ -100,6 +116,131 @@ Future<void> libraryToken({required String server, String? token}) => RustLib
 /// `.meta/covers/`, else among those the app keeps; none for another (a data URL is drawn as it is).
 String? coverFile({required String root, required String cover}) =>
     RustLib.instance.api.crateApiLibraryCoverFile(root: root, cover: cover);
+
+/// A song "Add music" left out, and why.
+class AddLeftOut {
+  /// Its name.
+  final String name;
+
+  /// What went wrong.
+  final String why;
+
+  const AddLeftOut({required this.name, required this.why});
+
+  @override
+  int get hashCode => name.hashCode ^ why.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddLeftOut &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          why == other.why;
+}
+
+/// How far "Add music" is: songs and bytes done, the one going; at the end, its report.
+class AddProgress {
+  /// Songs done.
+  final int done;
+
+  /// Songs in all.
+  final int total;
+
+  /// Their bytes done.
+  final BigInt bytesDone;
+
+  /// Their bytes in all (0: not known).
+  final BigInt bytesTotal;
+
+  /// The song going.
+  final String current;
+
+  /// At the end, what became of them.
+  final AddReport? report;
+
+  const AddProgress({
+    required this.done,
+    required this.total,
+    required this.bytesDone,
+    required this.bytesTotal,
+    required this.current,
+    this.report,
+  });
+
+  @override
+  int get hashCode =>
+      done.hashCode ^
+      total.hashCode ^
+      bytesDone.hashCode ^
+      bytesTotal.hashCode ^
+      current.hashCode ^
+      report.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddProgress &&
+          runtimeType == other.runtimeType &&
+          done == other.done &&
+          total == other.total &&
+          bytesDone == other.bytesDone &&
+          bytesTotal == other.bytesTotal &&
+          current == other.current &&
+          report == other.report;
+}
+
+/// What became of the songs "Add music" copied.
+class AddReport {
+  /// Copied in.
+  final int added;
+
+  /// A file of that name was there: left as it was.
+  final int existing;
+
+  /// Not copied.
+  final List<AddLeftOut> leftOut;
+
+  const AddReport({
+    required this.added,
+    required this.existing,
+    required this.leftOut,
+  });
+
+  @override
+  int get hashCode => added.hashCode ^ existing.hashCode ^ leftOut.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddReport &&
+          runtimeType == other.runtimeType &&
+          added == other.added &&
+          existing == other.existing &&
+          leftOut == other.leftOut;
+}
+
+/// A tab closed lately: its name, and where it was (as the session keeps it).
+class ClosedRoot {
+  /// Its tab's name.
+  final String label;
+
+  /// Where it was: a folder's path (a phone's `content://` tree), or a server's music by its mark.
+  final String saved;
+
+  const ClosedRoot({required this.label, required this.saved});
+
+  @override
+  int get hashCode => label.hashCode ^ saved.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ClosedRoot &&
+          runtimeType == other.runtimeType &&
+          label == other.label &&
+          saved == other.saved;
+}
 
 @freezed
 sealed class LibraryIntent with _$LibraryIntent {
@@ -1006,6 +1147,12 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// What it holds.
     required String text,
   }) = LibraryPatch_Export;
+
+  /// The tabs closed lately, newest first (P7 step 5): "Open" offers them again.
+  const factory LibraryPatch.recent({
+    /// Each one.
+    required List<ClosedRoot> closed,
+  }) = LibraryPatch_Recent;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).

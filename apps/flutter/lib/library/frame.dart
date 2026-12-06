@@ -1,7 +1,8 @@
 // The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 steps 1 to 3): the
 // faceplate (`faceplate.dart`: the display, the transport, the queue's key), the roots as tabs,
-// "open folder", what the library says, and under them the library's pane (`shelf.dart`) beside
-// Details (`sheet.dart`); on a phone the keys in a footer. Everything drawn is the engine's (`LibraryModel`);
+// "Open" (`sources.dart`), what the library says, and under them the library's pane (`shelf.dart`)
+// beside Details (`sheet.dart`); while nothing is open, the welcome (P7 step 5), "Open"'s two tabs
+// in the roots' place; on a phone the keys in a footer. Everything drawn is the engine's (`LibraryModel`);
 // what the person does goes back as intents. On a phone (720px and less) the tabs are one, with a
 // drop-down, and the library and Details two panes a swipe apart.
 
@@ -20,6 +21,7 @@ import 'preferences.dart';
 import 'queue.dart';
 import 'sheet.dart';
 import 'shelf.dart';
+import 'sources.dart';
 
 /// The person's language, of those the catalogues have (locales/*.json): the one chosen in
 /// Preferences, else the system's if Spanish, else English.
@@ -49,13 +51,13 @@ List<TabItem> tabItems(LibraryModel model) => [
     ),
 ];
 
-/// The library: its tabs, its notice, the active root's rows; "open folder" when none is open.
+/// The library: its tabs, its notice, the active root's rows; the welcome when none is open.
 class LibraryFrame extends StatefulWidget {
   const LibraryFrame({super.key, required this.model, required this.player, required this.onOpen});
   final LibraryModel model;
   final PlayerModel player;
 
-  /// "Open folder": the system's dialog, then the folder as a tab.
+  /// This device's folder chosen: the system's dialog, then the folder as a tab.
   final VoidCallback onOpen;
 
   @override
@@ -68,6 +70,9 @@ class _LibraryFrameState extends State<LibraryFrame> {
 
   /// The queue is open.
   bool queueOpen = false;
+
+  /// The welcome's tab (nothing open): a folder, or a server.
+  SourceTab welcome = SourceTab.folder;
 
   /// The queue's key: opens the queue (closed by its own means).
   Future<void> openQueue(BuildContext context, bool phone) async {
@@ -121,27 +126,49 @@ class _LibraryFrameState extends State<LibraryFrame> {
     final tone = context.tone;
     final phone = MediaQuery.sizeOf(context).width <= 720;
     final notice = model.notice.error ?? model.notice.info;
-    final tabs = Builder(
-      builder: (context) => Tabs(
-        items: tabItems(model),
-        active: model.active?.id,
-        compact: phone,
-        onPicker: () => pickTab(context),
-        onSelect: (root) => model.send(engine.LibraryIntent.selectRoot(root: root)),
-        onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root)),
-        end: [
-          OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: model.openServer),
-          OpenKey(onOpen: widget.onOpen),
-          // On a phone, in the footer.
-          if (!phone)
-            OpenKey(
-              id: 'open-preferences',
-              label: words('preferences.title'),
-              onOpen: () => showPreferences(context, model: model, phone: phone),
-            ),
-        ],
+    // On a phone, in the footer.
+    final preferences = Builder(
+      builder: (context) => OpenKey(
+        id: 'open-preferences',
+        label: words('preferences.title'),
+        onOpen: () => showPreferences(context, model: model, phone: phone),
       ),
     );
+    final tabs = model.roots.isEmpty
+        // Nothing open: "Open"'s tabs, the welcome under them.
+        ? Tabs(
+            items: [for (final tab in SourceTab.values) TabItem(id: tab.name, label: tabLabel(tab))],
+            active: welcome.name,
+            onSelect: (id) => setState(() => welcome = SourceTab.values.byName(id)),
+            end: [if (!phone) preferences],
+          )
+        : Builder(
+            builder: (context) => Tabs(
+              items: tabItems(model),
+              active: model.active?.id,
+              compact: phone,
+              onPicker: () => pickTab(context),
+              onSelect: (root) => model.send(engine.LibraryIntent.selectRoot(root: root)),
+              onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root)),
+              end: [
+                // The server's dialog (who is in, its parts) once one is connected to.
+                if (model.home != null)
+                  Padding(
+                    padding: EdgeInsets.only(right: context.rem(DeckRem.space1)),
+                    child: OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: model.openServer),
+                  ),
+                DeckKey(
+                  key: const ValueKey('open-sources'),
+                  label: words('picker.addRoot'),
+                  size: KeySize.sm,
+                  square: true,
+                  onPressed: () => showSources(context, model, onFolder: widget.onOpen),
+                  child: const Glyph(SourceGlyphs.open),
+                ),
+                if (!phone) ...[SizedBox(width: context.rem(DeckRem.space1)), preferences],
+              ],
+            ),
+          );
     final player = widget.player;
     return DialogHost(
       model: model,
@@ -179,7 +206,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
               child: ColoredBox(
                 color: tone.surface,
                 child: model.roots.isEmpty
-                    ? Nothing(onOpen: widget.onOpen, onServer: model.openServer)
+                    ? Welcome(model: model, tab: welcome, onFolder: widget.onOpen)
                     : phone
                     ? PageView(
                         key: const ValueKey('panes'),
@@ -227,20 +254,17 @@ class _LibraryFrameState extends State<LibraryFrame> {
   }
 }
 
-/// The key that opens a folder (or, `open-server`, a server's dialog), as the Deck's keys look
+/// A key of words in the tabs' bar (the server's dialog, the preferences), as the Deck's keys look
 /// (key.html's small one).
 class OpenKey extends StatelessWidget {
-  const OpenKey({super.key, required this.onOpen, this.id = 'open-folder', this.label});
+  const OpenKey({super.key, required this.onOpen, required this.id, required this.label});
   final VoidCallback onOpen;
   final String id;
-
-  /// Its words; "open folder" when none.
-  final String? label;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
-    final label = this.label ?? words('landing.open');
     return Semantics(
       button: true,
       label: label,
@@ -265,39 +289,4 @@ class OpenKey extends StatelessWidget {
       ),
     );
   }
-}
-
-/// No folder open: what the library is for, and the key that opens one.
-class Nothing extends StatelessWidget {
-  const Nothing({super.key, required this.onOpen, this.onServer});
-  final VoidCallback onOpen;
-
-  /// A jackbird server's music instead.
-  final VoidCallback? onServer;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: context.rem(28)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            words('landing.body'),
-            textAlign: TextAlign.center,
-            style: DeckText.sans(context, color: context.tone.fgMuted),
-          ),
-          SizedBox(height: context.rem(DeckRem.space4)),
-          Wrap(
-            spacing: context.rem(DeckRem.space2),
-            children: [
-              OpenKey(onOpen: onOpen),
-              if (onServer case final server?)
-                OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: server),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
 }

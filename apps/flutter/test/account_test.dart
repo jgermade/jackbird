@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jackbird/deck/deck.dart' show DeckKey;
 import 'package:jackbird/engine/library.dart' show serverAddress;
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
@@ -104,20 +105,60 @@ void main() {
 
   AccountAct lastAccount(Heard model) => last<LibraryIntent_Account>(model).act;
 
-  testWidgets('a server connected to, then signing in by a code sent by email', (tester) async {
+  testWidgets('a server connected to from the welcome: its code asked for the email given, then its music opened', (
+    tester,
+  ) async {
     final model = await draw(tester);
-    await tester.tap(find.byKey(const ValueKey('open-server')).first);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('server-dialog')), findsOneWidget);
+    await tester.tap(find.text('Server'));
+    await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('field:server-address')), '192.168.1.20:4646');
+    await tester.pump();
+    // An address and an email, both, before it connects.
+    expect(tester.widget<DeckKey>(find.byKey(const ValueKey('server-connect'))).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('field:server-email')), ' me@example.org ');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('server-connect')));
     await tester.pumpAndSettle();
     expect(model.home, 'http://192.168.1.20:4646');
     expect((lastAccount(model) as AccountAct_Start).home, 'http://192.168.1.20:4646');
+    expect(find.byKey(const ValueKey('server-dialog')), findsOneWidget);
 
+    // The server sends codes: one is asked for the email given, at once.
+    await give(tester, model, [LibraryPatch.account(account())]);
+    expect((lastAccount(model) as AccountAct_AskCode).email, 'me@example.org');
+
+    await give(tester, model, [LibraryPatch.account(account(step: SignInStep.code))]);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('server-dialog')),
+        matching: find.textContaining('me@example.org'),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const ValueKey('field:signin-code')), '123456');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('signin-check')));
+    await tester.pump();
+    expect((lastAccount(model) as AccountAct_CheckCode).code, '123456');
+
+    // Someone in: their music opens as a tab, and the dialog closes.
+    await give(tester, model, [LibraryPatch.account(account(needed: false, me: owner))]);
+    await tester.pumpAndSettle();
+    expect(model.opened, [(null, 'My music')]);
+    expect(find.byKey(const ValueKey('server-dialog')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('signing in by a code sent to an email typed in the dialog; given up when closed', (tester) async {
+    final model = await draw(tester);
+    await model.connect('192.168.1.20:4646');
+    model.openServer();
     await give(tester, model, [LibraryPatch.account(account())]);
     expect(find.text('Sign in'), findsWidgets);
+    // No email given in "Open": nothing asked until one is typed.
+    expect(
+      model.sent.whereType<LibraryIntent_Account>().map((sent) => sent.act),
+      isNot(contains(isA<AccountAct_AskCode>())),
+    );
     await tester.enterText(find.byKey(const ValueKey('field:signin-email')), ' me@example.org ');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('signin-send')));
@@ -126,21 +167,16 @@ void main() {
     expect(asked.email, 'me@example.org');
 
     await give(tester, model, [LibraryPatch.account(account(step: SignInStep.code))]);
-    expect(find.textContaining('me@example.org'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('field:signin-code')), '123456');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('signin-check')));
-    await tester.pump();
-    expect((lastAccount(model) as AccountAct_CheckCode).code, '123456');
     await tester.tap(find.byKey(const ValueKey('signin-other')));
     await tester.pump();
     expect(lastAccount(model), isA<AccountAct_OtherAddress>());
 
-    // Closed while no one is in: signing in is given up.
+    // Closed while no one is in: signing in is given up, and nothing opens.
     await tester.tap(find.byKey(const ValueKey('dialog-close')));
     await tester.pumpAndSettle();
     expect(lastAccount(model), isA<AccountAct_CancelSignIn>());
     expect(find.byKey(const ValueKey('server-dialog')), findsNothing);
+    expect(model.opened, isEmpty);
   }, skip: lib == null);
 
   testWidgets("signing in asked for shows the dialog by itself; a profile is picked", (tester) async {

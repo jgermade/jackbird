@@ -57,6 +57,25 @@ class _ServerDialogState extends State<ServerDialog> {
 
   LibraryModel get model => widget.model;
 
+  @override
+  void initState() {
+    super.initState();
+    // The email given in "Open", with the server's address.
+    email = model.signInEmail ?? '';
+  }
+
+  /// The email given in "Open": its code asked at once, where the server sends codes, as the page
+  /// does (`addServer`); then forgotten.
+  void askGivenCode(AccountView account) {
+    final given = model.signInEmail;
+    if (given == null || account.me != null || !account.needed || account.busy || account.loading) return;
+    if (!account.signin || !account.smtp || account.step != SignInStep.email || account.profiles != null) return;
+    model.signInEmail = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) model.accountAct(AccountAct.askCode(email: given, lang: language()));
+    });
+  }
+
   Future<void> connect() async {
     if (serverAddress(address) == null) {
       setState(() => problem = words('instance.notAddress'));
@@ -102,6 +121,7 @@ class _ServerDialogState extends State<ServerDialog> {
     final home = model.home;
     final me = account?.me;
     if (me != null) readParts(me);
+    if (account != null) askGivenCode(account);
     final Widget body;
     final List<Widget> keys;
     var title = words('sources.server');

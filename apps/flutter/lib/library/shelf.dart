@@ -1,5 +1,6 @@
-// The library's pane (P6 step 2): the view the active root is listed by, the search field, and its
-// rows, as `src/views/library.html` draws them. On a computer the tree: a folder (or group) becomes
+// The library's pane (P6 step 2): the view the active root is listed by, the search field ("Add
+// music" beside it, P7 step 5; the duplicates' and the rescan's keys after), and its rows, as
+// `src/views/library.html` draws them. On a computer the tree: a folder (or group) becomes
 // current and opens or closes, a song's row is followed, a song's box picks it. On a phone the
 // levels: the open folders above what the last one holds; a folder's row enters it, an open one's
 // leaves it, and a song (or a folder with nothing to enter) shows in Details.
@@ -10,6 +11,7 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
+import 'add_music.dart';
 import 'cover.dart';
 import 'dialogs.dart' show MenuArea;
 import 'duplicates.dart';
@@ -45,6 +47,11 @@ class LibraryPane extends StatelessWidget {
             ViewPicker(model: model),
             SizedBox(width: context.rem(DeckRem.space2)),
             Expanded(child: SearchField(model: model)),
+            // Adding music to the folder in front, beside the search, as the page has it.
+            if (addTarget(model) != null) ...[
+              SizedBox(width: context.rem(DeckRem.space2)),
+              AddMusicKey(model: model),
+            ],
             SizedBox(width: context.rem(DeckRem.space2)),
             HeadKeys(model: model),
           ],

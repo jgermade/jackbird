@@ -34,6 +34,19 @@ class Heard extends LibraryModel {
   @override
   Future<String> keepPicture(String root, Uint8List jpeg) =>
       keep == null ? super.keepPicture(root, jpeg) : keep!(root, jpeg);
+
+  /// The tabs closed lately opened again (`reopenRecent`), heard in place of the bridge's.
+  final reopened = <ClosedRoot>[];
+
+  @override
+  Future<void> reopenRecent(ClosedRoot closed) async => reopened.add(closed);
+
+  /// How "Add music" copies (`addMusic`), in place of the bridge's: what it says as it goes.
+  Stream<AddProgress> Function(String root, List<String> paths)? adding;
+
+  @override
+  Stream<AddProgress> addMusic(String root, List<String> paths) =>
+      adding == null ? super.addMusic(root, paths) : adding!(root, paths);
 }
 
 RootView root(

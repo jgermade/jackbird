@@ -74,6 +74,17 @@ class LibraryModel extends ChangeNotifier {
   /// A root's duplicates, while their dialog asks for them (`askDuplicates`).
   DuplicatesView? duplicates;
 
+  /// The tabs closed lately, newest first, as the bridge keeps them (`recent.json`): "Open"
+  /// offers them again.
+  List<engine.ClosedRoot> recent = const [];
+
+  /// The email given with a server's address in "Open": the server's dialog starts its sign-in
+  /// with it (its code asked at once where the server sends codes), then forgets it.
+  String? signInEmail;
+
+  /// A server connected to from "Open": once someone is in, their music opens as a tab.
+  bool openWhenIn = false;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -388,6 +399,29 @@ class LibraryModel extends ChangeNotifier {
   /// Something the person did.
   Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
 
+  /// A tab closed lately opened again, as a restart would; one that cannot be (moved, its
+  /// permission gone) is said and no longer offered.
+  Future<void> reopenRecent(engine.ClosedRoot closed) async {
+    try {
+      await engine.reopenRecent(saved: closed.saved, label: closed.label);
+    } catch (_) {
+      onToast?.call(Text(key: 'sources.recentGone', params: {'name': closed.label}, texts: const {}));
+    }
+  }
+
+  /// "Add music" into a folder tab: the songs among the files and folders picked (`paths`) copied
+  /// in where they were in what was picked; how far it is, then what became of them.
+  Stream<engine.AddProgress> addMusic(String root, List<String> paths) => engine.addMusic(root: root, paths: paths);
+
+  /// A server connected to from "Open", with the email to sign in with: the server's dialog
+  /// shows its sign-in, and once someone is in their music opens as a tab (`openWhenIn`).
+  Future<void> connectFrom(String address, String email) async {
+    signInEmail = email.trim().isEmpty ? null : email.trim();
+    openWhenIn = true;
+    await connect(address);
+    openServer();
+  }
+
   /// A root's duplicates asked for (their dialog open), worked out again as its tracks change; or no
   /// longer (none: the dialog closed). Those last said are dropped either way.
   Future<void> askDuplicates(String? root) {
@@ -449,6 +483,8 @@ class LibraryModel extends ChangeNotifier {
           onPlayed?.call(root, path);
         case engine.LibraryPatch_KeepPlayback(:final saved):
           onKeepPlayback?.call(saved);
+        case engine.LibraryPatch_Recent(:final closed):
+          recent = closed;
         case engine.LibraryPatch_Export(:final name, :final text):
           onExport?.call(name, text);
         case engine.LibraryPatch_Preferences(:final preferences, :final saved):
