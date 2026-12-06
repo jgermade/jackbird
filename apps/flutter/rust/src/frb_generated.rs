@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1731374708;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -914613898;
 
 // Section: executor
 
@@ -673,6 +673,35 @@ fn wire__crate__api__texts__say_impl(
                 let output_ok = Ok::<_, ()>(crate::api::texts::say(api_text, api_language))?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__library__server_machine_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "server_machine",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            let api_language = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::server_machine(api_server, api_language)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -2315,6 +2344,24 @@ impl SseDecode for crate::api::phone::FolderEntry {
     }
 }
 
+impl SseDecode for crate::api::library::GpuShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_percent = <Option<f64>>::sse_decode(deserializer);
+        let mut var_percentText = <String>::sse_decode(deserializer);
+        let mut var_celsiusText = <String>::sse_decode(deserializer);
+        let mut var_hot = <bool>::sse_decode(deserializer);
+        return crate::api::library::GpuShown {
+            name: var_name,
+            percent: var_percent,
+            percent_text: var_percentText,
+            celsius_text: var_celsiusText,
+            hot: var_hot,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::Group {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3460,6 +3507,18 @@ impl SseDecode for Vec<crate::api::phone::FolderEntry> {
     }
 }
 
+impl SseDecode for Vec<crate::api::library::GpuShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::GpuShown>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::library_wire::KeyInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3833,6 +3892,18 @@ impl SseDecode for Vec<crate::api::library_wire::SearchResult> {
     }
 }
 
+impl SseDecode for Vec<crate::api::library::SensorShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::SensorShown>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::library_wire::SessionInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4033,6 +4104,28 @@ impl SseDecode for crate::api::library_wire::LookupView {
             fields: var_fields,
             cover: var_cover,
             count: var_count,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::MachineShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_cpuPercent = <f64>::sse_decode(deserializer);
+        let mut var_cpuText = <String>::sse_decode(deserializer);
+        let mut var_cpuCores = <u32>::sse_decode(deserializer);
+        let mut var_cpuName = <String>::sse_decode(deserializer);
+        let mut var_cpuHot = <bool>::sse_decode(deserializer);
+        let mut var_gpus = <Vec<crate::api::library::GpuShown>>::sse_decode(deserializer);
+        let mut var_sensors = <Vec<crate::api::library::SensorShown>>::sse_decode(deserializer);
+        return crate::api::library::MachineShown {
+            cpu_percent: var_cpuPercent,
+            cpu_text: var_cpuText,
+            cpu_cores: var_cpuCores,
+            cpu_name: var_cpuName,
+            cpu_hot: var_cpuHot,
+            gpus: var_gpus,
+            sensors: var_sensors,
         };
     }
 }
@@ -4487,6 +4580,17 @@ impl SseDecode for Option<crate::api::library_wire::LookupBusy> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::library_wire::LookupBusy>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::library::MachineShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library::MachineShown>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -5685,6 +5789,20 @@ impl SseDecode for crate::api::library_wire::SearchView {
     }
 }
 
+impl SseDecode for crate::api::library::SensorShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_celsiusText = <String>::sse_decode(deserializer);
+        let mut var_hot = <bool>::sse_decode(deserializer);
+        return crate::api::library::SensorShown {
+            label: var_label,
+            celsius_text: var_celsiusText,
+            hot: var_hot,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::ServerAct {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6310,7 +6428,8 @@ fn pde_ffi_dispatcher_primary_impl(
         19 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
         21 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7083,6 +7202,25 @@ impl flutter_rust_bridge::IntoDart for crate::api::phone::FolderEntry {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::phone::FolderEntry {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::phone::FolderEntry> for crate::api::phone::FolderEntry {
     fn into_into_dart(self) -> crate::api::phone::FolderEntry {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::GpuShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.percent.into_into_dart().into_dart(),
+            self.percent_text.into_into_dart().into_dart(),
+            self.celsius_text.into_into_dart().into_dart(),
+            self.hot.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::GpuShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::GpuShown> for crate::api::library::GpuShown {
+    fn into_into_dart(self) -> crate::api::library::GpuShown {
         self
     }
 }
@@ -8080,6 +8218,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Look
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::LookupView> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::MachineShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.cpu_percent.into_into_dart().into_dart(),
+            self.cpu_text.into_into_dart().into_dart(),
+            self.cpu_cores.into_into_dart().into_dart(),
+            self.cpu_name.into_into_dart().into_dart(),
+            self.cpu_hot.into_into_dart().into_dart(),
+            self.gpus.into_into_dart().into_dart(),
+            self.sensors.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::MachineShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::MachineShown> for crate::api::library::MachineShown {
+    fn into_into_dart(self) -> crate::api::library::MachineShown {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -9251,6 +9410,23 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Sear
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::SearchView> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::SensorShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.label.into_into_dart().into_dart(),
+            self.celsius_text.into_into_dart().into_dart(),
+            self.hot.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::SensorShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::SensorShown> for crate::api::library::SensorShown {
+    fn into_into_dart(self) -> crate::api::library::SensorShown {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -10447,6 +10623,17 @@ impl SseEncode for crate::api::phone::FolderEntry {
     }
 }
 
+impl SseEncode for crate::api::library::GpuShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <Option<f64>>::sse_encode(self.percent, serializer);
+        <String>::sse_encode(self.percent_text, serializer);
+        <String>::sse_encode(self.celsius_text, serializer);
+        <bool>::sse_encode(self.hot, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::Group {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11398,6 +11585,16 @@ impl SseEncode for Vec<crate::api::phone::FolderEntry> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library::GpuShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::GpuShown>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library_wire::KeyInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11715,6 +11912,16 @@ impl SseEncode for Vec<crate::api::library_wire::SearchResult> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library::SensorShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::SensorShown>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library_wire::SessionInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11888,6 +12095,19 @@ impl SseEncode for crate::api::library_wire::LookupView {
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.fields, serializer);
         <crate::api::library_wire::LookupCover>::sse_encode(self.cover, serializer);
         <u32>::sse_encode(self.count, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::MachineShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.cpu_percent, serializer);
+        <String>::sse_encode(self.cpu_text, serializer);
+        <u32>::sse_encode(self.cpu_cores, serializer);
+        <String>::sse_encode(self.cpu_name, serializer);
+        <bool>::sse_encode(self.cpu_hot, serializer);
+        <Vec<crate::api::library::GpuShown>>::sse_encode(self.gpus, serializer);
+        <Vec<crate::api::library::SensorShown>>::sse_encode(self.sensors, serializer);
     }
 }
 
@@ -12264,6 +12484,16 @@ impl SseEncode for Option<crate::api::library_wire::LookupBusy> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::library_wire::LookupBusy>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::library::MachineShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library::MachineShown>::sse_encode(value, serializer);
         }
     }
 }
@@ -13222,6 +13452,15 @@ impl SseEncode for crate::api::library_wire::SearchView {
         <Vec<crate::api::library_wire::SearchGroup>>::sse_encode(self.albums, serializer);
         <Vec<crate::api::library_wire::SearchResult>>::sse_encode(self.results, serializer);
         <u32>::sse_encode(self.total, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::SensorShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.label, serializer);
+        <String>::sse_encode(self.celsius_text, serializer);
+        <bool>::sse_encode(self.hot, serializer);
     }
 }
 

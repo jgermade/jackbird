@@ -41,6 +41,22 @@ class Heard extends LibraryModel {
   @override
   Future<void> reopenRecent(ClosedRoot closed) async => reopened.add(closed);
 
+  /// Whose music is shared with one (`shelves`), in place of the server's.
+  List<SharedShelf>? shared;
+
+  @override
+  Future<List<SharedShelf>> shelves() => shared == null ? super.shelves() : Future.value(shared);
+
+  /// The server machine's reading (`machine`), in place of the server's; how often it was asked.
+  MachineShown? reading;
+  var readings = 0;
+
+  @override
+  Future<MachineShown?> machine(String language) async {
+    readings++;
+    return reading;
+  }
+
   /// How "Add music" copies (`addMusic`), in place of the bridge's: what it says as it goes.
   Stream<AddProgress> Function(String root, List<String> paths)? adding;
 

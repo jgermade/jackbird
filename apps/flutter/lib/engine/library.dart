@@ -271,6 +271,14 @@ class LibraryModel extends ChangeNotifier {
     return engine.libraryShelves(server: at);
   }
 
+  /// The server machine's load and temperatures, written in `language` (its owners; none when
+  /// it does not tell them).
+  Future<engine.MachineShown?> machine(String language) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.serverMachine(server: at, language: language);
+  }
+
   /// The account's act, the people's, the server's parts' or one's own, waited for.
   Future<JobEnd> accountAct(AccountAct act) => job((id) => engine.LibraryIntent.account(act: act, job: id));
   Future<JobEnd> peopleAct(engine.PeopleIntent act) => job((id) => engine.LibraryIntent.people(act: act, job: id));

@@ -578,6 +578,7 @@
   "account.passkeyClosed": "The passkey prompt was closed or timed out.",
   "account.passkeyHere": "This device already has a passkey for your account.",
   "account.passkeySecure": "Passkeys need the instance's own address (HTTPS, or localhost).",
+  "account.passkeysApp": "Passkeys are added in a browser, on the server's own page; this app signs in with a code.",
   "account.passkeyFailed": "The passkey could not be used.",
   "account.title": "Account",
   "account.as": "{name}, {role}",

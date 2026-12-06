@@ -156,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView dco_decode_box_autoadd_lookup_view(dynamic raw);
 
   @protected
+  MachineShown dco_decode_box_autoadd_machine_shown(dynamic raw);
+
+  @protected
   Me dco_decode_box_autoadd_me(dynamic raw);
 
   @protected
@@ -363,6 +366,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FolderEntry dco_decode_folder_entry(dynamic raw);
 
   @protected
+  GpuShown dco_decode_gpu_shown(dynamic raw);
+
+  @protected
   Group dco_decode_group(dynamic raw);
 
   @protected
@@ -451,6 +457,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FolderEntry> dco_decode_list_folder_entry(dynamic raw);
+
+  @protected
+  List<GpuShown> dco_decode_list_gpu_shown(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -549,6 +558,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SearchResult> dco_decode_list_search_result(dynamic raw);
 
   @protected
+  List<SensorShown> dco_decode_list_sensor_shown(dynamic raw);
+
+  @protected
   List<SessionInfo> dco_decode_list_session_info(dynamic raw);
 
   @protected
@@ -589,6 +601,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView dco_decode_lookup_view(dynamic raw);
+
+  @protected
+  MachineShown dco_decode_machine_shown(dynamic raw);
 
   @protected
   Me dco_decode_me(dynamic raw);
@@ -676,6 +691,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupBusy? dco_decode_opt_box_autoadd_lookup_busy(dynamic raw);
+
+  @protected
+  MachineShown? dco_decode_opt_box_autoadd_machine_shown(dynamic raw);
 
   @protected
   Me? dco_decode_opt_box_autoadd_me(dynamic raw);
@@ -886,6 +904,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchView dco_decode_search_view(dynamic raw);
+
+  @protected
+  SensorShown dco_decode_sensor_shown(dynamic raw);
 
   @protected
   ServerAct dco_decode_server_act(dynamic raw);
@@ -1130,6 +1151,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView sse_decode_box_autoadd_lookup_view(SseDeserializer deserializer);
 
   @protected
+  MachineShown sse_decode_box_autoadd_machine_shown(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Me sse_decode_box_autoadd_me(SseDeserializer deserializer);
 
   @protected
@@ -1355,6 +1381,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FolderEntry sse_decode_folder_entry(SseDeserializer deserializer);
 
   @protected
+  GpuShown sse_decode_gpu_shown(SseDeserializer deserializer);
+
+  @protected
   Group sse_decode_group(SseDeserializer deserializer);
 
   @protected
@@ -1449,6 +1478,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FolderEntry> sse_decode_list_folder_entry(SseDeserializer deserializer);
+
+  @protected
+  List<GpuShown> sse_decode_list_gpu_shown(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -1567,6 +1599,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer);
+
+  @protected
   List<SessionInfo> sse_decode_list_session_info(SseDeserializer deserializer);
 
   @protected
@@ -1609,6 +1644,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView sse_decode_lookup_view(SseDeserializer deserializer);
+
+  @protected
+  MachineShown sse_decode_machine_shown(SseDeserializer deserializer);
 
   @protected
   Me sse_decode_me(SseDeserializer deserializer);
@@ -1714,6 +1752,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupBusy? sse_decode_opt_box_autoadd_lookup_busy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MachineShown? sse_decode_opt_box_autoadd_machine_shown(
     SseDeserializer deserializer,
   );
 
@@ -1960,6 +2003,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchView sse_decode_search_view(SseDeserializer deserializer);
+
+  @protected
+  SensorShown sse_decode_sensor_shown(SseDeserializer deserializer);
 
   @protected
   ServerAct sse_decode_server_act(SseDeserializer deserializer);
@@ -2265,6 +2311,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_machine_shown(
+    MachineShown self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_me(Me self, SseSerializer serializer);
 
   @protected
@@ -2562,6 +2614,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_folder_entry(FolderEntry self, SseSerializer serializer);
 
   @protected
+  void sse_encode_gpu_shown(GpuShown self, SseSerializer serializer);
+
+  @protected
   void sse_encode_group(Group self, SseSerializer serializer);
 
   @protected
@@ -2683,6 +2738,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<FolderEntry> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_gpu_shown(List<GpuShown> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);
@@ -2844,6 +2902,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_sensor_shown(
+    List<SensorShown> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_session_info(
     List<SessionInfo> self,
     SseSerializer serializer,
@@ -2899,6 +2963,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_lookup_view(LookupView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_machine_shown(MachineShown self, SseSerializer serializer);
 
   @protected
   void sse_encode_me(Me self, SseSerializer serializer);
@@ -3029,6 +3096,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lookup_busy(
     LookupBusy? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_machine_shown(
+    MachineShown? self,
     SseSerializer serializer,
   );
 
@@ -3328,6 +3401,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sensor_shown(SensorShown self, SseSerializer serializer);
 
   @protected
   void sse_encode_server_act(ServerAct self, SseSerializer serializer);

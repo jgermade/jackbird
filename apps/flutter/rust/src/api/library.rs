@@ -1689,6 +1689,47 @@ pub fn library_shelves(server: String) -> Result<Vec<SharedShelf>, String> {
         .collect())
 }
 
+/// The server machine's load and temperatures as the page shows them to its owners
+/// (`server-details.html`): the CPU's, each GPU's, the sensors worth showing.
+pub struct MachineShown {
+    /// The CPU's load, 0 to 100.
+    pub cpu_percent: f64,
+    /// It, written in the person's language ("23 %").
+    pub cpu_text: String,
+    pub cpu_cores: u32,
+    /// Its name (empty when not told).
+    pub cpu_name: String,
+    /// Busy: its bar in the accent.
+    pub cpu_hot: bool,
+    pub gpus: Vec<GpuShown>,
+    pub sensors: Vec<SensorShown>,
+}
+
+/// A GPU: its load (none when not told) and temperature, written.
+pub struct GpuShown {
+    pub name: String,
+    pub percent: Option<f64>,
+    pub percent_text: String,
+    pub celsius_text: String,
+    /// Busy or hot.
+    pub hot: bool,
+}
+
+/// A temperature sensor, written.
+pub struct SensorShown {
+    pub label: String,
+    pub celsius_text: String,
+    /// Hot.
+    pub hot: bool,
+}
+
+/// The server machine's reading (`GET /api/machine`, owners), in `language`; none when the answer
+/// is not one (an older service's).
+pub fn server_machine(server: String, language: String) -> Result<Option<MachineShown>, String> {
+    let answer = bridge()?.host.ask_server(&server, "machine")?;
+    Ok(crate::machine::shown(&answer, &language))
+}
+
 /// The session is kept in `file` from now on; what it holds is reopened first (each folder still
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
 pub fn restore_library(file: String) -> Result<Vec<String>, String> {

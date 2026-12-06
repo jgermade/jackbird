@@ -578,6 +578,7 @@
   "account.passkeyClosed": "La ventana de la passkey se cerró o caducó.",
   "account.passkeyHere": "Este dispositivo ya tiene una passkey para tu cuenta.",
   "account.passkeySecure": "Las passkeys necesitan la dirección propia de la instancia (HTTPS, o localhost).",
+  "account.passkeysApp": "Las passkeys se añaden en un navegador, en la página del propio servidor; esta app entra con un código.",
   "account.passkeyFailed": "No se ha podido usar la passkey.",
   "account.title": "Cuenta",
   "account.as": "{name}, {role}",

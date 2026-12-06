@@ -85,6 +85,8 @@ void main() {
     bool queue = false,
     String? press,
     List<LibraryPatch> then = const [],
+    void Function(Heard model)? setup,
+    String? thenPress,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -92,6 +94,7 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final model = Heard()..apply(patches);
+    setup?.call(model);
     await tester.pumpWidget(JackbirdApp(model: model, player: player, onOpen: () {}));
     if (queue) {
       await tester.tap(find.byKey(const ValueKey('queue-key')));
@@ -102,6 +105,11 @@ void main() {
       await tester.tap(find.byKey(ValueKey(press)));
       await tester.pumpAndSettle();
       model.apply(then);
+      await tester.pumpAndSettle();
+    }
+    // Then another key, in what opened.
+    if (thenPress != null) {
+      await tester.tap(find.byKey(ValueKey(thenPress)));
       await tester.pumpAndSettle();
     }
     // The marks' pictures load from the bundle.
@@ -330,6 +338,107 @@ void main() {
     }, skip: lib == null);
     testWidgets('"Add music" at $size, silver', (tester) async {
       await shot(tester, 'add-music-$size-silver', at, Brightness.light, library(), press: 'add-music');
+    }, skip: lib == null);
+  }
+
+  // The server's dialog (P7 step 6): an owner in, the Account section and the Server one.
+  final owner = Me(
+    id: BigInt.one,
+    name: 'Jo',
+    email: 'jo@example.org',
+    confirmed: true,
+    role: Role.owner,
+    enabled: true,
+  );
+  final signedIn = LibraryPatch.account(
+    AccountView(
+      active: true,
+      signin: true,
+      me: owner,
+      smtp: true,
+      address: 'https://music.example.org',
+      needed: false,
+      step: SignInStep.email,
+      email: '',
+      busy: false,
+      loading: false,
+      sessions: [
+        SessionInfo(
+          id: BigInt.from(9),
+          agent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0',
+          created: 1.7e9,
+          seen: 1.7e9,
+        ),
+      ],
+      passkeys: [KeyInfo(id: BigInt.from(3), name: 'Laptop', created: 1.7e9)],
+      keys: [KeyInfo(id: BigInt.from(4), name: 'Symfonium', created: 1.7e9)],
+      newKey: '',
+    ),
+  );
+  final serverParts = LibraryPatch.server(
+    ServerView(
+      sharing: SharingView(loaded: true, everyone: true, people: Uint64List(0), candidates: const [], busy: false),
+      usage: UsageView(
+        loaded: true,
+        songs: BigInt.from(1240),
+        bytes: 6.2e9,
+        quota: 2e10,
+        disk: const Disk(total: 2e12, free: 1.2e12),
+      ),
+      update: const UpdateView(
+        loaded: true,
+        version: '1.4.0',
+        latest: '1.5.0',
+        newer: true,
+        can: UpdateWay.yes,
+        busy: false,
+        done: '',
+      ),
+    ),
+  );
+  void onServer(Heard model) {
+    model.home = 'https://music.example.org';
+    model.shared = [SharedShelf(shelf: BigInt.from(7), name: 'Ana')];
+    model.reading = const MachineShown(
+      cpuPercent: 23,
+      cpuText: '23%',
+      cpuCores: 8,
+      cpuName: 'AMD Ryzen 7 5700G',
+      cpuHot: false,
+      gpus: [GpuShown(name: 'Radeon Vega 8', percent: 92, percentText: '92%', celsiusText: '71 °C', hot: true)],
+      sensors: [
+        SensorShown(label: 'CPU', celsiusText: '61 °C', hot: false),
+        SensorShown(label: 'NVMe', celsiusText: '44 °C', hot: false),
+        SensorShown(label: 'Board', celsiusText: '38 °C', hot: false),
+      ],
+    );
+  }
+
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    testWidgets("the server's dialog, Account, at $size, silver", (tester) async {
+      await shot(
+        tester,
+        'server-account-$size-silver',
+        at,
+        Brightness.light,
+        library(),
+        setup: onServer,
+        press: 'open-server',
+        then: [signedIn],
+      );
+    }, skip: lib == null);
+    testWidgets("the server's dialog, Server, at $size, silver", (tester) async {
+      await shot(
+        tester,
+        'server-details-$size-silver',
+        at,
+        Brightness.light,
+        library(),
+        setup: onServer,
+        press: 'open-server',
+        then: [signedIn, serverParts],
+        thenPress: 'server-section:server',
+      );
     }, skip: lib == null);
   }
 

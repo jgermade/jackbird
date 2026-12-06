@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1731374708;
+  int get rustContentHash => -914613898;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -158,6 +158,11 @@ abstract class RustLibApi extends BaseApi {
   Future<List<String>> crateApiLibraryRestoreLibrary({required String file});
 
   String crateApiTextsSay({required Text text, required String language});
+
+  Future<MachineShown?> crateApiLibraryServerMachine({
+    required String server,
+    required String language,
+  });
 
   Stream<List<LibraryPatch>> crateApiLibraryStartLibrary();
 }
@@ -838,6 +843,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "say", argNames: ["text", "language"]);
 
   @override
+  Future<MachineShown?> crateApiLibraryServerMachine({
+    required String server,
+    required String language,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(server, serializer);
+          sse_encode_String(language, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_machine_shown,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryServerMachineConstMeta,
+        argValues: [server, language],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryServerMachineConstMeta =>
+      const TaskConstMeta(
+        debugName: "server_machine",
+        argNames: ["server", "language"],
+      );
+
+  @override
   Stream<List<LibraryPatch>> crateApiLibraryStartLibrary() {
     final patches = RustStreamSink<List<LibraryPatch>>();
     unawaited(
@@ -849,7 +889,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 23,
+              funcId: 24,
               port: port_,
             );
           },
@@ -1250,6 +1290,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LookupView dco_decode_box_autoadd_lookup_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_lookup_view(raw);
+  }
+
+  @protected
+  MachineShown dco_decode_box_autoadd_machine_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_machine_shown(raw);
   }
 
   @protected
@@ -1842,6 +1888,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       folder: dco_decode_bool(arr[2]),
       size: dco_decode_u_64(arr[3]),
       mtime: dco_decode_u_64(arr[4]),
+    );
+  }
+
+  @protected
+  GpuShown dco_decode_gpu_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return GpuShown(
+      name: dco_decode_String(arr[0]),
+      percent: dco_decode_opt_box_autoadd_f_64(arr[1]),
+      percentText: dco_decode_String(arr[2]),
+      celsiusText: dco_decode_String(arr[3]),
+      hot: dco_decode_bool(arr[4]),
     );
   }
 
@@ -2545,6 +2606,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<GpuShown> dco_decode_list_gpu_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_gpu_shown).toList();
+  }
+
+  @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_key_info).toList();
@@ -2737,6 +2804,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SensorShown> dco_decode_list_sensor_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_sensor_shown).toList();
+  }
+
+  @protected
   List<SessionInfo> dco_decode_list_session_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_session_info).toList();
@@ -2847,6 +2920,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       fields: dco_decode_list_lookup_field(arr[9]),
       cover: dco_decode_lookup_cover(arr[10]),
       count: dco_decode_u_32(arr[11]),
+    );
+  }
+
+  @protected
+  MachineShown dco_decode_machine_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return MachineShown(
+      cpuPercent: dco_decode_f_64(arr[0]),
+      cpuText: dco_decode_String(arr[1]),
+      cpuCores: dco_decode_u_32(arr[2]),
+      cpuName: dco_decode_String(arr[3]),
+      cpuHot: dco_decode_bool(arr[4]),
+      gpus: dco_decode_list_gpu_shown(arr[5]),
+      sensors: dco_decode_list_sensor_shown(arr[6]),
     );
   }
 
@@ -3143,6 +3233,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LookupBusy? dco_decode_opt_box_autoadd_lookup_busy(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_lookup_busy(raw);
+  }
+
+  @protected
+  MachineShown? dco_decode_opt_box_autoadd_machine_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_machine_shown(raw);
   }
 
   @protected
@@ -3911,6 +4007,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       albums: dco_decode_list_search_group(arr[2]),
       results: dco_decode_list_search_result(arr[3]),
       total: dco_decode_u_32(arr[4]),
+    );
+  }
+
+  @protected
+  SensorShown dco_decode_sensor_shown(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return SensorShown(
+      label: dco_decode_String(arr[0]),
+      celsiusText: dco_decode_String(arr[1]),
+      hot: dco_decode_bool(arr[2]),
     );
   }
 
@@ -4771,6 +4880,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MachineShown sse_decode_box_autoadd_machine_shown(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_machine_shown(deserializer));
+  }
+
+  @protected
   Me sse_decode_box_autoadd_me(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_me(deserializer));
@@ -5390,6 +5507,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       folder: var_folder,
       size: var_size,
       mtime: var_mtime,
+    );
+  }
+
+  @protected
+  GpuShown sse_decode_gpu_shown(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_percent = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_percentText = sse_decode_String(deserializer);
+    var var_celsiusText = sse_decode_String(deserializer);
+    var var_hot = sse_decode_bool(deserializer);
+    return GpuShown(
+      name: var_name,
+      percent: var_percent,
+      percentText: var_percentText,
+      celsiusText: var_celsiusText,
+      hot: var_hot,
     );
   }
 
@@ -6305,6 +6439,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<GpuShown> sse_decode_list_gpu_shown(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <GpuShown>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_gpu_shown(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -6684,6 +6830,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SensorShown>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_sensor_shown(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<SessionInfo> sse_decode_list_session_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -6848,6 +7006,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       fields: var_fields,
       cover: var_cover,
       count: var_count,
+    );
+  }
+
+  @protected
+  MachineShown sse_decode_machine_shown(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_cpuPercent = sse_decode_f_64(deserializer);
+    var var_cpuText = sse_decode_String(deserializer);
+    var var_cpuCores = sse_decode_u_32(deserializer);
+    var var_cpuName = sse_decode_String(deserializer);
+    var var_cpuHot = sse_decode_bool(deserializer);
+    var var_gpus = sse_decode_list_gpu_shown(deserializer);
+    var var_sensors = sse_decode_list_sensor_shown(deserializer);
+    return MachineShown(
+      cpuPercent: var_cpuPercent,
+      cpuText: var_cpuText,
+      cpuCores: var_cpuCores,
+      cpuName: var_cpuName,
+      cpuHot: var_cpuHot,
+      gpus: var_gpus,
+      sensors: var_sensors,
     );
   }
 
@@ -7265,6 +7444,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_lookup_busy(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  MachineShown? sse_decode_opt_box_autoadd_machine_shown(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_machine_shown(deserializer));
     } else {
       return null;
     }
@@ -8354,6 +8546,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SensorShown sse_decode_sensor_shown(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_label = sse_decode_String(deserializer);
+    var var_celsiusText = sse_decode_String(deserializer);
+    var var_hot = sse_decode_bool(deserializer);
+    return SensorShown(
+      label: var_label,
+      celsiusText: var_celsiusText,
+      hot: var_hot,
+    );
+  }
+
+  @protected
   ServerAct sse_decode_server_act(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -9287,6 +9492,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_machine_shown(
+    MachineShown self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_machine_shown(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_me(Me self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_me(self, serializer);
@@ -9868,6 +10082,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.folder, serializer);
     sse_encode_u_64(self.size, serializer);
     sse_encode_u_64(self.mtime, serializer);
+  }
+
+  @protected
+  void sse_encode_gpu_shown(GpuShown self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.percent, serializer);
+    sse_encode_String(self.percentText, serializer);
+    sse_encode_String(self.celsiusText, serializer);
+    sse_encode_bool(self.hot, serializer);
   }
 
   @protected
@@ -10708,6 +10932,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_gpu_shown(
+    List<GpuShown> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_gpu_shown(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -11065,6 +11301,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_sensor_shown(
+    List<SensorShown> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_sensor_shown(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_session_info(
     List<SessionInfo> self,
     SseSerializer serializer,
@@ -11200,6 +11448,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_lookup_field(self.fields, serializer);
     sse_encode_lookup_cover(self.cover, serializer);
     sse_encode_u_32(self.count, serializer);
+  }
+
+  @protected
+  void sse_encode_machine_shown(MachineShown self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self.cpuPercent, serializer);
+    sse_encode_String(self.cpuText, serializer);
+    sse_encode_u_32(self.cpuCores, serializer);
+    sse_encode_String(self.cpuName, serializer);
+    sse_encode_bool(self.cpuHot, serializer);
+    sse_encode_list_gpu_shown(self.gpus, serializer);
+    sse_encode_list_sensor_shown(self.sensors, serializer);
   }
 
   @protected
@@ -11583,6 +11843,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_lookup_busy(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_machine_shown(
+    MachineShown? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_machine_shown(self, serializer);
     }
   }
 
@@ -12465,6 +12738,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_search_group(self.albums, serializer);
     sse_encode_list_search_result(self.results, serializer);
     sse_encode_u_32(self.total, serializer);
+  }
+
+  @protected
+  void sse_encode_sensor_shown(SensorShown self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.label, serializer);
+    sse_encode_String(self.celsiusText, serializer);
+    sse_encode_bool(self.hot, serializer);
   }
 
   @protected

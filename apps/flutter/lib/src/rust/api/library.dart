@@ -59,6 +59,16 @@ Stream<AddProgress> addMusic({
 Future<List<SharedShelf>> libraryShelves({required String server}) =>
     RustLib.instance.api.crateApiLibraryLibraryShelves(server: server);
 
+/// The server machine's reading (`GET /api/machine`, owners), in `language`; none when the answer
+/// is not one (an older service's).
+Future<MachineShown?> serverMachine({
+  required String server,
+  required String language,
+}) => RustLib.instance.api.crateApiLibraryServerMachine(
+  server: server,
+  language: language,
+);
+
 /// The session is kept in `file` from now on; what it holds is reopened first (each folder still
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
 Future<List<String>> restoreLibrary({required String file}) =>
@@ -240,6 +250,44 @@ class ClosedRoot {
           runtimeType == other.runtimeType &&
           label == other.label &&
           saved == other.saved;
+}
+
+/// A GPU: its load (none when not told) and temperature, written.
+class GpuShown {
+  final String name;
+  final double? percent;
+  final String percentText;
+  final String celsiusText;
+
+  /// Busy or hot.
+  final bool hot;
+
+  const GpuShown({
+    required this.name,
+    this.percent,
+    required this.percentText,
+    required this.celsiusText,
+    required this.hot,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      percent.hashCode ^
+      percentText.hashCode ^
+      celsiusText.hashCode ^
+      hot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GpuShown &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          percent == other.percent &&
+          percentText == other.percentText &&
+          celsiusText == other.celsiusText &&
+          hot == other.hot;
 }
 
 @freezed
@@ -1191,6 +1239,58 @@ class LibraryRead {
           status == other.status;
 }
 
+/// The server machine's load and temperatures as the page shows them to its owners
+/// (`server-details.html`): the CPU's, each GPU's, the sensors worth showing.
+class MachineShown {
+  /// The CPU's load, 0 to 100.
+  final double cpuPercent;
+
+  /// It, written in the person's language ("23 %").
+  final String cpuText;
+  final int cpuCores;
+
+  /// Its name (empty when not told).
+  final String cpuName;
+
+  /// Busy: its bar in the accent.
+  final bool cpuHot;
+  final List<GpuShown> gpus;
+  final List<SensorShown> sensors;
+
+  const MachineShown({
+    required this.cpuPercent,
+    required this.cpuText,
+    required this.cpuCores,
+    required this.cpuName,
+    required this.cpuHot,
+    required this.gpus,
+    required this.sensors,
+  });
+
+  @override
+  int get hashCode =>
+      cpuPercent.hashCode ^
+      cpuText.hashCode ^
+      cpuCores.hashCode ^
+      cpuName.hashCode ^
+      cpuHot.hashCode ^
+      gpus.hashCode ^
+      sensors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MachineShown &&
+          runtimeType == other.runtimeType &&
+          cpuPercent == other.cpuPercent &&
+          cpuText == other.cpuText &&
+          cpuCores == other.cpuCores &&
+          cpuName == other.cpuName &&
+          cpuHot == other.cpuHot &&
+          gpus == other.gpus &&
+          sensors == other.sensors;
+}
+
 @freezed
 sealed class PeopleIntent with _$PeopleIntent {
   const PeopleIntent._();
@@ -1222,6 +1322,33 @@ sealed class PeopleIntent with _$PeopleIntent {
   /// Someone removed.
   const factory PeopleIntent.removePerson({required BigInt id}) =
       PeopleIntent_RemovePerson;
+}
+
+/// A temperature sensor, written.
+class SensorShown {
+  final String label;
+  final String celsiusText;
+
+  /// Hot.
+  final bool hot;
+
+  const SensorShown({
+    required this.label,
+    required this.celsiusText,
+    required this.hot,
+  });
+
+  @override
+  int get hashCode => label.hashCode ^ celsiusText.hashCode ^ hot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SensorShown &&
+          runtimeType == other.runtimeType &&
+          label == other.label &&
+          celsiusText == other.celsiusText &&
+          hot == other.hot;
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.

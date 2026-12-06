@@ -2,6 +2,7 @@ mod adding;
 pub mod api;
 mod bpm;
 mod landing;
+mod machine;
 mod phone;
 mod playing;
 mod recent;
