@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 191429185;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1528441770;
 
 // Section: executor
 
@@ -163,6 +163,84 @@ fn wire__crate__api__library__import_server_folder_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipod_mounts_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipod_mounts",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::ipod::ipod_mounts())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipods_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipods",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::ipod::ipods())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipods_here_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipods_here",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::ipod::ipods_here())?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -418,6 +496,34 @@ fn wire__crate__api__library__measure_bpm_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::measure_bpm(api_root, api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__open_ipod_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_ipod",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::open_ipod(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2588,6 +2694,26 @@ impl SseDecode for crate::api::library_wire::InstanceSettings {
     }
 }
 
+impl SseDecode for crate::api::ipod::IpodFound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_writable = <bool>::sse_decode(deserializer);
+        let mut var_reason = <Option<String>>::sse_decode(deserializer);
+        let mut var_needsSysinfo = <bool>::sse_decode(deserializer);
+        let mut var_rockbox = <bool>::sse_decode(deserializer);
+        return crate::api::ipod::IpodFound {
+            path: var_path,
+            name: var_name,
+            writable: var_writable,
+            reason: var_reason,
+            needs_sysinfo: var_needsSysinfo,
+            rockbox: var_rockbox,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::JobState {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3671,6 +3797,18 @@ impl SseDecode for Vec<crate::api::library::GpuShown> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library::GpuShown>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::ipod::IpodFound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::ipod::IpodFound>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -6702,29 +6840,32 @@ fn pde_ffi_dispatcher_primary_impl(
         1 => wire__crate__api__library__add_music_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__phone__folder_answer_default_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__api__library__import_server_folder_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__library__jpeg_of_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__library__keep_picture_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__library__library_drop_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__library__library_intent_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__library__library_may_write_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__library__library_shelves_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__library__machine_folder_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__library__measure_bpm_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__library__open_server_folder_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__ipod__ipod_mounts_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__ipod__ipods_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__library__jpeg_of_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__library__keep_picture_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__library__library_drop_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__library__library_intent_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__library__library_may_write_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__library__library_shelves_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__library__machine_folder_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__library__measure_bpm_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__ipod__open_ipod_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__library__open_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6738,8 +6879,9 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         2 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__ipod__ipods_here_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7598,6 +7740,26 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Inst
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::InstanceSettings> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodFound {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.writable.into_into_dart().into_dart(),
+            self.reason.into_into_dart().into_dart(),
+            self.needs_sysinfo.into_into_dart().into_dart(),
+            self.rockbox.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodFound {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodFound> for crate::api::ipod::IpodFound {
+    fn into_into_dart(self) -> crate::api::ipod::IpodFound {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -11107,6 +11269,18 @@ impl SseEncode for crate::api::library_wire::InstanceSettings {
     }
 }
 
+impl SseEncode for crate::api::ipod::IpodFound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.writable, serializer);
+        <Option<String>>::sse_encode(self.reason, serializer);
+        <bool>::sse_encode(self.needs_sysinfo, serializer);
+        <bool>::sse_encode(self.rockbox, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::JobState {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11989,6 +12163,16 @@ impl SseEncode for Vec<crate::api::library::GpuShown> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library::GpuShown>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::ipod::IpodFound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::ipod::IpodFound>::sse_encode(item, serializer);
         }
     }
 }

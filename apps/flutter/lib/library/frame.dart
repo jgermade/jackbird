@@ -137,7 +137,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
     final tabs = model.roots.isEmpty
         // Nothing open: "Open"'s tabs, the welcome under them.
         ? Tabs(
-            items: [for (final tab in SourceTab.values) TabItem(id: tab.name, label: tabLabel(tab))],
+            items: [for (final tab in sourceTabs(model)) TabItem(id: tab.name, label: tabLabel(tab))],
             active: welcome.name,
             onSelect: (id) => setState(() => welcome = SourceTab.values.byName(id)),
             end: [if (!phone) preferences],

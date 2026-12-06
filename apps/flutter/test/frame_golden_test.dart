@@ -12,6 +12,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/player.dart';
 import 'package:jackbird/main.dart';
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
@@ -338,6 +339,32 @@ void main() {
     }, skip: lib == null);
     testWidgets('"Add music" at $size, silver', (tester) async {
       await shot(tester, 'add-music-$size-silver', at, Brightness.light, library(), press: 'add-music');
+    }, skip: lib == null);
+  }
+
+  // The iPod (P7 step 7): "Open"'s iPod tab on a computer, two plugged in, one only read.
+  for (final (size, at, name, tone) in [
+    ('1280x800', const Size(1280, 800), 'silver', Brightness.light),
+    ('1280x800', const Size(1280, 800), 'graphite', Brightness.dark),
+    ('400x800', const Size(400, 800), 'silver', Brightness.light),
+  ]) {
+    testWidgets('"Open"\'s iPod tab at $size, $name', (tester) async {
+      await shot(
+        tester,
+        'open-ipod-$size-$name',
+        at,
+        tone,
+        [closed, ...library()],
+        setup: (model) => model
+          ..reachesIpods = true
+          ..mounts = ['/media/jo/NANO', '/media/jo/IPOD']
+          ..plugged = const [
+            IpodFound(path: '/media/jo/NANO', name: "Jo's nano", writable: true, needsSysinfo: false, rockbox: false),
+            IpodFound(path: '/media/jo/IPOD', name: 'Old iPod', writable: false, needsSysinfo: false, rockbox: false),
+          ],
+        press: 'open-sources',
+        thenPress: ['sources-tab:ipod'],
+      );
     }, skip: lib == null);
   }
 

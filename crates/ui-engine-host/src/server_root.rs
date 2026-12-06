@@ -620,12 +620,12 @@ fn fetch_covers(asking: &mut Asking, tracks: &[Listed], folder: &Path) {
     }
 }
 
-fn unsafe_name(name: &str) -> bool {
+pub(crate) fn unsafe_name(name: &str) -> bool {
     name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.')
 }
 
 /// A file written whole into `folder` (made if missing), never half: written aside, then moved.
-fn write_into(folder: &Path, name: &str, bytes: &[u8]) {
+pub(crate) fn write_into(folder: &Path, name: &str, bytes: &[u8]) {
     if std::fs::create_dir_all(folder).is_err() {
         return;
     }

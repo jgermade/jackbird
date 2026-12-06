@@ -8,6 +8,7 @@ import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 
+import '../src/rust/api/ipod.dart' as ipod;
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/wire.dart';
@@ -306,6 +307,35 @@ class LibraryModel extends ChangeNotifier {
     final at = home;
     if (at == null) throw StateError('no server');
     return engine.machineFolder(server: at, path: path);
+  }
+
+  /// Whether this device reaches an iPod: a computer (`src/lib/ipod.ts`'s `ipodsHere`).
+  bool get ipodsHere => ipod.ipodsHere();
+
+  /// The iPods plugged in, as last looked for (P7 step 7).
+  List<ipod.IpodFound> ipods = const [];
+
+  /// Looks for the iPods plugged in; the tabs of those unplugged close.
+  Future<void> lookForIpods() async {
+    if (!ipodsHere) return;
+    try {
+      ipods = await ipod.ipods();
+    } catch (_) {
+      ipods = const [];
+    }
+    notifyListeners();
+  }
+
+  /// The mount points that hold an iPod: cheap, for watching what is plugged in.
+  Future<List<String>> ipodMounts() => ipod.ipodMounts();
+
+  /// Opens a plugged-in iPod as a tab (shows its tab if it is open), its songs as its database
+  /// lists them; its SysInfoExtended read over USB first when that is all it lacks. Said once open;
+  /// why not, thrown.
+  Future<void> openIpod(ipod.IpodFound found) async {
+    await ipod.openIpod(path: found.path);
+    if (found.needsSysinfo) await lookForIpods();
+    onToast?.call(const Text(key: 'ipod.opened', params: {}, texts: {}));
   }
 
   /// Whose music is shared with one on the server.

@@ -23,6 +23,11 @@ ureq = { version = "=3.2.1", default-features = false, features = ["rustls"] }
 jpeg-encoder = "=0.7.1"
 png = "=0.18.1"
 zune-jpeg = { version = "=0.5.15", default-features = false, features = ["std"] }
+# An iPod's Apple library as a root (`ipod_root`): its database read. Not on a phone (SQLite's C).
+jackbird-ipod-sync = { path = "../ipod-sync", optional = true }
+
+[features]
+ipod = ["dep:jackbird-ipod-sync"]
 
 [lints]
 workspace = true

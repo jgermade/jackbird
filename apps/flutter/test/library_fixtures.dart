@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:jackbird/engine/library.dart';
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 
@@ -102,6 +103,38 @@ class Heard extends LibraryModel {
 
   @override
   Future<MachineFolder> machineFolder(String? path) async => machineFolders[path] ?? (throw 'no such folder: $path');
+
+  /// Whether this device reaches an iPod: none, as a phone, unless a test says so.
+  bool reachesIpods = false;
+
+  @override
+  bool get ipodsHere => reachesIpods;
+
+  /// The iPods plugged in (`ipods`), in place of the bridge's: those found when looked for, how
+  /// often they were, and the mount points seen.
+  List<IpodFound> plugged = const [];
+  var lookedFor = 0;
+  List<String> mounts = const [];
+
+  @override
+  Future<void> lookForIpods() async {
+    lookedFor++;
+    ipods = plugged;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<String>> ipodMounts() async => mounts;
+
+  /// The iPods opened, heard; why one is refused, if it is.
+  final openedIpods = <String>[];
+  String? ipodRefused;
+
+  @override
+  Future<void> openIpod(IpodFound found) async {
+    if (ipodRefused case final why?) throw why;
+    openedIpods.add(found.path);
+  }
 }
 
 RootView root(

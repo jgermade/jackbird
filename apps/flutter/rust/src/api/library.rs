@@ -1233,7 +1233,7 @@ struct Order {
 }
 
 pub(crate) struct Bridge {
-    host: LibraryHost,
+    pub(crate) host: LibraryHost,
     patches: StreamSink<Vec<LibraryPatch>>,
     order: Mutex<Order>,
     /// Where the session is kept, once the app named it (`restore_library`).
@@ -1263,10 +1263,12 @@ pub(crate) struct Bridge {
     recent: Mutex<Option<crate::recent::Recent>>,
     /// Each root's tab's name, as the engine last said it: remembered when the tab closes.
     labels: Mutex<HashMap<String, String>>,
+    /// The iPods open as tabs (a computer's), by root: their drives' mount points.
+    pub(crate) ipods: Mutex<HashMap<String, PathBuf>>,
 }
 
 /// A lock, even if a thread that held it panicked.
-fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -1379,6 +1381,8 @@ impl Bridge {
                 None
             }
             Effect::Release { root } => {
+                // An iPod is not among the folders closed lately: it is opened again from "Open"'s iPod tab.
+                held(&self.ipods).remove(root);
                 let path = held(&self.paths).remove(root);
                 held(&self.folders).remove(root);
                 let server = held(&self.servers).remove(root);
@@ -1516,6 +1520,13 @@ impl Bridge {
     /// played (on a thread of its own; the player hears when it is here): kept already, or as it
     /// downloads (a computer), or at its address (a phone: Media3 streams it, as the page's player).
     fn file_of(&self, root: &str, track: &str) -> File {
+        // An iPod's song: its file on its drive, where its database says it is.
+        if let Some(drive) = held(&self.ipods).get(root) {
+            return match jackbird_core::Root::open(drive).and_then(|drive| drive.resolve(track)) {
+                Ok(at) if at.is_file() => File::Here(at),
+                _ => File::Missing,
+            };
+        }
         let folder = held(&self.folders).get(root).cloned();
         if let Some(folder) = folder {
             // A phone's folder's file is played at its `content://` address.
@@ -1772,6 +1783,43 @@ impl Bridge {
     }
 }
 
+impl Bridge {
+    /// Adds an iPod as a tab in front (its Apple library, answered from its database by the host),
+    /// or shows its tab when it is open: its root's id.
+    pub(crate) fn add_ipod(&self, drive: &Path, label: String) -> String {
+        let open = held(&self.ipods)
+            .iter()
+            .find(|(_, at)| at.as_path() == drive)
+            .map(|(id, _)| id.clone());
+        if let Some(id) = open {
+            self.tell(Intent::SelectRoot { root: id.clone() });
+            return id;
+        }
+        let id = made_id();
+        #[cfg(not(target_os = "android"))]
+        self.host.on_ipod(id.clone(), drive);
+        held(&self.ipods).insert(id.clone(), drive.to_path_buf());
+        let sent = self.host.input(Input::Intent(Intent::AddRoot {
+            id: Some(id.clone()),
+            label,
+            caps: Caps {
+                bulk: true,
+                read_only: true,
+                ipod: true,
+                ipod_apple: true,
+                all_tracks: true,
+                ..Caps::default()
+            },
+            view: None,
+            expanded_albums: Vec::new(),
+            active_row_key: None,
+            activate: true,
+        }));
+        self.deliver(sent);
+        id
+    }
+}
+
 /// A new root's id, unique across runs: a restored root keeps its id, a new one must not take it.
 fn made_id() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -1838,6 +1886,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             ready: Mutex::new(HashMap::new()),
             recent: Mutex::new(None),
             labels: Mutex::new(HashMap::new()),
+            ipods: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge

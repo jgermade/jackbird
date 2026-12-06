@@ -8,6 +8,8 @@
 //! services) and the shell (whatever only the page or the app can do).
 
 pub mod fetch;
+#[cfg(feature = "ipod")]
+pub mod ipod_root;
 pub mod keeping;
 pub mod library;
 pub mod scan;

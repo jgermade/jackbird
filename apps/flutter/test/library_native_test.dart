@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
+import 'package:jackbird/src/rust/api/ipod.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
@@ -411,6 +412,68 @@ void main() {
     await until(() => model.roots.any((root) => root.label == label));
     await until(() => model.recent.every((one) => one.saved != into.path));
     await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 7a: an iPod opened as a tab, its songs as its database lists them, their covers made
+  // once among the app's; nothing written on the iPod; closed, it is not offered among the folders
+  // closed lately. The fixture iPod (three songs, one cover) copied to a drive of its own.
+  test("an iPod opens as a tab of its database's songs, their covers kept with the app's", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-ipod');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final drive = Directory('${data.path}/NANO');
+    void copy(Directory from, Directory to) {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final name = entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+        if (entry is Directory) {
+          copy(entry, Directory('${to.path}/$name'));
+        } else if (entry is File) {
+          entry.copySync('${to.path}/$name');
+        }
+      }
+    }
+
+    copy(Directory('../../fixtures/ipod/web'), drive);
+    String listing() =>
+        (drive.listSync(recursive: true).whereType<File>().map((file) => '${file.path} ${file.lengthSync()}').toList()
+              ..sort())
+            .join('\n');
+    final before = listing();
+    expect(ipodsHere(), isTrue, reason: 'a computer');
+    final id = await openIpod(path: drive.path);
+    bool covered() => model.tracks[id]?.values.any((track) => track.metadata.coverDataUrl != null) ?? false;
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 3);
+    await until(covered);
+    final root = model.active!;
+    expect(root.caps.ipod && root.caps.ipodApple && root.caps.readOnly && root.caps.allTracks, isTrue);
+    final tracks = model.tracks[id]!.values;
+    expect(tracks.map((track) => track.metadata.title), contains('First song'));
+    expect(tracks.every((track) => track.relativePath.startsWith('iPod_Control/Music/')), isTrue);
+    final cover = tracks.firstWhere((track) => track.metadata.coverDataUrl != null).metadata.coverDataUrl!;
+    expect(coverFile(root: id, cover: cover), startsWith('${data.path}/covers/'));
+    // Opened again: its tab shown, not a second one.
+    expect(await openIpod(path: drive.path), id);
+    expect(model.roots.where((one) => one.id == id), hasLength(1));
+    // Nothing written on the iPod.
+    expect(listing(), before);
+
+    await model.send(LibraryIntent.closeRoot(root: id));
+    await until(() => model.roots.every((one) => one.id != id));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(model.recent.where((closed) => closed.saved.contains('NANO')), isEmpty);
+    // Not an iPod: refused.
+    await expectLater(openIpod(path: data.path), throwsA(anything));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

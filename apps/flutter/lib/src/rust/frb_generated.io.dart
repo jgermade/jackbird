@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/ipod.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
 import 'api/phone.dart';
@@ -390,6 +391,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings dco_decode_instance_settings(dynamic raw);
 
   @protected
+  IpodFound dco_decode_ipod_found(dynamic raw);
+
+  @protected
   JobState dco_decode_job_state(dynamic raw);
 
   @protected
@@ -463,6 +467,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuShown> dco_decode_list_gpu_shown(dynamic raw);
+
+  @protected
+  List<IpodFound> dco_decode_list_ipod_found(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -1420,6 +1427,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings sse_decode_instance_settings(SseDeserializer deserializer);
 
   @protected
+  IpodFound sse_decode_ipod_found(SseDeserializer deserializer);
+
+  @protected
   JobState sse_decode_job_state(SseDeserializer deserializer);
 
   @protected
@@ -1499,6 +1509,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuShown> sse_decode_list_gpu_shown(SseDeserializer deserializer);
+
+  @protected
+  List<IpodFound> sse_decode_list_ipod_found(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -2673,6 +2686,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ipod_found(IpodFound self, SseSerializer serializer);
+
+  @protected
   void sse_encode_job_state(JobState self, SseSerializer serializer);
 
   @protected
@@ -2776,6 +2792,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_gpu_shown(List<GpuShown> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ipod_found(
+    List<IpodFound> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);

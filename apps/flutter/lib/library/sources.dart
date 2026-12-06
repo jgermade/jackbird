@@ -4,12 +4,16 @@
 // address and the email to sign in with). A dialog once something is open; the welcome, in the
 // library's place, while nothing is. For the owners of the server one is in, a folder of its
 // machine too (`machine_folder.dart`, P7 step 6c); the sample music is the browser demo's alone.
+// On a computer, an iPod tab (P7 step 7): the iPods plugged in, watched while "Open" shows.
+
+import 'dart:async';
 
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../deck/deck.dart';
 import '../engine/library.dart';
+import '../src/rust/api/ipod.dart' as ipod;
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' show Role;
 import 'form.dart';
@@ -17,10 +21,21 @@ import 'frame.dart' show words;
 import 'machine_folder.dart';
 
 /// "Open"'s tabs.
-enum SourceTab { folder, server }
+enum SourceTab { folder, server, ipod }
+
+/// The tabs "Open" has here: an iPod's on a computer only.
+List<SourceTab> sourceTabs(LibraryModel model) => [
+  SourceTab.folder,
+  SourceTab.server,
+  if (model.ipodsHere) SourceTab.ipod,
+];
 
 /// A tab's name.
-String tabLabel(SourceTab tab) => words(tab == SourceTab.folder ? 'sources.folderTab' : 'sources.serverTab');
+String tabLabel(SourceTab tab) => words(switch (tab) {
+  SourceTab.folder => 'sources.folderTab',
+  SourceTab.server => 'sources.serverTab',
+  SourceTab.ipod => 'sources.ipodTab',
+});
 
 /// The page's glyphs for "Open" (`sources-panel.html`, `faceplate.html`).
 abstract final class SourceGlyphs {
@@ -31,6 +46,10 @@ abstract final class SourceGlyphs {
   /// A folder closed lately.
   static const folder =
       '<path d="M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>';
+
+  /// An iPod (`sources-panel.html`, `ipod-foot.html`).
+  static const ipod =
+      '<path d="M4.75 1.75h6.5v12.5h-6.5z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="10" r="2" fill="none" stroke="#000" stroke-width="1.4"/>';
 
   /// Someone's music shared with one.
   static const person =
@@ -93,7 +112,7 @@ class _SourcesDialogState extends State<SourcesDialog> {
         child: DeckChoice<SourceTab>(
           id: 'sources-tab',
           value: tab,
-          options: [for (final one in SourceTab.values) (one, tabLabel(one))],
+          options: [for (final one in sourceTabs(widget.model)) (one, tabLabel(one))],
           onChanged: (chosen) => setState(() => tab = chosen),
         ),
       ),
@@ -194,7 +213,55 @@ class _SourcesPanelState extends State<SourcesPanel> {
   List<engine.SharedShelf> shared = const [];
   String? sharedFor;
 
+  /// Why the iPod chosen could not be opened.
+  String ipodProblem = '';
+
+  /// What is plugged in, looked at every 3 s while "Open" shows (`lib/ipod.ts`'s watch), and the
+  /// mount points last seen.
+  Timer? watch;
+  String seen = '\u0000';
+
   LibraryModel get model => widget.model;
+
+  @override
+  void initState() {
+    super.initState();
+    if (model.ipodsHere) {
+      watch = Timer.periodic(const Duration(seconds: 3), (_) => lookAtMounts());
+      lookAtMounts();
+    }
+  }
+
+  @override
+  void dispose() {
+    watch?.cancel();
+    super.dispose();
+  }
+
+  /// Reads the iPods again when what is plugged in changed (an unplugged one's tab closes).
+  Future<void> lookAtMounts() async {
+    final List<String> now;
+    try {
+      now = [...await model.ipodMounts()]..sort();
+    } catch (_) {
+      return;
+    }
+    final joined = now.join('\n');
+    if (!mounted || joined == seen) return;
+    seen = joined;
+    await model.lookForIpods();
+  }
+
+  /// Opens an iPod: "Open" closes once it is open; why not, said under the list.
+  Future<void> openIpod(ipod.IpodFound found) async {
+    setState(() => ipodProblem = '');
+    try {
+      await model.openIpod(found);
+      widget.onDone?.call();
+    } catch (error) {
+      if (mounted) setState(() => ipodProblem = '$error');
+    }
+  }
 
   /// Asks the server one is in for the music shared with one, once for each person there.
   void readShared() {
@@ -225,7 +292,54 @@ class _SourcesPanelState extends State<SourcesPanel> {
   @override
   Widget build(BuildContext context) {
     readShared();
-    return widget.tab == SourceTab.folder ? _folder(context) : _server(context);
+    return switch (widget.tab) {
+      SourceTab.folder => _folder(context),
+      SourceTab.server => _server(context),
+      SourceTab.ipod => _ipod(context),
+    };
+  }
+
+  /// The iPods plugged in, each opening as a tab of its songs (`sources-panel.html`).
+  Widget _ipod(BuildContext context) {
+    final tone = context.tone;
+    final hint = DeckText.sans(context, color: tone.fgMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(words('sources.ipodHint'), style: hint),
+        SizedBox(height: context.rem(DeckRem.space3)),
+        if (model.ipods.isEmpty)
+          Text(words('sources.noIpod'), key: const ValueKey('no-ipod'), style: hint)
+        else
+          _list(context, null, [
+            for (final found in model.ipods)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _choice(
+                    context,
+                    'ipod:${found.path}',
+                    SourceGlyphs.ipod,
+                    found.name,
+                    words('sources.openIpod', {'name': found.name}),
+                    () => openIpod(found),
+                  ),
+                  if (!found.writable && !found.needsSysinfo)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        context.rem(DeckRem.space3),
+                        0,
+                        context.rem(DeckRem.space3),
+                        context.rem(DeckRem.space2),
+                      ),
+                      child: Text(words('sources.ipodReadOnly'), style: hint),
+                    ),
+                ],
+              ),
+          ]),
+        if (ipodProblem.isNotEmpty) note(context, ipodProblem, bad: true, id: 'ipod-problem'),
+      ],
+    );
   }
 
   Widget _folder(BuildContext context) {
@@ -324,14 +438,13 @@ class _SourcesPanelState extends State<SourcesPanel> {
     );
   }
 
-  /// A list of choices under its legend, framed as the page's `.list`.
-  Widget _list(BuildContext context, String legend, List<Widget> choices) {
+  /// A list of choices under its legend (if it has one), framed as the page's `.list`.
+  Widget _list(BuildContext context, String? legend, List<Widget> choices) {
     final tone = context.tone;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DeckText.legend(context, legend),
-        SizedBox(height: context.rem(DeckRem.space2)),
+        if (legend != null) ...[DeckText.legend(context, legend), SizedBox(height: context.rem(DeckRem.space2))],
         DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(color: tone.border),

@@ -13,6 +13,7 @@ import 'package:jackbird/deck/deck.dart' show DeckKey;
 import 'package:jackbird/library/add_music.dart';
 import 'package:jackbird/library/machine_folder.dart';
 import 'package:jackbird/main.dart';
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/frb_generated.dart';
@@ -431,6 +432,62 @@ void main() {
     model.apply([LibraryPatch.account(inAs(Role.editor))]);
     await press(tester, 'open-sources');
     expect(find.byKey(const ValueKey('open-server-folder')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('"Open" on a computer: the iPods plugged in, watched while it shows, one opened as a tab', (
+    tester,
+  ) async {
+    final model = await draw(tester);
+    // A phone reaches no iPod: no such tab.
+    await press(tester, 'open-sources');
+    expect(find.byKey(const ValueKey('sources-tab:ipod')), findsNothing);
+    await press(tester, 'dialog-close');
+
+    model.reachesIpods = true;
+    await press(tester, 'open-sources');
+    await press(tester, 'sources-tab:ipod');
+    expect(find.text('No iPod plugged in. Plug one in and it shows here in a few seconds.'), findsOneWidget);
+    // Plugged in: seen at the next look (every 3 s), and read then.
+    final looked = model.lookedFor;
+    model
+      ..mounts = ['/media/jo/NANO', '/media/jo/IPOD']
+      ..plugged = const [
+        IpodFound(path: '/media/jo/NANO', name: "Jo's nano", writable: true, needsSysinfo: false, rockbox: false),
+        IpodFound(
+          path: '/media/jo/IPOD',
+          name: 'Old iPod',
+          writable: false,
+          reason: 'jackbird writes only to an iPod nano 6G or 7G',
+          needsSysinfo: false,
+          rockbox: false,
+        ),
+      ];
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(model.lookedFor, looked + 1);
+    expect(find.text("Jo's nano"), findsOneWidget);
+    expect(find.text('Old iPod'), findsOneWidget);
+    // Only the one it cannot write to says so.
+    expect(
+      find.text(
+        'jackbird can show this iPod but not send songs to it: it writes to an iPod nano 6th or 7th generation.',
+      ),
+      findsOneWidget,
+    );
+    // Nothing changed: not read again.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(model.lookedFor, looked + 1);
+
+    // Refused: said under the list, "Open" stays.
+    model.ipodRefused = '"plug in only this iPod to read its SysInfoExtended"';
+    await press(tester, 'ipod:/media/jo/NANO');
+    expect(find.byKey(const ValueKey('ipod-problem')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sources-dialog')), findsOneWidget);
+    model.ipodRefused = null;
+    await press(tester, 'ipod:/media/jo/NANO');
+    expect(model.openedIpods, ['/media/jo/NANO']);
+    expect(find.byKey(const ValueKey('sources-dialog')), findsNothing, reason: 'closed once it is open');
   }, skip: lib == null);
 
   test("a path's end shown where it does not fit", () {

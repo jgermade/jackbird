@@ -96,6 +96,9 @@ struct State {
     may_write: bool,
     /// The roots whose music is on a server, asked here (`server_root`), by the root's id.
     servers: HashMap<String, OnServer>,
+    /// The iPods' Apple libraries, answered here (`ipod_root`), by the root's id.
+    #[cfg(feature = "ipod")]
+    ipods: HashMap<String, crate::ipod_root::OnIpod>,
 }
 
 /// One native effect, with its folder.
@@ -148,6 +151,8 @@ impl LibraryHost {
                 native: HashMap::new(),
                 may_write: true,
                 servers: HashMap::new(),
+                #[cfg(feature = "ipod")]
+                ipods: HashMap::new(),
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
@@ -187,6 +192,8 @@ impl LibraryHost {
         state.seq = 0;
         state.native.clear();
         state.servers.clear();
+        #[cfg(feature = "ipod")]
+        state.ipods.clear();
     }
 
     /// A root's music is on a server (one's own there, or `shelf`'s): its effects are asked there.
@@ -198,6 +205,13 @@ impl LibraryHost {
     /// A root is a folder of a server's machine (at `path` there): its effects are asked there.
     pub fn on_server_folder(&self, root_id: String, server: &str, path: &str) {
         self.state().servers.insert(root_id, OnServer::folder(server, path));
+    }
+
+    /// A root is the Apple library of the iPod mounted at `drive`: its effects are answered from
+    /// its database (`ipod_root`), its covers kept with a server's songs' pictures.
+    #[cfg(feature = "ipod")]
+    pub fn on_ipod(&self, root_id: String, drive: &Path) {
+        self.state().ipods.insert(root_id, crate::ipod_root::OnIpod::new(drive));
     }
 
     /// Where the pictures of a server's songs are kept, by their names (`jackbird-cover:<name>`).
@@ -348,6 +362,23 @@ impl LibraryHost {
         });
     }
 
+    /// An effect of an iPod's Apple library, answered on a thread of its own (a scan gives its
+    /// batches as they come; its covers are kept with the server's songs' pictures).
+    #[cfg(feature = "ipod")]
+    fn ipod(&self, id: u64, on: crate::ipod_root::OnIpod, effect: Effect) {
+        let host = self.clone();
+        thread::spawn(move || {
+            let covers = lock(&host.shared.covers).clone();
+            crate::ipod_root::answer(&on, effect, covers.as_deref(), &mut |outcome, covers| {
+                let extra = Sent {
+                    covers,
+                    ..Sent::default()
+                };
+                host.give(id, outcome, extra);
+            });
+        });
+    }
+
     /// A root's effects run here: it is this desktop folder.
     pub fn native(&self, root_id: String, root: Root) {
         self.state().native.insert(root_id, root);
@@ -418,6 +449,8 @@ impl LibraryHost {
         let mut serve = Vec::new();
         let mut lookup = Vec::new();
         let mut remote = Vec::new();
+        #[cfg(feature = "ipod")]
+        let mut ipod = Vec::new();
         let mut closing = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
@@ -437,6 +470,14 @@ impl LibraryHost {
                     remote.push((request.id, on.clone(), request.effect));
                     continue;
                 }
+                // An iPod's Apple library: answered from its database.
+                #[cfg(feature = "ipod")]
+                if !matches!(request.effect, Effect::Release { .. } | Effect::Wait { .. })
+                    && let Some(on) = root_of(&request.effect).and_then(|root| state.ipods.get(root))
+                {
+                    ipod.push((request.id, on.clone(), request.effect));
+                    continue;
+                }
                 match &request.effect {
                     Effect::Wait { ms, .. } => self.wait(request.id, *ms),
                     // A server with an address: asked here (the page's own origin is the page's).
@@ -445,6 +486,8 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
+                        #[cfg(feature = "ipod")]
+                        state.ipods.remove(root);
                         // A folder of a server's machine is closed there too, as the page does.
                         if let Some(on) = state.servers.remove(root)
                             && on.folder.is_some()
@@ -498,6 +541,10 @@ impl LibraryHost {
         }
         for (id, on, effect) in remote {
             self.remote(id, on, effect);
+        }
+        #[cfg(feature = "ipod")]
+        for (id, on, effect) in ipod {
+            self.ipod(id, on, effect);
         }
         for on in closing {
             let token = self.shared.sessions.get(&on.server);
@@ -1092,6 +1139,123 @@ mod tests {
                 return (shown, written);
             }
         }
+    }
+
+    /// The fixture iPod (`fixtures/ipod/web`: three songs, one cover), copied to a drive of its own.
+    #[cfg(feature = "ipod")]
+    pub(crate) fn ipod_drive(name: &str) -> PathBuf {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().filter_map(Result::ok) {
+                let at = to.join(entry.file_name());
+                if entry.path().is_dir() {
+                    copy(&entry.path(), &at);
+                } else {
+                    std::fs::copy(entry.path(), at).unwrap();
+                }
+            }
+        }
+        let from = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/ipod/web"));
+        let at = std::env::temp_dir().join(format!("jackbird-ipod-host-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&at);
+        copy(&from, &at);
+        at
+    }
+
+    /// Every file under `at`, with its size.
+    #[cfg(feature = "ipod")]
+    fn files_under(at: &Path) -> Vec<(PathBuf, u64)> {
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(at).unwrap().filter_map(Result::ok) {
+            if entry.path().is_dir() {
+                out.extend(files_under(&entry.path()));
+            } else {
+                out.push((entry.path(), entry.metadata().unwrap().len()));
+            }
+        }
+        out.sort();
+        out
+    }
+
+    #[cfg(feature = "ipod")]
+    #[test]
+    fn an_ipods_songs_are_read_from_its_database_and_their_covers_kept_with_the_apps() {
+        let drive = ipod_drive("read");
+        let before = files_under(&drive);
+        let covers = std::env::temp_dir().join(format!("jackbird-ipod-host-covers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&covers);
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.covers_at(Some(covers.clone()));
+        host.on_ipod("r".into(), &drive);
+        let first = host.input(Input::Intent(Intent::AddRoot {
+            id: Some("r".into()),
+            label: "IPOD".into(),
+            caps: Caps {
+                bulk: true,
+                read_only: true,
+                ipod: true,
+                ipod_apple: true,
+                all_tracks: true,
+                ..Caps::default()
+            },
+            view: None,
+            expanded_albums: vec![],
+            active_row_key: None,
+            activate: true,
+        }));
+        // Nothing of the iPod is handed to the page: its effects are answered here.
+        assert!(first.requests.is_empty(), "{:?}", first.requests.len());
+        let mut tracks = std::collections::BTreeMap::new();
+        let mut titles = std::collections::BTreeMap::new();
+        let mut next = Some(first);
+        let mut loaded = false;
+        while !(loaded && tracks.values().any(|cover: &Option<String>| cover.is_some())) {
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(20))
+                    .expect("the host stopped sending")
+            });
+            for patch in one.patches {
+                match patch {
+                    Patch::Tracks { put, .. } => {
+                        for track in put {
+                            titles.insert(track.relative_path.clone(), track.metadata.title.clone());
+                            tracks.insert(track.relative_path.clone(), track.metadata.cover_data_url.clone());
+                        }
+                    }
+                    Patch::Roots { roots } => loaded |= roots.first().is_some_and(|root| !root.loading),
+                    _ => {}
+                }
+            }
+        }
+        // Its three songs, by their files on its drive, as its database names them.
+        assert_eq!(tracks.len(), 3, "{tracks:?}");
+        assert!(
+            tracks.keys().all(|path| path.starts_with("iPod_Control/Music/")),
+            "{tracks:?}"
+        );
+        assert_eq!(titles["iPod_Control/Music/F00/AAAA.mp3"], "First song");
+        // Its cover made once, among the app's, named for this iPod; held by reference.
+        let kept: Vec<String> = std::fs::read_dir(&covers)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].ends_with(".png"));
+        let reference = format!("jackbird-cover:{}", kept[0]);
+        assert!(
+            tracks
+                .values()
+                .any(|cover| cover.as_deref() == Some(reference.as_str())),
+            "{tracks:?}"
+        );
+        // Nothing written on the iPod.
+        assert_eq!(files_under(&drive), before);
+        let _ = std::fs::remove_dir_all(&drive);
+        let _ = std::fs::remove_dir_all(&covers);
     }
 
     #[test]
