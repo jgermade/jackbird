@@ -4,83 +4,63 @@
 // lacks, which it can read from the dropped name (views/drop-dialog.html); then each lands as a
 // copy, its tags tidied: one's own music on a server (uploaded), a folder (written into it), or an
 // iPod (staged on the machine and sent as the send to iPod does; the desktop app).
+//
+// The engine keeps where a drop goes, the dialog and the landing (crates/ui-engine/src/library/
+// drops.rs, P3's step 6): this reads what was dropped (a `DataTransfer` and the files' tags), keeps
+// their bytes under a handle, keeps the patterns, finds which iPods can be written, and lands each
+// song the engine asks for (its bytes with its tags, uploaded, written or staged). See
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
 import { $reactive, $toRaw } from "jq79";
-import { isCompilation } from "../helpers/metadata";
-import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, dropPath, freePath, missingTags, patternFor, recoverTags, tagsChanged, tidyTags, type DropTag } from "../helpers/drop";
+import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, tagsChanged, tidyTags } from "../helpers/drop";
 import { isAudioFile } from "../helpers/formats";
 import type { RootWorkspace, TrackMetadata } from "../types";
 import { coverDataUrl } from "./covers";
-import { t } from "./i18n";
+import { fileBytes } from "./file-bytes";
 import { ipods, lookForIpods, reloadIpod } from "./ipod";
 import { library } from "./library";
 import { isDesktop } from "./platform";
-import { refreshRoot } from "./roots";
 import { STORAGE_KEYS, readStored, writeStored } from "./storage";
 import { readBlobTags, readTags, writeTags } from "./tags";
 import { uploadToLibrary } from "./sources/service";
+import { act, dispatch, drops, job, onLand } from "./ui-engine/library";
+import type { DroppedSongIn, TagField } from "./ui-engine/library-wire";
 
-/** Where a drop goes: the active root, and what it is. */
-export type DropTarget = { rootId: string; kind: "server" | "folder" | "ipod"; label: string };
+export { drops };
 
-/**
- * A song dropped (or copied from another tab, lib/copying.ts): its file's name and size, where it
- * was in what was dropped (or in its tab), its tags as read and as they will be, and its bytes,
- * read only as it lands.
- */
-export type DroppedSong = { name: string; size: number; from: string; read: TrackMetadata; tags: TrackMetadata; bytes: () => Promise<Uint8Array> };
-
-export type DropReport = { added: number; existing: number; failed: [string, string][]; leftOut: number };
-
+/** What is the page's own: the drag over the area, the patterns typed, and the bytes of the song uploading. */
 export const dropping = $reactive({
   /** Files are being dragged over the area. */
   over: false,
-  /** What a drop would do there: where, or why not. */
-  target: null as DropTarget | null,
-  refusal: "",
-  /** The dialog, once dropped: the songs, what was not a song, and the patterns. */
-  open: false,
-  /** The songs come from another tab ("Copy to…"), not dropped. */
-  copied: false,
-  reading: false,
-  songs: [] as DroppedSong[],
-  leftOut: 0,
   pattern: readStored(STORAGE_KEYS.dropPattern) || DEFAULT_DROP_PATTERN,
   readPattern: readStored(STORAGE_KEYS.dropReadPattern) || DEFAULT_READ_PATTERN,
   /** The pattern a compilation's path is made by (`_compilations/%album%/…`). */
   compilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern) || DEFAULT_COMPILATION_PATTERN,
-  busy: false,
-  done: 0,
-  /** The name of the file being added, while the songs are added. */
-  current: "",
-  /** The bytes of the songs added so far (each as it is done), and of them all: the progress bar. */
-  bytesDone: 0,
-  bytesTotal: 0,
   /** The bytes of the song being uploaded that have gone so far (to a server; 0 elsewhere). */
-  bytesSent: 0,
-  report: null as DropReport | null,
-  error: ""
+  bytesSent: 0
 });
 
-/** Where a drop on `root` would go, or why it cannot (a text for the placeholder). */
-export function targetOf(root: RootWorkspace | null): DropTarget | string {
-  if (!root) return t("drop.noRoot");
-  const source = root.source;
-  if (source.kind === "library") {
-    return source.shelf === undefined ? { rootId: root.id, kind: "server", label: root.label } : t("drop.shared");
-  }
-  if (source.ipod) {
-    const writable = isDesktop && ipods.found.some((one) => one.path === source.ipod?.path && one.writable);
-    return writable ? { rootId: root.id, kind: "ipod", label: root.label } : t("drop.ipodReadOnly");
-  }
-  if (source.readOnly) return t("drop.readOnly");
-  return { rootId: root.id, kind: "folder", label: root.label };
-}
+const tellPatterns = (): void =>
+  act({ type: "dropPatterns", pattern: dropping.pattern, readPattern: dropping.readPattern, compilationPattern: dropping.compilationPattern });
 
-const activeRoot = (): RootWorkspace | null => {
-  const raw = $toRaw(library);
-  return raw.roots.find((root) => root.id === raw.activeRootId) ?? null;
-};
+// The engine works with what was kept.
+tellPatterns();
+
+/** The dropped songs' bytes, by handle, while their dialog is open. */
+const files = new Map<string, File>();
+let handles = 0;
+
+/** Looks for the iPods plugged in, and tells the engine which open ones can be written. */
+export async function tellIpods(): Promise<void> {
+  if (!isDesktop) return;
+  await lookForIpods();
+  for (const root of $toRaw(library).roots) {
+    const path = root.source.ipod?.path;
+    if (!path) continue;
+    const writable = ipods.found.some((one) => one.path === path && one.writable);
+    void dispatch({ type: "ipodWritable", root: root.id, writable });
+  }
+}
 
 /** Files dragged in from outside (a row dragged within the app carries none). */
 export const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes("Files");
@@ -100,7 +80,7 @@ export function dragEntered(event: DragEvent): void {
 export function dragMoved(event: DragEvent): void {
   if (!carriesFiles(event)) return;
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = dropping.target ? "copy" : "none";
+  if (event.dataTransfer) event.dataTransfer.dropEffect = drops.here ? "copy" : "none";
   dragOver();
 }
 
@@ -121,10 +101,7 @@ export function dropped(event: DragEvent): void {
 
 function dragOver(): void {
   if (dropping.over) return;
-  if (isDesktop) void lookForIpods();
-  const target = targetOf(activeRoot());
-  dropping.target = typeof target === "string" ? null : target;
-  dropping.refusal = typeof target === "string" ? target : "";
+  void tellIpods();
   dropping.over = true;
 }
 
@@ -160,107 +137,76 @@ function droppedFiles(transfer: DataTransfer): Promise<{ file: File; path: strin
   return Promise.resolve(Array.from(transfer.files).map((file) => ({ file, path: file.name })));
 }
 
-/** Files dropped: their songs' tags read, and the dialog opened. */
+/** Files dropped: the dialog opens (where they can go), and their songs' tags are read for it. */
 export async function drop(event: DragEvent): Promise<void> {
   dropping.over = false;
   const transfer = event.dataTransfer;
-  if (!transfer || !dropping.target) return;
-  const files = droppedFiles(transfer);
-  dropping.open = true;
-  dropping.copied = false;
-  dropping.reading = true;
-  dropping.songs = [];
-  dropping.report = null;
-  dropping.error = "";
-  dropping.done = 0;
+  if (!transfer || !drops.here) return;
+  const all = droppedFiles(transfer);
+  // The dialog opens at once (act puts what the engine sent into the store now).
+  act({ type: "dropStarted" });
+  files.clear();
+  const songs: DroppedSongIn[] = [];
+  let leftOut = 0;
+  let error: string | null = null;
   try {
-    const all = await files;
-    const songs = all.filter(({ file }) => isAudioFile(file.name));
-    dropping.leftOut = all.length - songs.length;
-    const read: DroppedSong[] = [];
-    for (const { file, path } of songs) {
-      const tags = await readBlobTags(file).catch(() => null);
+    const found = await all;
+    for (const { file, path } of found) {
+      const tags = isAudioFile(file.name) ? await readBlobTags(file).catch(() => null) : null;
       if (!tags) {
-        dropping.leftOut += 1;
+        leftOut += 1;
         continue;
       }
-      read.push({ name: file.name, size: file.size, from: path, read: tags, tags: tidyTags(tags), bytes: async () => new Uint8Array(await file.arrayBuffer()) });
+      const handle = `drop-${(handles += 1)}`;
+      files.set(handle, file);
+      songs.push({ handle, name: file.name, size: file.size, from: path, read: tags });
     }
-    dropping.songs = read;
-  } catch (error) {
-    dropping.error = error instanceof Error ? error.message : String(error);
-  } finally {
-    dropping.reading = false;
+  } catch (caught) {
+    error = caught instanceof Error ? caught.message : String(caught);
   }
-}
-
-/**
- * Songs of another tab to copy to `target` (lib/copying.ts): the drop's dialog opens with them, as
- * if they had been dropped there; `leftOut`, those of them that cannot be copied.
- */
-export function openDropWith(target: DropTarget, songs: DroppedSong[], leftOut = 0): void {
-  dropping.target = target;
-  dropping.refusal = "";
-  dropping.songs = songs;
-  dropping.leftOut = leftOut;
-  dropping.report = null;
-  dropping.error = "";
-  dropping.done = 0;
-  dropping.reading = false;
-  dropping.copied = true;
-  dropping.open = true;
+  act({ type: "dropRead", songs, leftOut, error });
 }
 
 /** The pattern the paths are made by, kept for the next time. */
 export function setDropPattern(pattern: string): void {
   dropping.pattern = pattern;
   writeStored(STORAGE_KEYS.dropPattern, pattern);
+  tellPatterns();
 }
 
 /** The pattern the compilations' paths are made by, kept for the next time. */
 export function setCompilationPattern(pattern: string): void {
   dropping.compilationPattern = pattern;
   writeStored(STORAGE_KEYS.dropCompilationPattern, pattern);
+  tellPatterns();
 }
 
 export function setReadPattern(pattern: string): void {
   dropping.readPattern = pattern;
   writeStored(STORAGE_KEYS.dropReadPattern, pattern);
+  tellPatterns();
 }
 
-/** What a song lacks, and where it would land. */
-/** The pattern a song goes by: the compilations' for one its tags mark so, else everyone's. */
-const patternOf = (song: DroppedSong): string => patternFor(song.tags, dropping.pattern, dropping.compilationPattern);
-export const missingOf = (song: DroppedSong): DropTag[] => missingTags(patternOf(song), song.tags);
-export const pathOf = (song: DroppedSong): string => dropPath(patternOf(song), song.name, song.tags);
-/** Whether any dropped song is a compilation: the dialog then shows their pattern too. */
-export const hasCompilations = (): boolean => dropping.songs.some((song) => isCompilation({ compilation: String(song.tags.compilation ?? "") }));
-
-/** A tag typed for a song. */
-export function setTag(index: number, tag: DropTag, value: string): void {
-  const songs = [...$toRaw(dropping).songs];
-  const song = songs[index];
-  if (!song) return;
-  songs[index] = { ...song, tags: { ...song.tags, [tag]: value } };
-  dropping.songs = songs;
+/** A tag typed for a song (by its place in the dialog). */
+export function setTag(index: number, tag: TagField, value: string): void {
+  act({ type: "dropTag", index, tag, value });
 }
 
-/** What each song's dropped path gives of the tags it lacks, by the read pattern: how many songs it filled. */
-export function readFromNames(): number {
-  let filled = 0;
-  dropping.songs = $toRaw(dropping).songs.map((song) => {
-    const read = recoverTags(dropping.readPattern, song.from, song.tags);
-    if (Object.keys(read).length === 0) return song;
-    filled += 1;
-    return { ...song, tags: tidyTags({ ...song.tags, ...read }) };
-  });
-  return filled;
+/** What each song's dropped path gives of the tags it lacks, by the read pattern (the engine says how many it filled). */
+export function readFromNames(): void {
+  act({ type: "readDropNames" });
 }
 
 export function closeDrop(): void {
-  if (dropping.busy) return;
-  dropping.open = false;
-  dropping.songs = [];
+  if (drops.busy) return;
+  act({ type: "closeDrop" });
+  files.clear();
+}
+
+/** Every song lands where the drop was: the engine's job. */
+export async function confirmDrop(): Promise<void> {
+  if (drops.busy) return;
+  await job((id) => ({ type: "confirmDrop", job: id }));
 }
 
 /**
@@ -270,10 +216,9 @@ export function closeDrop(): void {
  * those Music re-encoded for it (the nano's AAC songs) have none in their files
  * (RECORD/2026-11-28.aac-m4a.WIP.md, A1 and A4). A listing with no cover leaves the file's as it is.
  */
-async function copyOf(song: DroppedSong): Promise<Uint8Array> {
-  const bytes = await song.bytes();
+async function copyOf(bytes: Uint8Array, given: TrackMetadata): Promise<Uint8Array> {
   const inFile = await readTags(bytes);
-  const tags = tidyTags(song.tags);
+  const tags = tidyTags(given);
   // Both as pictures (data URLs): a cover is held by reference, and the same picture has one name.
   const coverNow = await coverDataUrl(inFile.coverDataUrl ?? null);
   const cover = (await coverDataUrl(tags.coverDataUrl ?? null)) ?? coverNow;
@@ -281,91 +226,76 @@ async function copyOf(song: DroppedSong): Promise<Uint8Array> {
   return writeTags(bytes, { ...inFile, coverDataUrl: coverNow }, { ...tags, coverDataUrl: cover });
 }
 
-/** Every song lands where the drop was. */
-export async function confirmDrop(): Promise<void> {
-  const target = dropping.target;
-  const root = target ? $toRaw(library).roots.find((one) => one.id === target.rootId) : null;
-  if (!target || !root || dropping.busy) return;
-  const songs = [...$toRaw(dropping).songs];
-  const report: DropReport = { added: 0, existing: 0, failed: [], leftOut: dropping.leftOut };
-  dropping.busy = true;
-  dropping.done = 0;
-  dropping.bytesDone = 0;
-  dropping.bytesSent = 0;
-  dropping.bytesTotal = songs.reduce((sum, song) => sum + song.size, 0);
-  dropping.error = "";
-  const failed = (song: DroppedSong, error: unknown) => report.failed.push([song.from, error instanceof Error ? error.message : String(error)]);
+const rootOf = (id: string): RootWorkspace | undefined => $toRaw(library).roots.find((root) => root.id === id);
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** An iPod's staging folder on this machine, while songs are staged for it. */
+const staging = new Map<string, { root: string; vfs: { write(path: string, bytes: Uint8Array): Promise<void> }; staged: { root: string; path: string }[] }>();
+
+// The engine asks each song to land, then an iPod to be sent what was staged.
+onLand(async (effect) => {
+  const target = rootOf(effect.root);
+  if (!target) return { type: "failed", code: "gone", message: "" };
+  if (effect.type === "sendStaged") {
+    const staged = staging.get(effect.root);
+    staging.delete(effect.root);
+    if (!staged) return { type: "sent", count: 0 };
+    const { releaseStaging } = await import("./sources/desktop");
+    try {
+      const ipod = target.source.ipod?.path;
+      if (!effect.any || !ipod || staged.staged.length === 0) return { type: "sent", count: 0 };
+      const { sendFiles } = await import("./sources/ipod");
+      const sent = await sendFiles(ipod, staged.staged);
+      await reloadIpod(ipod);
+      return { type: "sent", count: sent.length };
+    } finally {
+      await releaseStaging(staged.root).catch(() => undefined);
+    }
+  }
+  const song = effect.song;
   try {
-    if (target.kind === "server") {
+    let bytes: Uint8Array;
+    let size: number;
+    if (song.type === "dropped") {
+      const file = files.get(song.handle);
+      if (!file) return { type: "copied", result: "failed", why: "" };
+      bytes = new Uint8Array(await file.arrayBuffer());
+      size = file.size;
+    } else {
+      const from = rootOf(song.root);
+      if (!from) return { type: "copied", result: "failed", why: "" };
+      bytes = new Uint8Array(await fileBytes(from.source, song.path));
+      size = bytes.byteLength;
+    }
+    const copy = await copyOf(bytes, effect.tags);
+    if (target.source.kind === "library") {
       // To the target's own server: with "Copy to…" the tab in front (whose server the app speaks
       // to now) may be another, an iPod or a folder of this machine.
-      const server = root.source.server;
-      for (const song of songs) {
-        dropping.current = song.name;
-        try {
-          const sent = (bytes: number) => (dropping.bytesSent = Math.min(bytes, song.size));
-          const answer = await uploadToLibrary(pathOf(song), new Blob([(await copyOf(song)).slice()]), undefined, sent, server);
-          if (answer.result === "added" || answer.result === "suggested") report.added += 1;
-          else if (answer.result === "existing") report.existing += 1;
-          else report.failed.push([song.from, answer.why ?? ""]);
-        } catch (error) {
-          failed(song, error);
-        }
-        dropping.done += 1;
-        dropping.bytesDone += song.size;
+      const sent = (count: number) => (dropping.bytesSent = Math.min(count, size));
+      try {
+        const answer = await uploadToLibrary(effect.path, new Blob([copy.slice()]), undefined, sent, target.source.server);
+        if (answer.result === "added" || answer.result === "suggested") return { type: "copied", result: "added", why: "" };
+        if (answer.result === "existing") return { type: "copied", result: "existing", why: "" };
+        return { type: "copied", result: "failed", why: answer.why ?? "" };
+      } finally {
         dropping.bytesSent = 0;
       }
-    } else if (target.kind === "folder") {
-      const taken = new Set(root.tracks.map((track) => track.relativePath.toLowerCase()));
-      for (const song of songs) {
-        dropping.current = song.name;
-        try {
-          const path = freePath(pathOf(song), taken);
-          await root.source.vfs.write(path, await copyOf(song));
-          taken.add(path.toLowerCase());
-          report.added += 1;
-        } catch (error) {
-          failed(song, error);
-        }
-        dropping.done += 1;
-        dropping.bytesDone += song.size;
-      }
-    } else {
-      const ipod = root.source.ipod?.path;
-      const { releaseStaging, stageDrop } = await import("./sources/desktop");
-      const { sendFiles } = await import("./sources/ipod");
-      const staging = await stageDrop();
-      try {
-        const staged: { root: string; path: string }[] = [];
-        const taken = new Set<string>();
-        for (const song of songs) {
-          dropping.current = song.name;
-          try {
-            const path = freePath(pathOf(song), taken);
-            await staging.vfs.write(path, await copyOf(song));
-            taken.add(path.toLowerCase());
-            staged.push({ root: staging.root, path });
-          } catch (error) {
-            failed(song, error);
-          }
-          dropping.done += 1;
-          dropping.bytesDone += song.size;
-        }
-        if (ipod && staged.length > 0) {
-          const sent = await sendFiles(ipod, staged);
-          report.added += sent.length;
-          await reloadIpod(ipod);
-        }
-      } finally {
-        await releaseStaging(staging.root).catch(() => undefined);
-      }
     }
-    if (target.kind !== "ipod") await refreshRoot(root.id);
-    dropping.report = report;
+    if (target.source.ipod) {
+      let stage = staging.get(effect.root);
+      if (!stage) {
+        const { stageDrop } = await import("./sources/desktop");
+        const made = await stageDrop();
+        stage = { root: made.root, vfs: made.vfs, staged: [] };
+        staging.set(effect.root, stage);
+      }
+      await stage.vfs.write(effect.path, copy);
+      stage.staged.push({ root: stage.root, path: effect.path });
+      return { type: "copied", result: "added", why: "" };
+    }
+    await target.source.vfs.write(effect.path, copy);
+    return { type: "copied", result: "added", why: "" };
   } catch (error) {
-    dropping.error = error instanceof Error ? error.message : String(error);
-  } finally {
-    dropping.busy = false;
-    dropping.current = "";
+    return { type: "copied", result: "failed", why: message(error) };
   }
-}
+});

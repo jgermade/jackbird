@@ -1,0 +1,141 @@
+{
+  "module": "playlists",
+  "cases": [
+    {
+      "name": "reads .m3u8 as UTF-8, and .m3u as UTF-8 or else Windows-1252",
+      "fn": "decodePlaylist",
+      "calls": [
+        [
+          [
+            {
+              "$bytes": "Q2Fmw6kubXAzCg=="
+            },
+            "x.m3u8"
+          ],
+          "Café.mp3\n"
+        ],
+        [
+          [
+            {
+              "$bytes": "Q2Fmw6kubXAzCg=="
+            },
+            "x.m3u"
+          ],
+          "Café.mp3\n"
+        ],
+        [
+          [
+            {
+              "$bytes": "Q2Fm6Q=="
+            },
+            "x.m3u"
+          ],
+          "Café"
+        ]
+      ]
+    },
+    {
+      "name": "knows the liked list by its path, whatever its case",
+      "fn": "isLikedPath",
+      "calls": [
+        [
+          [
+            "Liked.m3u8"
+          ],
+          true
+        ],
+        [
+          [
+            "LIKED.M3U8"
+          ],
+          true
+        ],
+        [
+          [
+            "Playlists/Liked.m3u8"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "knows the liked list by its path, whatever its case",
+      "fn": "likedOf",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Playlists/Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ]
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "makes the list on the first like, and adds at its end",
+      "fn": "isLiked",
+      "calls": [
+        [
+          [
+            [
+              {
+                "path": "Playlists/Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              },
+              {
+                "path": "Liked.m3u8",
+                "name": "Liked",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ],
+            "Jazz/So What.mp3"
+          ],
+          true
+        ],
+        [
+          [
+            [
+              {
+                "path": "Playlists/Road.m3u8",
+                "name": "Road",
+                "entries": [
+                  {
+                    "path": "Jazz/So What.mp3",
+                    "raw": "Jazz/So What.mp3",
+                    "title": "Miles Davis - So What"
+                  }
+                ]
+              }
+            ],
+            "Jazz/So What.mp3"
+          ],
+          false
+        ]
+      ]
+    }
+  ]
+}

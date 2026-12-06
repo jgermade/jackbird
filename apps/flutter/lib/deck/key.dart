@@ -1,0 +1,171 @@
+// Key (theme/default/components/key.html): a hardware key, drawn from tokens. Its glyph is a
+// 16×16 SVG of the web's own (`Glyph`), in the key's ink.
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import 'theme.dart';
+
+/// How a key looks: raised metal, lit in the accent (the play key while the music plays), or flat.
+enum KeyVariant { secondary, primary, ghost }
+
+/// How big a key is: `controlSm`, `controlMd`, `controlLg` high.
+enum KeySize { sm, md, lg }
+
+/// A key: `label` says what it does (to screen readers, and as its tooltip); `onPressed` null
+/// disables it. `pressed`: down (a latching key that is on). `armed`: its edge in the accent (the
+/// play key, paused with a song loaded).
+class DeckKey extends StatefulWidget {
+  const DeckKey({
+    super.key,
+    required this.label,
+    required this.child,
+    this.onPressed,
+    this.variant = KeyVariant.secondary,
+    this.size = KeySize.md,
+    this.square = false,
+    this.pressed = false,
+    this.armed = false,
+  });
+
+  final String label;
+  final Widget child;
+  final VoidCallback? onPressed;
+  final KeyVariant variant;
+  final KeySize size;
+  final bool square;
+  final bool pressed;
+  final bool armed;
+
+  @override
+  State<DeckKey> createState() => _DeckKeyState();
+}
+
+class _DeckKeyState extends State<DeckKey> {
+  bool down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final enabled = widget.onPressed != null;
+    final height = context.rem(switch (widget.size) {
+      KeySize.sm => DeckRem.controlSm,
+      KeySize.md => DeckRem.controlMd,
+      KeySize.lg => DeckRem.controlLg,
+    });
+    final low = down || widget.pressed;
+    final primary = widget.variant == KeyVariant.primary;
+    final ghost = widget.variant == KeyVariant.ghost;
+    final ink = primary ? tone.onAccentKey : (enabled ? tone.fg : tone.fgSubtle);
+    final face = ghost
+        ? null
+        : primary
+        ? LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tone.accentHover, tone.accent],
+          )
+        : LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: low ? [tone.keyDown, tone.keyDown] : [tone.keyTop, tone.keyBottom],
+          );
+    final shadows = ghost
+        ? const <DeckShadow>[]
+        : primary
+        ? (low ? tone.keyPressedSignal : tone.keyShadowSignal)
+        : (low ? tone.keyPressed : tone.keyShadow);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      toggled: widget.pressed ? true : null,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => down = true) : null,
+        onTapUp: enabled ? (_) => setState(() => down = false) : null,
+        onTapCancel: enabled ? () => setState(() => down = false) : null,
+        onTap: widget.onPressed,
+        child: Opacity(
+          opacity: enabled ? 1 : .55,
+          child: DeckBox(
+            width: widget.square ? height : null,
+            height: height,
+            gradient: face,
+            radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+            border: ghost
+                ? null
+                : Border.all(color: widget.armed ? tone.accent : (primary ? tone.accentInk : tone.borderStrong)),
+            shadows: shadows,
+            padding: widget.square ? null : EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
+            child: Transform.translate(
+              offset: Offset(0, low ? 1 : 0),
+              // As wide as its words where it is free to be (a row of keys that wraps), wider only
+              // when it is made so.
+              child: Center(
+                widthFactor: widget.square ? null : 1,
+                child: IconTheme(
+                  data: IconThemeData(color: ink, size: context.rem(.875)),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: ink),
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A 16×16 glyph of the web's (an SVG's inside: paths, rects, circles), in the ink around it
+/// (`IconTheme`), `size` rem square (the theme's icon size by default).
+class Glyph extends StatelessWidget {
+  const Glyph(this.svg, {super.key, this.size, this.color});
+
+  /// What goes inside `<svg viewBox="0 0 16 16">`: its shapes, with their fill or stroke as
+  /// `currentColor`.
+  final String svg;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    final side = size == null ? (theme.size ?? context.rem(.875)) : context.rem(size!);
+    final ink = color ?? theme.color ?? context.tone.fg;
+    return SvgPicture.string(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">$svg</svg>',
+      width: side,
+      height: side,
+      colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+    );
+  }
+}
+
+/// The web's transport and queue glyphs (views/deck-keys.html, deck-display.html).
+abstract final class Glyphs {
+  static const previous = '<rect x="2" y="3" width="2" height="10"/><path d="M14 3v10L5 8z"/>';
+  static const next = '<rect x="12" y="3" width="2" height="10"/><path d="M2 3v10l9-5z"/>';
+  static const play = '<path d="M4 2.5v11L13.5 8z"/>';
+  static const pause = '<rect x="3.5" y="3" width="3" height="10"/><rect x="9.5" y="3" width="3" height="10"/>';
+  static const queue =
+      '<path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>';
+  static const shuffle =
+      '<path d="M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1.2 0 2-1 2.6-2.2M9 6.7c.6-1.2 1.4-2.2 2.5-2.2H14M12.25 2.75 14 4.5l-1.75 1.75M12.25 9.75 14 11.5l-1.75 1.75" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+  static const repeat =
+      '<path d="M3 7V6a2 2 0 0 1 2-2h8M11 2l2 2-2 2M13 9v1a2 2 0 0 1-2 2H3M5 14l-2-2 2-2" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+  /// The queue's: a new one (a blank sheet), what comes next cleared, what was played cleared.
+  static const newQueue =
+      '<path d="M4 1.75h5.5L12.5 4.75v9.5H4zM9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+  static const clearUpcoming =
+      '<path d="M2.5 4h11M2.5 8h6M2.5 12h4.5M10 10.5l3.5 3.5M13.5 10.5 10 14" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
+  static const clearPlayed =
+      '<path d="M2.5 12h11M2.5 8h6M2.5 4h4.5M10 2l3.5 3.5M13.5 2 10 5.5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
+  static const close =
+      '<path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>';
+}

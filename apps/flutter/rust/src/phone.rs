@@ -1,0 +1,205 @@
+//! The phone's player as a [`Sound`] (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 6):
+//! on Android the songs play in Media3's player, in its media session's service (the notification's
+//! and the lock screen's controls, the USB DAC's bit-perfect output), which
+//! `crates/player/android/core`'s `PhonePlayer` drives for the Flutter app's plugin as for Tauri's.
+//! What it is to do goes to Dart as `PhoneCall`s (`crate::api::phone::phone_calls`), which hands
+//! them to the plugin; what the plugin says comes back as `PhoneEvent`s
+//! (`crate::api::phone::phone_heard`).
+//!
+//! Media3 holds a queue: the song loaded is a queue of it and the one to follow it, which the
+//! player goes on to by itself (without a gap, or crossfading: PlayerService), saying so
+//! (`Advance`). Where it is, it says when it changes (`State`); in between, the position is
+//! worked out from the time gone by while it plays.
+
+use crate::api::phone::{PhoneCall, PhoneEvent, PhoneSong};
+use crate::playing::{Hear, Heard, Sound, Sounding};
+use jackbird_audio::Transition as Way;
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::Instant;
+
+/// Sends a call to the phone's player.
+pub type Calls = Box<dyn Fn(PhoneCall) + Send + Sync>;
+
+#[derive(Default)]
+struct Kept {
+    /// The song loaded, as the player was last told or said.
+    key: Option<String>,
+    /// The one handed to follow it.
+    next: Option<String>,
+    /// Where it is, as the player said last, and when.
+    sounding: Sounding,
+    said: Option<Instant>,
+}
+
+/// The phone's player, driven by calls.
+pub struct Phone {
+    calls: Calls,
+    hear: Hear,
+    kept: Mutex<Kept>,
+}
+
+fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A song for the player: its file's name as its title (until the queue carries its tags).
+fn song(file: &Path, key: &str) -> PhoneSong {
+    let title = file
+        .file_stem()
+        .map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned());
+    PhoneSong {
+        key: key.to_string(),
+        url: file.to_string_lossy().into_owned(),
+        title,
+    }
+}
+
+impl Phone {
+    /// The phone's player, sent its calls by `calls`, telling what it hears to `hear`.
+    pub fn new(calls: Calls, hear: Hear) -> Phone {
+        Phone {
+            calls,
+            hear,
+            kept: Mutex::new(Kept::default()),
+        }
+    }
+
+    /// What the player said.
+    pub fn heard(&self, event: PhoneEvent) {
+        let tell = {
+            let mut kept = held(&self.kept);
+            match event {
+                PhoneEvent::State {
+                    key,
+                    playing,
+                    position,
+                    duration,
+                } => {
+                    if key.is_some() && key != kept.sounding.key {
+                        // Another song: what it sounds as is told again.
+                        kept.sounding.codec = None;
+                        kept.sounding.rate = 0;
+                        kept.sounding.bits = 0;
+                    }
+                    kept.sounding.key = key;
+                    kept.sounding.playing = playing;
+                    kept.sounding.position = position;
+                    kept.sounding.duration = duration;
+                    kept.said = Some(Instant::now());
+                    None
+                }
+                PhoneEvent::Advance { key: Some(key) } if kept.key.as_ref() != Some(&key) => {
+                    kept.key = Some(key.clone());
+                    if kept.next.as_ref() == Some(&key) {
+                        kept.next = None;
+                    }
+                    kept.sounding = Sounding {
+                        key: Some(key.clone()),
+                        playing: true,
+                        ..Sounding::default()
+                    };
+                    kept.said = Some(Instant::now());
+                    Some(Heard::Started { key })
+                }
+                PhoneEvent::Advance { .. } => None,
+                PhoneEvent::Ended { key } => {
+                    kept.sounding.playing = false;
+                    key.or_else(|| kept.key.clone()).map(|key| Heard::Ended { key })
+                }
+                PhoneEvent::Failed { key, message } => {
+                    kept.sounding.playing = false;
+                    key.or_else(|| kept.key.clone())
+                        .map(|key| Heard::Failed { key, message })
+                }
+                PhoneEvent::Sounding { key, codec, rate, bits } => {
+                    if kept.sounding.key.as_ref() == Some(&key) {
+                        kept.sounding.codec = Some(codec);
+                        kept.sounding.rate = rate;
+                        kept.sounding.bits = bits;
+                    }
+                    None
+                }
+            }
+        };
+        if let Some(heard) = tell {
+            (self.hear)(heard);
+        }
+    }
+}
+
+impl Sound for Phone {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool) {
+        {
+            let mut kept = held(&self.kept);
+            kept.key = Some(key.to_string());
+            kept.next = None;
+            kept.sounding = Sounding {
+                key: Some(key.to_string()),
+                position: at,
+                ..Sounding::default()
+            };
+            kept.said = Some(Instant::now());
+        }
+        (self.calls)(PhoneCall::SetQueue {
+            songs: vec![song(file, key)],
+            at,
+            play,
+        });
+    }
+
+    fn set_next(&self, next: Option<(&Path, &str)>) {
+        held(&self.kept).next = next.map(|(_, key)| key.to_string());
+        (self.calls)(PhoneCall::SetUpcoming {
+            songs: next.map(|(file, key)| song(file, key)).into_iter().collect(),
+        });
+    }
+
+    fn play(&self) {
+        (self.calls)(PhoneCall::Play);
+    }
+
+    fn pause(&self) {
+        (self.calls)(PhoneCall::Pause);
+    }
+
+    fn stop(&self) {
+        *held(&self.kept) = Kept::default();
+        (self.calls)(PhoneCall::Stop);
+    }
+
+    fn seek(&self, seconds: f64) {
+        {
+            let mut kept = held(&self.kept);
+            kept.sounding.position = seconds;
+            kept.said = Some(Instant::now());
+        }
+        (self.calls)(PhoneCall::Seek { seconds });
+    }
+
+    fn set_transition(&self, way: Way) {
+        let crossfade = match way {
+            Way::Crossfade { seconds } => seconds,
+            // Media3's own queue: the next song follows without a gap.
+            Way::Normal | Way::Gapless => 0.0,
+        };
+        (self.calls)(PhoneCall::SetTransition { crossfade });
+    }
+
+    fn status(&self) -> Sounding {
+        let kept = held(&self.kept);
+        let mut sounding = kept.sounding.clone();
+        if sounding.playing
+            && let Some(said) = kept.said
+        {
+            sounding.position += said.elapsed().as_secs_f64();
+            if let Some(duration) = sounding.duration {
+                sounding.position = sounding.position.min(duration);
+            }
+        }
+        sounding
+    }
+}
+
+#[cfg(test)]
+mod tests;

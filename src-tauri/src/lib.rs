@@ -8,6 +8,7 @@
 
 #[cfg(desktop)]
 mod audio;
+mod engine;
 #[cfg(desktop)]
 mod ipod;
 mod media;
@@ -354,28 +355,18 @@ async fn phone_save(
     .map(Into::into)
 }
 
-/// The one place the app takes a file descriptor it did not open itself (E6b-D9; the second unsafe
-/// code the workspace allows, after `crates/tags-wasm`'s exports: see AGENTS.md).
+/// A file descriptor the plugin opened (E6b-D9), taken over by `jackbird-phone-fd` (the one place
+/// the workspace takes one, shared with the Flutter app).
 #[cfg(target_os = "android")]
 mod phone {
     use std::fs::File;
-    use std::os::fd::FromRawFd;
 
     use jackbird_api::{Failure, failure};
 
     /// The file behind a descriptor the plugin opened and gave up for Rust alone
-    /// (`tauri_plugin_jackbird_player::open_file`, whose number never comes from the page): owned
-    /// here, closed when the file is dropped.
+    /// (`tauri_plugin_jackbird_player::open_file`, whose number never comes from the page).
     pub fn take(fd: i32) -> Result<File, Failure> {
-        if fd < 0 {
-            return Err(failure("io", "Android opened no file"));
-        }
-        // SAFETY: `fd` was opened by Android's document provider and detached from its
-        // ParcelFileDescriptor (`detachFd`) for this call alone, so it is open and owned by nothing
-        // else; the `File` takes it over and is its only owner.
-        #[allow(unsafe_code)]
-        let file = unsafe { File::from_raw_fd(fd) };
-        Ok(file)
+        jackbird_phone_fd::take(fd).map_err(|error| failure("io", error.to_string()))
     }
 }
 
@@ -383,6 +374,12 @@ mod phone {
 #[tauri::command]
 fn check_folder() -> Option<String> {
     std::env::var("JACKBIRD_CHECK_FOLDER").ok()
+}
+
+/// Whether the unattended check measures the library on its folder instead (`JACKBIRD_CHECK_MEASURE`, P2 step 7).
+#[tauri::command]
+fn check_measure() -> bool {
+    std::env::var_os("JACKBIRD_CHECK_MEASURE").is_some()
 }
 
 /// Whether this run of the unattended check is the one after a restart (`JACKBIRD_CHECK_RESTORE`).
@@ -406,6 +403,11 @@ fn check_report(app: AppHandle, report: String) {
 macro_rules! commands {
     ($($extra:path),*) => {
         tauri::generate_handler![
+            engine::library_input,
+            engine::library_reset,
+            engine::library_native,
+            engine::library_may_write,
+            engine::library_token,
             pick_folder,
             open_root,
             close_root,
@@ -426,6 +428,7 @@ macro_rules! commands {
             media_url,
             check_folder,
             check_restore,
+            check_measure,
             check_report,
             service::service_status,
             service::service_install,
@@ -487,6 +490,9 @@ pub fn run() {
         .invoke_handler(commands![]);
     builder
         .setup(|app| {
+            // The library's engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P2 step 7):
+            // the page's, a desktop folder's effects run here.
+            app.manage(engine::start_library(app.handle()));
             #[cfg(desktop)]
             {
                 app.manage(audio::Audio::start(app.handle().clone()));

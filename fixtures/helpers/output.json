@@ -1,0 +1,468 @@
+{
+  "module": "output",
+  "cases": [
+    {
+      "name": "is native and shared unless something else was chosen",
+      "fn": "parseOutputKind",
+      "calls": [
+        [
+          [
+            null
+          ],
+          "shared"
+        ],
+        [
+          [
+            "nonsense"
+          ],
+          "shared"
+        ],
+        [
+          [
+            "embedded"
+          ],
+          "embedded"
+        ],
+        [
+          [
+            "exclusive"
+          ],
+          "exclusive"
+        ]
+      ]
+    },
+    {
+      "name": "gives the native player its settings, and none for the embedded output",
+      "fn": "settingsFor",
+      "calls": [
+        [
+          [
+            "embedded",
+            "x"
+          ],
+          null
+        ],
+        [
+          [
+            "shared",
+            null
+          ],
+          {
+            "mode": "shared",
+            "device": null
+          }
+        ],
+        [
+          [
+            "exclusive",
+            "alsa:hw:0,0"
+          ],
+          {
+            "mode": "exclusive",
+            "device": "alsa:hw:0,0"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "lists the devices each choice can use",
+      "fn": "devicesFor",
+      "calls": [
+        [
+          [
+            "embedded",
+            [
+              {
+                "id": "coreaudio:dac",
+                "name": "USB DAC",
+                "default": true,
+                "modes": [
+                  "shared",
+                  "exclusive"
+                ]
+              },
+              {
+                "id": "alsa:default",
+                "name": "Default",
+                "default": false,
+                "modes": [
+                  "shared"
+                ]
+              },
+              {
+                "id": "alsa:hw:CARD=DAC,DEV=0",
+                "name": "DAC",
+                "default": false,
+                "modes": [
+                  "exclusive"
+                ]
+              }
+            ]
+          ],
+          []
+        ],
+        [
+          [
+            "shared",
+            [
+              {
+                "id": "coreaudio:dac",
+                "name": "USB DAC",
+                "default": true,
+                "modes": [
+                  "shared",
+                  "exclusive"
+                ]
+              },
+              {
+                "id": "alsa:default",
+                "name": "Default",
+                "default": false,
+                "modes": [
+                  "shared"
+                ]
+              },
+              {
+                "id": "alsa:hw:CARD=DAC,DEV=0",
+                "name": "DAC",
+                "default": false,
+                "modes": [
+                  "exclusive"
+                ]
+              }
+            ]
+          ],
+          [
+            {
+              "id": "coreaudio:dac",
+              "name": "USB DAC",
+              "default": true,
+              "modes": [
+                "shared",
+                "exclusive"
+              ]
+            },
+            {
+              "id": "alsa:default",
+              "name": "Default",
+              "default": false,
+              "modes": [
+                "shared"
+              ]
+            }
+          ]
+        ],
+        [
+          [
+            "exclusive",
+            [
+              {
+                "id": "coreaudio:dac",
+                "name": "USB DAC",
+                "default": true,
+                "modes": [
+                  "shared",
+                  "exclusive"
+                ]
+              },
+              {
+                "id": "alsa:default",
+                "name": "Default",
+                "default": false,
+                "modes": [
+                  "shared"
+                ]
+              },
+              {
+                "id": "alsa:hw:CARD=DAC,DEV=0",
+                "name": "DAC",
+                "default": false,
+                "modes": [
+                  "exclusive"
+                ]
+              }
+            ]
+          ],
+          [
+            {
+              "id": "coreaudio:dac",
+              "name": "USB DAC",
+              "default": true,
+              "modes": [
+                "shared",
+                "exclusive"
+              ]
+            },
+            {
+              "id": "alsa:hw:CARD=DAC,DEV=0",
+              "name": "DAC",
+              "default": false,
+              "modes": [
+                "exclusive"
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "writes rates and formats as people read them",
+      "fn": "formatRate",
+      "calls": [
+        [
+          [
+            96000
+          ],
+          "96 kHz"
+        ],
+        [
+          [
+            44100
+          ],
+          "44.1 kHz"
+        ]
+      ]
+    },
+    {
+      "name": "writes rates and formats as people read them",
+      "fn": "describeFormat",
+      "calls": [
+        [
+          [
+            "FLAC",
+            {
+              "rate": 96000,
+              "channels": 2,
+              "bits": 24
+            }
+          ],
+          "FLAC 24 bit · 96 kHz"
+        ],
+        [
+          [
+            "MP3",
+            {
+              "rate": 44100,
+              "channels": 2,
+              "bits": 24
+            }
+          ],
+          "MP3 · 44.1 kHz"
+        ]
+      ]
+    },
+    {
+      "name": "writes rates and formats as people read them",
+      "fn": "shortFormat",
+      "calls": [
+        [
+          [
+            "FLAC",
+            {
+              "rate": 96000,
+              "channels": 2,
+              "bits": 24
+            }
+          ],
+          "24/96"
+        ],
+        [
+          [
+            "FLAC",
+            {
+              "rate": 44100,
+              "channels": 2,
+              "bits": 16
+            }
+          ],
+          "16/44.1"
+        ],
+        [
+          [
+            "MP3",
+            {
+              "rate": 44100,
+              "channels": 2,
+              "bits": 24
+            }
+          ],
+          "MP3"
+        ]
+      ]
+    },
+    {
+      "name": "makes a file's URL for the phone's player",
+      "fn": "fileUrl",
+      "calls": [
+        [
+          [
+            "/storage/emulated/0/Music",
+            "Jazz/So What #1.flac"
+          ],
+          "file:///storage/emulated/0/Music/Jazz/So%20What%20%231.flac"
+        ],
+        [
+          [
+            "/storage/emulated/0/Music/",
+            "/Ñandú.mp3"
+          ],
+          "file:///storage/emulated/0/Music/%C3%91and%C3%BA.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "leaves out a depth that is not known",
+      "fn": "describeFormat",
+      "calls": [
+        [
+          [
+            "AAC",
+            {
+              "rate": 44100,
+              "channels": 2,
+              "bits": 0
+            }
+          ],
+          "AAC · 44.1 kHz"
+        ]
+      ]
+    },
+    {
+      "name": "leaves out a depth that is not known",
+      "fn": "shortFormat",
+      "calls": [
+        [
+          [
+            "AAC",
+            {
+              "rate": 44100,
+              "channels": 2,
+              "bits": 0
+            }
+          ],
+          "AAC"
+        ]
+      ]
+    },
+    {
+      "name": "names a file's kind from its extension",
+      "fn": "fileKind",
+      "calls": [
+        [
+          [
+            "Artist/Album/01 Song.mp3"
+          ],
+          "MP3"
+        ],
+        [
+          [
+            "song.Flac"
+          ],
+          "FLAC"
+        ]
+      ]
+    },
+    {
+      "name": "is empty without an extension, or for a hidden file's name",
+      "fn": "fileKind",
+      "calls": [
+        [
+          [
+            "Artist/README"
+          ],
+          ""
+        ],
+        [
+          [
+            ".hidden"
+          ],
+          ""
+        ],
+        [
+          [
+            ""
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "writes the desktop's sample formats",
+      "fn": "sampleDepth",
+      "calls": [
+        [
+          [
+            "i16"
+          ],
+          "16 bit"
+        ],
+        [
+          [
+            "i24"
+          ],
+          "24 bit"
+        ],
+        [
+          [
+            "i24high"
+          ],
+          "24 bit"
+        ],
+        [
+          [
+            "i32"
+          ],
+          "32 bit"
+        ],
+        [
+          [
+            "f32"
+          ],
+          "32 bit float"
+        ]
+      ]
+    },
+    {
+      "name": "writes Android's",
+      "fn": "sampleDepth",
+      "calls": [
+        [
+          [
+            "16-bit"
+          ],
+          "16 bit"
+        ],
+        [
+          [
+            "24-bit"
+          ],
+          "24 bit"
+        ],
+        [
+          [
+            "float"
+          ],
+          "32 bit float"
+        ]
+      ]
+    },
+    {
+      "name": "is empty for one it does not know",
+      "fn": "sampleDepth",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          ""
+        ],
+        [
+          [
+            "encoding 22"
+          ],
+          ""
+        ]
+      ]
+    }
+  ]
+}

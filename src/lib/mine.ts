@@ -6,32 +6,23 @@
 // on the service. Their playlists are the library's "My playlists" folder,
 // which the playlists' own code reads and writes. See
 // RECORD/2026-08-11.musikmatch-rust-migration.WIP.md (2026-11-09, 14:39).
+//
+// P5, step 4 (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md): it is the engine's
+// (crates/ui-engine/src/library/mine.rs). One's favourites are read from each root's own
+// "My playlists/Favourites.m3u" (the menu's item is the engine's), a play is counted by the engine
+// on the root's server, and the rest is asked through the `service` effect lib/account.ts runs.
+// What stays here is the theme and the language: applied once the engine reads them, and saved as
+// the preferences change.
 
-import { $reactive, $toRaw } from "jq79";
-import { ownPlaylistPaths } from "../helpers/plays";
-import { account } from "./account";
-import { library } from "./library";
-import { loadPlaylists } from "./playlists";
+import { $reactive } from "jq79";
 import { preferences, setLanguage, setTheme } from "./preferences";
-import { refreshRoot } from "./roots";
-import {
-  applySuggestion as applyToFamily,
-  currentServer,
-  clearHistory as clearPlays,
-  forgetMine as forget,
-  notePlayed,
-  readLibraryText,
-  saveMySettings,
-  serviceJson,
-  setFavourite,
-  songLayers,
-  type MySettings,
-  type SongLayers
-} from "./sources/service";
+import { act, job, onMine } from "./ui-engine/library";
+import type { MineAct, MySettings, SongLayers } from "./ui-engine/library-wire";
+import { say } from "./ui-engine/index";
+
+export type { MySettings, SongLayers };
 
 export const mine = $reactive({
-  /** One's favourites, by the music they are in (one's own, "own"; someone's shared, their id). */
-  favourites: {} as Record<string, string[]>,
   /** Whether the person sees their own version (else the family's). */
   ownVersion: true,
   /** What the song open in Info is made of. */
@@ -40,114 +31,43 @@ export const mine = $reactive({
   error: ""
 });
 
-/** The library's roots of the server spoken to now (E6b-D11): one's own music, and those shared with one (SH-D6). */
-function libraryRoots() {
-  const server = currentServer();
-  return $toRaw(library).roots.filter((root) => root.source.kind === "library" && (root.source.server ?? null) === server);
-}
+/** Whether the settings kept with the person were applied (once). */
+let applied = false;
 
-/** One's own music's root, if it is open. */
-function libraryRoot() {
-  return libraryRoots().find((root) => root.source.shelf === undefined) ?? null;
-}
-
-/** The library root in view, if the root in view is one: the songs the person acts on are its. */
-function rootInView() {
-  const active = $toRaw(library).activeRootId;
-  return libraryRoots().find((root) => root.id === active) ?? libraryRoot();
-}
-
-/** The key of a root's favourites in `mine.favourites`. */
-const shelfKey = (shelf: number | undefined): string => (shelf === undefined ? "own" : String(shelf));
-
-/** Whether a root is the family library. */
-export function isLibraryRoot(rootId: string | null | undefined): boolean {
-  return Boolean(rootId) && libraryRoot()?.id === rootId;
-}
-
-async function reloadOwnPlaylists(): Promise<void> {
-  const root = rootInView();
-  if (!root) return;
-  const walked = await root.source.walk();
-  await loadPlaylists(root.id, walked.map((entry) => entry.path));
-}
-
-/**
- * Reads one's favourites in each music of the library open (the "My playlists/Favourites.m3u"
- * the service makes in each: that music's songs).
- */
-export async function loadFavourites(): Promise<void> {
-  const found: Record<string, string[]> = {};
-  for (const root of libraryRoots()) {
-    const text = await readLibraryText("My playlists/Favourites.m3u", root.source.shelf).catch(() => "");
-    found[shelfKey(root.source.shelf)] = ownPlaylistPaths(text);
+onMine((view) => {
+  mine.ownVersion = view.ownVersion;
+  mine.layersPath = view.layersPath;
+  mine.layers = view.layers;
+  mine.error = view.error ? say(view.error) : "";
+  if (view.settings && !applied) {
+    applied = true;
+    followSettings(view.settings);
   }
-  mine.favourites = found;
-}
+});
 
-export function isFavourite(path: string): boolean {
-  return (mine.favourites[shelfKey(rootInView()?.source.shelf)] ?? []).includes(path);
-}
+const tell = (what: MineAct): void => act({ type: "mine", act: what });
+/** An act whose request is waited for: whether it went through. */
+const settle = async (what: MineAct): Promise<boolean> => (await job((id) => ({ type: "mine", act: what, job: id }))).ok;
 
-/** Marks a song (of the music in view) as a favourite, or not. */
-export async function toggleFavourite(path: string): Promise<void> {
-  const on = !isFavourite(path);
-  const shelf = rootInView()?.source.shelf;
-  await setFavourite(path, on, shelf);
-  const key = shelfKey(shelf);
-  const before = mine.favourites[key] ?? [];
-  mine.favourites = { ...mine.favourites, [key]: on ? [...before, path] : before.filter((one) => one !== path) };
-  if (mine.layersPath === path && mine.layers) mine.layers = { ...mine.layers, favourite: on };
-  await reloadOwnPlaylists();
-}
-
-/** Records a play of a song of the library. */
-export function played(rootId: string, path: string): void {
-  // Counted on the root's own server, which may not be the one in front (E6b-D11), in its music.
-  const root = $toRaw(library).roots.find((one) => one.id === rootId);
-  if (root?.source.kind === "library" && root.source.server) void notePlayed(path, root.source.server, root.source.shelf).catch(() => undefined);
-}
-
-/** Loads what a song's tags are made of, for Info (or forgets it, given null). */
-export async function loadLayers(path: string | null): Promise<void> {
-  if (path === mine.layersPath) return;
-  mine.layersPath = path ?? "";
-  mine.layers = null;
-  if (!path) return;
-  const layers = await songLayers(path, rootInView()?.source.shelf).catch(() => null);
-  if (mine.layersPath === path) mine.layers = layers;
-}
-
-async function reread(path: string): Promise<void> {
-  mine.layersPath = "";
-  await loadLayers(path);
-  const root = rootInView();
-  if (root) await refreshRoot(root.id);
-}
+/** Loads what a song (of the music in view) is made of, for Info (or forgets it, given null). */
+export const loadLayers = (path: string | null): void => tell({ type: "loadLayers", path });
 
 /** Back to the family's version of a song. */
-export async function backToFamily(path: string): Promise<void> {
-  await forget(path, rootInView()?.source.shelf);
-  await reread(path);
-}
+export const backToFamily = (path: string): Promise<boolean> => settle({ type: "backToFamily", path });
 
 /** Applies a suggestion to the family's version (editors). */
-export async function applySuggestion(path: string, id: number): Promise<void> {
-  await applyToFamily(path, id, rootInView()?.source.shelf);
-  await reread(path);
-}
+export const applySuggestion = (path: string, id: number): Promise<boolean> => settle({ type: "applySuggestion", path, id });
 
 /** Clears one's history. */
-export async function clearHistory(): Promise<void> {
-  await clearPlays();
-  await reloadOwnPlaylists();
-}
+export const clearHistory = (): Promise<boolean> => settle({ type: "clearHistory" });
+
+/** Sees one's own version, or the family's; the page starts again if the library is open. */
+export const showOwnVersion = (on: boolean): Promise<boolean> => settle({ type: "showOwnVersion", on });
 
 /** Applies the settings kept with the person, then keeps them as they change. */
-export function followSettings(settings: MySettings | undefined): void {
-  if (settings?.theme) setTheme(settings.theme);
-  if (settings?.language) setLanguage(settings.language as typeof preferences.language);
-  mine.ownVersion = settings?.mine ?? true;
+function followSettings(settings: MySettings): void {
+  if (settings.theme) setTheme(settings.theme);
+  if (settings.language) setLanguage(settings.language as typeof preferences.language);
   let first = true;
   preferences.$effect(() => {
     const change = { theme: preferences.theme, language: preferences.language };
@@ -155,23 +75,12 @@ export function followSettings(settings: MySettings | undefined): void {
       first = false;
       return;
     }
-    if (account.me) void saveMySettings(change).catch(() => undefined);
+    // Kept only with someone in: the engine knows.
+    tell({ type: "saveSettings", ...change });
   });
 }
 
-/** Sees one's own version, or the family's; the library is read again. */
-export async function showOwnVersion(on: boolean): Promise<void> {
-  await saveMySettings({ mine: on });
-  mine.ownVersion = on;
-  const root = libraryRoot();
-  if (root) {
-    location.reload();
-  }
-}
-
-/** Once someone is in: their settings applied and followed (with no service, nothing). */
-export async function startMine(): Promise<void> {
-  if (!account.active || !account.me) return;
-  const me = await serviceJson<{ settings?: MySettings }>("me").catch(() => null);
-  followSettings(me?.settings);
+/** Once someone is in: their settings read (with no service, or no one in, nothing). */
+export function startMine(): void {
+  tell({ type: "start" });
 }

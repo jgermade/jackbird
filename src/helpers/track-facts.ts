@@ -9,7 +9,7 @@ import type { IdField, Track } from "../types.ts";
 import { formatBytes, formatDuration } from "./format.ts";
 import { codecLabel } from "./formats.ts";
 
-/** The texts the facts are labelled with (src/lib/locales/en.ts). */
+/** The texts the facts are labelled with (locales/en.json). */
 export type FactKey =
   | "common.none" | "common.yes" | "common.no"
   | "field.title" | "field.artist" | "field.album" | "field.albumArtist" | "field.track" | "field.disc" | "field.compilation"

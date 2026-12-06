@@ -1,0 +1,16 @@
+[package]
+name = "jackbird-phone-fd"
+description = "The one place jackbird takes a file descriptor it did not open: one Android's document provider opened for a folder the person chose (E6b-D9), shared by the Tauri app and the Flutter app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The workspace's lints, but `unsafe_code` is "deny", not "forbid": `take` allows it alone (approved
+# by the owner on 2026-11-12 in src-tauri, moved here to be shared on 2026-12-05).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

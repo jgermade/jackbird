@@ -521,3 +521,156 @@ fn a_folder_that_cannot_be_read_is_left_out_of_the_walk() {
         assert_eq!(walked, ["Music/a.mp3"]);
     }
 }
+
+// ---------------------------------------------------------------- a folder with no paths
+
+/// A folder with no paths, as a phone's answers (`Tree`): here, a temporary folder reached only
+/// through what it is asked, every call counted.
+struct Phone {
+    folder: Root,
+    asked: std::sync::Mutex<Vec<String>>,
+}
+
+impl Phone {
+    fn heard(&self, what: String) {
+        self.asked.lock().unwrap().push(what);
+    }
+}
+
+impl Tree for Phone {
+    fn address(&self) -> String {
+        "content://phone/tree/Music".into()
+    }
+    fn name(&self) -> String {
+        "Music".into()
+    }
+    fn walk(&self) -> Result<Vec<Entry>, Error> {
+        self.heard("walk".into());
+        self.folder.walk()
+    }
+    fn list(&self, relative: &str) -> Result<Vec<Entry>, Error> {
+        self.folder.list(relative)
+    }
+    fn stat(&self, relative: &str) -> Result<Option<Stat>, Error> {
+        self.folder.stat(relative)
+    }
+    fn read(&self, relative: &str) -> Result<Vec<u8>, Error> {
+        self.folder.read(relative)
+    }
+    fn write(&self, relative: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.heard(format!("write {relative}"));
+        self.folder.write(relative, bytes)
+    }
+    fn delete(&self, relative: &str) -> Result<(), Error> {
+        self.heard(format!("delete {relative}"));
+        self.folder.delete(relative)
+    }
+    fn rename(&self, from: &str, to: &str) -> Result<(), Error> {
+        self.folder.rename(from, to)
+    }
+    fn mkdir(&self, relative: &str) -> Result<(), Error> {
+        self.folder.mkdir(relative)
+    }
+    fn open(&self, relative: &str, write: bool) -> Result<fs::File, Error> {
+        self.heard(format!("open {relative} {write}"));
+        self.folder.open_file(relative, write)
+    }
+    fn beside(&self, relative: &str) -> Result<(String, fs::File), Error> {
+        let beside = format!("{relative}.beside");
+        self.heard(format!("beside {relative}"));
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(self.folder.resolve(&beside)?)
+            .map_err(|error| Error::Io(error.to_string()))?;
+        Ok((beside, file))
+    }
+    fn replace(&self, from: &str, to: &str) -> Result<(), Error> {
+        self.heard(format!("replace {from} {to}"));
+        self.folder.rename(from, to)
+    }
+    fn media(&self, relative: &str) -> Result<String, Error> {
+        Ok(format!("content://phone/document/{relative}"))
+    }
+}
+
+/// Every fixture in a folder with no paths, and the folder behind it.
+fn phone_root() -> (PathBuf, Root, Arc<Phone>) {
+    let (folder, root) = fixture_root();
+    let phone = Arc::new(Phone {
+        folder: root,
+        asked: Default::default(),
+    });
+    (folder, Root::tree(phone.clone()), phone)
+}
+
+use std::sync::Arc;
+
+#[test]
+fn a_folder_with_no_paths_is_asked_and_its_paths_kept_inside() {
+    let (_, root, phone) = phone_root();
+    assert!(root.is_tree());
+    assert_eq!(root.name(), "Music");
+    assert_eq!(root.path(), Path::new("content://phone/tree/Music"));
+    assert!(root.resolve("a.mp3").is_err(), "no paths");
+    assert_eq!(root.walk().unwrap().len(), cases().len());
+    for outside in ["../x.mp3", "/x.mp3", "a/../../x.mp3"] {
+        assert_eq!(root.read(outside).unwrap_err().code(), "outside", "{outside}");
+    }
+    assert_eq!(root.delete("").unwrap_err().code(), "outside", "not the folder itself");
+    root.write("./.meta/x.json", b"{}").unwrap();
+    assert_eq!(root.read(".meta/x.json").unwrap(), b"{}");
+    assert_eq!(root.media("A/b.flac").unwrap(), "content://phone/document/A/b.flac");
+    let asked = phone.asked.lock().unwrap().clone();
+    assert_eq!(asked, ["walk", "write .meta/x.json"]);
+}
+
+#[test]
+fn a_folder_with_no_paths_is_inspected_and_saved_through_the_files_it_opens() {
+    let (folder, root, phone) = phone_root();
+    let edit = Edit {
+        cover: CoverEdit::Set(cover()),
+        title: Some("A title long enough to grow the tags".repeat(40)),
+        ..Edit::default()
+    };
+    for case in cases() {
+        let path = folder.join(&case.file);
+        let before = inspect(&root, &case.file, None).unwrap();
+        assert_eq!(before.audio_checksum, case.region_sha1, "{}", case.name);
+        assert_eq!(
+            checksums(&root, &case.file).unwrap().full_checksum,
+            before.full_checksum
+        );
+        assert!(read_tags(&root, &case.file).is_ok(), "{}", case.name);
+        let source = fs::read(&path).unwrap();
+        let expected = jackbird_tags::write(&source, &edit);
+        match save(&root, &case.file, &edit) {
+            Ok(after) => {
+                let saved = fs::read(&path).unwrap();
+                assert_eq!(Ok(saved.clone()), expected, "{}", case.name);
+                assert_eq!(after.audio_checksum, case.region_sha1, "{}", case.name);
+            }
+            Err(error) => {
+                assert_eq!(Err(error.code()), expected.map_err(|error| error.code()).map(|_| ""));
+                assert_eq!(fs::read(&path).unwrap(), source, "{}: unchanged", case.name);
+            }
+        }
+    }
+    let asked = phone.asked.lock().unwrap().clone();
+    assert!(
+        asked
+            .iter()
+            .any(|one| one.starts_with("open ") && one.ends_with(" true"))
+    );
+    assert!(
+        asked.iter().any(|one| one.starts_with("replace ")),
+        "a save beside, put in place"
+    );
+    assert!(
+        fs::read_dir(&folder)
+            .unwrap()
+            .all(|entry| !entry.unwrap().file_name().to_string_lossy().ends_with(".beside")),
+        "nothing left beside"
+    );
+}

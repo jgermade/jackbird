@@ -1,0 +1,1402 @@
+{
+  "module": "ipod",
+  "cases": [
+    {
+      "name": "folds names: case, accents, spaces and punctuation aside",
+      "fn": "folded",
+      "calls": [
+        [
+          [
+            "Don’t Stop Me Now"
+          ],
+          "dontstopmenow"
+        ],
+        [
+          [
+            "Mañana"
+          ],
+          "manana"
+        ],
+        [
+          [
+            "Électrique!"
+          ],
+          "electrique"
+        ],
+        [
+          [
+            "東京"
+          ],
+          "東京"
+        ],
+        [
+          [
+            " - "
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "folds names: case, accents, spaces and punctuation aside",
+      "fn": "songKey",
+      "calls": [
+        [
+          [
+            {
+              "title": "Blue Eyes",
+              "artist": "Elton John"
+            }
+          ],
+          "blueeyes\u0000eltonjohn"
+        ],
+        [
+          [
+            {
+              "title": "blue eyes",
+              "artist": "ELTON JOHN"
+            }
+          ],
+          "blueeyes\u0000eltonjohn"
+        ]
+      ]
+    },
+    {
+      "name": "finds the songs the iPod has already",
+      "fn": "likelyDuplicates",
+      "calls": [
+        [
+          [
+            [
+              {
+                "title": "self esteem",
+                "artist": "the offspring"
+              },
+              {
+                "title": "Bad Habit",
+                "artist": "The Offspring"
+              },
+              {
+                "title": "Blue Eyes",
+                "artist": "Someone Else"
+              },
+              {
+                "title": "Blue  Eyes!",
+                "artist": "Elton John"
+              }
+            ],
+            [
+              {
+                "title": "Self Esteem",
+                "artist": "The Offspring"
+              },
+              {
+                "title": "Blue Eyes",
+                "artist": "Elton John"
+              }
+            ]
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "finds one file sent twice, and never a song without a title",
+      "fn": "likelyDuplicates",
+      "calls": [
+        [
+          [
+            [
+              {
+                "title": "One",
+                "artist": "A"
+              },
+              {
+                "title": "one",
+                "artist": "a"
+              },
+              {
+                "title": "",
+                "artist": "A"
+              },
+              {
+                "title": "",
+                "artist": "A"
+              }
+            ],
+            [
+              {
+                "title": "",
+                "artist": "A"
+              }
+            ]
+          ],
+          [
+            1
+          ]
+        ],
+        [
+          [
+            [],
+            []
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "sends MP3s only",
+      "fn": "isSendable",
+      "calls": [
+        [
+          [
+            "Rock/Song.mp3"
+          ],
+          true
+        ],
+        [
+          [
+            "Rock/Song.MP3"
+          ],
+          true
+        ],
+        [
+          [
+            "Rock/Song.flac"
+          ],
+          false
+        ],
+        [
+          [
+            "Rock/mp3"
+          ],
+          false
+        ],
+        [
+          [
+            "Rock/Song.m4a"
+          ],
+          true
+        ],
+        [
+          [
+            "Rock/Song.M4A",
+            {
+              "bits": 0
+            }
+          ],
+          true
+        ],
+        [
+          [
+            "Rock/Lossless.m4a",
+            {
+              "bits": 16
+            }
+          ],
+          false
+        ],
+        [
+          [
+            "Rock/Song.mp3",
+            {
+              "bits": 16
+            }
+          ],
+          true
+        ]
+      ]
+    },
+    {
+      "name": "places a song in Rockbox's library by the owner's layout: its format's folder of Music, Artist - Album, then track and title",
+      "fn": "rockboxPlace",
+      "calls": [
+        [
+          [
+            "x.flac",
+            {
+              "title": "Ties That Bind",
+              "artist": "Alter Bridge",
+              "album": "Blackbird",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1/13",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "folder": "Music/%format%",
+            "path": "Alter Bridge - Blackbird/01 - Ties That Bind.flac"
+          }
+        ],
+        [
+          [
+            "y.mp3",
+            {
+              "title": "Ties That Bind",
+              "artist": "AC/DC",
+              "album": "Hits: 2001",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1/13",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "1",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "folder": "Music/%format%",
+            "path": "Hits_ 2001/01 - AC_DC - Ties That Bind.mp3"
+          }
+        ],
+        [
+          [
+            "z.m4a",
+            {
+              "title": "Alone",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "folder": "Music/%format%",
+            "path": "Alone.m4a"
+          }
+        ],
+        [
+          [
+            "z.m4a",
+            {
+              "title": "Ties That Bind",
+              "artist": "Alter Bridge",
+              "album": "Blackbird",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1/13",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "root": "Music/%format%",
+              "pattern": " ",
+              "compilationRoot": "Music/%format%",
+              "compilationPattern": "%album%/%track% - %artist% - %title%"
+            }
+          ],
+          {
+            "folder": "Music/%format%",
+            "path": "z.m4a"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "places a song in Rockbox's library by the owner's layout: its format's folder of Music, Artist - Album, then track and title",
+      "fn": "rockboxShown",
+      "calls": [
+        [
+          [
+            {
+              "folder": "Music/%format%",
+              "path": "Alter Bridge - Blackbird/01 - Ties That Bind.flac"
+            }
+          ],
+          "Music/flac/Alter Bridge - Blackbird/01 - Ties That Bind.flac"
+        ]
+      ]
+    },
+    {
+      "name": "places a song in Rockbox's library by the owner's layout: its format's folder of Music, Artist - Album, then track and title",
+      "fn": "isRockboxSendable",
+      "calls": [
+        [
+          [
+            "a/b.FLAC"
+          ],
+          true
+        ],
+        [
+          [
+            "a/b.m4a"
+          ],
+          true
+        ],
+        [
+          [
+            "a/b.wav"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "follows the person's root folders and patterns, the compilations' for a compilation",
+      "fn": "rockboxPlace",
+      "calls": [
+        [
+          [
+            "a.MP3",
+            {
+              "title": "Ties That Bind",
+              "artist": "Alter Bridge",
+              "album": "Blackbird",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "root": " Música / %FORMAT% ",
+              "pattern": "%album%/%title%",
+              "compilationRoot": "Recopilaciones",
+              "compilationPattern": "%album%/%artist% - %title%"
+            }
+          ],
+          {
+            "folder": "Música/%format%",
+            "path": "Blackbird/Ties That Bind.MP3"
+          }
+        ],
+        [
+          [
+            "a.mp3",
+            {
+              "title": "Ties That Bind",
+              "artist": "Alter Bridge",
+              "album": "Blackbird",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "1",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "root": " Música / %FORMAT% ",
+              "pattern": "%album%/%title%",
+              "compilationRoot": "Recopilaciones",
+              "compilationPattern": "%album%/%artist% - %title%"
+            }
+          ],
+          {
+            "folder": "Recopilaciones",
+            "path": "Blackbird/Alter Bridge - Ties That Bind.mp3"
+          }
+        ],
+        [
+          [
+            "a.mp3",
+            {
+              "title": "Ties That Bind",
+              "artist": "Alter Bridge",
+              "album": "Blackbird",
+              "year": "",
+              "genre": "",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "1",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "root": " Música / %FORMAT% ",
+              "pattern": "%album%/%title%",
+              "compilationRoot": "",
+              "compilationPattern": ""
+            }
+          ],
+          {
+            "folder": "Música/%format%",
+            "path": "Blackbird/Ties That Bind.mp3"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "follows the person's root folders and patterns, the compilations' for a compilation",
+      "fn": "rockboxShown",
+      "calls": [
+        [
+          [
+            {
+              "folder": "Música/%format%",
+              "path": "Blackbird/Ties That Bind.MP3"
+            }
+          ],
+          "Música/mp3/Blackbird/Ties That Bind.MP3"
+        ]
+      ]
+    },
+    {
+      "name": "refuses a root folder that is none of Rockbox's: the drive's root, Apple's folder, a hidden one",
+      "fn": "rockboxFolder",
+      "calls": [
+        [
+          [
+            "Music/%format%"
+          ],
+          "Music/%format%"
+        ],
+        [
+          [
+            "/Music//Rock: Live/"
+          ],
+          "Music/Rock_ Live"
+        ],
+        [
+          [
+            ""
+          ],
+          ""
+        ],
+        [
+          [
+            " / "
+          ],
+          ""
+        ],
+        [
+          [
+            "iPod_Control"
+          ],
+          ""
+        ],
+        [
+          [
+            "IPOD_CONTROL/Music"
+          ],
+          ""
+        ],
+        [
+          [
+            ".rockbox"
+          ],
+          ""
+        ],
+        [
+          [
+            "Music/../x"
+          ],
+          ""
+        ],
+        [
+          [
+            "Music/.x"
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "refuses a root folder that is none of Rockbox's: the drive's root, Apple's folder, a hidden one",
+      "fn": "isRockboxSendable",
+      "calls": [
+        [
+          [
+            "a/b.FLAC"
+          ],
+          true
+        ],
+        [
+          [
+            "a/b.m4a"
+          ],
+          true
+        ],
+        [
+          [
+            "a/b.wav"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "takes for each library what it can have",
+      "fn": "sendableTo",
+      "calls": [
+        [
+          [
+            [
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "a.mp3",
+                "apple": true,
+                "rockbox": true
+              },
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "b.flac",
+                "apple": false,
+                "rockbox": true
+              },
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "c.wav",
+                "apple": false,
+                "rockbox": false
+              }
+            ],
+            "apple"
+          ],
+          {
+            "files": [
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "a.mp3",
+                "apple": true,
+                "rockbox": true
+              }
+            ],
+            "skipped": 2
+          }
+        ],
+        [
+          [
+            [
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "a.mp3",
+                "apple": true,
+                "rockbox": true
+              },
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "b.flac",
+                "apple": false,
+                "rockbox": true
+              },
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "c.wav",
+                "apple": false,
+                "rockbox": false
+              }
+            ],
+            "rockbox"
+          ],
+          {
+            "files": [
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "a.mp3",
+                "apple": true,
+                "rockbox": true
+              },
+              {
+                "root": "/m",
+                "name": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                },
+                "title": "",
+                "artist": "",
+                "path": "b.flac",
+                "apple": false,
+                "rockbox": true
+              }
+            ],
+            "skipped": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "names covers as the desktop app does",
+      "fn": "ipodCoverName",
+      "calls": [
+        [
+          [
+            "/Volumes/NANO",
+            215
+          ],
+          "d924c6d434529eaa-d7.png"
+        ],
+        [
+          [
+            "NANO ñ",
+            215
+          ],
+          "5882b531507a5007-d7.png"
+        ],
+        [
+          [
+            "NANO",
+            1
+          ],
+          "78bd048f28c49c1d-1.png"
+        ],
+        [
+          [
+            "NANO",
+            2
+          ],
+          "78bd048f28c49c1d-2.png"
+        ]
+      ]
+    },
+    {
+      "name": "gives a listed song's fields, its cover by reference",
+      "fn": "ipodSongMetadata",
+      "calls": [
+        [
+          [
+            {
+              "title": "First song",
+              "artist": "The Fixtures",
+              "album": "Fixtures",
+              "albumArtist": "The Fixtures",
+              "genre": "Rock",
+              "year": "2024",
+              "trackNumber": "1/2",
+              "discNumber": "1/1",
+              "compilation": false
+            },
+            "d924c6d434529eaa-64.png"
+          ],
+          {
+            "title": "First song",
+            "artist": "The Fixtures",
+            "album": "Fixtures",
+            "year": "2024",
+            "genre": "Rock",
+            "trackNumber": "1/2",
+            "discNumber": "1/1",
+            "albumArtist": "The Fixtures",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "jackbird-cover:d924c6d434529eaa-64.png"
+          }
+        ],
+        [
+          [
+            {
+              "title": "First song",
+              "artist": "The Fixtures",
+              "album": "Fixtures",
+              "albumArtist": "The Fixtures",
+              "genre": "Rock",
+              "year": "2024",
+              "trackNumber": "1/2",
+              "discNumber": "1/1",
+              "compilation": true
+            },
+            null
+          ],
+          {
+            "title": "First song",
+            "artist": "The Fixtures",
+            "album": "Fixtures",
+            "year": "2024",
+            "genre": "Rock",
+            "trackNumber": "1/2",
+            "discNumber": "1/1",
+            "albumArtist": "The Fixtures",
+            "compilation": "1",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "splits a list into groups",
+      "fn": "inGroups",
+      "calls": [
+        [
+          [
+            [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            2
+          ],
+          [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5
+            ]
+          ]
+        ],
+        [
+          [
+            [],
+            10
+          ],
+          []
+        ],
+        [
+          [
+            [
+              1,
+              2
+            ],
+            0
+          ],
+          [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "tells the model from the family or the checksum",
+      "fn": "ipodModel",
+      "calls": [
+        [
+          [
+            {
+              "familyId": "18",
+              "checksum": 3
+            }
+          ],
+          "nano7"
+        ],
+        [
+          [
+            {
+              "familyId": null,
+              "checksum": 3
+            }
+          ],
+          "nano67"
+        ],
+        [
+          [
+            {
+              "familyId": "99",
+              "checksum": 2
+            }
+          ],
+          "nano5"
+        ],
+        [
+          [
+            {
+              "familyId": null,
+              "checksum": 1
+            }
+          ],
+          "hash58"
+        ],
+        [
+          [
+            {
+              "familyId": null,
+              "checksum": 0
+            }
+          ],
+          "older"
+        ],
+        [
+          [
+            {
+              "familyId": null,
+              "checksum": null
+            }
+          ],
+          "unknown"
+        ]
+      ]
+    },
+    {
+      "name": "works out the space used",
+      "fn": "ipodUsage",
+      "calls": [
+        [
+          [
+            1000,
+            250,
+            600
+          ],
+          {
+            "total": 1000,
+            "free": 250,
+            "used": 750,
+            "fraction": 0.75,
+            "music": 600
+          }
+        ],
+        [
+          [
+            null,
+            null,
+            600
+          ],
+          {
+            "total": null,
+            "free": null,
+            "used": null,
+            "fraction": null,
+            "music": 600
+          }
+        ],
+        [
+          [
+            0,
+            0,
+            1
+          ],
+          {
+            "total": null,
+            "free": null,
+            "used": null,
+            "fraction": null,
+            "music": 1
+          }
+        ],
+        [
+          [
+            100,
+            200,
+            0
+          ],
+          {
+            "total": 100,
+            "free": 200,
+            "used": 0,
+            "fraction": 0,
+            "music": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "splits the used space by content",
+      "fn": "ipodUsage",
+      "calls": [
+        [
+          [
+            1000,
+            200,
+            500
+          ],
+          {
+            "total": 1000,
+            "free": 200,
+            "used": 800,
+            "fraction": 0.8,
+            "music": 500
+          }
+        ],
+        [
+          [
+            1000,
+            600,
+            500
+          ],
+          {
+            "total": 1000,
+            "free": 600,
+            "used": 400,
+            "fraction": 0.4,
+            "music": 500
+          }
+        ],
+        [
+          [
+            null,
+            null,
+            500
+          ],
+          {
+            "total": null,
+            "free": null,
+            "used": null,
+            "fraction": null,
+            "music": 500
+          }
+        ]
+      ]
+    },
+    {
+      "name": "splits the used space by content",
+      "fn": "usageParts",
+      "calls": [
+        [
+          [
+            {
+              "total": 1000,
+              "free": 200,
+              "used": 800,
+              "fraction": 0.8,
+              "music": 500
+            },
+            {
+              "artwork": 50,
+              "photos": 0,
+              "rockbox": 100
+            }
+          ],
+          [
+            {
+              "kind": "music",
+              "bytes": 500
+            },
+            {
+              "kind": "covers",
+              "bytes": 50
+            },
+            {
+              "kind": "rockbox",
+              "bytes": 100
+            },
+            {
+              "kind": "other",
+              "bytes": 150
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "total": 1000,
+              "free": 600,
+              "used": 400,
+              "fraction": 0.4,
+              "music": 500
+            },
+            {
+              "artwork": null,
+              "photos": null,
+              "rockbox": null
+            }
+          ],
+          [
+            {
+              "kind": "music",
+              "bytes": 500
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "total": null,
+              "free": null,
+              "used": null,
+              "fraction": null,
+              "music": 500
+            },
+            {
+              "artwork": 1,
+              "photos": 1,
+              "rockbox": 1
+            }
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "counts songs, albums and artists",
+      "fn": "libraryCounts",
+      "calls": [
+        [
+          [
+            [
+              {
+                "size": 10,
+                "metadata": {
+                  "album": "Fixtures",
+                  "artist": "The Fixtures",
+                  "albumArtist": ""
+                }
+              },
+              {
+                "size": 10,
+                "metadata": {
+                  "album": "fixtures",
+                  "artist": "The Fixtures",
+                  "albumArtist": ""
+                }
+              },
+              {
+                "size": 10,
+                "metadata": {
+                  "album": "Other",
+                  "artist": "Guest",
+                  "albumArtist": "The Fixtures"
+                }
+              },
+              {
+                "size": 10,
+                "metadata": {
+                  "album": "",
+                  "artist": "",
+                  "albumArtist": ""
+                }
+              },
+              {
+                "size": 10,
+                "metadata": {
+                  "album": "Fixtures",
+                  "artist": "Someone else",
+                  "albumArtist": ""
+                }
+              }
+            ]
+          ],
+          {
+            "songs": 5,
+            "albums": 3,
+            "artists": 3,
+            "bytes": 50
+          }
+        ],
+        [
+          [
+            []
+          ],
+          {
+            "songs": 0,
+            "albums": 0,
+            "artists": 0,
+            "bytes": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "formats a drive's sizes as its system does",
+      "fn": "formatDriveSize",
+      "calls": [
+        [
+          [
+            15803000000,
+            "en"
+          ],
+          "15.8 GB"
+        ],
+        [
+          [
+            15803000000,
+            "es"
+          ],
+          "15,8 GB"
+        ],
+        [
+          [
+            980000000,
+            "en"
+          ],
+          "980 MB"
+        ],
+        [
+          [
+            1500,
+            "en"
+          ],
+          "1.5 KB"
+        ]
+      ]
+    },
+    {
+      "name": "holds the drive's files as Rockbox's database does",
+      "fn": "rockboxLibraryPaths",
+      "calls": [
+        [
+          [
+            [
+              "Music/A/01.mp3",
+              "Music/A/._01.mp3",
+              ".rockbox/rocks/viewers/x.rock",
+              ".Trashes/501/old.mp3",
+              "iPod_Control/Music/F00/ABCD.mp3",
+              "IPOD_CONTROL/Music/F01/EFGH.m4a",
+              "Podcasts/database.ignore",
+              "Podcasts/show/1.mp3",
+              "Podcasts/keep/database.unignore",
+              "Podcasts/keep/2.mp3",
+              "Podcasts/keep/deeper/3.mp3",
+              "database.ignore.txt",
+              "song.mp3"
+            ]
+          ],
+          [
+            "Music/A/01.mp3",
+            "Podcasts/keep/database.unignore",
+            "Podcasts/keep/2.mp3",
+            "Podcasts/keep/deeper/3.mp3",
+            "database.ignore.txt",
+            "song.mp3"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "leaves out the whole drive when its root says so",
+      "fn": "rockboxLibraryPaths",
+      "calls": [
+        [
+          [
+            [
+              "database.ignore",
+              "Music/a.mp3"
+            ]
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "has as songs the MP3, FLAC and M4A it holds, by the app's own rule",
+      "fn": "rockboxLibraryPaths",
+      "calls": [
+        [
+          [
+            [
+              "Music/A/01.m4a",
+              "Music/A/02.flac",
+              "Music/A/03.mp3",
+              "Music/A/cover.jpg",
+              "Music/A/book.m4b",
+              "iPod_Control/Music/F01/EFGH.m4a"
+            ]
+          ],
+          [
+            "Music/A/01.m4a",
+            "Music/A/02.flac",
+            "Music/A/03.mp3",
+            "Music/A/cover.jpg",
+            "Music/A/book.m4b"
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+{
+  "module": "format",
+  "cases": [
+    {
+      "name": "writes zero as 0 Bytes",
+      "fn": "formatBytes",
+      "calls": [
+        [
+          [
+            0
+          ],
+          "0 Bytes"
+        ]
+      ]
+    },
+    {
+      "name": "uses binary units with two decimals",
+      "fn": "formatBytes",
+      "calls": [
+        [
+          [
+            512
+          ],
+          "512.00 Bytes"
+        ],
+        [
+          [
+            1536
+          ],
+          "1.50 KB"
+        ],
+        [
+          [
+            9961472
+          ],
+          "9.50 MB"
+        ],
+        [
+          [
+            2147483648
+          ],
+          "2.00 GB"
+        ]
+      ]
+    },
+    {
+      "name": "stays in GB above it and in Bytes below one",
+      "fn": "formatBytes",
+      "calls": [
+        [
+          [
+            3298534883328
+          ],
+          "3072.00 GB"
+        ],
+        [
+          [
+            0.5
+          ],
+          "0.50 Bytes"
+        ]
+      ]
+    },
+    {
+      "name": "is empty when there is no track number",
+      "fn": "formatTrackNumber",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "drops the total and the spaces around it",
+      "fn": "formatTrackNumber",
+      "calls": [
+        [
+          [
+            "03/12"
+          ],
+          "03"
+        ],
+        [
+          [
+            " 3 / 12 "
+          ],
+          "3"
+        ]
+      ]
+    },
+    {
+      "name": "keeps a plain number as written",
+      "fn": "formatTrackNumber",
+      "calls": [
+        [
+          [
+            " 07 "
+          ],
+          "07"
+        ]
+      ]
+    },
+    {
+      "name": "writes minutes and seconds, two digits each, dropping fractions",
+      "fn": "formatTime",
+      "calls": [
+        [
+          [
+            192.7
+          ],
+          "03:12"
+        ],
+        [
+          [
+            5
+          ],
+          "00:05"
+        ],
+        [
+          [
+            5999
+          ],
+          "99:59"
+        ]
+      ]
+    },
+    {
+      "name": "goes past 99 minutes without wrapping",
+      "fn": "formatTime",
+      "calls": [
+        [
+          [
+            6000
+          ],
+          "100:00"
+        ]
+      ]
+    },
+    {
+      "name": "is 00:00 for nothing, a negative or an unknown duration",
+      "fn": "formatTime",
+      "calls": [
+        [
+          [
+            0
+          ],
+          "00:00"
+        ],
+        [
+          [
+            -3
+          ],
+          "00:00"
+        ]
+      ]
+    },
+    {
+      "name": "dims the leading zeros but the last digit",
+      "fn": "dimmedLead",
+      "calls": [
+        [
+          [
+            "03"
+          ],
+          "0"
+        ],
+        [
+          [
+            "003"
+          ],
+          "00"
+        ],
+        [
+          [
+            "12"
+          ],
+          ""
+        ],
+        [
+          [
+            "10"
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "dims every digit when all are zeros",
+      "fn": "dimmedLead",
+      "calls": [
+        [
+          [
+            "00"
+          ],
+          "00"
+        ],
+        [
+          [
+            "0"
+          ],
+          "0"
+        ]
+      ]
+    },
+    {
+      "name": "gives nothing for no digits",
+      "fn": "dimmedLead",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "splits a time into dimmed zeros, lit minutes and seconds",
+      "fn": "clockParts",
+      "calls": [
+        [
+          [
+            192.7
+          ],
+          {
+            "lead": "0",
+            "minutes": "3",
+            "seconds": "12"
+          }
+        ],
+        [
+          [
+            5
+          ],
+          {
+            "lead": "00",
+            "minutes": "",
+            "seconds": "05"
+          }
+        ],
+        [
+          [
+            754
+          ],
+          {
+            "lead": "",
+            "minutes": "12",
+            "seconds": "34"
+          }
+        ],
+        [
+          [
+            6000
+          ],
+          {
+            "lead": "",
+            "minutes": "100",
+            "seconds": "00"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "shows 0 for a time below zero or not known",
+      "fn": "clockParts",
+      "calls": [
+        [
+          [
+            -3
+          ],
+          {
+            "lead": "00",
+            "minutes": "",
+            "seconds": "00"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "shows a track's number, without its total",
+      "fn": "trackLead",
+      "calls": [
+        [
+          [
+            "03/12",
+            false,
+            true
+          ],
+          "03"
+        ],
+        [
+          [
+            "7",
+            true,
+            false
+          ],
+          "7"
+        ]
+      ]
+    },
+    {
+      "name": "leaves a blank as wide as a number when others have one, and nothing when none has",
+      "fn": "trackLead",
+      "calls": [
+        [
+          [
+            " ",
+            false,
+            true
+          ],
+          " "
+        ]
+      ]
+    },
+    {
+      "name": "keeps the number alone, its total and the rest dropped",
+      "fn": "cleanTrackNumber",
+      "calls": [
+        [
+          [
+            "2 de 6"
+          ],
+          "2"
+        ],
+        [
+          [
+            "2/6"
+          ],
+          "2"
+        ],
+        [
+          [
+            "2/"
+          ],
+          "2"
+        ],
+        [
+          [
+            " 02 "
+          ],
+          "2"
+        ],
+        [
+          [
+            "A1"
+          ],
+          "A1"
+        ],
+        [
+          [
+            ""
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "gives minutes and seconds, hours past the hour, nothing when unknown",
+      "fn": "formatDuration",
+      "calls": [
+        [
+          [
+            197000
+          ],
+          "3:17"
+        ],
+        [
+          [
+            59600
+          ],
+          "1:00"
+        ],
+        [
+          [
+            3723000
+          ],
+          "1:02:03"
+        ],
+        [
+          [
+            0
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "says the format, the rates, the depth and the length, what is unknown left out",
+      "fn": "audioLine",
+      "calls": [
+        [
+          [
+            {
+              "durationMs": 197000,
+              "bitrate": 320,
+              "sampleRate": 44100,
+              "bits": 0,
+              "vbr": false
+            },
+            "MP3",
+            "es"
+          ],
+          "MP3 · 320 kbps · 44,1 kHz · 3:17"
+        ],
+        [
+          [
+            {
+              "durationMs": 197000,
+              "bitrate": 245,
+              "sampleRate": 44100,
+              "bits": 0,
+              "vbr": true
+            },
+            "MP3",
+            "en"
+          ],
+          "MP3 · 245 kbps VBR · 44.1 kHz · 3:17"
+        ],
+        [
+          [
+            {
+              "durationMs": 60000,
+              "bitrate": 900,
+              "sampleRate": 48000,
+              "bits": 24,
+              "vbr": true
+            },
+            "FLAC",
+            "en"
+          ],
+          "FLAC · 900 kbps · 48 kHz · 24 bits · 1:00"
+        ],
+        [
+          [
+            {
+              "durationMs": 60000,
+              "bitrate": 256,
+              "sampleRate": 0,
+              "bits": 0,
+              "vbr": false
+            },
+            "AAC",
+            "en"
+          ],
+          "AAC · 256 kbps · 1:00"
+        ],
+        [
+          [
+            null,
+            "MP3",
+            "en"
+          ],
+          "MP3"
+        ]
+      ]
+    }
+  ]
+}

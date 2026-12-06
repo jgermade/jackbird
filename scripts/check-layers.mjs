@@ -3,10 +3,12 @@
 // table in AGENTS.md ("Layers"). See RECORD/2026-11-03.deck-design-system.WIP.md.
 //
 // - helpers/    may import helpers/ only, and no package.
-// - lib/        may import helpers/, lib/ and packages.
+// - lib/        may import helpers/, lib/ (lib/ui-engine/ too) and packages.
+// - lib/ui-engine/ (the engine's bridge, its mirror and the executor of its effects) may import
+//               what lib/ may; nothing but lib/ imports it: a view reads the stores it keeps.
 // - components/ (src/ and theme/default/) may import helpers/, components/
 //               and the UI framework (jq79).
-// - views/      may import anything.
+// - views/      may import anything but lib/ui-engine/.
 //
 // `src/types.ts` (types only) may be imported from anywhere, and so may any
 // `import type`, which is erased before anything runs. Tests (*.test.ts and
@@ -22,8 +24,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FRAMEWORKS = new Set(["jq79"]);
 const SOURCE = /\.(ts|tsx|mts|js|mjs|html)$/;
 
+// The first prefix a path has names its layer.
 const LAYERS = [
   ["helpers", "src/helpers/"],
+  ["engine", "src/lib/ui-engine/"],
   ["lib", "src/lib/"],
   ["components", "src/components/"],
   ["components", "theme/default/components/"],
@@ -36,7 +40,8 @@ const isTypes = (path) => /^src\/types(\.ts)?$/.test(path) || path.endsWith(".d.
 
 const MAY_IMPORT = {
   helpers: new Set(["helpers"]),
-  lib: new Set(["helpers", "lib"]),
+  lib: new Set(["helpers", "lib", "engine"]),
+  engine: new Set(["helpers", "lib", "engine"]),
   components: new Set(["helpers", "components"]),
   views: new Set(["helpers", "lib", "components", "views"])
 };
@@ -78,11 +83,14 @@ for (const file of files) {
     // Assets (styles, fonts, images) are not code and belong to no layer,
     // with or without a Vite query (`logo.svg?url`).
     if (/\.(css|woff2?|svg|png|jpe?g)$/.test(specifier.split("?")[0])) continue;
+    // Nor are the texts' catalogues (`locales/*.json`), data every interface reads, the UI
+    // engine's and the Flutter app's too (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, D6).
+    if (relative(root, resolve(dirname(file), specifier)).split(sep).join("/").match(/^locales\/\w+\.json$/)) continue;
 
     if (!specifier.startsWith(".")) {
       const name = specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0];
       const allowed =
-        layer === "lib" || layer === "views" ||
+        layer === "lib" || layer === "engine" || layer === "views" ||
         (layer === "components" && FRAMEWORKS.has(name)) ||
         (isTest(path) && specifier.startsWith("node:"));
       if (!allowed) problems.push(`${path}:${line}: ${layer}/ may not import the package "${specifier}"`);

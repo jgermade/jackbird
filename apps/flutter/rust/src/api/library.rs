@@ -1,0 +1,1496 @@
+//! The library as the Flutter app reaches it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+//! P2 step 8): the desktop app's own engine (`jackbird_ui_engine_host::library::LibraryHost`), a
+//! folder read, summed and its `.meta/` written natively, and its view models sent to Dart typed
+//! (`library_wire.rs`). Flutter draws them (F1) and sends what the person does.
+//!
+//! Two types are the bridge's own, made from the engine's by an exhaustive conversion (a variant
+//! the engine gains or changes fails to compile here):
+//! - `LibraryPatch`: the engine's patches, as Dart reads them.
+//! - `LibraryIntent`: what an interface sends, the dialogs' included (P6 step 4). Opening a folder
+//!   is `open_library_folder`; what only a host sends (`record`, `saving`, the session's
+//!   `restored`) is not offered.
+//!
+//! The effects the host hands to an interface are answered here: the session kept in a file
+//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere
+//! yet. A folder's playlists are read and written natively (P3's step 4),
+//! and so are a server's API requests (P5's step 5: the account signs in; the tokens its answers
+//! bring come as `SessionToken` patches, for the app to keep, and go back with `library_token`) and
+//! the album lookup's (the shared host's, P6 step 4). A song lands natively (`CopyIn`,
+//! `landing.rs`): from a file dropped on the app (`library_drop` reads them for the drop's dialog)
+//! or from another open folder ("Copy to…"). A passkey is the browser's: refused here.
+//!
+//! A server's music opens as a root (`open_server_library`, P6 step 5): its effects are asked
+//! there by the shared host (`server_root.rs`), the session keeps it by its address, and a song of
+//! it is downloaded into the data folder's `songs/` before the player opens it (`File::Coming`
+//! until it is here).
+
+use crate::frb_generated::StreamSink;
+use crate::landing::Source;
+use crate::playing::{File, Files, Playing, Tell};
+use flutter_rust_bridge::frb;
+use jackbird_api::CoverJson;
+use jackbird_ui_engine::Text;
+use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
+use jackbird_ui_engine::domain::metadata::field_name;
+use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
+use jackbird_ui_engine::domain::roles::Role;
+use jackbird_ui_engine::domain::transition::Transition;
+use jackbird_ui_engine::domain::types::TextField;
+use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
+use jackbird_ui_engine::library::{
+    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
+    KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice, Outcome, Patch,
+    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerAct,
+    ServerView, Settings, ShelfPatch, Writing,
+};
+use jackbird_ui_engine::library::{CopyResult, SongSource};
+use jackbird_ui_engine::library::{Direction, PlaylistMode};
+use jackbird_ui_engine_host::keeping::Keeping;
+use jackbird_ui_engine_host::library::{LibraryHost, Sent};
+use jackbird_ui_engine_host::scan::COVERS_DIR;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// What changed, for the interface. Made, sent and dropped: its variants' sizes do not matter.
+#[allow(clippy::large_enum_variant)]
+pub enum LibraryPatch {
+    /// The roots, in their tabs' order.
+    Roots {
+        /// Each root.
+        roots: Vec<RootView>,
+    },
+    /// A root's tracks: all of them again (`reset`), or those put (new or changed) and removed.
+    Tracks {
+        /// The root.
+        root: String,
+        /// Its tracks replaced by `put`.
+        reset: bool,
+        /// Tracks new or changed.
+        put: Vec<Track>,
+        /// Tracks gone, by id.
+        removed: Vec<String>,
+    },
+    /// A root's playlists.
+    Playlists {
+        /// The root.
+        root: String,
+        /// Its playlists.
+        playlists: Vec<Playlist>,
+    },
+    /// What the library says.
+    Notice(Notice),
+    /// What the search finds in the active root.
+    Search(SearchView),
+    /// The active root as the tree and Details show it: what changed.
+    Shelf(ShelfPatch),
+    /// The queue, as it changed: the app's player loads its current track.
+    Queue(QueueView),
+    /// What the app's player is asked to do with the track it holds.
+    Player {
+        /// Play, pause or resume, or again from the start.
+        act: PlayerAct,
+    },
+    /// The music to keep across a restart, as JSON ("" for none): given back by `RestorePlayback`.
+    KeepPlayback {
+        /// What to keep.
+        saved: String,
+    },
+    /// A track played (past half of it, or four minutes): counted where its root counts plays.
+    Played {
+        /// Its root.
+        root: String,
+        /// Its path.
+        path: String,
+    },
+    /// Which file is being written (a save's).
+    Writing(Writing),
+    /// The selection's dialog (F2 draws it).
+    Dialog {
+        /// Shown.
+        open: bool,
+        /// The tab shown.
+        tab: DialogTab,
+        /// The tracks a track's menu opened it on; none: the selection.
+        targets: Option<Vec<String>>,
+        /// The varied fields emptied on every track.
+        confirmed: Vec<String>,
+        /// Whose tags a save changes, in the family library.
+        scope: Scope,
+        /// The BPM found for each of several tracks, by id.
+        bpms: HashMap<String, String>,
+        /// The fields its tracks differ in.
+        varied: Vec<String>,
+        /// How its Delete tab deletes them.
+        way: DeleteWay,
+    },
+    /// The dialog's form, as the engine changed it.
+    DialogForm(TrackMetadata),
+    /// The dialog's Rename tab, while it shows (F2 draws it).
+    Rename {
+        /// What renaming each track would do.
+        plans: Vec<RenamePlan>,
+        /// What reading each track's name would set.
+        reads: Vec<LibraryRead>,
+        /// The fields the pattern reads, once each.
+        fields: Vec<String>,
+        /// The renaming can run.
+        runnable: bool,
+        /// How many files it renames.
+        count: u32,
+        /// How many tracks reading their names changes.
+        read_count: u32,
+        /// Examples from the first track.
+        example: Option<Text>,
+    },
+    /// Files of a root renamed (the queue and the playlists follow: P4 and step 4).
+    Renamed {
+        /// The root.
+        root: String,
+        /// Each file's path before and after.
+        moved: Vec<Moved>,
+    },
+    /// Tracks of a root deleted, after the tracks patch without them (no queue follows yet: P4).
+    Removed {
+        /// The root.
+        root: String,
+        /// Their ids.
+        tracks: Vec<String>,
+    },
+    /// The playlist dialog (F2 draws it).
+    PlaylistDialog(PlaylistDialogView),
+    /// The drop's placeholder and dialog (F2 draws them; nothing is dropped here yet).
+    Drop(DropView),
+    /// "Copy to…" (F2 draws it).
+    Copy(CopyView),
+    /// The album lookup (F2 draws it; its requests are not made here yet).
+    Lookup(LookupView),
+    /// A root's artists' pictures, as they changed (by artist's name; no picture is drawn here yet).
+    Artists {
+        /// The root.
+        root: String,
+        /// Its pictures, by artist.
+        artists: Option<HashMap<String, String>>,
+    },
+    /// A short word that comes and goes by itself: tracks queued.
+    Toast(Text),
+    /// The items of the menu open.
+    Menu {
+        /// Its items, in order.
+        items: Vec<MenuItem>,
+    },
+    /// What a menu's item asks of the interface (its panes, the iPod's and the picture's dialogs).
+    MenuAct(MenuAct),
+    /// A job ended (none is started from here yet: F2's dialogs).
+    JobDone {
+        /// Its number.
+        job: u64,
+        /// Everything done.
+        ok: bool,
+        /// A song someone else saved meanwhile was read again.
+        stale: bool,
+    },
+    /// Who is using the service (none here yet: the app speaks to no server before P5's end).
+    Account(AccountView),
+    /// The people panel (none here yet, as the account).
+    People(PeopleView),
+    /// Sharing, usage and the server's update (none here yet, as the account).
+    Server(ServerView),
+    /// One's own in the family library (none here yet, as the account).
+    Mine(MineView),
+    /// Someone signed in, or signing in was given up.
+    SignedIn {
+        /// Signed in.
+        done: bool,
+    },
+    /// The app starts again (signed out, or the session ended).
+    Reload,
+    /// A server's answer brought a session's token (or ended it): the app keeps it, and gives it
+    /// back with `library_token` when it starts again.
+    SessionToken {
+        /// The server's address.
+        server: String,
+        /// The token; none, forgotten.
+        token: Option<String>,
+    },
+}
+
+/// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
+pub struct LibraryRead {
+    /// The track.
+    pub track_id: String,
+    /// The part of the path the pattern was matched against.
+    pub from: String,
+    /// The tags read, by field (`title`, `trackNumber`…).
+    pub tags: HashMap<String, String>,
+    /// What it would do.
+    pub status: ReadStatus,
+}
+
+impl From<Patch> for LibraryPatch {
+    fn from(patch: Patch) -> Self {
+        match patch {
+            Patch::Roots { roots } => LibraryPatch::Roots { roots },
+            Patch::Tracks {
+                root,
+                reset,
+                put,
+                removed,
+            } => LibraryPatch::Tracks {
+                root,
+                reset,
+                put,
+                removed,
+            },
+            Patch::Playlists { root, playlists } => LibraryPatch::Playlists { root, playlists },
+            Patch::Notice(notice) => LibraryPatch::Notice(notice),
+            Patch::Search(found) => LibraryPatch::Search(found),
+            Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
+            Patch::Queue(view) => LibraryPatch::Queue(*view),
+            Patch::Player { act } => LibraryPatch::Player { act },
+            Patch::Played { root, path } => LibraryPatch::Played { root, path },
+            Patch::KeepPlayback { saved } => LibraryPatch::KeepPlayback { saved },
+            Patch::Writing(writing) => LibraryPatch::Writing(writing),
+            Patch::Dialog(view) => LibraryPatch::Dialog {
+                open: view.open,
+                tab: view.tab,
+                targets: view.targets,
+                confirmed: view.confirmed,
+                scope: view.scope,
+                bpms: view.bpms.into_iter().collect(),
+                varied: view.varied,
+                way: view.way,
+            },
+            Patch::DialogForm(form) => LibraryPatch::DialogForm(*form),
+            Patch::Rename(view) => LibraryPatch::Rename {
+                plans: view.plans,
+                reads: view
+                    .reads
+                    .into_iter()
+                    .map(|read| LibraryRead {
+                        track_id: read.track_id,
+                        from: read.from,
+                        tags: read
+                            .tags
+                            .into_iter()
+                            .map(|(field, value)| (field_name(field), value))
+                            .collect(),
+                        status: read.status,
+                    })
+                    .collect(),
+                fields: view.fields,
+                runnable: view.runnable,
+                count: view.count,
+                read_count: view.read_count,
+                example: view.example,
+            },
+            Patch::Renamed { root, moved } => LibraryPatch::Renamed { root, moved },
+            Patch::Removed { root, tracks } => LibraryPatch::Removed { root, tracks },
+            Patch::PlaylistDialog(view) => LibraryPatch::PlaylistDialog(*view),
+            Patch::Drop(view) => LibraryPatch::Drop(*view),
+            Patch::Copy(view) => LibraryPatch::Copy(view),
+            Patch::Lookup(view) => LibraryPatch::Lookup(*view),
+            Patch::Artists { root, artists } => LibraryPatch::Artists {
+                root,
+                artists: artists.map(|artists| artists.into_iter().collect()),
+            },
+            Patch::Toast(text) => LibraryPatch::Toast(text),
+            Patch::Menu { items } => LibraryPatch::Menu { items },
+            Patch::MenuAct(act) => LibraryPatch::MenuAct(act),
+            Patch::JobDone { job, ok, stale } => LibraryPatch::JobDone { job, ok, stale },
+            Patch::Account(view) => LibraryPatch::Account(*view),
+            Patch::People(view) => LibraryPatch::People(*view),
+            Patch::Server(view) => LibraryPatch::Server(*view),
+            Patch::Mine(view) => LibraryPatch::Mine(*view),
+            Patch::SignedIn { done } => LibraryPatch::SignedIn { done },
+            Patch::Reload => LibraryPatch::Reload,
+        }
+    }
+}
+
+/// What the person did, as an interface reports it (the engine's `Intent`, but for what P3–P5 move).
+pub enum LibraryIntent {
+    /// A tab chosen.
+    SelectRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root read again.
+    RefreshRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root's every file read again.
+    RescanRoot {
+        /// The root.
+        root: String,
+    },
+    /// A tab closed.
+    CloseRoot {
+        /// The root.
+        root: String,
+    },
+    /// A root's `.meta/` written now.
+    FlushMeta {
+        /// The root.
+        root: String,
+    },
+    /// A track shown in the tree (and in Details, with `details`).
+    ShowTrack {
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+        /// Its group shown in Details.
+        details: bool,
+    },
+    /// The interface's words and preferences.
+    Settings(Settings),
+    /// A track picked (`range`: from the anchor).
+    Pick {
+        /// The track.
+        track: String,
+        /// A range.
+        range: bool,
+    },
+    /// Tracks picked or not, together.
+    PickMany {
+        /// The tracks.
+        tracks: Vec<String>,
+        /// Picked.
+        on: bool,
+    },
+    /// Nothing picked.
+    ClearSelection,
+    /// The current row.
+    CurrentRow {
+        /// Its key; none.
+        row: Option<String>,
+    },
+    /// A folder opened or closed.
+    ToggleFolder {
+        /// Its path (`TreeRow::album`).
+        folder: String,
+    },
+    /// A row clicked on a computer: current, a folder opened.
+    FollowRow {
+        /// Its key.
+        row: String,
+    },
+    /// A phone's level entered.
+    EnterLevel {
+        /// Its row's key.
+        row: String,
+    },
+    /// A phone's level left.
+    LeaveLevel {
+        /// Its row's key.
+        row: String,
+    },
+    /// How the active root is listed.
+    SetView {
+        /// The view.
+        view: LibraryView,
+    },
+    /// A track's album or artist shown.
+    GoToGroup {
+        /// The track.
+        track: String,
+        /// Which.
+        group: Group,
+    },
+    /// What is searched.
+    Search {
+        /// The query.
+        query: String,
+    },
+    /// A key in the tree.
+    TreeKey {
+        /// Its name (`ArrowDown`, `Enter`, ` `…).
+        key: String,
+        /// With Shift.
+        shift: bool,
+        /// On a phone's levels.
+        levels: bool,
+    },
+    /// A row's or a track's tracks played, queued or listed.
+    Play {
+        /// The row.
+        row: Option<String>,
+        /// The track.
+        track: Option<String>,
+        /// What to do.
+        how: How,
+    },
+    /// Tracks of a root played from the `at`-th (an album or a list), or in an order of chance.
+    PlayTracks {
+        /// Their root.
+        root: String,
+        /// The tracks, in the order they play.
+        tracks: Vec<String>,
+        /// The one to start from.
+        at: u32,
+        /// The queue's name ("" for none).
+        label: String,
+        /// The one playing pauses or resumes.
+        toggle: bool,
+        /// In an order of chance, named after no list.
+        shuffle: bool,
+    },
+    /// The shuffle key: what is left mixed.
+    ShuffleQueue,
+    /// A track of the queue chosen: it plays (the current one pauses or resumes).
+    QueueAt {
+        /// Its place.
+        at: u32,
+    },
+    /// The next key.
+    QueueNext,
+    /// The previous key.
+    QueuePrevious,
+    /// The current track ended.
+    TrackEnded,
+    /// Whether the music plays, as the app's player says.
+    Playing {
+        /// It plays.
+        on: bool,
+    },
+    /// Where the app's player is in the track it holds (`root:track`), and its length (0 while
+    /// unknown): what counts a play.
+    TrackProgress {
+        /// The track.
+        key: String,
+        /// Seconds into it.
+        at: f64,
+        /// Its length.
+        length: f64,
+    },
+    /// The repeat key.
+    TurnRepeat,
+    /// The music kept before a restart (a `KeepPlayback` patch's text): it plays again from there.
+    RestorePlayback {
+        /// The text kept.
+        saved: Option<String>,
+    },
+    /// How one song follows another.
+    Sound {
+        /// The way.
+        transition: Transition,
+        /// The crossfade's length, in seconds.
+        crossfade_seconds: f64,
+    },
+    /// The answer about a disc waiting to replace the queue (none: nothing changes).
+    AnswerReplace {
+        /// Keep, save first, or replace.
+        choice: Option<Replace>,
+    },
+    /// A track of the queue out (not the current one).
+    RemoveFromQueue {
+        /// Its place.
+        at: u32,
+    },
+    /// A track of the queue moved; `queued`, when given: queued on purpose there, or suggested.
+    MoveInQueue {
+        /// Its place.
+        from: u32,
+        /// Where to.
+        to: u32,
+        /// Queued on purpose there.
+        queued: Option<bool>,
+    },
+    /// Every track after the current one out.
+    ClearUpcoming,
+    /// Every track before the current one out.
+    ClearPlayed,
+    /// The queue emptied.
+    ClearQueue,
+    /// A menu opened: its items come as a `Menu` patch.
+    OpenMenu {
+        /// What it is for.
+        target: MenuFor,
+        /// What only the interface knows yet.
+        facts: MenuFacts,
+    },
+    /// An item of the menu open chosen.
+    ChooseMenu {
+        /// Its id.
+        id: String,
+    },
+    /// The account: signing in to a server, who is in (P5 step 5; its requests are asked natively).
+    Account {
+        /// What is done.
+        act: AccountAct,
+        /// A job waited on: a `JobDone` patch ends it.
+        job: Option<u64>,
+    },
+    /// The people of the server the account speaks to (owners and admins, P6 step 5).
+    People {
+        /// What is done.
+        act: PeopleIntent,
+        /// A job waited on: a `JobDone` patch ends it.
+        job: Option<u64>,
+    },
+    /// The server's parts: sharing one's music, one's usage, its update.
+    Server {
+        /// What is done.
+        act: ServerAct,
+    },
+    /// One's own in the family library: favourites, one's version, one's history.
+    Mine {
+        /// What is done.
+        act: MineAct,
+        /// A job waited on: a `JobDone` patch ends it.
+        job: Option<u64>,
+    },
+    // The dialogs (P6 step 4). A job's number is the app's: its `JobDone` patch ends it.
+    /// The selection's dialog opened on a tab, for a track (a menu's) or the selection.
+    OpenDialog {
+        /// The tab.
+        tab: DialogTab,
+        /// The track; none: the selection.
+        track: Option<String>,
+    },
+    /// The dialog closed.
+    CloseDialog,
+    /// Another of its tabs.
+    DialogTab {
+        /// The tab.
+        tab: DialogTab,
+    },
+    /// A field of its form typed.
+    EditField {
+        /// The field (`title`, `trackNumber`…).
+        field: String,
+        /// What it holds now.
+        value: String,
+    },
+    /// A varied field's "Override" box.
+    ConfirmField {
+        /// The field.
+        field: String,
+        /// Ticked.
+        on: bool,
+    },
+    /// The "Compilation" box.
+    SetCompilation {
+        /// Ticked.
+        on: bool,
+    },
+    /// The form's cover (a data URL), or none: removed.
+    SetCover {
+        /// The picture.
+        cover: Option<String>,
+    },
+    /// The form saved.
+    SaveDialog {
+        /// The job.
+        job: u64,
+    },
+    /// The Rename tab's pattern.
+    RenamePattern {
+        /// The pattern.
+        pattern: String,
+    },
+    /// The Rename tab's way.
+    RenameDirection {
+        /// Which.
+        direction: Direction,
+    },
+    /// The files renamed as the pattern says.
+    RenameTracks {
+        /// The job.
+        job: u64,
+    },
+    /// The tags read from the names as the pattern says.
+    ReadNames {
+        /// The job.
+        job: u64,
+    },
+    /// The dialog's tracks deleted (its Delete tab).
+    DeleteTracks {
+        /// The job.
+        job: u64,
+    },
+    /// The playlist dialog opened.
+    OpenPlaylistDialog {
+        /// What it asks.
+        mode: PlaylistMode,
+        /// The root it is for.
+        root: Option<String>,
+        /// The tracks added.
+        tracks: Vec<String>,
+        /// The playlist renamed or deleted.
+        path: Option<String>,
+        /// Its name.
+        name: String,
+        /// What the tracks are (a menu's words).
+        label: String,
+        /// Over the queue's dialog.
+        sub: bool,
+    },
+    /// The playlist dialog closed.
+    ClosePlaylistDialog,
+    /// The name typed in it.
+    PlaylistName {
+        /// The name.
+        name: String,
+    },
+    /// The root the queue is saved to.
+    PlaylistRoot {
+        /// The root.
+        root: String,
+    },
+    /// Its main key.
+    SubmitPlaylist {
+        /// The job.
+        job: u64,
+    },
+    /// The tracks added to one of the root's playlists.
+    AddToChosenPlaylist {
+        /// The job.
+        job: u64,
+        /// The playlist.
+        path: String,
+    },
+    /// "Copy to…" asked for songs.
+    AskCopy {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+        /// What they are called.
+        label: String,
+    },
+    /// "Copy to…" closed.
+    CloseCopy,
+    /// The songs copied to another tab.
+    CopyTo {
+        /// The tab.
+        root: String,
+    },
+    /// The patterns a drop's songs land by.
+    DropPatterns {
+        /// A song's path.
+        pattern: String,
+        /// What its dropped path gives.
+        read_pattern: String,
+        /// A compilation's path.
+        compilation_pattern: String,
+    },
+    /// A tag typed for a dropped song.
+    DropTag {
+        /// Its place in the dialog.
+        index: u32,
+        /// The tag.
+        tag: TextField,
+        /// What it holds now.
+        value: String,
+    },
+    /// The tags the dropped songs lack read from their paths.
+    ReadDropNames,
+    /// The drop's dialog closed.
+    CloseDrop,
+    /// The dropped songs landed.
+    ConfirmDrop {
+        /// The job.
+        job: u64,
+    },
+    /// Where the lookup looks, and Discogs' token.
+    LookupSettings {
+        /// The sources.
+        sources: Vec<LookupSource>,
+        /// The token ("" for none).
+        token: String,
+    },
+    /// A source of the lookup ticked or not.
+    ToggleLookupSource {
+        /// The source.
+        source: LookupSource,
+        /// Ticked.
+        on: bool,
+    },
+    /// What the lookup looks for.
+    LookupTerms {
+        /// The album.
+        album: Option<String>,
+        /// Its artist.
+        artist: Option<String>,
+    },
+    /// The releases looked for.
+    SearchReleases,
+    /// A release chosen.
+    ChooseRelease {
+        /// Its source.
+        source: LookupSource,
+        /// Its id there.
+        id: String,
+    },
+    /// Back to the releases found.
+    LeaveRelease,
+    /// A tag the release gives ticked or not.
+    ToggleLookupField {
+        /// The tag.
+        field: LookupField,
+        /// Ticked.
+        on: bool,
+    },
+    /// The ids ticked or not.
+    ToggleLookupIds {
+        /// Ticked.
+        on: bool,
+    },
+    /// The release's cover ticked or not.
+    ToggleLookupCover {
+        /// Ticked.
+        on: bool,
+    },
+    /// The tags ticked written.
+    ApplyLookup {
+        /// The job.
+        job: u64,
+    },
+}
+
+impl From<LibraryIntent> for Intent {
+    fn from(intent: LibraryIntent) -> Self {
+        match intent {
+            LibraryIntent::SelectRoot { root } => Intent::SelectRoot { root },
+            LibraryIntent::RefreshRoot { root } => Intent::RefreshRoot { root },
+            LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
+            LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
+            LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
+            LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },
+            LibraryIntent::Settings(settings) => Intent::Settings(settings),
+            LibraryIntent::Pick { track, range } => Intent::Pick { track, range },
+            LibraryIntent::PickMany { tracks, on } => Intent::PickMany { tracks, on },
+            LibraryIntent::ClearSelection => Intent::ClearSelection,
+            LibraryIntent::CurrentRow { row } => Intent::CurrentRow { row },
+            LibraryIntent::ToggleFolder { folder } => Intent::ToggleFolder { folder },
+            LibraryIntent::FollowRow { row } => Intent::FollowRow { row },
+            LibraryIntent::EnterLevel { row } => Intent::EnterLevel { row },
+            LibraryIntent::LeaveLevel { row } => Intent::LeaveLevel { row },
+            LibraryIntent::SetView { view } => Intent::SetView { view },
+            LibraryIntent::GoToGroup { track, group } => Intent::GoToGroup { track, group },
+            LibraryIntent::Search { query } => Intent::Search { query },
+            LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
+            LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
+            LibraryIntent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            } => Intent::PlayTracks {
+                root,
+                tracks,
+                at,
+                label,
+                toggle,
+                shuffle,
+            },
+            LibraryIntent::ShuffleQueue => Intent::ShuffleQueue,
+            LibraryIntent::QueueAt { at } => Intent::QueueAt { at },
+            LibraryIntent::QueueNext => Intent::QueueNext,
+            LibraryIntent::QueuePrevious => Intent::QueuePrevious,
+            LibraryIntent::TrackEnded => Intent::TrackEnded,
+            LibraryIntent::Playing { on } => Intent::Playing { on },
+            LibraryIntent::TrackProgress { key, at, length } => Intent::TrackProgress { key, at, length },
+            LibraryIntent::TurnRepeat => Intent::TurnRepeat,
+            LibraryIntent::RestorePlayback { saved } => Intent::RestorePlayback { saved },
+            LibraryIntent::Sound {
+                transition,
+                crossfade_seconds,
+            } => Intent::Sound {
+                transition: serde_json::to_value(transition).unwrap_or_default(),
+                crossfade_seconds: crossfade_seconds.into(),
+            },
+            LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
+            LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
+            LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },
+            LibraryIntent::ClearUpcoming => Intent::ClearUpcoming,
+            LibraryIntent::ClearPlayed => Intent::ClearPlayed,
+            LibraryIntent::ClearQueue => Intent::ClearQueue,
+            LibraryIntent::OpenMenu { target, facts } => Intent::OpenMenu { target, facts },
+            LibraryIntent::ChooseMenu { id } => Intent::ChooseMenu { id },
+            LibraryIntent::Account { act, job } => Intent::Account { act, job },
+            LibraryIntent::People { act, job } => Intent::People { act: act.into(), job },
+            LibraryIntent::Server { act } => Intent::Server { act },
+            LibraryIntent::Mine { act, job } => Intent::Mine { act, job },
+            LibraryIntent::OpenDialog { tab, track } => Intent::OpenDialog { tab, track },
+            LibraryIntent::CloseDialog => Intent::CloseDialog,
+            LibraryIntent::DialogTab { tab } => Intent::DialogTab { tab },
+            LibraryIntent::EditField { field, value } => Intent::EditField { field, value },
+            LibraryIntent::ConfirmField { field, on } => Intent::ConfirmField { field, on },
+            LibraryIntent::SetCompilation { on } => Intent::SetCompilation { on },
+            LibraryIntent::SetCover { cover } => Intent::SetCover { cover },
+            LibraryIntent::SaveDialog { job } => Intent::SaveDialog { job },
+            LibraryIntent::RenamePattern { pattern } => Intent::RenamePattern { pattern },
+            LibraryIntent::RenameDirection { direction } => Intent::RenameDirection { direction },
+            LibraryIntent::RenameTracks { job } => Intent::RenameTracks { job },
+            LibraryIntent::ReadNames { job } => Intent::ReadNames { job },
+            LibraryIntent::DeleteTracks { job } => Intent::DeleteTracks { job },
+            LibraryIntent::OpenPlaylistDialog {
+                mode,
+                root,
+                tracks,
+                path,
+                name,
+                label,
+                sub,
+            } => Intent::OpenPlaylistDialog {
+                mode,
+                root,
+                tracks,
+                path,
+                name,
+                label,
+                sub,
+            },
+            LibraryIntent::ClosePlaylistDialog => Intent::ClosePlaylistDialog,
+            LibraryIntent::PlaylistName { name } => Intent::PlaylistName { name },
+            LibraryIntent::PlaylistRoot { root } => Intent::PlaylistRoot { root },
+            LibraryIntent::SubmitPlaylist { job } => Intent::SubmitPlaylist { job },
+            LibraryIntent::AddToChosenPlaylist { job, path } => Intent::AddToChosenPlaylist { job, path },
+            LibraryIntent::AskCopy { root, tracks, label } => Intent::AskCopy { root, tracks, label },
+            LibraryIntent::CloseCopy => Intent::CloseCopy,
+            LibraryIntent::CopyTo { root } => Intent::CopyTo { root },
+            LibraryIntent::DropPatterns {
+                pattern,
+                read_pattern,
+                compilation_pattern,
+            } => Intent::DropPatterns {
+                pattern,
+                read_pattern,
+                compilation_pattern,
+            },
+            LibraryIntent::DropTag { index, tag, value } => Intent::DropTag { index, tag, value },
+            LibraryIntent::ReadDropNames => Intent::ReadDropNames,
+            LibraryIntent::CloseDrop => Intent::CloseDrop,
+            LibraryIntent::ConfirmDrop { job } => Intent::ConfirmDrop { job },
+            LibraryIntent::LookupSettings { sources, token } => Intent::LookupSettings { sources, token },
+            LibraryIntent::ToggleLookupSource { source, on } => Intent::ToggleLookupSource { source, on },
+            LibraryIntent::LookupTerms { album, artist } => Intent::LookupTerms { album, artist },
+            LibraryIntent::SearchReleases => Intent::SearchReleases,
+            LibraryIntent::ChooseRelease { source, id } => Intent::ChooseRelease { source, id },
+            LibraryIntent::LeaveRelease => Intent::LeaveRelease,
+            LibraryIntent::ToggleLookupField { field, on } => Intent::ToggleLookupField { field, on },
+            LibraryIntent::ToggleLookupIds { on } => Intent::ToggleLookupIds { on },
+            LibraryIntent::ToggleLookupCover { on } => Intent::ToggleLookupCover { on },
+            LibraryIntent::ApplyLookup { job } => Intent::ApplyLookup { job },
+        }
+    }
+}
+
+/// What the people panel does here (P6 step 5): the people read, added, given another role or
+/// removed. The rest of the engine's `PeopleAct` (email, the instance's settings, the trash, the
+/// backups) is the web's and the desktop app's panel for now.
+pub enum PeopleIntent {
+    /// Shown: the people (and, owners, the settings) read.
+    Show,
+    /// No longer shown.
+    Hide,
+    /// The people read again.
+    LoadPeople,
+    /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
+    AddPerson {
+        name: String,
+        email: String,
+        role: Role,
+        lang: String,
+    },
+    /// Someone's role changed.
+    SetRole { id: u64, role: Role, lang: String },
+    /// Someone removed.
+    RemovePerson { id: u64 },
+}
+
+impl From<PeopleIntent> for PeopleAct {
+    fn from(intent: PeopleIntent) -> Self {
+        match intent {
+            PeopleIntent::Show => PeopleAct::Show,
+            PeopleIntent::Hide => PeopleAct::Hide,
+            PeopleIntent::LoadPeople => PeopleAct::LoadPeople,
+            PeopleIntent::AddPerson {
+                name,
+                email,
+                role,
+                lang,
+            } => PeopleAct::AddPerson {
+                name,
+                email,
+                role,
+                lang,
+            },
+            PeopleIntent::SetRole { id, role, lang } => PeopleAct::UpdatePerson {
+                id,
+                name: None,
+                email: None,
+                role: Some(role),
+                quota: None,
+                lang,
+            },
+            PeopleIntent::RemovePerson { id } => PeopleAct::RemovePerson { id },
+        }
+    }
+}
+
+/// How the session file names a root whose music is on a server: `jackbird-server:<shelf>|<address>`
+/// (no shelf: one's own).
+const SERVER_MARK: &str = "jackbird-server:";
+
+fn server_mark(server: &str, shelf: Option<u64>) -> String {
+    format!(
+        "{SERVER_MARK}{}|{server}",
+        shelf.map(|shelf| shelf.to_string()).unwrap_or_default()
+    )
+}
+
+fn server_of_mark(path: &str) -> Option<(String, Option<u64>)> {
+    let (shelf, server) = path.strip_prefix(SERVER_MARK)?.split_once('|')?;
+    let shelf = if shelf.is_empty() {
+        None
+    } else {
+        Some(shelf.parse().ok()?)
+    };
+    Some((server.to_string(), shelf))
+}
+
+/// The outputs in the order the engine gave them (its native effects finish on threads of their own).
+struct Order {
+    next: u64,
+    waiting: BTreeMap<u64, Sent>,
+}
+
+pub(crate) struct Bridge {
+    host: LibraryHost,
+    patches: StreamSink<Vec<LibraryPatch>>,
+    order: Mutex<Order>,
+    /// Where the session is kept, once the app named it (`restore_library`).
+    keeping: Mutex<Option<Keeping>>,
+    /// Each open folder's path (a phone's: its `content://` address), by root.
+    paths: Mutex<HashMap<String, String>>,
+    /// Each open folder, by root.
+    folders: Mutex<HashMap<String, jackbird_core::Root>>,
+    /// Where the covers a folder could not keep are kept (beside the session).
+    covers: Mutex<Option<PathBuf>>,
+    /// The app's player, following the queue (P6 step 3).
+    pub(crate) playing: Arc<Playing>,
+    /// Where the music is kept across a restart (beside the session).
+    playback: Mutex<Option<PathBuf>>,
+    /// The files dropped from the system, by the handle the engine knows them by.
+    dropped: Mutex<HashMap<String, PathBuf>>,
+    /// The roots whose music is on a server (its address, and someone's shelf), by root.
+    servers: Mutex<HashMap<String, (String, Option<u64>)>>,
+    /// Where a server's songs are downloaded to be played (beside the session; emptied at start).
+    songs: Mutex<Option<PathBuf>>,
+    /// The songs being downloaded, by their queue key.
+    fetching: Mutex<HashSet<String>>,
+}
+
+/// A lock, even if a thread that held it panicked.
+fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
+
+impl Bridge {
+    /// Sends what the engine gave, in order, and answers the effects it handed to the interface.
+    fn deliver(&self, sent: Sent) {
+        let mut answers = Vec::new();
+        let mut told = Vec::new();
+        {
+            let mut order = self.order.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let seq = sent.seq;
+            order.waiting.insert(seq, sent);
+            loop {
+                let next = order.next;
+                let Some(one) = order.waiting.remove(&next) else { break };
+                order.next += 1;
+                self.keep_covers(&one.covers);
+                let tokens = one.tokens.into_iter().map(|kept| LibraryPatch::SessionToken {
+                    server: kept.server,
+                    token: kept.token,
+                });
+                // The player follows the queue, in the order the engine sent it, before the app draws it.
+                for patch in &one.patches {
+                    match patch {
+                        Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
+                        Patch::Player { act } => told.extend(self.playing.act(*act)),
+                        Patch::KeepPlayback { saved } => self.keep_playback(saved),
+                        _ => {}
+                    }
+                }
+                // A session kept first: what follows may need it.
+                let patches: Vec<LibraryPatch> =
+                    tokens.chain(one.patches.into_iter().map(LibraryPatch::from)).collect();
+                if !patches.is_empty() {
+                    let _ = self.patches.add(patches);
+                }
+                answers.extend(one.requests.into_iter().filter_map(|request| {
+                    self.answer(request.id, &request.effect).map(|outcome| Done {
+                        id: request.id,
+                        outcome,
+                    })
+                }));
+            }
+        }
+        for done in answers {
+            let next = self.host.input(Input::Done(done));
+            self.deliver(next);
+        }
+        for intent in told {
+            self.tell(intent);
+        }
+    }
+
+    /// Sends the engine something (what the player said), and delivers what it gives.
+    pub(crate) fn tell(&self, intent: Intent) {
+        let sent = self.host.input(Input::Intent(intent));
+        self.deliver(sent);
+    }
+
+    /// The music to keep across a restart, written beside the session ("" for none: removed).
+    fn keep_playback(&self, saved: &str) {
+        let Some(file) = held(&self.playback).clone() else {
+            return;
+        };
+        let _ = if saved.is_empty() {
+            std::fs::remove_file(&file)
+        } else {
+            std::fs::write(&file, saved)
+        };
+    }
+
+    /// An effect the host handed to the interface, answered; none when no outcome is waited for.
+    fn answer(&self, id: u64, effect: &Effect) -> Option<Outcome> {
+        match effect {
+            Effect::Keep { session } => {
+                if let Some(keeping) = held(&self.keeping).as_ref() {
+                    let paths = held(&self.paths);
+                    let servers = held(&self.servers);
+                    // A root on a server is kept by its address (and shelf), reopened as it was.
+                    let path_of = |id: &str| {
+                        paths
+                            .get(id)
+                            .cloned()
+                            .or_else(|| servers.get(id).map(|(server, shelf)| server_mark(server, *shelf)))
+                    };
+                    // Not kept this time: the last one stays, and the next change tries again.
+                    let _ = keeping.keep(session, path_of);
+                }
+                None
+            }
+            Effect::Release { root } => {
+                held(&self.paths).remove(root);
+                held(&self.folders).remove(root);
+                held(&self.servers).remove(root);
+                None
+            }
+            Effect::Export { .. } => None,
+            Effect::CopyIn { root, song, path, tags } => {
+                self.land(id, root, song, path, tags);
+                None
+            }
+            _ => Some(Outcome::Failed {
+                code: "unsupported".into(),
+                message: "only a folder of this device can be opened here".into(),
+            }),
+        }
+    }
+
+    /// A song written into a folder, on a thread of its own: its outcome given when it is.
+    fn land(&self, id: u64, root: &str, song: &SongSource, path: &str, tags: &TrackMetadata) {
+        let paths = held(&self.paths);
+        let folders = held(&self.folders);
+        let source = match song {
+            SongSource::Dropped { handle } => held(&self.dropped).get(handle).cloned().map(Source::Path),
+            SongSource::Track { root, path } => {
+                folders.get(root).map(|folder| Source::In(folder.clone(), path.clone()))
+            }
+        };
+        let target = folders.get(root).cloned();
+        drop(folders);
+        // A cover held by reference: in the folder it comes from, the one it lands in, or the app's.
+        let mut covers: Vec<PathBuf> = match song {
+            SongSource::Track { root, .. } => paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)),
+            SongSource::Dropped { .. } => None,
+        }
+        .into_iter()
+        .collect();
+        covers.extend(paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)));
+        covers.extend(held(&self.covers).clone());
+        drop(paths);
+        let (path, tags) = (path.to_string(), tags.clone());
+        std::thread::spawn(move || {
+            let outcome = match (source, target) {
+                (Some(source), Some(target)) => crate::landing::land(&source, &target, &path, &tags, &covers),
+                _ => Outcome::Copied {
+                    result: CopyResult::Failed,
+                    why: "its folder is not open".into(),
+                },
+            };
+            if let Ok(bridge) = bridge() {
+                let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+                bridge.deliver(sent);
+            }
+        });
+    }
+
+    /// Files dropped from the system: the drop's dialog opens at once, and their songs are read for it
+    /// on a thread of their own.
+    fn drop_files(&self, paths: Vec<String>) {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        self.tell(Intent::DropStarted);
+        std::thread::spawn(move || {
+            let first = NEXT.fetch_add(1 << 20, Ordering::Relaxed);
+            let (handles, songs, left_out) = crate::landing::read_dropped(&paths, first);
+            let Ok(bridge) = bridge() else { return };
+            {
+                let mut dropped = held(&bridge.dropped);
+                dropped.clear();
+                dropped.extend(handles);
+            }
+            bridge.tell(Intent::DropRead {
+                songs,
+                left_out,
+                error: None,
+            });
+        });
+    }
+
+    /// Covers a folder could not keep (it may not be written): kept in the app's folder, by name.
+    fn keep_covers(&self, covers: &[CoverJson]) {
+        let Some(folder) = held(&self.covers).clone() else {
+            return;
+        };
+        for cover in covers {
+            let at = folder.join(&cover.name);
+            if at.exists() || cover.name.contains(['/', '\\']) {
+                continue;
+            }
+            if let Some(bytes) = jackbird_core::base64_decode(&cover.data) {
+                let _ = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&at, bytes));
+            }
+        }
+    }
+
+    /// A queue's track as a file of this device: a folder's, at once; a server's, once downloaded
+    /// (on a thread of its own; the player hears when it is here).
+    fn file_of(&self, root: &str, track: &str) -> File {
+        let folder = held(&self.folders).get(root).cloned();
+        if let Some(folder) = folder {
+            // A phone's folder's file is played at its `content://` address.
+            return match folder.media(track) {
+                Ok(at) => File::Here(PathBuf::from(at)),
+                Err(_) => File::Missing,
+            };
+        }
+        if !held(&self.servers).contains_key(root) {
+            return File::Missing;
+        }
+        let to = self.song_file(root, track);
+        if to.is_file() {
+            return File::Here(to);
+        }
+        let key = format!("{root}:{track}");
+        if held(&self.fetching).insert(key.clone()) {
+            let (root, track) = (root.to_string(), track.to_string());
+            std::thread::spawn(move || {
+                let Ok(bridge) = bridge() else { return };
+                let got = bridge.host.server_song(&root, &track, &to);
+                held(&bridge.fetching).remove(&key);
+                match got {
+                    Some(Ok(_)) => bridge.playing.arrived(&key),
+                    Some(Err(why)) => bridge.playing.lost(&key, why),
+                    None => bridge.playing.lost(&key, "its server's music is closed".into()),
+                }
+            });
+        }
+        File::Coming
+    }
+
+    /// Where a server's song is downloaded: a name of its own (its root and path hashed), its
+    /// extension kept (the player knows a file by it).
+    fn song_file(&self, root: &str, track: &str) -> PathBuf {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (root, track).hash(&mut hasher);
+        let extension = Path::new(track)
+            .extension()
+            .map(|extension| extension.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let folder = held(&self.songs)
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"));
+        folder.join(format!("{:016x}.{extension}", hasher.finish()))
+    }
+
+    /// Adds the music on a server as a root (in front, or behind as a session restores): one's
+    /// own, or someone's shared with one (`shelf`). Its effects are asked there by the host.
+    fn add_server(
+        &self,
+        server: &str,
+        shelf: Option<u64>,
+        label: String,
+        kept: Option<KeptRoot>,
+        activate: bool,
+    ) -> String {
+        let id = kept.as_ref().map_or_else(made_id, |kept| kept.id.clone());
+        let label = kept.as_ref().map_or(label, |kept| kept.label.clone());
+        self.host.on_server(id.clone(), server, shelf);
+        held(&self.servers).insert(id.clone(), (server.to_string(), shelf));
+        let sent = self.host.input(Input::Intent(Intent::AddRoot {
+            id: Some(id.clone()),
+            label,
+            caps: Caps {
+                listed: true,
+                family: true,
+                shared: shelf.is_some(),
+                ..Caps::default()
+            },
+            view: kept.as_ref().map(|kept| kept.view),
+            expanded_albums: kept.as_ref().map_or_else(Vec::new, |kept| kept.expanded_albums.clone()),
+            active_row_key: kept.and_then(|kept| kept.active_row_key),
+            activate,
+        }));
+        self.deliver(sent);
+        // Its plays are counted there, and one's own acts on its songs asked there.
+        self.tell(Intent::RootOnServer {
+            root: id.clone(),
+            server: server.to_string(),
+            shelf,
+        });
+        id
+    }
+
+    /// Opens a folder natively and adds it as a root (in front, or behind as a session restores).
+    fn add_folder(&self, path: &str, kept: Option<KeptRoot>, activate: bool) -> Result<String, String> {
+        // A folder from Android's picker is a `content://` tree, reached through the app's plugin.
+        let root = if path.starts_with("content://") {
+            crate::tree::PhoneTree::open(path)
+                .map(|tree| jackbird_core::Root::tree(Arc::new(tree)))
+                .map_err(|error| error.to_string())?
+        } else {
+            jackbird_core::Root::open(path).map_err(|error| error.to_string())?
+        };
+        let id = kept.as_ref().map_or_else(made_id, |kept| kept.id.clone());
+        let label = kept.as_ref().map_or_else(|| root.name(), |kept| kept.label.clone());
+        self.host.native(id.clone(), root.clone());
+        held(&self.paths).insert(id.clone(), path.to_string());
+        held(&self.folders).insert(id.clone(), root);
+        let sent = self.host.input(Input::Intent(Intent::AddRoot {
+            id: Some(id.clone()),
+            label,
+            caps: Caps {
+                bulk: true,
+                sums: true,
+                ..Caps::default()
+            },
+            view: kept.as_ref().map(|kept| kept.view),
+            expanded_albums: kept.as_ref().map_or_else(Vec::new, |kept| kept.expanded_albums.clone()),
+            active_row_key: kept.and_then(|kept| kept.active_row_key),
+            activate,
+        }));
+        self.deliver(sent);
+        Ok(id)
+    }
+}
+
+/// A new root's id, unique across runs: a restored root keeps its id, a new one must not take it.
+fn made_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis());
+    format!("flutter-{now}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+pub(crate) fn bridge() -> Result<&'static Arc<Bridge>, String> {
+    BRIDGE.get().ok_or_else(|| "the library is not started".into())
+}
+
+/// Starts the library (once): every change to its view models goes to `patches`. Its first batch
+/// is empty and says the library answers from now on: each call runs on a thread of the bridge's
+/// pool, so one Dart makes after this one may run before it, and would find no library (Dart waits
+/// for that batch, `LibraryModel.started`). Started again, the new stream gets that batch alone.
+pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
+    let mut fresh = Some(patches);
+    let bridge = BRIDGE.get_or_init(|| {
+        let patches = fresh.take().expect("taken once");
+        let started: Arc<OnceLock<Arc<Bridge>>> = Arc::new(OnceLock::new());
+        let later = Arc::clone(&started);
+        let host = LibraryHost::start(move |sent| {
+            if let Some(bridge) = later.get() {
+                bridge.deliver(sent);
+            }
+        });
+        let files: Files = Box::new(|root, track| match bridge() {
+            Ok(bridge) => bridge.file_of(root, track),
+            Err(_) => File::Missing,
+        });
+        let tell: Tell = Box::new(|intent| {
+            if let Ok(bridge) = bridge() {
+                bridge.tell(intent);
+            }
+        });
+        // The phone's player when Dart hands it calls (Android); else the desktop's.
+        #[cfg(not(target_os = "android"))]
+        let playing = if crate::api::phone::listened() {
+            Playing::with(crate::api::phone::sound, files, tell)
+        } else {
+            Playing::start(crate::api::player::outputs(), files, tell)
+        };
+        #[cfg(target_os = "android")]
+        let playing = Playing::with(crate::api::phone::sound, files, tell);
+        let bridge = Arc::new(Bridge {
+            host,
+            patches,
+            order: Mutex::new(Order {
+                next: 1,
+                waiting: BTreeMap::new(),
+            }),
+            keeping: Mutex::new(None),
+            paths: Mutex::new(HashMap::new()),
+            folders: Mutex::new(HashMap::new()),
+            covers: Mutex::new(None),
+            playing,
+            playback: Mutex::new(None),
+            dropped: Mutex::new(HashMap::new()),
+            servers: Mutex::new(HashMap::new()),
+            songs: Mutex::new(None),
+            fetching: Mutex::new(HashSet::new()),
+        });
+        let _ = started.set(Arc::clone(&bridge));
+        bridge
+    });
+    let _ = match fresh {
+        Some(again) => again.add(Vec::new()),
+        None => bridge.patches.add(Vec::new()),
+    };
+}
+
+/// Opens a folder of this device as a tab in front, read natively: its root's id.
+pub fn open_library_folder(path: String) -> Result<String, String> {
+    bridge()?.add_folder(&path, None, true)
+}
+
+/// Opens the music on a server as a tab in front: one's own (`shelf` none), or someone's shared
+/// with one; named `label`. Its id.
+pub fn open_server_library(server: String, shelf: Option<u64>, label: String) -> Result<String, String> {
+    Ok(bridge()?.add_server(&server, shelf, label, None, true))
+}
+
+/// Someone's music shared with one on a server: whose (their id, the shelf) and their name.
+pub struct SharedShelf {
+    pub shelf: u64,
+    pub name: String,
+}
+
+/// The music shared with one on a server (with the session kept for it).
+pub fn library_shelves(server: String) -> Result<Vec<SharedShelf>, String> {
+    let answer = bridge()?.host.ask_server(&server, "library/shelves")?;
+    Ok(answer
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|shelf| {
+            Some(SharedShelf {
+                shelf: shelf["shelf"].as_u64()?,
+                name: shelf["name"].as_str().unwrap_or_default().to_string(),
+            })
+        })
+        .collect())
+}
+
+/// The session is kept in `file` from now on; what it holds is reopened first (each folder still
+/// there, behind the others) and the one kept in front put back there: the ids reopened.
+pub fn restore_library(file: String) -> Result<Vec<String>, String> {
+    let bridge = bridge()?;
+    let keeping = Keeping::new(&file);
+    let kept = keeping.read();
+    let mut reopened = Vec::new();
+    let data = Path::new(&file).parent().map(Path::to_path_buf);
+    *held(&bridge.covers) = data.as_ref().map(|folder| folder.join("covers"));
+    bridge.host.covers_at(data.as_ref().map(|folder| folder.join("covers")));
+    // A server's songs are downloaded afresh each run (one may have changed there since).
+    if let Some(songs) = data.as_ref().map(|folder| folder.join("songs")) {
+        let _ = std::fs::remove_dir_all(&songs);
+        *held(&bridge.songs) = Some(songs);
+    }
+    for folder in kept.roots {
+        // Music on a server: reopened as it was (asked there once someone is in).
+        if let Some((server, shelf)) = server_of_mark(&folder.path) {
+            reopened.push(bridge.add_server(&server, shelf, String::new(), Some(folder.root), false));
+            continue;
+        }
+        // A folder gone (unplugged, deleted) is not reopened: the next keep forgets it.
+        if let Ok(id) = bridge.add_folder(&folder.path, Some(folder.root), false) {
+            reopened.push(id);
+        }
+    }
+    *held(&bridge.keeping) = Some(keeping);
+    let sent = bridge.host.input(Input::Intent(Intent::Restored {
+        active: kept.active_root_id,
+    }));
+    bridge.deliver(sent);
+    // The music kept before the app closed, once its folders are open again: the same queue and
+    // track, at the same second, playing if it was.
+    let playback = Path::new(&file).with_file_name("playback.json");
+    let saved = std::fs::read_to_string(&playback).ok();
+    *held(&bridge.playback) = Some(playback);
+    if saved.is_some() {
+        bridge.tell(Intent::RestorePlayback { saved });
+    }
+    Ok(reopened)
+}
+
+/// Something the person did.
+pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
+    let bridge = bridge()?;
+    let sent = bridge.host.input(Input::Intent(intent.into()));
+    bridge.deliver(sent);
+    Ok(())
+}
+
+/// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens
+/// on the tab in front, and their songs' tags are read for it.
+pub fn library_drop(paths: Vec<String>) -> Result<(), String> {
+    bridge()?.drop_files(paths);
+    Ok(())
+}
+
+/// Whether the folders' `.meta/` may be written.
+pub fn library_may_write(may: bool) -> Result<(), String> {
+    bridge()?.host.may_write(may);
+    Ok(())
+}
+
+/// The session's token the app keeps for a server (none: no session there): the engine's requests
+/// to that server send it.
+pub fn library_token(server: String, token: Option<String>) -> Result<(), String> {
+    bridge()?.host.token(&server, token);
+    Ok(())
+}
+
+/// The file of a cover as the library holds it (`jackbird-cover:<name>`): in its folder's
+/// `.meta/covers/`, else among those the app keeps; none for another (a data URL is drawn as it is).
+#[frb(sync)]
+pub fn cover_file(root: String, cover: String) -> Option<String> {
+    let name = cover.strip_prefix("jackbird-cover:")?;
+    if name.contains(['/', '\\']) || name.starts_with('.') {
+        return None;
+    }
+    let bridge = bridge().ok()?;
+    let in_folder = held(&bridge.paths)
+        .get(&root)
+        .map(|path| Path::new(path).join(COVERS_DIR).join(name));
+    let kept = held(&bridge.covers).as_ref().map(|folder| folder.join(name));
+    in_folder
+        .into_iter()
+        .chain(kept)
+        .find(|at| at.is_file())
+        .map(|at| at.to_string_lossy().into_owned())
+}

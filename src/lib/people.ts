@@ -5,24 +5,28 @@
 // address) and off. The service decides what each role may; this only asks.
 // Shown as tabs of the server's details (views/server-details.html, views/people-panels.html). See
 // RECORD/2026-08-11.musikmatch-rust-migration.WIP.md (2026-11-09, 10:45 to 11:57).
+//
+// P5, step 2 (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md): the panel is the engine's
+// (crates/ui-engine/src/library/people.rs), which asks the server through the `service` effect
+// lib/account.ts runs, and follows the scrub and the export while they run. Its `people` patches
+// fill the store below; only the tab shown is the page's.
 
 import { $reactive } from "jq79";
 import type { Role } from "../helpers/roles";
 import type { Me } from "./account";
 import { preferences } from "./preferences";
-import { post, serviceJson, setServiceToken, usesToken } from "./sources/service";
+import { act, job, onPeople } from "./ui-engine/library";
+import type { Backups, Change, InstanceSettings, PeopleAct, SmtpShown, TrashedSong } from "./ui-engine/library-wire";
+import { say } from "./ui-engine/index";
 
+export type { Backups, Change, SmtpShown, TrashedSong };
+export type Settings = InstanceSettings;
 export type PeopleTab = "people" | "signin" | "log" | "trash" | "backups";
-export type TrashedSong = { id: number; path: string; by: string; at: number };
-export type JobState = { running: boolean; done: number; total: number; at: number | null; result: unknown; error: string | null };
-export type Backups = { folder: string; snapshots: string[]; scrub: JobState; export: JobState };
-export type Change = { at: number; person: string; action: string; root: string; path: string };
-export type SmtpShown = { host: string; port: number; security: string; username: string; from: string; password: boolean };
-export type Settings = { signin: boolean; address: string; network: boolean; proxies: string[] };
 
 export const people = $reactive({
   /** Whether the server's details show it (its jobs are followed only then). */
   open: false,
+  /** The tab shown: the page's own. */
   tab: "people" as PeopleTab,
   list: [] as Me[],
   log: [] as Change[],
@@ -35,170 +39,75 @@ export const people = $reactive({
   trash: [] as TrashedSong[],
   /** Its snapshots, scrub and export (F4). */
   backups: null as Backups | null,
-  /** Turning sign-in on: the address the code went to, and the attempt. */
+  /** Turning sign-in on: the address the code went to, once it was sent. */
   setupEmail: "",
-  setupAttempt: ""
+  setupAsked: false
 });
 
-async function busy<T>(work: () => Promise<T>, notice = ""): Promise<T | undefined> {
-  people.busy = true;
-  people.error = "";
-  people.notice = "";
-  try {
-    const answer = await work();
-    people.notice = notice;
-    return answer;
-  } catch (error) {
-    people.error = error instanceof Error ? error.message : String(error);
-    return undefined;
-  } finally {
-    people.busy = false;
-  }
-}
+onPeople((view) => {
+  const { error, notice, ...rest } = view;
+  Object.assign(people, rest, { error: error ? say(error) : "", notice: notice ? say(notice) : "" });
+});
 
-/** Shows it, loading what an owner or admin sees. */
-export async function showPeople(owner: boolean): Promise<void> {
-  people.open = true;
-  people.error = "";
-  people.notice = "";
-  await Promise.all([
-    loadPeople(),
-    serviceJson<SmtpShown | null>("smtp").then((smtp) => (people.smtp = smtp)).catch(() => undefined),
-    owner ? serviceJson<Settings>("settings").then((settings) => (people.settings = settings)).catch(() => undefined) : undefined
-  ]);
-}
+const tell = (what: PeopleAct): void => act({ type: "people", act: what });
+/** An act whose request is waited for: whether it went through. */
+const settle = async (what: PeopleAct): Promise<boolean> => (await job((id) => ({ type: "people", act: what, job: id }))).ok;
+
+/** Shows it, loading what an owner or admin sees (the settings: owners). */
+export const showPeople = (): void => tell({ type: "show" });
 
 /** No longer shown: its jobs stop being followed. */
-export function hidePeople(): void {
-  people.open = false;
-}
+export const hidePeople = (): void => tell({ type: "hide" });
 
-export async function loadPeople(): Promise<void> {
-  const list = await serviceJson<Me[]>("people").catch(() => null);
-  if (list) people.list = list;
-}
+export const loadPeople = (): void => tell({ type: "loadPeople" });
 
-export async function loadLog(): Promise<void> {
-  const log = await serviceJson<Change[]>("log").catch(() => null);
-  if (log) people.log = log;
-}
-
-type Saved = { person: Me; invited: boolean; token?: string };
+export const loadLog = (): void => tell({ type: "loadLog" });
 
 /** Adds someone: a profile with sign-in off, an invitation by email with it on. */
-export async function addPerson(name: string, email: string, role: Role, invitedNotice: string): Promise<boolean> {
-  const saved = await busy(() => serviceJson<Saved>("people", post({ name, email: email || null, role, lang: preferences.language })));
-  if (saved) {
-    // The one person of an open instance gets a session with the second (the desktop app keeps its token).
-    if (saved.token && usesToken()) setServiceToken(saved.token);
-    people.notice = saved.invited ? invitedNotice : "";
-    await loadPeople();
-  }
-  return Boolean(saved);
-}
+export const addPerson = (name: string, email: string, role: Role): Promise<boolean> =>
+  settle({ type: "addPerson", name, email, role, lang: preferences.language });
 
 /** Changes someone's name, address, role or quota (bytes; null: none). */
-export async function updatePerson(id: number, change: { name?: string; email?: string; role?: Role; quota?: number | null }, invitedNotice: string): Promise<boolean> {
-  const saved = await busy(() => serviceJson<Saved>("people/update", post({ id, ...change, lang: preferences.language })));
-  if (saved?.invited) people.notice = invitedNotice;
-  await loadPeople();
-  return Boolean(saved);
-}
+export const updatePerson = (id: number, change: { name?: string; email?: string; role?: Role; quota?: number | null }): Promise<boolean> =>
+  settle({ type: "updatePerson", id, ...change, lang: preferences.language });
 
-export async function removePerson(id: number): Promise<void> {
-  await busy(() => serviceJson("people/remove", post({ id })));
-  await loadPeople();
-}
+export const removePerson = (id: number): Promise<boolean> => settle({ type: "removePerson", id });
 
 export type SmtpForm = { host: string; port: number; security: string; username: string; password: string; from: string };
 
 /** Saves SMTP; an empty password keeps the one there is. */
-export async function saveSmtp(form: SmtpForm, savedNotice: string): Promise<void> {
-  const body: Record<string, unknown> = { ...form };
-  if (!form.password) delete body.password;
-  const smtp = await busy(() => serviceJson<SmtpShown>("smtp", post(body)), savedNotice);
-  if (smtp) people.smtp = smtp;
-}
+export const saveSmtp = (form: SmtpForm): Promise<boolean> => settle({ type: "saveSmtp", ...form });
 
-export async function testSmtp(to: string, sentNotice: string): Promise<void> {
-  await busy(() => serviceJson("smtp/test", post({ to })), sentNotice);
-}
+export const testSmtp = (to: string): Promise<boolean> => settle({ type: "testSmtp", to });
 
-/** Saves the instance's address and whether the home network reaches it. */
-export async function saveSettings(change: Partial<Settings>, savedNotice: string): Promise<void> {
-  const settings = await busy(() => serviceJson<Settings>("settings", post(change)), savedNotice);
-  if (settings) people.settings = settings;
-}
+/** Saves the instance's address, or whether the home network reaches it. */
+export const saveSettings = (change: { address?: string; network?: boolean }): Promise<boolean> => settle({ type: "saveSettings", ...change });
 
 /** Turning sign-in on, first step: a code to the owner's own address. */
-export async function sendSetupCode(email: string): Promise<void> {
-  const answer = await busy(() => serviceJson<{ attempt: string }>("setup/email", post({ email, lang: preferences.language })));
-  if (answer) {
-    people.setupEmail = email;
-    people.setupAttempt = answer.attempt;
-  }
-}
+export const sendSetupCode = (email: string): Promise<boolean> => settle({ type: "sendSetupCode", email, lang: preferences.language });
 
 /** Turning sign-in on, second step: the code typed back. Sessions end, so the page starts again. */
-export async function confirmSetupCode(code: string): Promise<void> {
-  const answer = await busy(() => serviceJson("setup/code", post({ attempt: people.setupAttempt, code, lang: preferences.language })));
-  if (answer) location.reload();
-}
+export const confirmSetupCode = (code: string): Promise<boolean> => settle({ type: "confirmSetupCode", code, lang: preferences.language });
 
-export function cancelSetup(): void {
-  people.setupAttempt = "";
-  people.setupEmail = "";
-}
+export const cancelSetup = (): void => tell({ type: "cancelSetup" });
 
 /** Turns sign-in off: people are profiles again, and it answers on the machine only. */
-export async function signinOff(): Promise<void> {
-  const answer = await busy(() => serviceJson("signin", post({ on: false })));
-  if (answer) location.reload();
-}
+export const signinOff = (): Promise<boolean> => settle({ type: "signinOff" });
 
 // ─── The library's safety (F4) ───────────────────────────────────────────────
 
-export async function loadTrash(): Promise<void> {
-  const trash = await serviceJson<TrashedSong[]>("library/trash").catch(() => null);
-  if (trash) people.trash = trash;
-}
+export const loadTrash = (): void => tell({ type: "loadTrash" });
 
-export async function restoreSong(id: number, restoredNotice: string): Promise<void> {
-  await busy(() => serviceJson("library/trash/restore", post({ id })), restoredNotice);
-  await loadTrash();
-}
+export const restoreSong = (id: number): Promise<boolean> => settle({ type: "restoreSong", id });
 
-export async function emptyTrash(emptiedNotice: string): Promise<void> {
-  await busy(() => serviceJson("library/trash/empty", post()), emptiedNotice);
-  await loadTrash();
-}
+export const emptyTrash = (): Promise<boolean> => settle({ type: "emptyTrash" });
 
-export async function loadBackups(): Promise<void> {
-  const backups = await serviceJson<Backups>("library/backups").catch(() => null);
-  if (backups) people.backups = backups;
-}
+export const loadBackups = (): void => tell({ type: "loadBackups" });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const takeSnapshot = (): Promise<boolean> => settle({ type: "takeSnapshot" });
 
-/** Follows the scrub and the export while either runs. */
-async function follow(): Promise<void> {
-  do {
-    await wait(500);
-    await loadBackups();
-  } while (people.open && (people.backups?.scrub.running || people.backups?.export.running));
-}
+/** Checks the library for damage; the engine follows it while it runs. */
+export const startScrub = (): Promise<boolean> => settle({ type: "startScrub" });
 
-export async function takeSnapshot(takenNotice: string): Promise<void> {
-  const backups = await busy(() => serviceJson<Backups>("library/backups/snapshot", post()), takenNotice);
-  if (backups) people.backups = backups;
-}
-
-export async function startScrub(): Promise<void> {
-  await busy(() => serviceJson("library/backups/scrub", post()));
-  await follow();
-}
-
-export async function exportLibrary(path: string): Promise<void> {
-  await busy(() => serviceJson("library/export", post({ path })));
-  await follow();
-}
+/** Copies the library to a folder of the machine; the engine follows it while it runs. */
+export const exportLibrary = (path: string): Promise<boolean> => settle({ type: "exportLibrary", path });

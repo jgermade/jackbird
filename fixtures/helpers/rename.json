@@ -1,0 +1,938 @@
+{
+  "module": "rename",
+  "cases": [
+    {
+      "name": "puts each field's value in its place",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "01 - So What"
+        ],
+        [
+          [
+            "%artist% - %album% (%year%) %genre%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Miles Davis - Kind of Blue (1959) Jazz"
+        ],
+        [
+          [
+            "%filename% [%disc%]",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "01 so what [1]"
+        ],
+        [
+          [
+            "%album_artist% - %album%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "Miles Davis Sextet",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Miles Davis Sextet - Kind of Blue"
+        ],
+        [
+          [
+            "%ALBUM_ARTIST%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "pads the track number to the width it is given, and reads fields in any case",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%TRACK%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            },
+            3
+          ],
+          "001"
+        ],
+        [
+          [
+            "%Title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "So What"
+        ]
+      ]
+    },
+    {
+      "name": "leaves an unknown field as typed, and an empty one empty",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%mood% %title%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "%mood% So What"
+        ],
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "a.mp3",
+              "name": "a.mp3",
+              "relativePath": "a.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          " - "
+        ]
+      ]
+    },
+    {
+      "name": "reads the disc from the folder",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%disc%-%track%",
+            {
+              "id": "Album/Disc 2/a.mp3",
+              "name": "a.mp3",
+              "relativePath": "Album/Disc 2/a.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "4",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "2-04"
+        ]
+      ]
+    },
+    {
+      "name": "replaces what a file name cannot hold, and trims",
+      "fn": "safeName",
+      "calls": [
+        [
+          [
+            " AC/DC: \"Back\" <In> Black? * | \\ "
+          ],
+          "AC_DC_ _Back_ _In_ Black_ _ _ _"
+        ],
+        [
+          [
+            "tab\there\u0000"
+          ],
+          "tab_here_"
+        ],
+        [
+          [
+            "Trailing dots... "
+          ],
+          "Trailing dots"
+        ],
+        [
+          [
+            "  "
+          ],
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "reads a pattern's fields from the name, without its extension",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "Album/03 - So What.mp3",
+              "name": "03 - So What.mp3",
+              "relativePath": "Album/03 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "3",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%track%. %artist% - %title%",
+            {
+              "id": "Album/7. Miles Davis - Blue in Green.flac",
+              "name": "7. Miles Davis - Blue in Green.flac",
+              "relativePath": "Album/7. Miles Davis - Blue in Green.flac",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "7",
+            "artist": "Miles Davis",
+            "title": "Blue in Green"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the total a track had, and takes the text between the fields as it is",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "A/03 - Song.mp3",
+              "name": "03 - Song.mp3",
+              "relativePath": "A/03 - Song.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "1/12",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "trackNumber": "3/12",
+            "title": "Song"
+          }
+        ],
+        [
+          [
+            "[%year%] (%album%) %title%",
+            {
+              "id": "x/[1959] (Kind of Blue) So What.mp3",
+              "name": "[1959] (Kind of Blue) So What.mp3",
+              "relativePath": "x/[1959] (Kind of Blue) So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "year": "1959",
+            "album": "Kind of Blue",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%album_artist%/%album%/%title%",
+            {
+              "id": "Miles Davis Sextet/Kind of Blue/So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "Miles Davis Sextet/Kind of Blue/So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "albumArtist": "Miles Davis Sextet",
+            "album": "Kind of Blue",
+            "title": "So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "reads the parent folders a pattern names with /, from the end of the path",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%artist%/%album%/%track% - %title%",
+            {
+              "id": "Music/Miles Davis/Kind of Blue/01 - So What.mp3",
+              "name": "01 - So What.mp3",
+              "relativePath": "Music/Miles Davis/Kind of Blue/01 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "trackNumber": "1",
+            "title": "So What"
+          }
+        ],
+        [
+          [
+            "%artist%/%album%/%title%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "does not match a name of another shape; digits fields take digits alone",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ],
+        [
+          [
+            "%track% - %title%",
+            {
+              "id": "one - So What.mp3",
+              "name": "one - So What.mp3",
+              "relativePath": "one - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ],
+        [
+          [
+            "",
+            {
+              "id": "01 - So What.mp3",
+              "name": "01 - So What.mp3",
+              "relativePath": "01 - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "reads nothing from %filename% or an unknown %word%",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%filename%",
+            {
+              "id": "So What.mp3",
+              "name": "So What.mp3",
+              "relativePath": "So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {}
+        ],
+        [
+          [
+            "%foo% - %title%",
+            {
+              "id": "x - So What.mp3",
+              "name": "x - So What.mp3",
+              "relativePath": "x - So What.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "title": "So What"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "knows a field is being typed after an opening %, not after a closing one",
+      "fn": "fieldQuery",
+      "calls": [
+        [
+          [
+            "%",
+            1
+          ],
+          {
+            "start": 0,
+            "query": ""
+          }
+        ],
+        [
+          [
+            "%track% - %ti",
+            13
+          ],
+          {
+            "start": 10,
+            "query": "ti"
+          }
+        ],
+        [
+          [
+            "%track%",
+            7
+          ],
+          null
+        ],
+        [
+          [
+            "%track% - ",
+            10
+          ],
+          null
+        ],
+        [
+          [
+            "100% sure",
+            9
+          ],
+          null
+        ],
+        [
+          [
+            "no field",
+            8
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "name": "offers the fields that begin with what is typed",
+      "fn": "fieldsFor",
+      "calls": [
+        [
+          [
+            ""
+          ],
+          [
+            "title",
+            "artist",
+            "album",
+            "album_artist",
+            "year",
+            "genre",
+            "track",
+            "disc",
+            "composer",
+            "comment",
+            "filename"
+          ]
+        ],
+        [
+          [
+            "t"
+          ],
+          [
+            "title",
+            "track"
+          ]
+        ],
+        [
+          [
+            "AR"
+          ],
+          [
+            "artist"
+          ]
+        ],
+        [
+          [
+            "al"
+          ],
+          [
+            "album",
+            "album_artist"
+          ]
+        ],
+        [
+          [
+            "x"
+          ],
+          []
+        ]
+      ]
+    },
+    {
+      "name": "completes the field being typed, the caret after it",
+      "fn": "completeField",
+      "calls": [
+        [
+          [
+            "%track% - %ti",
+            13,
+            "title"
+          ],
+          {
+            "value": "%track% - %title%",
+            "caret": 17
+          }
+        ],
+        [
+          [
+            "%ar% - x",
+            3,
+            "artist"
+          ],
+          {
+            "value": "%artist% - x",
+            "caret": 8
+          }
+        ],
+        [
+          [
+            "%album_a",
+            8,
+            "album_artist"
+          ],
+          {
+            "value": "%album_artist%",
+            "caret": 14
+          }
+        ],
+        [
+          [
+            "plain",
+            5,
+            "title"
+          ],
+          {
+            "value": "plain",
+            "caret": 5
+          }
+        ]
+      ]
+    },
+    {
+      "name": "fills them, and reads them back from a name",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%composer% - %title%",
+            {
+              "id": "Classical/Bolero.mp3",
+              "name": "Bolero.mp3",
+              "relativePath": "Classical/Bolero.mp3",
+              "metadata": {
+                "title": "Boléro",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "Ravel",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Ravel - Boléro"
+        ]
+      ]
+    },
+    {
+      "name": "fills them, and reads them back from a name",
+      "fn": "readTags",
+      "calls": [
+        [
+          [
+            "%composer% - %title%",
+            {
+              "id": "x/Ravel - Boléro.mp3",
+              "name": "Ravel - Boléro.mp3",
+              "relativePath": "x/Ravel - Boléro.mp3",
+              "metadata": {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "year": "",
+                "genre": "",
+                "trackNumber": "",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          {
+            "composer": "Ravel",
+            "title": "Boléro"
+          }
+        ]
+      ]
+    }
+  ]
+}

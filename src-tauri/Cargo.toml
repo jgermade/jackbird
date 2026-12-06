@@ -20,20 +20,16 @@ jackbird-core = { path = "../crates/core" }
 # The iPod panel (RECORD/2026-11-14.ipod-sync.WIP.md): its databases, and its SysInfoExtended over USB.
 jackbird-ipod = { path = "../crates/ipod" }
 jackbird-ipod-sync = { path = "../crates/ipod-sync" }
+# The UI engine and its native host (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0).
+jackbird-ui-engine = { path = "../crates/ui-engine" }
+jackbird-ui-engine-host = { path = "../crates/ui-engine-host" }
 tauri = { version = "=2.12.5", features = ["protocol-asset"] }
 tauri-plugin-dialog = "=2.8.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "=1.0.145"
 
-# The workspace's lints, but `unsafe_code` is "deny", not "forbid": on Android, one function takes a
-# file descriptor Android's document provider opened (E6b-D9, `phone::take` in src/lib.rs) and
-# allows it alone.
-[lints.rust]
-unsafe_code = "deny"
-missing_docs = "warn"
-
-[lints.clippy]
-all = { level = "warn", priority = -1 }
+[lints]
+workspace = true
 
 # The native output (E5) is the desktop app's: phones (E6) do not build it.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -43,3 +39,5 @@ jackbird-ipod-usb = { path = "../crates/ipod-usb" }
 # The phone's native player (E6b): Android's Media3, through Tauri's mobile plugin API.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-jackbird-player = { path = "../crates/player" }
+# The descriptors its plugin opens for the folders the person chose (E6b-D9).
+jackbird-phone-fd = { path = "../crates/phone-fd" }

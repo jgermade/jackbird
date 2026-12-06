@@ -4,7 +4,7 @@
   // lacks for its place (typed, or read from its dropped name by a pattern, as the rename tab
   // does), then the progress (in the foot) and what was done. The songs ready for their place come
   // first, then what the others lack and the pattern to read it by, then those songs. A view over
-  // lib/dropping.ts. See
+  // lib/dropping.ts, its state the engine's (P3's step 6). See
   // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, plan H).
 
   const Field = await import("../../theme/default/components/field.html")
@@ -13,54 +13,51 @@
   const TextInput = await import("../../theme/default/components/text-input.html")
 
   const { t, tn } = await import("../lib/i18n")
-  const { closeDrop, confirmDrop, dropping, hasCompilations, missingOf, pathOf, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
+  const { closeDrop, confirmDrop, dropping, drops, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
 
-  type Tag = ReturnType<typeof missingOf>[number]
+  // The engine's (library/drops.rs): each song's place, what it lacks, the progress and the report.
+  type Song = (typeof drops.songs.data)[number]
+  type Tag = Song["missing"][number]
   const tagLabel = (tag: Tag): string => t(`drop.tag.${tag}` as "drop.tag.title")
-  type Song = (typeof dropping.songs)[number]
-  const complete = (): Song[] => dropping.songs.filter((song) => missingOf(song).length === 0)
-  const incomplete = (): Song[] => dropping.songs.filter((song) => missingOf(song).length > 0)
-  const lacking = (): number => incomplete().length
-  let readNote: string = ""
-  const read = () => {
-    const filled = readFromNames()
-    readNote = filled === 0 ? t("drop.readNone") : tn("drop.readSome", filled)
-  }
+  const songs = (): Song[] => drops.songs.data
+  const complete = (): Song[] => songs().filter((song) => song.missing.length === 0)
+  const incomplete = (): Song[] => songs().filter((song) => song.missing.length > 0)
+  const lacking = (): number => drops.lacking
   // A copy leaves out only what is not an MP3 or FLAC, and says so in its own words.
-  const leftOutNote = (count: number): string => tn(dropping.copied ? "drop.copyLeftOut" : "drop.leftOut", count)
-  const title = (): string => (dropping.reading ? t("drop.reading") : tn(dropping.copied ? "drop.copyTitle" : "drop.title", dropping.songs.length))
-  const eyebrow = (): string => t(dropping.copied ? "drop.copyEyebrow" : "drop.eyebrow", { name: dropping.target?.label ?? "" })
-  const finished = (): boolean => dropping.report !== null
+  const leftOutNote = (count: number): string => tn(drops.copied ? "drop.copyLeftOut" : "drop.leftOut", count)
+  const title = (): string => (drops.reading ? t("drop.reading") : tn(drops.copied ? "drop.copyTitle" : "drop.title", songs().length))
+  const eyebrow = (): string => t(drops.copied ? "drop.copyEyebrow" : "drop.eyebrow", { name: drops.target?.label ?? "" })
+  const finished = (): boolean => drops.report !== null
   // How much of the songs' bytes is in, the one being uploaded's as it goes: a large file counts
   // for more than a small one.
-  const share = (): number => (dropping.bytesTotal > 0 ? Math.min(100, Math.round(((dropping.bytesDone + dropping.bytesSent) / dropping.bytesTotal) * 100)) : 0)
+  const share = (): number => (drops.bytesTotal > 0 ? Math.min(100, Math.round(((drops.bytesDone + dropping.bytesSent) / drops.bytesTotal) * 100)) : 0)
 </script>
 
-<Modal :open="dropping.open" :eyebrow="eyebrow()" :title="title()" size="lg" :close-label="t('drop.close')" @close="closeDrop()">
+<Modal :open="drops.open" :eyebrow="eyebrow()" :title="title()" size="lg" :close-label="t('drop.close')" @close="closeDrop()">
   <div class="drop">
-    <p :if="dropping.error" class="failure">{{ dropping.error }}</p>
+    <p :if="drops.error" class="failure">{{ drops.error }}</p>
 
     <!-- What was done. -->
     <div :if="finished()" class="report">
-      <p class="state">{{ tn("drop.added", dropping.report.added) }}<span :if="dropping.report.existing"> {{ tn("drop.existing", dropping.report.existing) }}</span></p>
-      <p :if="dropping.report.leftOut" class="hint">{{ leftOutNote(dropping.report.leftOut) }}</p>
-      <div :if="dropping.report.failed.length" class="failure">
+      <p class="state">{{ tn("drop.added", drops.report.added) }}<span :if="drops.report.existing"> {{ tn("drop.existing", drops.report.existing) }}</span></p>
+      <p :if="drops.report.leftOut" class="hint">{{ leftOutNote(drops.report.leftOut) }}</p>
+      <div :if="drops.report.failed.length" class="failure">
         <p>{{ t("drop.failed") }}</p>
-        <ul><li :each="item in dropping.report.failed" :key="item[0]"><span class="path">{{ item[0] }}</span> — {{ item[1] }}</li></ul>
+        <ul><li :each="item in drops.report.failed" :key="item.from"><span class="path">{{ item.from }}</span> — {{ item.why }}</li></ul>
       </div>
     </div>
 
-    <div :elseif="!dropping.reading" class="body">
-      <p :if="dropping.songs.length === 0" class="hint">{{ t(dropping.copied ? "drop.copyNone" : "drop.none") }}</p>
-      <p :if="dropping.leftOut" class="hint">{{ leftOutNote(dropping.leftOut) }}</p>
+    <div :elseif="!drops.reading" class="body">
+      <p :if="songs().length === 0" class="hint">{{ t(drops.copied ? "drop.copyNone" : "drop.none") }}</p>
+      <p :if="drops.leftOut" class="hint">{{ leftOutNote(drops.leftOut) }}</p>
 
-      <div :if="dropping.songs.length" class="patterns">
+      <div :if="songs().length" class="patterns">
         <Field :label="t('drop.pattern')" control="drop-pattern" :hint="t('drop.patternHint')">
-          <TextInput id="drop-pattern" :model="dropping.pattern" :disabled="dropping.busy" @input="setDropPattern($event.detail)" />
+          <TextInput id="drop-pattern" :model="dropping.pattern" :disabled="drops.busy" @input="setDropPattern($event.detail)" />
         </Field>
         <!-- Songs their tags mark as a compilation go by a pattern of their own. -->
-        <Field :if="hasCompilations()" :label="t('drop.compilationPattern')" control="drop-compilation-pattern" :hint="t('drop.compilationPatternHint')">
-          <TextInput id="drop-compilation-pattern" :model="dropping.compilationPattern" :disabled="dropping.busy" @input="setCompilationPattern($event.detail)" />
+        <Field :if="drops.compilations" :label="t('drop.compilationPattern')" control="drop-compilation-pattern" :hint="t('drop.compilationPatternHint')">
+          <TextInput id="drop-compilation-pattern" :model="dropping.compilationPattern" :disabled="drops.busy" @input="setCompilationPattern($event.detail)" />
         </Field>
       </div>
 
@@ -68,29 +65,29 @@
       <ol :if="complete().length" class="songs">
         <li :each="song in complete()" :key="song.from">
           <span class="from">{{ song.from }}</span>
-          <span class="to">{{ pathOf(song) }}</span>
+          <span class="to">{{ song.to }}</span>
         </li>
       </ol>
 
       <p :if="lacking()" class="notice">{{ tn("drop.missing", lacking()) }}</p>
       <div :if="lacking()" class="read">
         <Field :label="t('drop.readPattern')" control="drop-read" :hint="t('drop.readHint')">
-          <TextInput id="drop-read" :model="dropping.readPattern" :disabled="dropping.busy" @input="setReadPattern($event.detail)" />
+          <TextInput id="drop-read" :model="dropping.readPattern" :disabled="drops.busy" @input="setReadPattern($event.detail)" />
         </Field>
         <div class="keys">
-          <Key size="sm" :disabled="dropping.busy || !dropping.readPattern.trim()" @click="read()">{{ t("drop.read") }}</Key>
-          <span :if="readNote" class="hint">{{ readNote }}</span>
+          <Key size="sm" :disabled="drops.busy || !dropping.readPattern.trim()" @click="readFromNames()">{{ t("drop.read") }}</Key>
+          <span :if="drops.readNote" class="hint">{{ drops.readNote }}</span>
         </div>
       </div>
 
       <ol :if="lacking()" class="songs">
         <li :each="song in incomplete()" :key="song.from" class="lacks">
           <span class="from">{{ song.from }}</span>
-          <span class="to">{{ pathOf(song) }}</span>
+          <span class="to">{{ song.to }}</span>
           <div class="tags">
-            <label :each="tag in missingOf(song)" :key="tag" class="tag">
+            <label :each="tag in song.missing" :key="tag" class="tag">
               <span>{{ tagLabel(tag) }}</span>
-              <input :value="song.tags[tag]" :disabled="dropping.busy" @change="setTag(dropping.songs.indexOf(song), tag, $event.target.value)" />
+              <input :value="song.tags[tag]" :disabled="drops.busy" @change="setTag(songs().indexOf(song), tag, $event.target.value)" />
             </label>
           </div>
         </li>
@@ -99,15 +96,15 @@
   </div>
 
   <template :slot.foot>
-    <Key :if="finished() || dropping.songs.length === 0" variant="primary" @click="closeDrop()">{{ t("drop.close") }}</Key>
+    <Key :if="finished() || songs().length === 0" variant="primary" @click="closeDrop()">{{ t("drop.close") }}</Key>
     <span :else class="foot">
-      <span :if="dropping.busy" class="progress" role="status">
-        <span>{{ t("drop.adding", { done: dropping.done, total: dropping.songs.length }) }}</span>
-        <span :if="dropping.current" class="current" :title="dropping.current">{{ dropping.current }}</span>
+      <span :if="drops.busy" class="progress" role="status">
+        <span>{{ t("drop.adding", { done: drops.done, total: songs().length }) }}</span>
+        <span :if="drops.current" class="current" :title="drops.current">{{ drops.current }}</span>
         <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="share()" :aria-label="t('drop.progress')"><span class="fill" :style="`width: ${share()}%`"></span></span>
       </span>
-      <Key :if="lacking()" :disabled="dropping.busy || dropping.reading" @click="confirmDrop()">{{ t("drop.addAnyway") }}</Key>
-      <Key variant="primary" :disabled="dropping.busy || dropping.reading || lacking() > 0" @click="confirmDrop()">{{ tn("drop.add", dropping.songs.length) }}</Key>
+      <Key :if="lacking()" :disabled="drops.busy || drops.reading" @click="confirmDrop()">{{ t("drop.addAnyway") }}</Key>
+      <Key variant="primary" :disabled="drops.busy || drops.reading || lacking() > 0" @click="confirmDrop()">{{ tn("drop.add", songs().length) }}</Key>
     </span>
   </template>
 </Modal>

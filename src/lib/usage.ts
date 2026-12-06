@@ -2,11 +2,11 @@
 // it: uploads past it are refused); owners also see the disk's size and room. Shown at the foot of
 // a server library, in every view (views/server-foot.html) and in Preferences, Server. The service's
 // side is `GET /api/library/usage`. See RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, B).
+// Asked by the engine (P5, step 3: crates/ui-engine/src/library/server.rs).
 
 import { $reactive } from "jq79";
-import { currentServer, type ServiceClient } from "./sources/service";
-
-type UsageAnswer = { songs: number; bytes: number; quota: number | null; disk: { total: number; free: number } | null };
+import { followServerView, tellServer } from "./server-parts";
+import type { ServiceClient } from "./sources/service";
 
 export const usage = $reactive({
   loaded: false,
@@ -16,16 +16,11 @@ export const usage = $reactive({
   disk: null as { total: number; free: number } | null
 });
 
+followServerView(({ usage: view }) => {
+  Object.assign(usage, view);
+});
+
 /** Asks a server (the one spoken to now, unless another is given) what one's music takes. */
-export async function loadUsage(client: ServiceClient = currentServer()): Promise<void> {
-  const got = await client.json<UsageAnswer>("library/usage").catch(() => null);
-  if (!got) {
-    usage.loaded = false;
-    return;
-  }
-  usage.songs = got.songs;
-  usage.bytes = got.bytes;
-  usage.quota = got.quota;
-  usage.disk = got.disk;
-  usage.loaded = true;
+export function loadUsage(client?: ServiceClient): void {
+  tellServer({ type: "loadUsage", server: client ? client.address : null });
 }

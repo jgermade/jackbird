@@ -1,0 +1,39 @@
+{
+  "module": "meta-in",
+  "cases": [
+    {
+      "name": "moves .meta/ into its folder, and nothing else",
+      "fn": "metaPath",
+      "calls": [
+        [
+          [
+            ".meta/mp3-manager.json",
+            "iPod_Control/jackbird"
+          ],
+          "iPod_Control/jackbird/mp3-manager.json"
+        ],
+        [
+          [
+            "//.meta",
+            "x"
+          ],
+          "x"
+        ],
+        [
+          [
+            ".metadata/a",
+            "x"
+          ],
+          null
+        ],
+        [
+          [
+            "Music/.meta/a",
+            "x"
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

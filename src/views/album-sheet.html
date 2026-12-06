@@ -19,16 +19,17 @@
   const { library } = await import("../lib/library")
   const { playback } = await import("../lib/playback")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
-  const { albumMenu, listMenu, onAlbumMenu, onListMenu, onTrackMenu, trackMenu } = await import("../lib/menus")
+  const { chooseMenu, menuItems, openMenu } = await import("../lib/menus")
   // An album's tracks, in the order they play (disc by disc), for its menu.
   const albumOf = (album: { title: string; discs: { tracks: Track[] }[] }) => ({ title: album.title, trackIds: album.discs.flatMap((disc) => disc.tracks.map((track) => track.id)) })
+  const albumMenuFor = (album: { title: string; discs: { tracks: Track[] }[] }) => ({ type: 'album' as const, title: album.title, tracks: albumOf(album).trackIds })
   const { openFolder } = await import("../lib/roots")
   const { artistName, artistOfKey } = await import("../helpers/views")
   const { codecFamily, codecLabel } = await import("../helpers/formats")
-  const { openPicture } = await import("../lib/picture")
-  const { setArtistPicture } = await import("../lib/artists")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, queueTracks, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../lib/workspace")
   const { ui } = await import("../lib/ui")
+  const { preferences } = await import("../lib/preferences")
+  const { rowHeights, rowPixels } = await import("../helpers/density")
   const { chosenState } = await import("../helpers/selection")
   const logoUrl: string = (await import("../assets/brand/jackbird-metal.svg?url")).default
 
@@ -52,8 +53,34 @@
   const numberOf = (track: Track): string => cleanTrackNumber(track.metadata.trackNumber)
   const durationOf = (track: Track): string => formatDuration(track.audio?.durationMs)
 
-  // A track shown here from the search (lib/workspace.ts `revealTrack`): its row brought to the
-  // middle of the pane once drawn, and marked a moment (`found`).
+  // A disc's songs and a list's entries are drawn a window at a time (jq79's `:window`): only the
+  // rows in view and a few around them, as a root's scope can be one album of thousands of songs.
+  // Their rows are all one height, as the density says (helpers/density.ts: `--mm-row` a disc's,
+  // `--mm-row-two` a list's), which `:window` takes in pixels.
+  const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const rounds = (): boolean => typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)")
+  const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
+  const entryPx = (): number => rowPixels(rowHeights(preferences.density).song, rootPx(), rounds())
+  // Where a track's row is: its rows' body (`data-rows`) and its place in them.
+  const placeOf = (id: string): { rows: string; index: number } | null => {
+    if (listing()) {
+      for (const list of lists()) {
+        const index = list.entries.findIndex((entry) => entry.trackId === id)
+        if (index >= 0) return { rows: `list:${list.key}`, index }
+      }
+      return null
+    }
+    for (const album of albums()) {
+      for (const disc of album.discs) {
+        const index = disc.tracks.findIndex((track) => track.id === id)
+        if (index >= 0) return { rows: `${album.key}|${disc.number}`, index }
+      }
+    }
+    return null
+  }
+
+  // A track shown here from the search (lib/workspace.ts `revealTrack`): its row drawn and brought
+  // to the middle of the pane, and marked a moment (`found`).
   let found: string | null = null
   const scrollToShown = (() => {
     let seen = 0
@@ -62,6 +89,9 @@
         const id = ui.shownTrack
         found = id
         requestAnimationFrame(() => requestAnimationFrame(() => {
+          const place = placeOf(id)
+          const body = place ? [...document.querySelectorAll<HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }>(".sheet-pane tbody[data-rows]")].find((one) => one.dataset.rows === place.rows) : undefined
+          body?.$scrollTo?.(place!.index, { block: "center" })
           const row = [...document.querySelectorAll<HTMLElement>(".sheet-pane tr[data-track]")].find((item) => item.dataset.track === id)
           row?.scrollIntoView({ block: "center" })
           window.setTimeout(() => {
@@ -131,7 +161,7 @@
   }
   const artistPictureSrc = (): string | null => {
     const artist = shownArtist()
-    return artist ? coverSrc(root()?.metaSnapshot.artists?.[artistName(artist.label)] ?? null) : null
+    return artist ? coverSrc(root()?.artistPictures[artistName(artist.label)] ?? null) : null
   }
   // What it shows, played: Play, Shuffle and its ⋮ (lib/workspace.ts `detailPlayList`).
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
@@ -142,24 +172,6 @@
   const shuffleShown = () => {
     const shown = detailPlayList()
     shuffleTrackIds(shown.trackIds)
-  }
-  const sheetMenu = () => [
-    { id: "next", label: tn("menu.playNext", 1) },
-    { id: "queue", label: tn("menu.addToQueue", 1) },
-    ...(shownArtist() ? [{ id: "picture", label: t("artist.picture", { name: shownArtist().label }), rule: true }] : [])
-  ]
-  const onSheetMenu = (choice: string) => {
-    if (choice === "picture") void editArtistPicture()
-    else if (choice === "next" || choice === "queue") queueTracks(detailPlayList().trackIds, choice === "next" ? "next" : "end")
-  }
-  // Their picture: the picture dialog, round, to paste, drop or choose one and crop it (lib/picture.ts).
-  const editArtistPicture = async () => {
-    const artist = shownArtist()
-    const id = root()?.id
-    if (!artist || !id) return
-    const current = artistPictureSrc()
-    const result = await openPicture({ eyebrow: t("artist.dialogEyebrow"), title: artist.label, round: true, removable: !!current, max: 512, place: "modal" }, current)
-    if (result !== undefined) await setArtistPicture(id, artist.label, result)
   }
   const view = (): string => root()?.view ?? "files"
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
@@ -270,7 +282,7 @@
             <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1.3 0 2.1-.9 2.8-2M9 6.5c.6-1.1 1.4-2 2.5-2H14M12.25 2.75 14 4.5l-1.75 1.75M12.25 9.75 14 11.5l-1.75 1.75" /></svg>
           </Key>
         </span>
-        <Menu :label="t('menu.folder', { title: sheetName() })" :items="() => sheetMenu()" @select="onSheetMenu($event.detail)" />
+        <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist()?.label ?? null })" @select="chooseMenu($event.detail)" />
       </span>
       </div>
       <!-- The Lists view: its lists, each a card. -->
@@ -278,7 +290,7 @@
       <article :each="list in lists()" :key="list.key" class="album list-card">
         <!-- The rest of what it does, at the card's top right corner. -->
         <span class="album-menu">
-          <Menu :label="t('menu.folder', { title: list.name })" :items="() => listMenu(list)" @select="onListMenu(list, $event.detail)" />
+          <Menu :label="t('menu.folder', { title: list.name })" :items="menuItems" @open="openMenu({ type: 'list', kind: list.kind, name: list.name, path: list.path ?? null, tracks: [...list.trackIds] })" @select="chooseMenu($event.detail)" />
         </span>
         <div class="album-head">
           <h3>{{ list.name }}</h3>
@@ -298,9 +310,10 @@
           <p :if="list.entries.length === 0" class="list-empty">{{ t("lists.empty") }}</p>
           <div :else class="mm-table-wrap">
             <table class="mm-table" :aria-label="list.name">
-              <tbody>
+              <tbody :data-rows="`list:${list.key}`">
                 <tr :each="entry in list.entries"
                     :key="entry.key"
+                    :window="entryPx()"
                     :tabindex="entry.missing ? null : '0'"
                     :class.missing="entry.missing"
                     :aria-selected="String(!!trackOf(entry.trackId) && isChosen(trackOf(entry.trackId)))"
@@ -332,7 +345,7 @@
                     </button>
                   </td>
                   <td class="menu-cell">
-                    <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="() => trackMenu(entry.trackId, 'sheet')" @select="onTrackMenu(entry.trackId, $event.detail)" />
+                    <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
                   </td>
                 </tr>
               </tbody>
@@ -358,7 +371,7 @@
           <Key size="sm" variant="ghost" square :label="t('lists.shuffleLabel', { name: album.title })" :title="t('lists.shuffle')" @click="shuffleTrackIds(albumOf(album).trackIds)">
             <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1.3 0 2.1-.9 2.8-2M9 6.5c.6-1.1 1.4-2 2.5-2H14M12.25 2.75 14 4.5l-1.75 1.75M12.25 9.75 14 11.5l-1.75 1.75" /></svg>
           </Key>
-          <Menu :label="t('menu.folder', { title: album.title })" :items="() => albumMenu()" @select="onAlbumMenu(albumOf(album), $event.detail)" />
+          <Menu :label="t('menu.folder', { title: album.title })" :items="menuItems" @open="openMenu(albumMenuFor(album))" @select="chooseMenu($event.detail)" />
         </span>
         <div class="album-head with-keys">
           <h3>{{ album.title }}</h3>
@@ -382,9 +395,10 @@
             </header>
             <div class="mm-table-wrap">
               <table class="mm-table" :aria-label="`${album.title} — ${t('album.disc', { number: disc.number })}`">
-                <tbody>
+                <tbody :data-rows="`${album.key}|${disc.number}`">
                   <tr :each="track in disc.tracks"
                       :key="track.id"
+                      :window="rowPx()"
                       tabindex="0"
                       :aria-selected="String(isChosen(track))"
                       :data-playing="String(track.id === playingId())"
@@ -402,7 +416,7 @@
                       </button>
                     </td>
                     <td class="menu-cell">
-                      <Menu :label="t('menu.track', { title: titleOf(track) })" :items="() => trackMenu(track.id, 'sheet')" @select="onTrackMenu(track.id, $event.detail)" />
+                      <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
                     </td>
                   </tr>
                 </tbody>
@@ -520,6 +534,10 @@
   .disc { display: grid; gap: var(--mm-space-1); margin-top: var(--mm-space-2); }
   .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); }
   .disc-pick { display: inline-flex; align-items: center; gap: var(--mm-space-2); }
+  /* Cut sideways, not scrolled (content.css): a box that scrolls sideways scrolls up and down too
+     (`overflow-y` computes to `auto`), and the rows' window would take it, as tall as all of them,
+     for the pane they scroll in, and draw them all. */
+  .mm-table-wrap { overflow-x: clip; }
   .mm-table tr { cursor: pointer; user-select: none; }
   /* The track shown from the search, marked a moment. */
   .mm-table tr.found { animation: found 1.6s var(--mm-ease); }
@@ -528,7 +546,9 @@
   /* A track is as tall as the density says for a row of one line (tokens.css), as the tree's. */
   .mm-table td { box-sizing: border-box; height: var(--mm-row); padding-block: 0; }
   /* No line under a disc's last track. */
-  .mm-table tbody tr:last-child td { border-bottom: 0; }
+  /* The last song's line drawn by none: the last row, or the one before the window's spacer below,
+     which is out of view unless the song is the last. */
+  .mm-table tbody tr:last-child td, .mm-table tbody tr:has(+ tr[aria-hidden="true"]:last-child) td { border-bottom: 0; }
   /* A little room before the box (the owner, 2026-11-16). A numbered disc's box holds its
      track's number and always shows (SelectBox's `number`); with a pointer (a computer) a disc
      without numbers shows its box only on the row pointed at, chosen or with the keyboard's focus. */

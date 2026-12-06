@@ -1,6 +1,7 @@
 //! jackbird's native core, for the desktop app (`src-tauri/`, E4) and, later,
 //! the service (S1): the folders a person opened (roots) and the files under
-//! them, reached by path; tags and checksums that read only what they need;
+//! them, reached by path (or, for a phone's folder, through whoever holds it:
+//! `Tree`); tags and checksums that read only what they need;
 //! saves that write the new tags in place, or a new file beside the old one,
 //! never holding the audio in memory. No Tauri, no HTTP: those wrap it. It is
 //! the one crate that touches the file system (`AGENTS.md`). See
@@ -9,6 +10,7 @@
 mod b64;
 mod files;
 mod root;
+mod tree;
 
 pub use b64::{decode as base64_decode, encode as base64_encode};
 pub use files::{
@@ -16,6 +18,7 @@ pub use files::{
     read_tags, save, save_open,
 };
 pub use root::{Entry, Error, Root, Stat};
+pub use tree::Tree;
 
 #[cfg(test)]
 mod tests;

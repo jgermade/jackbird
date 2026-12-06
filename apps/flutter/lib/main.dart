@@ -1,0 +1,190 @@
+// jackbird drawn by Flutter over the UI engine (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+// P6): the library's engine, read natively (`rust/src/api/library.rs`), drawn with the Deck
+// (lib/deck/) in the system's tone.
+//
+// The session is kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
+// `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one; with
+// `JACKBIRD_MEASURE=1` too, the app times itself on it and quits (lib/measure.dart).
+
+import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io' show Directory, File, Platform;
+import 'dart:math' show Random;
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'deck/deck.dart';
+import 'engine/library.dart';
+import 'engine/phone.dart';
+import 'engine/player.dart';
+import 'library/faceplate.dart' show idleLine;
+import 'library/frame.dart';
+import 'measure.dart';
+import 'src/rust/api/library.dart' as engine;
+import 'src/rust/frb_generated.dart';
+
+/// Where the app keeps what it keeps (the session).
+Future<String> dataFolder() async =>
+    Platform.environment['JACKBIRD_DATA_DIR'] ?? (await getApplicationSupportDirectory()).path;
+
+Future<void> main() async {
+  await RustLib.init();
+  startPhone();
+  final model = LibraryModel()..start();
+  await model.started;
+  final player = PlayerModel()..start();
+  idleLine = 1 + Random().nextInt(12);
+  final data = dataFolder();
+  // The folders kept, then the music kept: the same track, at the same second.
+  final reopened = await model.restore('${await data}/session.json');
+  final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
+  final measuring = Platform.environment['JACKBIRD_MEASURE'] == '1';
+  if (folder != null && reopened.isEmpty && Directory(folder).existsSync() && !measuring) {
+    await model.open(folder);
+  }
+  await keepServer(model, File('${await data}/server.json'));
+  runApp(JackbirdApp(model: model, player: player));
+  if (measuring && folder != null) {
+    await measure(model, folder, Platform.environment['JACKBIRD_CHECK_REPORT']);
+  }
+}
+
+/// The server the person connected to and the sessions its answers gave, kept in `file` across a
+/// restart (as the web keeps them in its storage): the account speaks to it again at start. Signed
+/// out, the account starts again there.
+Future<void> keepServer(LibraryModel model, File file) async {
+  Map<String, dynamic> kept = {};
+  try {
+    kept = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+  } catch (_) {
+    // None kept yet, or unreadable: none.
+  }
+  final sessions = {
+    for (final MapEntry(:key, :value) in ((kept['sessions'] as Map<String, dynamic>?) ?? {}).entries)
+      if (value is String) key: value,
+  };
+  void write() {
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(jsonEncode({'home': model.home, 'sessions': model.sessions}));
+  }
+
+  model.onSessionToken = (_, _) {
+    write();
+  };
+  model.onHome = (_) {
+    write();
+  };
+  model.onReload = () {
+    if (model.home case final home?) model.startAccount(home);
+  };
+  if (kept['home'] case final String home) {
+    model.home = home;
+    await model.startAccount(home, kept: sessions);
+  }
+}
+
+/// "Open folder": the system's folder dialog (on Android, its folder picker: a folder kept for good),
+/// then the folder as a tab in front.
+Future<void> openFolder(LibraryModel model) async {
+  final path = Platform.isAndroid ? await pickPhoneFolder() : await getDirectoryPath();
+  if (path != null) await model.open(path);
+}
+
+class JackbirdApp extends StatelessWidget {
+  JackbirdApp({super.key, required this.model, PlayerModel? player, this.onOpen})
+    : player = player ?? PlayerModel(read: () => null, toggle: () async {}, seek: (_) async {});
+  final LibraryModel model;
+
+  /// The native player (the tests give one of their own, or one that plays nothing).
+  final PlayerModel player;
+
+  /// "Open folder" (the tests give their own; the system's dialog otherwise).
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'jackbird',
+    debugShowCheckedModeBanner: false,
+    home: Builder(
+      builder: (context) {
+        // The system's tone, or `JACKBIRD_TONE` (silver, graphite: the Deck's screenshots).
+        final dark = switch (Platform.environment['JACKBIRD_TONE']) {
+          'graphite' => true,
+          'silver' => false,
+          _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+        };
+        final tone = dark ? DeckTone.graphite : DeckTone.silver;
+        return LayoutBuilder(
+          builder: (context, size) => Deck(
+            tone: tone,
+            root: rootFor(size.maxWidth),
+            // A material under everything: the search field and the menus draw on it.
+            child: Material(
+              color: tone.bg,
+              child: DefaultTextStyle(
+                style: TextStyle(fontFamily: DeckType.fontSans, color: tone.fg),
+                child: MediaKeys(
+                  model: model,
+                  player: player,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([model, player]),
+                    builder: (context, _) =>
+                        LibraryFrame(model: model, player: player, onOpen: onOpen ?? () => openFolder(model)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// The keyboard's media keys, wherever the focus is: play or pause, the next track, the previous one.
+class MediaKeys extends StatefulWidget {
+  const MediaKeys({super.key, required this.model, required this.player, required this.child});
+  final LibraryModel model;
+  final PlayerModel player;
+  final Widget child;
+
+  @override
+  State<MediaKeys> createState() => _MediaKeysState();
+}
+
+class _MediaKeysState extends State<MediaKeys> {
+  bool heard(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final model = widget.model;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        (key == LogicalKeyboardKey.mediaPlay && !widget.player.playing) ||
+        (key == LogicalKeyboardKey.mediaPause && widget.player.playing)) {
+      widget.player.toggle();
+    } else if (key == LogicalKeyboardKey.mediaTrackNext) {
+      model.send(const engine.LibraryIntent.queueNext());
+    } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
+      model.send(const engine.LibraryIntent.queuePrevious());
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(heard);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(heard);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

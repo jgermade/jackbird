@@ -1,0 +1,352 @@
+// The library's dialogs and menus (lib/library/dialogs.dart, selection.dart, lookup.dart; P6 step 4)
+// over a model fed with patches, as the bridge gives them: no engine runs, and what they send is
+// heard. Their words are the catalogues', said by the built library: run with its path in
+// JACKBIRD_RUST_LIB; skipped without.
+
+import 'dart:io';
+
+import 'package:flutter/gestures.dart' show kSecondaryButton;
+import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jackbird/main.dart';
+import 'package:jackbird/src/rust/api/library.dart';
+import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/wire.dart' as wire;
+import 'package:jackbird/src/rust/frb_generated.dart';
+
+import 'library_fixtures.dart';
+
+wire.Text say(String key, [Map<String, String> params = const {}]) => wire.Text(key: key, params: params, texts: const {});
+
+const metadata = TrackMetadata(
+  title: 'First song',
+  artist: 'Someone',
+  album: 'Album A',
+  year: '2001',
+  genre: 'Rock',
+  trackNumber: '1',
+  discNumber: '1',
+  albumArtist: '',
+  compilation: '',
+  composer: '',
+  comment: '',
+  lyrics: '',
+  bpm: '',
+);
+
+/// The form with another artist.
+TrackMetadata withArtist(String artist) => TrackMetadata(
+  title: metadata.title,
+  artist: artist,
+  album: metadata.album,
+  year: metadata.year,
+  genre: metadata.genre,
+  trackNumber: metadata.trackNumber,
+  discNumber: metadata.discNumber,
+  albumArtist: '',
+  compilation: '',
+  composer: '',
+  comment: '',
+  lyrics: '',
+  bpm: '',
+);
+
+LibraryPatch dialog({
+  bool open = true,
+  DialogTab tab = DialogTab.edit,
+  List<String> varied = const [],
+  DeleteWay way = DeleteWay.quarantine,
+}) => LibraryPatch.dialog(
+  open: open,
+  tab: tab,
+  confirmed: const [],
+  scope: Scope.family,
+  bpms: const {},
+  varied: varied,
+  way: way,
+);
+
+void main() {
+  final lib = Platform.environment['JACKBIRD_RUST_LIB'];
+  setUpAll(() async {
+    if (lib != null) await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
+  });
+
+  /// The frame over a root with two songs, both selected, at a computer's size.
+  Future<Heard> draw(WidgetTester tester, {List<LibraryPatch> patches = const []}) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true, selected: const ['a/1.mp3', 'a/2.mp3']), root('b')]),
+        LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/1.mp3', 'First song', 1), song('a/2.mp3', 'Second song', 1)], removed: const []),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        ...patches,
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    return model;
+  }
+
+  /// The patches applied, and the dialogs drawn as they change.
+  Future<void> give(WidgetTester tester, Heard model, List<LibraryPatch> patches) async {
+    model.apply(patches);
+    await tester.pumpAndSettle();
+  }
+
+  T last<T>(Heard model) => model.sent.whereType<T>().last;
+
+  testWidgets("a row's menu: opened by a right click, its items the engine's, one chosen", (tester) async {
+    final model = await draw(tester);
+    final row = find.byKey(const ValueKey('row:a/1.mp3'));
+    await tester.tap(row, buttons: kSecondaryButton);
+    await tester.pump();
+    expect((last<LibraryIntent_OpenMenu>(model).target as MenuFor_Row).key, 'a/1.mp3');
+    await give(tester, model, [
+      LibraryPatch.menu(
+        items: [
+          MenuItem(id: 'play', label: say('menu.play'), danger: false, rule: false, disabled: false),
+          MenuItem(id: 'edit', label: say('menu.edit'), danger: false, rule: true, disabled: false),
+          MenuItem(id: 'remove', label: say('menu.remove', {'count': '1'}), danger: true, rule: true, disabled: false),
+        ],
+      ),
+    ]);
+    expect(find.text('Play'), findsOneWidget);
+    await tester.tap(find.text('Edit tags…'));
+    await tester.pumpAndSettle();
+    expect(last<LibraryIntent_ChooseMenu>(model).id, 'edit');
+  }, skip: lib == null);
+
+  testWidgets('the selection dialog: its form typed and overridden, saved as a job, closed by the engine', (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [dialog(varied: const ['title']), const LibraryPatch.dialogForm(metadata)]);
+    expect(find.byKey(const ValueKey('selection-dialog')), findsOneWidget);
+    expect(find.text('2 tracks selected'), findsWidgets, reason: 'the selection, counted');
+    expect(find.byKey(const ValueKey('override:title')), findsOneWidget, reason: 'a field the tracks differ in');
+    expect(find.byKey(const ValueKey('override:artist')), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('field:artist')), 'Another');
+    final edit = last<LibraryIntent_EditField>(model);
+    expect((edit.field, edit.value), ('artist', 'Another'));
+    await tester.tap(find.byKey(const ValueKey('override:title')));
+    expect(last<LibraryIntent_ConfirmField>(model).field, 'title');
+    await tester.tap(find.byKey(const ValueKey('compilation')));
+    expect(last<LibraryIntent_SetCompilation>(model).on_, isTrue);
+    // What the engine sends again shows; what was typed stays until it does.
+    await give(tester, model, [LibraryPatch.dialogForm(withArtist('From the engine'))]);
+    expect(find.text('From the engine'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('dialog-save')));
+    await tester.pump();
+    final job = last<LibraryIntent_SaveDialog>(model).job;
+    expect(find.text('Saving…'), findsOneWidget);
+    await give(tester, model, [
+      LibraryPatch.jobDone(job: job, ok: true, stale: false),
+      dialog(open: false),
+    ]);
+    expect(find.byKey(const ValueKey('selection-dialog')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('its tabs: Info, Rename by a pattern, and Delete into the quarantine', (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [dialog(tab: DialogTab.info), const LibraryPatch.dialogForm(metadata)]);
+    expect(find.byKey(const ValueKey('info-many')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tab:rename')));
+    expect(last<LibraryIntent_DialogTab>(model).tab, DialogTab.rename);
+    await give(tester, model, [
+      dialog(tab: DialogTab.rename),
+      const LibraryPatch.rename(
+        plans: [
+          RenamePlan(trackId: 'a/1.mp3', from: 'a/1.mp3', to: 'a/1 - First song.mp3', name: '1 - First song.mp3', shownFrom: '1.mp3', shown: '1 - First song.mp3', status: RenameStatus.ok),
+          RenamePlan(trackId: 'a/2.mp3', from: 'a/2.mp3', to: 'a/2.mp3', name: '2.mp3', shownFrom: '2.mp3', shown: '2.mp3', status: RenameStatus.same),
+        ],
+        reads: [],
+        fields: [],
+        runnable: true,
+        count: 1,
+        readCount: 0,
+      ),
+    ]);
+    expect(find.text('1 - First song.mp3'), findsOneWidget);
+    expect(find.text('Unchanged'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('field:rename-pattern')), '%title%');
+    expect(last<LibraryIntent_RenamePattern>(model).pattern, '%title%');
+    await tester.tap(find.byKey(const ValueKey('dialog-rename')));
+    await tester.pump();
+    final renamed = last<LibraryIntent_RenameTracks>(model).job;
+    await give(tester, model, [LibraryPatch.jobDone(job: renamed, ok: true, stale: false)]);
+    expect(model.sent.last, isA<LibraryIntent_CloseDialog>(), reason: 'renamed, the dialog closes');
+    await give(tester, model, [dialog(tab: DialogTab.danger)]);
+    expect(find.text('Delete from the folder'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('dialog-delete')));
+    await tester.pump();
+    expect(model.sent.whereType<LibraryIntent_DeleteTracks>(), hasLength(1));
+  }, skip: lib == null);
+
+  testWidgets("the rename tab's lookup: the releases found, one chosen, its fields ticked", (tester) async {
+    final model = await draw(tester);
+    const release = Release(
+      source: LookupSource.musicbrainz,
+      id: 'r1',
+      title: 'Album A',
+      artist: 'Someone',
+      year: '2001',
+      country: 'GB',
+      format: 'CD',
+      discCount: 1,
+      genre: '',
+      tracks: [],
+    );
+    LookupView lookupOf({ChosenView? chosen}) => LookupView(
+      album: 'Album A',
+      artist: 'Someone',
+      sources: [LookupSource.musicbrainz],
+      token: false,
+      errors: [],
+      searched: true,
+      candidates: [Candidate(release: release, fit: 90)],
+      fields: [LookupField.title],
+      chosen: chosen,
+      cover: const LookupCover(dataUrl: '', on_: false),
+      count: 2,
+    );
+    final lookup = lookupOf();
+    model.renameDirection = Direction.lookup;
+    await give(tester, model, [dialog(tab: DialogTab.rename), LibraryPatch.lookup(lookup)]);
+    expect(find.text('MusicBrainz · Album A'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lookup-search')));
+    expect(model.sent.last, isA<LibraryIntent_SearchReleases>());
+    await tester.tap(find.byKey(const ValueKey('release:musicbrainz:r1')));
+    expect(last<LibraryIntent_ChooseRelease>(model).id, 'r1');
+    await give(tester, model, [
+      LibraryPatch.lookup(
+        lookupOf(
+          chosen: const ChosenView(
+            release: release,
+            fit: 90,
+            plans: [
+              PlanView(
+                trackId: 'a/1.mp3',
+                name: '1.mp3',
+                changes: [LookupChange(field: LookupField.title, from: 'First song', to: 'Song One')],
+              ),
+            ],
+            columns: [LookupField.title],
+            ids: [],
+            unpaired: 1,
+          ),
+        ),
+      ),
+    ]);
+    expect(find.text('Title: Song One'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lookup-field:title')));
+    final toggled = last<LibraryIntent_ToggleLookupField>(model);
+    expect((toggled.field, toggled.on_), (LookupField.title, false));
+    await tester.tap(find.byKey(const ValueKey('dialog-rename')));
+    await tester.pump();
+    expect(model.sent.whereType<LibraryIntent_ApplyLookup>(), hasLength(1));
+  }, skip: lib == null);
+
+  testWidgets('the playlist dialog: one of the root\'s chosen, or a new one named and made', (tester) async {
+    final model = await draw(tester);
+    PlaylistDialogView view({bool ready = false, wire.Text? problem, bool open = true}) => PlaylistDialogView(
+      open: open,
+      mode: PlaylistMode.add,
+      root: 'a',
+      name: '',
+      label: say('selection.count.other', {'count': '2'}),
+      sub: false,
+      choices: const [PlaylistChoice(path: 'Playlists/Road.m3u8', name: 'Road', count: 3)],
+      problem: problem,
+      title: say('playlist.addTitle'),
+      busy: false,
+      ready: ready,
+    );
+    await give(tester, model, [LibraryPatch.playlistDialog(view())]);
+    expect(find.text('Add to playlist'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('playlist:Playlists/Road.m3u8')));
+    expect(last<LibraryIntent_AddToChosenPlaylist>(model).path, 'Playlists/Road.m3u8');
+    await tester.enterText(find.byKey(const ValueKey('field:playlist-name')), 'Road');
+    expect(last<LibraryIntent_PlaylistName>(model).name, 'Road');
+    await give(tester, model, [LibraryPatch.playlistDialog(view(problem: say('playlist.nameTaken')))]);
+    expect(find.text('There is already a playlist with that name.'), findsOneWidget);
+    await give(tester, model, [LibraryPatch.playlistDialog(view(ready: true))]);
+    await tester.tap(find.byKey(const ValueKey('playlist-submit')));
+    expect(model.sent.whereType<LibraryIntent_SubmitPlaylist>(), hasLength(1));
+    await give(tester, model, [LibraryPatch.playlistDialog(view(open: false))]);
+    expect(find.byKey(const ValueKey('playlist-dialog')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('"Copy to…": the other tabs, one that cannot take songs off; the drop\'s dialog then', (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [
+      LibraryPatch.copy(
+        CopyView(
+          open: true,
+          label: say('selection.count.other', {'count': '2'}),
+          tabs: [
+            const CopyTab(id: 'b', label: 'B', kind: TargetKind.folder),
+            CopyTab(id: 'c', label: 'C', why: say('drop.readOnly')),
+          ],
+        ),
+      ),
+    ]);
+    expect(find.text('Copy to which tab?'), findsOneWidget);
+    expect(find.text('A folder'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('copy-to:c')));
+    expect(model.sent.whereType<LibraryIntent_CopyTo>(), isEmpty, reason: 'it cannot take songs');
+    await tester.tap(find.byKey(const ValueKey('copy-to:b')));
+    expect(last<LibraryIntent_CopyTo>(model).root, 'b');
+    const target = DropTarget(root: 'b', kind: TargetKind.folder, label: 'B');
+    DropView drop({List<DropSongView> songs = const [], int lacking = 0, DropReport? report, bool busy = false}) => DropView(
+      open: true,
+      copied: true,
+      reading: false,
+      target: target,
+      songs: songs,
+      lacking: lacking,
+      leftOut: 0,
+      compilations: false,
+      busy: busy,
+      done: 0,
+      current: '',
+      bytesDone: 0,
+      bytesTotal: 0,
+      report: report,
+    );
+    final songs = [
+      const DropSongView(from: '1.mp3', to: 'Someone/2001 - Album A/1 First song.mp3', missing: [], tags: metadata),
+      const DropSongView(from: '2.mp3', to: 'Someone/2.mp3', missing: [TextField.album], tags: metadata),
+    ];
+    await give(tester, model, [
+      LibraryPatch.copy(CopyView(open: false, label: say('common.none'), tabs: const [])),
+      LibraryPatch.drop(drop(songs: songs, lacking: 1)),
+    ]);
+    expect(find.byKey(const ValueKey('copy-dialog')), findsNothing);
+    expect(find.text('2 songs to copy'), findsOneWidget);
+    expect(find.text('Someone/2001 - Album A/1 First song.mp3'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('field:drop-tag:1:album')), 'Album A');
+    final tag = last<LibraryIntent_DropTag>(model);
+    expect((tag.index, tag.tag, tag.value), (1, TextField.album, 'Album A'));
+    await tester.enterText(find.byKey(const ValueKey('field:drop-pattern')), '%title%');
+    expect(last<LibraryIntent_DropPatterns>(model).pattern, '%title%');
+    await tester.tap(find.byKey(const ValueKey('drop-anyway')));
+    await tester.pump();
+    final landed = last<LibraryIntent_ConfirmDrop>(model).job;
+    await give(tester, model, [
+      LibraryPatch.drop(drop(songs: songs, report: const DropReport(added: 2, existing: 0, failed: [], leftOut: 0))),
+      LibraryPatch.jobDone(job: landed, ok: true, stale: false),
+    ]);
+    expect(find.text('2 songs added.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('drop-close')));
+    expect(model.sent.last, isA<LibraryIntent_CloseDrop>());
+  }, skip: lib == null);
+
+  testWidgets('a toast comes and goes', (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [LibraryPatch.toast(say('menu.play'))]);
+    expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('toast')), findsNothing);
+  }, skip: lib == null);
+}

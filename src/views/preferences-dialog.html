@@ -49,8 +49,8 @@
   // (the owner, 2026-11-25), not a list under the passkeys.
   let sessionsOpen = false
   // Discogs' token for the album lookup (lib/lookup.ts), optional: typed here, kept in this browser.
-  const { lookup: lookupState, setDiscogsToken } = await import("../lib/lookup")
-  let discogsDraft: string = lookupState.discogsToken
+  const { discogs, setDiscogsToken } = await import("../lib/lookup")
+  let discogsDraft: string = discogs.token
   const forgetDiscogs = () => {
     setDiscogsToken("")
     discogsDraft = ""
@@ -222,7 +222,7 @@
           </KeyBank>
         </div>
       </section>
-      <!-- The library's tree with its songs, or its folders or groups only (helpers/folders.ts): in Files, and in the other views. -->
+      <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views. -->
       <section class="pref inline">
         <!-- Its heading and text flip the switch too, as a label would. -->
         <div class="text toggles" @click="setSongsInFolders(!preferences.songsInFolders)">
@@ -247,8 +247,8 @@
           <Field :label="t('preferences.discogsField')" control="discogs-token">
             <TextInput id="discogs-token" type="password" autocomplete="off" :model="discogsDraft" @input="discogsDraft = $event.detail" />
           </Field>
-          <Key size="sm" :disabled="discogsDraft.trim() === lookupState.discogsToken" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
-          <Key :if="lookupState.discogsToken" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
+          <Key size="sm" :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
+          <Key :if="discogs.token" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
         </div>
       </section>
     </div>

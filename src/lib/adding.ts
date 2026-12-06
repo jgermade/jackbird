@@ -8,7 +8,7 @@ import { $reactive, $toRaw } from "jq79";
 import { normaliseAddress } from "../helpers/instance";
 import type { FolderAccess } from "../helpers/picked";
 import type { SampleList } from "../helpers/samples";
-import { account, askCode, can, followServer, whenSignedIn } from "./account";
+import { account, askCode, askSignIn, can, followServer, whenSignedIn } from "./account";
 import { t } from "./i18n";
 import { importing } from "./importing";
 import { ipodsHere } from "./ipod";
@@ -219,7 +219,7 @@ export async function addServer(typed: string, email = ""): Promise<void> {
     // The sign-in shows once the code is asked for (its step then the code's), not before.
     await followServer(client, { quiet: true });
     if (!account.me && account.signin && account.smtp && email.trim()) await askCode(email.trim());
-    if (!account.me && currentServer() === client) account.needed = true;
+    if (!account.me && currentServer() === client) askSignIn();
     if (!account.me && !(await whenSignedIn())) return;
     const open = new Set($toRaw(library).roots.map((root) => root.source.saved));
     let first: string | null = null;

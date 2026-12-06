@@ -1,0 +1,98 @@
+{
+  "module": "selection",
+  "cases": [
+    {
+      "name": "says whether all, some or none of the tracks are selected",
+      "fn": "chosenState",
+      "calls": [
+        [
+          [
+            [
+              "a",
+              "b",
+              "x"
+            ],
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "all"
+        ],
+        [
+          [
+            [
+              "a",
+              "x"
+            ],
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "some"
+        ],
+        [
+          [
+            [
+              "x"
+            ],
+            [
+              "a",
+              "b"
+            ]
+          ],
+          "none"
+        ],
+        [
+          [
+            [
+              "x"
+            ],
+            []
+          ],
+          "none"
+        ]
+      ]
+    },
+    {
+      "name": "follows the selection when the menu's track is in it",
+      "fn": "dialogTrackIds",
+      "calls": [
+        [
+          [
+            [
+              "a",
+              "b"
+            ],
+            null
+          ],
+          [
+            "a",
+            "b"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "works on the menu's track alone when it is not, the selection left as it is",
+      "fn": "dialogTrackIds",
+      "calls": [
+        [
+          [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c"
+            ]
+          ],
+          [
+            "c"
+          ]
+        ]
+      ]
+    }
+  ]
+}

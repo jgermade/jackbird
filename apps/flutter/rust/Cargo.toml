@@ -1,0 +1,37 @@
+[package]
+name = "rust_lib_jackbird"
+description = "The UI engine for the Flutter app, through flutter_rust_bridge: the native host, its view models as a stream (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P0)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+jackbird-api = { path = "../../../crates/api" }
+jackbird-audio = { path = "../../../crates/audio" }
+jackbird-core = { path = "../../../crates/core" }
+jackbird-tags = { path = "../../../crates/tags" }
+jackbird-ui-engine = { path = "../../../crates/ui-engine" }
+jackbird-ui-engine-host = { path = "../../../crates/ui-engine-host" }
+serde_json = "=1.0.145"
+
+# The desktop's devices (cpal and each system's exclusive path); Android plays in the phone's own
+# player instead (src/api/phone.rs: Media3, crates/player/android/core).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+jackbird-audio = { path = "../../../crates/audio", features = ["device"] }
+
+# The descriptors the plugin opens for the folders the person chose (src/tree.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+jackbird-phone-fd = { path = "../../../crates/phone-fd" }
+
+# Not the workspace's lints: flutter_rust_bridge's generated code (src/frb_generated.rs) is not
+# written to them, and its expansion needs `frb_expand`. `unsafe_code` is "deny": the generated
+# module decodes what Dart sends with unsafe blocks, as any bridge over `dart:ffi` must, and is
+# the only place allowed it (approved by the owner on 2026-12-04); the code written here has none.
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

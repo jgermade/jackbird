@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { VFSAdapter } from "@cloudauthn/vfs-sync";
-import { metaIn } from "./meta-in.ts";
+import { metaIn, metaPath } from "./meta-in.ts";
 
 /** A folder in memory that notes each call: its operation and path. */
 function folder(): { vfs: VFSAdapter; calls: string[] } {
@@ -57,5 +57,14 @@ describe("a .meta/ kept elsewhere in its folder", () => {
     const { vfs } = folder();
     delete vfs.mkdir;
     assert.equal(metaIn(vfs, "x").mkdir, undefined);
+  });
+});
+
+describe("metaPath", () => {
+  it("moves .meta/ into its folder, and nothing else", () => {
+    assert.equal(metaPath(".meta/mp3-manager.json", "iPod_Control/jackbird"), "iPod_Control/jackbird/mp3-manager.json");
+    assert.equal(metaPath("//.meta", "x"), "x");
+    assert.equal(metaPath(".metadata/a", "x"), null);
+    assert.equal(metaPath("Music/.meta/a", "x"), null);
   });
 });

@@ -1,0 +1,601 @@
+{
+  "module": "drop",
+  "cases": [
+    {
+      "name": "trims, makes runs of spaces one and keeps a year's four digits",
+      "fn": "tidyTags",
+      "calls": [
+        [
+          [
+            {
+              "title": "  Livin'   On A Prayer ",
+              "artist": "",
+              "album": "",
+              "year": "1986-08-18",
+              "genre": "",
+              "trackNumber": " 3/12 ",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "Livin' On A Prayer",
+            "artist": "",
+            "album": "",
+            "year": "1986",
+            "genre": "",
+            "trackNumber": "3/12",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            {
+              "title": "  a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "a",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            {
+              "title": "a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "a",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "trims, makes runs of spaces one and keeps a year's four digits",
+      "fn": "tagsChanged",
+      "calls": [
+        [
+          [
+            {
+              "title": "  a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": "a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "title": "a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": "a",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          false
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "1",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "la",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "lays a song out by the pattern, its extension kept",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "%artist%/%year% - %album%/%track% %title%",
+            "x.FLAC",
+            {
+              "title": "Livin' On A Prayer",
+              "artist": "Bon Jovi",
+              "album": "Slippery When Wet",
+              "year": "1986",
+              "genre": "",
+              "trackNumber": "3/12",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "Bon Jovi/1986 - Slippery When Wet/03 Livin' On A Prayer.FLAC"
+        ]
+      ]
+    },
+    {
+      "name": "tidies a part a missing field leaves, and leaves out an empty one",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "%artist%/%year% - %album%/%track% %title%",
+            "a.mp3",
+            {
+              "title": "Always",
+              "artist": "Bon Jovi",
+              "album": "Greatest Hits",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "Bon Jovi/Greatest Hits/Always.mp3"
+        ],
+        [
+          [
+            "%artist%/%album% (%year%)/%title%",
+            "a.mp3",
+            {
+              "title": "T",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "T.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "makes each part safe, and falls back on the name with nothing left",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "%artist%/%title%",
+            "a.mp3",
+            {
+              "title": "What? Now",
+              "artist": "AC/DC",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "AC_DC/What_ Now.mp3"
+        ],
+        [
+          [
+            "%title%",
+            "orig.mp3",
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "orig.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "takes the compilations' pattern for a song its tags mark as one",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "_compilations/%album%/%track% %title%",
+            "x.mp3",
+            {
+              "title": "Hit",
+              "artist": "Various",
+              "album": "Now 1",
+              "year": "",
+              "genre": "",
+              "trackNumber": "7",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "1",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "_compilations/Now 1/07 Hit.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "tidies the separators and brackets a missing field leaves",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "%artist% - - %album% [%year%] (%genre%)/%title%",
+            "a.mp3",
+            {
+              "title": "T",
+              "artist": "A",
+              "album": "B",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "A - B/T.mp3"
+        ],
+        [
+          [
+            "%title%",
+            "noext",
+            {
+              "title": "T",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "T"
+        ]
+      ]
+    },
+    {
+      "name": "keeps a year with no four digits as it is, and tidies a song with nothing to tidy",
+      "fn": "tidyTags",
+      "calls": [
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "86",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "86",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": null,
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "module": "roles",
+  "cases": [
+    {
+      "name": "each role includes the ones before it",
+      "fn": "atLeast",
+      "calls": [
+        [
+          [
+            "owner",
+            "listener"
+          ],
+          true
+        ],
+        [
+          [
+            "editor",
+            "editor"
+          ],
+          true
+        ],
+        [
+          [
+            "editor",
+            "admin"
+          ],
+          false
+        ],
+        [
+          [
+            "listener",
+            "editor"
+          ],
+          false
+        ],
+        [
+          [
+            null,
+            "listener"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "admins manage editors and listeners, owners everyone",
+      "fn": "canManage",
+      "calls": [
+        [
+          [
+            "admin",
+            "editor"
+          ],
+          true
+        ],
+        [
+          [
+            "admin",
+            "listener"
+          ],
+          true
+        ],
+        [
+          [
+            "admin",
+            "admin"
+          ],
+          false
+        ],
+        [
+          [
+            "admin",
+            "owner"
+          ],
+          false
+        ],
+        [
+          [
+            "owner",
+            "owner"
+          ],
+          true
+        ],
+        [
+          [
+            "editor",
+            "listener"
+          ],
+          false
+        ],
+        [
+          [
+            null,
+            "listener"
+          ],
+          false
+        ]
+      ]
+    },
+    {
+      "name": "says which roles each may give",
+      "fn": "assignable",
+      "calls": [
+        [
+          [
+            "owner"
+          ],
+          [
+            "listener",
+            "editor",
+            "admin",
+            "owner"
+          ]
+        ],
+        [
+          [
+            "admin"
+          ],
+          [
+            "listener",
+            "editor"
+          ]
+        ],
+        [
+          [
+            "editor"
+          ],
+          []
+        ],
+        [
+          [
+            null
+          ],
+          []
+        ]
+      ]
+    }
+  ]
+}

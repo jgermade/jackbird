@@ -3,12 +3,10 @@
 // half is in helpers/snapshot.ts; this is the reading and writing.
 
 import type { VFSAdapter } from "@cloudauthn/vfs-sync";
-import { $toRaw } from "jq79";
 import { emptySnapshot, parseMetaSnapshot, serializeMetaSnapshot } from "../helpers/snapshot";
 import type { MetaSnapshot } from "../types";
 import { can } from "./account";
 import { withDataUrls, writeCovers } from "./covers";
-import { library } from "./library";
 
 /** Renaming it needs a migration: it sits in every folder a user has opened. */
 export const META_FILE_PATH = ".meta/mp3-manager.json";
@@ -30,33 +28,14 @@ export async function writeMetaSnapshot(vfs: VFSAdapter, snapshot: MetaSnapshot)
   await vfs.write(META_FILE_PATH, new TextEncoder().encode(serializeMetaSnapshot(kept)));
 }
 
-// The write under way (or last done) for each root, by id.
-const writing = new Map<string, Promise<void>>();
-
 /**
  * Writes an open root's snapshot to its `.meta/`, as the library holds it
  * when the write starts, after any write already under way for that root.
  * So two writes never overlap, and the last one written is the latest state:
  * a caller changes the library first, then flushes. Nothing is written for a
  * root that is no longer open. Rejects when this write fails; a failed write
- * does not stop the next one.
+ * does not stop the next one. The engine keeps the queue (P2: lib/ui-engine/library.ts).
  */
 export function flushMeta(rootId: string): Promise<void> {
-  const write = (writing.get(rootId) ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(async () => {
-      const root = $toRaw(library).roots.find((item) => item.id === rootId);
-      if (root) {
-        await writeMetaSnapshot(root.vfs, root.metaSnapshot);
-      }
-    });
-  writing.set(rootId, write);
-  void write
-    .catch(() => undefined)
-    .then(() => {
-      if (writing.get(rootId) === write) {
-        writing.delete(rootId);
-      }
-    });
-  return write;
+  return import("./ui-engine/library").then((engine) => engine.flushMeta(rootId));
 }

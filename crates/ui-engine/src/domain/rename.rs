@@ -1,0 +1,674 @@
+//! Renaming tracks from their tags by a pattern of `%field%`s, and the other way: tags read from
+//! a file's name. Only the file's name changes; it stays in its folder and keeps its extension.
+//! From `src/helpers/rename.ts`.
+
+use super::metadata::empty_metadata;
+use super::tracks::{first_number, infer_disc_number};
+use super::types::{TextField, Track, TrackMetadata};
+use serde::{Deserialize, Serialize};
+use std::borrow::Borrow;
+use std::collections::{BTreeMap, HashMap};
+
+/// The fields a pattern can use.
+pub const RENAME_FIELDS: [&str; 11] = [
+    "title",
+    "artist",
+    "album",
+    "album_artist",
+    "year",
+    "genre",
+    "track",
+    "disc",
+    "composer",
+    "comment",
+    "filename",
+];
+
+/// Ready-made patterns; the first is the default.
+pub const RENAME_PRESETS: [&str; 4] = [
+    "%track% - %title%",
+    "%artist% - %title%",
+    "%track%. %artist% - %title%",
+    "%disc%-%track% %title%",
+];
+
+/// What a track's rename would do.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RenameStatus {
+    /// A new name.
+    Ok,
+    /// Nothing.
+    Same,
+    /// No name left.
+    Empty,
+    /// A name taken.
+    Clash,
+}
+
+/// What renaming one track would do.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamePlan {
+    /// The track.
+    pub track_id: String,
+    /// Its path.
+    pub from: String,
+    /// Its new path.
+    pub to: String,
+    /// The new file name, extension included.
+    pub name: String,
+    /// The part of the path the pattern names, before.
+    pub shown_from: String,
+    /// And after.
+    pub shown: String,
+    /// What it would do.
+    pub status: RenameStatus,
+}
+
+fn folder_of(path: &str) -> &str {
+    path.rfind('/').map_or("", |at| &path[..=at])
+}
+
+/// A name's extension, with its dot (".mp3"); "" without one.
+fn extension_of(name: &str) -> &str {
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => &name[dot..],
+        _ => "",
+    }
+}
+
+fn track_number(value: &str) -> Option<f64> {
+    first_number(value)
+}
+
+/// The total in a track field ("3/12" gives 12).
+fn track_total(value: &str) -> Option<f64> {
+    let after = &value[value.find('/')? + 1..];
+    let after = after.trim_start_matches(is_space);
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        // `/\/\s*(\d+)/` looks on, past this slash.
+        return track_total(after);
+    }
+    digits.parse().ok()
+}
+
+/// JavaScript's `\s`.
+fn is_space(c: char) -> bool {
+    c.is_whitespace() || c == '\u{FEFF}'
+}
+
+/// A number as `String(n)` writes it, for the whole numbers a tag holds.
+fn whole(number: f64) -> String {
+    format!("{number}")
+}
+
+/// How many digits `%track%` takes in each folder: its tracks' largest total or number, at least two.
+pub fn track_widths<T: Borrow<Track>>(tracks: &[T]) -> HashMap<String, usize> {
+    let mut widths: HashMap<String, usize> = HashMap::new();
+    for track in tracks {
+        let track = track.borrow();
+        let tag = &track.metadata.track_number;
+        let largest = track_total(tag).unwrap_or(0.0).max(track_number(tag).unwrap_or(0.0));
+        let width = widths.entry(folder_of(&track.relative_path).into()).or_insert(2);
+        *width = (*width).max(whole(largest).len());
+    }
+    widths
+}
+
+fn is_word(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// A piece of a text with `%word%`s, as `/%(\w+)%/g` finds them.
+enum Piece<'a> {
+    /// Text between them.
+    Text(&'a str),
+    /// A `%word%`'s word.
+    Field(&'a str),
+}
+
+/// `text` in pieces: its `%word%`s and the text between them.
+fn pieces(text: &str) -> Vec<Piece<'_>> {
+    let mut out = Vec::new();
+    let (mut from, mut at) = (0, 0);
+    while let Some(found) = text[at..].find('%') {
+        let start = at + found;
+        let after = &text[start + 1..];
+        let length = after.find(|c: char| !is_word(c)).unwrap_or(after.len());
+        if length > 0 && after[length..].starts_with('%') {
+            out.push(Piece::Text(&text[from..start]));
+            out.push(Piece::Field(&after[..length]));
+            from = start + length + 2;
+            at = from;
+        } else {
+            at = start + 1;
+        }
+    }
+    out.push(Piece::Text(&text[from..]));
+    out
+}
+
+/// Each `%word%` of `text` replaced by `with(word)`, or left as it is when that gives none.
+fn replace_fields(text: &str, mut with: impl FnMut(&str) -> Option<String>) -> String {
+    pieces(text)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => text.to_string(),
+            Piece::Field(word) => with(word).unwrap_or_else(|| format!("%{word}%")),
+        })
+        .collect()
+}
+
+/// A track's name by `pattern`, before it is made safe; an unknown `%word%` stays as typed.
+pub fn fill_pattern(pattern: &str, track: &Track, width: usize) -> String {
+    let tags = &track.metadata;
+    replace_fields(pattern, |field| {
+        Some(match field.to_lowercase().as_str() {
+            "title" => tags.title.clone(),
+            "artist" => tags.artist.clone(),
+            "album" => tags.album.clone(),
+            "album_artist" => tags.album_artist.clone(),
+            "year" => tags.year.clone(),
+            "genre" => tags.genre.clone(),
+            "track" => {
+                track_number(&tags.track_number).map_or(String::new(), |number| format!("{:0>width$}", whole(number)))
+            }
+            "disc" => whole(infer_disc_number(track)),
+            "composer" => tags.composer.clone(),
+            "comment" => tags.comment.clone(),
+            "filename" => track.name[..track.name.len() - extension_of(&track.name).len()].into(),
+            _ => return None,
+        })
+    })
+}
+
+/// A name any file system takes: `\ / : * ? " < > |` and control characters become `_`, the
+/// spaces around it go, and so do trailing dots.
+pub fn safe_name(name: &str) -> String {
+    let replaced: String = name
+        .chars()
+        .map(|c| {
+            if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c <= '\u{1f}' || c == '\u{7f}' {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    replaced
+        .trim_matches(is_space)
+        .trim_end_matches(|c: char| c == '.' || is_space(c))
+        .to_string()
+}
+
+/// What renaming `tracks` by `pattern` would do; a new name clashes with another of the batch or
+/// a track of the library that is not the one renamed, compared without case.
+pub fn plan_renames<T: Borrow<Track>>(tracks: &[T], pattern: &str, library_paths: &[String]) -> Vec<RenamePlan> {
+    let widths = track_widths(tracks);
+    let segments: Vec<&str> = pattern.split('/').collect();
+    let named = segments.len() - 1;
+    struct Draft<'a> {
+        track: &'a Track,
+        name: String,
+        to: String,
+        shown_from: String,
+        shown: String,
+    }
+    let draft: Vec<Draft> = tracks
+        .iter()
+        .map(|track| {
+            let track = track.borrow();
+            let width = widths.get(folder_of(&track.relative_path)).copied().unwrap_or(2);
+            let parts: Vec<&str> = track.relative_path.split('/').collect();
+            let folders = &parts[..parts.len() - 1];
+            let kept = &folders[..folders.len().saturating_sub(named)];
+            let made: Vec<String> = segments[..named]
+                .iter()
+                .map(|segment| safe_name(&fill_pattern(segment, track, width)))
+                .collect();
+            let base = safe_name(&fill_pattern(segments[named], track, width));
+            let name = if !base.is_empty() && made.iter().all(|one| !one.is_empty()) {
+                format!("{base}{}", extension_of(&track.name))
+            } else {
+                String::new()
+            };
+            let to = kept
+                .iter()
+                .map(|one| one.to_string())
+                .chain(made.iter().cloned())
+                .chain([name.clone()])
+                .collect::<Vec<_>>()
+                .join("/");
+            let shown_from = parts[parts.len().saturating_sub(named + 1)..].join("/");
+            let shown = if name.is_empty() {
+                String::new()
+            } else {
+                made.iter().cloned().chain([name.clone()]).collect::<Vec<_>>().join("/")
+            };
+            Draft {
+                track,
+                name,
+                to,
+                shown_from,
+                shown,
+            }
+        })
+        .collect();
+    let mut targets: HashMap<String, usize> = HashMap::new();
+    for one in draft.iter().filter(|one| !one.name.is_empty()) {
+        *targets.entry(one.to.to_lowercase()).or_default() += 1;
+    }
+    let taken: std::collections::HashSet<String> = library_paths.iter().map(|path| path.to_lowercase()).collect();
+    draft
+        .into_iter()
+        .map(
+            |Draft {
+                 track,
+                 name,
+                 to,
+                 shown_from,
+                 shown,
+             }| {
+                let from = track.relative_path.clone();
+                let key = to.to_lowercase();
+                let status = if name.is_empty() {
+                    RenameStatus::Empty
+                } else if to == from {
+                    RenameStatus::Same
+                } else if targets.get(&key).copied().unwrap_or(0) > 1
+                    || (taken.contains(&key) && key != from.to_lowercase())
+                {
+                    RenameStatus::Clash
+                } else {
+                    RenameStatus::Ok
+                };
+                RenamePlan {
+                    track_id: track.id.clone(),
+                    to: if name.is_empty() { from.clone() } else { to },
+                    from,
+                    name,
+                    shown_from,
+                    shown,
+                    status,
+                }
+            },
+        )
+        .collect()
+}
+
+// ---- the other way: tags from a file's name (and its folders) ----
+
+/// The tags a pattern's fields set, read from a name.
+pub type ReadTags = BTreeMap<TextField, String>;
+
+/// What reading a track's name would do.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ReadStatus {
+    /// Set tags.
+    Ok,
+    /// Nothing new.
+    Same,
+    /// The name does not match.
+    Nomatch,
+}
+
+/// What reading one track's name would do.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadPlan {
+    /// The track.
+    pub track_id: String,
+    /// The part of the path the pattern was matched against.
+    pub from: String,
+    /// The tags read.
+    pub tags: ReadTags,
+    /// What it would do.
+    pub status: ReadStatus,
+}
+
+/// The tag a pattern's field reads (none for `filename`); none for a word that is no field.
+fn tag_of(field: &str) -> Option<Option<TextField>> {
+    Some(match field {
+        "title" => Some(TextField::Title),
+        "artist" => Some(TextField::Artist),
+        "album" => Some(TextField::Album),
+        "album_artist" => Some(TextField::AlbumArtist),
+        "year" => Some(TextField::Year),
+        "genre" => Some(TextField::Genre),
+        "track" => Some(TextField::TrackNumber),
+        "disc" => Some(TextField::DiscNumber),
+        "composer" => Some(TextField::Composer),
+        "comment" => Some(TextField::Comment),
+        "filename" => None,
+        _ => return None,
+    })
+}
+
+/// A piece of a pattern, as `rename.ts`'s regular expression reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Token {
+    /// Text as written.
+    Literal(Vec<char>),
+    /// `\s*(\d+)\s*`: a number field.
+    Digits,
+    /// `([^/]+?)`, read (`true`) or not (an unknown `%word%`).
+    Text(bool),
+}
+
+/// A pattern made ready to read names: its pieces, the field each read piece is, and how many
+/// segments of a path it spans.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PatternReader {
+    tokens: Vec<Token>,
+    /// The fields read, in order.
+    pub fields: Vec<String>,
+    /// The segments of a path it reads.
+    pub depth: usize,
+}
+
+/// A pattern made ready to read names; none for an empty one.
+pub fn pattern_reader(pattern: &str) -> Option<PatternReader> {
+    let trimmed = pattern.trim_matches(is_space).trim_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut tokens = Vec::new();
+    let mut fields = Vec::new();
+    for piece in pieces(trimmed) {
+        match piece {
+            Piece::Text("") => {}
+            Piece::Text(text) => tokens.push(Token::Literal(text.chars().collect())),
+            Piece::Field(word) => {
+                let field = word.to_lowercase();
+                if tag_of(&field).is_some() {
+                    tokens.push(if matches!(field.as_str(), "track" | "disc" | "year") {
+                        Token::Digits
+                    } else {
+                        Token::Text(true)
+                    });
+                    fields.push(field);
+                } else {
+                    // An unknown %word%: anything there, read as nothing.
+                    tokens.push(Token::Text(false));
+                }
+            }
+        }
+    }
+    Some(PatternReader {
+        tokens,
+        fields,
+        depth: trimmed.split('/').count(),
+    })
+}
+
+impl PatternReader {
+    /// What each read field matched in `subject`, as the regular expression `^…$` would; none
+    /// when it does not match.
+    fn captures(&self, subject: &str) -> Option<Vec<String>> {
+        let chars: Vec<char> = subject.chars().collect();
+        let mut found = Vec::new();
+        step(&self.tokens, &chars, 0, &mut found).then(|| {
+            found
+                .into_iter()
+                .map(|(from, to)| chars[from..to].iter().collect())
+                .collect()
+        })
+    }
+}
+
+/// Matches `tokens` against `chars` from `at` to the end, lazily where the pattern is lazy and
+/// greedily where it is greedy, as JavaScript backtracks.
+fn step(tokens: &[Token], chars: &[char], at: usize, found: &mut Vec<(usize, usize)>) -> bool {
+    let Some((token, rest)) = tokens.split_first() else {
+        return at == chars.len();
+    };
+    match token {
+        Token::Literal(text) => chars[at..].starts_with(text) && step(rest, chars, at + text.len(), found),
+        Token::Text(read) => {
+            let mut end = at + 1;
+            while end <= chars.len() && chars[end - 1] != '/' {
+                if *read {
+                    found.push((at, end));
+                }
+                if step(rest, chars, end, found) {
+                    return true;
+                }
+                if *read {
+                    found.pop();
+                }
+                end += 1;
+            }
+            false
+        }
+        Token::Digits => {
+            let spaces = |from: usize| chars[from..].iter().take_while(|c| is_space(**c)).count();
+            for before in (0..=spaces(at)).rev() {
+                let start = at + before;
+                let digits = chars[start..].iter().take_while(|c| c.is_ascii_digit()).count();
+                for count in (1..=digits).rev() {
+                    let end = start + count;
+                    for after in (0..=spaces(end)).rev() {
+                        found.push((start, end));
+                        if step(rest, chars, end + after, found) {
+                            return true;
+                        }
+                        found.pop();
+                    }
+                }
+            }
+            false
+        }
+    }
+}
+
+/// A number field as read ("03" gives "3"), keeping the total the track had ("3/12").
+fn with_total(read: &str, had: &str) -> String {
+    let number = read.trim_start_matches('0');
+    let number = if number.is_empty() { "0" } else { number };
+    match track_total(had) {
+        Some(total) => format!("{number}/{}", whole(total)),
+        None => number.into(),
+    }
+}
+
+/// The path's tail a pattern `depth` segments deep reads, the file's extension left out; none
+/// when it has not as many.
+pub fn read_subject(relative_path: &str, depth: usize) -> Option<String> {
+    let parts: Vec<&str> = relative_path.split('/').collect();
+    if parts.len() < depth {
+        return None;
+    }
+    let mut tail: Vec<&str> = parts[parts.len() - depth..].to_vec();
+    if let Some(name) = tail.last_mut() {
+        *name = &name[..name.len() - extension_of(name).len()];
+    }
+    Some(tail.join("/"))
+}
+
+/// The tags a track's name gives by `pattern`; none when it does not match.
+pub fn read_tags(pattern: &str, track: &Track) -> Option<ReadTags> {
+    let reader = pattern_reader(pattern)?;
+    let subject = read_subject(&track.relative_path, reader.depth)?;
+    let values = reader.captures(&subject)?;
+    let mut tags = ReadTags::new();
+    for (field, value) in reader.fields.iter().zip(values) {
+        let Some(Some(key)) = tag_of(field) else { continue };
+        let value = value.trim_matches(is_space);
+        if value.is_empty() || tags.contains_key(&key) {
+            continue;
+        }
+        let value = match key {
+            TextField::TrackNumber => with_total(value, &track.metadata.track_number),
+            TextField::DiscNumber => with_total(value, &track.metadata.disc_number),
+            _ => value.into(),
+        };
+        tags.insert(key, value);
+    }
+    Some(tags)
+}
+
+/// What reading each track's name by `pattern` would set.
+pub fn plan_reads<T: Borrow<Track>>(tracks: &[T], pattern: &str) -> Vec<ReadPlan> {
+    let depth = pattern_reader(pattern).map_or(1, |reader| reader.depth);
+    tracks
+        .iter()
+        .map(|track| {
+            let track = track.borrow();
+            let tags = read_tags(pattern, track).unwrap_or_default();
+            let from = read_subject(&track.relative_path, depth).unwrap_or_else(|| track.name.clone());
+            let status = if tags.is_empty() {
+                ReadStatus::Nomatch
+            } else if tags.iter().all(|(key, value)| track.metadata.get(*key) == value) {
+                ReadStatus::Same
+            } else {
+                ReadStatus::Ok
+            };
+            ReadPlan {
+                track_id: track.id.clone(),
+                from,
+                tags,
+                status,
+            }
+        })
+        .collect()
+}
+
+// ---- typing a pattern: the fields offered after a % ----
+
+/// A place in a text as a text field counts it (UTF-16), as a byte offset.
+fn byte_at(text: &str, units: usize) -> usize {
+    let mut count = 0;
+    for (at, c) in text.char_indices() {
+        if count >= units {
+            return at;
+        }
+        count += c.len_utf16();
+    }
+    text.len()
+}
+
+fn units(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// A field being typed: its `%`'s place (UTF-16) and what is typed of its name.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct FieldQuery {
+    /// Where its `%` is.
+    pub start: usize,
+    /// What is typed of its name.
+    pub query: String,
+}
+
+/// Whether the caret (UTF-16) is in a field being typed: after a `%` that opens one, with only a
+/// word's letters since.
+pub fn field_query(value: &str, caret: usize) -> Option<FieldQuery> {
+    let before = &value[..byte_at(value, caret)];
+    let start = before.rfind('%')?;
+    let query = &before[start + 1..];
+    if !query.chars().all(is_word) {
+        return None;
+    }
+    let opened = before[..start].matches('%').count().is_multiple_of(2);
+    opened.then(|| FieldQuery {
+        start: units(&before[..start]),
+        query: query.into(),
+    })
+}
+
+/// The fields a typed beginning can complete, in the fields' order.
+pub fn fields_for(query: &str) -> Vec<&'static str> {
+    let lower = query.to_lowercase();
+    RENAME_FIELDS
+        .into_iter()
+        .filter(|field| field.starts_with(&lower))
+        .collect()
+}
+
+/// A value with the caret's place (UTF-16).
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Completed {
+    /// The value.
+    pub value: String,
+    /// Where the caret goes.
+    pub caret: usize,
+}
+
+/// The value with the field being typed at `caret` completed as `%field%`, and the caret after it.
+pub fn complete_field(value: &str, caret: usize, field: &str) -> Completed {
+    let Some(at) = field_query(value, caret) else {
+        return Completed {
+            value: value.into(),
+            caret,
+        };
+    };
+    let after = &value[byte_at(value, caret)..];
+    let word = after.find(|c: char| !is_word(c)).unwrap_or(after.len());
+    let rest = word + usize::from(after[word..].starts_with('%'));
+    let token = format!("%{field}%");
+    let start = byte_at(value, at.start);
+    Completed {
+        value: format!("{}{token}{}", &value[..start], &after[rest..]),
+        caret: at.start + units(&token),
+    }
+}
+
+/// The names a file's tags are guessed from before they are read (the first that matches).
+const GUESSES: [&str; 4] = [
+    "%track% - %title%",
+    "%track%. %title%",
+    "%track% %title%",
+    "%artist% - %title%",
+];
+
+/// What a file's name says of its tags, shown until they are read: by the first of `GUESSES` that
+/// reads a title; else its name without the extension as its title.
+pub fn inferred_metadata(relative_path: &str) -> TrackMetadata {
+    let track = Track {
+        relative_path: relative_path.into(),
+        metadata: empty_metadata(),
+        ..Track::default()
+    };
+    for pattern in GUESSES {
+        if let Some(read) = read_tags(pattern, &track).filter(|read| read.contains_key(&TextField::Title)) {
+            let mut metadata = empty_metadata();
+            for (key, value) in read {
+                *metadata.get_mut(key) = value;
+            }
+            return metadata;
+        }
+    }
+    TrackMetadata {
+        title: read_subject(relative_path, 1).unwrap_or_else(|| relative_path.into()),
+        ..empty_metadata()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widths_by_folder() {
+        let track = |path: &str, number: &str| Track {
+            relative_path: path.into(),
+            metadata: TrackMetadata {
+                track_number: number.into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        let widths = track_widths(&[
+            track("A/1.mp3", "3/12"),
+            track("B/1.mp3", "7"),
+            track("C/1.mp3", "100"),
+            track("C/2.mp3", "4/9"),
+            track("D/1.mp3", ""),
+        ]);
+        assert_eq!(widths.len(), 4);
+        assert_eq!((widths["A/"], widths["B/"], widths["C/"], widths["D/"]), (2, 2, 3, 2));
+    }
+}

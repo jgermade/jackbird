@@ -1,0 +1,40 @@
+{
+  "module": "version",
+  "cases": [
+    {
+      "name": "compares each part as a number",
+      "fn": "isNewerVersion",
+      "calls": [
+        [["0.1.10", "0.1.9"], true],
+        [["0.2.0", "0.1.99"], true],
+        [["1.0.0", "0.9.9"], true],
+        [["0.1.8", "0.1.8"], false],
+        [["0.1.7", "0.1.8"], false]
+      ]
+    },
+    {
+      "name": "reads a leading v, and missing or odd parts as 0",
+      "fn": "isNewerVersion",
+      "calls": [
+        [["v0.1.9", "0.1.8"], true],
+        [["0.2", "0.1.9"], true],
+        [["0.1.8-beta", "0.1.8"], false],
+        [["x", "0.0.0"], false],
+        [["V1", "0.9"], true],
+        [[" 0.1.9 ", "0.1.8"], true],
+        [["0.1.9+build", "0.1.8"], true],
+        [["0.1x.0", "0.1.0"], false],
+        [["0.12abc", "0.11"], true]
+      ]
+    },
+    {
+      "name": "is false when either is missing",
+      "fn": "isNewerVersion",
+      "calls": [
+        [[null, "0.1.8"], false],
+        [["0.1.9", null], false],
+        [["", ""], false]
+      ]
+    }
+  ]
+}

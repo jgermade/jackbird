@@ -1,0 +1,1220 @@
+{
+  "module": "metadata",
+  "cases": [
+    {
+      "name": "knows metadata kept before them, and fills them empty",
+      "fn": "withEveryField",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "Jazz",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "2",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "2",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "recorded",
+      "fn": "getVariedFields",
+      "calls": [
+        [
+          [
+            []
+          ],
+          {
+            "coverDataUrl": false,
+            "title": false,
+            "artist": false,
+            "album": false,
+            "year": false,
+            "genre": false,
+            "trackNumber": false,
+            "discNumber": false,
+            "albumArtist": false,
+            "compilation": false,
+            "composer": false,
+            "comment": false,
+            "lyrics": false,
+            "bpm": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is empty for no tracks",
+      "fn": "computeCommonMetadata",
+      "calls": [
+        [
+          [
+            []
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "is a copy of a single track's metadata",
+      "fn": "computeCommonMetadata",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:cover"
+                }
+              }
+            ]
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "Jazz",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:cover"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps what the tracks share and empties what differs",
+      "fn": "computeCommonMetadata",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:cover"
+                }
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "Blue in Green",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "3",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:cover"
+                }
+              }
+            ]
+          ],
+          {
+            "title": "",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "Jazz",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:cover"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "empties every field that differs, and drops a differing cover",
+      "fn": "computeCommonMetadata",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "A",
+                  "artist": "A",
+                  "album": "A",
+                  "year": "1",
+                  "genre": "A",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:a"
+                }
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "B",
+                  "artist": "B",
+                  "album": "B",
+                  "year": "2",
+                  "genre": "B",
+                  "trackNumber": "2",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:b"
+                }
+              }
+            ]
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "varies in nothing for no tracks or one",
+      "fn": "getVariedFields",
+      "calls": [
+        [
+          [
+            []
+          ],
+          {
+            "coverDataUrl": false,
+            "title": false,
+            "artist": false,
+            "album": false,
+            "year": false,
+            "genre": false,
+            "trackNumber": false,
+            "discNumber": false,
+            "albumArtist": false,
+            "compilation": false,
+            "composer": false,
+            "comment": false,
+            "lyrics": false,
+            "bpm": false
+          }
+        ],
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          {
+            "coverDataUrl": false,
+            "title": false,
+            "artist": false,
+            "album": false,
+            "year": false,
+            "genre": false,
+            "trackNumber": false,
+            "discNumber": false,
+            "albumArtist": false,
+            "compilation": false,
+            "composer": false,
+            "comment": false,
+            "lyrics": false,
+            "bpm": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "marks the fields that differ from the first track",
+      "fn": "getVariedFields",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "1",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:cover"
+                }
+              },
+              {
+                "id": "b.mp3",
+                "name": "b.mp3",
+                "relativePath": "b.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "So What",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "2",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": "data:cover"
+                }
+              },
+              {
+                "id": "c.mp3",
+                "name": "c.mp3",
+                "relativePath": "c.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "All Blues",
+                  "artist": "Miles Davis",
+                  "album": "Kind of Blue",
+                  "year": "1959",
+                  "genre": "Jazz",
+                  "trackNumber": "2",
+                  "discNumber": "2/2",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          {
+            "coverDataUrl": true,
+            "title": true,
+            "artist": false,
+            "album": false,
+            "year": false,
+            "genre": false,
+            "trackNumber": true,
+            "discNumber": true,
+            "albumArtist": false,
+            "compilation": false,
+            "composer": false,
+            "comment": false,
+            "lyrics": false,
+            "bpm": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "takes the draft whole when nothing varied, empty fields and no cover included",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "coverDataUrl": false,
+              "title": false,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            }
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps the track's value where the selection varied and the draft is empty",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "year": true,
+              "genre": true,
+              "trackNumber": true,
+              "discNumber": true,
+              "albumArtist": true,
+              "compilation": true,
+              "composer": true,
+              "comment": true,
+              "lyrics": true,
+              "bpm": true,
+              "coverDataUrl": true
+            }
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "Jazz",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:cover"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "writes what the draft says over a varied field",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "Freddie Freeloader",
+              "artist": "",
+              "album": "",
+              "year": "1960",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:new"
+            },
+            {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "year": true,
+              "genre": true,
+              "trackNumber": true,
+              "discNumber": true,
+              "albumArtist": true,
+              "compilation": true,
+              "composer": true,
+              "comment": true,
+              "lyrics": true,
+              "bpm": true,
+              "coverDataUrl": true
+            }
+          ],
+          {
+            "title": "Freddie Freeloader",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1960",
+            "genre": "Jazz",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:new"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "clears a shared field the draft emptied, and a shared cover it removed",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "coverDataUrl": false,
+              "title": true,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            }
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "clears a varied field the draft left empty when it is confirmed",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "year": true,
+              "genre": true,
+              "trackNumber": true,
+              "discNumber": true,
+              "albumArtist": true,
+              "compilation": true,
+              "composer": true,
+              "comment": true,
+              "lyrics": true,
+              "bpm": true,
+              "coverDataUrl": true
+            },
+            [
+              "genre",
+              "year"
+            ]
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "",
+            "genre": "",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:cover"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "removes a varied cover when its removal was confirmed",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:mine"
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "coverDataUrl": true,
+              "title": false,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            }
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:mine"
+          }
+        ],
+        [
+          [
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:mine"
+            },
+            {
+              "title": "",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "coverDataUrl": true,
+              "title": false,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            },
+            [
+              "coverDataUrl"
+            ]
+          ],
+          {
+            "title": "",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null
+          }
+        ]
+      ]
+    },
+    {
+      "name": "returns a new object",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "title": "So What",
+              "artist": "Miles Davis",
+              "album": "Kind of Blue",
+              "year": "1959",
+              "genre": "Jazz",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": "data:cover"
+            },
+            {
+              "coverDataUrl": false,
+              "title": false,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            }
+          ],
+          {
+            "title": "So What",
+            "artist": "Miles Davis",
+            "album": "Kind of Blue",
+            "year": "1959",
+            "genre": "Jazz",
+            "trackNumber": "1",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": "data:cover"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps each track's ids, which the form does not hold",
+      "fn": "getVariedFields",
+      "calls": [
+        [
+          [
+            [
+              {
+                "id": "a.mp3",
+                "name": "a.mp3",
+                "relativePath": "a.mp3",
+                "size": 1000,
+                "checksum": "",
+                "metadata": {
+                  "title": "",
+                  "artist": "",
+                  "album": "",
+                  "year": "",
+                  "genre": "",
+                  "trackNumber": "",
+                  "discNumber": "",
+                  "albumArtist": "",
+                  "compilation": "",
+                  "composer": "",
+                  "comment": "",
+                  "lyrics": "",
+                  "bpm": "",
+                  "coverDataUrl": null
+                }
+              }
+            ]
+          ],
+          {
+            "coverDataUrl": false,
+            "title": false,
+            "artist": false,
+            "album": false,
+            "year": false,
+            "genre": false,
+            "trackNumber": false,
+            "discNumber": false,
+            "albumArtist": false,
+            "compilation": false,
+            "composer": false,
+            "comment": false,
+            "lyrics": false,
+            "bpm": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "keeps each track's ids, which the form does not hold",
+      "fn": "mergeDraft",
+      "calls": [
+        [
+          [
+            {
+              "title": "Old",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null,
+              "mbAlbumId": "a1",
+              "jackbirdTrackId": "j-1"
+            },
+            {
+              "title": "New",
+              "artist": "",
+              "album": "",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            },
+            {
+              "coverDataUrl": false,
+              "title": false,
+              "artist": false,
+              "album": false,
+              "year": false,
+              "genre": false,
+              "trackNumber": false,
+              "discNumber": false,
+              "albumArtist": false,
+              "compilation": false,
+              "composer": false,
+              "comment": false,
+              "lyrics": false,
+              "bpm": false
+            }
+          ],
+          {
+            "title": "New",
+            "artist": "",
+            "album": "",
+            "year": "",
+            "genre": "",
+            "trackNumber": "",
+            "discNumber": "",
+            "albumArtist": "",
+            "compilation": "",
+            "composer": "",
+            "comment": "",
+            "lyrics": "",
+            "bpm": "",
+            "coverDataUrl": null,
+            "mbAlbumId": "a1",
+            "jackbirdTrackId": "j-1"
+          }
+        ]
+      ]
+    }
+  ]
+}
