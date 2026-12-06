@@ -2,7 +2,7 @@
 //! pass write to it and to the root's tracks. From `src/helpers/snapshot.ts`. A root here is its
 //! tracks and its snapshot: the rest of it is the host's, and stays as it is.
 
-use super::types::{MetaRecord, MetaSnapshot, Ordered, Track, TrackMetadata};
+use super::types::{AudioProps, MetaRecord, MetaSnapshot, Ordered, Track, TrackMetadata};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -79,6 +79,13 @@ pub struct Recorded {
     pub meta_snapshot: MetaSnapshot,
 }
 
+/// A record's audio as it was, else the track's when it has one; else none (read again).
+fn kept_audio(previous: Option<&MetaRecord>, track: &Track) -> Option<Option<AudioProps>> {
+    previous
+        .and_then(|previous| previous.audio.clone())
+        .or_else(|| track.audio.clone().map(Some))
+}
+
 /// A root after the verifier checked one track; none when the result no longer applies (the
 /// track gone, or its checksum not `read_from`).
 pub fn apply_verification(
@@ -119,7 +126,12 @@ pub fn apply_verification(
             last_modified,
             last_verified_at: Some(now_iso.into()),
             metadata,
-            audio: None,
+            // What its audio is, kept: a record without it is read again whole when the root opens
+            // (`Library::hydrate`). A file that changed is, its audio unknown.
+            audio: match &found.file {
+                Some(_) => None,
+                None => kept_audio(previous, track),
+            },
             updated_at: match previous {
                 Some(previous) if found.file.is_none() => previous.updated_at.clone(),
                 _ => now_iso.into(),
@@ -204,7 +216,7 @@ pub fn apply_sums(tracks: &[Track], snapshot: &MetaSnapshot, sums: &[Sums], now_
                 last_modified: track.last_modified,
                 last_verified_at: Some(now_iso.into()),
                 metadata: track.metadata.clone(),
-                audio: None,
+                audio: kept_audio(previous, track),
                 updated_at: previous.map_or_else(|| now_iso.into(), |previous| previous.updated_at.clone()),
             },
         );
@@ -386,6 +398,76 @@ pub fn omit_records(snapshot: &MetaSnapshot, paths: &[String]) -> Option<MetaSna
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A track read whole (`audio` among what it found), and the root's records of it.
+    fn read_whole(record_audio: bool) -> (Vec<Track>, MetaSnapshot, AudioProps) {
+        let audio = AudioProps {
+            duration_ms: 574.0,
+            ..AudioProps::default()
+        };
+        let track = Track {
+            id: "a.mp3".into(),
+            relative_path: "a.mp3".into(),
+            size: 10.0,
+            last_modified: Some(1.0),
+            audio: Some(audio.clone()),
+            ..Track::default()
+        };
+        let mut snapshot = MetaSnapshot::default();
+        snapshot.tracks.set(
+            "a.mp3",
+            MetaRecord {
+                size: Some(10.0),
+                last_modified: Some(1.0),
+                audio: record_audio.then(|| Some(audio.clone())),
+                ..MetaRecord::default()
+            },
+        );
+        (vec![track], snapshot, audio)
+    }
+
+    /// A record without its audio is read again whole when its root opens: the checksums found
+    /// for a track keep it (they were what dropped it, so every other opening read all again).
+    #[test]
+    fn checksums_found_keep_the_records_audio() {
+        let sums = |read_from: &str| Sums {
+            track_id: "a.mp3".into(),
+            read_from: read_from.into(),
+            full_checksum: "f".into(),
+            audio_checksum: "a".into(),
+            size: 10.0,
+            last_modified: 1.0,
+        };
+        for record_audio in [true, false] {
+            let (tracks, snapshot, audio) = read_whole(record_audio);
+            let summed = apply_sums(&tracks, &snapshot, &[sums("")], "now").expect("applied");
+            let record = summed.root.meta_snapshot.tracks.get("a.mp3").unwrap();
+            assert_eq!(record.audio, Some(Some(audio.clone())), "in bulk");
+            assert_eq!(record.checksum, "f");
+
+            let found = Verification {
+                full_checksum: "f".into(),
+                audio_checksum: "a".into(),
+                file: None,
+            };
+            let verified = apply_verification(&tracks, &snapshot, "a.mp3", "", &found, "now").expect("applied");
+            let record = verified.meta_snapshot.tracks.get("a.mp3").unwrap();
+            assert_eq!(record.audio, Some(Some(audio)), "by the verifier");
+        }
+        // A file that changed under the verifier: its audio is unknown, read again next time.
+        let (tracks, snapshot, _) = read_whole(true);
+        let found = Verification {
+            full_checksum: "g".into(),
+            audio_checksum: "b".into(),
+            file: Some(ChangedFile {
+                metadata: TrackMetadata::default(),
+                size: 11.0,
+                last_modified: Some(2.0),
+            }),
+        };
+        let verified = apply_verification(&tracks, &snapshot, "a.mp3", "", &found, "now").expect("applied");
+        assert_eq!(verified.meta_snapshot.tracks.get("a.mp3").unwrap().audio, None);
+    }
 
     /// As `snapshot.test.ts` has it: the files new to the library are a set, which JSON cannot carry.
     #[test]
