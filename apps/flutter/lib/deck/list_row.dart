@@ -2,7 +2,9 @@
 // track. The slice's part of it: the glyph (a folder, open or not; a track's codec mark or a disc;
 // or a selectable track's SelectBox), the lead (a track number), the title and a line under it, the
 // meta at its end, a playable track's cue (▶, or the bars on the one playing); chosen, current,
-// playing and muted. Covers and the action slot come with the views that use them.
+// playing and muted. A picture in place of the glyph (`cover`: an album's, an artist's, round; a
+// track's own, under its box), or the room for one (`framed`), so the rows line up. The action
+// slot comes with the views that use it.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +17,22 @@ const _folder =
     '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v8.4h-13z" fill="none" stroke="black" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const _open =
     '<svg viewBox="0 0 16 16"><path d="M1.5 13V3.5h4.2l1.4 1.6h5.4v2.2M1.5 13l2.1-5.7h11.1L12.6 13z" fill="none" stroke="black" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+// A group's glyph in the views (list-row.html's `glyph`): an artist, an album, the liked songs,
+// all of them, a playlist.
+const _artist =
+    '<svg viewBox="0 0 16 16"><g fill="none" stroke="black" stroke-width="1.2" stroke-linecap="round"><circle cx="8" cy="5.25" r="2.5"/><path d="M3 13.75c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></g></svg>';
+const _album =
+    '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="black" stroke-width="1.2"/><circle cx="8" cy="8" r="1.4" fill="black"/></svg>';
+const _liked =
+    '<svg viewBox="0 0 16 16"><path d="M8 13.5S2 9.9 2 5.9C2 4 3.4 2.6 5.2 2.6c1.2 0 2.2.6 2.8 1.6.6-1 1.6-1.6 2.8-1.6C12.6 2.6 14 4 14 5.9c0 4-6 7.6-6 7.6z" fill="none" stroke="black" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const _songs =
+    '<svg viewBox="0 0 16 16"><path d="M6 12.5V3.75l7.25-1.5v8.75" fill="none" stroke="black" stroke-width="1.2" stroke-linejoin="round"/><circle cx="4.5" cy="12.5" r="1.6" fill="black"/><circle cx="11.75" cy="11" r="1.6" fill="black"/></svg>';
+const _playlist =
+    '<svg viewBox="0 0 16 16"><g fill="none" stroke="black" stroke-width="1.2" stroke-linecap="round"><path d="M2 4h8M2 7.5h8M2 11h5M12.25 12.5V5.5l2-.75"/></g><circle cx="11" cy="12.5" r="1.3" fill="black"/></svg>';
+
+/// A folder's glyph: a folder (open or not), or a view's group.
+enum RowGlyph { folder, artist, album, liked, songs, playlist }
+
 const _note =
     '<svg viewBox="0 0 16 16"><path d="M6.25 12.25V3.5l6.5-1.5v2.75L6.25 6.25" fill="none" stroke="black" stroke-width="1.2" stroke-linejoin="round"/><circle cx="4.5" cy="12.25" r="1.85" fill="black"/></svg>';
 const _play =
@@ -26,6 +44,7 @@ class ListRow extends StatefulWidget {
   const ListRow({
     super.key,
     this.folder = false,
+    this.glyph = RowGlyph.folder,
     this.depth = 0,
     this.expanded = false,
     this.chosen = false,
@@ -40,12 +59,18 @@ class ListRow extends StatefulWidget {
     this.height,
     this.selectable = false,
     this.playable = false,
+    this.cover,
+    this.framed = false,
+    this.round = false,
     this.onSelect,
     this.onToggle,
     this.onPick,
   });
 
   final bool folder;
+
+  /// A folder's glyph (a view's group: an artist, an album…).
+  final RowGlyph glyph;
   final int depth;
   final bool expanded;
 
@@ -82,6 +107,16 @@ class ListRow extends StatefulWidget {
   /// A track that ends in a cue: ▶ (on a pointer, only while pointed at), the bars while playing.
   final bool playable;
 
+  /// A picture in place of the glyph: a folder's (an album's cover, an artist's picture), or a
+  /// track's own cover, under its box.
+  final ImageProvider? cover;
+
+  /// The room for a picture even without one (its glyph in a frame), lined up with those that have.
+  final bool framed;
+
+  /// The picture (or its frame) round: an artist's.
+  final bool round;
+
   /// A folder's glyph (or the room left of it) pressed: open or close it.
   final VoidCallback? onToggle;
 
@@ -110,8 +145,11 @@ class _ListRowState extends State<ListRow> {
       _ => false,
     };
     final pickable = !row.folder && row.selectable;
-    final marked = !row.folder && row.format.isNotEmpty;
-    final iconWidth = context.rem(marked ? 1.75 : 1.125);
+    // A picture's room (`.covered`): 1.75rem, a whole even number of pixels as the web's.
+    final roomy = row.cover != null || row.framed;
+    final coverSide = (context.rem(1.75) / 2).round() * 2.0;
+    final marked = !row.folder && !roomy && row.format.isNotEmpty;
+    final iconWidth = roomy ? coverSide : context.rem(marked ? 1.75 : 1.125);
     final gap = context.rem(DeckRem.space2);
     final left = context.rem(DeckRem.space3 + .1875 + indent);
     final right = context.rem(row.folder ? 1.125 - .5 : DeckRem.space3);
@@ -145,11 +183,65 @@ class _ListRowState extends State<ListRow> {
       );
     } else {
       glyph = SvgPicture.string(
-        row.folder ? (row.expanded ? _open : _folder) : _disc,
+        !row.folder
+            ? _disc
+            : switch (row.glyph) {
+                RowGlyph.folder => row.expanded ? _open : _folder,
+                RowGlyph.artist => _artist,
+                RowGlyph.album => _album,
+                RowGlyph.liked => _liked,
+                RowGlyph.songs => _songs,
+                RowGlyph.playlist => _playlist,
+              },
         width: context.rem(1),
         height: context.rem(1),
         colorFilter: ColorFilter.mode(tone.fgMuted, BlendMode.srcIn),
       );
+    }
+    // The picture, or its frame without one: the key's corners, round for an artist; ringed.
+    Widget? picture;
+    if (roomy) {
+      final radius = row.round ? null : BorderRadius.circular(context.rem(DeckRem.radiusKey));
+      final shape = row.round ? BoxShape.circle : BoxShape.rectangle;
+      final cover = row.cover;
+      picture = cover == null
+          ? Container(
+              width: coverSide,
+              height: coverSide,
+              decoration: BoxDecoration(
+                color: tone.sunken,
+                shape: shape,
+                borderRadius: radius,
+                border: Border.all(color: tone.border, width: DeckPx.borderWidth),
+              ),
+              // A folder's glyph in its frame; a track's frame is empty.
+              child: row.folder ? Center(child: glyph) : null,
+            )
+          : Container(
+              width: coverSide,
+              height: coverSide,
+              foregroundDecoration: BoxDecoration(
+                shape: shape,
+                borderRadius: radius,
+                border: Border.all(color: tone.border, width: DeckPx.borderWidth),
+              ),
+              child: ClipPath(
+                clipper: ShapeBorderClipper(
+                  shape: row.round
+                      ? const CircleBorder()
+                      : RoundedRectangleBorder(borderRadius: radius!),
+                ),
+                child: Image(
+                  image: ResizeImage(
+                    cover,
+                    width: (coverSide * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                  ),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            );
+      if (row.folder) glyph = picture;
     }
     if (pickable) {
       final boxShown = !pointer || hovered || row.chosen || row.current;
@@ -161,19 +253,29 @@ class _ListRowState extends State<ListRow> {
               height: context.rem(1),
               colorFilter: ColorFilter.mode(tone.fgSubtle, BlendMode.srcIn),
             );
-      glyph = boxShown
-          ? GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: row.onPick,
-              child: Transform.scale(
-                scale: .75,
-                child: Opacity(
-                  opacity: row.chosen || row.current || hovered ? 1 : .55,
-                  child: SelectBox(chosen: row.chosen),
-                ),
-              ),
+      final box = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: row.onPick,
+        child: Transform.scale(
+          scale: .75,
+          child: Opacity(
+            opacity: row.chosen || row.current || hovered ? 1 : .55,
+            child: SelectBox(chosen: row.chosen),
+          ),
+        ),
+      );
+      // A track with a picture's room: its box over the picture (or the frame), shown as on any
+      // row; no glyph.
+      glyph = picture != null
+          ? Stack(
+              alignment: Alignment.center,
+              children: [picture, if (boxShown) box],
             )
+          : boxShown
+          ? box
           : (pointer ? note : const SizedBox.shrink());
+    } else if (!row.folder && picture != null) {
+      glyph = picture;
     }
     final icon = SizedBox(
       width: iconWidth,

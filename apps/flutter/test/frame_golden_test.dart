@@ -3,7 +3,9 @@
 // the catalogues', said by the built library: run with its path in JACKBIRD_RUST_LIB; skipped
 // without. `flutter test --update-goldens` redraws them.
 
+import 'dart:convert' show base64Encode;
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -151,6 +153,89 @@ void main() {
       }, skip: lib == null);
     }
   }
+
+  // Albums by artist (P7 step 3): an artist with a picture (round), one without (its frame, their
+  // glyph), and under the first, opened, an album with a cover and one without (square).
+  testWidgets("the albums by artist, their pictures, at 1280x800, silver", (tester) async {
+    final png = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(const Rect.fromLTWH(0, 0, 64, 64), Paint()..color = const Color(0xFF2E6B8F));
+      canvas.drawCircle(const Offset(32, 26), 12, Paint()..color = const Color(0xFFF2C14E));
+      canvas.drawRect(const Rect.fromLTWH(12, 44, 40, 20), Paint()..color = const Color(0xFFF2C14E));
+      final image = await recorder.endRecording().toImage(64, 64);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return 'data:image/png;base64,${base64Encode(data!.buffer.asUint8List())}';
+    });
+    final artists = [
+      LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.albumsByArtist)]),
+      LibraryPatch.tracks(
+        root: 'a',
+        reset: true,
+        put: [song('a/1.mp3', 'First song', 1), song('a/2.mp3', 'Second song', 1)],
+        removed: const [],
+      ),
+      LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: [
+            TreeRow(
+              key: '@artist:someone',
+              kind: TreeRowKind.album,
+              album: '@artist:someone',
+              label: 'Someone',
+              depth: 0,
+              expanded: true,
+              meta: '2',
+              cover: png,
+              framed: true,
+              round: true,
+              inView: LibraryView.albumsByArtist,
+            ),
+            TreeRow(
+              key: '@album:someone|album a',
+              kind: TreeRowKind.album,
+              album: '@album:someone|album a',
+              label: 'Album A',
+              depth: 1,
+              expanded: false,
+              sub: '2001',
+              cover: png,
+              framed: true,
+              inView: LibraryView.albumsByArtist,
+            ),
+            const TreeRow(
+              key: '@album:someone|album b',
+              kind: TreeRowKind.album,
+              album: '@album:someone|album b',
+              label: 'Album B',
+              depth: 1,
+              expanded: false,
+              sub: '2004',
+              framed: true,
+              inView: LibraryView.albumsByArtist,
+            ),
+            const TreeRow(
+              key: '@artist:another',
+              kind: TreeRowKind.album,
+              album: '@artist:another',
+              label: 'Another',
+              depth: 0,
+              expanded: false,
+              meta: '5',
+              framed: true,
+              round: true,
+              inView: LibraryView.albumsByArtist,
+            ),
+          ],
+          crumbs: const [Crumb(label: 'Albums by artist'), Crumb(key: '@artist:someone', label: 'Someone')],
+        ),
+      ),
+      LibraryPatch.artists(root: 'a', artists: {'someone': png!}),
+    ];
+    await shot(tester, 'library-albums-by-artist-1280x800-silver', const Size(1280, 800), Brightness.light, artists);
+  }, skip: lib == null);
 
   testWidgets('what the search finds, at 1280x800, silver', (tester) async {
     await shot(

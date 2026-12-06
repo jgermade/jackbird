@@ -10,6 +10,7 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
+import 'cover.dart';
 import 'dialogs.dart' show MenuArea;
 import 'frame.dart' show words;
 
@@ -184,6 +185,10 @@ Widget shelfRow(
       format: song ? (row.format ?? '') : '',
       height: DeckRem.rowTwo,
       selectable: song,
+      glyph: glyphOf(row),
+      cover: coverImage(root?.id, row.cover),
+      framed: row.framed ?? false,
+      round: row.round ?? false,
       onSelect: onSelect,
       onToggle: onToggle,
       onPick: song && track != null
@@ -293,4 +298,18 @@ class _Caret extends CustomPainter {
 
   @override
   bool shouldRepaint(_Caret old) => old.color != color;
+}
+
+/// A row's glyph, as the web's `glyphOf` (views/library.html): the liked songs, all of them, or
+/// the group of the view it is in; a folder in Files.
+RowGlyph glyphOf(TreeRow row) {
+  if (row.liked ?? false) return RowGlyph.liked;
+  if (row.allSongs ?? false) return RowGlyph.songs;
+  return switch (row.inView) {
+    LibraryView.artists => RowGlyph.artist,
+    LibraryView.albums || LibraryView.compilations => RowGlyph.album,
+    LibraryView.albumsByArtist => row.depth == 0 ? RowGlyph.artist : RowGlyph.album,
+    LibraryView.playlists => RowGlyph.playlist,
+    _ => RowGlyph.folder,
+  };
 }

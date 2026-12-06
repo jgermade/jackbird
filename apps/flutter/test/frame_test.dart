@@ -5,8 +5,9 @@
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter/widgets.dart' show Image, Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jackbird/deck/list_row.dart' show SelectBox;
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
@@ -90,6 +91,59 @@ void main() {
       const LibraryIntent.toggleFolder(folder: 'a'),
       const LibraryIntent.selectRoot(root: 'b'),
     ]);
+  }, skip: lib == null);
+
+  testWidgets("the tree's pictures: a track's cover under its box, the room kept where one has none", (tester) async {
+    // A pixel, as a data URL.
+    const pixel =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    List<LibraryPatch> patches({List<String> selected = const []}) => [
+      LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.albums, selected: selected)]),
+      LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/2.mp3', 'Second song', 1)], removed: const []),
+      const LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: [
+            TreeRow(key: '@all', kind: TreeRowKind.album, album: '@all', label: 'All songs', depth: 0, expanded: true, allSongs: true),
+            TreeRow(
+              key: 'a/2.mp3',
+              kind: TreeRowKind.track,
+              album: '@all',
+              label: 'Second song',
+              depth: 1,
+              trackId: 'a/2.mp3',
+              artist: 'Someone',
+              format: 'MP3',
+              cover: pixel,
+              framed: true,
+            ),
+            TreeRow(
+              key: '@album:b',
+              kind: TreeRowKind.album,
+              album: '@album:b',
+              label: 'Album B',
+              depth: 0,
+              expanded: false,
+              framed: true,
+              inView: LibraryView.albums,
+            ),
+          ],
+        ),
+      ),
+    ];
+    final model = await draw(tester, patches: patches());
+    await tester.pump();
+    Finder inRow(String key, Type type) => find.descendant(of: find.byKey(ValueKey('row:$key')), matching: find.byType(type));
+    expect(inRow('a/2.mp3', Image), findsOneWidget, reason: "the track's own cover in its glyph's place");
+    expect(inRow('a/2.mp3', SelectBox), findsNothing, reason: 'on a pointer, its box only once pointed at or chosen');
+    expect(inRow('@album:b', Image), findsNothing, reason: 'none: its frame alone');
+    // Chosen: the box over the cover, and its press picks it.
+    model.apply(patches(selected: const ['a/2.mp3']));
+    await tester.pump();
+    expect(inRow('a/2.mp3', Image), findsOneWidget);
+    expect(inRow('a/2.mp3', SelectBox), findsOneWidget);
+    await tester.tap(inRow('a/2.mp3', SelectBox));
+    expect(model.sent.whereType<LibraryIntent_Pick>().single.track, 'a/2.mp3');
   }, skip: lib == null);
 
   testWidgets('the view chosen from its menu', (tester) async {
