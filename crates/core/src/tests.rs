@@ -90,6 +90,23 @@ fn paths_stay_inside_their_root() {
     assert_eq!(Root::open(folder.join("file")).unwrap_err().code(), "not-a-folder");
 }
 
+#[test]
+fn a_song_is_opened_for_reading_inside_its_root_only() {
+    use std::io::{Read, Write};
+    let folder = scratch();
+    fs::create_dir_all(folder.join("album")).unwrap();
+    fs::write(folder.join("album/song.flac"), b"the song").unwrap();
+    let root = Root::open(&folder).unwrap();
+    let mut file = root.open_read("album/song.flac").unwrap();
+    let mut read = String::new();
+    file.read_to_string(&mut read).unwrap();
+    assert_eq!(read, "the song");
+    // For reading only.
+    assert!(file.write_all(b"x").is_err());
+    assert_eq!(root.open_read("../song.flac").unwrap_err().code(), "outside");
+    assert_eq!(root.open_read("album/missing.flac").unwrap_err().code(), "not-found");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_that_leads_out_is_refused_and_not_walked() {

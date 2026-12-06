@@ -115,6 +115,9 @@ class _SelectionDialogState extends State<SelectionDialog> {
   /// A job of this dialog running (a save, a rename, a deletion).
   bool busy = false;
 
+  /// How many tracks' BPM could not be told, after "Calculate" (0: none).
+  int bpmFailed = 0;
+
   LibraryModel get model => widget.model;
 
   Future<void> run(engine.LibraryIntent Function(BigInt id) intent) async {
@@ -128,6 +131,15 @@ class _SelectionDialogState extends State<SelectionDialog> {
   }
 
   void close() => model.send(const engine.LibraryIntent.closeDialog());
+
+  /// "Calculate": the dialog's tracks' BPM worked out natively, one at a time.
+  Future<void> calculateBpm(List<Track> tracks) async {
+    final root = model.active?.id;
+    if (root == null) return;
+    setState(() => bpmFailed = 0);
+    final failed = await model.calculateBpm(root, tracks);
+    if (mounted) setState(() => bpmFailed = failed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,13 +170,21 @@ class _SelectionDialogState extends State<SelectionDialog> {
       ),
     );
     final writing = model.writing;
-    final status = writing.total == 0
-        ? ''
-        : writing.total > 1
+    final bpm = model.bpmJob;
+    // The file being written, else the one whose BPM is being worked out (as the web's foot).
+    final status = writing.total > 1
         ? words('editor.progress', {'at': '${writing.at}', 'total': '${writing.total}', 'name': writing.name})
-        : writing.name;
+        : writing.total == 1
+        ? writing.name
+        : bpm.total > 0
+        ? words('bpm.working', {'at': '${bpm.at}', 'total': '${bpm.total}', 'name': bpm.name})
+        : '';
     final error = model.notice.error;
-    final failure = error == null ? null : note(context, say(error), bad: true, id: 'dialog-error');
+    final failure = error != null
+        ? note(context, say(error), bad: true, id: 'dialog-error')
+        : bpmFailed > 0
+        ? note(context, counted('bpm.failed', bpmFailed), bad: true, id: 'bpm-failed')
+        : null;
     final cancel = wordKey(
       context,
       'dialog-cancel',
@@ -180,8 +200,15 @@ class _SelectionDialogState extends State<SelectionDialog> {
               [wordKey(context, 'dialog-done', words('selection.close'), variant: KeyVariant.ghost, onPressed: close)],
             ),
             DialogTab.edit => (
-              EditTab(model: model, single: single, count: tracks.length, failure: failure),
+              EditTab(
+                model: model,
+                single: single,
+                count: tracks.length,
+                failure: failure,
+                onCalculateBpm: busy ? null : () => calculateBpm(tracks),
+              ),
               [
+                ?scopeOf(context, dialog),
                 cancel,
                 wordKey(
                   context,
@@ -263,6 +290,30 @@ class _SelectionDialogState extends State<SelectionDialog> {
     return (body, [cancel, run]);
   }
 
+  /// Whose tags a save changes, in the family library (the web's foot): for an editor, one's own
+  /// version or everyone's; anyone else, and in someone's music shared with one, saves their own.
+  /// Nothing elsewhere: a folder's file is everyone's.
+  Widget? scopeOf(BuildContext context, engine.LibraryPatch_Dialog? dialog) {
+    final caps = model.active?.caps;
+    if (caps == null || !caps.family) return null;
+    if (caps.shared || !canEdit(model)) {
+      return Padding(
+        padding: EdgeInsets.only(top: context.rem(DeckRem.space1)),
+        child: Text(
+          words('editor.forMeOnly'),
+          key: const ValueKey('scope-note'),
+          style: DeckText.sans(context, size: DeckRem.textSm, color: context.tone.fgMuted),
+        ),
+      );
+    }
+    return DeckChoice<Scope>(
+      id: 'scope',
+      value: dialog?.scope ?? Scope.family,
+      options: [(Scope.family, words('editor.forEveryone')), (Scope.mine, words('editor.forMe'))],
+      onChanged: (scope) => model.send(engine.LibraryIntent.setScope(scope: scope)),
+    );
+  }
+
   /// A job that closes the dialog when it all went (the rename tab's).
   Future<void> runAndClose(engine.LibraryIntent Function(BigInt id) intent) async {
     if (busy) return;
@@ -274,6 +325,15 @@ class _SelectionDialogState extends State<SelectionDialog> {
       if (mounted) setState(() => busy = false);
     }
   }
+}
+
+/// Whether the person may do what an editor may (the engine's `can`): always, with no server
+/// behind the app; else as their role there says.
+bool canEdit(LibraryModel model) {
+  final account = model.account;
+  if (account == null || !account.active) return true;
+  final role = account.me?.role;
+  return role != null && role.index >= Role.editor.index;
 }
 
 /// What the Delete tab says, by the way its root deletes: its title, its text and its key.
@@ -358,11 +418,21 @@ class InfoTab extends StatelessWidget {
 
 /// Edit: the tags of the form, as the engine holds it.
 class EditTab extends StatelessWidget {
-  const EditTab({super.key, required this.model, required this.single, required this.count, this.failure});
+  const EditTab({
+    super.key,
+    required this.model,
+    required this.single,
+    required this.count,
+    this.failure,
+    this.onCalculateBpm,
+  });
   final LibraryModel model;
   final Track? single;
   final int count;
   final Widget? failure;
+
+  /// "Calculate" in the BPM field (none while a save runs).
+  final VoidCallback? onCalculateBpm;
 
   @override
   Widget build(BuildContext context) {
@@ -403,7 +473,22 @@ class EditTab extends StatelessWidget {
               onChanged: (on) => model.send(engine.LibraryIntent.setCompilation(on_: on)),
             )
           : null;
-      final parts = [?compilation, ?override];
+      // "Calculate" works the BPM out from the audio; "Stop" while it does.
+      final working = model.bpmJob.total > 0;
+      final calculate = field == 'bpm'
+          ? DeckKey(
+              key: const ValueKey('bpm-calculate'),
+              label: working ? words('bpm.stop') : words('bpm.calculateTitle'),
+              size: KeySize.sm,
+              variant: KeyVariant.ghost,
+              onPressed: working ? model.stopBpm : onCalculateBpm,
+              child: Text(
+                working ? words('bpm.stop') : words('bpm.calculate'),
+                style: DeckText.sans(context, weight: DeckType.weightMedium),
+              ),
+            )
+          : null;
+      final parts = [?compilation, ?override, ?calculate];
       if (parts.isEmpty) return null;
       return Row(mainAxisSize: MainAxisSize.min, spacing: context.rem(DeckRem.space2), children: parts);
     }

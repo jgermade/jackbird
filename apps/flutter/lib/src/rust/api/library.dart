@@ -52,6 +52,34 @@ Future<List<String>> restoreLibrary({required String file}) =>
 Future<void> libraryIntent({required LibraryIntent intent}) =>
     RustLib.instance.api.crateApiLibraryLibraryIntent(intent: intent);
 
+/// The tempo of the song at `path` in the root `root` (P7 step 3: the edit dialog's "Calculate"),
+/// worked out natively as the page works it out in the browser (`crate::bpm`): a whole number as
+/// text, "" when no beat could be told. A folder's song is read where it is (a phone's through its
+/// document provider); a server's is downloaded first, where the player would put it. Fails when
+/// the file cannot be read or decoded. Runs on a thread of the bridge's, one song a call: the app
+/// goes through them in turn, says how far it is, and can stop between two.
+Future<String> measureBpm({required String root, required String path}) =>
+    RustLib.instance.api.crateApiLibraryMeasureBpm(root: root, path: path);
+
+/// A picture the app's crop drew (P7 step 3: a cover, an artist's picture), its pixels as RGBA
+/// (the alpha left out), written as a JPEG at the quality of the page canvas's.
+Future<Uint8List> jpegOf({
+  required List<int> rgba,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiLibraryJpegOf(
+  rgba: rgba,
+  width: width,
+  height: height,
+);
+
+/// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there, else
+/// among the app's own covers (a server's music, a folder only read). Its reference
+/// (`jackbird-cover:<name>`), for `ArtistPicture`.
+Future<String> keepPicture({required String root, required List<int> jpeg}) =>
+    RustLib.instance.api.crateApiLibraryKeepPicture(root: root, jpeg: jpeg);
+
 /// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens
 /// on the tab in front, and their songs' tags are read for it.
 Future<void> libraryDrop({required List<String> paths}) =>
@@ -106,6 +134,19 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// The root.
     required String root,
   }) = LibraryIntent_FlushMeta;
+
+  /// An artist's picture set (a cover's reference: `keep_picture`) or taken away; `FlushMeta`
+  /// after it keeps it in the folder.
+  const factory LibraryIntent.artistPicture({
+    /// The root.
+    required String root,
+
+    /// The artist, as named.
+    required String artist,
+
+    /// The picture, or none.
+    String? picture,
+  }) = LibraryIntent_ArtistPicture;
 
   /// A track shown in the tree (and in Details, with `details`).
   const factory LibraryIntent.showTrack({
@@ -482,6 +523,25 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// The picture.
     String? cover,
   }) = LibraryIntent_SetCover;
+
+  /// Whose tags a save changes, in the family library: one's own version, or everyone's.
+  const factory LibraryIntent.setScope({
+    /// Whose.
+    required Scope scope,
+  }) = LibraryIntent_SetScope;
+
+  /// The BPMs of several tracks to be worked out afresh (before "Calculate" measures them).
+  const factory LibraryIntent.clearBpms() = LibraryIntent_ClearBpms;
+
+  /// A track's BPM, measured (`measure_bpm`): one track's goes into the form, several tracks'
+  /// are kept, each its own, for the save.
+  const factory LibraryIntent.bpmFound({
+    /// The track.
+    required String track,
+
+    /// Its BPM.
+    required String bpm,
+  }) = LibraryIntent_BpmFound;
 
   /// The form saved.
   const factory LibraryIntent.saveDialog({

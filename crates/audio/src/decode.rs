@@ -91,13 +91,19 @@ fn failed(error: Failure) -> String {
 impl Source {
     /// Opens a FLAC, MP3 or MPEG-4 audio (AAC, Apple Lossless) file to decode it from its start.
     pub fn open(path: &Path) -> Result<Source, String> {
-        let mut file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let extension = path.extension().and_then(|extension| extension.to_str());
+        Source::from_file(file, extension)
+    }
+
+    /// A file already open (one a phone's document provider opened, which has no path) decoded
+    /// from its start; `extension` is its name's, a hint of its format.
+    pub fn from_file(mut file: File, extension: Option<&str>) -> Result<Source, String> {
         let trim = mp4_trim(&mut file);
-        file.seek(SeekFrom::Start(0))
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+        file.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
         let stream = MediaSourceStream::new(Box::new(file), Default::default());
         let mut hint = Hint::new();
-        if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+        if let Some(extension) = extension {
             hint.with_extension(&extension.to_ascii_lowercase());
         }
         let reader = symphonia::default::get_probe()

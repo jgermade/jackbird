@@ -238,4 +238,21 @@ void main() {
     expect(reopened.view, LibraryView.albums);
     data.deleteSync(recursive: true);
   }, skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false);
+
+  // P7 step 3: a song's tempo measured natively, as the page measures it in a browser: one of
+  // jackbird's samples (120 BPM on the page), in a folder of its own opened for it.
+  test("a song's BPM is measured natively, as the page measures it", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-bpm');
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${data.path}/$name');
+    final id = await model.open(data.path);
+    expect(await model.measureBpm(id, name), '120');
+    await expectLater(model.measureBpm(id, 'missing.mp3'), throwsA(anything), reason: 'no such file');
+    await expectLater(model.measureBpm('nowhere', name), throwsA(anything), reason: 'a root not open');
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

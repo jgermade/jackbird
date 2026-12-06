@@ -3,6 +3,7 @@
 // heard. Their words are the catalogues', said by the built library: run with its path in
 // JACKBIRD_RUST_LIB; skipped without.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
@@ -145,6 +146,59 @@ void main() {
       dialog(open: false),
     ]);
     expect(find.byKey(const ValueKey('selection-dialog')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("the BPM worked out from the audio: each track in turn, stopped, the ones not told said", (tester) async {
+    final model = await draw(tester);
+    final first = Completer<String>();
+    model.measure = (root, path) => path == 'a/1.mp3' ? first.future : Future.value('');
+    await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);
+    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    await tester.pump();
+    // Several tracks: theirs afresh, each its own; the file at the foot, and "Stop" in its place.
+    expect(model.sent.whereType<LibraryIntent_ClearBpms>(), hasLength(1));
+    expect(find.text('BPM 1 of 2 · 1.mp3'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    first.complete('128');
+    await tester.pumpAndSettle();
+    final found = last<LibraryIntent_BpmFound>(model);
+    expect((found.track, found.bpm), ('a/1.mp3', '128'));
+    expect(model.sent.whereType<LibraryIntent_BpmFound>(), hasLength(1), reason: 'none for a track whose beat was not told');
+    expect(find.text('The BPM of 1 track could not be worked out.'), findsOneWidget);
+    expect(find.text('Calculate'), findsOneWidget);
+    // Stopped: the track it is on is not sent, and no other is measured.
+    model.sent.clear();
+    final slow = Completer<String>();
+    var asked = 0;
+    model.measure = (root, path) {
+      asked++;
+      return slow.future;
+    };
+    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    slow.complete('90');
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(model.sent.whereType<LibraryIntent_BpmFound>(), isEmpty);
+    expect(find.text('Calculate'), findsOneWidget);
+  }, skip: lib == null);
+
+  testWidgets("whose tags a save changes: chosen by an editor in the family library, one's own in someone's music", (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);
+    expect(find.byKey(const ValueKey('scope:mine')), findsNothing, reason: "a folder's file is everyone's");
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, family: true, selected: const ['a/1.mp3', 'a/2.mp3'])]),
+    ]);
+    expect(find.text('For everyone'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scope:mine')));
+    expect(last<LibraryIntent_SetScope>(model).scope, Scope.mine);
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, family: true, shared: true, selected: const ['a/1.mp3', 'a/2.mp3'])]),
+    ]);
+    expect(find.byKey(const ValueKey('scope:mine')), findsNothing);
+    expect(find.text('Saved for you only'), findsOneWidget);
   }, skip: lib == null);
 
   testWidgets('its tabs: Info, Rename by a pattern, and Delete into the quarantine', (tester) async {

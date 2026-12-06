@@ -1,4 +1,5 @@
 pub mod api;
+mod bpm;
 mod landing;
 mod phone;
 mod playing;

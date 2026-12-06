@@ -71,6 +71,48 @@ class LibraryModel extends ChangeNotifier {
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
+  /// The BPM being worked out (the edit dialog's "Calculate", P7 step 3): which file, of how many;
+  /// `total` 0 when none is.
+  Writing bpmJob = const Writing(at: 0, total: 0, name: '');
+  bool _bpmStopped = false;
+
+  /// A song's tempo, measured natively (`measure_bpm`): a whole number as text, "" when no beat
+  /// could be told; fails when the file cannot be read.
+  Future<String> measureBpm(String root, String path) => engine.measureBpm(root: root, path: path);
+
+  /// Works out the BPM of `tracks` of `root` in turn, as `src/lib/editor.ts`'s `calculateBpm`: one
+  /// track's goes into the form, several tracks' are kept, each its own, for the save (the
+  /// engine's). How many could not be told; it stops after the file it is on when asked (`stopBpm`).
+  Future<int> calculateBpm(String root, List<Track> tracks) async {
+    if (tracks.isEmpty || bpmJob.total > 0) return 0;
+    _bpmStopped = false;
+    if (tracks.length > 1) await send(const engine.LibraryIntent.clearBpms());
+    var failed = 0;
+    try {
+      for (final (index, track) in tracks.indexed) {
+        if (_bpmStopped) break;
+        bpmJob = Writing(at: index + 1, total: tracks.length, name: track.name);
+        notifyListeners();
+        try {
+          final bpm = await measureBpm(root, track.relativePath);
+          if (bpm.isEmpty) failed++;
+          if (!_bpmStopped && bpm.isNotEmpty) {
+            await send(engine.LibraryIntent.bpmFound(track: track.id, bpm: bpm));
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+    } finally {
+      bpmJob = const Writing(at: 0, total: 0, name: '');
+      notifyListeners();
+    }
+    return failed;
+  }
+
+  /// Stops the BPM being worked out, after the file it is on.
+  void stopBpm() => _bpmStopped = true;
+
   /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
   List<MenuItem> menu = const [];
 

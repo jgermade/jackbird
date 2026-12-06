@@ -28,7 +28,7 @@ use crate::frb_generated::StreamSink;
 use crate::landing::Source;
 use crate::playing::{File, Files, Playing, Tell};
 use flutter_rust_bridge::frb;
-use jackbird_api::CoverJson;
+use jackbird_api::{CoverJson, cover_name, cover_ref};
 use jackbird_ui_engine::Text;
 use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
@@ -354,6 +354,16 @@ pub enum LibraryIntent {
         /// The root.
         root: String,
     },
+    /// An artist's picture set (a cover's reference: `keep_picture`) or taken away; `FlushMeta`
+    /// after it keeps it in the folder.
+    ArtistPicture {
+        /// The root.
+        root: String,
+        /// The artist, as named.
+        artist: String,
+        /// The picture, or none.
+        picture: Option<String>,
+    },
     /// A track shown in the tree (and in Details, with `details`).
     ShowTrack {
         /// The root.
@@ -643,6 +653,21 @@ pub enum LibraryIntent {
         /// The picture.
         cover: Option<String>,
     },
+    /// Whose tags a save changes, in the family library: one's own version, or everyone's.
+    SetScope {
+        /// Whose.
+        scope: Scope,
+    },
+    /// The BPMs of several tracks to be worked out afresh (before "Calculate" measures them).
+    ClearBpms,
+    /// A track's BPM, measured (`measure_bpm`): one track's goes into the form, several tracks'
+    /// are kept, each its own, for the save.
+    BpmFound {
+        /// The track.
+        track: String,
+        /// Its BPM.
+        bpm: String,
+    },
     /// The form saved.
     SaveDialog {
         /// The job.
@@ -819,6 +844,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
             LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
             LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
+            LibraryIntent::ArtistPicture { root, artist, picture } => Intent::ArtistPicture { root, artist, picture },
             LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },
             LibraryIntent::Settings(settings) => Intent::Settings(settings),
             LibraryIntent::Pick { track, range } => Intent::Pick { track, range },
@@ -899,6 +925,9 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ConfirmField { field, on } => Intent::ConfirmField { field, on },
             LibraryIntent::SetCompilation { on } => Intent::SetCompilation { on },
             LibraryIntent::SetCover { cover } => Intent::SetCover { cover },
+            LibraryIntent::SetScope { scope } => Intent::SetScope { scope },
+            LibraryIntent::ClearBpms => Intent::ClearBpms,
+            LibraryIntent::BpmFound { track, bpm } => Intent::BpmFound { track, bpm },
             LibraryIntent::SaveDialog { job } => Intent::SaveDialog { job },
             LibraryIntent::RenamePattern { pattern } => Intent::RenamePattern { pattern },
             LibraryIntent::RenameDirection { direction } => Intent::RenameDirection { direction },
@@ -1542,6 +1571,70 @@ pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
     let sent = bridge.host.input(Input::Intent(intent.into()));
     bridge.deliver(sent);
     Ok(())
+}
+
+/// The tempo of the song at `path` in the root `root` (P7 step 3: the edit dialog's "Calculate"),
+/// worked out natively as the page works it out in the browser (`crate::bpm`): a whole number as
+/// text, "" when no beat could be told. A folder's song is read where it is (a phone's through its
+/// document provider); a server's is downloaded first, where the player would put it. Fails when
+/// the file cannot be read or decoded. Runs on a thread of the bridge's, one song a call: the app
+/// goes through them in turn, says how far it is, and can stop between two.
+pub fn measure_bpm(root: String, path: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    let extension = Path::new(&path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_owned);
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let file = if let Some(folder) = folder {
+        folder.open_read(&path).map_err(|error| error.to_string())?
+    } else if held(&bridge.servers).contains_key(&root) {
+        let to = bridge.song_file(&root, &path);
+        if !to.is_file() {
+            match bridge.host.server_song(&root, &path, &to) {
+                Some(Ok(_)) => {}
+                Some(Err(why)) => return Err(why),
+                None => return Err("its server's music is closed".into()),
+            }
+        }
+        std::fs::File::open(&to).map_err(|error| error.to_string())?
+    } else {
+        return Err("its folder is not open".into());
+    };
+    crate::bpm::tempo(file, extension.as_deref())
+}
+
+/// A picture the app's crop drew (P7 step 3: a cover, an artist's picture), its pixels as RGBA
+/// (the alpha left out), written as a JPEG at the quality of the page canvas's.
+pub fn jpeg_of(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
+    jackbird_ui_engine_host::fetch::jpeg_of_rgba(&rgba, width, height).ok_or_else(|| "not a picture".into())
+}
+
+/// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there, else
+/// among the app's own covers (a server's music, a folder only read). Its reference
+/// (`jackbird-cover:<name>`), for `ArtistPicture`.
+pub fn keep_picture(root: String, jpeg: Vec<u8>) -> Result<String, String> {
+    let bridge = bridge()?;
+    let cover = jackbird_tags::Cover {
+        data: jpeg,
+        mime: "image/jpeg".into(),
+    };
+    let name = cover_name(&cover);
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let at = format!("{COVERS_DIR}/{name}");
+    if let Some(folder) = folder
+        && (matches!(folder.stat(&at), Ok(Some(_))) || folder.write(&at, &cover.data).is_ok())
+    {
+        return Ok(cover_ref(&name));
+    }
+    let kept = held(&bridge.covers).clone().ok_or("the app keeps no covers")?;
+    std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
+    let file = kept.join(&name);
+    if !file.is_file() {
+        std::fs::write(&file, &cover.data).map_err(|error| error.to_string())?;
+    }
+    Ok(cover_ref(&name))
 }
 
 /// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens

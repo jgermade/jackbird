@@ -213,3 +213,36 @@ fn corpus_lengths_for_afinfo() {
         println!("{} {frames} {}", path.display(), source.codec());
     }
 }
+
+#[test]
+fn a_song_opened_elsewhere_decodes_as_one_opened_here() {
+    // A phone's document provider hands a file open, with no path: its name's extension is the hint.
+    let name = "flac-16-44.flac";
+    let (_, samples) = decode_all(name);
+    let file = std::fs::File::open(common::fixture(name)).unwrap();
+    let mut source = jackbird_audio::Source::from_file(file, Some("FLAC")).unwrap();
+    let mut again = Vec::new();
+    while let Some(block) = source.next_block().unwrap() {
+        again.extend_from_slice(block);
+    }
+    assert_eq!(again, samples);
+}
+
+#[test]
+fn a_song_as_one_channel_at_11025_hz_lasts_as_long() {
+    // A quarter of a second at 44.1 kHz and at 96 kHz, stereo: a quarter of a second at 11 025 Hz.
+    for (name, frames) in [
+        ("flac-16-44.flac", 2756),
+        ("mp3-44.mp3", 2756),
+        ("flac-24-96.flac", 2756),
+    ] {
+        let mut source = jackbird_audio::Source::open(&common::fixture(name)).unwrap();
+        let mono = jackbird_audio::mono(&mut source, 11_025).unwrap();
+        assert_eq!(mono.len(), frames, "{name}");
+        assert!(mono.iter().all(|sample| (-1.0..=1.0).contains(sample)), "{name}");
+        assert!(
+            mono.iter().any(|sample| sample.abs() > 0.01),
+            "{name}: its sound is there"
+        );
+    }
+}

@@ -199,6 +199,12 @@ impl Root {
         }
     }
 
+    /// A file opened for reading, whole (a song decoded to tell its tempo): a phone's folder's
+    /// through its document provider, as it has no paths.
+    pub fn open_read(&self, relative: &str) -> Result<fs::File, Error> {
+        self.open_file(relative, false)
+    }
+
     /// A file opened (for reading, or for reading and writing).
     pub(crate) fn open_file(&self, relative: &str, write: bool) -> Result<fs::File, Error> {
         match &self.tree {

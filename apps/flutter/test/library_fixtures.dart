@@ -9,8 +9,15 @@ import 'package:jackbird/src/rust/api/library_wire.dart';
 class Heard extends LibraryModel {
   final sent = <LibraryIntent>[];
 
+  /// What a song's tempo is measured as (`measureBpm`), in place of the bridge's.
+  Future<String> Function(String root, String path)? measure;
+
   @override
   Future<void> send(LibraryIntent intent) async => sent.add(intent);
+
+  @override
+  Future<String> measureBpm(String root, String path) =>
+      measure == null ? super.measureBpm(root, path) : measure!(root, path);
 }
 
 RootView root(
@@ -19,20 +26,22 @@ RootView root(
   bool loading = false,
   List<String> selected = const [],
   LibraryView view = LibraryView.files,
+  bool family = false,
+  bool shared = false,
 }) => RootView(
   id: id,
   label: id.toUpperCase(),
   active: active,
-  caps: const Caps(
-    bulk: true,
-    listed: false,
+  caps: Caps(
+    bulk: !family,
+    listed: family,
     readOnly: false,
-    sums: true,
+    sums: !family,
     ipod: false,
     ipodApple: false,
     allTracks: false,
-    family: false,
-    shared: false,
+    family: family,
+    shared: shared,
   ),
   loading: loading,
   loaded: 3,
