@@ -343,7 +343,7 @@ void main() {
     await tester.pump();
     expect(last<LibraryIntent_Mine>(model).act, isA<MineAct_ClearHistory>());
 
-    // Server: the space, the machine watched, the version and its update; the people.
+    // Server: the space, the machine watched, the version and its update.
     final asked = model.sent.length;
     await tester.tap(find.byKey(const ValueKey('server-section:server')));
     await tester.pumpAndSettle();
@@ -397,23 +397,9 @@ void main() {
     expect(find.byKey(const ValueKey('server-update')), findsNothing);
     expect(find.textContaining('It runs in a container'), findsOneWidget);
 
-    // Someone added; someone else removed (not oneself).
-    expect(find.byKey(const ValueKey('person-remove:1')), findsNothing);
-    await tester.ensureVisible(find.byKey(const ValueKey('person-remove:2')));
-    await tester.tap(find.byKey(const ValueKey('person-remove:2')));
-    await tester.pump();
-    expect((last<LibraryIntent_People>(model).act as PeopleIntent_RemovePerson).id, BigInt.two);
-    await tester.enterText(find.byKey(const ValueKey('field:person-name')), 'Lu');
-    await tester.enterText(find.byKey(const ValueKey('field:person-email')), 'lu@example.org');
-    await tester.ensureVisible(find.byKey(const ValueKey('person-role:editor')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('person-role:editor')));
-    await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('person-add')));
-    await tester.tap(find.byKey(const ValueKey('person-add')));
-    await tester.pump();
-    final added = last<LibraryIntent_People>(model).act as PeopleIntent_AddPerson;
-    expect((added.name, added.email, added.role), ('Lu', 'lu@example.org', Role.editor));
+    // The people and sign-in, as tabs of their own (`people_test.dart`).
+    expect(find.byKey(const ValueKey('server-tab:people')), findsOneWidget);
+    expect(find.byKey(const ValueKey('server-panel:backups')), findsOneWidget);
 
     // Someone's music shared with one, then one's own: each opens as a tab, and the dialog closes.
     await tester.ensureVisible(find.byKey(const ValueKey('server-shelf:7')));
@@ -473,7 +459,8 @@ void main() {
     expect(find.text('1.5 GB of 10 GB · 120 tracks'), findsOneWidget);
     expect(find.byKey(const ValueKey('machine-cpu')), findsNothing);
     expect(find.byKey(const ValueKey('server-version')), findsNothing);
-    expect(find.byKey(const ValueKey('people')), findsNothing);
+    expect(find.byKey(const ValueKey('server-tab:people')), findsNothing);
+    expect(find.byKey(const ValueKey('server-panel:log')), findsNothing);
     expect(model.readings, 0, reason: 'the machine is for owners');
     expect(
       model.sent.whereType<LibraryIntent_Server>().map((intent) => intent.act),

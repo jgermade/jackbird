@@ -1431,6 +1431,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Role dco_decode_box_autoadd_role(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_role(raw);
+  }
+
+  @protected
   ScopeView dco_decode_box_autoadd_scope_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_scope_view(raw);
@@ -3296,6 +3302,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Role? dco_decode_opt_box_autoadd_role(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_role(raw);
+  }
+
+  @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_scope_view(raw);
@@ -3456,20 +3468,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return PeopleIntent_LoadPeople();
       case 3:
+        return PeopleIntent_LoadLog();
+      case 4:
+        return PeopleIntent_LoadTrash();
+      case 5:
+        return PeopleIntent_LoadBackups();
+      case 6:
         return PeopleIntent_AddPerson(
           name: dco_decode_String(raw[1]),
           email: dco_decode_String(raw[2]),
           role: dco_decode_role(raw[3]),
           lang: dco_decode_String(raw[4]),
         );
-      case 4:
-        return PeopleIntent_SetRole(
+      case 7:
+        return PeopleIntent_UpdatePerson(
           id: dco_decode_u_64(raw[1]),
-          role: dco_decode_role(raw[2]),
-          lang: dco_decode_String(raw[3]),
+          name: dco_decode_opt_String(raw[2]),
+          email: dco_decode_opt_String(raw[3]),
+          role: dco_decode_opt_box_autoadd_role(raw[4]),
+          setQuota: dco_decode_bool(raw[5]),
+          quota: dco_decode_opt_box_autoadd_f_64(raw[6]),
+          lang: dco_decode_String(raw[7]),
         );
-      case 5:
+      case 8:
         return PeopleIntent_RemovePerson(id: dco_decode_u_64(raw[1]));
+      case 9:
+        return PeopleIntent_SaveSmtp(
+          host: dco_decode_String(raw[1]),
+          port: dco_decode_u_32(raw[2]),
+          security: dco_decode_String(raw[3]),
+          username: dco_decode_String(raw[4]),
+          password: dco_decode_String(raw[5]),
+          from: dco_decode_String(raw[6]),
+        );
+      case 10:
+        return PeopleIntent_TestSmtp(to: dco_decode_String(raw[1]));
+      case 11:
+        return PeopleIntent_SaveSettings(
+          address: dco_decode_opt_String(raw[1]),
+          network: dco_decode_opt_box_autoadd_bool(raw[2]),
+        );
+      case 12:
+        return PeopleIntent_SendSetupCode(
+          email: dco_decode_String(raw[1]),
+          lang: dco_decode_String(raw[2]),
+        );
+      case 13:
+        return PeopleIntent_ConfirmSetupCode(
+          code: dco_decode_String(raw[1]),
+          lang: dco_decode_String(raw[2]),
+        );
+      case 14:
+        return PeopleIntent_CancelSetup();
+      case 15:
+        return PeopleIntent_SigninOff();
+      case 16:
+        return PeopleIntent_RestoreSong(id: dco_decode_u_64(raw[1]));
+      case 17:
+        return PeopleIntent_EmptyTrash();
+      case 18:
+        return PeopleIntent_TakeSnapshot();
+      case 19:
+        return PeopleIntent_StartScrub();
       default:
         throw Exception("unreachable");
     }
@@ -5029,6 +5089,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Resume sse_decode_box_autoadd_resume(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_resume(deserializer));
+  }
+
+  @protected
+  Role sse_decode_box_autoadd_role(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_role(deserializer));
   }
 
   @protected
@@ -7572,6 +7638,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Role? sse_decode_opt_box_autoadd_role(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_role(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
     SseDeserializer deserializer,
   ) {
@@ -7869,6 +7946,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return PeopleIntent_LoadPeople();
       case 3:
+        return PeopleIntent_LoadLog();
+      case 4:
+        return PeopleIntent_LoadTrash();
+      case 5:
+        return PeopleIntent_LoadBackups();
+      case 6:
         var var_name = sse_decode_String(deserializer);
         var var_email = sse_decode_String(deserializer);
         var var_role = sse_decode_role(deserializer);
@@ -7879,14 +7962,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           role: var_role,
           lang: var_lang,
         );
-      case 4:
+      case 7:
         var var_id = sse_decode_u_64(deserializer);
-        var var_role = sse_decode_role(deserializer);
+        var var_name = sse_decode_opt_String(deserializer);
+        var var_email = sse_decode_opt_String(deserializer);
+        var var_role = sse_decode_opt_box_autoadd_role(deserializer);
+        var var_setQuota = sse_decode_bool(deserializer);
+        var var_quota = sse_decode_opt_box_autoadd_f_64(deserializer);
         var var_lang = sse_decode_String(deserializer);
-        return PeopleIntent_SetRole(id: var_id, role: var_role, lang: var_lang);
-      case 5:
+        return PeopleIntent_UpdatePerson(
+          id: var_id,
+          name: var_name,
+          email: var_email,
+          role: var_role,
+          setQuota: var_setQuota,
+          quota: var_quota,
+          lang: var_lang,
+        );
+      case 8:
         var var_id = sse_decode_u_64(deserializer);
         return PeopleIntent_RemovePerson(id: var_id);
+      case 9:
+        var var_host = sse_decode_String(deserializer);
+        var var_port = sse_decode_u_32(deserializer);
+        var var_security = sse_decode_String(deserializer);
+        var var_username = sse_decode_String(deserializer);
+        var var_password = sse_decode_String(deserializer);
+        var var_from = sse_decode_String(deserializer);
+        return PeopleIntent_SaveSmtp(
+          host: var_host,
+          port: var_port,
+          security: var_security,
+          username: var_username,
+          password: var_password,
+          from: var_from,
+        );
+      case 10:
+        var var_to = sse_decode_String(deserializer);
+        return PeopleIntent_TestSmtp(to: var_to);
+      case 11:
+        var var_address = sse_decode_opt_String(deserializer);
+        var var_network = sse_decode_opt_box_autoadd_bool(deserializer);
+        return PeopleIntent_SaveSettings(
+          address: var_address,
+          network: var_network,
+        );
+      case 12:
+        var var_email = sse_decode_String(deserializer);
+        var var_lang = sse_decode_String(deserializer);
+        return PeopleIntent_SendSetupCode(email: var_email, lang: var_lang);
+      case 13:
+        var var_code = sse_decode_String(deserializer);
+        var var_lang = sse_decode_String(deserializer);
+        return PeopleIntent_ConfirmSetupCode(code: var_code, lang: var_lang);
+      case 14:
+        return PeopleIntent_CancelSetup();
+      case 15:
+        return PeopleIntent_SigninOff();
+      case 16:
+        var var_id = sse_decode_u_64(deserializer);
+        return PeopleIntent_RestoreSong(id: var_id);
+      case 17:
+        return PeopleIntent_EmptyTrash();
+      case 18:
+        return PeopleIntent_TakeSnapshot();
+      case 19:
+        return PeopleIntent_StartScrub();
       default:
         throw UnimplementedError('');
     }
@@ -9675,6 +9816,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_resume(Resume self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_resume(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_role(Role self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_role(self, serializer);
   }
 
   @protected
@@ -11974,6 +12121,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_role(Role? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_role(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_scope_view(
     ScopeView? self,
     SseSerializer serializer,
@@ -12272,29 +12429,89 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(1, serializer);
       case PeopleIntent_LoadPeople():
         sse_encode_i_32(2, serializer);
+      case PeopleIntent_LoadLog():
+        sse_encode_i_32(3, serializer);
+      case PeopleIntent_LoadTrash():
+        sse_encode_i_32(4, serializer);
+      case PeopleIntent_LoadBackups():
+        sse_encode_i_32(5, serializer);
       case PeopleIntent_AddPerson(
         name: final name,
         email: final email,
         role: final role,
         lang: final lang,
       ):
-        sse_encode_i_32(3, serializer);
+        sse_encode_i_32(6, serializer);
         sse_encode_String(name, serializer);
         sse_encode_String(email, serializer);
         sse_encode_role(role, serializer);
         sse_encode_String(lang, serializer);
-      case PeopleIntent_SetRole(
+      case PeopleIntent_UpdatePerson(
         id: final id,
+        name: final name,
+        email: final email,
         role: final role,
+        setQuota: final setQuota,
+        quota: final quota,
         lang: final lang,
       ):
-        sse_encode_i_32(4, serializer);
+        sse_encode_i_32(7, serializer);
         sse_encode_u_64(id, serializer);
-        sse_encode_role(role, serializer);
+        sse_encode_opt_String(name, serializer);
+        sse_encode_opt_String(email, serializer);
+        sse_encode_opt_box_autoadd_role(role, serializer);
+        sse_encode_bool(setQuota, serializer);
+        sse_encode_opt_box_autoadd_f_64(quota, serializer);
         sse_encode_String(lang, serializer);
       case PeopleIntent_RemovePerson(id: final id):
-        sse_encode_i_32(5, serializer);
+        sse_encode_i_32(8, serializer);
         sse_encode_u_64(id, serializer);
+      case PeopleIntent_SaveSmtp(
+        host: final host,
+        port: final port,
+        security: final security,
+        username: final username,
+        password: final password,
+        from: final from,
+      ):
+        sse_encode_i_32(9, serializer);
+        sse_encode_String(host, serializer);
+        sse_encode_u_32(port, serializer);
+        sse_encode_String(security, serializer);
+        sse_encode_String(username, serializer);
+        sse_encode_String(password, serializer);
+        sse_encode_String(from, serializer);
+      case PeopleIntent_TestSmtp(to: final to):
+        sse_encode_i_32(10, serializer);
+        sse_encode_String(to, serializer);
+      case PeopleIntent_SaveSettings(
+        address: final address,
+        network: final network,
+      ):
+        sse_encode_i_32(11, serializer);
+        sse_encode_opt_String(address, serializer);
+        sse_encode_opt_box_autoadd_bool(network, serializer);
+      case PeopleIntent_SendSetupCode(email: final email, lang: final lang):
+        sse_encode_i_32(12, serializer);
+        sse_encode_String(email, serializer);
+        sse_encode_String(lang, serializer);
+      case PeopleIntent_ConfirmSetupCode(code: final code, lang: final lang):
+        sse_encode_i_32(13, serializer);
+        sse_encode_String(code, serializer);
+        sse_encode_String(lang, serializer);
+      case PeopleIntent_CancelSetup():
+        sse_encode_i_32(14, serializer);
+      case PeopleIntent_SigninOff():
+        sse_encode_i_32(15, serializer);
+      case PeopleIntent_RestoreSong(id: final id):
+        sse_encode_i_32(16, serializer);
+        sse_encode_u_64(id, serializer);
+      case PeopleIntent_EmptyTrash():
+        sse_encode_i_32(17, serializer);
+      case PeopleIntent_TakeSnapshot():
+        sse_encode_i_32(18, serializer);
+      case PeopleIntent_StartScrub():
+        sse_encode_i_32(19, serializer);
     }
   }
 

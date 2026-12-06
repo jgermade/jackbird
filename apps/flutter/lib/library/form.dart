@@ -21,6 +21,7 @@ class DeckField extends StatefulWidget {
     this.end,
     this.lines = 1,
     this.numeric = false,
+    this.hidden = false,
     this.onSubmitted,
   });
 
@@ -35,6 +36,9 @@ class DeckField extends StatefulWidget {
   /// More than one: a text area.
   final int lines;
   final bool numeric;
+
+  /// What is typed is not shown (a password).
+  final bool hidden;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -86,6 +90,7 @@ class _DeckFieldState extends State<DeckField> {
           minLines: widget.lines,
           maxLines: widget.lines,
           keyboardType: widget.numeric ? TextInputType.number : null,
+          obscureText: widget.hidden,
           style: DeckText.sans(context, size: DeckRem.textMd),
           cursorColor: tone.accent,
           decoration: InputDecoration(

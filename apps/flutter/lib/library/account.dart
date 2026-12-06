@@ -81,9 +81,6 @@ class _ServerDialogState extends State<ServerDialog> {
   String address = '';
   String email = '';
   String code = '';
-  String addName = '';
-  String addEmail = '';
-  Role addRole = Role.listener;
   bool connecting = false;
   String problem = '';
 
@@ -349,8 +346,6 @@ class _ServerDialogState extends State<ServerDialog> {
           ),
       ],
     );
-    final people = model.people;
-    final manages = me.role == Role.owner || me.role == Role.admin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: context.rem(DeckRem.space4),
@@ -359,16 +354,7 @@ class _ServerDialogState extends State<ServerDialog> {
         switch (section) {
           ServerSection.account => _account(context, me, account),
           ServerSection.sharing => _sharing(context),
-          ServerSection.server => ServerDetails(
-            model: model,
-            me: me,
-            people: manages && people != null
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [DeckText.legend(context, words('people.tabPeople')), _people(context, me, people)],
-                  )
-                : null,
-          ),
+          ServerSection.server => ServerDetails(model: model, me: me),
         },
       ],
     );
@@ -637,108 +623,6 @@ class _ServerDialogState extends State<ServerDialog> {
           ],
           if (sharing.error case final error?) note(context, say(error), bad: true),
         ],
-      ],
-    );
-  }
-
-  Widget _people(BuildContext context, Me me, PeopleView people) {
-    final tone = context.tone;
-    return Column(
-      key: const ValueKey('people'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final person in people.list)
-          Padding(
-            key: ValueKey('person:${person.id}'),
-            padding: EdgeInsets.symmetric(vertical: context.rem(DeckRem.space1)),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    [person.name, if (person.id == me.id) '(${words('people.you')})', ?person.email].join(' · '),
-                    style: DeckText.sans(context, color: person.enabled ? tone.fg : tone.fgSubtle),
-                  ),
-                ),
-                Text(roleName(person.role), style: DeckText.sans(context, color: tone.fgMuted)),
-                if (person.id != me.id) ...[
-                  SizedBox(width: context.rem(DeckRem.space2)),
-                  wordKey(
-                    context,
-                    'person-remove:${person.id}',
-                    words('people.remove'),
-                    variant: KeyVariant.ghost,
-                    danger: true,
-                    onPressed: people.busy
-                        ? null
-                        : () => model.peopleAct(engine.PeopleIntent.removePerson(id: person.id)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        SizedBox(height: context.rem(DeckRem.space2)),
-        DeckText.legend(context, words('people.addTitle')),
-        SizedBox(height: context.rem(DeckRem.space1)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: DeckField(
-                id: 'person-name',
-                label: words('people.name'),
-                value: addName,
-                onChanged: (typed) => setState(() => addName = typed),
-              ),
-            ),
-            SizedBox(width: context.rem(DeckRem.space2)),
-            Expanded(
-              child: DeckField(
-                id: 'person-email',
-                label: words('people.email'),
-                value: addEmail,
-                onChanged: (typed) => setState(() => addEmail = typed),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: context.rem(DeckRem.space2)),
-        Row(
-          children: [
-            Expanded(
-              child: DeckChoice<Role>(
-                id: 'person-role',
-                options: [
-                  for (final role in [Role.listener, Role.editor, Role.admin]) (role, roleName(role)),
-                ],
-                value: addRole,
-                onChanged: (role) => setState(() => addRole = role),
-              ),
-            ),
-            wordKey(
-              context,
-              'person-add',
-              words('people.add'),
-              onPressed: people.busy || addName.trim().isEmpty
-                  ? null
-                  : () {
-                      model.peopleAct(
-                        engine.PeopleIntent.addPerson(
-                          name: addName.trim(),
-                          email: addEmail.trim(),
-                          role: addRole,
-                          lang: language(),
-                        ),
-                      );
-                      setState(() {
-                        addName = '';
-                        addEmail = '';
-                      });
-                    },
-            ),
-          ],
-        ),
-        if (people.error case final error?) note(context, say(error), bad: true, id: 'people-problem'),
-        if (people.notice case final said?) note(context, say(said), id: 'people-notice'),
       ],
     );
   }

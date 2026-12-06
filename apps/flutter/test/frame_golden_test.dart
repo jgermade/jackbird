@@ -86,7 +86,7 @@ void main() {
     String? press,
     List<LibraryPatch> then = const [],
     void Function(Heard model)? setup,
-    String? thenPress,
+    List<String> thenPress = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -107,9 +107,9 @@ void main() {
       model.apply(then);
       await tester.pumpAndSettle();
     }
-    // Then another key, in what opened.
-    if (thenPress != null) {
-      await tester.tap(find.byKey(ValueKey(thenPress)));
+    // Then other keys, in what opened.
+    for (final key in thenPress) {
+      await tester.tap(find.byKey(ValueKey(key)));
       await tester.pumpAndSettle();
     }
     // The marks' pictures load from the bundle.
@@ -396,6 +396,62 @@ void main() {
       ),
     ),
   );
+  final at = DateTime(2026, 12, 6, 15, 4).millisecondsSinceEpoch.toDouble();
+  final people = LibraryPatch.people(
+    PeopleView(
+      open: true,
+      list: [
+        owner,
+        Me(id: BigInt.two, name: 'Ana', email: 'ana@example.org', confirmed: true, role: Role.editor, enabled: true),
+        Me(
+          id: BigInt.from(3),
+          name: 'Lu',
+          email: 'lu@example.org',
+          confirmed: false,
+          role: Role.listener,
+          enabled: true,
+        ),
+        Me(id: BigInt.from(4), name: 'Kid', confirmed: true, role: Role.listener, enabled: false),
+      ],
+      log: const [],
+      smtp: const SmtpShown(
+        host: 'smtp.example.org',
+        port: 587,
+        security: 'starttls',
+        username: 'jo',
+        from: 'music@example.org',
+        password: true,
+      ),
+      settings: const InstanceSettings(signin: true, address: 'https://music.example.org', network: false, proxies: []),
+      busy: false,
+      notice: const wire.Text(key: 'smtp.saved', params: {}, texts: {}),
+      trash: [
+        TrashedSong(id: BigInt.from(8), path: 'Pop/Ana Torroja/Duende.mp3', by: 'Ana', at: at),
+        TrashedSong(id: BigInt.from(9), path: 'Jazz/Bill Evans/Peace Piece.flac', by: 'Jo', at: at),
+      ],
+      backups: Backups(
+        folder: '/srv/jackbird',
+        snapshots: const ['2026-12-04', '2026-12-05'],
+        scrub: JobState(
+          running: false,
+          done: BigInt.zero,
+          total: BigInt.zero,
+          at: at,
+          problems: BigInt.zero,
+          written: BigInt.zero,
+        ),
+        export_: JobState(
+          running: false,
+          done: BigInt.zero,
+          total: BigInt.zero,
+          problems: BigInt.zero,
+          written: BigInt.zero,
+        ),
+      ),
+      setupEmail: '',
+      setupAsked: false,
+    ),
+  );
   void onServer(Heard model) {
     model.home = 'https://music.example.org';
     model.shared = [SharedShelf(shelf: BigInt.from(7), name: 'Ana')];
@@ -437,7 +493,40 @@ void main() {
         setup: onServer,
         press: 'open-server',
         then: [signedIn, serverParts],
-        thenPress: 'server-section:server',
+        thenPress: ['server-section:server'],
+      );
+    }, skip: lib == null);
+    testWidgets("the server's dialog, its people, at $size, silver", (tester) async {
+      await shot(
+        tester,
+        'server-people-$size-silver',
+        at,
+        Brightness.light,
+        library(),
+        setup: onServer,
+        press: 'open-server',
+        then: [signedIn, serverParts, people],
+        thenPress: ['server-section:server', 'server-tab:people'],
+      );
+    }, skip: lib == null);
+  }
+  // Sign-in, the trash and the backups (an owner's panels over the details).
+  for (final (name, size, keys) in [
+    ('server-signin-1280x800', const Size(1280, 800), ['server-section:server', 'server-tab:signin']),
+    ('server-trash-1280x800', const Size(1280, 800), ['server-section:server', 'server-panel:trash']),
+    ('server-backups-400x800', const Size(400, 800), ['server-section:server', 'server-panel:backups']),
+  ]) {
+    testWidgets("the server's dialog, $name, silver", (tester) async {
+      await shot(
+        tester,
+        '$name-silver',
+        size,
+        Brightness.light,
+        library(),
+        setup: onServer,
+        press: 'open-server',
+        then: [signedIn, serverParts, people],
+        thenPress: keys,
       );
     }, skip: lib == null);
   }

@@ -1075,9 +1075,11 @@ impl From<LibraryIntent> for Intent {
     }
 }
 
-/// What the people panel does here (P6 step 5): the people read, added, given another role or
-/// removed. The rest of the engine's `PeopleAct` (email, the instance's settings, the trash, the
-/// backups) is the web's and the desktop app's panel for now.
+/// What the people panel does here (P6 step 5, P7 step 6), as the engine's `PeopleAct`: the
+/// people read, added, changed or removed; email set up and tested; the instance's address and
+/// home network; sign-in turned on (by a code to one's own address) or off; the log, the trash and
+/// the backups. The library's export, which chooses a folder of the server's machine, comes with
+/// that folder's dialog.
 pub enum PeopleIntent {
     /// Shown: the people (and, owners, the settings) read.
     Show,
@@ -1085,6 +1087,12 @@ pub enum PeopleIntent {
     Hide,
     /// The people read again.
     LoadPeople,
+    /// The log read.
+    LoadLog,
+    /// The trash read.
+    LoadTrash,
+    /// The backups read.
+    LoadBackups,
     /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
     AddPerson {
         name: String,
@@ -1092,10 +1100,51 @@ pub enum PeopleIntent {
         role: Role,
         lang: String,
     },
-    /// Someone's role changed.
-    SetRole { id: u64, role: Role, lang: String },
+    /// Someone changed: only what is given. Their quota (bytes) when `set_quota`, none for no
+    /// limit.
+    UpdatePerson {
+        id: u64,
+        name: Option<String>,
+        email: Option<String>,
+        role: Option<Role>,
+        set_quota: bool,
+        quota: Option<f64>,
+        lang: String,
+    },
     /// Someone removed.
     RemovePerson { id: u64 },
+    /// Email saved (an empty password keeps the one there is).
+    SaveSmtp {
+        host: String,
+        port: u32,
+        security: String,
+        username: String,
+        password: String,
+        from: String,
+    },
+    /// A test mail sent.
+    TestSmtp { to: String },
+    /// The instance's address, or whether the home network reaches it, saved.
+    SaveSettings {
+        address: Option<String>,
+        network: Option<bool>,
+    },
+    /// Turning sign-in on, first: a code to the owner's own address.
+    SendSetupCode { email: String, lang: String },
+    /// Then the code typed back (sessions end: the app starts again).
+    ConfirmSetupCode { code: String, lang: String },
+    /// Turning sign-in on given up.
+    CancelSetup,
+    /// Sign-in off: people are profiles again (the app starts again).
+    SigninOff,
+    /// A song put back from the trash.
+    RestoreSong { id: u64 },
+    /// The trash emptied.
+    EmptyTrash,
+    /// A snapshot taken now.
+    TakeSnapshot,
+    /// The library checked for damage.
+    StartScrub,
 }
 
 impl From<PeopleIntent> for PeopleAct {
@@ -1104,6 +1153,9 @@ impl From<PeopleIntent> for PeopleAct {
             PeopleIntent::Show => PeopleAct::Show,
             PeopleIntent::Hide => PeopleAct::Hide,
             PeopleIntent::LoadPeople => PeopleAct::LoadPeople,
+            PeopleIntent::LoadLog => PeopleAct::LoadLog,
+            PeopleIntent::LoadTrash => PeopleAct::LoadTrash,
+            PeopleIntent::LoadBackups => PeopleAct::LoadBackups,
             PeopleIntent::AddPerson {
                 name,
                 email,
@@ -1115,15 +1167,48 @@ impl From<PeopleIntent> for PeopleAct {
                 role,
                 lang,
             },
-            PeopleIntent::SetRole { id, role, lang } => PeopleAct::UpdatePerson {
+            PeopleIntent::UpdatePerson {
                 id,
-                name: None,
-                email: None,
-                role: Some(role),
-                quota: None,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => PeopleAct::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                quota: set_quota.then_some(quota),
                 lang,
             },
             PeopleIntent::RemovePerson { id } => PeopleAct::RemovePerson { id },
+            PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => PeopleAct::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            },
+            PeopleIntent::TestSmtp { to } => PeopleAct::TestSmtp { to },
+            PeopleIntent::SaveSettings { address, network } => PeopleAct::SaveSettings { address, network },
+            PeopleIntent::SendSetupCode { email, lang } => PeopleAct::SendSetupCode { email, lang },
+            PeopleIntent::ConfirmSetupCode { code, lang } => PeopleAct::ConfirmSetupCode { code, lang },
+            PeopleIntent::CancelSetup => PeopleAct::CancelSetup,
+            PeopleIntent::SigninOff => PeopleAct::SigninOff,
+            PeopleIntent::RestoreSong { id } => PeopleAct::RestoreSong { id },
+            PeopleIntent::EmptyTrash => PeopleAct::EmptyTrash,
+            PeopleIntent::TakeSnapshot => PeopleAct::TakeSnapshot,
+            PeopleIntent::StartScrub => PeopleAct::StartScrub,
         }
     }
 }

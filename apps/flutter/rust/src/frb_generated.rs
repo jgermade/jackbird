@@ -4696,6 +4696,17 @@ impl SseDecode for Option<crate::api::library_wire::Resume> {
     }
 }
 
+impl SseDecode for Option<crate::api::library_wire::Role> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library_wire::Role>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::ScopeView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4992,6 +5003,15 @@ impl SseDecode for crate::api::library::PeopleIntent {
                 return crate::api::library::PeopleIntent::LoadPeople;
             }
             3 => {
+                return crate::api::library::PeopleIntent::LoadLog;
+            }
+            4 => {
+                return crate::api::library::PeopleIntent::LoadTrash;
+            }
+            5 => {
+                return crate::api::library::PeopleIntent::LoadBackups;
+            }
+            6 => {
                 let mut var_name = <String>::sse_decode(deserializer);
                 let mut var_email = <String>::sse_decode(deserializer);
                 let mut var_role = <crate::api::library_wire::Role>::sse_decode(deserializer);
@@ -5003,19 +5023,90 @@ impl SseDecode for crate::api::library::PeopleIntent {
                     lang: var_lang,
                 };
             }
-            4 => {
+            7 => {
                 let mut var_id = <u64>::sse_decode(deserializer);
-                let mut var_role = <crate::api::library_wire::Role>::sse_decode(deserializer);
+                let mut var_name = <Option<String>>::sse_decode(deserializer);
+                let mut var_email = <Option<String>>::sse_decode(deserializer);
+                let mut var_role = <Option<crate::api::library_wire::Role>>::sse_decode(deserializer);
+                let mut var_setQuota = <bool>::sse_decode(deserializer);
+                let mut var_quota = <Option<f64>>::sse_decode(deserializer);
                 let mut var_lang = <String>::sse_decode(deserializer);
-                return crate::api::library::PeopleIntent::SetRole {
+                return crate::api::library::PeopleIntent::UpdatePerson {
                     id: var_id,
+                    name: var_name,
+                    email: var_email,
                     role: var_role,
+                    set_quota: var_setQuota,
+                    quota: var_quota,
                     lang: var_lang,
                 };
             }
-            5 => {
+            8 => {
                 let mut var_id = <u64>::sse_decode(deserializer);
                 return crate::api::library::PeopleIntent::RemovePerson { id: var_id };
+            }
+            9 => {
+                let mut var_host = <String>::sse_decode(deserializer);
+                let mut var_port = <u32>::sse_decode(deserializer);
+                let mut var_security = <String>::sse_decode(deserializer);
+                let mut var_username = <String>::sse_decode(deserializer);
+                let mut var_password = <String>::sse_decode(deserializer);
+                let mut var_from = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SaveSmtp {
+                    host: var_host,
+                    port: var_port,
+                    security: var_security,
+                    username: var_username,
+                    password: var_password,
+                    from: var_from,
+                };
+            }
+            10 => {
+                let mut var_to = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::TestSmtp { to: var_to };
+            }
+            11 => {
+                let mut var_address = <Option<String>>::sse_decode(deserializer);
+                let mut var_network = <Option<bool>>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SaveSettings {
+                    address: var_address,
+                    network: var_network,
+                };
+            }
+            12 => {
+                let mut var_email = <String>::sse_decode(deserializer);
+                let mut var_lang = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SendSetupCode {
+                    email: var_email,
+                    lang: var_lang,
+                };
+            }
+            13 => {
+                let mut var_code = <String>::sse_decode(deserializer);
+                let mut var_lang = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::ConfirmSetupCode {
+                    code: var_code,
+                    lang: var_lang,
+                };
+            }
+            14 => {
+                return crate::api::library::PeopleIntent::CancelSetup;
+            }
+            15 => {
+                return crate::api::library::PeopleIntent::SigninOff;
+            }
+            16 => {
+                let mut var_id = <u64>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::RestoreSong { id: var_id };
+            }
+            17 => {
+                return crate::api::library::PeopleIntent::EmptyTrash;
+            }
+            18 => {
+                return crate::api::library::PeopleIntent::TakeSnapshot;
+            }
+            19 => {
+                return crate::api::library::PeopleIntent::StartScrub;
             }
             _ => {
                 unimplemented!("");
@@ -8568,29 +8659,90 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::PeopleIntent {
             crate::api::library::PeopleIntent::Show => [0.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::Hide => [1.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::LoadPeople => [2.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadLog => [3.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadTrash => [4.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadBackups => [5.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::AddPerson {
                 name,
                 email,
                 role,
                 lang,
             } => [
-                3.into_dart(),
+                6.into_dart(),
                 name.into_into_dart().into_dart(),
                 email.into_into_dart().into_dart(),
                 role.into_into_dart().into_dart(),
                 lang.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::PeopleIntent::SetRole { id, role, lang } => [
-                4.into_dart(),
+            crate::api::library::PeopleIntent::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => [
+                7.into_dart(),
                 id.into_into_dart().into_dart(),
+                name.into_into_dart().into_dart(),
+                email.into_into_dart().into_dart(),
                 role.into_into_dart().into_dart(),
+                set_quota.into_into_dart().into_dart(),
+                quota.into_into_dart().into_dart(),
                 lang.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::PeopleIntent::RemovePerson { id } => {
-                [5.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [8.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library::PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => [
+                9.into_dart(),
+                host.into_into_dart().into_dart(),
+                port.into_into_dart().into_dart(),
+                security.into_into_dart().into_dart(),
+                username.into_into_dart().into_dart(),
+                password.into_into_dart().into_dart(),
+                from.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::TestSmtp { to } => {
+                [10.into_dart(), to.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::PeopleIntent::SaveSettings { address, network } => [
+                11.into_dart(),
+                address.into_into_dart().into_dart(),
+                network.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::SendSetupCode { email, lang } => [
+                12.into_dart(),
+                email.into_into_dart().into_dart(),
+                lang.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::ConfirmSetupCode { code, lang } => [
+                13.into_dart(),
+                code.into_into_dart().into_dart(),
+                lang.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::CancelSetup => [14.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::SigninOff => [15.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::RestoreSong { id } => {
+                [16.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::PeopleIntent::EmptyTrash => [17.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::TakeSnapshot => [18.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::StartScrub => [19.into_dart()].into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -12588,6 +12740,16 @@ impl SseEncode for Option<crate::api::library_wire::Resume> {
     }
 }
 
+impl SseEncode for Option<crate::api::library_wire::Role> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library_wire::Role>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::ScopeView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12872,27 +13034,102 @@ impl SseEncode for crate::api::library::PeopleIntent {
             crate::api::library::PeopleIntent::LoadPeople => {
                 <i32>::sse_encode(2, serializer);
             }
+            crate::api::library::PeopleIntent::LoadLog => {
+                <i32>::sse_encode(3, serializer);
+            }
+            crate::api::library::PeopleIntent::LoadTrash => {
+                <i32>::sse_encode(4, serializer);
+            }
+            crate::api::library::PeopleIntent::LoadBackups => {
+                <i32>::sse_encode(5, serializer);
+            }
             crate::api::library::PeopleIntent::AddPerson {
                 name,
                 email,
                 role,
                 lang,
             } => {
-                <i32>::sse_encode(3, serializer);
+                <i32>::sse_encode(6, serializer);
                 <String>::sse_encode(name, serializer);
                 <String>::sse_encode(email, serializer);
                 <crate::api::library_wire::Role>::sse_encode(role, serializer);
                 <String>::sse_encode(lang, serializer);
             }
-            crate::api::library::PeopleIntent::SetRole { id, role, lang } => {
-                <i32>::sse_encode(4, serializer);
+            crate::api::library::PeopleIntent::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => {
+                <i32>::sse_encode(7, serializer);
                 <u64>::sse_encode(id, serializer);
-                <crate::api::library_wire::Role>::sse_encode(role, serializer);
+                <Option<String>>::sse_encode(name, serializer);
+                <Option<String>>::sse_encode(email, serializer);
+                <Option<crate::api::library_wire::Role>>::sse_encode(role, serializer);
+                <bool>::sse_encode(set_quota, serializer);
+                <Option<f64>>::sse_encode(quota, serializer);
                 <String>::sse_encode(lang, serializer);
             }
             crate::api::library::PeopleIntent::RemovePerson { id } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(8, serializer);
                 <u64>::sse_encode(id, serializer);
+            }
+            crate::api::library::PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => {
+                <i32>::sse_encode(9, serializer);
+                <String>::sse_encode(host, serializer);
+                <u32>::sse_encode(port, serializer);
+                <String>::sse_encode(security, serializer);
+                <String>::sse_encode(username, serializer);
+                <String>::sse_encode(password, serializer);
+                <String>::sse_encode(from, serializer);
+            }
+            crate::api::library::PeopleIntent::TestSmtp { to } => {
+                <i32>::sse_encode(10, serializer);
+                <String>::sse_encode(to, serializer);
+            }
+            crate::api::library::PeopleIntent::SaveSettings { address, network } => {
+                <i32>::sse_encode(11, serializer);
+                <Option<String>>::sse_encode(address, serializer);
+                <Option<bool>>::sse_encode(network, serializer);
+            }
+            crate::api::library::PeopleIntent::SendSetupCode { email, lang } => {
+                <i32>::sse_encode(12, serializer);
+                <String>::sse_encode(email, serializer);
+                <String>::sse_encode(lang, serializer);
+            }
+            crate::api::library::PeopleIntent::ConfirmSetupCode { code, lang } => {
+                <i32>::sse_encode(13, serializer);
+                <String>::sse_encode(code, serializer);
+                <String>::sse_encode(lang, serializer);
+            }
+            crate::api::library::PeopleIntent::CancelSetup => {
+                <i32>::sse_encode(14, serializer);
+            }
+            crate::api::library::PeopleIntent::SigninOff => {
+                <i32>::sse_encode(15, serializer);
+            }
+            crate::api::library::PeopleIntent::RestoreSong { id } => {
+                <i32>::sse_encode(16, serializer);
+                <u64>::sse_encode(id, serializer);
+            }
+            crate::api::library::PeopleIntent::EmptyTrash => {
+                <i32>::sse_encode(17, serializer);
+            }
+            crate::api::library::PeopleIntent::TakeSnapshot => {
+                <i32>::sse_encode(18, serializer);
+            }
+            crate::api::library::PeopleIntent::StartScrub => {
+                <i32>::sse_encode(19, serializer);
             }
             _ => {
                 unimplemented!("");

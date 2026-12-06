@@ -1304,6 +1304,15 @@ sealed class PeopleIntent with _$PeopleIntent {
   /// The people read again.
   const factory PeopleIntent.loadPeople() = PeopleIntent_LoadPeople;
 
+  /// The log read.
+  const factory PeopleIntent.loadLog() = PeopleIntent_LoadLog;
+
+  /// The trash read.
+  const factory PeopleIntent.loadTrash() = PeopleIntent_LoadTrash;
+
+  /// The backups read.
+  const factory PeopleIntent.loadBackups() = PeopleIntent_LoadBackups;
+
   /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
   const factory PeopleIntent.addPerson({
     required String name,
@@ -1312,16 +1321,70 @@ sealed class PeopleIntent with _$PeopleIntent {
     required String lang,
   }) = PeopleIntent_AddPerson;
 
-  /// Someone's role changed.
-  const factory PeopleIntent.setRole({
+  /// Someone changed: only what is given. Their quota (bytes) when `set_quota`, none for no
+  /// limit.
+  const factory PeopleIntent.updatePerson({
     required BigInt id,
-    required Role role,
+    String? name,
+    String? email,
+    Role? role,
+    required bool setQuota,
+    double? quota,
     required String lang,
-  }) = PeopleIntent_SetRole;
+  }) = PeopleIntent_UpdatePerson;
 
   /// Someone removed.
   const factory PeopleIntent.removePerson({required BigInt id}) =
       PeopleIntent_RemovePerson;
+
+  /// Email saved (an empty password keeps the one there is).
+  const factory PeopleIntent.saveSmtp({
+    required String host,
+    required int port,
+    required String security,
+    required String username,
+    required String password,
+    required String from,
+  }) = PeopleIntent_SaveSmtp;
+
+  /// A test mail sent.
+  const factory PeopleIntent.testSmtp({required String to}) =
+      PeopleIntent_TestSmtp;
+
+  /// The instance's address, or whether the home network reaches it, saved.
+  const factory PeopleIntent.saveSettings({String? address, bool? network}) =
+      PeopleIntent_SaveSettings;
+
+  /// Turning sign-in on, first: a code to the owner's own address.
+  const factory PeopleIntent.sendSetupCode({
+    required String email,
+    required String lang,
+  }) = PeopleIntent_SendSetupCode;
+
+  /// Then the code typed back (sessions end: the app starts again).
+  const factory PeopleIntent.confirmSetupCode({
+    required String code,
+    required String lang,
+  }) = PeopleIntent_ConfirmSetupCode;
+
+  /// Turning sign-in on given up.
+  const factory PeopleIntent.cancelSetup() = PeopleIntent_CancelSetup;
+
+  /// Sign-in off: people are profiles again (the app starts again).
+  const factory PeopleIntent.signinOff() = PeopleIntent_SigninOff;
+
+  /// A song put back from the trash.
+  const factory PeopleIntent.restoreSong({required BigInt id}) =
+      PeopleIntent_RestoreSong;
+
+  /// The trash emptied.
+  const factory PeopleIntent.emptyTrash() = PeopleIntent_EmptyTrash;
+
+  /// A snapshot taken now.
+  const factory PeopleIntent.takeSnapshot() = PeopleIntent_TakeSnapshot;
+
+  /// The library checked for damage.
+  const factory PeopleIntent.startScrub() = PeopleIntent_StartScrub;
 }
 
 /// A temperature sensor, written.

@@ -9568,16 +9568,30 @@ extension PeopleIntentPatterns on PeopleIntent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PeopleIntent_Show value)?  show_,TResult Function( PeopleIntent_Hide value)?  hide_,TResult Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult Function( PeopleIntent_AddPerson value)?  addPerson,TResult Function( PeopleIntent_SetRole value)?  setRole,TResult Function( PeopleIntent_RemovePerson value)?  removePerson,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PeopleIntent_Show value)?  show_,TResult Function( PeopleIntent_Hide value)?  hide_,TResult Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult Function( PeopleIntent_LoadLog value)?  loadLog,TResult Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult Function( PeopleIntent_AddPerson value)?  addPerson,TResult Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult Function( PeopleIntent_RemovePerson value)?  removePerson,TResult Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult Function( PeopleIntent_SigninOff value)?  signinOff,TResult Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult Function( PeopleIntent_StartScrub value)?  startScrub,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_(_that);case PeopleIntent_Hide() when hide_ != null:
 return hide_(_that);case PeopleIntent_LoadPeople() when loadPeople != null:
-return loadPeople(_that);case PeopleIntent_AddPerson() when addPerson != null:
-return addPerson(_that);case PeopleIntent_SetRole() when setRole != null:
-return setRole(_that);case PeopleIntent_RemovePerson() when removePerson != null:
-return removePerson(_that);case _:
+return loadPeople(_that);case PeopleIntent_LoadLog() when loadLog != null:
+return loadLog(_that);case PeopleIntent_LoadTrash() when loadTrash != null:
+return loadTrash(_that);case PeopleIntent_LoadBackups() when loadBackups != null:
+return loadBackups(_that);case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that);case PeopleIntent_UpdatePerson() when updatePerson != null:
+return updatePerson(_that);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that);case PeopleIntent_SaveSmtp() when saveSmtp != null:
+return saveSmtp(_that);case PeopleIntent_TestSmtp() when testSmtp != null:
+return testSmtp(_that);case PeopleIntent_SaveSettings() when saveSettings != null:
+return saveSettings(_that);case PeopleIntent_SendSetupCode() when sendSetupCode != null:
+return sendSetupCode(_that);case PeopleIntent_ConfirmSetupCode() when confirmSetupCode != null:
+return confirmSetupCode(_that);case PeopleIntent_CancelSetup() when cancelSetup != null:
+return cancelSetup(_that);case PeopleIntent_SigninOff() when signinOff != null:
+return signinOff(_that);case PeopleIntent_RestoreSong() when restoreSong != null:
+return restoreSong(_that);case PeopleIntent_EmptyTrash() when emptyTrash != null:
+return emptyTrash(_that);case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
+return takeSnapshot(_that);case PeopleIntent_StartScrub() when startScrub != null:
+return startScrub(_that);case _:
   return orElse();
 
 }
@@ -9595,16 +9609,30 @@ return removePerson(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PeopleIntent_Show value)  show_,required TResult Function( PeopleIntent_Hide value)  hide_,required TResult Function( PeopleIntent_LoadPeople value)  loadPeople,required TResult Function( PeopleIntent_AddPerson value)  addPerson,required TResult Function( PeopleIntent_SetRole value)  setRole,required TResult Function( PeopleIntent_RemovePerson value)  removePerson,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PeopleIntent_Show value)  show_,required TResult Function( PeopleIntent_Hide value)  hide_,required TResult Function( PeopleIntent_LoadPeople value)  loadPeople,required TResult Function( PeopleIntent_LoadLog value)  loadLog,required TResult Function( PeopleIntent_LoadTrash value)  loadTrash,required TResult Function( PeopleIntent_LoadBackups value)  loadBackups,required TResult Function( PeopleIntent_AddPerson value)  addPerson,required TResult Function( PeopleIntent_UpdatePerson value)  updatePerson,required TResult Function( PeopleIntent_RemovePerson value)  removePerson,required TResult Function( PeopleIntent_SaveSmtp value)  saveSmtp,required TResult Function( PeopleIntent_TestSmtp value)  testSmtp,required TResult Function( PeopleIntent_SaveSettings value)  saveSettings,required TResult Function( PeopleIntent_SendSetupCode value)  sendSetupCode,required TResult Function( PeopleIntent_ConfirmSetupCode value)  confirmSetupCode,required TResult Function( PeopleIntent_CancelSetup value)  cancelSetup,required TResult Function( PeopleIntent_SigninOff value)  signinOff,required TResult Function( PeopleIntent_RestoreSong value)  restoreSong,required TResult Function( PeopleIntent_EmptyTrash value)  emptyTrash,required TResult Function( PeopleIntent_TakeSnapshot value)  takeSnapshot,required TResult Function( PeopleIntent_StartScrub value)  startScrub,}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show():
 return show_(_that);case PeopleIntent_Hide():
 return hide_(_that);case PeopleIntent_LoadPeople():
-return loadPeople(_that);case PeopleIntent_AddPerson():
-return addPerson(_that);case PeopleIntent_SetRole():
-return setRole(_that);case PeopleIntent_RemovePerson():
-return removePerson(_that);}
+return loadPeople(_that);case PeopleIntent_LoadLog():
+return loadLog(_that);case PeopleIntent_LoadTrash():
+return loadTrash(_that);case PeopleIntent_LoadBackups():
+return loadBackups(_that);case PeopleIntent_AddPerson():
+return addPerson(_that);case PeopleIntent_UpdatePerson():
+return updatePerson(_that);case PeopleIntent_RemovePerson():
+return removePerson(_that);case PeopleIntent_SaveSmtp():
+return saveSmtp(_that);case PeopleIntent_TestSmtp():
+return testSmtp(_that);case PeopleIntent_SaveSettings():
+return saveSettings(_that);case PeopleIntent_SendSetupCode():
+return sendSetupCode(_that);case PeopleIntent_ConfirmSetupCode():
+return confirmSetupCode(_that);case PeopleIntent_CancelSetup():
+return cancelSetup(_that);case PeopleIntent_SigninOff():
+return signinOff(_that);case PeopleIntent_RestoreSong():
+return restoreSong(_that);case PeopleIntent_EmptyTrash():
+return emptyTrash(_that);case PeopleIntent_TakeSnapshot():
+return takeSnapshot(_that);case PeopleIntent_StartScrub():
+return startScrub(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -9618,16 +9646,30 @@ return removePerson(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PeopleIntent_Show value)?  show_,TResult? Function( PeopleIntent_Hide value)?  hide_,TResult? Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult? Function( PeopleIntent_AddPerson value)?  addPerson,TResult? Function( PeopleIntent_SetRole value)?  setRole,TResult? Function( PeopleIntent_RemovePerson value)?  removePerson,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PeopleIntent_Show value)?  show_,TResult? Function( PeopleIntent_Hide value)?  hide_,TResult? Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult? Function( PeopleIntent_LoadLog value)?  loadLog,TResult? Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult? Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult? Function( PeopleIntent_AddPerson value)?  addPerson,TResult? Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult? Function( PeopleIntent_RemovePerson value)?  removePerson,TResult? Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult? Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult? Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult? Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult? Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult? Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult? Function( PeopleIntent_SigninOff value)?  signinOff,TResult? Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult? Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult? Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult? Function( PeopleIntent_StartScrub value)?  startScrub,}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_(_that);case PeopleIntent_Hide() when hide_ != null:
 return hide_(_that);case PeopleIntent_LoadPeople() when loadPeople != null:
-return loadPeople(_that);case PeopleIntent_AddPerson() when addPerson != null:
-return addPerson(_that);case PeopleIntent_SetRole() when setRole != null:
-return setRole(_that);case PeopleIntent_RemovePerson() when removePerson != null:
-return removePerson(_that);case _:
+return loadPeople(_that);case PeopleIntent_LoadLog() when loadLog != null:
+return loadLog(_that);case PeopleIntent_LoadTrash() when loadTrash != null:
+return loadTrash(_that);case PeopleIntent_LoadBackups() when loadBackups != null:
+return loadBackups(_that);case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that);case PeopleIntent_UpdatePerson() when updatePerson != null:
+return updatePerson(_that);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that);case PeopleIntent_SaveSmtp() when saveSmtp != null:
+return saveSmtp(_that);case PeopleIntent_TestSmtp() when testSmtp != null:
+return testSmtp(_that);case PeopleIntent_SaveSettings() when saveSettings != null:
+return saveSettings(_that);case PeopleIntent_SendSetupCode() when sendSetupCode != null:
+return sendSetupCode(_that);case PeopleIntent_ConfirmSetupCode() when confirmSetupCode != null:
+return confirmSetupCode(_that);case PeopleIntent_CancelSetup() when cancelSetup != null:
+return cancelSetup(_that);case PeopleIntent_SigninOff() when signinOff != null:
+return signinOff(_that);case PeopleIntent_RestoreSong() when restoreSong != null:
+return restoreSong(_that);case PeopleIntent_EmptyTrash() when emptyTrash != null:
+return emptyTrash(_that);case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
+return takeSnapshot(_that);case PeopleIntent_StartScrub() when startScrub != null:
+return startScrub(_that);case _:
   return null;
 
 }
@@ -9644,15 +9686,29 @@ return removePerson(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  show_,TResult Function()?  hide_,TResult Function()?  loadPeople,TResult Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult Function( BigInt id,  Role role,  String lang)?  setRole,TResult Function( BigInt id)?  removePerson,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  show_,TResult Function()?  hide_,TResult Function()?  loadPeople,TResult Function()?  loadLog,TResult Function()?  loadTrash,TResult Function()?  loadBackups,TResult Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult Function( BigInt id)?  removePerson,TResult Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult Function( String to)?  testSmtp,TResult Function( String? address,  bool? network)?  saveSettings,TResult Function( String email,  String lang)?  sendSetupCode,TResult Function( String code,  String lang)?  confirmSetupCode,TResult Function()?  cancelSetup,TResult Function()?  signinOff,TResult Function( BigInt id)?  restoreSong,TResult Function()?  emptyTrash,TResult Function()?  takeSnapshot,TResult Function()?  startScrub,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_();case PeopleIntent_Hide() when hide_ != null:
 return hide_();case PeopleIntent_LoadPeople() when loadPeople != null:
-return loadPeople();case PeopleIntent_AddPerson() when addPerson != null:
-return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole() when setRole != null:
-return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
-return removePerson(_that.id);case _:
+return loadPeople();case PeopleIntent_LoadLog() when loadLog != null:
+return loadLog();case PeopleIntent_LoadTrash() when loadTrash != null:
+return loadTrash();case PeopleIntent_LoadBackups() when loadBackups != null:
+return loadBackups();case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_UpdatePerson() when updatePerson != null:
+return updatePerson(_that.id,_that.name,_that.email,_that.role,_that.setQuota,_that.quota,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that.id);case PeopleIntent_SaveSmtp() when saveSmtp != null:
+return saveSmtp(_that.host,_that.port,_that.security,_that.username,_that.password,_that.from);case PeopleIntent_TestSmtp() when testSmtp != null:
+return testSmtp(_that.to);case PeopleIntent_SaveSettings() when saveSettings != null:
+return saveSettings(_that.address,_that.network);case PeopleIntent_SendSetupCode() when sendSetupCode != null:
+return sendSetupCode(_that.email,_that.lang);case PeopleIntent_ConfirmSetupCode() when confirmSetupCode != null:
+return confirmSetupCode(_that.code,_that.lang);case PeopleIntent_CancelSetup() when cancelSetup != null:
+return cancelSetup();case PeopleIntent_SigninOff() when signinOff != null:
+return signinOff();case PeopleIntent_RestoreSong() when restoreSong != null:
+return restoreSong(_that.id);case PeopleIntent_EmptyTrash() when emptyTrash != null:
+return emptyTrash();case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
+return takeSnapshot();case PeopleIntent_StartScrub() when startScrub != null:
+return startScrub();case _:
   return orElse();
 
 }
@@ -9670,15 +9726,29 @@ return removePerson(_that.id);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  show_,required TResult Function()  hide_,required TResult Function()  loadPeople,required TResult Function( String name,  String email,  Role role,  String lang)  addPerson,required TResult Function( BigInt id,  Role role,  String lang)  setRole,required TResult Function( BigInt id)  removePerson,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  show_,required TResult Function()  hide_,required TResult Function()  loadPeople,required TResult Function()  loadLog,required TResult Function()  loadTrash,required TResult Function()  loadBackups,required TResult Function( String name,  String email,  Role role,  String lang)  addPerson,required TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)  updatePerson,required TResult Function( BigInt id)  removePerson,required TResult Function( String host,  int port,  String security,  String username,  String password,  String from)  saveSmtp,required TResult Function( String to)  testSmtp,required TResult Function( String? address,  bool? network)  saveSettings,required TResult Function( String email,  String lang)  sendSetupCode,required TResult Function( String code,  String lang)  confirmSetupCode,required TResult Function()  cancelSetup,required TResult Function()  signinOff,required TResult Function( BigInt id)  restoreSong,required TResult Function()  emptyTrash,required TResult Function()  takeSnapshot,required TResult Function()  startScrub,}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show():
 return show_();case PeopleIntent_Hide():
 return hide_();case PeopleIntent_LoadPeople():
-return loadPeople();case PeopleIntent_AddPerson():
-return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole():
-return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson():
-return removePerson(_that.id);}
+return loadPeople();case PeopleIntent_LoadLog():
+return loadLog();case PeopleIntent_LoadTrash():
+return loadTrash();case PeopleIntent_LoadBackups():
+return loadBackups();case PeopleIntent_AddPerson():
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_UpdatePerson():
+return updatePerson(_that.id,_that.name,_that.email,_that.role,_that.setQuota,_that.quota,_that.lang);case PeopleIntent_RemovePerson():
+return removePerson(_that.id);case PeopleIntent_SaveSmtp():
+return saveSmtp(_that.host,_that.port,_that.security,_that.username,_that.password,_that.from);case PeopleIntent_TestSmtp():
+return testSmtp(_that.to);case PeopleIntent_SaveSettings():
+return saveSettings(_that.address,_that.network);case PeopleIntent_SendSetupCode():
+return sendSetupCode(_that.email,_that.lang);case PeopleIntent_ConfirmSetupCode():
+return confirmSetupCode(_that.code,_that.lang);case PeopleIntent_CancelSetup():
+return cancelSetup();case PeopleIntent_SigninOff():
+return signinOff();case PeopleIntent_RestoreSong():
+return restoreSong(_that.id);case PeopleIntent_EmptyTrash():
+return emptyTrash();case PeopleIntent_TakeSnapshot():
+return takeSnapshot();case PeopleIntent_StartScrub():
+return startScrub();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -9692,15 +9762,29 @@ return removePerson(_that.id);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  show_,TResult? Function()?  hide_,TResult? Function()?  loadPeople,TResult? Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult? Function( BigInt id,  Role role,  String lang)?  setRole,TResult? Function( BigInt id)?  removePerson,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  show_,TResult? Function()?  hide_,TResult? Function()?  loadPeople,TResult? Function()?  loadLog,TResult? Function()?  loadTrash,TResult? Function()?  loadBackups,TResult? Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult? Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult? Function( BigInt id)?  removePerson,TResult? Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult? Function( String to)?  testSmtp,TResult? Function( String? address,  bool? network)?  saveSettings,TResult? Function( String email,  String lang)?  sendSetupCode,TResult? Function( String code,  String lang)?  confirmSetupCode,TResult? Function()?  cancelSetup,TResult? Function()?  signinOff,TResult? Function( BigInt id)?  restoreSong,TResult? Function()?  emptyTrash,TResult? Function()?  takeSnapshot,TResult? Function()?  startScrub,}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_();case PeopleIntent_Hide() when hide_ != null:
 return hide_();case PeopleIntent_LoadPeople() when loadPeople != null:
-return loadPeople();case PeopleIntent_AddPerson() when addPerson != null:
-return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_SetRole() when setRole != null:
-return setRole(_that.id,_that.role,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
-return removePerson(_that.id);case _:
+return loadPeople();case PeopleIntent_LoadLog() when loadLog != null:
+return loadLog();case PeopleIntent_LoadTrash() when loadTrash != null:
+return loadTrash();case PeopleIntent_LoadBackups() when loadBackups != null:
+return loadBackups();case PeopleIntent_AddPerson() when addPerson != null:
+return addPerson(_that.name,_that.email,_that.role,_that.lang);case PeopleIntent_UpdatePerson() when updatePerson != null:
+return updatePerson(_that.id,_that.name,_that.email,_that.role,_that.setQuota,_that.quota,_that.lang);case PeopleIntent_RemovePerson() when removePerson != null:
+return removePerson(_that.id);case PeopleIntent_SaveSmtp() when saveSmtp != null:
+return saveSmtp(_that.host,_that.port,_that.security,_that.username,_that.password,_that.from);case PeopleIntent_TestSmtp() when testSmtp != null:
+return testSmtp(_that.to);case PeopleIntent_SaveSettings() when saveSettings != null:
+return saveSettings(_that.address,_that.network);case PeopleIntent_SendSetupCode() when sendSetupCode != null:
+return sendSetupCode(_that.email,_that.lang);case PeopleIntent_ConfirmSetupCode() when confirmSetupCode != null:
+return confirmSetupCode(_that.code,_that.lang);case PeopleIntent_CancelSetup() when cancelSetup != null:
+return cancelSetup();case PeopleIntent_SigninOff() when signinOff != null:
+return signinOff();case PeopleIntent_RestoreSong() when restoreSong != null:
+return restoreSong(_that.id);case PeopleIntent_EmptyTrash() when emptyTrash != null:
+return emptyTrash();case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
+return takeSnapshot();case PeopleIntent_StartScrub() when startScrub != null:
+return startScrub();case _:
   return null;
 
 }
@@ -9807,6 +9891,102 @@ String toString() {
 /// @nodoc
 
 
+class PeopleIntent_LoadLog extends PeopleIntent {
+  const PeopleIntent_LoadLog(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_LoadLog);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.loadLog()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_LoadTrash extends PeopleIntent {
+  const PeopleIntent_LoadTrash(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_LoadTrash);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.loadTrash()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_LoadBackups extends PeopleIntent {
+  const PeopleIntent_LoadBackups(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_LoadBackups);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.loadBackups()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
 class PeopleIntent_AddPerson extends PeopleIntent {
   const PeopleIntent_AddPerson({required this.name, required this.email, required this.role, required this.lang}): super._();
   
@@ -9881,47 +10061,51 @@ as String,
 /// @nodoc
 
 
-class PeopleIntent_SetRole extends PeopleIntent {
-  const PeopleIntent_SetRole({required this.id, required this.role, required this.lang}): super._();
+class PeopleIntent_UpdatePerson extends PeopleIntent {
+  const PeopleIntent_UpdatePerson({required this.id, this.name, this.email, this.role, required this.setQuota, this.quota, required this.lang}): super._();
   
 
  final  BigInt id;
- final  Role role;
+ final  String? name;
+ final  String? email;
+ final  Role? role;
+ final  bool setQuota;
+ final  double? quota;
  final  String lang;
 
 /// Create a copy of PeopleIntent
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$PeopleIntent_SetRoleCopyWith<PeopleIntent_SetRole> get copyWith => _$PeopleIntent_SetRoleCopyWithImpl<PeopleIntent_SetRole>(this, _$identity);
+$PeopleIntent_UpdatePersonCopyWith<PeopleIntent_UpdatePerson> get copyWith => _$PeopleIntent_UpdatePersonCopyWithImpl<PeopleIntent_UpdatePerson>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SetRole&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.lang, lang) || other.lang == lang));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_UpdatePerson&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.setQuota, setQuota) || other.setQuota == setQuota)&&(identical(other.quota, quota) || other.quota == quota)&&(identical(other.lang, lang) || other.lang == lang));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,role,lang);
+    return Object.hash(runtimeType,id,name,email,role,setQuota,quota,lang);
 }
 
 @override
 String toString() {
-    return 'PeopleIntent.setRole(id: $id, role: $role, lang: $lang)';
+    return 'PeopleIntent.updatePerson(id: $id, name: $name, email: $email, role: $role, setQuota: $setQuota, quota: $quota, lang: $lang)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $PeopleIntent_SetRoleCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
-  factory $PeopleIntent_SetRoleCopyWith(PeopleIntent_SetRole value, $Res Function(PeopleIntent_SetRole) _then) = _$PeopleIntent_SetRoleCopyWithImpl;
+abstract mixin class $PeopleIntent_UpdatePersonCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_UpdatePersonCopyWith(PeopleIntent_UpdatePerson value, $Res Function(PeopleIntent_UpdatePerson) _then) = _$PeopleIntent_UpdatePersonCopyWithImpl;
 @useResult
 $Res call({
- BigInt id, Role role, String lang
+ BigInt id, String? name, String? email, Role? role, bool setQuota, double? quota, String lang
 });
 
 
@@ -9929,20 +10113,24 @@ $Res call({
 
 }
 /// @nodoc
-class _$PeopleIntent_SetRoleCopyWithImpl<$Res>
-    implements $PeopleIntent_SetRoleCopyWith<$Res> {
-  _$PeopleIntent_SetRoleCopyWithImpl(this._self, this._then);
+class _$PeopleIntent_UpdatePersonCopyWithImpl<$Res>
+    implements $PeopleIntent_UpdatePersonCopyWith<$Res> {
+  _$PeopleIntent_UpdatePersonCopyWithImpl(this._self, this._then);
 
-  final PeopleIntent_SetRole _self;
-  final $Res Function(PeopleIntent_SetRole) _then;
+  final PeopleIntent_UpdatePerson _self;
+  final $Res Function(PeopleIntent_UpdatePerson) _then;
 
 /// Create a copy of PeopleIntent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? lang = null,}) {
-  return _then(PeopleIntent_SetRole(
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? email = freezed,Object? role = freezed,Object? setQuota = null,Object? quota = freezed,Object? lang = null,}) {
+  return _then(PeopleIntent_UpdatePerson(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as BigInt,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
-as Role,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as BigInt,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,role: freezed == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
+as Role?,setQuota: null == setQuota ? _self.setQuota : setQuota // ignore: cast_nullable_to_non_nullable
+as bool,quota: freezed == quota ? _self.quota : quota // ignore: cast_nullable_to_non_nullable
+as double?,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -10017,5 +10205,589 @@ as BigInt,
 
 
 }
+
+/// @nodoc
+
+
+class PeopleIntent_SaveSmtp extends PeopleIntent {
+  const PeopleIntent_SaveSmtp({required this.host, required this.port, required this.security, required this.username, required this.password, required this.from}): super._();
+  
+
+ final  String host;
+ final  int port;
+ final  String security;
+ final  String username;
+ final  String password;
+ final  String from;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_SaveSmtpCopyWith<PeopleIntent_SaveSmtp> get copyWith => _$PeopleIntent_SaveSmtpCopyWithImpl<PeopleIntent_SaveSmtp>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SaveSmtp&&(identical(other.host, host) || other.host == host)&&(identical(other.port, port) || other.port == port)&&(identical(other.security, security) || other.security == security)&&(identical(other.username, username) || other.username == username)&&(identical(other.password, password) || other.password == password)&&(identical(other.from, from) || other.from == from));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,host,port,security,username,password,from);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.saveSmtp(host: $host, port: $port, security: $security, username: $username, password: $password, from: $from)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_SaveSmtpCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_SaveSmtpCopyWith(PeopleIntent_SaveSmtp value, $Res Function(PeopleIntent_SaveSmtp) _then) = _$PeopleIntent_SaveSmtpCopyWithImpl;
+@useResult
+$Res call({
+ String host, int port, String security, String username, String password, String from
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_SaveSmtpCopyWithImpl<$Res>
+    implements $PeopleIntent_SaveSmtpCopyWith<$Res> {
+  _$PeopleIntent_SaveSmtpCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_SaveSmtp _self;
+  final $Res Function(PeopleIntent_SaveSmtp) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? host = null,Object? port = null,Object? security = null,Object? username = null,Object? password = null,Object? from = null,}) {
+  return _then(PeopleIntent_SaveSmtp(
+host: null == host ? _self.host : host // ignore: cast_nullable_to_non_nullable
+as String,port: null == port ? _self.port : port // ignore: cast_nullable_to_non_nullable
+as int,security: null == security ? _self.security : security // ignore: cast_nullable_to_non_nullable
+as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
+as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
+as String,from: null == from ? _self.from : from // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_TestSmtp extends PeopleIntent {
+  const PeopleIntent_TestSmtp({required this.to}): super._();
+  
+
+ final  String to;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_TestSmtpCopyWith<PeopleIntent_TestSmtp> get copyWith => _$PeopleIntent_TestSmtpCopyWithImpl<PeopleIntent_TestSmtp>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_TestSmtp&&(identical(other.to, to) || other.to == to));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,to);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.testSmtp(to: $to)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_TestSmtpCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_TestSmtpCopyWith(PeopleIntent_TestSmtp value, $Res Function(PeopleIntent_TestSmtp) _then) = _$PeopleIntent_TestSmtpCopyWithImpl;
+@useResult
+$Res call({
+ String to
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_TestSmtpCopyWithImpl<$Res>
+    implements $PeopleIntent_TestSmtpCopyWith<$Res> {
+  _$PeopleIntent_TestSmtpCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_TestSmtp _self;
+  final $Res Function(PeopleIntent_TestSmtp) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? to = null,}) {
+  return _then(PeopleIntent_TestSmtp(
+to: null == to ? _self.to : to // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_SaveSettings extends PeopleIntent {
+  const PeopleIntent_SaveSettings({this.address, this.network}): super._();
+  
+
+ final  String? address;
+ final  bool? network;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_SaveSettingsCopyWith<PeopleIntent_SaveSettings> get copyWith => _$PeopleIntent_SaveSettingsCopyWithImpl<PeopleIntent_SaveSettings>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SaveSettings&&(identical(other.address, address) || other.address == address)&&(identical(other.network, network) || other.network == network));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,address,network);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.saveSettings(address: $address, network: $network)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_SaveSettingsCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_SaveSettingsCopyWith(PeopleIntent_SaveSettings value, $Res Function(PeopleIntent_SaveSettings) _then) = _$PeopleIntent_SaveSettingsCopyWithImpl;
+@useResult
+$Res call({
+ String? address, bool? network
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_SaveSettingsCopyWithImpl<$Res>
+    implements $PeopleIntent_SaveSettingsCopyWith<$Res> {
+  _$PeopleIntent_SaveSettingsCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_SaveSettings _self;
+  final $Res Function(PeopleIntent_SaveSettings) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? address = freezed,Object? network = freezed,}) {
+  return _then(PeopleIntent_SaveSettings(
+address: freezed == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
+as String?,network: freezed == network ? _self.network : network // ignore: cast_nullable_to_non_nullable
+as bool?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_SendSetupCode extends PeopleIntent {
+  const PeopleIntent_SendSetupCode({required this.email, required this.lang}): super._();
+  
+
+ final  String email;
+ final  String lang;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_SendSetupCodeCopyWith<PeopleIntent_SendSetupCode> get copyWith => _$PeopleIntent_SendSetupCodeCopyWithImpl<PeopleIntent_SendSetupCode>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SendSetupCode&&(identical(other.email, email) || other.email == email)&&(identical(other.lang, lang) || other.lang == lang));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,email,lang);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.sendSetupCode(email: $email, lang: $lang)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_SendSetupCodeCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_SendSetupCodeCopyWith(PeopleIntent_SendSetupCode value, $Res Function(PeopleIntent_SendSetupCode) _then) = _$PeopleIntent_SendSetupCodeCopyWithImpl;
+@useResult
+$Res call({
+ String email, String lang
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_SendSetupCodeCopyWithImpl<$Res>
+    implements $PeopleIntent_SendSetupCodeCopyWith<$Res> {
+  _$PeopleIntent_SendSetupCodeCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_SendSetupCode _self;
+  final $Res Function(PeopleIntent_SendSetupCode) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? email = null,Object? lang = null,}) {
+  return _then(PeopleIntent_SendSetupCode(
+email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_ConfirmSetupCode extends PeopleIntent {
+  const PeopleIntent_ConfirmSetupCode({required this.code, required this.lang}): super._();
+  
+
+ final  String code;
+ final  String lang;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_ConfirmSetupCodeCopyWith<PeopleIntent_ConfirmSetupCode> get copyWith => _$PeopleIntent_ConfirmSetupCodeCopyWithImpl<PeopleIntent_ConfirmSetupCode>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_ConfirmSetupCode&&(identical(other.code, code) || other.code == code)&&(identical(other.lang, lang) || other.lang == lang));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,code,lang);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.confirmSetupCode(code: $code, lang: $lang)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_ConfirmSetupCodeCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_ConfirmSetupCodeCopyWith(PeopleIntent_ConfirmSetupCode value, $Res Function(PeopleIntent_ConfirmSetupCode) _then) = _$PeopleIntent_ConfirmSetupCodeCopyWithImpl;
+@useResult
+$Res call({
+ String code, String lang
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_ConfirmSetupCodeCopyWithImpl<$Res>
+    implements $PeopleIntent_ConfirmSetupCodeCopyWith<$Res> {
+  _$PeopleIntent_ConfirmSetupCodeCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_ConfirmSetupCode _self;
+  final $Res Function(PeopleIntent_ConfirmSetupCode) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? code = null,Object? lang = null,}) {
+  return _then(PeopleIntent_ConfirmSetupCode(
+code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_CancelSetup extends PeopleIntent {
+  const PeopleIntent_CancelSetup(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_CancelSetup);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.cancelSetup()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_SigninOff extends PeopleIntent {
+  const PeopleIntent_SigninOff(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_SigninOff);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.signinOff()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_RestoreSong extends PeopleIntent {
+  const PeopleIntent_RestoreSong({required this.id}): super._();
+  
+
+ final  BigInt id;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_RestoreSongCopyWith<PeopleIntent_RestoreSong> get copyWith => _$PeopleIntent_RestoreSongCopyWithImpl<PeopleIntent_RestoreSong>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_RestoreSong&&(identical(other.id, id) || other.id == id));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.restoreSong(id: $id)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_RestoreSongCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_RestoreSongCopyWith(PeopleIntent_RestoreSong value, $Res Function(PeopleIntent_RestoreSong) _then) = _$PeopleIntent_RestoreSongCopyWithImpl;
+@useResult
+$Res call({
+ BigInt id
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_RestoreSongCopyWithImpl<$Res>
+    implements $PeopleIntent_RestoreSongCopyWith<$Res> {
+  _$PeopleIntent_RestoreSongCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_RestoreSong _self;
+  final $Res Function(PeopleIntent_RestoreSong) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,}) {
+  return _then(PeopleIntent_RestoreSong(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as BigInt,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PeopleIntent_EmptyTrash extends PeopleIntent {
+  const PeopleIntent_EmptyTrash(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_EmptyTrash);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.emptyTrash()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_TakeSnapshot extends PeopleIntent {
+  const PeopleIntent_TakeSnapshot(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_TakeSnapshot);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.takeSnapshot()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class PeopleIntent_StartScrub extends PeopleIntent {
+  const PeopleIntent_StartScrub(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_StartScrub);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PeopleIntent.startScrub()';
+}
+
+
+}
+
+
+
 
 // dart format on

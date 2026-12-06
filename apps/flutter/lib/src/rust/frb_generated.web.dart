@@ -227,6 +227,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Resume dco_decode_box_autoadd_resume(dynamic raw);
 
   @protected
+  Role dco_decode_box_autoadd_role(dynamic raw);
+
+  @protected
   ScopeView dco_decode_box_autoadd_scope_view(dynamic raw);
 
   @protected
@@ -723,6 +726,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume? dco_decode_opt_box_autoadd_resume(dynamic raw);
+
+  @protected
+  Role? dco_decode_opt_box_autoadd_role(dynamic raw);
 
   @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw);
@@ -1234,6 +1240,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume sse_decode_box_autoadd_resume(SseDeserializer deserializer);
+
+  @protected
+  Role sse_decode_box_autoadd_role(SseDeserializer deserializer);
 
   @protected
   ScopeView sse_decode_box_autoadd_scope_view(SseDeserializer deserializer);
@@ -1798,6 +1807,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume? sse_decode_opt_box_autoadd_resume(SseDeserializer deserializer);
+
+  @protected
+  Role? sse_decode_opt_box_autoadd_role(SseDeserializer deserializer);
 
   @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
@@ -2428,6 +2440,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_resume(Resume self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_role(Role self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_scope_view(
@@ -3157,6 +3172,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Resume? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_role(Role? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_scope_view(
