@@ -232,3 +232,48 @@ fn a_servers_song_plays_once_it_is_here_and_says_why_if_it_never_comes() {
     assert_eq!(now.failed.as_deref(), Some("no such song"));
     assert!(!now.playing);
 }
+
+#[test]
+fn a_servers_song_plays_from_its_file_as_it_comes() {
+    use std::io::Write;
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio/flac-24-96.flac");
+    let bytes = std::fs::read(fixture).unwrap();
+    let part = std::env::temp_dir().join(format!("jackbird-playing-coming-{}.part.flac", std::process::id()));
+    let mut out = std::fs::File::create(&part).unwrap();
+    // Its first bytes are here, the rest coming.
+    let arrival = jackbird_audio::coming(&part, Some(bytes.len() as u64));
+    out.write_all(&bytes[..16 << 10]).unwrap();
+    arrival.wrote(16 << 10);
+    let capture = Arc::new(Mutex::new(Capture::default()));
+    let outputs: Outputs = {
+        let capture = Arc::clone(&capture);
+        Box::new(move |_: &Settings| Box::new(CaptureOutput::new(Arc::clone(&capture), None, 40)) as Box<dyn Output>)
+    };
+    let file = part.clone();
+    let files: Files = Box::new(move |_, _| File::Here(file.clone()));
+    let (sender, told) = channel();
+    let playing = Playing::start(outputs, files, Box::new(move |intent| drop(sender.send(intent))));
+    let mut view = queue(&["flac-24-96.flac"], 0);
+    if let Some(queue) = view.queue.as_mut() {
+        queue.items[0].root_id = "s".into();
+    }
+    assert_eq!(playing.follow(view), vec![Intent::Playing { on: true }]);
+    let writer = std::thread::spawn(move || {
+        let mut written = 16 << 10;
+        for piece in bytes[written..].chunks(8 << 10) {
+            std::thread::sleep(Duration::from_millis(5));
+            out.write_all(piece).unwrap();
+            written += piece.len();
+            arrival.wrote(written as u64);
+        }
+        arrival.ended(Ok(()));
+    });
+    until(&told, |intent| *intent == Intent::TrackEnded);
+    writer.join().unwrap();
+    let now = playing.now();
+    assert!(now.failed.is_none(), "{now:?}");
+    let capture = held(&capture);
+    let taken: usize = capture.opens.iter().map(|(_, _, bytes)| bytes.len()).sum();
+    assert_eq!(taken, 24000 * 2 * 4, "every frame of it, as it came");
+    let _ = std::fs::remove_file(&part);
+}

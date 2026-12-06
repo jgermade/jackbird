@@ -21,6 +21,7 @@
 //! The tag crates stay free of dependencies; this one is beside them, as `store` is.
 
 mod capture;
+pub mod coming;
 mod convert;
 mod decode;
 #[cfg(feature = "device")]
@@ -31,6 +32,7 @@ mod pipe;
 mod spectrum;
 
 pub use capture::{Capture, CaptureOutput};
+pub use coming::{Arrival, coming};
 pub use convert::Converter;
 pub use decode::Source;
 #[cfg(feature = "device")]

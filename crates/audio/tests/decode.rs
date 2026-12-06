@@ -246,3 +246,85 @@ fn a_song_as_one_channel_at_11025_hz_lasts_as_long() {
         );
     }
 }
+
+#[test]
+fn a_file_still_coming_decodes_as_it_grows_to_the_same_samples_and_seeks() {
+    use std::io::Write;
+    for name in ["flac-16-44.flac", "mp3-44.mp3", "aac-44.m4a"] {
+        let (whole_source, whole) = decode_all(name);
+        let bytes = std::fs::read(common::fixture(name)).unwrap();
+        let path = std::env::temp_dir().join(format!("jackbird-audio-coming-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut out = std::fs::File::create(&path).unwrap();
+        let arrival = jackbird_audio::coming(&path, Some(bytes.len() as u64));
+        // A first piece, then the rest in pieces from another thread while it decodes.
+        let first = bytes.len().min(4096);
+        out.write_all(&bytes[..first]).unwrap();
+        arrival.wrote(first as u64);
+        let writer = std::thread::spawn(move || {
+            let mut written = first;
+            for piece in bytes[first..].chunks(8192) {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                out.write_all(piece).unwrap();
+                written += piece.len();
+                arrival.wrote(written as u64);
+            }
+            arrival.ended(Ok(()));
+        });
+        let mut source = jackbird_audio::Source::open(&path).unwrap();
+        assert_eq!(source.frames(), whole_source.frames(), "{name}: its length told");
+        let mut samples = Vec::new();
+        while let Some(block) = source.next_block().unwrap() {
+            samples.extend_from_slice(block);
+        }
+        writer.join().unwrap();
+        assert_eq!(samples, whole, "{name}: the same samples");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    // Seeking into what has not come waits for it.
+    let (_, whole) = decode_all("flac-24-96.flac");
+    let bytes = std::fs::read(common::fixture("flac-24-96.flac")).unwrap();
+    let path = std::env::temp_dir().join(format!("jackbird-audio-coming-seek-{}.flac", std::process::id()));
+    let mut out = std::fs::File::create(&path).unwrap();
+    let arrival = jackbird_audio::coming(&path, Some(bytes.len() as u64));
+    out.write_all(&bytes[..8192]).unwrap();
+    arrival.wrote(8192);
+    let writer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        out.write_all(&bytes[8192..]).unwrap();
+        arrival.wrote(bytes.len() as u64);
+        arrival.ended(Ok(()));
+    });
+    let mut source = jackbird_audio::Source::open(&path).unwrap();
+    assert_eq!(source.seek(0.1).unwrap(), 9600);
+    let mut rest = Vec::new();
+    while let Some(block) = source.next_block().unwrap() {
+        rest.extend_from_slice(block);
+    }
+    writer.join().unwrap();
+    assert_eq!(rest, whole[9600 * 2..]);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_file_whose_download_fails_fails_its_song() {
+    use std::io::Write;
+    let bytes = std::fs::read(common::fixture("flac-16-44.flac")).unwrap();
+    let path = std::env::temp_dir().join(format!("jackbird-audio-coming-fails-{}.flac", std::process::id()));
+    let mut out = std::fs::File::create(&path).unwrap();
+    let arrival = jackbird_audio::coming(&path, Some(bytes.len() as u64));
+    out.write_all(&bytes[..bytes.len() / 2]).unwrap();
+    arrival.wrote((bytes.len() / 2) as u64);
+    let mut source = jackbird_audio::Source::open(&path).unwrap();
+    arrival.ended(Err("the server went away".into()));
+    let failed = loop {
+        match source.next_block() {
+            Ok(Some(_)) => {}
+            Ok(None) => break None,
+            Err(why) => break Some(why),
+        }
+    };
+    assert!(failed.is_some_and(|why| why.contains("the server went away")));
+    let _ = std::fs::remove_file(&path);
+}

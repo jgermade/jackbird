@@ -17,7 +17,7 @@ use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions, Verifica
 use symphonia::core::errors::Error as Failure;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::Time;
 
@@ -32,8 +32,7 @@ const MOOV_LIMIT: u64 = 64 << 20;
 
 /// What an MPEG-4 file says of its song's frames ([`jackbird_mp4::Trim`]); `None` for any other
 /// file, or one that says nothing.
-fn mp4_trim(file: &mut File) -> Option<jackbird_mp4::Trim> {
-    let len = file.metadata().ok()?.len();
+fn mp4_trim(file: &mut (impl Read + Seek), len: u64) -> Option<jackbird_mp4::Trim> {
     let mut header = [0u8; 16];
     let mut at = 0u64;
     let mut first = true;
@@ -89,19 +88,37 @@ fn failed(error: Failure) -> String {
 }
 
 impl Source {
-    /// Opens a FLAC, MP3 or MPEG-4 audio (AAC, Apple Lossless) file to decode it from its start.
+    /// Opens a FLAC, MP3 or MPEG-4 audio (AAC, Apple Lossless) file to decode it from its start;
+    /// one still coming ([`crate::coming`]) is read as it grows.
     pub fn open(path: &Path) -> Result<Source, String> {
-        let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
         let extension = path.extension().and_then(|extension| extension.to_str());
+        if let Some(growing) = crate::coming::open(path) {
+            let mut growing = growing.map_err(|error| format!("{}: {error}", path.display()))?;
+            let trim = growing.length().and_then(|len| mp4_trim(&mut growing, len));
+            return Source::from_media(Box::new(growing), trim, extension);
+        }
+        let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
         Source::from_file(file, extension)
     }
 
     /// A file already open (one a phone's document provider opened, which has no path) decoded
     /// from its start; `extension` is its name's, a hint of its format.
     pub fn from_file(mut file: File, extension: Option<&str>) -> Result<Source, String> {
-        let trim = mp4_trim(&mut file);
-        file.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        let trim = file
+            .metadata()
+            .ok()
+            .and_then(|metadata| mp4_trim(&mut file, metadata.len()));
+        Source::from_media(Box::new(file), trim, extension)
+    }
+
+    /// Bytes to decode from their start, what an MPEG-4 file says of its frames, and `extension`.
+    fn from_media(
+        mut media: Box<dyn MediaSource>,
+        trim: Option<jackbird_mp4::Trim>,
+        extension: Option<&str>,
+    ) -> Result<Source, String> {
+        media.seek(SeekFrom::Start(0)).map_err(|error| error.to_string())?;
+        let stream = MediaSourceStream::new(media, Default::default());
         let mut hint = Hint::new();
         if let Some(extension) = extension {
             hint.with_extension(&extension.to_ascii_lowercase());

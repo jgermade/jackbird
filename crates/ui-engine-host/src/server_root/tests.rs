@@ -187,7 +187,7 @@ fn in_someone_elses_music_one_saves_ones_own_version() {
 }
 
 #[test]
-fn a_song_is_downloaded_whole_to_be_played() {
+fn a_song_is_downloaded_aside_as_it_comes_then_moved() {
     let song: Vec<u8> = (0..100_000u32).map(|at| (at % 251) as u8).collect();
     let sent = song.clone();
     let (address, hear) = server(move |asked, _| match asked {
@@ -197,10 +197,25 @@ fn a_song_is_downloaded_whole_to_be_played() {
     let on = OnServer::new(&address, None);
     let folder = scratch("songs");
     let to = folder.join("one.flac");
-    let got = download(&on, Some("t9"), "A/1 & 2.flac", &to).unwrap();
+    let mut heard = Vec::new();
+    let got = download(&on, Some("t9"), "A/1 & 2.flac", &to, &mut |going| {
+        heard.push(match going {
+            Downloading::Started { file, length } => format!("{} {length:?}", file.display()),
+            Downloading::Wrote(written) => written.to_string(),
+        })
+    })
+    .unwrap();
     assert_eq!(std::fs::read(got).unwrap(), song);
     assert!(hear.recv().unwrap().contains("[Bearer t9]"));
-    let missing = download(&on, None, "nope.flac", &folder.join("two.flac"));
+    // Written aside as it comes, its extension kept, its length told; then moved.
+    assert_eq!(
+        heard[0],
+        format!("{} Some(100000)", folder.join("one.part.flac").display())
+    );
+    assert_eq!(heard.last().map(String::as_str), Some("100000"));
+    assert!(heard.len() > 2, "told as it goes: {heard:?}");
+    assert!(!folder.join("one.part.flac").exists());
+    let missing = download(&on, None, "nope.flac", &folder.join("two.flac"), &mut |_| {});
     assert_eq!(missing, Err("no such song".into()));
     let _ = std::fs::remove_dir_all(&folder);
 }
@@ -383,7 +398,7 @@ fn a_folders_song_is_downloaded_from_its_media_and_the_folder_closed_with_its_ta
     });
     let on = OnServer::folder(&address, "/srv/music");
     let folder = scratch("folder-media");
-    let got = download(&on, None, "A/1.mp3", &folder.join("one.mp3")).unwrap();
+    let got = download(&on, None, "A/1.mp3", &folder.join("one.mp3"), &mut |_| {}).unwrap();
     assert_eq!(std::fs::read(got).unwrap(), b"sound");
     assert!(hear.recv().unwrap().starts_with("GET /api/media?root="));
     close(&on, Some("t"));

@@ -25,7 +25,7 @@ use jackbird_ui_engine::library::{Effect, FileText, Inspection, Listed, Outcome,
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -635,9 +635,36 @@ fn write_into(folder: &Path, name: &str, bytes: &[u8]) {
     }
 }
 
-/// A song's bytes as the server plays them (`library/media`), written to `to` (aside, then
-/// moved): the player opens it.
-pub fn download(on: &OnServer, token: Option<&str>, path: &str, to: &Path) -> Result<PathBuf, String> {
+/// A song's address as a player streams it (`media`, as the page's `openMedia`), `grant` the
+/// session's media token (an element, or Media3, sends no header).
+pub fn media_url(on: &OnServer, path: &str, grant: Option<&str>) -> String {
+    let grant = grant.map(|grant| format!("&t={}", encode(grant))).unwrap_or_default();
+    format!("{}/api/{}{grant}", on.server, on.asked("media", path))
+}
+
+/// How a song's download goes, as it goes.
+#[derive(Debug, PartialEq)]
+pub enum Downloading<'a> {
+    /// Its bytes are about to be written.
+    Started {
+        /// The file they are written to (moved to where it goes once all are).
+        file: &'a Path,
+        /// How many there are in all, when the server told it.
+        length: Option<u64>,
+    },
+    /// So many of its bytes are in that file now.
+    Wrote(u64),
+}
+
+/// A song of the root, downloaded from `media` to `to` (written aside first, then moved there),
+/// `heard` told how it goes as it goes; the file's path, or why not.
+pub fn download(
+    on: &OnServer,
+    token: Option<&str>,
+    path: &str,
+    to: &Path,
+    heard: &mut dyn FnMut(Downloading),
+) -> Result<PathBuf, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_connect(Some(std::time::Duration::from_secs(20)))
@@ -660,12 +687,39 @@ pub fn download(on: &OnServer, token: Option<&str>, path: &str, to: &Path) -> Re
     if let Some(folder) = to.parent() {
         std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     }
-    let aside = to.with_extension("part");
+    // Aside, its extension kept (a song played as it comes is known by it).
+    let extension = to.extension().map(|extension| extension.to_string_lossy().into_owned());
+    let aside =
+        to.with_extension(extension.map_or_else(|| "part".to_string(), |extension| format!("part.{extension}")));
+    let length = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok()?.parse::<u64>().ok());
     let mut file = std::fs::File::create(&aside).map_err(|error| error.to_string())?;
-    std::io::copy(&mut response.body_mut().as_reader(), &mut file).map_err(|error| error.to_string())?;
-    file.flush().map_err(|error| error.to_string())?;
+    heard(Downloading::Started { file: &aside, length });
+    let mut body = response.body_mut().with_config().limit(u64::MAX).reader();
+    let mut chunk = vec![0; 64 << 10];
+    let mut written = 0u64;
+    let copied = loop {
+        let read = match body.read(&mut chunk) {
+            Ok(0) => break file.flush(),
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => break Err(error),
+        };
+        if let Err(error) = file.write_all(&chunk[..read]) {
+            break Err(error);
+        }
+        written += read as u64;
+        heard(Downloading::Wrote(written));
+    };
     drop(file);
-    std::fs::rename(&aside, to).map_err(|error| error.to_string())?;
+    // Not left half there.
+    let moved = copied.and_then(|()| std::fs::rename(&aside, to));
+    if let Err(error) = moved {
+        let _ = std::fs::remove_file(&aside);
+        return Err(error.to_string());
+    }
     Ok(to.to_path_buf())
 }
 

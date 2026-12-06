@@ -1254,8 +1254,11 @@ pub(crate) struct Bridge {
     servers: Mutex<HashMap<String, Served>>,
     /// Where a server's songs are downloaded to be played (beside the session; emptied at start).
     songs: Mutex<Option<PathBuf>>,
-    /// The songs being downloaded, by their queue key.
+    /// The songs being downloaded (or, on a phone, their address asked for), by their queue key.
     fetching: Mutex<HashSet<String>>,
+    /// Where a server's song can be played from before it is kept, and since when: its file as it
+    /// downloads, or its address with the media token.
+    ready: Mutex<HashMap<String, (PathBuf, std::time::Instant)>>,
     /// The tabs closed lately, kept beside the session (P7 step 5).
     recent: Mutex<Option<crate::recent::Recent>>,
     /// Each root's tab's name, as the engine last said it: remembered when the tab closes.
@@ -1268,6 +1271,12 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
+
+/// How much of a server's song is downloaded before it plays (the rest read as it comes).
+const FIRST_BYTES: u64 = 256 << 10;
+
+/// How long a server's song's address is played at: its media token lasts 12 hours.
+const READY_KEPT: std::time::Duration = std::time::Duration::from_secs(11 * 3600);
 
 impl Bridge {
     /// Sends what the engine gave, in order, and answers the effects it handed to the interface.
@@ -1503,8 +1512,9 @@ impl Bridge {
         }
     }
 
-    /// A queue's track as a file of this device: a folder's, at once; a server's, once downloaded
-    /// (on a thread of its own; the player hears when it is here).
+    /// A queue's track as a file of this device: a folder's, at once; a server's, once it can be
+    /// played (on a thread of its own; the player hears when it is here): kept already, or as it
+    /// downloads (a computer), or at its address (a phone: Media3 streams it, as the page's player).
     fn file_of(&self, root: &str, track: &str) -> File {
         let folder = held(&self.folders).get(root).cloned();
         if let Some(folder) = folder {
@@ -1522,32 +1532,104 @@ impl Bridge {
             return File::Here(to);
         }
         let key = format!("{root}:{track}");
-        if held(&self.fetching).insert(key.clone()) {
-            let (root, track) = (root.to_string(), track.to_string());
+        let ready = held(&self.ready)
+            .get(&key)
+            .filter(|(_, since)| since.elapsed() < READY_KEPT)
+            .map(|(at, _)| at.clone());
+        if let Some(at) = ready {
+            return File::Here(at);
+        }
+        let (root, track) = (root.to_string(), track.to_string());
+        if cfg!(target_os = "android") {
+            if held(&self.fetching).insert(key.clone()) {
+                std::thread::spawn(move || {
+                    let Ok(bridge) = bridge() else { return };
+                    let got = bridge.host.server_song_url(&root, &track);
+                    held(&bridge.fetching).remove(&key);
+                    match got {
+                        Some(Ok(url)) => {
+                            held(&bridge.ready).insert(key.clone(), (PathBuf::from(url), std::time::Instant::now()));
+                            bridge.playing.arrived(&key);
+                        }
+                        Some(Err(why)) => bridge.playing.lost(&key, why),
+                        None => bridge.playing.lost(&key, "its server's music is closed".into()),
+                    }
+                });
+            }
+        } else if !held(&self.fetching).contains(&key) {
             std::thread::spawn(move || {
-                let Ok(bridge) = bridge() else { return };
-                let got = bridge.host.server_song(&root, &track, &to);
-                held(&bridge.fetching).remove(&key);
-                match got {
-                    Some(Ok(_)) => bridge.playing.arrived(&key),
-                    Some(Err(why)) => bridge.playing.lost(&key, why),
-                    None => bridge.playing.lost(&key, "its server's music is closed".into()),
+                if let Ok(bridge) = bridge() {
+                    bridge.download(&root, &track);
                 }
             });
         }
         File::Coming
     }
 
-    /// A server's song, its file where the player keeps it: downloaded first if it is not there.
+    /// A server's song downloaded where the player keeps it, played from its file as it comes:
+    /// the player hears it is here once its first bytes are, and `jackbird-audio` reads the rest
+    /// as it comes, and why, if it never does. None when it is downloading already.
+    fn download(&self, root: &str, track: &str) -> Option<Result<PathBuf, String>> {
+        use jackbird_ui_engine_host::server_root::Downloading;
+        let key = format!("{root}:{track}");
+        if !held(&self.fetching).insert(key.clone()) {
+            return None;
+        }
+        let to = self.song_file(root, track);
+        let mut arrival: Option<jackbird_audio::Arrival> = None;
+        let mut told = false;
+        let got = self.host.server_song(root, track, &to, &mut |going| match going {
+            Downloading::Started { file, length } => {
+                arrival = Some(jackbird_audio::coming(file, length));
+                held(&self.ready).insert(key.clone(), (file.to_path_buf(), std::time::Instant::now()));
+            }
+            Downloading::Wrote(written) => {
+                if let Some(arrival) = &arrival {
+                    arrival.wrote(written);
+                }
+                if !told && written >= FIRST_BYTES {
+                    told = true;
+                    self.playing.arrived(&key);
+                }
+            }
+        });
+        held(&self.ready).remove(&key);
+        held(&self.fetching).remove(&key);
+        let got = got.unwrap_or_else(|| Err("its server's music is closed".into()));
+        match &got {
+            Ok(_) => {
+                if let Some(arrival) = arrival {
+                    arrival.ended(Ok(()));
+                }
+                if !told {
+                    self.playing.arrived(&key);
+                }
+            }
+            Err(why) => {
+                // A song playing as it came fails as it reads on.
+                if let Some(arrival) = arrival {
+                    arrival.ended(Err(why.clone()));
+                }
+                if !told {
+                    self.playing.lost(&key, why.clone());
+                }
+            }
+        }
+        Some(got)
+    }
+
+    /// A server's song, its file where the player keeps it: downloaded first if it is not there,
+    /// or once the download going (to play it) is done, not twice.
     fn server_file(&self, root: &str, path: &str) -> Result<PathBuf, String> {
         let to = self.song_file(root, path);
-        if to.is_file() {
-            return Ok(to);
-        }
-        match self.host.server_song(root, path, &to) {
-            Some(Ok(file)) => Ok(file),
-            Some(Err(why)) => Err(why),
-            None => Err("its server's music is closed".into()),
+        loop {
+            if to.is_file() {
+                return Ok(to);
+            }
+            if let Some(got) = self.download(root, path) {
+                return got;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
         }
     }
 
@@ -1753,6 +1835,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             servers: Mutex::new(HashMap::new()),
             songs: Mutex::new(None),
             fetching: Mutex::new(HashSet::new()),
+            ready: Mutex::new(HashMap::new()),
             recent: Mutex::new(None),
             labels: Mutex::new(HashMap::new()),
         });

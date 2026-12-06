@@ -13,7 +13,7 @@
 //! in either order, and it applies them in theirs.
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
-use crate::server_root::OnServer;
+use crate::server_root::{Downloading, OnServer};
 use crate::service::{KeptToken, Refused, Sessions, served_here};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Where a folder's library is kept.
 pub const META_FILE: &str = ".meta/mp3-manager.json";
@@ -114,12 +114,22 @@ struct Shared {
     sessions: Sessions,
     /// Where the pictures of a server's songs are kept (the embedder's covers folder).
     covers: Mutex<Option<PathBuf>>,
+    /// Each server's media token, and when it was given (the page's `mediaToken`).
+    grants: Mutex<HashMap<String, (String, Instant)>>,
 }
 
 /// The library's engine, running.
 #[derive(Clone)]
 pub struct LibraryHost {
     shared: Arc<Shared>,
+}
+
+/// How long a media token is used: the service's lasts 12 hours (the page's renews it after 11).
+const GRANT_KEPT: Duration = Duration::from_secs(11 * 3600);
+
+/// A lock, even if a thread that held it panicked.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn fresh() -> Library {
@@ -143,6 +153,7 @@ impl LibraryHost {
             jobs: Mutex::new(jobs),
             sessions: Sessions::default(),
             covers: Mutex::new(None),
+            grants: Mutex::default(),
         });
         let host = LibraryHost { shared };
         for _ in 0..WORKERS {
@@ -199,11 +210,48 @@ impl LibraryHost {
     }
 
     /// A song of a root on a server, downloaded to `to` to be played (with the session kept for
-    /// that server); none for another root.
-    pub fn server_song(&self, root_id: &str, path: &str, to: &Path) -> Option<Result<PathBuf, String>> {
+    /// that server), `heard` told how it goes; none for another root.
+    pub fn server_song(
+        &self,
+        root_id: &str,
+        path: &str,
+        to: &Path,
+        heard: &mut dyn FnMut(Downloading),
+    ) -> Option<Result<PathBuf, String>> {
         let on = self.state().servers.get(root_id).cloned()?;
         let token = self.shared.sessions.get(&on.server);
-        Some(crate::server_root::download(&on, token.as_deref(), path, to))
+        Some(crate::server_root::download(&on, token.as_deref(), path, to, heard))
+    }
+
+    /// A song of a root on a server, as a player streams it: its address with the session's
+    /// media token (asked once, and again before its 12 hours are up); none for another root.
+    pub fn server_song_url(&self, root_id: &str, path: &str) -> Option<Result<String, String>> {
+        let on = self.state().servers.get(root_id).cloned()?;
+        let Some(token) = self.shared.sessions.get(&on.server) else {
+            // No session (a server open to all): nothing to grant.
+            return Some(Ok(crate::server_root::media_url(&on, path, None)));
+        };
+        let kept = lock(&self.shared.grants)
+            .get(&on.server)
+            .filter(|(_, given)| given.elapsed() < GRANT_KEPT)
+            .map(|(grant, _)| grant.clone());
+        let grant = match kept {
+            Some(grant) => grant,
+            None => {
+                let asked = crate::service::call(&on.server, "media/token", crate::service::Send::Get, Some(&token));
+                self.heard(&on.server, &asked);
+                let answer: serde_json::Value = match asked {
+                    Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+                    Err(refused) => return Some(Err(refused.message)),
+                };
+                let Some(grant) = answer["t"].as_str().map(String::from) else {
+                    return Some(Err("the server gave no media token".into()));
+                };
+                lock(&self.shared.grants).insert(on.server.clone(), (grant.clone(), Instant::now()));
+                grant
+            }
+        };
+        Some(Ok(crate::server_root::media_url(&on, path, Some(&grant))))
     }
 
     /// A song of this device uploaded to one's own music on `server` as `path` (with the session
@@ -934,6 +982,60 @@ mod tests {
             .filter_map(Result::ok)
             .filter(|entry| entry.path().is_file())
             .count()
+    }
+
+    #[test]
+    fn a_servers_song_is_streamed_at_its_address_with_the_media_token_asked_once() {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (heard, hear) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { return };
+                let mut reader = BufReader::new(stream);
+                let mut asked = String::new();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    asked.push_str(&line);
+                }
+                let _ = heard.send(asked.to_ascii_lowercase());
+                let body = r#"{"t":"g/1"}"#;
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = reader.get_mut().write_all(reply.as_bytes());
+            }
+        });
+        let host = LibraryHost::start(|_| {});
+        host.on_server("r".into(), &address, Some(7));
+        host.on_server_folder("f".into(), &address, "/srv/music");
+        assert_eq!(host.server_song_url("other", "a.mp3"), None);
+        // No session kept (a server open to all): nothing granted, nothing asked.
+        assert_eq!(
+            host.server_song_url("r", "A/1.flac"),
+            Some(Ok(format!("{address}/api/library/media?path=A%2F1.flac&shelf=7")))
+        );
+        host.token(&address, Some("s1".into()));
+        assert_eq!(
+            host.server_song_url("r", "A/1.flac"),
+            Some(Ok(format!(
+                "{address}/api/library/media?path=A%2F1.flac&shelf=7&t=g%2F1"
+            )))
+        );
+        assert_eq!(
+            host.server_song_url("f", "B/2.mp3"),
+            Some(Ok(format!(
+                "{address}/api/media?root=%2Fsrv%2Fmusic&path=B%2F2.mp3&t=g%2F1"
+            )))
+        );
+        let asked = hear.recv().unwrap();
+        assert!(asked.starts_with("get /api/media/token ") && asked.contains("authorization: bearer s1"));
+        assert!(hear.try_recv().is_err(), "the token asked once");
     }
 
     fn add(host: &LibraryHost) -> Sent {
