@@ -48,6 +48,7 @@ Future<void> main() async {
     await model.open(folder);
   }
   await keepServer(model, File('${await data}/server.json'));
+  model.onExport = (name, text) => exportFile(name, text);
   runApp(JackbirdApp(model: model, player: player));
   if (measuring && folder != null) {
     await measure(model, folder, Platform.environment['JACKBIRD_CHECK_REPORT']);
@@ -86,6 +87,13 @@ Future<void> keepServer(LibraryModel model, File file) async {
     model.home = home;
     await model.startAccount(home, kept: sessions);
   }
+}
+
+/// A list exported (`name`, an `.m3u8` file's): saved where the person says, through the system's
+/// dialog (none chosen: not saved).
+Future<void> exportFile(String name, String text) async {
+  final place = await getSaveLocation(suggestedName: name);
+  if (place != null) await File(place.path).writeAsString(text);
 }
 
 /// "Open folder": the system's folder dialog (on Android, its folder picker: a folder kept for good),

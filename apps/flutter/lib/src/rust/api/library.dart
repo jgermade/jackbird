@@ -321,6 +321,63 @@ sealed class LibraryIntent with _$LibraryIntent {
     bool? queued,
   }) = LibraryIntent_MoveInQueue;
 
+  /// A track liked, or no longer (the root's liked songs, made on the first).
+  const factory LibraryIntent.toggleLike({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The track.
+    required String track,
+  }) = LibraryIntent_ToggleLike;
+
+  /// A playlist's entry moved.
+  const factory LibraryIntent.movePlaylistEntry({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The playlist.
+    required String path,
+
+    /// From where.
+    required PlatformInt64 from,
+
+    /// To where.
+    required PlatformInt64 to,
+  }) = LibraryIntent_MovePlaylistEntry;
+
+  /// A playlist's entry taken out (its file stays).
+  const factory LibraryIntent.removePlaylistEntry({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The playlist.
+    required String path,
+
+    /// Which.
+    required PlatformInt64 index,
+  }) = LibraryIntent_RemovePlaylistEntry;
+
+  /// A list exported as a `.m3u8` file (an `Export` patch asks where).
+  const factory LibraryIntent.exportList({
+    /// The root.
+    required String root,
+
+    /// The file's name, without its extension.
+    required String name,
+
+    /// The tracks, in order.
+    required List<String> tracks,
+  }) = LibraryIntent_ExportList;
+
   /// Every track after the current one out.
   const factory LibraryIntent.clearUpcoming() = LibraryIntent_ClearUpcoming;
 
@@ -870,6 +927,15 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// The token; none, forgotten.
     String? token,
   }) = LibraryPatch_SessionToken;
+
+  /// A file for the person to keep (a list exported as `.m3u8`): the app asks where.
+  const factory LibraryPatch.export_({
+    /// Its name.
+    required String name,
+
+    /// What it holds.
+    required String text,
+  }) = LibraryPatch_Export;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).

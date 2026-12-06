@@ -22,8 +22,19 @@ int idleLine = 1;
 
 /// The current track as the display names it.
 class NowPlaying {
-  const NowPlaying({required this.key, required this.title, required this.artist, this.track});
+  const NowPlaying({
+    required this.key,
+    required this.title,
+    required this.artist,
+    this.track,
+    this.rootId = '',
+    this.trackId = '',
+  });
   final String key;
+
+  /// Its root and its id there.
+  final String rootId;
+  final String trackId;
   final String title;
   final String artist;
   final Track? track;
@@ -41,6 +52,8 @@ class NowPlaying {
       title: title.isEmpty ? (track?.name ?? name) : title,
       artist: track?.metadata.artist ?? '',
       track: track,
+      rootId: item.rootId,
+      trackId: item.trackId,
     );
   }
 }
@@ -287,8 +300,11 @@ class DisplayUnit extends StatelessWidget {
                                   style: small,
                                 ),
                               ),
-                              if (now != null)
+                              if (now != null) ...[
+                                LikeKey(model: model, now: now),
+                                SizedBox(width: context.rem(DeckRem.space2)),
                                 Text(clock(position), key: const ValueKey('display-clock'), style: small),
+                              ],
                             ],
                           ),
                         ],
@@ -305,6 +321,41 @@ class DisplayUnit extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The display's heart: the song playing liked (the root's `Liked.m3u8`), or not; a tap likes it,
+/// or no longer. None where the root cannot be written, or before the song is read.
+class LikeKey extends StatelessWidget {
+  const LikeKey({super.key, required this.model, required this.now});
+  final LibraryModel model;
+  final NowPlaying now;
+
+  @override
+  Widget build(BuildContext context) {
+    final root = model.roots.where((one) => one.id == now.rootId).firstOrNull;
+    final track = now.track;
+    if (root == null || root.caps.readOnly || track == null) return const SizedBox.shrink();
+    final on = isLiked(model.playlists[root.id] ?? const [], track.relativePath);
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: words(on ? 'likes.unlike' : 'likes.like', {'title': now.title}),
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('like'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => model.send(engine.LibraryIntent.toggleLike(root: root.id, track: now.trackId)),
+        child: Glyph(on ? Glyphs.heart : Glyphs.heartOutline, size: .75, color: context.tone.displayFg),
+      ),
+    );
+  }
+}
+
+/// Whether a track (by its path in the folder) is in the folder's liked songs (`Liked.m3u8`,
+/// compared without case: the engine's `domain/playlists.rs`).
+bool isLiked(List<Playlist> playlists, String relativePath) {
+  final liked = playlists.where((playlist) => playlist.path.toLowerCase() == 'liked.m3u8').firstOrNull;
+  return liked?.entries.any((entry) => entry.path == relativePath) ?? false;
 }
 
 /// The display's left: the logo, lit; while the music plays, the song's codec and its rate and depth.

@@ -11,8 +11,8 @@
 //!   `restored`) is not offered.
 //!
 //! The effects the host hands to an interface are answered here: the session kept in a file
-//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere
-//! yet. A folder's playlists are read and written natively (P3's step 4),
+//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported
+//! handed to the app (an `Export` patch: it asks where to save it, P7 step 2). A folder's playlists are read and written natively (P3's step 4),
 //! and so are a server's API requests (P5's step 5: the account signs in; the tokens its answers
 //! bring come as `SessionToken` patches, for the app to keep, and go back with `library_token`) and
 //! the album lookup's (the shared host's, P6 step 4). A song lands natively (`CopyIn`,
@@ -220,6 +220,13 @@ pub enum LibraryPatch {
         server: String,
         /// The token; none, forgotten.
         token: Option<String>,
+    },
+    /// A file for the person to keep (a list exported as `.m3u8`): the app asks where.
+    Export {
+        /// Its name.
+        name: String,
+        /// What it holds.
+        text: String,
     },
 }
 
@@ -510,6 +517,48 @@ pub enum LibraryIntent {
         to: u32,
         /// Queued on purpose there.
         queued: Option<bool>,
+    },
+    /// A track liked, or no longer (the root's liked songs, made on the first).
+    ToggleLike {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+    },
+    /// A playlist's entry moved.
+    MovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// From where.
+        from: i64,
+        /// To where.
+        to: i64,
+    },
+    /// A playlist's entry taken out (its file stays).
+    RemovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// Which.
+        index: i64,
+    },
+    /// A list exported as a `.m3u8` file (an `Export` patch asks where).
+    ExportList {
+        /// The root.
+        root: String,
+        /// The file's name, without its extension.
+        name: String,
+        /// The tracks, in order.
+        tracks: Vec<String>,
     },
     /// Every track after the current one out.
     ClearUpcoming,
@@ -816,6 +865,24 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
             LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },
+            LibraryIntent::ToggleLike { job, root, track } => Intent::ToggleLike { job, root, track },
+            LibraryIntent::MovePlaylistEntry {
+                job,
+                root,
+                path,
+                from,
+                to,
+            } => Intent::MovePlaylistEntry {
+                job,
+                root,
+                path,
+                from,
+                to,
+            },
+            LibraryIntent::RemovePlaylistEntry { job, root, path, index } => {
+                Intent::RemovePlaylistEntry { job, root, path, index }
+            }
+            LibraryIntent::ExportList { root, name, tracks } => Intent::ExportList { root, name, tracks },
             LibraryIntent::ClearUpcoming => Intent::ClearUpcoming,
             LibraryIntent::ClearPlayed => Intent::ClearPlayed,
             LibraryIntent::ClearQueue => Intent::ClearQueue,
@@ -1030,9 +1097,23 @@ impl Bridge {
                         _ => {}
                     }
                 }
+                // A list exported: the app asks where to save it.
+                let exports: Vec<LibraryPatch> = one
+                    .requests
+                    .iter()
+                    .filter_map(|request| match &request.effect {
+                        Effect::Export { name, text } => Some(LibraryPatch::Export {
+                            name: name.clone(),
+                            text: text.clone(),
+                        }),
+                        _ => None,
+                    })
+                    .collect();
                 // A session kept first: what follows may need it.
-                let patches: Vec<LibraryPatch> =
-                    tokens.chain(one.patches.into_iter().map(LibraryPatch::from)).collect();
+                let patches: Vec<LibraryPatch> = tokens
+                    .chain(one.patches.into_iter().map(LibraryPatch::from))
+                    .chain(exports)
+                    .collect();
                 if !patches.is_empty() {
                     let _ = self.patches.add(patches);
                 }
@@ -1096,6 +1177,7 @@ impl Bridge {
                 held(&self.servers).remove(root);
                 None
             }
+            // Sent to the app as an `Export` patch.
             Effect::Export { .. } => None,
             Effect::CopyIn { root, song, path, tags } => {
                 self.land(id, root, song, path, tags);

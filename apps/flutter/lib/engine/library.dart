@@ -21,6 +21,9 @@ class LibraryModel extends ChangeNotifier {
   /// The person's preferences, once restored (`restorePreferences`); none before.
   Preferences? preferences;
 
+  /// A file for the person to keep (a list exported as `.m3u8`): its name and what it holds.
+  void Function(String name, String text)? onExport;
+
   /// The preferences to keep across a restart (their JSON): given back with `restorePreferences`.
   void Function(String saved)? onKeepPreferences;
 
@@ -366,6 +369,8 @@ class LibraryModel extends ChangeNotifier {
           onPlayed?.call(root, path);
         case engine.LibraryPatch_KeepPlayback(:final saved):
           onKeepPlayback?.call(saved);
+        case engine.LibraryPatch_Export(:final name, :final text):
+          onExport?.call(name, text);
         case engine.LibraryPatch_Preferences(:final preferences, :final saved):
           this.preferences = preferences;
           chosenLanguage = preferences.language;

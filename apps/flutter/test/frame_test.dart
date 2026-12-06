@@ -38,7 +38,12 @@ void main() {
   testWidgets('with nothing open, it says what it is for and opens a folder', (tester) async {
     var opened = 0;
     await draw(tester, onOpen: () => opened++);
-    expect(find.text('Open a music folder to browse its albums, review their metadata and edit covers without uploading your files anywhere.'), findsOneWidget);
+    expect(
+      find.text(
+        'Open a music folder to browse its albums, review their metadata and edit covers without uploading your files anywhere.',
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('shelf-rows')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('open-folder')).last);
     expect(opened, 1);
@@ -48,9 +53,18 @@ void main() {
     final model = await draw(
       tester,
       patches: [
-        LibraryPatch.roots(roots: [root('a', active: true, selected: const ['a/1.mp3']), root('b', loading: true)]),
+        LibraryPatch.roots(
+          roots: [
+            root('a', active: true, selected: const ['a/1.mp3']),
+            root('b', loading: true),
+          ],
+        ),
         const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
-        const LibraryPatch.notice(Notice(info: wire.Text(key: 'landing.open', params: {}, texts: {}))),
+        const LibraryPatch.notice(
+          Notice(
+            info: wire.Text(key: 'landing.open', params: {}, texts: {}),
+          ),
+        ),
       ],
     );
     expect(find.text('A'), findsOneWidget);
@@ -60,7 +74,11 @@ void main() {
     expect(find.text('Album A'), findsOneWidget);
     expect(find.text('First song'), findsOneWidget);
     expect(find.text('Someone'), findsOneWidget);
-    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'nothing in scope: Details says what it is for');
+    expect(
+      find.text('Select an album or a track'),
+      findsOneWidget,
+      reason: 'nothing in scope: Details says what it is for',
+    );
 
     await tester.tap(find.text('First song'));
     await tester.tap(find.text('Album A'));
@@ -93,14 +111,26 @@ void main() {
     final model = await draw(
       tester,
       patches: [
-        LibraryPatch.roots(roots: [root('a', active: true, selected: const ['a/2.mp3'])]),
-        LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/1.mp3', 'First song', 1), song('a/2.mp3', 'Second song', 2)], removed: const []),
+        LibraryPatch.roots(
+          roots: [
+            root('a', active: true, selected: const ['a/2.mp3']),
+          ],
+        ),
+        LibraryPatch.tracks(
+          root: 'a',
+          reset: true,
+          put: [song('a/1.mp3', 'First song', 1), song('a/2.mp3', 'Second song', 2)],
+          removed: const [],
+        ),
         const LibraryPatch.shelf(
           ShelfPatch(
             root: 'a',
             rows: rows,
             scope: ScopeView(label: 'Album A', trackIds: ['a/1.mp3', 'a/2.mp3'], ordered: false, whole: false),
-            crumbs: [Crumb(label: 'Files'), Crumb(key: 'a', label: 'Album A')],
+            crumbs: [
+              Crumb(label: 'Files'),
+              Crumb(key: 'a', label: 'Album A'),
+            ],
             albums: [
               AlbumView(
                 key: 'someone|album a',
@@ -159,7 +189,14 @@ void main() {
                 trackIds: ['a/1.mp3'],
                 durationMs: 125000,
                 entries: [
-                  ListEntry(key: 'p:0', index: 0, trackId: 'a/1.mp3', title: 'First song', sub: 'Someone', missing: false),
+                  ListEntry(
+                    key: 'p:0',
+                    index: 0,
+                    trackId: 'a/1.mp3',
+                    title: 'First song',
+                    sub: 'Someone',
+                    missing: false,
+                  ),
                   ListEntry(key: 'p:1', index: 1, title: 'Lost song', sub: '', missing: true),
                 ],
               ),
@@ -173,6 +210,53 @@ void main() {
     expect(find.text('Not in the library'), findsOneWidget);
   }, skip: lib == null);
 
+  testWidgets("a playlist's entries moved by their grip and taken out; the list exported", (tester) async {
+    final model = await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.playlists)]),
+        const LibraryPatch.shelf(
+          ShelfPatch(
+            root: 'a',
+            rows: [],
+            lists: [
+              ListCard(
+                key: 'p',
+                name: 'Road',
+                kind: ListKind.playlist,
+                path: 'Road.m3u8',
+                trackIds: ['a/1.mp3', 'a/2.mp3'],
+                durationMs: 0,
+                entries: [
+                  ListEntry(key: 'p:0', index: 0, trackId: 'a/1.mp3', title: 'First song', sub: '', missing: false),
+                  ListEntry(key: 'p:1', index: 1, trackId: 'a/2.mp3', title: 'Second song', sub: '', missing: false),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final exported = <(String, String)>[];
+    model.onExport = (name, text) => exported.add((name, text));
+    model.sent.clear();
+    final from = tester.getCenter(find.byKey(const ValueKey('entry-grip:p:1')));
+    final to = tester.getCenter(find.byKey(const ValueKey('entry:p:0')));
+    await tester.timedDragFrom(from, to - from, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('entry-out:p:0')));
+    await tester.tap(find.byKey(const ValueKey('export:p')));
+    await tester.pump();
+    expect(model.sent, [
+      const LibraryIntent.movePlaylistEntry(root: 'a', path: 'Road.m3u8', from: 1, to: 0),
+      const LibraryIntent.removePlaylistEntry(root: 'a', path: 'Road.m3u8', index: 0),
+      const LibraryIntent.exportList(root: 'a', name: 'Road', tracks: ['a/1.mp3', 'a/2.mp3']),
+    ]);
+    // The engine's file, handed to the app to save.
+    model.apply([const LibraryPatch.export_(name: 'Road.m3u8', text: '#EXTM3U\n')]);
+    expect(exported, [('Road.m3u8', '#EXTM3U\n')]);
+  }, skip: lib == null);
+
   testWidgets('what the search finds takes Details; a choice goes to it and ends the search', (tester) async {
     final model = await draw(
       tester,
@@ -182,9 +266,27 @@ void main() {
         const LibraryPatch.search(
           SearchView(
             query: 'so',
-            artists: [SearchGroup(key: 'someone', kind: GroupKind.artist, title: 'Someone', sub: '', trackId: 'a/1.mp3', count: 2)],
+            artists: [
+              SearchGroup(
+                key: 'someone',
+                kind: GroupKind.artist,
+                title: 'Someone',
+                sub: '',
+                trackId: 'a/1.mp3',
+                count: 2,
+              ),
+            ],
             albums: [],
-            results: [SearchResult(id: 'a/1.mp3', title: 'First song', artist: 'Someone', album: 'Album A', duration: '1:40', codec: 'MP3')],
+            results: [
+              SearchResult(
+                id: 'a/1.mp3',
+                title: 'First song',
+                artist: 'Someone',
+                album: 'Album A',
+                duration: '1:40',
+                codec: 'MP3',
+              ),
+            ],
             total: 1,
           ),
         ),
@@ -208,7 +310,13 @@ void main() {
     final model = Heard()
       ..apply([
         LibraryPatch.roots(roots: [root('a', active: true), root('b')]),
-        LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows, levels: Levels(open: [rows[0]], rows: [rows[1]]))),
+        LibraryPatch.shelf(
+          ShelfPatch(
+            root: 'a',
+            rows: rows,
+            levels: Levels(open: [rows[0]], rows: [rows[1]]),
+          ),
+        ),
       ]);
     size(tester, const Size(400, 800));
     await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));

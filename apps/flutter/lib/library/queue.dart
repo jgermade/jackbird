@@ -11,6 +11,7 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../engine/player.dart';
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart' show PlaylistMode;
 import 'cover.dart';
 import 'frame.dart' show say, words;
 import 'sheet.dart' show minutes, codecOf;
@@ -90,6 +91,24 @@ class QueuePanel extends StatelessWidget {
       title: title,
       flush: true,
       actions: [
+        // The queue as a playlist of the folder playing (the playlist dialog asks its name).
+        action(
+          'save',
+          'queue.saveAsPlaylist',
+          Glyphs.saveList,
+          items.isEmpty
+              ? null
+              : () => model.send(
+                  engine.LibraryIntent.openPlaylistDialog(
+                    mode: PlaylistMode.queue,
+                    root: items[index.clamp(0, items.length - 1)].rootId,
+                    tracks: const [],
+                    name: '',
+                    label: '',
+                    sub: true,
+                  ),
+                ),
+        ),
         action(
           'upcoming',
           'queue.clearUpcoming',
@@ -178,7 +197,23 @@ class QueueList extends StatelessWidget {
   }
 }
 
-/// One track of the queue.
+/// Whether a track of the queue dragged from `from` can land at `to` (the web's `lands`): among the
+/// upcoming ones (a played one too, which is played again), or a played one among the played. The
+/// one playing does not move, and nothing takes its place.
+bool queueLands(LibraryModel model, int from, int to) {
+  final lifted = model.partOf(from);
+  final under = model.partOf(to);
+  final upcoming = under == QueuePart.queued || under == QueuePart.suggested;
+  return lifted != QueuePart.current && (upcoming || (lifted == QueuePart.played && under == QueuePart.played));
+}
+
+/// A track dropped at `to`: moved there, into that row's part (queued on purpose, or not).
+void dropInQueue(LibraryModel model, int from, int to) {
+  if (from == to || !queueLands(model, from, to)) return;
+  model.send(engine.LibraryIntent.moveInQueue(from: from, to: to, queued: model.partOf(to) == QueuePart.queued));
+}
+
+/// One track of the queue: dragged by its grip, a row it can land on marked.
 class QueueRow extends StatelessWidget {
   const QueueRow({super.key, required this.model, required this.player, required this.at, this.rootLabel});
   final LibraryModel model;
@@ -204,16 +239,50 @@ class QueueRow extends StatelessWidget {
     final sub = track == null ? words('queue.missing') : (rootLabel == null ? line : '$line · $rootLabel');
     final length = track?.audio?.durationMs;
     final codec = track == null ? '' : codecOf(track);
-    return GestureDetector(
+    Widget row(bool over, bool before) => GestureDetector(
       key: ValueKey('queue:$at'),
       behavior: HitTestBehavior.opaque,
       onTap: () => model.send(engine.LibraryIntent.queueAt(at: at)),
       child: Container(
         height: context.rem(DeckRem.rowQueue),
-        color: current ? tone.accentSoft : null,
+        decoration: BoxDecoration(
+          color: current ? tone.accentSoft : null,
+          // Where it would land: a line before the row (moving up) or after it (moving down).
+          border: over
+              ? Border(
+                  top: before ? BorderSide(color: tone.accent, width: 2) : BorderSide.none,
+                  bottom: before ? BorderSide.none : BorderSide(color: tone.accent, width: 2),
+                )
+              : null,
+        ),
         padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3)),
         child: Row(
           children: [
+            // The grip: the one playing has none.
+            if (current)
+              SizedBox(width: context.rem(1.25))
+            else
+              Draggable<int>(
+                key: ValueKey('queue-grip:$at'),
+                data: at,
+                axis: Axis.vertical,
+                feedback: Material(
+                  color: tone.surface,
+                  elevation: 4,
+                  child: Padding(
+                    padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                    child: Text(title, style: DeckText.sans(context, weight: DeckType.weightMedium)),
+                  ),
+                ),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: SizedBox(
+                    width: context.rem(1.25),
+                    height: context.rem(DeckRem.rowQueue),
+                    child: Center(child: Glyph(Glyphs.grip, size: .75, color: tone.fgSubtle)),
+                  ),
+                ),
+              ),
             Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: current ? 2.5 : 2),
             SizedBox(width: context.rem(DeckRem.space3)),
             Expanded(
@@ -263,6 +332,11 @@ class QueueRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) => details.data != at && queueLands(model, details.data, at),
+      onAcceptWithDetails: (details) => dropInQueue(model, details.data, at),
+      builder: (context, candidates, _) => row(candidates.isNotEmpty, candidates.isNotEmpty && candidates.first! > at),
     );
   }
 }
