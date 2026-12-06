@@ -36,6 +36,9 @@ class LibraryModel extends ChangeNotifier {
   /// Each root's playlists.
   final Map<String, List<Playlist>> playlists = {};
 
+  /// Each root's artists' pictures (a cover's reference), by artist's name as kept ([artistKey]).
+  final Map<String, Map<String, String>> artistPictures = {};
+
   /// What the library says.
   Notice notice = const Notice();
 
@@ -116,6 +119,23 @@ class LibraryModel extends ChangeNotifier {
   /// Pixels the app's crop drew (RGBA) written as a JPEG, by the bridge (`jpeg_of`).
   Future<Uint8List> jpegOf(Uint8List rgba, int width, int height) =>
       engine.jpegOf(rgba: rgba, width: width, height: height);
+
+  /// An artist's picture in `root`, a cover's reference; none without one.
+  String? artistPicture(String? root, String artist) => artistPictures[root]?[artistKey(artist)];
+
+  /// A JPEG kept as a cover is, in `root`'s `.meta/covers/` (else the app's covers): its reference.
+  Future<String> keepPicture(String root, Uint8List jpeg) => engine.keepPicture(root: root, jpeg: jpeg);
+
+  /// Gives `artist` in `root` a picture (a JPEG: the crop's), or takes it away (none); then the
+  /// folder's `.meta/` is written, unless the root is only read. As `src/lib/artists.ts`'s
+  /// `setArtistPicture`: the engine keeps it and sends the root's pictures back (`Artists`).
+  Future<void> setArtistPicture(String root, String artist, Uint8List? jpeg) async {
+    final picture = jpeg == null ? null : await keepPicture(root, jpeg);
+    await send(engine.LibraryIntent.artistPicture(root: root, artist: artistKey(artist), picture: picture));
+    final caps = roots.where((one) => one.id == root).firstOrNull?.caps;
+    if (caps == null || caps.readOnly) return;
+    await send(engine.LibraryIntent.flushMeta(root: root));
+  }
 
   /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
   List<MenuItem> menu = const [];
@@ -384,6 +404,7 @@ class LibraryModel extends ChangeNotifier {
           final open = roots.map((root) => root.id).toSet();
           tracks.removeWhere((id, _) => !open.contains(id));
           playlists.removeWhere((id, _) => !open.contains(id));
+          artistPictures.removeWhere((id, _) => !open.contains(id));
         case engine.LibraryPatch_Tracks(:final root, :final reset, :final put, :final removed):
           final held = reset ? <String, Track>{} : (tracks[root] ?? <String, Track>{});
           for (final id in removed) {
@@ -450,9 +471,9 @@ class LibraryModel extends ChangeNotifier {
           onMenuAct?.call(field0);
         case engine.LibraryPatch_JobDone(:final job, :final ok, :final stale):
           _jobs.remove(job.toInt())?.complete(JobEnd(ok: ok, stale: stale));
+        case engine.LibraryPatch_Artists(:final root, :final artists):
+          artistPictures[root] = {...?artists};
         // The queue and the playlists follow a rename or a deletion in the engine.
-        // No artist's picture is drawn here yet (F1).
-        case engine.LibraryPatch_Artists():
         case engine.LibraryPatch_Renamed():
         case engine.LibraryPatch_Removed():
           break;
@@ -514,3 +535,10 @@ class JobEnd {
 
 /// A queue row's part (`LibraryModel.partOf`).
 enum QueuePart { played, current, queued, suggested }
+
+/// An artist's name as their picture is kept by: without case or spaces round it (the engine's
+/// `domain::views::artist_name`, the web's `artistName`).
+String artistKey(String name) => name.trim().toLowerCase();
+
+/// The artist an artist's group key names (`@artist:…`); none for another key.
+String? artistOfKey(String key) => key.startsWith('@artist:') ? key.substring('@artist:'.length) : null;

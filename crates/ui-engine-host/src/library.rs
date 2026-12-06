@@ -243,6 +243,11 @@ impl LibraryHost {
         self.state().may_write = may;
     }
 
+    /// Whether `.meta/` may be written now (a picture the embedder keeps asks it, as a cover does).
+    pub fn writes_meta(&self) -> bool {
+        self.state().may_write
+    }
+
     /// The session's token the embedder keeps for a server (none: no session there).
     pub fn token(&self, server: &str, token: Option<String>) {
         self.shared.sessions.set(server, token);

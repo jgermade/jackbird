@@ -276,6 +276,74 @@ void main() {
     expect(model.sent.whereType<LibraryIntent_SetCover>(), isEmpty);
   }, skip: lib == null);
 
+  testWidgets("an artist's picture: Details' ⋮ while it shows them, the round crop, kept and drawn by their name", (tester) async {
+    final model = await draw(tester);
+    final kept = <(String, int)>[];
+    model.jpeg = (rgba, width, height) async => Uint8List.fromList(const [1, 2, 3]);
+    model.keep = (root, jpeg) async {
+      kept.add((root, jpeg.length));
+      return 'jackbird-cover:face.jpg';
+    };
+    final png = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 4, 4), Paint()..color = const Color(0xFF996633));
+      final image = await recorder.endRecording().toImage(4, 4);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    });
+    await give(tester, model, [
+      const LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: rows,
+          crumbs: [Crumb(label: 'Artists'), Crumb(key: '@artist:someone', label: 'Someone')],
+        ),
+      ),
+    ]);
+    expect(find.byKey(const ValueKey('crumb-picture')), findsNothing, reason: 'none yet');
+    await tester.tap(find.byKey(const ValueKey('shown-menu')));
+    await tester.pump();
+    expect((last<LibraryIntent_OpenMenu>(model).target as MenuFor_Shown).artist, 'Someone');
+    // The engine's act: the crop, round, for them; nothing to remove yet.
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsOneWidget);
+    expect(find.text('Artist picture'.toUpperCase()), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-remove')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('picture-cancel')));
+    await settle(tester);
+    expect(model.sent.whereType<LibraryIntent_ArtistPicture>(), isEmpty);
+    // One they have: drawn by their name; the crop starts from it, saved it is kept, then `.meta/`.
+    await give(tester, model, [
+      LibraryPatch.artists(root: 'a', artists: {'someone': 'data:image/png;base64,${base64Encode(png!)}'}),
+    ]);
+    expect(find.byKey(const ValueKey('crumb-picture')), findsOneWidget);
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-stage')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    expect(kept, [('a', 3)]);
+    final set = last<LibraryIntent_ArtistPicture>(model);
+    expect((set.root, set.artist, set.picture), ('a', 'someone', 'jackbird-cover:face.jpg'));
+    expect(model.sent.last, isA<LibraryIntent_FlushMeta>());
+    // Removed: none, and `.meta/` written again.
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-remove')));
+    await settle(tester);
+    expect(last<LibraryIntent_ArtistPicture>(model).picture, isNull);
+    expect(model.sent.last, isA<LibraryIntent_FlushMeta>());
+    // Not kept (the bridge could not write it): said.
+    model.keep = (root, jpeg) async => throw 'no room';
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    expect(find.text('The picture shows, but could not be kept in the folder.'), findsOneWidget);
+  }, skip: lib == null);
+
   testWidgets("whose tags a save changes: chosen by an editor in the family library, one's own in someone's music", (tester) async {
     final model = await draw(tester);
     await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);

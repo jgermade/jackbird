@@ -272,4 +272,45 @@ void main() {
     image.dispose();
     await expectLater(model.jpegOf(Uint8List(5), 3, 2), throwsA(anything), reason: 'too few pixels');
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 3: an artist's picture kept by the bridge in the folder's `.meta/covers/`, given to the
+  // artist (the engine sends the root's pictures back) and written into `.meta/`; taken away again.
+  // Not written into the folder while `.meta/` may not be.
+  test("an artist's picture is kept in the folder's .meta/ natively", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-artist');
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${data.path}/$name');
+    final id = await model.open(data.path);
+    final jpeg = await model.jpegOf(Uint8List.fromList([for (var i = 0; i < 4; i++) ...[0x99, 0x66, 0x33, 0xFF]]), 2, 2);
+    final ref = await model.keepPicture(id, jpeg);
+    expect(ref, startsWith('jackbird-cover:'));
+    final file = coverFile(root: id, cover: ref);
+    expect(file, '${data.path}/.meta/covers/${ref.substring('jackbird-cover:'.length)}');
+    expect(File(file!).readAsBytesSync(), jpeg);
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 100 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.setArtistPicture(id, 'Someone ', jpeg);
+    await until(() => model.artistPicture(id, 'someone') == ref);
+    final meta = File('${data.path}/.meta/mp3-manager.json');
+    await until(() => meta.existsSync() && meta.readAsStringSync().contains(ref));
+    await model.setArtistPicture(id, 'Someone', null);
+    await until(() => model.artistPicture(id, 'Someone') == null);
+    await until(() => !meta.readAsStringSync().contains(ref));
+    // `.meta/` may not be written: another picture is not written into the folder.
+    await libraryMayWrite(may: false);
+    final other = await model.jpegOf(Uint8List.fromList([for (var i = 0; i < 4; i++) ...[0x11, 0x22, 0x33, 0xFF]]), 2, 2);
+    final otherRef = await model.keepPicture(id, other).catchError((_) => '');
+    expect(File('${data.path}/.meta/covers/${otherRef.replaceFirst('jackbird-cover:', '')}').existsSync(), isFalse);
+    await libraryMayWrite(may: true);
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

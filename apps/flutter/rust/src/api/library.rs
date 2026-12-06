@@ -1611,9 +1611,9 @@ pub fn jpeg_of(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String
 }
 
 /// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
-/// library gives a cover: in the folder's `.meta/covers/` where it can be written there, else
-/// among the app's own covers (a server's music, a folder only read). Its reference
-/// (`jackbird-cover:<name>`), for `ArtistPicture`.
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there (and
+/// `.meta/` may be: `library_may_write`), else among the app's own covers (a server's music, a
+/// folder only read). Its reference (`jackbird-cover:<name>`), for `ArtistPicture`.
 pub fn keep_picture(root: String, jpeg: Vec<u8>) -> Result<String, String> {
     let bridge = bridge()?;
     let cover = jackbird_tags::Cover {
@@ -1624,7 +1624,8 @@ pub fn keep_picture(root: String, jpeg: Vec<u8>) -> Result<String, String> {
     let folder = held(&bridge.folders).get(&root).cloned();
     let at = format!("{COVERS_DIR}/{name}");
     if let Some(folder) = folder
-        && (matches!(folder.stat(&at), Ok(Some(_))) || folder.write(&at, &cover.data).is_ok())
+        && (matches!(folder.stat(&at), Ok(Some(_)))
+            || (bridge.host.writes_meta() && folder.write(&at, &cover.data).is_ok()))
     {
         return Ok(cover_ref(&name));
     }

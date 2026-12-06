@@ -174,6 +174,8 @@ abstract final class Glyphs {
       '<path d="M2.5 4h8M2.5 8h8M2.5 12h5M12 9.5v5M9.5 12h5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
 
   /// A row's grip, to drag it (six dots).
+  /// A menu's key (`menu.html`'s ⋮).
+  static const dots = '<circle cx="8" cy="3.25" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.75" r="1.4"/>';
   static const grip =
       '<circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/>';
 

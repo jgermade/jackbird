@@ -17,6 +17,7 @@ import '../src/rust/api/library_wire.dart' hide DropTarget, TextField;
 import '../src/rust/api/library_wire.dart' as wire show TextField;
 import '../src/rust/api/wire.dart' as text;
 import 'account.dart';
+import 'artists.dart';
 import 'form.dart';
 import 'frame.dart' show counted, say, words;
 import 'selection.dart';
@@ -109,6 +110,12 @@ class _DialogHostState extends State<DialogHost> {
           widget.onPane?.call(pane);
         case MenuAct_Revealed():
           widget.onPane?.call(Pane.library_);
+        case MenuAct_ArtistPicture(:final artist):
+          editArtistPicture(context, model, artist).then((kept) {
+            if (!kept && mounted) {
+              showToast(const text.Text(key: 'artist.pictureNotKept', params: {}, texts: {}));
+            }
+          });
         default:
           break;
       }

@@ -27,6 +27,13 @@ class Heard extends LibraryModel {
   @override
   Future<Uint8List> jpegOf(Uint8List rgba, int width, int height) =>
       jpeg == null ? super.jpegOf(rgba, width, height) : jpeg!(rgba, width, height);
+
+  /// How a picture is kept (`keepPicture`), in place of the bridge's: its reference.
+  Future<String> Function(String root, Uint8List jpeg)? keep;
+
+  @override
+  Future<String> keepPicture(String root, Uint8List jpeg) =>
+      keep == null ? super.keepPicture(root, jpeg) : keep!(root, jpeg);
 }
 
 RootView root(
