@@ -393,7 +393,7 @@ export type RootView = {
   anchor: string | null;
 };
 
-/** What Details shows, by id. */
+/** What Details shows, by id: `trackIds` only when `ordered` (else its albums name them). */
 export type ScopeView = { label: string; trackIds: string[]; ordered: boolean; whole: boolean };
 
 /** An album of Details, its discs' tracks by id. */

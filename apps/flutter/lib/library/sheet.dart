@@ -42,7 +42,8 @@ class Sheet extends StatelessWidget {
     if (model.found.query.isNotEmpty) return Found(model: model, onShown: onShown);
     final root = model.active;
     final listing = root?.view == LibraryView.playlists;
-    final empty = model.scope.trackIds.isEmpty && !listing;
+    // A scope not in an order of its own sends no ids: its albums name them.
+    final empty = model.scope.trackIds.isEmpty && model.albums.isEmpty && !listing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

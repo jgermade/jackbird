@@ -14,7 +14,7 @@ import { nowPlaying } from "./player";
 import { preferences } from "./preferences";
 import { ui } from "./ui";
 import { act, dispatch, shelf } from "./ui-engine/library";
-import type { How } from "./ui-engine/library-wire";
+import type { AlbumView, How, ScopeView } from "./ui-engine/library-wire";
 
 import { Opaque } from "./opaque";
 
@@ -87,12 +87,16 @@ export const treeRows = $computed((): Opaque<WizardTreeRow[]> => shelf.rows);
 /** A phone's list of the same rows: the open folders, one per level, and what the last one holds. */
 export const treeLevels = $computed((): Opaque<Levels> => shelf.levels);
 
+/** The ids of the tracks Details shows: a scope in an order of its own names them, another's albums do. */
+const scopeIds = (scope: ScopeView, albums: readonly AlbumView[]): string[] =>
+  scope.ordered ? scope.trackIds : albums.flatMap((album) => album.discs.flatMap((disc) => disc.trackIds));
+
 /** What the album sheet shows. */
-const scopeBox = boxer((scope: Opaque<{ label: string; trackIds: string[]; ordered: boolean; whole: boolean }>, tracks: Track[]): Scope => {
+const scopeBox = boxer((scope: Opaque<ScopeView>, albums: Opaque<AlbumView[]>, tracks: Track[]): Scope => {
   const view = scope.data;
-  return { label: view.label, tracks: found(view.trackIds, byId(tracks)), ordered: view.ordered || undefined, whole: view.whole || undefined };
+  return { label: view.label, tracks: found(scopeIds(view, albums.data), byId(tracks)), ordered: view.ordered || undefined, whole: view.whole || undefined };
 });
-export const detail = $computed((): Opaque<Scope> => scopeBox(shelf.scope, shelfRoot()?.tracks ?? []));
+export const detail = $computed((): Opaque<Scope> => scopeBox(shelf.scope, shelf.albums, shelfRoot()?.tracks ?? []));
 
 /** Where the album sheet's scope comes from, as a breadcrumb. */
 export const detailCrumbs = $computed((): Opaque<Crumb[]> => shelf.crumbs);
@@ -231,8 +235,7 @@ export function playTrackIds(trackIds: readonly string[], label: string): void {
 /** What Details shows (its scope), as it plays: its tracks' ids in the sheet's order, and its name. */
 export function detailPlayList(): { trackIds: string[]; label: string } {
   const scope = shelf.scope.data;
-  const trackIds = scope.ordered ? scope.trackIds : shelf.albums.data.flatMap((album) => album.discs.flatMap((disc) => disc.trackIds));
-  return { trackIds, label: scope.label };
+  return { trackIds: scopeIds(scope, shelf.albums.data), label: scope.label };
 }
 
 /** Plays tracks of the active root in an order of chance (the engine's), the queue named after no list. */

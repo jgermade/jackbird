@@ -1667,6 +1667,9 @@ pub struct Library {
     shelf_at: f64,
     shelf_cost: f64,
     shelf_sent: Option<shelf::Shelf>,
+    /// Counts the changes to any root's tracks (those its patches send): what the shelf's albums
+    /// were grouped from.
+    tracks_rev: u64,
     /// Patches an intent sent (what plays), before the views'.
     events: Vec<Patch>,
     /// What the search looks for, each root's songs folded for it, and what it last sent.
@@ -1726,6 +1729,7 @@ impl Library {
             shelf_at: f64::NEG_INFINITY,
             shelf_cost: 0.0,
             shelf_sent: None,
+            tracks_rev: 0,
             events: Vec::new(),
             query: String::new(),
             indexes: HashMap::new(),
@@ -2813,6 +2817,7 @@ impl Library {
                 self.shelf_dirty = true;
             }
             if root.reset || !root.put.is_empty() || !root.removed.is_empty() {
+                self.tracks_rev += 1;
                 self.indexes.remove(&root.id);
                 let put: Vec<Track> = if root.reset {
                     root.tracks.clone()

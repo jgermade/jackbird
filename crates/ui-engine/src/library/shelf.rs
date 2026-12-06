@@ -104,7 +104,8 @@ pub enum How {
 pub struct ScopeView {
     /// Its label.
     pub label: String,
-    /// Its tracks, by id.
+    /// Its tracks, by id, in order; sent only when `ordered` (else its albums name them: a large
+    /// root's whole scope would name each of its tracks twice).
     pub track_ids: Vec<String>,
     /// Its tracks in the order they play (a view's group, a playlist); else its albums say it.
     pub ordered: bool,
@@ -173,6 +174,18 @@ pub(super) struct Shelf {
     crumbs: Vec<Crumb>,
     albums: Vec<AlbumView>,
     lists: Vec<ListCard>,
+    /// What its albums were grouped from, besides its scope's tracks: kept while these stay.
+    albums_from: AlbumsFrom,
+}
+
+/// What a shelf's albums depend on, besides which tracks its scope holds.
+#[derive(Clone, Debug, PartialEq, Default)]
+struct AlbumsFrom {
+    /// [`Library::tracks_rev`] when they were grouped.
+    tracks_rev: u64,
+    by_artist: bool,
+    untitled: String,
+    locale: String,
 }
 
 /// What changed of the shelf; a part left out is as it was. With another root, every part.
@@ -326,7 +339,25 @@ impl Library {
         let here = scoped(root, root.active_row_key.clone());
         let scope = detail_scope(Some(&here), &derived.all);
         let crumbs = scope_crumbs(Some(&here), &derived.all);
-        let albums = self.albums_of(root, &scope).into_iter().map(AlbumView::from).collect();
+        let track_ids: Vec<String> = scope.tracks.iter().map(|track| track.id.clone()).collect();
+        let albums_from = AlbumsFrom {
+            tracks_rev: self.tracks_rev,
+            by_artist: root.view == LibraryView::AlbumsByArtist,
+            untitled: self.settings.untitled.clone(),
+            locale: self.settings.labels.locale.clone(),
+        };
+        // Grouping a large root's albums is most of a layout: those sent are kept when nothing
+        // they come from changed (a folder opened, a row picked in the same scope).
+        let albums = match &self.shelf_sent {
+            Some(sent)
+                if sent.root.as_deref() == Some(root.id.as_str())
+                    && sent.albums_from == albums_from
+                    && sent.scope.track_ids == track_ids =>
+            {
+                sent.albums.clone()
+            }
+            _ => self.albums_of(root, &scope).into_iter().map(AlbumView::from).collect(),
+        };
         let lists = if root.view == LibraryView::Playlists {
             let rows = derived.rows();
             let find = |key: &str| rows.iter().find(|row| row.key == key);
@@ -357,13 +388,14 @@ impl Library {
             rows: derived.songless.unwrap_or(derived.all),
             scope: ScopeView {
                 label: scope.label,
-                track_ids: scope.tracks.iter().map(|track| track.id.clone()).collect(),
+                track_ids,
                 ordered: scope.ordered == Some(true),
                 whole: scope.whole == Some(true),
             },
             crumbs,
             albums,
             lists,
+            albums_from,
         }
     }
 
@@ -394,7 +426,15 @@ impl Library {
             root: shelf.root.clone(),
             rows: changed(&|before| before.rows == shelf.rows).then(|| shelf.rows.clone()),
             levels: changed(&|before| before.levels == shelf.levels).then(|| shelf.levels.clone()),
-            scope: changed(&|before| before.scope == shelf.scope).then(|| shelf.scope.clone()),
+            scope: changed(&|before| before.scope == shelf.scope).then(|| ScopeView {
+                // Not in an order of their own: its albums name them (they are sent when they change).
+                track_ids: if shelf.scope.ordered {
+                    shelf.scope.track_ids.clone()
+                } else {
+                    Vec::new()
+                },
+                ..shelf.scope.clone()
+            }),
             crumbs: changed(&|before| before.crumbs == shelf.crumbs).then(|| shelf.crumbs.clone()),
             albums: changed(&|before| before.albums == shelf.albums).then(|| shelf.albums.clone()),
             lists: changed(&|before| before.lists == shelf.lists).then(|| shelf.lists.clone()),
@@ -479,7 +519,11 @@ impl Library {
     /// A folder's caret: it opens or closes (an artist opened in Albums by artist closes the others).
     pub(super) fn toggle_folder(&mut self, folder: &str) {
         let Some(root) = self.active_root() else { return };
-        let tops = Self::artist_tops(root, self.derive(root).rows());
+        let tops = if root.view == LibraryView::AlbumsByArtist {
+            Self::artist_tops(root, self.derive(root).rows())
+        } else {
+            Vec::new()
+        };
         let Some(root) = self.active_root_mut() else { return };
         root.auto_opened = by_caret(&root.auto_opened, folder);
         if root.expanded_albums.iter().any(|key| key == folder) {

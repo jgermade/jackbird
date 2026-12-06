@@ -1275,7 +1275,7 @@ fn the_shelf_lays_out_the_active_root_and_sends_what_changed() {
     assert!(!keys(rows).contains(&"track:B/c.mp3"));
     assert_eq!(patch.root.as_deref(), Some("r"));
     assert!(
-        patch.scope.is_none(),
+        patch.scope.is_none() && patch.albums.is_none(),
         "Details shows the whole root still: not sent again"
     );
     // Nothing changed: no patch.
@@ -1292,8 +1292,12 @@ fn the_shelf_lays_out_the_active_root_and_sends_what_changed() {
     let whole = whole.expect("the shelf");
     let scope = whole.scope.as_ref().unwrap();
     assert!(scope.whole && !scope.ordered);
-    assert_eq!(scope.track_ids.len(), 4);
+    assert!(
+        scope.track_ids.is_empty(),
+        "not in an order of its own: its albums name its tracks"
+    );
     assert_eq!(whole.albums.as_ref().unwrap().len(), 1, "one album without a title");
+    assert_eq!(album_ids(whole).len(), 4);
     assert!(whole.lists.as_ref().unwrap().is_empty());
     assert!(whole.levels.is_some() && whole.crumbs.is_some());
 }
@@ -1308,11 +1312,36 @@ fn a_folder_made_current_scopes_details_and_its_crumbs() {
     let patch = shelf(&output).unwrap();
     let scope = patch.scope.as_ref().unwrap();
     assert_eq!(scope.label, "A");
-    assert_eq!(scope.track_ids, vec!["A/a.mp3", "A/b.mp3"]);
+    assert_eq!(album_ids(patch), vec!["A/a.mp3", "A/b.mp3"]);
     assert!(patch.crumbs.is_some());
     // Back to the whole root.
     let output = library.input(intent(Intent::CurrentRow { row: None }));
-    assert_eq!(shelf(&output).unwrap().scope.as_ref().unwrap().track_ids.len(), 4);
+    assert_eq!(album_ids(shelf(&output).unwrap()).len(), 4);
+}
+
+/// The tracks a shelf patch's albums name, in their order.
+fn album_ids(patch: &ShelfPatch) -> Vec<&str> {
+    let albums = patch.albums.as_ref().expect("its albums");
+    albums
+        .iter()
+        .flat_map(|album| &album.discs)
+        .flat_map(|disc| &disc.track_ids)
+        .map(String::as_str)
+        .collect()
+}
+
+#[test]
+fn details_albums_are_grouped_again_when_a_track_changes_in_the_same_scope() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let root = library.roots.iter_mut().find(|root| root.id == "r").unwrap();
+    root.tracks[0].metadata.album = "Another".into();
+    let id = root.tracks[0].id.clone();
+    root.touch([&id]);
+    let output = library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let patch = shelf(&output).unwrap();
+    assert!(patch.scope.is_none(), "the same tracks in scope");
+    assert_eq!(patch.albums.as_ref().expect("grouped again").len(), 2);
 }
 
 #[test]

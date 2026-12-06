@@ -9,7 +9,10 @@
 //   node scripts/measure-apps.mjs desktop target/release/jackbird .tmp/measure-20k
 //   node scripts/measure-apps.mjs flutter apps/flutter/build/linux/x64/release/bundle/jackbird .tmp/measure-20k
 //
-// Under xvfb-run on a machine without a display.
+// Under xvfb-run on a machine without a display. There, with no GPU, WebKitGTK's DMA-BUF renderer
+// composites with GL on a software renderer: the desktop app's first frame took 2.8 s of it and a
+// frame after a large read 1.3 s, whatever the page was doing. The desktop app is measured with that
+// renderer off (`WEBKIT_DISABLE_DMABUF_RENDERER=0` in the environment keeps it on).
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -31,7 +34,7 @@ async function run() {
   const report = join(home, "report.json");
   const variables =
     kind === "desktop"
-      ? { JACKBIRD_CHECK_FOLDER: folder, JACKBIRD_CHECK_MEASURE: "1" }
+      ? { JACKBIRD_CHECK_FOLDER: folder, JACKBIRD_CHECK_MEASURE: "1", WEBKIT_DISABLE_DMABUF_RENDERER: process.env.WEBKIT_DISABLE_DMABUF_RENDERER ?? "1" }
       : { JACKBIRD_LIBRARY_FOLDER: folder, JACKBIRD_MEASURE: "1", JACKBIRD_DATA_DIR: join(home, "data"), JACKBIRD_AUDIO: "capture" };
   const launchedAt = Date.now();
   const app = spawn(binary, [], { env: { ...process.env, ...variables, HOME: home, XDG_DATA_HOME: join(home, "share"), XDG_CONFIG_HOME: join(home, "config"), JACKBIRD_CHECK_REPORT: report }, stdio: "ignore" });
