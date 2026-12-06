@@ -184,6 +184,11 @@ impl LibraryHost {
         self.state().servers.insert(root_id, OnServer::new(server, shelf));
     }
 
+    /// A root is a folder of a server's machine (at `path` there): its effects are asked there.
+    pub fn on_server_folder(&self, root_id: String, server: &str, path: &str) {
+        self.state().servers.insert(root_id, OnServer::folder(server, path));
+    }
+
     /// Where the pictures of a server's songs are kept, by their names (`jackbird-cover:<name>`).
     pub fn covers_at(&self, folder: Option<PathBuf>) {
         *self
@@ -205,6 +210,15 @@ impl LibraryHost {
     pub fn ask_server(&self, server: &str, path: &str) -> Result<serde_json::Value, String> {
         let token = self.shared.sessions.get(server);
         let bytes = crate::service::call(server, path, crate::service::Send::Get, token.as_deref())
+            .map_err(|refused| refused.message)?;
+        Ok(serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// A server's API asked now with this JSON (a POST, with the session kept for it): its JSON
+    /// (none for no answer), or why not.
+    pub fn send_server(&self, server: &str, path: &str, body: serde_json::Value) -> Result<serde_json::Value, String> {
+        let token = self.shared.sessions.get(server);
+        let bytes = crate::service::call(server, path, crate::service::Send::Json(body), token.as_deref())
             .map_err(|refused| refused.message)?;
         Ok(serde_json::from_slice(&bytes).unwrap_or_default())
     }
@@ -305,6 +319,7 @@ impl LibraryHost {
         let mut serve = Vec::new();
         let mut lookup = Vec::new();
         let mut remote = Vec::new();
+        let mut closing = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
@@ -331,7 +346,12 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
-                        state.servers.remove(root);
+                        // A folder of a server's machine is closed there too, as the page does.
+                        if let Some(on) = state.servers.remove(root)
+                            && on.folder.is_some()
+                        {
+                            closing.push(on);
+                        }
                         sent.requests.push(request);
                     }
                     // The page's: a file for the person, a server's listing, songs landing (their
@@ -379,6 +399,10 @@ impl LibraryHost {
         }
         for (id, on, effect) in remote {
             self.remote(id, on, effect);
+        }
+        for on in closing {
+            let token = self.shared.sessions.get(&on.server);
+            thread::spawn(move || crate::server_root::close(&on, token.as_deref()));
         }
         sent
     }

@@ -264,6 +264,50 @@ class LibraryModel extends ChangeNotifier {
     return engine.openServerLibrary(server: at, shelf: shelf, label: label);
   }
 
+  /// Once someone is in from "Open": their music as a tab in front, then the folders the server
+  /// has open (its owners opened them for everyone) behind it, as the page's `addServer`.
+  Future<void> openServerTabs(String label) async {
+    await openServerMusic(label: label);
+    final List<engine.ServerFolder> open;
+    try {
+      open = await serverFolders();
+    } catch (_) {
+      return;
+    }
+    for (final folder in open) {
+      await showServerFolder(folder);
+    }
+  }
+
+  /// A folder of the server's machine opened there (its owners') and as a tab in front: its
+  /// root's id.
+  Future<String?> openServerFolder(String path) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.openServerFolder(server: at, path: path);
+  }
+
+  /// A folder the server has open, as a tab (behind the one in front unless `activate`).
+  Future<String?> showServerFolder(engine.ServerFolder folder, {bool activate = false}) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.showServerFolder(server: at, path: folder.path, label: folder.name, activate: activate);
+  }
+
+  /// The folders the server has open.
+  Future<List<engine.ServerFolder>> serverFolders() async {
+    final at = home;
+    if (at == null) return const [];
+    return engine.serverFolders(server: at);
+  }
+
+  /// The folders in a folder of the server's machine (its owners'); its home there with none.
+  Future<engine.MachineFolder> machineFolder(String? path) async {
+    final at = home;
+    if (at == null) throw StateError('no server');
+    return engine.machineFolder(server: at, path: path);
+  }
+
   /// Whose music is shared with one on the server.
   Future<List<engine.SharedShelf>> shelves() async {
     final at = home;

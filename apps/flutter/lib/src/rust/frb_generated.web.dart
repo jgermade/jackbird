@@ -566,6 +566,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SensorShown> dco_decode_list_sensor_shown(dynamic raw);
 
   @protected
+  List<ServerFolder> dco_decode_list_server_folder(dynamic raw);
+
+  @protected
   List<SessionInfo> dco_decode_list_session_info(dynamic raw);
 
   @protected
@@ -606,6 +609,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView dco_decode_lookup_view(dynamic raw);
+
+  @protected
+  MachineFolder dco_decode_machine_folder(dynamic raw);
 
   @protected
   MachineShown dco_decode_machine_shown(dynamic raw);
@@ -918,6 +924,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ServerAct dco_decode_server_act(dynamic raw);
+
+  @protected
+  ServerFolder dco_decode_server_folder(dynamic raw);
 
   @protected
   ServerView dco_decode_server_view(dynamic raw);
@@ -1613,6 +1622,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer);
 
   @protected
+  List<ServerFolder> sse_decode_list_server_folder(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SessionInfo> sse_decode_list_session_info(SseDeserializer deserializer);
 
   @protected
@@ -1655,6 +1669,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView sse_decode_lookup_view(SseDeserializer deserializer);
+
+  @protected
+  MachineFolder sse_decode_machine_folder(SseDeserializer deserializer);
 
   @protected
   MachineShown sse_decode_machine_shown(SseDeserializer deserializer);
@@ -2023,6 +2040,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ServerAct sse_decode_server_act(SseDeserializer deserializer);
+
+  @protected
+  ServerFolder sse_decode_server_folder(SseDeserializer deserializer);
 
   @protected
   ServerView sse_decode_server_view(SseDeserializer deserializer);
@@ -2925,6 +2945,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_server_folder(
+    List<ServerFolder> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_session_info(
     List<SessionInfo> self,
     SseSerializer serializer,
@@ -2980,6 +3006,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_lookup_view(LookupView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_machine_folder(MachineFolder self, SseSerializer serializer);
 
   @protected
   void sse_encode_machine_shown(MachineShown self, SseSerializer serializer);
@@ -3427,6 +3456,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_server_act(ServerAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_server_folder(ServerFolder self, SseSerializer serializer);
 
   @protected
   void sse_encode_server_view(ServerView self, SseSerializer serializer);

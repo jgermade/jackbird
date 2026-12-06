@@ -37,14 +37,15 @@ const smtp = SmtpShown(
   password: true,
 );
 
-JobState job({bool running = false, int done = 0, int total = 0, double? at, int problems = 0}) => JobState(
-  running: running,
-  done: BigInt.from(done),
-  total: BigInt.from(total),
-  at: at,
-  problems: BigInt.from(problems),
-  written: BigInt.zero,
-);
+JobState job({bool running = false, int done = 0, int total = 0, double? at, int problems = 0, int written = 0}) =>
+    JobState(
+      running: running,
+      done: BigInt.from(done),
+      total: BigInt.from(total),
+      at: at,
+      problems: BigInt.from(problems),
+      written: BigInt.from(written),
+    );
 
 PeopleView peopleView({
   SmtpShown? smtp,
@@ -368,6 +369,19 @@ void main() {
     await press(tester, 'backups-scrub-now');
     expect(lastAct(model), isA<PeopleIntent_StartScrub>());
 
+    // The library exported to a folder of the server's machine, chosen in its dialog.
+    expect(find.textContaining('Writes the whole library to a folder of this machine'), findsOneWidget);
+    model.machineFolders = {
+      null: const MachineFolder(path: '/srv/export', parent: '/srv', folders: []),
+    };
+    await press(tester, 'backups-export');
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsOneWidget);
+    await press(tester, 'machine-folder-open');
+    expect((lastAct(model) as PeopleIntent_ExportLibrary).path, '/srv/export');
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsOneWidget, reason: 'until the job ends');
+    await ended(tester, model);
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsNothing);
+
     // A check going: how far, and not started again.
     model.apply([
       LibraryPatch.people(
@@ -386,5 +400,25 @@ void main() {
     expect(find.text('Checking 3 of 9…'), findsOneWidget);
     expect(find.text('None yet: one is taken every night.'), findsOneWidget);
     expect(enabled(tester, 'backups-scrub-now'), isFalse);
+
+    // An export going, then done.
+    model.apply([
+      LibraryPatch.people(
+        peopleView(
+          smtp: smtp,
+          backups: Backups(
+            folder: '/srv/jackbird',
+            snapshots: const [],
+            scrub: job(),
+            export_: job(running: true, done: 40, total: 120),
+          ),
+        ),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Exporting 40 of 120…'), findsOneWidget);
+    expect(enabled(tester, 'backups-export'), isFalse);
+    expect(exportText(job(at: at, written: 118, problems: 2)), '118 songs exported, 2 failed.');
+    expect(exportText(job()), '');
   }, skip: lib == null);
 }

@@ -2,8 +2,8 @@
 // over `src/lib/adding.ts`): a Folder tab (the tabs closed lately, the music shared with one on the
 // server one is in, and this device's folder, chosen in the system's dialog) and a Server tab (its
 // address and the email to sign in with). A dialog once something is open; the welcome, in the
-// library's place, while nothing is. A folder of the server's machine, and the folders a server
-// has open, come with step 6; the sample music is the browser demo's alone.
+// library's place, while nothing is. For the owners of the server one is in, a folder of its
+// machine too (`machine_folder.dart`, P7 step 6c); the sample music is the browser demo's alone.
 
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +11,10 @@ import 'package:material_ui/material_ui.dart';
 import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart' show Role;
 import 'form.dart';
 import 'frame.dart' show words;
+import 'machine_folder.dart';
 
 /// "Open"'s tabs.
 enum SourceTab { folder, server }
@@ -260,6 +262,11 @@ class _SourcesPanelState extends State<SourcesPanel> {
             ),
         ]),
     ];
+    // A folder of the server one is in, for its owners: its machine's folders, in a dialog over
+    // this one; once one is open, this closes.
+    final home = model.home;
+    final owner = home != null && model.account?.me?.role == Role.owner;
+    final server = home?.replaceFirst(RegExp('^https?://'), '') ?? '';
     // This device's folder: the system's dialog (Android's picker on a phone).
     final device = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,6 +283,24 @@ class _SourcesPanelState extends State<SourcesPanel> {
             widget.onFolder();
           },
         ),
+        if (owner) ...[
+          SizedBox(height: context.rem(DeckRem.space4)),
+          Text(words('sources.serverFolderHint'), style: DeckText.sans(context, color: tone.fgMuted)),
+          SizedBox(height: context.rem(DeckRem.space2)),
+          wordKey(
+            context,
+            'open-server-folder',
+            words('sources.chooseServerFolder', {'server': server}),
+            onPressed: () => showMachineFolder(
+              context,
+              list: model.machineFolder,
+              chosen: (path) async {
+                await model.openServerFolder(path);
+                widget.onDone?.call();
+              },
+            ),
+          ),
+        ],
       ],
     );
     return Column(

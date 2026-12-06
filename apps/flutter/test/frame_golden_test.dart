@@ -510,6 +510,36 @@ void main() {
       );
     }, skip: lib == null);
   }
+  // A folder of the server's machine, chosen from "Open" by its owner.
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    testWidgets('a folder of the server\'s machine, at $size, silver', (tester) async {
+      await shot(
+        tester,
+        'machine-folder-$size-silver',
+        at,
+        Brightness.light,
+        library(),
+        setup: (model) {
+          onServer(model);
+          model.machineFolders = {
+            null: const MachineFolder(
+              path: '/srv/media/music/collections/Vinyl rips',
+              parent: '/srv/media/music/collections',
+              folders: [
+                ServerFolder(path: '/srv/media/music/collections/Vinyl rips/1970s', name: '1970s'),
+                ServerFolder(path: '/srv/media/music/collections/Vinyl rips/1980s', name: '1980s'),
+                ServerFolder(path: '/srv/media/music/collections/Vinyl rips/Jazz', name: 'Jazz'),
+                ServerFolder(path: '/srv/media/music/collections/Vinyl rips/Singles', name: 'Singles'),
+              ],
+            ),
+          };
+        },
+        press: 'open-sources',
+        then: [signedIn],
+        thenPress: ['open-server-folder'],
+      );
+    }, skip: lib == null);
+  }
   // Sign-in, the trash and the backups (an owner's panels over the details).
   for (final (name, size, keys) in [
     ('server-signin-1280x800', const Size(1280, 800), ['server-section:server', 'server-tab:signin']),

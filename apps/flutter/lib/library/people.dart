@@ -4,8 +4,8 @@
 // (email, set up and tested; for owners the instance's address, the home network, sign-in turned
 // on by a code sent to one's own address, or off), and the panels opened from the details' head:
 // the log of changes, the trash (songs put back, emptied) and the backups (a snapshot, the files
-// checked). The library's export, which chooses a folder of the server's machine, comes with that
-// folder's dialog. Everything shown is the engine's (`PeopleView`); the service decides.
+// checked, the library exported to a folder of the server's machine, `machine_folder.dart`).
+// Everything shown is the engine's (`PeopleView`); the service decides.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +16,7 @@ import '../src/rust/api/library_wire.dart' hide TextField;
 import 'account.dart' show roleName, whenText;
 import 'form.dart';
 import 'frame.dart' show language, say, words;
+import 'machine_folder.dart';
 
 /// The roles in order, each including the ones before it (`helpers/roles.ts`).
 const roles = [Role.listener, Role.editor, Role.admin, Role.owner];
@@ -831,7 +832,16 @@ String scrubText(JobState scrub) {
       : words('backups.scrubBad', {'count': '${scrub.problems}', 'date': date});
 }
 
-/// The backups: where the library lives, its snapshots (one taken now), its files checked.
+/// How the library's export went, or how far the one going is; empty before any.
+String exportText(JobState export) {
+  if (!export.running && export.at == null) return '';
+  if (export.running) return words('backups.exporting', {'done': '${export.done}', 'total': '${export.total}'});
+  if (export.error case final error?) return error;
+  return words('backups.exported', {'written': '${export.written}', 'failed': '${export.problems}'});
+}
+
+/// The backups: where the library lives, its snapshots (one taken now), its files checked, and
+/// the whole library exported to a folder of the server's machine.
 Widget _backups(BuildContext context, LibraryModel model, PeopleView people) {
   final backups = people.backups;
   final busy = people.busy;
@@ -867,6 +877,30 @@ Widget _backups(BuildContext context, LibraryModel model, PeopleView people) {
           onPressed: busy || (backups?.scrub.running ?? false)
               ? null
               : () => model.peopleAct(const engine.PeopleIntent.startScrub()),
+        ),
+      ),
+      DeckText.legend(context, words('backups.export')),
+      note(
+        context,
+        switch (backups?.export_) {
+          final export? when exportText(export).isNotEmpty => exportText(export),
+          _ => words('backups.exportAbout'),
+        },
+        id: 'backups-export-said',
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: wordKey(
+          context,
+          'backups-export',
+          words('backups.exportNow'),
+          onPressed: busy || (backups?.export_.running ?? false)
+              ? null
+              : () => showMachineFolder(
+                  context,
+                  list: model.machineFolder,
+                  chosen: (path) => model.peopleAct(engine.PeopleIntent.exportLibrary(path: path)),
+                ),
         ),
       ),
     ],

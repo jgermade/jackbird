@@ -9568,7 +9568,7 @@ extension PeopleIntentPatterns on PeopleIntent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PeopleIntent_Show value)?  show_,TResult Function( PeopleIntent_Hide value)?  hide_,TResult Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult Function( PeopleIntent_LoadLog value)?  loadLog,TResult Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult Function( PeopleIntent_AddPerson value)?  addPerson,TResult Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult Function( PeopleIntent_RemovePerson value)?  removePerson,TResult Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult Function( PeopleIntent_SigninOff value)?  signinOff,TResult Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult Function( PeopleIntent_StartScrub value)?  startScrub,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PeopleIntent_Show value)?  show_,TResult Function( PeopleIntent_Hide value)?  hide_,TResult Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult Function( PeopleIntent_LoadLog value)?  loadLog,TResult Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult Function( PeopleIntent_AddPerson value)?  addPerson,TResult Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult Function( PeopleIntent_RemovePerson value)?  removePerson,TResult Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult Function( PeopleIntent_SigninOff value)?  signinOff,TResult Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult Function( PeopleIntent_StartScrub value)?  startScrub,TResult Function( PeopleIntent_ExportLibrary value)?  exportLibrary,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
@@ -9591,7 +9591,8 @@ return signinOff(_that);case PeopleIntent_RestoreSong() when restoreSong != null
 return restoreSong(_that);case PeopleIntent_EmptyTrash() when emptyTrash != null:
 return emptyTrash(_that);case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
 return takeSnapshot(_that);case PeopleIntent_StartScrub() when startScrub != null:
-return startScrub(_that);case _:
+return startScrub(_that);case PeopleIntent_ExportLibrary() when exportLibrary != null:
+return exportLibrary(_that);case _:
   return orElse();
 
 }
@@ -9609,7 +9610,7 @@ return startScrub(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PeopleIntent_Show value)  show_,required TResult Function( PeopleIntent_Hide value)  hide_,required TResult Function( PeopleIntent_LoadPeople value)  loadPeople,required TResult Function( PeopleIntent_LoadLog value)  loadLog,required TResult Function( PeopleIntent_LoadTrash value)  loadTrash,required TResult Function( PeopleIntent_LoadBackups value)  loadBackups,required TResult Function( PeopleIntent_AddPerson value)  addPerson,required TResult Function( PeopleIntent_UpdatePerson value)  updatePerson,required TResult Function( PeopleIntent_RemovePerson value)  removePerson,required TResult Function( PeopleIntent_SaveSmtp value)  saveSmtp,required TResult Function( PeopleIntent_TestSmtp value)  testSmtp,required TResult Function( PeopleIntent_SaveSettings value)  saveSettings,required TResult Function( PeopleIntent_SendSetupCode value)  sendSetupCode,required TResult Function( PeopleIntent_ConfirmSetupCode value)  confirmSetupCode,required TResult Function( PeopleIntent_CancelSetup value)  cancelSetup,required TResult Function( PeopleIntent_SigninOff value)  signinOff,required TResult Function( PeopleIntent_RestoreSong value)  restoreSong,required TResult Function( PeopleIntent_EmptyTrash value)  emptyTrash,required TResult Function( PeopleIntent_TakeSnapshot value)  takeSnapshot,required TResult Function( PeopleIntent_StartScrub value)  startScrub,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PeopleIntent_Show value)  show_,required TResult Function( PeopleIntent_Hide value)  hide_,required TResult Function( PeopleIntent_LoadPeople value)  loadPeople,required TResult Function( PeopleIntent_LoadLog value)  loadLog,required TResult Function( PeopleIntent_LoadTrash value)  loadTrash,required TResult Function( PeopleIntent_LoadBackups value)  loadBackups,required TResult Function( PeopleIntent_AddPerson value)  addPerson,required TResult Function( PeopleIntent_UpdatePerson value)  updatePerson,required TResult Function( PeopleIntent_RemovePerson value)  removePerson,required TResult Function( PeopleIntent_SaveSmtp value)  saveSmtp,required TResult Function( PeopleIntent_TestSmtp value)  testSmtp,required TResult Function( PeopleIntent_SaveSettings value)  saveSettings,required TResult Function( PeopleIntent_SendSetupCode value)  sendSetupCode,required TResult Function( PeopleIntent_ConfirmSetupCode value)  confirmSetupCode,required TResult Function( PeopleIntent_CancelSetup value)  cancelSetup,required TResult Function( PeopleIntent_SigninOff value)  signinOff,required TResult Function( PeopleIntent_RestoreSong value)  restoreSong,required TResult Function( PeopleIntent_EmptyTrash value)  emptyTrash,required TResult Function( PeopleIntent_TakeSnapshot value)  takeSnapshot,required TResult Function( PeopleIntent_StartScrub value)  startScrub,required TResult Function( PeopleIntent_ExportLibrary value)  exportLibrary,}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show():
@@ -9632,7 +9633,8 @@ return signinOff(_that);case PeopleIntent_RestoreSong():
 return restoreSong(_that);case PeopleIntent_EmptyTrash():
 return emptyTrash(_that);case PeopleIntent_TakeSnapshot():
 return takeSnapshot(_that);case PeopleIntent_StartScrub():
-return startScrub(_that);}
+return startScrub(_that);case PeopleIntent_ExportLibrary():
+return exportLibrary(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -9646,7 +9648,7 @@ return startScrub(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PeopleIntent_Show value)?  show_,TResult? Function( PeopleIntent_Hide value)?  hide_,TResult? Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult? Function( PeopleIntent_LoadLog value)?  loadLog,TResult? Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult? Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult? Function( PeopleIntent_AddPerson value)?  addPerson,TResult? Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult? Function( PeopleIntent_RemovePerson value)?  removePerson,TResult? Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult? Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult? Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult? Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult? Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult? Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult? Function( PeopleIntent_SigninOff value)?  signinOff,TResult? Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult? Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult? Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult? Function( PeopleIntent_StartScrub value)?  startScrub,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PeopleIntent_Show value)?  show_,TResult? Function( PeopleIntent_Hide value)?  hide_,TResult? Function( PeopleIntent_LoadPeople value)?  loadPeople,TResult? Function( PeopleIntent_LoadLog value)?  loadLog,TResult? Function( PeopleIntent_LoadTrash value)?  loadTrash,TResult? Function( PeopleIntent_LoadBackups value)?  loadBackups,TResult? Function( PeopleIntent_AddPerson value)?  addPerson,TResult? Function( PeopleIntent_UpdatePerson value)?  updatePerson,TResult? Function( PeopleIntent_RemovePerson value)?  removePerson,TResult? Function( PeopleIntent_SaveSmtp value)?  saveSmtp,TResult? Function( PeopleIntent_TestSmtp value)?  testSmtp,TResult? Function( PeopleIntent_SaveSettings value)?  saveSettings,TResult? Function( PeopleIntent_SendSetupCode value)?  sendSetupCode,TResult? Function( PeopleIntent_ConfirmSetupCode value)?  confirmSetupCode,TResult? Function( PeopleIntent_CancelSetup value)?  cancelSetup,TResult? Function( PeopleIntent_SigninOff value)?  signinOff,TResult? Function( PeopleIntent_RestoreSong value)?  restoreSong,TResult? Function( PeopleIntent_EmptyTrash value)?  emptyTrash,TResult? Function( PeopleIntent_TakeSnapshot value)?  takeSnapshot,TResult? Function( PeopleIntent_StartScrub value)?  startScrub,TResult? Function( PeopleIntent_ExportLibrary value)?  exportLibrary,}){
 final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
@@ -9669,7 +9671,8 @@ return signinOff(_that);case PeopleIntent_RestoreSong() when restoreSong != null
 return restoreSong(_that);case PeopleIntent_EmptyTrash() when emptyTrash != null:
 return emptyTrash(_that);case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
 return takeSnapshot(_that);case PeopleIntent_StartScrub() when startScrub != null:
-return startScrub(_that);case _:
+return startScrub(_that);case PeopleIntent_ExportLibrary() when exportLibrary != null:
+return exportLibrary(_that);case _:
   return null;
 
 }
@@ -9686,7 +9689,7 @@ return startScrub(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  show_,TResult Function()?  hide_,TResult Function()?  loadPeople,TResult Function()?  loadLog,TResult Function()?  loadTrash,TResult Function()?  loadBackups,TResult Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult Function( BigInt id)?  removePerson,TResult Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult Function( String to)?  testSmtp,TResult Function( String? address,  bool? network)?  saveSettings,TResult Function( String email,  String lang)?  sendSetupCode,TResult Function( String code,  String lang)?  confirmSetupCode,TResult Function()?  cancelSetup,TResult Function()?  signinOff,TResult Function( BigInt id)?  restoreSong,TResult Function()?  emptyTrash,TResult Function()?  takeSnapshot,TResult Function()?  startScrub,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  show_,TResult Function()?  hide_,TResult Function()?  loadPeople,TResult Function()?  loadLog,TResult Function()?  loadTrash,TResult Function()?  loadBackups,TResult Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult Function( BigInt id)?  removePerson,TResult Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult Function( String to)?  testSmtp,TResult Function( String? address,  bool? network)?  saveSettings,TResult Function( String email,  String lang)?  sendSetupCode,TResult Function( String code,  String lang)?  confirmSetupCode,TResult Function()?  cancelSetup,TResult Function()?  signinOff,TResult Function( BigInt id)?  restoreSong,TResult Function()?  emptyTrash,TResult Function()?  takeSnapshot,TResult Function()?  startScrub,TResult Function( String path)?  exportLibrary,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_();case PeopleIntent_Hide() when hide_ != null:
@@ -9708,7 +9711,8 @@ return signinOff();case PeopleIntent_RestoreSong() when restoreSong != null:
 return restoreSong(_that.id);case PeopleIntent_EmptyTrash() when emptyTrash != null:
 return emptyTrash();case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
 return takeSnapshot();case PeopleIntent_StartScrub() when startScrub != null:
-return startScrub();case _:
+return startScrub();case PeopleIntent_ExportLibrary() when exportLibrary != null:
+return exportLibrary(_that.path);case _:
   return orElse();
 
 }
@@ -9726,7 +9730,7 @@ return startScrub();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  show_,required TResult Function()  hide_,required TResult Function()  loadPeople,required TResult Function()  loadLog,required TResult Function()  loadTrash,required TResult Function()  loadBackups,required TResult Function( String name,  String email,  Role role,  String lang)  addPerson,required TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)  updatePerson,required TResult Function( BigInt id)  removePerson,required TResult Function( String host,  int port,  String security,  String username,  String password,  String from)  saveSmtp,required TResult Function( String to)  testSmtp,required TResult Function( String? address,  bool? network)  saveSettings,required TResult Function( String email,  String lang)  sendSetupCode,required TResult Function( String code,  String lang)  confirmSetupCode,required TResult Function()  cancelSetup,required TResult Function()  signinOff,required TResult Function( BigInt id)  restoreSong,required TResult Function()  emptyTrash,required TResult Function()  takeSnapshot,required TResult Function()  startScrub,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  show_,required TResult Function()  hide_,required TResult Function()  loadPeople,required TResult Function()  loadLog,required TResult Function()  loadTrash,required TResult Function()  loadBackups,required TResult Function( String name,  String email,  Role role,  String lang)  addPerson,required TResult Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)  updatePerson,required TResult Function( BigInt id)  removePerson,required TResult Function( String host,  int port,  String security,  String username,  String password,  String from)  saveSmtp,required TResult Function( String to)  testSmtp,required TResult Function( String? address,  bool? network)  saveSettings,required TResult Function( String email,  String lang)  sendSetupCode,required TResult Function( String code,  String lang)  confirmSetupCode,required TResult Function()  cancelSetup,required TResult Function()  signinOff,required TResult Function( BigInt id)  restoreSong,required TResult Function()  emptyTrash,required TResult Function()  takeSnapshot,required TResult Function()  startScrub,required TResult Function( String path)  exportLibrary,}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show():
 return show_();case PeopleIntent_Hide():
@@ -9748,7 +9752,8 @@ return signinOff();case PeopleIntent_RestoreSong():
 return restoreSong(_that.id);case PeopleIntent_EmptyTrash():
 return emptyTrash();case PeopleIntent_TakeSnapshot():
 return takeSnapshot();case PeopleIntent_StartScrub():
-return startScrub();}
+return startScrub();case PeopleIntent_ExportLibrary():
+return exportLibrary(_that.path);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -9762,7 +9767,7 @@ return startScrub();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  show_,TResult? Function()?  hide_,TResult? Function()?  loadPeople,TResult? Function()?  loadLog,TResult? Function()?  loadTrash,TResult? Function()?  loadBackups,TResult? Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult? Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult? Function( BigInt id)?  removePerson,TResult? Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult? Function( String to)?  testSmtp,TResult? Function( String? address,  bool? network)?  saveSettings,TResult? Function( String email,  String lang)?  sendSetupCode,TResult? Function( String code,  String lang)?  confirmSetupCode,TResult? Function()?  cancelSetup,TResult? Function()?  signinOff,TResult? Function( BigInt id)?  restoreSong,TResult? Function()?  emptyTrash,TResult? Function()?  takeSnapshot,TResult? Function()?  startScrub,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  show_,TResult? Function()?  hide_,TResult? Function()?  loadPeople,TResult? Function()?  loadLog,TResult? Function()?  loadTrash,TResult? Function()?  loadBackups,TResult? Function( String name,  String email,  Role role,  String lang)?  addPerson,TResult? Function( BigInt id,  String? name,  String? email,  Role? role,  bool setQuota,  double? quota,  String lang)?  updatePerson,TResult? Function( BigInt id)?  removePerson,TResult? Function( String host,  int port,  String security,  String username,  String password,  String from)?  saveSmtp,TResult? Function( String to)?  testSmtp,TResult? Function( String? address,  bool? network)?  saveSettings,TResult? Function( String email,  String lang)?  sendSetupCode,TResult? Function( String code,  String lang)?  confirmSetupCode,TResult? Function()?  cancelSetup,TResult? Function()?  signinOff,TResult? Function( BigInt id)?  restoreSong,TResult? Function()?  emptyTrash,TResult? Function()?  takeSnapshot,TResult? Function()?  startScrub,TResult? Function( String path)?  exportLibrary,}) {final _that = this;
 switch (_that) {
 case PeopleIntent_Show() when show_ != null:
 return show_();case PeopleIntent_Hide() when hide_ != null:
@@ -9784,7 +9789,8 @@ return signinOff();case PeopleIntent_RestoreSong() when restoreSong != null:
 return restoreSong(_that.id);case PeopleIntent_EmptyTrash() when emptyTrash != null:
 return emptyTrash();case PeopleIntent_TakeSnapshot() when takeSnapshot != null:
 return takeSnapshot();case PeopleIntent_StartScrub() when startScrub != null:
-return startScrub();case _:
+return startScrub();case PeopleIntent_ExportLibrary() when exportLibrary != null:
+return exportLibrary(_that.path);case _:
   return null;
 
 }
@@ -10789,5 +10795,73 @@ String toString() {
 
 
 
+
+/// @nodoc
+
+
+class PeopleIntent_ExportLibrary extends PeopleIntent {
+  const PeopleIntent_ExportLibrary({required this.path}): super._();
+  
+
+ final  String path;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PeopleIntent_ExportLibraryCopyWith<PeopleIntent_ExportLibrary> get copyWith => _$PeopleIntent_ExportLibraryCopyWithImpl<PeopleIntent_ExportLibrary>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PeopleIntent_ExportLibrary&&(identical(other.path, path) || other.path == path));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path);
+}
+
+@override
+String toString() {
+    return 'PeopleIntent.exportLibrary(path: $path)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PeopleIntent_ExportLibraryCopyWith<$Res> implements $PeopleIntentCopyWith<$Res> {
+  factory $PeopleIntent_ExportLibraryCopyWith(PeopleIntent_ExportLibrary value, $Res Function(PeopleIntent_ExportLibrary) _then) = _$PeopleIntent_ExportLibraryCopyWithImpl;
+@useResult
+$Res call({
+ String path
+});
+
+
+
+
+}
+/// @nodoc
+class _$PeopleIntent_ExportLibraryCopyWithImpl<$Res>
+    implements $PeopleIntent_ExportLibraryCopyWith<$Res> {
+  _$PeopleIntent_ExportLibraryCopyWithImpl(this._self, this._then);
+
+  final PeopleIntent_ExportLibrary _self;
+  final $Res Function(PeopleIntent_ExportLibrary) _then;
+
+/// Create a copy of PeopleIntent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = null,}) {
+  return _then(PeopleIntent_ExportLibrary(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
 
 // dart format on

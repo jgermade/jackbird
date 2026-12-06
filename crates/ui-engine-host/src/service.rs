@@ -130,6 +130,7 @@ fn failed(code: &str, message: impl Into<String>) -> Outcome {
 }
 
 /// What a request sends.
+#[derive(Clone)]
 pub(crate) enum Send {
     /// A GET.
     Get,

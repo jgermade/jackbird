@@ -186,10 +186,13 @@ void main() {
     await tester.pump();
     expect((lastAccount(model) as AccountAct_CheckCode).code, '123456');
 
-    // Someone in: their music opens as a tab, and the dialog closes.
+    // Someone in: their music opens as a tab, the folders the server has open behind it, and the
+    // dialog closes.
+    model.folders = const [ServerFolder(path: '/srv/music', name: 'music')];
     await give(tester, model, [LibraryPatch.account(account(needed: false, me: owner))]);
     await tester.pumpAndSettle();
     expect(model.opened, [(null, 'My music')]);
+    expect(model.shownFolders.map((folder) => folder.path), ['/srv/music']);
     expect(find.byKey(const ValueKey('server-dialog')), findsNothing);
   }, skip: lib == null);
 

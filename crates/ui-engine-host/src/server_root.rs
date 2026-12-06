@@ -1,13 +1,23 @@
-//! A server's library as a root, asked natively (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
-//! P6 step 5): the effects of a root whose music is on a server (one's own, or someone's shared
-//! with one: its shelf) run here against the service's `library/…` API, as
-//! `src/lib/sources/service.ts`'s `librarySource` runs them in a browser. Every song is listed at
-//! once (`library/tracks`) and its pictures fetched into the covers' folder the embedder names;
-//! a small file (a playlist, `.meta/`) is written with the size and date it was read at, so one
-//! changed since is refused (`stale`), as the page's client does. A song is played from its bytes:
-//! [`download`] writes them to a file.
+//! A server's library, or a folder of its machine, as a root, asked natively
+//! (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 5, P7 step 6c): the effects of a
+//! root whose music is on a server run here against the service's API, as
+//! `src/lib/sources/service.ts` runs them in a browser.
+//!
+//! Its library (one's own, or someone's shared with one: its shelf), through `library/…`: every
+//! song is listed at once (`library/tracks`) and its pictures fetched into the covers' folder the
+//! embedder names; a small file (a playlist, `.meta/`) is written with the size and date it was
+//! read at, so one changed since is refused (`stale`), as the page's client does.
+//!
+//! A folder of its machine (its `serviceSource`), by its path there, through the folder API (`walk`,
+//! `read`, `inspect`, `save`… with `root=`): each song inspected; the pictures `.meta/` and the
+//! songs give whole kept among the app's by reference, and put in the folder's `.meta/covers/`
+//! before a `.meta/` naming them is written, as the page's `writeMetaSnapshot` does. A folder the
+//! server no longer has open is opened again once (an owner may), as `restoreServiceSource` does.
+//!
+//! A song is played from its bytes: [`download`] writes them to a file.
 
 use crate::library::META_FILE;
+use crate::scan::COVERS_DIR;
 use crate::service::{Refused, Send, call, clean};
 use jackbird_api::cover_of;
 use jackbird_ui_engine::domain::playlists::decode_playlist;
@@ -26,8 +36,12 @@ pub struct OnServer {
     pub server: String,
     /// Someone's music shared with one (their id); none, one's own.
     pub shelf: Option<u64>,
+    /// A folder of the server's machine, by its path there; none, its library.
+    pub folder: Option<String>,
     /// The size and date each small file was read at (written back with them).
     seen: Arc<Mutex<HashMap<String, (u64, u64)>>>,
+    /// The pictures a folder's `.meta/covers/` is known to have.
+    held: Arc<Mutex<HashSet<String>>>,
 }
 
 impl OnServer {
@@ -36,7 +50,17 @@ impl OnServer {
         OnServer {
             server: clean(server).to_string(),
             shelf,
+            folder: None,
             seen: Arc::default(),
+            held: Arc::default(),
+        }
+    }
+
+    /// The folder of `server`'s machine at `path`.
+    pub fn folder(server: &str, path: &str) -> OnServer {
+        OnServer {
+            folder: Some(path.to_string()),
+            ..OnServer::new(server, None)
         }
     }
 
@@ -47,6 +71,15 @@ impl OnServer {
             query.push_str(&format!("&shelf={shelf}"));
         }
         query
+    }
+
+    /// A request about a file: the folder's (`verb?root=…&path=…`), or the library's
+    /// (`library/verb?path=…`).
+    fn asked(&self, verb: &str, path: &str) -> String {
+        match &self.folder {
+            Some(root) => format!("{verb}?root={}&path={}", encode(root), encode(path)),
+            None => format!("library/{verb}?{}", self.at(path)),
+        }
     }
 
     /// Only the shelf, as a query (`?shelf=…`, or nothing).
@@ -94,11 +127,24 @@ struct Asking<'a> {
     on: &'a OnServer,
     token: Option<&'a str>,
     unauthorized: bool,
+    /// Its folder was opened again (once at most).
+    reopened: bool,
 }
 
 impl Asking<'_> {
     fn call(&mut self, path: &str, send: Send) -> Result<Vec<u8>, Refused> {
-        let answer = call(&self.on.server, path, send, self.token);
+        let answer = call(&self.on.server, path, send.clone(), self.token);
+        // A folder the server no longer has open: opened again (an owner's), then asked again.
+        if let (Err(refused), Some(folder)) = (&answer, &self.on.folder)
+            && refused.code == "outside"
+            && !self.reopened
+        {
+            self.reopened = true;
+            let open = Send::Json(json!({ "path": folder }));
+            if call(&self.on.server, "roots", open, self.token).is_ok() {
+                return self.call(path, send);
+            }
+        }
         if let Err(refused) = &answer {
             self.unauthorized |= refused.unauthorized;
         }
@@ -116,7 +162,7 @@ impl Asking<'_> {
 
     /// A small file's size and date, remembered for writing it back.
     fn stat(&mut self, path: &str) -> Result<Option<Stat>, Refused> {
-        let found: Option<Stat> = self.json(&format!("library/stat?{}", self.on.at(path)), Send::Get)?;
+        let found: Option<Stat> = self.json(&self.on.asked("stat", path), Send::Get)?;
         if let Some(found) = &found
             && let Ok(mut seen) = self.on.seen.lock()
         {
@@ -126,17 +172,23 @@ impl Asking<'_> {
     }
 
     fn read(&mut self, path: &str) -> Result<Vec<u8>, Refused> {
-        let bytes = self.call(&format!("library/read?{}", self.on.at(path)), Send::Get)?;
-        let _ = self.stat(path);
+        let bytes = self.call(&self.on.asked("read", path), Send::Get)?;
+        if self.on.folder.is_none() {
+            let _ = self.stat(path);
+        }
         Ok(bytes)
     }
 
-    /// A small file written, unless it changed since it was read (`stale`).
+    /// A small file written; in a library, unless it changed since it was read (`stale`).
     fn write(&mut self, path: &str, bytes: Vec<u8>) -> Result<(), Refused> {
+        if self.on.folder.is_some() {
+            self.call(&self.on.asked("write", path), Send::Bytes(bytes))?;
+            return Ok(());
+        }
         let read = self.on.seen.lock().ok().and_then(|seen| seen.get(path).copied());
         let version = read.map_or(String::new(), |(size, mtime)| format!("&size={size}&mtime={mtime}"));
         self.call(
-            &format!("library/write?{}{version}", self.on.at(path)),
+            &format!("{}{version}", self.on.asked("write", path)),
             Send::Bytes(bytes),
         )?;
         let _ = self.stat(path);
@@ -144,8 +196,20 @@ impl Asking<'_> {
     }
 
     fn delete(&mut self, path: &str) -> Result<(), Refused> {
-        self.call(&format!("library/delete?{}", self.on.at(path)), Send::Json(json!({})))?;
+        self.call(&self.on.asked("delete", path), Send::Json(json!({})))?;
         Ok(())
+    }
+
+    /// Whether the folder's `.meta/covers/` has the picture `name` (asked once).
+    fn folder_has(&mut self, name: &str) -> Result<bool, Refused> {
+        if self.on.held.lock().is_ok_and(|held| held.contains(name)) {
+            return Ok(true);
+        }
+        let found = self.stat(&format!("{COVERS_DIR}/{name}"))?.is_some();
+        if found && let Ok(mut held) = self.on.held.lock() {
+            held.insert(name.to_string());
+        }
+        Ok(found)
     }
 }
 
@@ -163,8 +227,13 @@ pub fn answer(on: &OnServer, token: Option<&str>, effect: Effect, covers: Option
         on,
         token,
         unauthorized: false,
+        reopened: false,
     };
-    let outcome = run(&mut asking, effect, covers);
+    let outcome = if on.folder.is_some() {
+        run_folder(&mut asking, effect, covers)
+    } else {
+        run(&mut asking, effect, covers)
+    };
     Answered {
         outcome,
         unauthorized: asking.unauthorized,
@@ -309,6 +378,208 @@ fn run(asking: &mut Asking, effect: Effect, covers: Option<&Path>) -> Option<Out
     Some(result.unwrap_or_else(Refused::outcome))
 }
 
+/// Runs one effect of a folder of a server's machine, the pictures kept in `covers`.
+fn run_folder(asking: &mut Asking, effect: Effect, covers: Option<&Path>) -> Option<Outcome> {
+    let on = asking.on;
+    let root = on.folder.clone().unwrap_or_default();
+    let result: Result<Outcome, Refused> = match effect {
+        Effect::ReadMeta { .. } => (|| {
+            if asking.stat(META_FILE)?.is_none() {
+                return Ok(Outcome::Meta {
+                    text: None,
+                    older: false,
+                });
+            }
+            let text = String::from_utf8_lossy(&asking.read(META_FILE)?).into_owned();
+            // A picture given whole: kept among the app's, held by reference (written back so).
+            let (text, older) = crate::library::intern_covers(&text, |url| keep_whole(url, covers));
+            Ok(Outcome::Meta {
+                text: Some(text),
+                older,
+            })
+        })(),
+        Effect::Walk { .. } => asking
+            .json::<Vec<Entry>>(&format!("walk?root={}", encode(&root)), Send::Get)
+            .map(|entries| Outcome::Walked {
+                files: entries
+                    .into_iter()
+                    .map(|entry| WalkedFile {
+                        path: entry.path,
+                        size: entry.stat.size as f64,
+                        modified: entry.stat.mtime as f64,
+                    })
+                    .collect(),
+            }),
+        // A picture is there when the app keeps it, or the folder has it (fetched to be drawn).
+        Effect::MissingCovers { names, .. } => (|| {
+            let mut missing = Vec::new();
+            for name in names {
+                if covers.is_some_and(|folder| folder.join(&name).is_file()) {
+                    continue;
+                }
+                if unsafe_name(&name) || !asking.folder_has(&name)? {
+                    missing.push(name);
+                    continue;
+                }
+                if let Some(folder) = covers
+                    && let Ok(bytes) = asking.read(&format!("{COVERS_DIR}/{name}"))
+                {
+                    write_into(folder, &name, &bytes);
+                }
+            }
+            Ok(Outcome::Missing { names: missing })
+        })(),
+        // A folder is not listed at once: each song is inspected.
+        Effect::ListTracks { .. } => Ok(Outcome::Listed { tracks: None }),
+        Effect::Inspect { path, known, .. } => asking
+            .json::<Inspection>(
+                "inspect",
+                Send::Json(json!({ "root": root, "path": path, "known": known })),
+            )
+            .map(|mut inspection| {
+                if let Some(metadata) = inspection.metadata.as_mut()
+                    && let Some(reference) = metadata
+                        .cover_data_url
+                        .as_deref()
+                        .and_then(|url| keep_whole(url, covers))
+                {
+                    metadata.cover_data_url = Some(reference);
+                }
+                Outcome::Inspected { inspection }
+            }),
+        Effect::SaveTags {
+            path,
+            previous,
+            mut metadata,
+            ..
+        } => (|| {
+            // A cover set by reference is sent whole: the service writes the picture it is given.
+            if let Some(now) = metadata.cover_data_url.clone()
+                && previous.cover_data_url.as_deref() != Some(now.as_str())
+                && let Some(name) = now.strip_prefix("jackbird-cover:")
+            {
+                let kept = covers.and_then(|folder| std::fs::read(folder.join(name)).ok());
+                let bytes = match kept {
+                    Some(bytes) => bytes,
+                    None => asking.read(&format!("{COVERS_DIR}/{name}"))?,
+                };
+                metadata.cover_data_url = Some(data_url(name, &bytes));
+            }
+            let body = json!({ "root": root, "path": path, "previous": previous, "metadata": metadata });
+            asking
+                .json::<Inspection>("save", Send::Json(body))
+                .map(|written| Outcome::Saved {
+                    inspection: Inspection {
+                        metadata: None,
+                        audio: None,
+                        ..written
+                    },
+                })
+        })(),
+        Effect::Stat { path, .. } => asking.stat(&path).map(|found| Outcome::Stat { found: found.is_some() }),
+        Effect::Mkdir { path, .. } => asking
+            .call(&on.asked("mkdir", &path), Send::Json(json!({})))
+            .map(|_| Outcome::Finished),
+        Effect::Rename { from, to, .. } => asking
+            .call("rename", Send::Json(json!({ "root": root, "from": from, "to": to })))
+            .map(|_| Outcome::Finished),
+        Effect::Trash { path, .. } | Effect::DeletePlaylist { path, .. } => {
+            asking.delete(&path).map(|_| Outcome::Finished)
+        }
+        Effect::Delete { paths, .. } => {
+            for path in paths {
+                let _ = asking.delete(&path);
+            }
+            return None;
+        }
+        Effect::ReadPlaylists { paths, .. } => {
+            let mut texts = Vec::new();
+            for path in paths {
+                if let Ok(bytes) = asking.read(&path) {
+                    texts.push(FileText {
+                        text: decode_playlist(&bytes, &path),
+                        path,
+                    });
+                }
+            }
+            Ok(Outcome::Texts { texts })
+        }
+        Effect::WritePlaylist { path, text, .. } => asking.write(&path, text.into_bytes()).map(|_| Outcome::Finished),
+        // The pictures it names first, in the folder's `.meta/covers/` (one the app does not
+        // keep stays as it is): another app reading the folder finds them there.
+        Effect::WriteMeta { text, .. } => (|| {
+            for name in referenced(&text) {
+                if unsafe_name(&name) || asking.folder_has(&name)? {
+                    continue;
+                }
+                let Some(bytes) = covers.and_then(|folder| std::fs::read(folder.join(&name)).ok()) else {
+                    continue;
+                };
+                asking.write(&format!("{COVERS_DIR}/{name}"), bytes)?;
+                if let Ok(mut held) = on.held.lock() {
+                    held.insert(name);
+                }
+            }
+            asking.write(META_FILE, text.into_bytes()).map(|_| Outcome::Finished)
+        })(),
+        // A folder is read one song at a time: no bulk reading is asked of it.
+        _ => Ok(failed("unsupported", "a server's folder cannot do this")),
+    };
+    Some(result.unwrap_or_else(Refused::outcome))
+}
+
+/// A picture given whole (a data URL), kept among the app's in `covers` by its name: its
+/// reference; none where the app keeps none (it stays whole).
+fn keep_whole(url: &str, covers: Option<&Path>) -> Option<String> {
+    let folder = covers?;
+    let cover = cover_of(url)?;
+    let name = cover.name();
+    if unsafe_name(&name) {
+        return None;
+    }
+    if !folder.join(&name).is_file() {
+        write_into(folder, &name, &cover.data);
+    }
+    Some(format!("jackbird-cover:{name}"))
+}
+
+/// A picture kept by `name` as a data URL, its type by its extension.
+fn data_url(name: &str, bytes: &[u8]) -> String {
+    let mime = match name.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        _ => "image/jpeg",
+    };
+    format!("data:{mime};base64,{}", jackbird_core::base64_encode(bytes))
+}
+
+/// The pictures `.meta/`'s text names by reference (`jackbird-cover:<name>`), each once.
+fn referenced(text: &str) -> Vec<String> {
+    const MARK: &str = "\"jackbird-cover:";
+    let mut names = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(MARK) {
+        rest = &rest[at + MARK.len()..];
+        let Some(end) = rest.find('"') else { break };
+        let name = rest[..end].to_string();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+        rest = &rest[end..];
+    }
+    names
+}
+
+/// A folder of a server's machine closed there as its tab closes, as the page's source does
+/// (`roots/close`); a refusal (someone who may not) is no matter.
+pub fn close(on: &OnServer, token: Option<&str>) {
+    if let Some(root) = &on.folder {
+        let _ = call(&on.server, "roots/close", Send::Json(json!({ "root": root })), token);
+    }
+}
+
 /// The pictures the songs name by reference, fetched into `folder` (each once).
 fn fetch_covers(asking: &mut Asking, tracks: &[Listed], folder: &Path) {
     let mut seen = HashSet::new();
@@ -355,7 +626,7 @@ pub fn download(on: &OnServer, token: Option<&str>, path: &str, to: &Path) -> Re
         .timeout_connect(Some(std::time::Duration::from_secs(20)))
         .build()
         .into();
-    let url = format!("{}/api/library/media?{}", on.server, on.at(path));
+    let url = format!("{}/api/{}", on.server, on.asked("media", path));
     let mut asked = agent.get(&url);
     if let Some(token) = token {
         asked = asked.header("authorization", format!("Bearer {token}"));

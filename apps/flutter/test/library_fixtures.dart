@@ -63,6 +63,38 @@ class Heard extends LibraryModel {
   @override
   Stream<AddProgress> addMusic(String root, List<String> paths) =>
       adding == null ? super.addMusic(root, paths) : adding!(root, paths);
+
+  /// The folders the server has open (`serverFolders`), in place of the server's; those shown as
+  /// tabs, and those opened there, heard.
+  List<ServerFolder> folders = const [];
+  final shownFolders = <ServerFolder>[];
+  final openedFolders = <String>[];
+
+  /// Why opening a folder there fails, if it does.
+  String? openRefused;
+
+  @override
+  Future<List<ServerFolder>> serverFolders() async => folders;
+
+  @override
+  Future<String?> showServerFolder(ServerFolder folder, {bool activate = false}) async {
+    shownFolders.add(folder);
+    return 'folder-root';
+  }
+
+  @override
+  Future<String?> openServerFolder(String path) async {
+    if (openRefused case final why?) throw why;
+    openedFolders.add(path);
+    return 'folder-root';
+  }
+
+  /// The server machine's folders by path (none: its home), in place of its `folders`.
+  Map<String?, MachineFolder> machineFolders = const {};
+
+  @override
+  Future<MachineFolder> machineFolder(String? path) async =>
+      machineFolders[path] ?? (throw 'no such folder: $path');
 }
 
 RootView root(

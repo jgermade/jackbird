@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_server`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `forget_closed`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `remember_closed`, `send_recent`, `server_mark`, `server_of_mark`, `song_file`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_served`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `remember_closed`, `send_recent`, `song_file`, `tell`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
@@ -38,6 +38,44 @@ Future<String> openServerLibrary({
   shelf: shelf,
   label: label,
 );
+
+/// A folder of a server's machine (by its path there), opened there (an owner's choice: the
+/// service keeps it open for everyone) and as a tab in front, named as the server names it: its
+/// root's id.
+Future<String> openServerFolder({
+  required String server,
+  required String path,
+}) => RustLib.instance.api.crateApiLibraryOpenServerFolder(
+  server: server,
+  path: path,
+);
+
+/// A folder a server has open already, as a tab named `label` (in front when `activate`): its
+/// root's id.
+Future<String> showServerFolder({
+  required String server,
+  required String path,
+  required String label,
+  required bool activate,
+}) => RustLib.instance.api.crateApiLibraryShowServerFolder(
+  server: server,
+  path: path,
+  label: label,
+  activate: activate,
+);
+
+/// The folders a server has open (its owners opened them for everyone), with the session kept
+/// for it.
+Future<List<ServerFolder>> serverFolders({required String server}) =>
+    RustLib.instance.api.crateApiLibraryServerFolders(server: server);
+
+/// The folders in a folder of a server's machine (its owners'), the person's home there when no
+/// path is given (`folders`).
+Future<MachineFolder> machineFolder({required String server, String? path}) =>
+    RustLib.instance.api.crateApiLibraryMachineFolder(
+      server: server,
+      path: path,
+    );
 
 /// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
 /// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
@@ -1239,6 +1277,28 @@ class LibraryRead {
           status == other.status;
 }
 
+/// A folder of a server's machine, as its dialog shows it: its path, its parent (none at the
+/// top), its folders.
+class MachineFolder {
+  final String path;
+  final String? parent;
+  final List<ServerFolder> folders;
+
+  const MachineFolder({required this.path, this.parent, required this.folders});
+
+  @override
+  int get hashCode => path.hashCode ^ parent.hashCode ^ folders.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MachineFolder &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          parent == other.parent &&
+          folders == other.folders;
+}
+
 /// The server machine's load and temperatures as the page shows them to its owners
 /// (`server-details.html`): the CPU's, each GPU's, the sensors worth showing.
 class MachineShown {
@@ -1385,6 +1445,10 @@ sealed class PeopleIntent with _$PeopleIntent {
 
   /// The library checked for damage.
   const factory PeopleIntent.startScrub() = PeopleIntent_StartScrub;
+
+  /// The library written to a folder of the server's machine (`path`), with the family's tags.
+  const factory PeopleIntent.exportLibrary({required String path}) =
+      PeopleIntent_ExportLibrary;
 }
 
 /// A temperature sensor, written.
@@ -1412,6 +1476,25 @@ class SensorShown {
           label == other.label &&
           celsiusText == other.celsiusText &&
           hot == other.hot;
+}
+
+/// A folder of a server's machine, by its path there, and its name.
+class ServerFolder {
+  final String path;
+  final String name;
+
+  const ServerFolder({required this.path, required this.name});
+
+  @override
+  int get hashCode => path.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServerFolder &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          name == other.name;
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.

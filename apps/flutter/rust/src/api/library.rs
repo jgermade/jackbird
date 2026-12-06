@@ -27,6 +27,7 @@
 use crate::frb_generated::StreamSink;
 use crate::landing::Source;
 use crate::playing::{File, Files, Playing, Tell};
+use crate::served::Served;
 use flutter_rust_bridge::frb;
 use jackbird_api::{CoverJson, cover_name, cover_ref};
 use jackbird_ui_engine::Text;
@@ -1145,6 +1146,8 @@ pub enum PeopleIntent {
     TakeSnapshot,
     /// The library checked for damage.
     StartScrub,
+    /// The library written to a folder of the server's machine (`path`), with the family's tags.
+    ExportLibrary { path: String },
 }
 
 impl From<PeopleIntent> for PeopleAct {
@@ -1209,29 +1212,9 @@ impl From<PeopleIntent> for PeopleAct {
             PeopleIntent::EmptyTrash => PeopleAct::EmptyTrash,
             PeopleIntent::TakeSnapshot => PeopleAct::TakeSnapshot,
             PeopleIntent::StartScrub => PeopleAct::StartScrub,
+            PeopleIntent::ExportLibrary { path } => PeopleAct::ExportLibrary { path },
         }
     }
-}
-
-/// How the session file names a root whose music is on a server: `jackbird-server:<shelf>|<address>`
-/// (no shelf: one's own).
-const SERVER_MARK: &str = "jackbird-server:";
-
-fn server_mark(server: &str, shelf: Option<u64>) -> String {
-    format!(
-        "{SERVER_MARK}{}|{server}",
-        shelf.map(|shelf| shelf.to_string()).unwrap_or_default()
-    )
-}
-
-fn server_of_mark(path: &str) -> Option<(String, Option<u64>)> {
-    let (shelf, server) = path.strip_prefix(SERVER_MARK)?.split_once('|')?;
-    let shelf = if shelf.is_empty() {
-        None
-    } else {
-        Some(shelf.parse().ok()?)
-    };
-    Some((server.to_string(), shelf))
 }
 
 /// The outputs in the order the engine gave them (its native effects finish on threads of their own).
@@ -1258,8 +1241,8 @@ pub(crate) struct Bridge {
     playback: Mutex<Option<PathBuf>>,
     /// The files dropped from the system, by the handle the engine knows them by.
     dropped: Mutex<HashMap<String, PathBuf>>,
-    /// The roots whose music is on a server (its address, and someone's shelf), by root.
-    servers: Mutex<HashMap<String, (String, Option<u64>)>>,
+    /// The roots whose music is on a server (its library, or a folder of its machine), by root.
+    servers: Mutex<HashMap<String, Served>>,
     /// Where a server's songs are downloaded to be played (beside the session; emptied at start).
     songs: Mutex<Option<PathBuf>>,
     /// The songs being downloaded, by their queue key.
@@ -1370,13 +1353,8 @@ impl Bridge {
                 if let Some(keeping) = held(&self.keeping).as_ref() {
                     let paths = held(&self.paths);
                     let servers = held(&self.servers);
-                    // A root on a server is kept by its address (and shelf), reopened as it was.
-                    let path_of = |id: &str| {
-                        paths
-                            .get(id)
-                            .cloned()
-                            .or_else(|| servers.get(id).map(|(server, shelf)| server_mark(server, *shelf)))
-                    };
+                    // A root on a server is kept by its address (and shelf, or folder), reopened as it was.
+                    let path_of = |id: &str| paths.get(id).cloned().or_else(|| servers.get(id).map(Served::mark));
                     // Not kept this time: the last one stays, and the next change tries again.
                     let _ = keeping.keep(session, path_of);
                 }
@@ -1388,7 +1366,7 @@ impl Bridge {
                 let server = held(&self.servers).remove(root);
                 let label = held(&self.labels).remove(root);
                 // Remembered as closed lately, where it was as the session keeps it.
-                let saved = path.or_else(|| server.map(|(server, shelf)| server_mark(&server, shelf)));
+                let saved = path.or_else(|| server.map(|served| served.mark()));
                 if let (Some(saved), Some(label)) = (saved, label) {
                     self.remember_closed(label, saved);
                 }
@@ -1560,42 +1538,61 @@ impl Bridge {
         }]);
     }
 
-    /// Adds the music on a server as a root (in front, or behind as a session restores): one's
-    /// own, or someone's shared with one (`shelf`). Its effects are asked there by the host.
-    fn add_server(
-        &self,
-        server: &str,
-        shelf: Option<u64>,
-        label: String,
-        kept: Option<KeptRoot>,
-        activate: bool,
-    ) -> String {
+    /// Adds the music on a server as a root (in front, or behind as a session restores): its
+    /// library (one's own, or someone's shared with one), or a folder of its machine. Its effects
+    /// are asked there by the host.
+    fn add_served(&self, served: Served, label: String, kept: Option<KeptRoot>, activate: bool) -> String {
+        // Open already (a session restored it, the person opened it before): that tab.
+        if kept.is_none() {
+            let open = held(&self.servers)
+                .iter()
+                .find(|(_, one)| **one == served)
+                .map(|(id, _)| id.clone());
+            if let Some(id) = open {
+                if activate {
+                    self.tell(Intent::SelectRoot { root: id.clone() });
+                }
+                return id;
+            }
+        }
         let id = kept.as_ref().map_or_else(made_id, |kept| kept.id.clone());
         let label = kept.as_ref().map_or(label, |kept| kept.label.clone());
-        self.host.on_server(id.clone(), server, shelf);
-        held(&self.servers).insert(id.clone(), (server.to_string(), shelf));
-        self.forget_closed(&server_mark(server, shelf));
+        let caps = match &served {
+            Served::Library { server, shelf } => {
+                self.host.on_server(id.clone(), server, *shelf);
+                Caps {
+                    listed: true,
+                    family: true,
+                    shared: shelf.is_some(),
+                    ..Caps::default()
+                }
+            }
+            // Read as a folder of this device is, one song at a time.
+            Served::Folder { server, path } => {
+                self.host.on_server_folder(id.clone(), server, path);
+                Caps::default()
+            }
+        };
+        held(&self.servers).insert(id.clone(), served.clone());
+        self.forget_closed(&served.mark());
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
             label,
-            caps: Caps {
-                listed: true,
-                family: true,
-                shared: shelf.is_some(),
-                ..Caps::default()
-            },
+            caps,
             view: kept.as_ref().map(|kept| kept.view),
             expanded_albums: kept.as_ref().map_or_else(Vec::new, |kept| kept.expanded_albums.clone()),
             active_row_key: kept.and_then(|kept| kept.active_row_key),
             activate,
         }));
         self.deliver(sent);
-        // Its plays are counted there, and one's own acts on its songs asked there.
-        self.tell(Intent::RootOnServer {
-            root: id.clone(),
-            server: server.to_string(),
-            shelf,
-        });
+        // A library's plays are counted there, and one's own acts on its songs asked there.
+        if let Served::Library { server, shelf } = served {
+            self.tell(Intent::RootOnServer {
+                root: id.clone(),
+                server,
+                shelf,
+            });
+        }
         id
     }
 
@@ -1716,15 +1713,84 @@ pub fn open_library_folder(path: String) -> Result<String, String> {
 /// Opens the music on a server as a tab in front: one's own (`shelf` none), or someone's shared
 /// with one; named `label`. Its id.
 pub fn open_server_library(server: String, shelf: Option<u64>, label: String) -> Result<String, String> {
-    Ok(bridge()?.add_server(&server, shelf, label, None, true))
+    Ok(bridge()?.add_served(Served::Library { server, shelf }, label, None, true))
+}
+
+/// A folder of a server's machine (by its path there), opened there (an owner's choice: the
+/// service keeps it open for everyone) and as a tab in front, named as the server names it: its
+/// root's id.
+pub fn open_server_folder(server: String, path: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    let opened = bridge
+        .host
+        .send_server(&server, "roots", serde_json::json!({ "path": path }))?;
+    let path = opened["path"].as_str().unwrap_or(&path).to_string();
+    let label = opened["name"].as_str().unwrap_or_default().to_string();
+    Ok(bridge.add_served(Served::Folder { server, path }, label, None, true))
+}
+
+/// A folder a server has open already, as a tab named `label` (in front when `activate`): its
+/// root's id.
+pub fn show_server_folder(server: String, path: String, label: String, activate: bool) -> Result<String, String> {
+    Ok(bridge()?.add_served(Served::Folder { server, path }, label, None, activate))
+}
+
+/// A folder of a server's machine, by its path there, and its name.
+pub struct ServerFolder {
+    pub path: String,
+    pub name: String,
+}
+
+/// The folders a server has open (its owners opened them for everyone), with the session kept
+/// for it.
+pub fn server_folders(server: String) -> Result<Vec<ServerFolder>, String> {
+    let answer = bridge()?.host.ask_server(&server, "roots")?;
+    Ok(folders_in(&answer))
+}
+
+fn folders_in(answer: &serde_json::Value) -> Vec<ServerFolder> {
+    answer
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|folder| {
+            Some(ServerFolder {
+                path: folder["path"].as_str()?.to_string(),
+                name: folder["name"].as_str().unwrap_or_default().to_string(),
+            })
+        })
+        .collect()
+}
+
+/// A folder of a server's machine, as its dialog shows it: its path, its parent (none at the
+/// top), its folders.
+pub struct MachineFolder {
+    pub path: String,
+    pub parent: Option<String>,
+    pub folders: Vec<ServerFolder>,
+}
+
+/// The folders in a folder of a server's machine (its owners'), the person's home there when no
+/// path is given (`folders`).
+pub fn machine_folder(server: String, path: Option<String>) -> Result<MachineFolder, String> {
+    let asked = match &path {
+        Some(path) => format!("folders?path={}", jackbird_ui_engine_host::server_root::encode(path)),
+        None => "folders".to_string(),
+    };
+    let answer = bridge()?.host.ask_server(&server, &asked)?;
+    Ok(MachineFolder {
+        path: answer["path"].as_str().unwrap_or_default().to_string(),
+        parent: answer["parent"].as_str().map(str::to_string),
+        folders: folders_in(&answer["folders"]),
+    })
 }
 
 /// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
 /// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
 pub fn reopen_recent(saved: String, label: String) -> Result<String, String> {
     let bridge = bridge()?;
-    if let Some((server, shelf)) = server_of_mark(&saved) {
-        return Ok(bridge.add_server(&server, shelf, label, None, true));
+    if let Some(served) = Served::of_mark(&saved) {
+        return Ok(bridge.add_served(served, label, None, true));
     }
     bridge
         .add_folder(&saved, None, true)
@@ -1837,8 +1903,8 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     }
     for folder in kept.roots {
         // Music on a server: reopened as it was (asked there once someone is in).
-        if let Some((server, shelf)) = server_of_mark(&folder.path) {
-            reopened.push(bridge.add_server(&server, shelf, String::new(), Some(folder.root), false));
+        if let Some(served) = Served::of_mark(&folder.path) {
+            reopened.push(bridge.add_served(served, String::new(), Some(folder.root), false));
             continue;
         }
         // A folder gone (unplugged, deleted) is not reopened: the next keep forgets it.

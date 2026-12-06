@@ -6,11 +6,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter/widgets.dart' show Size, TextDirection, TextScaler, TextStyle, ValueKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/deck/deck.dart' show DeckKey;
 import 'package:jackbird/library/add_music.dart';
+import 'package:jackbird/library/machine_folder.dart';
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
@@ -22,6 +23,39 @@ const closed = [
   ClosedRoot(label: 'Vinyl rips', saved: '/music/Vinyl rips'),
   ClosedRoot(label: "Ana's music", saved: 'jackbird-server:2|https://music.example.org'),
 ];
+
+/// Someone in on the server, as `role`.
+AccountView inAs(Role role) => AccountView(
+  active: true,
+  signin: true,
+  me: Me(id: BigInt.two, name: 'Jo', email: 'jo@example.org', confirmed: true, role: role, enabled: true),
+  smtp: true,
+  address: 'https://music.example.org',
+  needed: false,
+  step: SignInStep.email,
+  email: '',
+  busy: false,
+  loading: false,
+  sessions: const [],
+  passkeys: const [],
+  keys: const [],
+  newKey: '',
+);
+
+/// The server machine's folders: the person's home, its music (nothing in it), and up.
+const home = MachineFolder(
+  path: '/home/jo',
+  parent: '/home',
+  folders: [
+    ServerFolder(path: '/home/jo/Music', name: 'Music'),
+    ServerFolder(path: '/home/jo/Videos', name: 'Videos'),
+  ],
+);
+const machine = {
+  null: home,
+  '/home/jo': home,
+  '/home/jo/Music': MachineFolder(path: '/home/jo/Music', parent: '/home/jo', folders: []),
+};
 
 AddProgress going({required int done, String current = '', AddReport? report}) => AddProgress(
   done: done,
@@ -220,4 +254,63 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('add-music')), findsNothing);
   }, skip: lib == null);
+
+  testWidgets('"Open", for the owners of the server one is in: a folder of its machine gone into and opened there', (
+    tester,
+  ) async {
+    final model = await draw(tester);
+    model
+      ..home = 'https://music.example.org'
+      ..machineFolders = machine
+      ..apply([LibraryPatch.account(inAs(Role.owner))]);
+    await press(tester, 'open-sources');
+    expect(find.text('Choose a folder of music.example.org…'), findsOneWidget);
+    await press(tester, 'open-server-folder');
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsOneWidget);
+    expect(find.text('/home/jo'), findsOneWidget);
+    expect(find.text('Videos'), findsOneWidget);
+    await press(tester, 'machine-folder:/home/jo/Music');
+    expect(find.text('/home/jo/Music'), findsOneWidget);
+    expect(find.text('No folders here.'), findsOneWidget);
+    await press(tester, 'machine-folder-up');
+    expect(find.text('/home/jo'), findsOneWidget);
+    // Up from the home: no such folder here; said, and it stays where it was.
+    await press(tester, 'machine-folder-up');
+    expect(find.byKey(const ValueKey('machine-folder-problem')), findsOneWidget);
+    expect(find.text('/home/jo'), findsOneWidget);
+    await press(tester, 'machine-folder:/home/jo/Music');
+
+    // Refused there: said in the dialog, which stays.
+    model.openRefused = 'Permission denied';
+    await press(tester, 'machine-folder-open');
+    expect(find.text('Permission denied'), findsOneWidget);
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsOneWidget);
+    model.openRefused = null;
+    await press(tester, 'machine-folder-open');
+    expect(model.openedFolders, ['/home/jo/Music']);
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('sources-dialog')), findsNothing, reason: 'closed once it is open');
+
+    // Cancelled: nothing opened, "Open" still there.
+    await press(tester, 'open-sources');
+    await press(tester, 'open-server-folder');
+    await press(tester, 'machine-folder-cancel');
+    expect(find.byKey(const ValueKey('sources-dialog')), findsOneWidget);
+    expect(model.openedFolders, hasLength(1));
+    await press(tester, 'dialog-close');
+
+    // Not for an editor.
+    model.apply([LibraryPatch.account(inAs(Role.editor))]);
+    await press(tester, 'open-sources');
+    expect(find.byKey(const ValueKey('open-server-folder')), findsNothing);
+  }, skip: lib == null);
+
+  test("a path's end shown where it does not fit", () {
+    const style = TextStyle(fontSize: 10);
+    String tail(String text, double width) =>
+        TailText.tail(text, style, width, TextDirection.ltr, TextScaler.noScaling);
+    expect(tail('/home/jo', 200), '/home/jo');
+    expect(tail('abcdefghij', 50), '…ghij');
+    expect(tail('abcdefghij', 5), '…');
+  });
 }
