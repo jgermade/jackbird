@@ -168,4 +168,8 @@ abstract final class Glyphs {
       '<path d="M2.5 12h11M2.5 8h6M2.5 4h4.5M10 2l3.5 3.5M13.5 2 10 5.5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
   static const close =
       '<path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>';
+
+  /// Preferences: sliders (the web's General section's icon).
+  static const preferences =
+      '<path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h9M10.5 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M5.5 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12.5 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
 }

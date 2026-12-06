@@ -34,14 +34,13 @@ use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::roles::Role;
-use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::TextField;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
     KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice, Outcome, Patch,
-    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerAct,
-    ServerView, Settings, ShelfPatch, Writing,
+    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView, Replace, RootView,
+    Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine::library::{CopyResult, SongSource};
 use jackbird_ui_engine::library::{Direction, PlaylistMode};
@@ -95,6 +94,14 @@ pub enum LibraryPatch {
     /// The music to keep across a restart, as JSON ("" for none): given back by `RestorePlayback`.
     KeepPlayback {
         /// What to keep.
+        saved: String,
+    },
+    /// The preferences, for the app to apply its parts and keep in `preferences.json` (`saved`,
+    /// their JSON, which `RestorePreferences` reads back): once restored, and whenever they change.
+    Preferences {
+        /// The preferences.
+        preferences: Preferences,
+        /// Them as JSON.
         saved: String,
     },
     /// A track played (past half of it, or four minutes): counted where its root counts plays.
@@ -251,6 +258,10 @@ impl From<Patch> for LibraryPatch {
             Patch::Player { act } => LibraryPatch::Player { act },
             Patch::Played { root, path } => LibraryPatch::Played { root, path },
             Patch::KeepPlayback { saved } => LibraryPatch::KeepPlayback { saved },
+            Patch::Preferences(preferences) => LibraryPatch::Preferences {
+                saved: serde_json::to_string(&preferences).unwrap_or_default(),
+                preferences: *preferences,
+            },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
             Patch::Dialog(view) => LibraryPatch::Dialog {
                 open: view.open,
@@ -473,13 +484,14 @@ pub enum LibraryIntent {
         /// The text kept.
         saved: Option<String>,
     },
-    /// How one song follows another.
-    Sound {
-        /// The way.
-        transition: Transition,
-        /// The crossfade's length, in seconds.
-        crossfade_seconds: f64,
+    /// The preferences the app kept (`preferences.json`'s text, as a `Preferences` patch wrote
+    /// it), handed over once at start: from then on they are sent. Read leniently.
+    RestorePreferences {
+        /// The text kept ("" for none).
+        saved: String,
     },
+    /// Some preferences changed: the fields given.
+    Prefer(PreferencesChange),
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
     AnswerReplace {
         /// Keep, save first, or replace.
@@ -696,11 +708,9 @@ pub enum LibraryIntent {
         /// The job.
         job: u64,
     },
-    /// Where the lookup looks, and Discogs' token.
-    LookupSettings {
-        /// The sources.
-        sources: Vec<LookupSource>,
-        /// The token ("" for none).
+    /// Discogs' token ("" for none).
+    LookupToken {
+        /// The token.
         token: String,
     },
     /// A source of the lookup ticked or not.
@@ -799,13 +809,10 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::TrackProgress { key, at, length } => Intent::TrackProgress { key, at, length },
             LibraryIntent::TurnRepeat => Intent::TurnRepeat,
             LibraryIntent::RestorePlayback { saved } => Intent::RestorePlayback { saved },
-            LibraryIntent::Sound {
-                transition,
-                crossfade_seconds,
-            } => Intent::Sound {
-                transition: serde_json::to_value(transition).unwrap_or_default(),
-                crossfade_seconds: crossfade_seconds.into(),
+            LibraryIntent::RestorePreferences { saved } => Intent::RestorePreferences {
+                saved: serde_json::from_str(&saved).unwrap_or_default(),
             },
+            LibraryIntent::Prefer(change) => Intent::Prefer(change),
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
             LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },
@@ -869,7 +876,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ReadDropNames => Intent::ReadDropNames,
             LibraryIntent::CloseDrop => Intent::CloseDrop,
             LibraryIntent::ConfirmDrop { job } => Intent::ConfirmDrop { job },
-            LibraryIntent::LookupSettings { sources, token } => Intent::LookupSettings { sources, token },
+            LibraryIntent::LookupToken { token } => Intent::LookupToken { token },
             LibraryIntent::ToggleLookupSource { source, on } => Intent::ToggleLookupSource { source, on },
             LibraryIntent::LookupTerms { album, artist } => Intent::LookupTerms { album, artist },
             LibraryIntent::SearchReleases => Intent::SearchReleases,

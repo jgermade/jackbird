@@ -10,7 +10,7 @@
 //! tracks, and the root's playlists, each written (step 4). The queue and the player follow through
 //! [`Patch::Renamed`] (P4 moves them), and `.meta/` is written. "Name → tags" is step 1's save.
 
-use super::{Effect, Kind, Library, Notice, Outcome, Patch, Request, Track, Writing};
+use super::{Effect, Kind, Library, Notice, Outcome, Patch, PreferencesChange, Request, Track, Writing};
 use crate::domain::rename::{
     ReadPlan, ReadStatus, RenamePlan, RenameStatus, fill_pattern, pattern_reader, plan_reads, plan_renames,
     read_subject,
@@ -89,8 +89,8 @@ pub(super) struct Job {
 
 /// The tab's state.
 pub(super) struct Renamer {
-    pattern: String,
-    direction: Direction,
+    pub(super) pattern: String,
+    pub(super) direction: Direction,
     pub(super) job: Option<Job>,
 }
 
@@ -167,11 +167,17 @@ impl Library {
     }
 
     pub(super) fn rename_pattern(&mut self, pattern: String) {
-        self.renamer.pattern = pattern;
+        self.prefer(PreferencesChange {
+            rename_pattern: Some(pattern),
+            ..PreferencesChange::default()
+        });
     }
 
     pub(super) fn rename_direction(&mut self, direction: Direction) {
-        self.renamer.direction = direction;
+        self.prefer(PreferencesChange {
+            rename_direction: Some(direction),
+            ..PreferencesChange::default()
+        });
     }
 
     /// The tab as it shows now: empty unless the dialog shows it.

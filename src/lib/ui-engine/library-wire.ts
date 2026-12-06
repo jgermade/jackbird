@@ -5,7 +5,8 @@
 // writes_it`) and by this app's use.
 
 import type { Levels } from "../../helpers/levels";
-import type { AudioProps, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { OutputKind } from "../../helpers/output";
+import type { AudioProps, Density, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
@@ -218,7 +219,8 @@ export type LibraryIntent =
   | { type: "cueCurrent" }
   | { type: "setQueue"; queue?: PlaybackQueue | null; index?: number; repeat?: Repeat }
   | { type: "restorePlayback"; saved?: string | null }
-  | { type: "sound"; transition?: unknown; crossfadeSeconds?: unknown }
+  | { type: "restorePreferences"; saved: Record<string, unknown> }
+  | ({ type: "prefer" } & PreferencesChange)
   | { type: "trackProgress"; key: string; at: number; length: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
@@ -266,7 +268,7 @@ export type LibraryIntent =
   | { type: "askCopy"; root: string; tracks: string[]; label: string }
   | { type: "closeCopy" }
   | { type: "copyTo"; root: string }
-  | { type: "lookupSettings"; sources: LookupSource[]; token: string }
+  | { type: "lookupToken"; token: string }
   | { type: "toggleLookupSource"; source: LookupSource; on: boolean }
   | { type: "lookupTerms"; album?: string | null; artist?: string | null }
   | { type: "searchReleases" }
@@ -295,9 +297,38 @@ export type LibraryIntent =
 export type Settings = {
   labels: { unknownArtist: string; unknownAlbum: string; variousArtists: string; missing: string; liked: string; allSongs: string; locale: string };
   untitled: string;
+};
+
+/**
+ * The person's preferences (library/preferences.rs): sent once restored (`restorePreferences`, read
+ * leniently from what this page kept) and whenever they change, for the page to apply its parts and
+ * keep. `language` is "" for the browser's.
+ */
+export type Preferences = {
+  tone: Theme | "auto";
+  language: string;
+  density: Density;
+  shownViews: LibraryView[];
   songsInFolders: boolean;
   songsInViews: boolean;
+  spectrumLook: SpectrumLook;
+  peakFall: PeakFall;
+  autoMini: boolean;
+  transition: Transition;
+  crossfadeSeconds: number;
+  output: OutputKind;
+  outputDevice: string;
+  bitPerfect: boolean;
+  renamePattern: string;
+  renameDirection: Direction;
+  dropPattern: string;
+  dropReadPattern: string;
+  dropCompilationPattern: string;
+  lookupSources: LookupSource[];
 };
+
+/** What `prefer` changes: the fields given (`showView`: one view's key on or off; the last one shown stays). */
+export type PreferencesChange = Partial<Preferences> & { showView?: { view: LibraryView; on: boolean } };
 
 /** What a `play` does with the tracks it finds; `list` only hands them back. */
 export type How = "play" | "next" | "end" | "cue" | "list";
@@ -438,6 +469,7 @@ export type LibraryPatch =
   | { part: "player"; act: PlayerAct }
   | { part: "played"; root: string; path: string }
   | { part: "keepPlayback"; saved: string }
+  | ({ part: "preferences" } & Preferences)
   | ({ part: "account" } & AccountView)
   | ({ part: "people" } & PeopleView)
   | ({ part: "server" } & ServerView)

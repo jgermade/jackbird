@@ -20,7 +20,7 @@ import { fileBytes } from "./file-bytes";
 import { ipods, lookForIpods, reloadIpod } from "./ipod";
 import { library } from "./library";
 import { isDesktop } from "./platform";
-import { STORAGE_KEYS, readStored, writeStored } from "./storage";
+import { STORAGE_KEYS, readStored } from "./storage";
 import { readBlobTags, readTags, writeTags } from "./tags";
 import { uploadToLibrary } from "./sources/service";
 import { act, dispatch, drops, job, onLand } from "./ui-engine/library";
@@ -40,11 +40,10 @@ export const dropping = $reactive({
   bytesSent: 0
 });
 
+// Read at once from what this browser kept, which the engine was handed too (lib/preferences.ts);
+// it keeps them, with the preferences, when they change.
 const tellPatterns = (): void =>
   act({ type: "dropPatterns", pattern: dropping.pattern, readPattern: dropping.readPattern, compilationPattern: dropping.compilationPattern });
-
-// The engine works with what was kept.
-tellPatterns();
 
 /** The dropped songs' bytes, by handle, while their dialog is open. */
 const files = new Map<string, File>();
@@ -170,20 +169,17 @@ export async function drop(event: DragEvent): Promise<void> {
 /** The pattern the paths are made by, kept for the next time. */
 export function setDropPattern(pattern: string): void {
   dropping.pattern = pattern;
-  writeStored(STORAGE_KEYS.dropPattern, pattern);
   tellPatterns();
 }
 
 /** The pattern the compilations' paths are made by, kept for the next time. */
 export function setCompilationPattern(pattern: string): void {
   dropping.compilationPattern = pattern;
-  writeStored(STORAGE_KEYS.dropCompilationPattern, pattern);
   tellPatterns();
 }
 
 export function setReadPattern(pattern: string): void {
   dropping.readPattern = pattern;
-  writeStored(STORAGE_KEYS.dropReadPattern, pattern);
   tellPatterns();
 }
 

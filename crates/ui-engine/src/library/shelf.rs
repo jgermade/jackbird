@@ -34,28 +34,13 @@ const LAYOUT_EVERY_MS: f64 = 250.0;
 const LAYOUT_SHARE: f64 = 3.0;
 
 /// What the shelf is laid out with: the interface's words and preferences.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// The views' words, and the language.
     pub labels: ViewLabels,
     /// An album without a title.
     pub untitled: String,
-    /// Files' tree shows the songs.
-    pub songs_in_folders: bool,
-    /// The other views' tree shows the songs.
-    pub songs_in_views: bool,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            labels: ViewLabels::default(),
-            untitled: String::new(),
-            songs_in_folders: true,
-            songs_in_views: true,
-        }
-    }
 }
 
 /// What a click on a group's song plays with: a track's album, or its artist.
@@ -293,9 +278,9 @@ impl Library {
             view => self.view_rows(root, view, &Expanded::Keys(root.expanded_albums.clone())),
         };
         let songs = if root.view == LibraryView::Files {
-            self.settings.songs_in_folders
+            self.prefs.now.songs_in_folders
         } else {
-            self.settings.songs_in_views
+            self.prefs.now.songs_in_views
         };
         let songless = (!songs).then(|| {
             without_songs(

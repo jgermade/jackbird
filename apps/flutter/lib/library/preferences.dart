@@ -1,0 +1,290 @@
+// Preferences (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 1): the engine's
+// (crates/ui-engine's library/preferences.rs), as the web's dialog shows them, in its sections:
+// General (the tone, the rows, the language), Library (the views shown, the songs in the tree,
+// where the lookup looks) and Sound (between songs). Each change is the engine's `prefer`; what it
+// sends back is drawn, and kept in `preferences.json` (main.dart).
+
+import 'dart:io' show Platform;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../deck/deck.dart';
+import '../engine/library.dart';
+import '../src/rust/api/library_wire.dart';
+import 'form.dart';
+import 'frame.dart';
+import 'lookup.dart' show sourceName;
+
+/// Whether the app is dark: `JACKBIRD_TONE` (silver, graphite: the Deck's screenshots), else the
+/// tone chosen in Preferences, else the system's.
+bool darkFor(LibraryModel model, BuildContext context) => switch (Platform.environment['JACKBIRD_TONE']) {
+  'graphite' => true,
+  'silver' => false,
+  _ => switch (model.preferences?.tone) {
+    Tone.dark => true,
+    Tone.light => false,
+    _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+  },
+};
+
+/// The Deck's tone for the app.
+DeckTone toneFor(LibraryModel model, BuildContext context) =>
+    darkFor(model, context) ? DeckTone.graphite : DeckTone.silver;
+
+/// The views in their order, as the library's head has them.
+const views = [
+  LibraryView.files,
+  LibraryView.playlists,
+  LibraryView.artists,
+  LibraryView.albumsByArtist,
+  LibraryView.albums,
+  LibraryView.compilations,
+];
+
+/// Opens Preferences: a dialog on a computer, a sheet on a phone. Done once it is closed.
+Future<void> showPreferences(BuildContext context, {required LibraryModel model, required bool phone}) {
+  final root = Deck.of(context).root;
+  // Drawn in the tone chosen: it changes as it is chosen.
+  Widget drawn(BuildContext context) => ListenableBuilder(
+    listenable: model,
+    builder: (context, _) => Deck(
+      tone: toneFor(model, context),
+      root: root,
+      child: PreferencesPanel(model: model, onClose: () => Navigator.of(context).pop()),
+    ),
+  );
+  if (phone) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: toneFor(model, context).surface,
+      builder: (context) => FractionallySizedBox(heightFactor: .9, child: drawn(context)),
+    );
+  }
+  return showDialog<void>(
+    context: context,
+    builder: (context) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: root * 40, maxHeight: MediaQuery.sizeOf(context).height * .85),
+        child: drawn(context),
+      ),
+    ),
+  );
+}
+
+/// The sections of Preferences.
+enum Section { general, library, sound }
+
+/// Preferences: its sections as tabs, the open one's settings under them.
+class PreferencesPanel extends StatefulWidget {
+  const PreferencesPanel({super.key, required this.model, this.onClose});
+  final LibraryModel model;
+  final VoidCallback? onClose;
+
+  @override
+  State<PreferencesPanel> createState() => _PreferencesPanelState();
+}
+
+class _PreferencesPanelState extends State<PreferencesPanel> {
+  Section section = Section.general;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    final now = model.preferences;
+    return DialogFrame(
+      eyebrow: words('app.name'),
+      title: words('preferences.title'),
+      onClose: widget.onClose,
+      closeLabel: words('preferences.close'),
+      tabs: DeckChoice<Section>(
+        id: 'preferences-section',
+        options: [for (final one in Section.values) (one, words('preferences.section.${one.name}'))],
+        value: section,
+        onChanged: (one) => setState(() => section = one),
+      ),
+      child: now == null
+          ? const SizedBox.shrink()
+          : switch (section) {
+              Section.general => general(context, now),
+              Section.library => library(context, now),
+              Section.sound => sound(context, now),
+            },
+    );
+  }
+
+  /// A setting: its legend, its control, and what it does.
+  Widget setting(BuildContext context, String legend, Widget control, {String hint = ''}) => Padding(
+    padding: EdgeInsets.only(bottom: context.rem(DeckRem.space4)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DeckText.legend(context, legend),
+        SizedBox(height: context.rem(DeckRem.space1)),
+        control,
+        if (hint.isNotEmpty) note(context, hint),
+      ],
+    ),
+  );
+
+  void prefer(PreferencesChange change) => widget.model.prefer(change);
+
+  Widget general(BuildContext context, Preferences now) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      setting(
+        context,
+        words('preferences.appearance'),
+        DeckChoice<Tone>(
+          id: 'tone',
+          options: [for (final tone in Tone.values) (tone, words('preferences.tone.${tone.name}'))],
+          value: now.tone,
+          onChanged: (tone) => prefer(PreferencesChange(tone: tone)),
+        ),
+      ),
+      setting(
+        context,
+        words('preferences.density'),
+        DeckChoice<Density>(
+          id: 'density',
+          options: [for (final density in Density.values) (density, words('preferences.density.${density.name}'))],
+          value: now.density,
+          onChanged: (density) => prefer(PreferencesChange(density: density)),
+        ),
+        hint: words('preferences.densityHint'),
+      ),
+      setting(
+        context,
+        words('preferences.language'),
+        DeckChoice<String>(
+          id: 'language',
+          // The system's when none was chosen.
+          options: const [('en', 'English'), ('es', 'Español')],
+          value: language(),
+          onChanged: (language) => prefer(PreferencesChange(language: language)),
+        ),
+        hint: words('preferences.languageHint'),
+      ),
+    ],
+  );
+
+  Widget library(BuildContext context, Preferences now) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      setting(
+        context,
+        words('preferences.views'),
+        Wrap(
+          spacing: context.rem(DeckRem.space3),
+          runSpacing: context.rem(DeckRem.space1),
+          children: [
+            for (final view in views)
+              DeckCheck(
+                key: ValueKey('view:${view.name}'),
+                label: words('views.${view.name}'),
+                on: now.shownViews.contains(view),
+                // The last one shown stays.
+                onChanged: now.shownViews.length == 1 && now.shownViews.contains(view)
+                    ? null
+                    : (on) => prefer(
+                        PreferencesChange(
+                          showView: ShowView(view: view, on_: on),
+                        ),
+                      ),
+              ),
+          ],
+        ),
+        hint: words('preferences.viewsHint'),
+      ),
+      setting(
+        context,
+        words('preferences.songsInFolders'),
+        DeckCheck(
+          key: const ValueKey('songs-in-folders'),
+          label: words(now.songsInFolders ? 'preferences.songsInFoldersOn' : 'preferences.songsInFoldersOff'),
+          on: now.songsInFolders,
+          onChanged: (on) => prefer(PreferencesChange(songsInFolders: on)),
+        ),
+      ),
+      setting(
+        context,
+        words('preferences.songsInViews'),
+        DeckCheck(
+          key: const ValueKey('songs-in-views'),
+          label: words(now.songsInViews ? 'preferences.songsInViewsOn' : 'preferences.songsInViewsOff'),
+          on: now.songsInViews,
+          onChanged: (on) => prefer(PreferencesChange(songsInViews: on)),
+        ),
+      ),
+      setting(
+        context,
+        words('lookup.sources'),
+        Wrap(
+          spacing: context.rem(DeckRem.space3),
+          children: [
+            for (final source in LookupSource.values)
+              DeckCheck(
+                key: ValueKey('source:${source.name}'),
+                label: sourceName(source),
+                on: now.lookupSources.contains(source),
+                // One at least.
+                onChanged: now.lookupSources.length == 1 && now.lookupSources.contains(source)
+                    ? null
+                    : (on) => prefer(
+                        PreferencesChange(
+                          lookupSources: [
+                            for (final one in LookupSource.values)
+                              if (one == source ? on : now.lookupSources.contains(one)) one,
+                          ],
+                        ),
+                      ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget sound(BuildContext context, Preferences now) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      setting(
+        context,
+        words('transition.label'),
+        DeckChoice<Transition>(
+          id: 'transition',
+          options: [for (final way in Transition.values) (way, words('transition.${way.name}'))],
+          value: now.transition,
+          onChanged: (way) => prefer(PreferencesChange(transition: way)),
+        ),
+        hint: words('transition.${now.transition.name}Hint'),
+      ),
+      if (now.transition == Transition.crossfade)
+        setting(
+          context,
+          words('transition.seconds'),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('crossfade-seconds'),
+                  value: now.crossfadeSeconds,
+                  min: 1,
+                  max: 12,
+                  divisions: 11,
+                  activeColor: context.tone.accent,
+                  onChanged: (seconds) => prefer(PreferencesChange(crossfadeSeconds: seconds.roundToDouble())),
+                ),
+              ),
+              Text(
+                words('transition.secondsValue', {'seconds': '${now.crossfadeSeconds.round()}'}),
+                style: DeckText.sans(context, color: context.tone.fgMuted),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}

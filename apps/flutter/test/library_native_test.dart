@@ -29,6 +29,8 @@ void main() {
     () async {
       await load();
       final model = library();
+      // Opened once the library answers (its first batch).
+      await model.started;
       final id = await model.open(folder!);
       final read = Completer<void>();
       void check() {

@@ -115,12 +115,16 @@ class FooterKeys extends StatelessWidget {
     required this.player,
     required this.queueOpen,
     required this.onQueue,
+    this.onPreferences,
   });
 
   final LibraryModel model;
   final PlayerModel player;
   final bool queueOpen;
   final VoidCallback onQueue;
+
+  /// Opens Preferences (a phone's: the tabs have no room for its key).
+  final VoidCallback? onPreferences;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +141,22 @@ class FooterKeys extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Transport(model: model, player: player),
-          QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.md),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onPreferences case final onPreferences?) ...[
+                DeckKey(
+                  key: const ValueKey('open-preferences'),
+                  label: words('preferences.open'),
+                  square: true,
+                  onPressed: onPreferences,
+                  child: const Glyph(Glyphs.preferences),
+                ),
+                SizedBox(width: context.rem(DeckRem.space1)),
+              ],
+              QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.md),
+            ],
+          ),
         ],
       ),
     );

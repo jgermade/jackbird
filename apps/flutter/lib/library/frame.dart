@@ -16,12 +16,17 @@ import '../src/rust/api/texts.dart' as texts;
 import '../src/rust/api/wire.dart' as wire;
 import 'dialogs.dart';
 import 'faceplate.dart';
+import 'preferences.dart';
 import 'queue.dart';
 import 'sheet.dart';
 import 'shelf.dart';
 
-/// The person's language, of those the catalogues have (locales/*.json): Spanish, else English.
-String language() => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es' ? 'es' : 'en';
+/// The person's language, of those the catalogues have (locales/*.json): the one chosen in
+/// Preferences, else the system's if Spanish, else English.
+String language() => switch (chosenLanguage) {
+  'en' || 'es' => chosenLanguage,
+  _ => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'es' ? 'es' : 'en',
+};
 
 /// A text the engine sent, in the person's language.
 String say(wire.Text text) => texts.say(text: text, language: language());
@@ -127,6 +132,13 @@ class _LibraryFrameState extends State<LibraryFrame> {
         end: [
           OpenKey(id: 'open-server', label: words('sources.serverTab'), onOpen: model.openServer),
           OpenKey(onOpen: widget.onOpen),
+          // On a phone, in the footer.
+          if (!phone)
+            OpenKey(
+              id: 'open-preferences',
+              label: words('preferences.title'),
+              onOpen: () => showPreferences(context, model: model, phone: phone),
+            ),
         ],
       ),
     );
@@ -201,7 +213,13 @@ class _LibraryFrameState extends State<LibraryFrame> {
               ),
             ),
             if (phone)
-              FooterKeys(model: model, player: player, queueOpen: queueOpen, onQueue: () => openQueue(context, phone)),
+              FooterKeys(
+                model: model,
+                player: player,
+                queueOpen: queueOpen,
+                onQueue: () => openQueue(context, phone),
+                onPreferences: () => showPreferences(context, model: model, phone: phone),
+              ),
           ],
         ),
       ),

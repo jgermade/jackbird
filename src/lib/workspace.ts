@@ -11,16 +11,22 @@ import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Sc
 import { t } from "./i18n";
 import { library } from "./library";
 import { nowPlaying } from "./player";
-import { preferences } from "./preferences";
+import { followPreferences, preferWith, preferences, preferencesKept } from "./preferences";
 import { ui } from "./ui";
-import { act, dispatch, shelf } from "./ui-engine/library";
+import { act, dispatch, onPreferences, shelf } from "./ui-engine/library";
 import type { AlbumView, How, ScopeView } from "./ui-engine/library-wire";
 
 import { Opaque } from "./opaque";
 
 export { Opaque };
 
-/** The words and preferences the engine lays the shelf out with, told again when they change. */
+// The preferences are the engine's (lib/preferences.ts): it is handed what this browser kept, and
+// told each change; this page follows and keeps what it sends.
+onPreferences(followPreferences);
+preferWith((change) => act({ type: "prefer", ...change }));
+act({ type: "restorePreferences", saved: preferencesKept() });
+
+/** The words the engine lays the shelf out with, told again when they change. */
 preferences.$effect(() => {
   void dispatch({
     type: "settings",
@@ -33,9 +39,7 @@ preferences.$effect(() => {
       allSongs: t("lists.allSongs"),
       locale: preferences.language
     },
-    untitled: t("album.untitled"),
-    songsInFolders: preferences.songsInFolders,
-    songsInViews: preferences.songsInViews
+    untitled: t("album.untitled")
   });
 });
 
