@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -254,5 +255,21 @@ void main() {
     await expectLater(model.measureBpm('nowhere', name), throwsA(anything), reason: 'a root not open');
     await model.send(LibraryIntent.closeRoot(root: id));
     data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 3: a crop's pixels written as a JPEG by the bridge, as the page's canvas writes one, and
+  // read back by Flutter at their size.
+  test('pixels drawn by the app are written as a JPEG natively', () async {
+    await load();
+    final model = library();
+    // 3 × 2, every pixel a blue.
+    final rgba = Uint8List.fromList([for (var i = 0; i < 6; i++) ...[0x33, 0x66, 0x99, 0xFF]]);
+    final jpeg = await model.jpegOf(rgba, 3, 2);
+    expect(jpeg.sublist(0, 2), [0xFF, 0xD8], reason: "a JPEG's mark");
+    final codec = await ui.instantiateImageCodec(jpeg);
+    final image = (await codec.getNextFrame()).image;
+    expect((image.width, image.height), (3, 2));
+    image.dispose();
+    await expectLater(model.jpegOf(Uint8List(5), 3, 2), throwsA(anything), reason: 'too few pixels');
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

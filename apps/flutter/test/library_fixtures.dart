@@ -1,6 +1,8 @@
 // What the library's drawing tests feed the model with: a model that hears its intents, roots,
 // songs and rows as the engine sends them.
 
+import 'dart:typed_data';
+
 import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
@@ -18,6 +20,13 @@ class Heard extends LibraryModel {
   @override
   Future<String> measureBpm(String root, String path) =>
       measure == null ? super.measureBpm(root, path) : measure!(root, path);
+
+  /// How pixels are written as a JPEG (`jpegOf`), in place of the bridge's.
+  Future<Uint8List> Function(Uint8List rgba, int width, int height)? jpeg;
+
+  @override
+  Future<Uint8List> jpegOf(Uint8List rgba, int width, int height) =>
+      jpeg == null ? super.jpegOf(rgba, width, height) : jpeg!(rgba, width, height);
 }
 
 RootView root(

@@ -113,6 +113,10 @@ class LibraryModel extends ChangeNotifier {
   /// Stops the BPM being worked out, after the file it is on.
   void stopBpm() => _bpmStopped = true;
 
+  /// Pixels the app's crop drew (RGBA) written as a JPEG, by the bridge (`jpeg_of`).
+  Future<Uint8List> jpegOf(Uint8List rgba, int width, int height) =>
+      engine.jpegOf(rgba: rgba, width: width, height: height);
+
   /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
   List<MenuItem> menu = const [];
 

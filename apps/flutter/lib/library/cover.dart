@@ -3,6 +3,7 @@
 // is; with none, the Deck's empty frame.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,21 @@ ImageProvider? coverImage(String? root, String? cover) {
   if (root == null) return null;
   final file = engine.coverFile(root: root, cover: cover);
   return file == null ? null : FileImage(File(file));
+}
+
+/// A cover's bytes, to be cropped again: a data URL's, or its file's; none without one, or when
+/// it cannot be read.
+Future<Uint8List?> coverBytes(String? root, String? cover) async {
+  if (cover == null || cover.isEmpty) return null;
+  if (cover.startsWith('data:')) return Uri.tryParse(cover)?.data?.contentAsBytes();
+  if (root == null) return null;
+  final file = engine.coverFile(root: root, cover: cover);
+  if (file == null) return null;
+  try {
+    return await File(file).readAsBytes();
+  } catch (_) {
+    return null;
+  }
 }
 
 /// A square cover, `size` rem wide.

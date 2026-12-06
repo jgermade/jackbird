@@ -204,11 +204,14 @@ class _DialogHostState extends State<DialogHost> {
     final here = model.drop?.here;
     final refusal = model.drop?.refusal;
     return DropTarget(
-      onDragEntered: (_) => setState(() => over = true),
+      // While a dialog is over the library (the crop takes a picture dropped), files are not its.
+      onDragEntered: (_) {
+        if (ModalRoute.isCurrentOf(context) ?? true) setState(() => over = true);
+      },
       onDragExited: (_) => setState(() => over = false),
       onDragDone: (details) {
         setState(() => over = false);
-        if (here == null) return;
+        if (here == null || !(ModalRoute.isCurrentOf(context) ?? true)) return;
         model.dropFiles([for (final file in details.files) file.path]);
       },
       child: Stack(

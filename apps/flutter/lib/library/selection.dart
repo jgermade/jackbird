@@ -7,15 +7,22 @@
 // `dialogForm`, `rename`, `lookup`); what is typed goes back as intents, and the keys start its
 // jobs. Saved, renamed or deleted, the engine closes it.
 
+import 'dart:convert' show base64Encode;
+import 'dart:typed_data';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
-import '../src/rust/api/library_wire.dart' hide TextField;
+import '../src/rust/api/library_wire.dart' hide DropTarget, TextField;
+import 'cover.dart';
 import 'form.dart';
 import 'frame.dart' show counted, say, words;
 import 'lookup.dart';
+import 'picture.dart';
 import 'sheet.dart' show minutes, codecOf;
 
 /// The rename tab's patterns ready to use (src/helpers/rename.ts).
@@ -118,6 +125,10 @@ class _SelectionDialogState extends State<SelectionDialog> {
   /// How many tracks' BPM could not be told, after "Calculate" (0: none).
   int bpmFailed = 0;
 
+  /// Tracks of several albums get one cover only when asked, afresh for each selection.
+  bool coverForAll = false;
+  List<String> coverTracks = const [];
+
   LibraryModel get model => widget.model;
 
   Future<void> run(engine.LibraryIntent Function(BigInt id) intent) async {
@@ -131,6 +142,35 @@ class _SelectionDialogState extends State<SelectionDialog> {
   }
 
   void close() => model.send(const engine.LibraryIntent.closeDialog());
+
+  /// The cover changed in the crop, from the one there is or a file dropped on it: into the form
+  /// as a data URL, or none when removed (every track then loses it, as the web's).
+  Future<void> editCover({Uint8List? dropped}) async {
+    final form = model.dialogForm;
+    if (form == null) return;
+    final several = model.dialog?.varied.contains('album') ?? false;
+    if (several && !coverForAll) return;
+    final current = form.coverDataUrl;
+    final from = dropped ?? await coverBytes(model.active?.id, current);
+    if (!mounted) return;
+    final chosen = await showPicture(
+      context,
+      PictureAsk(
+        eyebrow: words('cover.dialogEyebrow'),
+        title: words('cover.dialogEyebrow'),
+        round: false,
+        removable: current != null && current.isNotEmpty,
+        max: 1000,
+      ),
+      from: from,
+      jpeg: model.jpegOf,
+    );
+    if (chosen == null) return;
+    final jpeg = chosen.jpeg;
+    await model.send(
+      engine.LibraryIntent.setCover(cover: jpeg == null ? null : 'data:image/jpeg;base64,${base64Encode(jpeg)}'),
+    );
+  }
 
   /// "Calculate": the dialog's tracks' BPM worked out natively, one at a time.
   Future<void> calculateBpm(List<Track> tracks) async {
@@ -147,6 +187,11 @@ class _SelectionDialogState extends State<SelectionDialog> {
     final tracks = dialogTracks(model);
     final tab = dialog?.tab ?? DialogTab.edit;
     final single = tracks.length == 1 ? tracks.first : null;
+    final ids = [for (final track in tracks) track.id];
+    if (!listEquals(ids, coverTracks)) {
+      coverTracks = ids;
+      coverForAll = false;
+    }
     final title = single != null
         ? (single.metadata.title.isEmpty ? single.name : single.metadata.title)
         : counted('selection.count', tracks.length);
@@ -206,6 +251,9 @@ class _SelectionDialogState extends State<SelectionDialog> {
                 count: tracks.length,
                 failure: failure,
                 onCalculateBpm: busy ? null : () => calculateBpm(tracks),
+                coverForAll: coverForAll,
+                onCoverForAll: (on) => setState(() => coverForAll = on),
+                onEditCover: busy ? null : (dropped) => editCover(dropped: dropped),
               ),
               [
                 ?scopeOf(context, dialog),
@@ -425,6 +473,9 @@ class EditTab extends StatelessWidget {
     required this.count,
     this.failure,
     this.onCalculateBpm,
+    this.coverForAll = false,
+    this.onCoverForAll,
+    this.onEditCover,
   });
   final LibraryModel model;
   final Track? single;
@@ -433,6 +484,13 @@ class EditTab extends StatelessWidget {
 
   /// "Calculate" in the BPM field (none while a save runs).
   final VoidCallback? onCalculateBpm;
+
+  /// Tracks of several albums given one cover (asked for); the box that asks it.
+  final bool coverForAll;
+  final ValueChanged<bool>? onCoverForAll;
+
+  /// The cover to be changed (with a file dropped on it, or none); none while a save runs.
+  final void Function(Uint8List? dropped)? onEditCover;
 
   @override
   Widget build(BuildContext context) {
@@ -533,17 +591,85 @@ class EditTab extends StatelessWidget {
         : (form.artist.isEmpty ? words('editor.sharedArtist') : form.artist);
     final title = single != null ? (form.title.isEmpty ? single!.name : form.title) : counted('selection.count', count);
     final gap = context.rem(DeckRem.space3);
+    // Tracks of several albums: the cover is left alone unless asked to give them all one.
+    final severalAlbums = varied.contains('album');
+    final coverOn = (!severalAlbums || coverForAll) && onEditCover != null;
     return Column(
       key: const ValueKey('edit-tab'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: DeckText.sans(context, size: DeckRem.textXl, weight: DeckType.weightBold),
+        // The cover beside the title, as the web's hero.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: context.rem(9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CoverSleeve(
+                    root: model.active?.id,
+                    cover: form.coverDataUrl,
+                    enabled: coverOn,
+                    onEdit: (dropped) => onEditCover?.call(dropped),
+                  ),
+                  if (severalAlbums) ...[
+                    SizedBox(height: context.rem(DeckRem.space2)),
+                    DeckCheck(
+                      key: const ValueKey('cover-all'),
+                      label: words('cover.forAll'),
+                      on: coverForAll,
+                      onChanged: onCoverForAll,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            SizedBox(width: context.rem(DeckRem.space5)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: context.rem(DeckRem.space2),
+                children: [
+                  Text(
+                    title,
+                    style: DeckText.label(
+                      context,
+                      size: DeckRem.textXl,
+                      weight: 700,
+                      stretch: DeckType.stretchHeading,
+                      tracking: 0,
+                      color: context.tone.fg,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: DeckText.sans(context, size: DeckRem.textLg, color: context.tone.fgMuted),
+                  ),
+                  if (form.album.isNotEmpty || form.year.isNotEmpty)
+                    Wrap(
+                      spacing: context.rem(DeckRem.space2),
+                      runSpacing: context.rem(DeckRem.space2),
+                      children: [
+                        for (final tag in [form.album, form.year])
+                          if (tag.isNotEmpty)
+                            DeckBox(
+                              key: ValueKey('tag-chip-$tag'),
+                              color: context.tone.sunken,
+                              radius: BorderRadius.circular(DeckPx.radiusFull),
+                              padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2), vertical: 1),
+                              child: Text(tag, style: DeckText.mono(context, color: context.tone.fgMuted)),
+                            ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        Text(subtitle, style: DeckText.sans(context, color: context.tone.fgMuted)),
-        ?failure,
-        SizedBox(height: gap),
+        // The web's editor: its parts space-5 apart.
+        SizedBox(height: context.rem(DeckRem.space5)),
+        if (failure != null) ...[failure!, SizedBox(height: context.rem(DeckRem.space5))],
         DeckText.legend(context, words('editor.metadata')),
         SizedBox(height: context.rem(DeckRem.space2)),
         // Two columns on a computer, the title across both; one on a phone.
@@ -740,3 +866,158 @@ class DangerTab extends StatelessWidget {
     );
   }
 }
+
+/// The cover being edited (the web's `cover-drop`): the picture, or the empty sleeve; a tap asks
+/// for it to be changed, and so does a picture dropped on it on a computer (with that file). A
+/// pencil on its corner says it can be; dimmed, with none, while it cannot (tracks of several
+/// albums, until asked).
+class CoverSleeve extends StatefulWidget {
+  const CoverSleeve({super.key, required this.root, required this.cover, required this.enabled, required this.onEdit});
+  final String? root;
+  final String? cover;
+  final bool enabled;
+  final void Function(Uint8List? dropped) onEdit;
+
+  @override
+  State<CoverSleeve> createState() => _CoverSleeveState();
+}
+
+class _CoverSleeveState extends State<CoverSleeve> {
+  bool over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final found = coverImage(widget.root, widget.cover);
+    final radius = BorderRadius.circular(context.rem(DeckRem.radiusKey));
+    final side = context.rem(9);
+    final sleeve = Semantics(
+      button: true,
+      enabled: widget.enabled,
+      label: words('cover.edit'),
+      child: GestureDetector(
+        key: const ValueKey('cover-edit'),
+        onTap: widget.enabled ? () => widget.onEdit(null) : null,
+        child: MouseRegion(
+          cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          child: Opacity(
+            opacity: widget.enabled ? 1 : .55,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                DeckBox(
+                  width: side,
+                  height: side,
+                  color: tone.displayBezel,
+                  radius: radius,
+                  shadows: tone.shadowMd,
+                  child: ClipRRect(
+                    borderRadius: radius,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (found != null)
+                          Image(
+                            image: ResizeImage(found, width: (side * MediaQuery.devicePixelRatioOf(context)).ceil()),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          )
+                        else
+                          // The empty sleeve's band, as the web's Stripes.
+                          Positioned(
+                            top: side * .3,
+                            left: 0,
+                            right: 0,
+                            child: SizedBox(
+                              height: side * .14,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final colour in [tone.stripe1, tone.stripe2, tone.stripe3])
+                                    Expanded(child: ColoredBox(color: colour)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (over)
+                          // What a file dragged over it may do, along its foot.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: ColoredBox(
+                              color: tone.overlay,
+                              child: Padding(
+                                padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                                child: Center(
+                                  child: DeckText.legend(context, words('cover.dropHere'), color: tone.chassisHi),
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (widget.enabled)
+                          // The pencil: a small round key on the cover's corner (a touch screen has no hover).
+                          Positioned(
+                            right: context.rem(DeckRem.space2),
+                            bottom: context.rem(DeckRem.space2),
+                            child: Opacity(
+                              opacity: .9,
+                              child: DeckBox(
+                                width: context.rem(1.75),
+                                height: context.rem(1.75),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [tone.keyTop, tone.keyBottom],
+                                ),
+                                radius: BorderRadius.circular(DeckPx.radiusFull),
+                                border: Border.all(color: tone.borderStrong, width: DeckPx.borderWidth),
+                                shadows: tone.shadowMd,
+                                child: Center(child: Glyph(_pencil, size: .875, color: tone.fg)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                // A file dragged over it: its outline, 2px outside it.
+                if (over)
+                  Positioned(
+                    left: -4,
+                    top: -4,
+                    right: -4,
+                    bottom: -4,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: tone.accent, width: 2),
+                          borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey) + 4),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!canDrop) return sleeve;
+    return DropTarget(
+      onDragEntered: (_) {
+        if (widget.enabled) setState(() => over = true);
+      },
+      onDragExited: (_) => setState(() => over = false),
+      onDragDone: (details) async {
+        setState(() => over = false);
+        if (!widget.enabled || details.files.isEmpty) return;
+        widget.onEdit(await details.files.first.readAsBytes());
+      },
+      child: sleeve,
+    );
+  }
+}
+
+const _pencil =
+    '<path d="M10.75 2.75l2.5 2.5-7.5 7.5-3.25.75.75-3.25z M9.25 4.25l2.5 2.5" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';

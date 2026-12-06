@@ -4,10 +4,12 @@
 // JACKBIRD_RUST_LIB; skipped without.
 
 import 'dart:async';
+import 'dart:convert' show base64Encode;
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
-import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter/widgets.dart' show Canvas, Color, Paint, Rect, Size, ValueKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/main.dart';
@@ -51,6 +53,24 @@ TrackMetadata withArtist(String artist) => TrackMetadata(
   comment: '',
   lyrics: '',
   bpm: '',
+);
+
+/// The form with a cover.
+TrackMetadata withCover(String cover) => TrackMetadata(
+  title: metadata.title,
+  artist: metadata.artist,
+  album: metadata.album,
+  year: metadata.year,
+  genre: metadata.genre,
+  trackNumber: metadata.trackNumber,
+  discNumber: metadata.discNumber,
+  albumArtist: '',
+  compilation: '',
+  composer: '',
+  comment: '',
+  lyrics: '',
+  bpm: '',
+  coverDataUrl: cover,
 );
 
 LibraryPatch dialog({
@@ -148,12 +168,20 @@ void main() {
     expect(find.byKey(const ValueKey('selection-dialog')), findsNothing);
   }, skip: lib == null);
 
+  /// "Calculate", brought into view (the edit tab is longer than the window).
+  Future<void> calculate(WidgetTester tester) async {
+    final key = find.byKey(const ValueKey('bpm-calculate'));
+    await tester.ensureVisible(key);
+    await tester.pumpAndSettle();
+    await tester.tap(key);
+  }
+
   testWidgets("the BPM worked out from the audio: each track in turn, stopped, the ones not told said", (tester) async {
     final model = await draw(tester);
     final first = Completer<String>();
     model.measure = (root, path) => path == 'a/1.mp3' ? first.future : Future.value('');
     await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);
-    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    await calculate(tester);
     await tester.pump();
     // Several tracks: theirs afresh, each its own; the file at the foot, and "Stop" in its place.
     expect(model.sent.whereType<LibraryIntent_ClearBpms>(), hasLength(1));
@@ -174,14 +202,78 @@ void main() {
       asked++;
       return slow.future;
     };
-    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    await calculate(tester);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('bpm-calculate')));
+    await calculate(tester);
     slow.complete('90');
     await tester.pumpAndSettle();
     expect(asked, 1);
     expect(model.sent.whereType<LibraryIntent_BpmFound>(), isEmpty);
     expect(find.text('Calculate'), findsOneWidget);
+  }, skip: lib == null);
+
+  /// A wait for the engine's own work (a picture decoded, drawn, read back), then the frames.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  testWidgets("the cover: framed in the crop and saved as a JPEG, removed, and left alone across albums until asked", (tester) async {
+    final model = await draw(tester);
+    final written = <(int, int)>[];
+    model.jpeg = (rgba, width, height) async {
+      expect(rgba, hasLength(width * height * 4));
+      written.add((width, height));
+      return Uint8List.fromList(const [1, 2, 3]);
+    };
+    // A 4 × 2 picture as the cover there is.
+    final png = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 4, 2), Paint()..color = const Color(0xFF336699));
+      final image = await recorder.endRecording().toImage(4, 2);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    });
+    await give(tester, model, [dialog(), LibraryPatch.dialogForm(withCover('data:image/png;base64,${base64Encode(png!)}'))]);
+    expect(find.text('Album A'), findsWidgets, reason: "the album's chip beside the title");
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    // The crop, over the edit dialog, from the cover there is.
+    expect(find.byKey(const ValueKey('picture-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-stage')), findsOneWidget);
+    expect(find.byKey(const ValueKey('selection-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    // What the frame shows of it, its shorter side square, no larger than that.
+    expect(written, [(2, 2)]);
+    expect(last<LibraryIntent_SetCover>(model).cover, 'data:image/jpeg;base64,AQID');
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    // Removed: none for every track.
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-remove')));
+    await settle(tester);
+    expect(last<LibraryIntent_SetCover>(model).cover, isNull);
+    // Tracks of several albums: not to be changed until asked; closed, nothing is sent.
+    await give(tester, model, [dialog(varied: const ['album']), const LibraryPatch.dialogForm(metadata)]);
+    model.sent.clear();
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('cover-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    // None there yet: where one is chosen, and nothing to remove.
+    expect(find.byKey(const ValueKey('picture-choose')), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-remove')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('picture-cancel')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    expect(model.sent.whereType<LibraryIntent_SetCover>(), isEmpty);
   }, skip: lib == null);
 
   testWidgets("whose tags a save changes: chosen by an editor in the family library, one's own in someone's music", (tester) async {
