@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_served`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `remember_closed`, `send_recent`, `song_file`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_served`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `importing`, `keep_covers`, `keep_playback`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `server_file`, `song_file`, `songs_folder`, `tell`, `uploaded_landing`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
@@ -85,13 +85,27 @@ Future<String> reopenRecent({required String saved, required String label}) =>
       label: label,
     );
 
-/// "Add music" into a folder tab (P7 step 5): the songs among the files and folders picked
-/// (`paths`), each copied in where it was in what was picked, a file of that name there left as it
-/// is; how far it is told to `progress` as it goes, its report last. The folder is read again after.
+/// "Add music" (P7 steps 5 and 6d): the songs among the files and folders picked (`paths`) added
+/// to the tab `root`, each where it was in what was picked: copied into a folder of this device or
+/// of a server's machine (a file of that name there left as it is), or uploaded to one's own music
+/// on a server. How far it is told to `progress` as it goes, its report last; the tab is read
+/// again after.
 Stream<AddProgress> addMusic({
   required String root,
   required List<String> paths,
 }) => RustLib.instance.api.crateApiLibraryAddMusic(root: root, paths: paths);
+
+/// A folder of the server's machine (`path` there) imported into one's own music, the tab `root`
+/// (its owners, as the page's `importMachineFolder`): started, then asked how far it is every 400
+/// ms until it ends, each told to `progress`; last its report, or why it stopped. The tab is read
+/// again after.
+Stream<AddProgress> importServerFolder({
+  required String root,
+  required String path,
+}) => RustLib.instance.api.crateApiLibraryImportServerFolder(
+  root: root,
+  path: path,
+);
 
 /// The music shared with one on a server (with the session kept for it).
 Future<List<SharedShelf>> libraryShelves({required String server}) =>
@@ -173,10 +187,17 @@ class AddLeftOut {
   /// What went wrong.
   final String why;
 
-  const AddLeftOut({required this.name, required this.why});
+  /// The server refused it: over the person's quota there (said in their language).
+  final bool overQuota;
+
+  const AddLeftOut({
+    required this.name,
+    required this.why,
+    required this.overQuota,
+  });
 
   @override
-  int get hashCode => name.hashCode ^ why.hashCode;
+  int get hashCode => name.hashCode ^ why.hashCode ^ overQuota.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -184,7 +205,8 @@ class AddLeftOut {
       other is AddLeftOut &&
           runtimeType == other.runtimeType &&
           name == other.name &&
-          why == other.why;
+          why == other.why &&
+          overQuota == other.overQuota;
 }
 
 /// How far "Add music" is: songs and bytes done, the one going; at the end, its report.
@@ -207,6 +229,9 @@ class AddProgress {
   /// At the end, what became of them.
   final AddReport? report;
 
+  /// A folder of the server's machine imported: why it stopped, if it failed.
+  final String? error;
+
   const AddProgress({
     required this.done,
     required this.total,
@@ -214,6 +239,7 @@ class AddProgress {
     required this.bytesTotal,
     required this.current,
     this.report,
+    this.error,
   });
 
   @override
@@ -223,7 +249,8 @@ class AddProgress {
       bytesDone.hashCode ^
       bytesTotal.hashCode ^
       current.hashCode ^
-      report.hashCode;
+      report.hashCode ^
+      error.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -235,16 +262,20 @@ class AddProgress {
           bytesDone == other.bytesDone &&
           bytesTotal == other.bytesTotal &&
           current == other.current &&
-          report == other.report;
+          report == other.report &&
+          error == other.error;
 }
 
-/// What became of the songs "Add music" copied.
+/// What became of the songs "Add music" added.
 class AddReport {
-  /// Copied in.
+  /// Copied in (uploaded, imported).
   final int added;
 
-  /// A file of that name was there: left as it was.
+  /// A file of that name was there: left as it was (on a server: the same song).
   final int existing;
+
+  /// On a server: the same song with other tags, kept as a suggestion beside it.
+  final int suggested;
 
   /// Not copied.
   final List<AddLeftOut> leftOut;
@@ -252,11 +283,16 @@ class AddReport {
   const AddReport({
     required this.added,
     required this.existing,
+    required this.suggested,
     required this.leftOut,
   });
 
   @override
-  int get hashCode => added.hashCode ^ existing.hashCode ^ leftOut.hashCode;
+  int get hashCode =>
+      added.hashCode ^
+      existing.hashCode ^
+      suggested.hashCode ^
+      leftOut.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -265,6 +301,7 @@ class AddReport {
           runtimeType == other.runtimeType &&
           added == other.added &&
           existing == other.existing &&
+          suggested == other.suggested &&
           leftOut == other.leftOut;
 }
 

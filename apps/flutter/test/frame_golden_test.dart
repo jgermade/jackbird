@@ -396,6 +396,18 @@ void main() {
       ),
     ),
   );
+  // "Add music" on one's own music on a server (P7 step 6d), its owner in: uploads, and a folder of
+  // its machine imported.
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    testWidgets('"Add music" on a server at $size, silver', (tester) async {
+      await shot(tester, 'add-music-server-$size-silver', at, Brightness.light, [
+        ...library(),
+        LibraryPatch.roots(roots: [root('a', active: true, family: true)]),
+        signedIn,
+      ], press: 'add-music');
+    }, skip: lib == null);
+  }
+
   final at = DateTime(2026, 12, 6, 15, 4).millisecondsSinceEpoch.toDouble();
   final people = LibraryPatch.people(
     PeopleView(

@@ -14,7 +14,7 @@
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
 use crate::server_root::OnServer;
-use crate::service::{KeptToken, Sessions, served_here};
+use crate::service::{KeptToken, Refused, Sessions, served_here};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
 use jackbird_ui_engine::domain::playlists::decode_playlist;
@@ -206,6 +206,61 @@ impl LibraryHost {
         Some(crate::server_root::download(&on, token.as_deref(), path, to))
     }
 
+    /// A song of this device uploaded to one's own music on `server` as `path` (with the session
+    /// kept for it), `sent` hearing how many of its bytes have gone: the service's answer
+    /// (`{result, path?, why?}`), or its refusal (its code: `quota`). One asking to sign in first
+    /// is told to the account.
+    pub fn upload_song(
+        &self,
+        server: &str,
+        path: &str,
+        file: &Path,
+        sent: &mut dyn FnMut(u64),
+    ) -> Result<serde_json::Value, Refused> {
+        let token = self.shared.sessions.get(server);
+        let asked = format!("library/upload?path={}", crate::server_root::encode(path));
+        let answer = crate::service::upload(server, &asked, file, token.as_deref(), sent);
+        self.heard(server, &answer);
+        answer.map(|bytes| serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// A file put into the folder of a server's machine that is the root `root_id`, at `path`,
+    /// unless `keep` and one is there already: whether it was written; none for another root.
+    pub fn put_on_server(
+        &self,
+        root_id: &str,
+        path: &str,
+        bytes: Vec<u8>,
+        keep: bool,
+    ) -> Option<Result<bool, Refused>> {
+        let on = self
+            .state()
+            .servers
+            .get(root_id)
+            .filter(|on| on.folder.is_some())
+            .cloned()?;
+        let token = self.shared.sessions.get(&on.server);
+        let put = crate::server_root::put(&on, token.as_deref(), path, bytes, keep);
+        self.heard(&on.server, &put);
+        Some(put)
+    }
+
+    /// A refusal asking to sign in first (or to pick a profile), told to the account.
+    fn heard<T>(&self, server: &str, answer: &Result<T, Refused>) {
+        if let Err(refused) = answer
+            && refused.unauthorized
+        {
+            self.unauthorized(server.to_string());
+        }
+    }
+
+    /// The account told that `server` asks to sign in first, as the page's client tells it.
+    fn unauthorized(&self, server: String) {
+        let act = AccountAct::Unauthorized { server };
+        let sent = self.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
+        (self.shared.publish)(sent);
+    }
+
     /// A server's API asked now (a GET, with the session kept for it): its JSON, or why not.
     pub fn ask_server(&self, server: &str, path: &str) -> Result<serde_json::Value, String> {
         let token = self.shared.sessions.get(server);
@@ -240,9 +295,7 @@ impl LibraryHost {
                 host.give(id, outcome, Sent::default());
             }
             if answered.unauthorized {
-                let act = AccountAct::Unauthorized { server: on.server };
-                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
-                (host.shared.publish)(sent);
+                host.unauthorized(on.server);
             }
         });
     }
@@ -289,9 +342,7 @@ impl LibraryHost {
             };
             host.give(id, asked.outcome, extra);
             if asked.unauthorized {
-                let act = AccountAct::Unauthorized { server };
-                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
-                (host.shared.publish)(sent);
+                host.unauthorized(server);
             }
         });
     }

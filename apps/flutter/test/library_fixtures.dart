@@ -64,6 +64,14 @@ class Heard extends LibraryModel {
   Stream<AddProgress> addMusic(String root, List<String> paths) =>
       adding == null ? super.addMusic(root, paths) : adding!(root, paths);
 
+  /// How a folder of the server's machine is imported (`importServerFolder`), in place of the
+  /// bridge's: what it says as it goes.
+  Stream<AddProgress> Function(String root, String path)? importing;
+
+  @override
+  Stream<AddProgress> importServerFolder(String root, String path) =>
+      importing == null ? super.importServerFolder(root, path) : importing!(root, path);
+
   /// The folders the server has open (`serverFolders`), in place of the server's; those shown as
   /// tabs, and those opened there, heard.
   List<ServerFolder> folders = const [];
@@ -93,8 +101,7 @@ class Heard extends LibraryModel {
   Map<String?, MachineFolder> machineFolders = const {};
 
   @override
-  Future<MachineFolder> machineFolder(String? path) async =>
-      machineFolders[path] ?? (throw 'no such folder: $path');
+  Future<MachineFolder> machineFolder(String? path) async => machineFolders[path] ?? (throw 'no such folder: $path');
 }
 
 RootView root(

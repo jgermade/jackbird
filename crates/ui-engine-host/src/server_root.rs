@@ -580,6 +580,23 @@ pub fn close(on: &OnServer, token: Option<&str>) {
     }
 }
 
+/// A file put into a folder of a server's machine at `path`, unless `keep` and one is there
+/// already (left as it is, as the page's `copyIntoFolder`): whether it was written. Asked as the
+/// root's other requests are: once more after its folder is opened again there.
+pub fn put(on: &OnServer, token: Option<&str>, path: &str, bytes: Vec<u8>, keep: bool) -> Result<bool, Refused> {
+    let mut asking = Asking {
+        on,
+        token,
+        unauthorized: false,
+        reopened: false,
+    };
+    if keep && asking.stat(path)?.is_some() {
+        return Ok(false);
+    }
+    asking.write(path, bytes)?;
+    Ok(true)
+}
+
 /// The pictures the songs name by reference, fetched into `folder` (each once).
 fn fetch_covers(asking: &mut Asking, tracks: &[Listed], folder: &Path) {
     let mut seen = HashSet::new();

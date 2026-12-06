@@ -13,6 +13,8 @@ use jackbird_ui_engine::library::{Outcome, TokenUse};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -141,7 +143,7 @@ pub(crate) enum Send {
 }
 
 /// A request a server refused, or that did not reach it.
-pub(crate) struct Refused {
+pub struct Refused {
     /// The server's code (`io`: no answer, or none given).
     pub code: String,
     /// Why, as the server says it.
@@ -190,6 +192,12 @@ pub(crate) fn call(server: &str, path: &str, send: Send, token: Option<&str>) ->
             }
         }
     };
+    answered(answer)
+}
+
+/// The answer's bytes, or the server's refusal (its code and message; `io` when it was not
+/// reached).
+fn answered(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Vec<u8>, Refused> {
     let mut response = match answer {
         Ok(response) => response,
         Err(error) => {
@@ -225,6 +233,64 @@ pub(crate) fn call(server: &str, path: &str, send: Send, token: Option<&str>) ->
         message,
         unauthorized,
     })
+}
+
+/// A file of this device sent to `{server}/api/{path}` as its body, streamed with its length (the
+/// service's quota reads it), with the session's token if one is given; `sent` hears how many of
+/// its bytes have gone as they go. The answer's bytes.
+pub(crate) fn upload(
+    server: &str,
+    path: &str,
+    file: &Path,
+    token: Option<&str>,
+    sent: &mut dyn FnMut(u64),
+) -> Result<Vec<u8>, Refused> {
+    let io = |error: std::io::Error| Refused {
+        code: "io".into(),
+        message: error.to_string(),
+        unauthorized: false,
+    };
+    let opened = std::fs::File::open(file).map_err(io)?;
+    let length = opened.metadata().map_err(io)?.len();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(20)))
+        .build()
+        .into();
+    let server = clean(server);
+    let mut asked = agent
+        .post(format!("{server}/api/{path}"))
+        .header("origin", origin_of(server))
+        .header("content-type", "application/octet-stream")
+        .header("content-length", length.to_string())
+        // Its answer awaited before the bytes go: a refusal (the quota) is heard whole, not cut
+        // by the server closing on a song it did not read.
+        .header("expect", "100-continue");
+    if let Some(token) = token {
+        asked = asked.header("authorization", format!("Bearer {token}"));
+    }
+    let mut reading = Counted {
+        inner: opened,
+        count: 0,
+        sent,
+    };
+    answered(asked.send(ureq::SendBody::from_reader(&mut reading)))
+}
+
+/// A reader telling how many bytes it has given.
+struct Counted<'a, R> {
+    inner: R,
+    count: u64,
+    sent: &'a mut dyn FnMut(u64),
+}
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.inner.read(into)?;
+        self.count += read as u64;
+        (self.sent)(self.count);
+        Ok(read)
+    }
 }
 
 /// How large an answer may be (a song, downloaded to be played).
@@ -276,6 +342,9 @@ mod tests {
                         break;
                     }
                     asked.push_str(&line);
+                }
+                if asked.to_ascii_lowercase().contains("expect: 100-continue") {
+                    reader.get_mut().write_all(b"HTTP/1.1 100 Continue\r\n\r\n").unwrap();
                 }
                 let mut sent = vec![0; length];
                 reader.read_exact(&mut sent).unwrap();
@@ -342,6 +411,73 @@ mod tests {
         assert_eq!(asked.outcome, Outcome::Answered { json: Value::Null });
         assert_eq!(asked.kept.and_then(|kept| kept.token), None);
         assert_eq!(sessions.get(&address), None);
+    }
+
+    #[test]
+    fn a_song_is_uploaded_streamed_with_its_length_and_how_much_has_gone_heard() {
+        let (address, hear) = server(vec![(200, r#"{"result":"added","path":"A/one.mp3"}"#)]);
+        let file = std::env::temp_dir().join(format!("jackbird-upload-{}.mp3", std::process::id()));
+        std::fs::write(&file, b"ID3 the song's bytes").unwrap();
+        let mut heard = Vec::new();
+        let answer = upload(
+            &address,
+            "library/upload?path=A%2Fone.mp3",
+            &file,
+            Some("t1"),
+            &mut |sent| heard.push(sent),
+        );
+        let asked = hear.recv().unwrap();
+        assert!(
+            asked.starts_with("post /api/library/upload?path=a%2fone.mp3 "),
+            "{asked}"
+        );
+        assert!(
+            asked.contains("content-length: 20\r\n"),
+            "its length, not chunked: {asked}"
+        );
+        assert!(asked.contains("expect: 100-continue"), "{asked}");
+        assert!(asked.contains("content-type: application/octet-stream"), "{asked}");
+        assert!(asked.contains("authorization: bearer t1") && asked.contains(&format!("origin: {address}")));
+        assert!(asked.ends_with("id3 the song's bytes"), "{asked}");
+        assert_eq!(heard.last(), Some(&20));
+        let answer: Value = serde_json::from_slice(&answer.ok().unwrap()).unwrap();
+        assert_eq!(answer["result"], "added");
+        std::fs::remove_file(&file).unwrap();
+    }
+
+    #[test]
+    fn an_upload_refused_before_its_bytes_are_taken_is_heard_as_refused() {
+        // The quota: the service answers before it reads the song (one larger than a socket holds).
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            let body = r#"{"code":"quota","message":"Over the quota"}"#;
+            let reply = format!(
+                "HTTP/1.1 403 Forbidden\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            reader.get_mut().write_all(reply.as_bytes()).unwrap();
+            // Closed with the song unread: it was never sent, the answer awaited first.
+        });
+        let file = std::env::temp_dir().join(format!("jackbird-upload-large-{}.flac", std::process::id()));
+        std::fs::write(&file, vec![7u8; 8 << 20]).unwrap();
+        let refused = upload(&address, "library/upload?path=x.flac", &file, None, &mut |_| {})
+            .err()
+            .unwrap();
+        assert_eq!(
+            (refused.code.as_str(), refused.message.as_str()),
+            ("quota", "Over the quota")
+        );
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

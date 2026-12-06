@@ -98,17 +98,26 @@ pub fn read_dropped(paths: &[String], first: u64) -> (Vec<(String, PathBuf)>, Ve
     (handles, songs, left_out)
 }
 
-fn copied(result: CopyResult, why: impl Into<String>) -> Outcome {
+pub(crate) fn copied(result: CopyResult, why: impl Into<String>) -> Outcome {
     Outcome::Copied {
         result,
         why: why.into(),
     }
 }
 
-/// Where a song landing comes from: a file dropped, or a song of an open folder (a phone's too).
+/// Where a song landing comes from: a file dropped (or a server's song, downloaded), or a song of
+/// an open folder (a phone's too).
 pub enum Source {
     Path(PathBuf),
     In(Root, String),
+}
+
+/// Where a song lands: a folder of this device (a phone's too), one's own music on a server (its
+/// address), or a folder of a server's machine (its tab).
+pub enum LandsIn {
+    Folder(Root),
+    Library(String),
+    ServerFolder(String),
 }
 
 /// A song from `source` written at `path` in `target`, with `tags` (and their cover) over its own.
@@ -132,6 +141,33 @@ pub fn land(source: &Source, target: &Root, path: &str, tags: &TrackMetadata, co
             let _ = target.delete(path);
             copied(CopyResult::Failed, why)
         }
+    }
+}
+
+/// A song landing on a server's tab: written with its tags into `aside` (a folder of its own),
+/// then given to `send` as that file (uploaded, or written into the server's folder).
+pub fn land_aside(
+    source: &Source,
+    aside: &Path,
+    path: &str,
+    tags: &TrackMetadata,
+    covers: &[PathBuf],
+    send: impl FnOnce(&Path) -> Outcome,
+) -> Outcome {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let folder = std::fs::create_dir_all(aside)
+        .map_err(|error| error.to_string())
+        .and_then(|()| Root::open(aside).map_err(|error| error.to_string()));
+    let folder = match folder {
+        Ok(folder) => folder,
+        Err(why) => return copied(CopyResult::Failed, why),
+    };
+    match land(source, &folder, name, tags, covers) {
+        Outcome::Copied {
+            result: CopyResult::Added,
+            ..
+        } => send(&aside.join(name)),
+        other => other,
     }
 }
 

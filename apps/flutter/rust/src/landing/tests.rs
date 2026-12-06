@@ -89,3 +89,31 @@ fn the_same_tags_land_the_same_bytes_and_a_missing_cover_fails_it() {
     let _ = std::fs::remove_dir_all(folder);
     let _ = std::fs::remove_dir_all(covers);
 }
+
+#[test]
+fn a_song_landing_on_a_server_is_written_aside_with_its_tags_then_sent() {
+    let aside = scratch("aside");
+    let file = fixtures().join("flac-full.flac");
+    let (metadata, _) = tags_of(&file).unwrap();
+    let mut tags = engine_of(&metadata).unwrap();
+    tags.title = "Sent".into();
+    let source = Source::Path(file);
+    let mut given = None;
+    let outcome = land_aside(&source, &aside, "Artist/Album/Sent.flac", &tags, &[], |landed| {
+        given = tags_of(landed).map(|(metadata, _)| (landed.to_path_buf(), metadata.title));
+        copied(CopyResult::Existing, "")
+    });
+    assert_eq!(outcome, copied(CopyResult::Existing, ""), "what sending it said");
+    assert_eq!(given, Some((aside.join("Sent.flac"), "Sent".to_string())));
+    // Not landed aside (a cover nowhere): not sent.
+    tags.cover_data_url = Some("jackbird-cover:nowhere.jpg".into());
+    let outcome = land_aside(&source, &aside, "Other.flac", &tags, &[], |_| panic!("not sent"));
+    assert!(matches!(
+        outcome,
+        Outcome::Copied {
+            result: CopyResult::Failed,
+            ..
+        }
+    ));
+    let _ = std::fs::remove_dir_all(aside);
+}

@@ -25,7 +25,7 @@
 //! until it is here).
 
 use crate::frb_generated::StreamSink;
-use crate::landing::Source;
+use crate::landing::{LandsIn, Source};
 use crate::playing::{File, Files, Playing, Tell};
 use crate::served::Served;
 use flutter_rust_bridge::frb;
@@ -261,14 +261,18 @@ pub struct AddLeftOut {
     pub name: String,
     /// What went wrong.
     pub why: String,
+    /// The server refused it: over the person's quota there (said in their language).
+    pub over_quota: bool,
 }
 
-/// What became of the songs "Add music" copied.
+/// What became of the songs "Add music" added.
 pub struct AddReport {
-    /// Copied in.
+    /// Copied in (uploaded, imported).
     pub added: u32,
-    /// A file of that name was there: left as it was.
+    /// A file of that name was there: left as it was (on a server: the same song).
     pub existing: u32,
+    /// On a server: the same song with other tags, kept as a suggestion beside it.
+    pub suggested: u32,
     /// Not copied.
     pub left_out: Vec<AddLeftOut>,
 }
@@ -287,6 +291,8 @@ pub struct AddProgress {
     pub current: String,
     /// At the end, what became of them.
     pub report: Option<AddReport>,
+    /// A folder of the server's machine imported: why it stopped, if it failed.
+    pub error: Option<String>,
 }
 
 impl From<crate::adding::Copying> for AddProgress {
@@ -300,15 +306,18 @@ impl From<crate::adding::Copying> for AddProgress {
             report: progress.report.map(|report| AddReport {
                 added: report.added,
                 existing: report.existing,
+                suggested: report.suggested,
                 left_out: report
                     .left_out
                     .into_iter()
                     .map(|left| AddLeftOut {
                         name: left.name,
                         why: left.why,
+                        over_quota: left.over_quota,
                     })
                     .collect(),
             }),
+            error: progress.error,
         }
     }
 }
@@ -1407,19 +1416,52 @@ impl Bridge {
         covers.extend(paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)));
         covers.extend(held(&self.covers).clone());
         drop(paths);
+        // A song of a server's tab: its file where the player keeps it, downloaded first.
+        let from_server = match song {
+            SongSource::Track { root: from, path } if source.is_none() && held(&self.servers).contains_key(from) => {
+                Some((from.clone(), path.clone()))
+            }
+            _ => None,
+        };
+        // A server's tab: uploaded to one's own music, or written into the server's folder.
+        let target = match target {
+            Some(folder) => Some(LandsIn::Folder(folder)),
+            None => match held(&self.servers).get(root).cloned() {
+                Some(Served::Library { server, shelf: None }) => Some(LandsIn::Library(server)),
+                Some(Served::Folder { .. }) => Some(LandsIn::ServerFolder(root.to_string())),
+                _ => None,
+            },
+        };
+        let aside = self.songs_folder().join(format!("landing-{id}"));
         let (path, tags) = (path.to_string(), tags.clone());
         std::thread::spawn(move || {
-            let outcome = match (source, target) {
-                (Some(source), Some(target)) => crate::landing::land(&source, &target, &path, &tags, &covers),
-                _ => Outcome::Copied {
-                    result: CopyResult::Failed,
-                    why: "its folder is not open".into(),
-                },
+            let Ok(bridge) = bridge() else { return };
+            let source = match (source, from_server) {
+                (Some(source), _) => Ok(Some(source)),
+                (None, Some((from, song))) => bridge.server_file(&from, &song).map(|file| Some(Source::Path(file))),
+                (None, None) => Ok(None),
             };
-            if let Ok(bridge) = bridge() {
-                let sent = bridge.host.input(Input::Done(Done { id, outcome }));
-                bridge.deliver(sent);
-            }
+            let host = &bridge.host;
+            let outcome = match (source, target) {
+                (Err(why), _) => crate::landing::copied(CopyResult::Failed, why),
+                (Ok(Some(source)), Some(LandsIn::Folder(target))) => {
+                    crate::landing::land(&source, &target, &path, &tags, &covers)
+                }
+                (Ok(Some(source)), Some(LandsIn::Library(server))) => {
+                    crate::landing::land_aside(&source, &aside, &path, &tags, &covers, |file| {
+                        uploaded_landing(host, &server, &path, file)
+                    })
+                }
+                (Ok(Some(source)), Some(LandsIn::ServerFolder(root))) => {
+                    crate::landing::land_aside(&source, &aside, &path, &tags, &covers, |file| {
+                        put_landing(host, &root, &path, file)
+                    })
+                }
+                _ => crate::landing::copied(CopyResult::Failed, "its folder is not open"),
+            };
+            let _ = std::fs::remove_dir_all(&aside);
+            let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+            bridge.deliver(sent);
         });
     }
 
@@ -1496,6 +1538,26 @@ impl Bridge {
         File::Coming
     }
 
+    /// A server's song, its file where the player keeps it: downloaded first if it is not there.
+    fn server_file(&self, root: &str, path: &str) -> Result<PathBuf, String> {
+        let to = self.song_file(root, path);
+        if to.is_file() {
+            return Ok(to);
+        }
+        match self.host.server_song(root, path, &to) {
+            Some(Ok(file)) => Ok(file),
+            Some(Err(why)) => Err(why),
+            None => Err("its server's music is closed".into()),
+        }
+    }
+
+    /// Where a server's songs are downloaded (and songs landing on one are written aside).
+    fn songs_folder(&self) -> PathBuf {
+        held(&self.songs)
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"))
+    }
+
     /// Where a server's song is downloaded: a name of its own (its root and path hashed), its
     /// extension kept (the player knows a file by it).
     fn song_file(&self, root: &str, track: &str) -> PathBuf {
@@ -1506,10 +1568,8 @@ impl Bridge {
             .extension()
             .map(|extension| extension.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        let folder = held(&self.songs)
-            .clone()
-            .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"));
-        folder.join(format!("{:016x}.{extension}", hasher.finish()))
+        self.songs_folder()
+            .join(format!("{:016x}.{extension}", hasher.finish()))
     }
 
     /// A tab closed: remembered first among the closed lately, and the list sent to the app.
@@ -1797,18 +1857,31 @@ pub fn reopen_recent(saved: String, label: String) -> Result<String, String> {
         .inspect_err(|_| bridge.forget_closed(&saved))
 }
 
-/// "Add music" into a folder tab (P7 step 5): the songs among the files and folders picked
-/// (`paths`), each copied in where it was in what was picked, a file of that name there left as it
-/// is; how far it is told to `progress` as it goes, its report last. The folder is read again after.
+/// "Add music" (P7 steps 5 and 6d): the songs among the files and folders picked (`paths`) added
+/// to the tab `root`, each where it was in what was picked: copied into a folder of this device or
+/// of a server's machine (a file of that name there left as it is), or uploaded to one's own music
+/// on a server. How far it is told to `progress` as it goes, its report last; the tab is read
+/// again after.
 pub fn add_music(root: String, paths: Vec<String>, progress: StreamSink<AddProgress>) -> Result<(), String> {
+    use crate::adding::{Destination, ToLibrary, ToServerFolder};
     let bridge = bridge()?;
-    let folder = held(&bridge.folders)
-        .get(&root)
-        .cloned()
-        .ok_or_else(|| "its folder is not open".to_string())?;
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let served = held(&bridge.servers).get(&root).cloned();
+    let mut into: Box<dyn Destination + Send> = match (folder, served) {
+        (Some(folder), _) => Box::new(folder),
+        (None, Some(Served::Library { server, shelf: None })) => Box::new(ToLibrary {
+            host: bridge.host.clone(),
+            server,
+        }),
+        (None, Some(Served::Folder { .. })) => Box::new(ToServerFolder {
+            host: bridge.host.clone(),
+            root: root.clone(),
+        }),
+        _ => return Err("its folder is not open".into()),
+    };
     std::thread::spawn(move || {
         let songs = crate::adding::songs_picked(&paths);
-        crate::adding::add_songs(&folder, &songs, &mut |now| {
+        crate::adding::add_songs(&mut *into, &songs, &mut |now| {
             let _ = progress.add(AddProgress::from(now));
         });
         if let Ok(bridge) = self::bridge() {
@@ -1816,6 +1889,79 @@ pub fn add_music(root: String, paths: Vec<String>, progress: StreamSink<AddProgr
         }
     });
     Ok(())
+}
+
+/// How often a folder imported is asked how far it is (the page's).
+const IMPORT_ASKED_EVERY: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// A folder of the server's machine (`path` there) imported into one's own music, the tab `root`
+/// (its owners, as the page's `importMachineFolder`): started, then asked how far it is every 400
+/// ms until it ends, each told to `progress`; last its report, or why it stopped. The tab is read
+/// again after.
+pub fn import_server_folder(root: String, path: String, progress: StreamSink<AddProgress>) -> Result<(), String> {
+    let bridge = bridge()?;
+    let served = held(&bridge.servers).get(&root).cloned();
+    let Some(Served::Library { server, shelf: None }) = served else {
+        return Err("its music is not open".into());
+    };
+    let host = bridge.host.clone();
+    let mut state = host.send_server(&server, "library/import", serde_json::json!({ "path": path }))?;
+    std::thread::spawn(move || {
+        loop {
+            let now = AddProgress::from(crate::adding::importing(&state));
+            let ended = !state["running"].as_bool().unwrap_or(false);
+            let _ = progress.add(now);
+            if ended {
+                break;
+            }
+            std::thread::sleep(IMPORT_ASKED_EVERY);
+            match host.ask_server(&server, "library/import") {
+                Ok(next) => state = next,
+                Err(why) => {
+                    let ended = crate::adding::Copying {
+                        error: Some(why),
+                        ..crate::adding::Copying::default()
+                    };
+                    let _ = progress.add(AddProgress::from(ended));
+                    break;
+                }
+            }
+        }
+        if let Ok(bridge) = self::bridge() {
+            bridge.tell(Intent::RefreshRoot { root });
+        }
+    });
+    Ok(())
+}
+
+/// A song landed aside, uploaded to one's own music on `server` as `path`: added (or kept as a
+/// suggestion beside the same song with other tags), there already, or why not.
+fn uploaded_landing(host: &LibraryHost, server: &str, path: &str, file: &Path) -> Outcome {
+    use crate::adding::Became;
+    use crate::landing::copied;
+    match host.upload_song(server, path, file, &mut |_| {}) {
+        Ok(answer) => match crate::adding::uploaded(&answer) {
+            Ok(Became::Existing) => copied(CopyResult::Existing, ""),
+            Ok(Became::Added | Became::Suggested) => copied(CopyResult::Added, ""),
+            Err(left) => copied(CopyResult::Failed, left.why),
+        },
+        Err(refused) => copied(CopyResult::Failed, refused.message),
+    }
+}
+
+/// A song landed aside, written into the folder of a server's machine that is the tab `root`, at
+/// `path` (made free already).
+fn put_landing(host: &LibraryHost, root: &str, path: &str, file: &Path) -> Outcome {
+    use crate::landing::copied;
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(error) => return copied(CopyResult::Failed, error.to_string()),
+    };
+    match host.put_on_server(root, path, bytes, false) {
+        Some(Ok(_)) => copied(CopyResult::Added, ""),
+        Some(Err(refused)) => copied(CopyResult::Failed, refused.message),
+        None => copied(CopyResult::Failed, "its folder is not open"),
+    }
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.
@@ -1952,15 +2098,8 @@ pub fn measure_bpm(root: String, path: String) -> Result<String, String> {
     let file = if let Some(folder) = folder {
         folder.open_read(&path).map_err(|error| error.to_string())?
     } else if held(&bridge.servers).contains_key(&root) {
-        let to = bridge.song_file(&root, &path);
-        if !to.is_file() {
-            match bridge.host.server_song(&root, &path, &to) {
-                Some(Ok(_)) => {}
-                Some(Err(why)) => return Err(why),
-                None => return Err("its server's music is closed".into()),
-            }
-        }
-        std::fs::File::open(&to).map_err(|error| error.to_string())?
+        let file = bridge.server_file(&root, &path)?;
+        std::fs::File::open(&file).map_err(|error| error.to_string())?
     } else {
         return Err("its folder is not open".into());
     };

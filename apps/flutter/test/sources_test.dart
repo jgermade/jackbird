@@ -188,7 +188,8 @@ void main() {
         report: const AddReport(
           added: 1,
           existing: 0,
-          leftOut: [AddLeftOut(name: 'two.mp3', why: 'Permission denied')],
+          suggested: 0,
+          leftOut: [AddLeftOut(name: 'two.mp3', why: 'Permission denied', overQuota: false)],
         ),
       ),
     );
@@ -208,12 +209,139 @@ void main() {
     expect(find.byKey(const ValueKey('add-music-dialog')), findsNothing);
   }, skip: lib == null);
 
-  testWidgets('"Add music" only where there is a folder to add to: not the family library, not for a listener', (
+  testWidgets('"Add music" on one\'s own music on a server: the songs uploaded, then what became of them', (
     tester,
   ) async {
     final model = await draw(tester, tab: root('a', active: true, family: true));
+    model.apply([LibraryPatch.account(inAs(Role.editor))]);
+    final uploading = StreamController<AddProgress>();
+    final asked = <(String, List<String>)>[];
+    model.adding = (root, paths) {
+      asked.add((root, paths));
+      return uploading.stream;
+    };
+    unawaited(
+      showAddMusic(
+        tester.element(find.byKey(const ValueKey('add-music'))),
+        model,
+        model.active!,
+        pickFolder: () async => '/picked/Album',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('YOUR MUSIC'), findsOneWidget);
+    expect(find.textContaining('Songs are copied into the library once each'), findsOneWidget);
+    expect(find.text('UPLOAD SONGS'), findsOneWidget);
+    expect(find.text('UPLOAD A FOLDER'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-machine')), findsNothing, reason: 'a folder of its machine: owners only');
+
+    await tester.tap(find.byKey(const ValueKey('add-folder')));
+    await tester.pump();
+    expect(asked.single.$1, 'a');
+    expect(asked.single.$2, ['/picked/Album']);
+    uploading.add(going(done: 0, current: 'one.mp3'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('0 of 2 (0%)'), findsOneWidget);
+    uploading.add(
+      going(
+        done: 2,
+        report: const AddReport(
+          added: 0,
+          existing: 0,
+          suggested: 1,
+          leftOut: [AddLeftOut(name: 'two.mp3', why: 'Over the quota', overQuota: true)],
+        ),
+      ),
+    );
+    await uploading.close();
+    await tester.pumpAndSettle();
+    expect(find.text('0 added, 0 already there, 1 already there with other tags, 1 left out.'), findsOneWidget);
+    expect(find.textContaining('Over your quota on the server.'), findsOneWidget, reason: 'said in their language');
+    await press(tester, 'dialog-close');
+  }, skip: lib == null);
+
+  testWidgets('"Add music" for an owner: a folder of the server\'s machine imported, how far, then its report', (
+    tester,
+  ) async {
+    final model = await draw(tester, tab: root('a', active: true, family: true));
+    model
+      ..home = 'https://music.example.org'
+      ..machineFolders = machine
+      ..apply([LibraryPatch.account(inAs(Role.owner))]);
+    final importing = StreamController<AddProgress>();
+    final asked = <(String, String)>[];
+    model.importing = (root, path) {
+      asked.add((root, path));
+      return importing.stream;
+    };
+    await press(tester, 'add-music');
+    await press(tester, 'add-machine');
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsOneWidget);
+    await press(tester, 'machine-folder:/home/jo/Music');
+    await press(tester, 'machine-folder-open');
+    expect(find.byKey(const ValueKey('machine-folder-dialog')), findsNothing);
+    expect(asked.single, ('a', '/home/jo/Music'));
+    // By the files: their sizes are not told.
+    importing.add(
+      AddProgress(done: 3, total: 4, bytesDone: BigInt.zero, bytesTotal: BigInt.zero, current: '', report: null),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('3 of 4 (75%)'), findsOneWidget);
+    expect(enabled(tester, 'add-machine'), isFalse, reason: 'one at a time');
+    importing.add(
+      AddProgress(
+        done: 4,
+        total: 4,
+        bytesDone: BigInt.zero,
+        bytesTotal: BigInt.zero,
+        current: '',
+        report: const AddReport(
+          added: 3,
+          existing: 1,
+          suggested: 0,
+          leftOut: [AddLeftOut(name: 'notes.mp3', why: 'not an MP3', overQuota: false)],
+        ),
+      ),
+    );
+    await importing.close();
+    await tester.pumpAndSettle();
+    expect(find.text('3 added, 1 already there, 0 already there with other tags, 1 left out.'), findsOneWidget);
+    expect(find.textContaining('not an MP3'), findsOneWidget);
+
+    // One that stopped: why, said.
+    model.importing = (root, path) => Stream.value(
+      AddProgress(
+        done: 1,
+        total: 4,
+        bytesDone: BigInt.zero,
+        bytesTotal: BigInt.zero,
+        current: '',
+        report: null,
+        error: 'The disk is full',
+      ),
+    );
+    await press(tester, 'add-machine');
+    await press(tester, 'machine-folder-open');
+    await tester.pumpAndSettle();
+    expect(find.text('The disk is full'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-report')), findsNothing);
+    await press(tester, 'dialog-close');
+  }, skip: lib == null);
+
+  testWidgets('"Add music" only where there is somewhere to add to: not music shared with one, not for a listener', (
+    tester,
+  ) async {
+    final model = await draw(tester, tab: root('a', active: true, family: true, shared: true));
     expect(find.byKey(const ValueKey('add-music')), findsNothing);
     expect(addTarget(model), isNull);
+
+    model.apply([
+      LibraryPatch.roots(roots: [root('a', active: true, family: true)]),
+    ]);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('add-music')), findsOneWidget, reason: "one's own music on a server");
 
     model.apply([
       LibraryPatch.roots(roots: [root('a', active: true)]),

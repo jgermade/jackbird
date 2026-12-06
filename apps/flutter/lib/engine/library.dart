@@ -461,9 +461,15 @@ class LibraryModel extends ChangeNotifier {
     }
   }
 
-  /// "Add music" into a folder tab: the songs among the files and folders picked (`paths`) copied
-  /// in where they were in what was picked; how far it is, then what became of them.
+  /// "Add music" to the tab `root`: the songs among the files and folders picked (`paths`) copied
+  /// into its folder, or uploaded to one's music on a server, where they were in what was picked;
+  /// how far it is, then what became of them.
   Stream<engine.AddProgress> addMusic(String root, List<String> paths) => engine.addMusic(root: root, paths: paths);
+
+  /// A folder of the server's machine (`path` there) imported into one's music there, the tab
+  /// `root` (its owners): how far it is as it goes, its report or why it stopped last.
+  Stream<engine.AddProgress> importServerFolder(String root, String path) =>
+      engine.importServerFolder(root: root, path: path);
 
   /// A server connected to from "Open", with the email to sign in with: the server's dialog
   /// shows its sign-in, and once someone is in their music opens as a tab (`openWhenIn`).

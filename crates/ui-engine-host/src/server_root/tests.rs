@@ -394,3 +394,41 @@ fn a_folders_song_is_downloaded_from_its_media_and_the_folder_closed_with_its_ta
     assert!(hear.recv_timeout(std::time::Duration::from_millis(200)).is_err());
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn a_song_is_put_into_a_folder_one_there_left_as_it_is() {
+    let (address, hear) = server(|asked, _| match asked {
+        "GET /api/stat?root=%2Fsrv%2Fmusic&path=A%2Fthere.mp3" => json_answer(json!({ "size": 3, "mtime": 9 })),
+        "GET /api/stat?root=%2Fsrv%2Fmusic&path=A%2Fnew.mp3" => json_answer(Value::Null),
+        "POST /api/write?root=%2Fsrv%2Fmusic&path=A%2Fnew.mp3" => (204, Vec::new()),
+        "POST /api/write?root=%2Fsrv%2Fmusic&path=B%2Fcopied.mp3" => (204, Vec::new()),
+        _ => (404, br#"{"code":"not-found","message":"no"}"#.to_vec()),
+    });
+    let on = OnServer::folder(&address, "/srv/music");
+    assert!(matches!(
+        put(&on, Some("t1"), "A/there.mp3", b"one".to_vec(), true),
+        Ok(false)
+    ));
+    assert_eq!(
+        hear.recv().unwrap(),
+        "GET /api/stat?root=%2Fsrv%2Fmusic&path=A%2Fthere.mp3 [Bearer t1] "
+    );
+    assert!(matches!(
+        put(&on, Some("t1"), "A/new.mp3", b"two".to_vec(), true),
+        Ok(true)
+    ));
+    hear.recv().unwrap();
+    assert_eq!(
+        hear.recv().unwrap(),
+        "POST /api/write?root=%2Fsrv%2Fmusic&path=A%2Fnew.mp3 [Bearer t1] two"
+    );
+    // Its path made free already (a song landing): written without asking.
+    assert!(matches!(
+        put(&on, None, "B/copied.mp3", b"three".to_vec(), false),
+        Ok(true)
+    ));
+    assert_eq!(
+        hear.recv().unwrap(),
+        "POST /api/write?root=%2Fsrv%2Fmusic&path=B%2Fcopied.mp3 [] three"
+    );
+}
