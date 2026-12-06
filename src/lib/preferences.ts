@@ -6,6 +6,13 @@
 // are (helpers/density.ts), applied to <html> as data-density. And the display spectrum's look
 // and how its peaks fall (helpers/spectrum.ts). And how one song follows another, and the
 // crossfade's length (helpers/transition.ts). A jq79 store, so views can bind to it.
+//
+// The engine holds them (crates/ui-engine's library/preferences.rs, P7 step 1, RECORD/2026-12-03.
+// jackbird-rust-ui-engine.WIP.md): this store starts at once from what this browser kept (the first
+// paint needs the tone), hands it over (`restorePreferences`, with the rename tab's, the drop's,
+// the lookup's and the output's), and from then on follows what the engine sends and keeps it
+// (`followPreferences`); each setter changes the store at once and tells the engine (`prefer`).
+// Embedded in the landing page, nothing is kept.
 
 import { $reactive } from "jq79";
 import { densityOf } from "../helpers/density";
@@ -14,6 +21,7 @@ import { peakFallOf, spectrumLookOf } from "../helpers/spectrum";
 import { crossfadeSecondsOf, transitionOf } from "../helpers/transition";
 import { shownViewsOf, toggledView } from "../helpers/shown-views";
 import type { Density, Language, LibraryView, PeakFall, SpectrumLook, Theme, Transition } from "../types";
+import type { Preferences, PreferencesChange } from "./ui-engine/library-wire";
 import { isEmbed } from "./platform";
 import { STORAGE_KEYS, readStored, removeStored, writeStored } from "./storage";
 
@@ -97,24 +105,107 @@ if (isEmbed) {
 
 if (typeof matchMedia === "function") {
   matchMedia(DARK_QUERY).addEventListener("change", (event) => {
-    if (!isEmbed && storedTheme() === null) {
+    if (!isEmbed && preferences.themeChoice === "auto") {
       preferences.theme = event.matches ? "dark" : "light";
     }
   });
 }
 
+/** Tells the engine (lib/workspace.ts sets it, once the engine is there). */
+let prefer: (change: PreferencesChange) => void = () => undefined;
+
+export function preferWith(send: (change: PreferencesChange) => void): void {
+  prefer = send;
+}
+
+/** Tells the engine of a preference another module keeps in its own store (the output's). */
+export function tellPreference(change: PreferencesChange): void {
+  prefer(change);
+}
+
+/** What this browser kept, as the engine reads it (`restorePreferences`; leniently: a value missing or not understood takes its default). */
+export function preferencesKept(): Record<string, unknown> {
+  return {
+    tone: storedTheme() ?? "auto",
+    language: storedLanguage() ?? "",
+    density: readStored(STORAGE_KEYS.density),
+    shownViews: readStored(STORAGE_KEYS.shownViews),
+    songsInFolders: songsShown(STORAGE_KEYS.songsInFolders),
+    songsInViews: songsShown(STORAGE_KEYS.songsInViews),
+    spectrumLook: readStored(STORAGE_KEYS.spectrumLook),
+    peakFall: readStored(STORAGE_KEYS.peakFall),
+    autoMini: readStored(STORAGE_KEYS.autoMini) !== "off",
+    transition: readStored(STORAGE_KEYS.transition),
+    crossfadeSeconds: readStored(STORAGE_KEYS.crossfadeSeconds),
+    output: readStored(STORAGE_KEYS.output),
+    outputDevice: readStored(STORAGE_KEYS.outputDevice) ?? "",
+    bitPerfect: readStored(STORAGE_KEYS.phoneBitPerfect) === "on",
+    renamePattern: readStored(STORAGE_KEYS.renamePattern),
+    renameDirection: readStored(STORAGE_KEYS.renameDirection),
+    dropPattern: readStored(STORAGE_KEYS.dropPattern),
+    dropReadPattern: readStored(STORAGE_KEYS.dropReadPattern),
+    dropCompilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern),
+    lookupSources: readStored(STORAGE_KEYS.lookupSources)
+  };
+}
+
+/** Keeps `value` under `key` ("" forgets it), unless it is kept already. */
+function keep(key: string, value: string): void {
+  if (readStored(key) === (value || null)) return;
+  if (value) writeStored(key, value);
+  else removeStored(key);
+}
+
+/** The preferences the engine sent: this store follows them, and this browser keeps them. */
+export function followPreferences(sent: Preferences): void {
+  preferences.themeChoice = sent.tone;
+  if (!isEmbed) preferences.theme = sent.tone === "auto" ? systemTheme() : sent.tone;
+  preferences.language = embeddedLanguage() ?? LANGUAGES.find((language) => language === sent.language) ?? browserLanguage();
+  preferences.density = sent.density;
+  preferences.shownViews = sent.shownViews;
+  preferences.songsInFolders = sent.songsInFolders;
+  preferences.songsInViews = sent.songsInViews;
+  preferences.spectrumLook = sent.spectrumLook;
+  preferences.peakFall = sent.peakFall;
+  preferences.autoMini = sent.autoMini;
+  preferences.transition = sent.transition;
+  preferences.crossfadeSeconds = sent.crossfadeSeconds;
+  if (isEmbed) return;
+  const onOff = (on: boolean): string => (on ? "on" : "off");
+  keep(STORAGE_KEYS.theme, sent.tone === "auto" ? "" : sent.tone);
+  keep(STORAGE_KEYS.language, sent.language);
+  keep(STORAGE_KEYS.density, sent.density);
+  keep(STORAGE_KEYS.shownViews, sent.shownViews.join(","));
+  keep(STORAGE_KEYS.songsInFolders, onOff(sent.songsInFolders));
+  keep(STORAGE_KEYS.songsInViews, onOff(sent.songsInViews));
+  keep(STORAGE_KEYS.spectrumLook, sent.spectrumLook);
+  keep(STORAGE_KEYS.peakFall, sent.peakFall);
+  keep(STORAGE_KEYS.autoMini, onOff(sent.autoMini));
+  keep(STORAGE_KEYS.transition, sent.transition);
+  keep(STORAGE_KEYS.crossfadeSeconds, String(sent.crossfadeSeconds));
+  keep(STORAGE_KEYS.output, sent.output);
+  keep(STORAGE_KEYS.outputDevice, sent.outputDevice);
+  keep(STORAGE_KEYS.phoneBitPerfect, sent.bitPerfect ? "on" : "");
+  keep(STORAGE_KEYS.renamePattern, sent.renamePattern);
+  keep(STORAGE_KEYS.renameDirection, sent.renameDirection);
+  keep(STORAGE_KEYS.dropPattern, sent.dropPattern);
+  keep(STORAGE_KEYS.dropReadPattern, sent.dropReadPattern);
+  keep(STORAGE_KEYS.dropCompilationPattern, sent.dropCompilationPattern);
+  keep(STORAGE_KEYS.lookupSources, sent.lookupSources.join(","));
+}
+
 export function setTheme(theme: Theme): void {
   preferences.theme = theme;
   preferences.themeChoice = theme;
-  writeStored(STORAGE_KEYS.theme, theme);
+  prefer({ tone: theme });
 }
 
 /** The tone chosen in Settings: "auto" forgets the saved one and follows the system's. */
 export function setThemeChoice(choice: ThemeChoice): void {
   if (choice !== "auto") return setTheme(choice);
   preferences.themeChoice = "auto";
-  removeStored(STORAGE_KEYS.theme);
   if (!isEmbed) preferences.theme = systemTheme();
+  prefer({ tone: "auto" });
 }
 
 export function toggleTheme(): void {
@@ -124,59 +215,58 @@ export function toggleTheme(): void {
 /** Shows the songs in Files, or only its folders (a song reached through Details). */
 export function setSongsInFolders(on: boolean): void {
   preferences.songsInFolders = on;
-  writeStored(STORAGE_KEYS.songsInFolders, on ? "on" : "off");
+  prefer({ songsInFolders: on });
 }
 
 /** Shows the songs in the library's other views, or only their groups (a song reached through Details). */
 export function setSongsInViews(on: boolean): void {
   preferences.songsInViews = on;
-  writeStored(STORAGE_KEYS.songsInViews, on ? "on" : "off");
+  prefer({ songsInViews: on });
 }
 
 /** Whether the mini player opens by itself when the tab is left while playing. */
 export function setAutoMini(on: boolean): void {
   preferences.autoMini = on;
-  writeStored(STORAGE_KEYS.autoMini, on ? "on" : "off");
+  prefer({ autoMini: on });
 }
 
 /** Shows a view's key in the library's head, or hides it; the last one shown stays. */
 export function showView(view: LibraryView, on: boolean): void {
-  const next = toggledView(preferences.shownViews, view, on);
-  preferences.shownViews = next;
-  writeStored(STORAGE_KEYS.shownViews, next.join(","));
+  preferences.shownViews = toggledView(preferences.shownViews, view, on);
+  prefer({ showView: { view, on } });
 }
 
 /** How tall the lists' rows are. */
 export function setDensity(density: Density): void {
   preferences.density = density;
-  writeStored(STORAGE_KEYS.density, density);
+  prefer({ density });
 }
 
 /** How the display's spectrum draws its columns. */
 export function setSpectrumLook(look: SpectrumLook): void {
   preferences.spectrumLook = look;
-  writeStored(STORAGE_KEYS.spectrumLook, look);
+  prefer({ spectrumLook: look });
 }
 
-/** How one song follows another (each player hears it: lib/player.ts). */
+/** How one song follows another (the engine tells each player: lib/player.ts). */
 export function setTransition(transition: Transition): void {
   preferences.transition = transition;
-  writeStored(STORAGE_KEYS.transition, transition);
+  prefer({ transition });
 }
 
 /** The crossfade's length, in whole seconds from 1 to 12. */
 export function setCrossfadeSeconds(seconds: number): void {
   preferences.crossfadeSeconds = crossfadeSecondsOf(seconds);
-  writeStored(STORAGE_KEYS.crossfadeSeconds, String(preferences.crossfadeSeconds));
+  prefer({ crossfadeSeconds: preferences.crossfadeSeconds });
 }
 
 /** How the display spectrum's peaks fall, or none. */
 export function setPeakFall(fall: PeakFall): void {
   preferences.peakFall = fall;
-  writeStored(STORAGE_KEYS.peakFall, fall);
+  prefer({ peakFall: fall });
 }
 
 export function setLanguage(language: Language): void {
   preferences.language = language;
-  writeStored(STORAGE_KEYS.language, language);
+  prefer({ language });
 }

@@ -9,8 +9,8 @@ import { $reactive } from "jq79";
 import { RENAME_PRESETS } from "../helpers/rename";
 import { library } from "./library";
 import { followRename } from "./player";
-import { STORAGE_KEYS, readStored, writeStored } from "./storage";
-import { act, dispatch, onRenamed, readNames, renameTracks, renaming } from "./ui-engine/library";
+import { STORAGE_KEYS, readStored } from "./storage";
+import { act, onRenamed, readNames, renameTracks, renaming } from "./ui-engine/library";
 import type { Direction } from "./ui-engine/library-wire";
 
 export { renaming };
@@ -21,27 +21,24 @@ export { renaming };
  */
 export type RenameDirection = Direction;
 
-/** The pattern being typed, as last used (or the first preset), and the way it is used, as last chosen. */
+/**
+ * The pattern being typed, as last used (or the first preset), and the way it is used, as last
+ * chosen: read at once from what this browser kept, which the engine was handed too (lib/preferences.ts).
+ */
 export const renamer = $reactive({
   pattern: readStored(STORAGE_KEYS.renamePattern) || RENAME_PRESETS[0],
   direction: (["fromName", "lookup"].includes(readStored(STORAGE_KEYS.renameDirection) ?? "") ? readStored(STORAGE_KEYS.renameDirection) : "toName") as RenameDirection
 });
 
-// The engine works with what was kept.
-void dispatch({ type: "renamePattern", pattern: renamer.pattern });
-void dispatch({ type: "renameDirection", direction: renamer.direction });
-
-/** Sets the way the rename tab works, and keeps it for the next time. */
+/** Sets the way the rename tab works (the engine keeps it, with the preferences, for the next time). */
 export function setRenameDirection(direction: RenameDirection): void {
   renamer.direction = direction;
-  writeStored(STORAGE_KEYS.renameDirection, direction);
   act({ type: "renameDirection", direction });
 }
 
-/** Sets the pattern, and keeps it for the next time. */
+/** Sets the pattern (kept with the preferences). */
 export function setRenamePattern(pattern: string): void {
   renamer.pattern = pattern;
-  writeStored(STORAGE_KEYS.renamePattern, pattern);
   act({ type: "renamePattern", pattern });
 }
 

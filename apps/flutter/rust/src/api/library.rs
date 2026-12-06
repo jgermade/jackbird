@@ -11,8 +11,8 @@
 //!   `restored`) is not offered.
 //!
 //! The effects the host hands to an interface are answered here: the session kept in a file
-//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported nowhere
-//! yet. A folder's playlists are read and written natively (P3's step 4),
+//! (`restore_library` names it and reopens what it holds, P6 step 1), a list exported
+//! handed to the app (an `Export` patch: it asks where to save it, P7 step 2). A folder's playlists are read and written natively (P3's step 4),
 //! and so are a server's API requests (P5's step 5: the account signs in; the tokens its answers
 //! bring come as `SessionToken` patches, for the app to keep, and go back with `library_token`) and
 //! the album lookup's (the shared host's, P6 step 4). A song lands natively (`CopyIn`,
@@ -34,14 +34,13 @@ use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
 use jackbird_ui_engine::domain::roles::Role;
-use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::domain::types::TextField;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
     AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
     KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice, Outcome, Patch,
-    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, QueueView, Replace, RootView, Scope, SearchView, ServerAct,
-    ServerView, Settings, ShelfPatch, Writing,
+    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView, Replace, RootView,
+    Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine::library::{CopyResult, SongSource};
 use jackbird_ui_engine::library::{Direction, PlaylistMode};
@@ -95,6 +94,14 @@ pub enum LibraryPatch {
     /// The music to keep across a restart, as JSON ("" for none): given back by `RestorePlayback`.
     KeepPlayback {
         /// What to keep.
+        saved: String,
+    },
+    /// The preferences, for the app to apply its parts and keep in `preferences.json` (`saved`,
+    /// their JSON, which `RestorePreferences` reads back): once restored, and whenever they change.
+    Preferences {
+        /// The preferences.
+        preferences: Preferences,
+        /// Them as JSON.
         saved: String,
     },
     /// A track played (past half of it, or four minutes): counted where its root counts plays.
@@ -214,6 +221,13 @@ pub enum LibraryPatch {
         /// The token; none, forgotten.
         token: Option<String>,
     },
+    /// A file for the person to keep (a list exported as `.m3u8`): the app asks where.
+    Export {
+        /// Its name.
+        name: String,
+        /// What it holds.
+        text: String,
+    },
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -251,6 +265,10 @@ impl From<Patch> for LibraryPatch {
             Patch::Player { act } => LibraryPatch::Player { act },
             Patch::Played { root, path } => LibraryPatch::Played { root, path },
             Patch::KeepPlayback { saved } => LibraryPatch::KeepPlayback { saved },
+            Patch::Preferences(preferences) => LibraryPatch::Preferences {
+                saved: serde_json::to_string(&preferences).unwrap_or_default(),
+                preferences: *preferences,
+            },
             Patch::Writing(writing) => LibraryPatch::Writing(writing),
             Patch::Dialog(view) => LibraryPatch::Dialog {
                 open: view.open,
@@ -473,13 +491,14 @@ pub enum LibraryIntent {
         /// The text kept.
         saved: Option<String>,
     },
-    /// How one song follows another.
-    Sound {
-        /// The way.
-        transition: Transition,
-        /// The crossfade's length, in seconds.
-        crossfade_seconds: f64,
+    /// The preferences the app kept (`preferences.json`'s text, as a `Preferences` patch wrote
+    /// it), handed over once at start: from then on they are sent. Read leniently.
+    RestorePreferences {
+        /// The text kept ("" for none).
+        saved: String,
     },
+    /// Some preferences changed: the fields given.
+    Prefer(PreferencesChange),
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
     AnswerReplace {
         /// Keep, save first, or replace.
@@ -498,6 +517,48 @@ pub enum LibraryIntent {
         to: u32,
         /// Queued on purpose there.
         queued: Option<bool>,
+    },
+    /// A track liked, or no longer (the root's liked songs, made on the first).
+    ToggleLike {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The track.
+        track: String,
+    },
+    /// A playlist's entry moved.
+    MovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// From where.
+        from: i64,
+        /// To where.
+        to: i64,
+    },
+    /// A playlist's entry taken out (its file stays).
+    RemovePlaylistEntry {
+        /// Its number, to wait for.
+        job: Option<u64>,
+        /// The root.
+        root: String,
+        /// The playlist.
+        path: String,
+        /// Which.
+        index: i64,
+    },
+    /// A list exported as a `.m3u8` file (an `Export` patch asks where).
+    ExportList {
+        /// The root.
+        root: String,
+        /// The file's name, without its extension.
+        name: String,
+        /// The tracks, in order.
+        tracks: Vec<String>,
     },
     /// Every track after the current one out.
     ClearUpcoming,
@@ -696,11 +757,9 @@ pub enum LibraryIntent {
         /// The job.
         job: u64,
     },
-    /// Where the lookup looks, and Discogs' token.
-    LookupSettings {
-        /// The sources.
-        sources: Vec<LookupSource>,
-        /// The token ("" for none).
+    /// Discogs' token ("" for none).
+    LookupToken {
+        /// The token.
         token: String,
     },
     /// A source of the lookup ticked or not.
@@ -799,16 +858,31 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::TrackProgress { key, at, length } => Intent::TrackProgress { key, at, length },
             LibraryIntent::TurnRepeat => Intent::TurnRepeat,
             LibraryIntent::RestorePlayback { saved } => Intent::RestorePlayback { saved },
-            LibraryIntent::Sound {
-                transition,
-                crossfade_seconds,
-            } => Intent::Sound {
-                transition: serde_json::to_value(transition).unwrap_or_default(),
-                crossfade_seconds: crossfade_seconds.into(),
+            LibraryIntent::RestorePreferences { saved } => Intent::RestorePreferences {
+                saved: serde_json::from_str(&saved).unwrap_or_default(),
             },
+            LibraryIntent::Prefer(change) => Intent::Prefer(change),
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
             LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },
+            LibraryIntent::ToggleLike { job, root, track } => Intent::ToggleLike { job, root, track },
+            LibraryIntent::MovePlaylistEntry {
+                job,
+                root,
+                path,
+                from,
+                to,
+            } => Intent::MovePlaylistEntry {
+                job,
+                root,
+                path,
+                from,
+                to,
+            },
+            LibraryIntent::RemovePlaylistEntry { job, root, path, index } => {
+                Intent::RemovePlaylistEntry { job, root, path, index }
+            }
+            LibraryIntent::ExportList { root, name, tracks } => Intent::ExportList { root, name, tracks },
             LibraryIntent::ClearUpcoming => Intent::ClearUpcoming,
             LibraryIntent::ClearPlayed => Intent::ClearPlayed,
             LibraryIntent::ClearQueue => Intent::ClearQueue,
@@ -869,7 +943,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ReadDropNames => Intent::ReadDropNames,
             LibraryIntent::CloseDrop => Intent::CloseDrop,
             LibraryIntent::ConfirmDrop { job } => Intent::ConfirmDrop { job },
-            LibraryIntent::LookupSettings { sources, token } => Intent::LookupSettings { sources, token },
+            LibraryIntent::LookupToken { token } => Intent::LookupToken { token },
             LibraryIntent::ToggleLookupSource { source, on } => Intent::ToggleLookupSource { source, on },
             LibraryIntent::LookupTerms { album, artist } => Intent::LookupTerms { album, artist },
             LibraryIntent::SearchReleases => Intent::SearchReleases,
@@ -1023,9 +1097,23 @@ impl Bridge {
                         _ => {}
                     }
                 }
+                // A list exported: the app asks where to save it.
+                let exports: Vec<LibraryPatch> = one
+                    .requests
+                    .iter()
+                    .filter_map(|request| match &request.effect {
+                        Effect::Export { name, text } => Some(LibraryPatch::Export {
+                            name: name.clone(),
+                            text: text.clone(),
+                        }),
+                        _ => None,
+                    })
+                    .collect();
                 // A session kept first: what follows may need it.
-                let patches: Vec<LibraryPatch> =
-                    tokens.chain(one.patches.into_iter().map(LibraryPatch::from)).collect();
+                let patches: Vec<LibraryPatch> = tokens
+                    .chain(one.patches.into_iter().map(LibraryPatch::from))
+                    .chain(exports)
+                    .collect();
                 if !patches.is_empty() {
                     let _ = self.patches.add(patches);
                 }
@@ -1089,6 +1177,7 @@ impl Bridge {
                 held(&self.servers).remove(root);
                 None
             }
+            // Sent to the app as an `Export` patch.
             Effect::Export { .. } => None,
             Effect::CopyIn { root, song, path, tags } => {
                 self.land(id, root, song, path, tags);

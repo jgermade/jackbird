@@ -35,7 +35,7 @@ import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { engineText } from "./text";
 import { say } from "./index";
-import type { AccountView, AlbumView, MineView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type { AccountView, AlbumView, MineView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Preferences, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -332,6 +332,13 @@ export function onKeepPlayback(keep: (saved: string) => void): void {
   playbackKeeper = keep;
 }
 
+/** The preferences the engine says to keep and apply (lib/preferences.ts), each listener in turn. */
+const preferenceFollowers: ((preferences: Preferences) => void)[] = [];
+
+export function onPreferences(follow: (preferences: Preferences) => void): void {
+  preferenceFollowers.push(follow);
+}
+
 /** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
 let keeper: (session: Session<FileSystemDirectoryHandle | string>) => void = () => undefined;
 
@@ -611,6 +618,11 @@ function apply(patch: LibraryPatch): void {
     case "keepPlayback":
       playbackKeeper(patch.saved);
       break;
+    case "preferences": {
+      const { part: _, ...preferences } = patch;
+      for (const follow of preferenceFollowers) follow(preferences);
+      break;
+    }
     case "account": {
       const { part: _, ...view } = patch;
       accountFollower(view);

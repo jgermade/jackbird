@@ -16,9 +16,7 @@ use crate::domain::queue::{
     shuffle_upcoming,
 };
 use crate::domain::session::parse_playback_state;
-use crate::domain::transition::{
-    CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transition, crossfade_seconds_of, transition_of,
-};
+use crate::domain::transition::{CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transition};
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -172,7 +170,7 @@ pub(super) struct Player {
     /// Where the player is in the current track, and its length, as it says.
     at: f64,
     length: f64,
-    sound: Sound,
+    pub(super) sound: Sound,
 }
 
 /// What a queue's item is keyed on: its root and its id.
@@ -648,15 +646,6 @@ impl Library {
         {
             *key = to;
         }
-    }
-
-    /// How one song follows another, as Preferences keep it (any value it does not name: the
-    /// default).
-    pub(super) fn set_sound(&mut self, transition: &Value, crossfade_seconds: &Value) {
-        self.player.sound = Sound {
-            transition: transition_of(transition),
-            crossfade_seconds: crossfade_seconds_of(crossfade_seconds),
-        };
     }
 
     /// The music as the tab keeps it now; none with no queue. A track still coming back after a

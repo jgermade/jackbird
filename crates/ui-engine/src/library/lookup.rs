@@ -208,7 +208,7 @@ struct Chosen {
 pub(super) struct Lookup {
     album: String,
     artist: String,
-    sources: Vec<LookupSource>,
+    pub(super) sources: Vec<LookupSource>,
     token: String,
     busy: Option<LookupBusy>,
     errors: Vec<Text>,
@@ -259,29 +259,9 @@ const fn line_of(source: LookupSource) -> usize {
 }
 
 impl Library {
-    /// Where to look and Discogs' token, as the interface keeps them.
-    pub(super) fn lookup_settings(&mut self, sources: Vec<LookupSource>, token: String) {
-        let sources: Vec<LookupSource> = SOURCES.into_iter().filter(|one| sources.contains(one)).collect();
-        self.lookup.sources = if sources.is_empty() { SOURCES.to_vec() } else { sources };
+    /// Discogs' personal token, as the interface keeps it ("": none).
+    pub(super) fn lookup_token(&mut self, token: String) {
         self.lookup.token = token.trim().into();
-    }
-
-    /// Looks in a source or not; one at least stays.
-    pub(super) fn toggle_lookup_source(&mut self, source: LookupSource, on: bool) {
-        let lookup = &mut self.lookup;
-        let next: Vec<LookupSource> = SOURCES
-            .into_iter()
-            .filter(|one| {
-                if *one == source {
-                    on
-                } else {
-                    lookup.sources.contains(one)
-                }
-            })
-            .collect();
-        if !next.is_empty() {
-            lookup.sources = next;
-        }
     }
 
     /// The album or the artist typed.

@@ -16,7 +16,7 @@
 //! - **"Copy to…"** offers the other tabs, those that cannot take songs off with why; the one chosen,
 //!   the drop's dialog opens on it with the songs (only MP3s and FLACs: the rest are left out).
 
-use super::{Effect, Kind, Library, Outcome, Patch, Request};
+use super::{Effect, Kind, Library, Outcome, Patch, PreferencesChange, Request};
 use crate::domain::drop::{
     DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, drop_path, free_path, missing_tags,
     pattern_for, recover_tags, tidy_tags,
@@ -236,9 +236,9 @@ pub(super) struct Drops {
     target: Option<DropTarget>,
     songs: Vec<Song>,
     left_out: u32,
-    pattern: String,
-    read_pattern: String,
-    compilation_pattern: String,
+    pub(super) pattern: String,
+    pub(super) read_pattern: String,
+    pub(super) compilation_pattern: String,
     read_note: Option<Text>,
     done: u32,
     current: String,
@@ -349,9 +349,12 @@ impl Library {
     }
 
     pub(super) fn drop_patterns(&mut self, pattern: String, read_pattern: String, compilation_pattern: String) {
-        self.drops.pattern = pattern;
-        self.drops.read_pattern = read_pattern;
-        self.drops.compilation_pattern = compilation_pattern;
+        self.prefer(PreferencesChange {
+            drop_pattern: Some(pattern),
+            drop_read_pattern: Some(read_pattern),
+            drop_compilation_pattern: Some(compilation_pattern),
+            ..PreferencesChange::default()
+        });
     }
 
     /// Files dropped on the active root, being read: the dialog opens (nothing where it cannot go).

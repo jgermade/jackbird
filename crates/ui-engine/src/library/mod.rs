@@ -20,6 +20,7 @@ mod mine;
 mod people;
 mod player;
 mod playlist;
+mod preferences;
 mod rename;
 mod save;
 mod server;
@@ -45,6 +46,9 @@ pub use mine::{LayerSuggestion, MineAct, MineView, MySettings, SongLayers};
 pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleView, SmtpShown, TrashedSong};
 pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
+pub use preferences::{
+    Density, PeakFall, Preferences, PreferencesChange, ShowView, SpectrumLook, Tone, preferences_of,
+};
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};
 pub use server::{Disk, ServerAct, ServerView, ShareCandidate, SharingView, UpdateView, UpdateWay, UsageView};
@@ -434,11 +438,9 @@ pub enum Intent {
         /// The root.
         root: String,
     },
-    /// Where the album lookup looks and Discogs' token, as kept (sent when they load and change).
-    LookupSettings {
-        /// The sources.
-        sources: Vec<LookupSource>,
-        /// Discogs' personal token, or "".
+    /// Discogs' personal token, as kept (sent when it loads and changes; "": none).
+    LookupToken {
+        /// The token.
         token: String,
     },
     /// The lookup looks in a source or not (one at least stays).
@@ -795,15 +797,15 @@ pub enum Intent {
         #[serde(default)]
         saved: Option<String>,
     },
-    /// How one song follows another, as Preferences keep it (validated here).
-    Sound {
-        /// `normal`, `gapless` or `crossfade`.
+    /// The preferences the interface kept, handed over once at start (`preferences_of` reads them):
+    /// from then on they are sent (`preferences`) for it to keep.
+    RestorePreferences {
+        /// An object of the fields, as `preferences` sends them.
         #[serde(default)]
-        transition: serde_json::Value,
-        /// The crossfade's length, in seconds.
-        #[serde(default)]
-        crossfade_seconds: serde_json::Value,
+        saved: serde_json::Value,
     },
+    /// Some preferences changed: the fields given.
+    Prefer(PreferencesChange),
     /// Where the player is in the track it holds (`root:track`), and the track's length (0 while
     /// unknown): what counts a play, and where the music is.
     TrackProgress {
@@ -1412,6 +1414,9 @@ pub enum Patch {
         /// What to keep.
         saved: String,
     },
+    /// The preferences, for the interface to apply its parts and keep: sent once they are
+    /// restored (`restorePreferences`), and whenever they change.
+    Preferences(Box<Preferences>),
     /// The account (library/account.rs).
     Account(Box<AccountView>),
     /// The people panel (library/people.rs).
@@ -1646,6 +1651,7 @@ struct Sent {
     mine: Option<MineView>,
     /// The music kept last (`None`: nothing kept yet).
     kept: Option<Option<KeptPlayback>>,
+    preferences: Option<Preferences>,
 }
 
 /// The open roots and their reading.
@@ -1660,6 +1666,8 @@ pub struct Library {
     clock: Box<dyn Clock>,
     collator: Box<dyn Collator>,
     settings: Settings,
+    /// The person's preferences.
+    prefs: preferences::Prefs,
     /// The shelf to lay out again, at once (after an intent) or at a reading's pace.
     shelf_dirty: bool,
     shelf_urgent: bool,
@@ -1713,7 +1721,7 @@ pub struct Library {
 impl Library {
     /// An empty library, its time from `clock`, its text sorted by `collator`.
     pub fn new(clock: Box<dyn Clock>, collator: Box<dyn Collator>) -> Self {
-        Library {
+        let mut library = Library {
             roots: Vec::new(),
             active: None,
             next_request: 1,
@@ -1724,6 +1732,7 @@ impl Library {
             clock,
             collator,
             settings: Settings::default(),
+            prefs: preferences::Prefs::default(),
             shelf_dirty: false,
             shelf_urgent: false,
             shelf_at: f64::NEG_INFINITY,
@@ -1754,7 +1763,10 @@ impl Library {
             keeping: false,
             kept: None,
             keep_again: false,
-        }
+        };
+        // Its parts start from the default preferences.
+        library.apply_preferences();
+        library
     }
 
     /// Every view model as it is, as for an interface that just started.
@@ -2005,10 +2017,8 @@ impl Library {
             Intent::CueCurrent => self.cue_current(),
             Intent::SetQueue { queue, index, repeat } => self.set_queue(queue, index, repeat),
             Intent::RestorePlayback { saved } => self.restore_playback(saved.as_deref()),
-            Intent::Sound {
-                transition,
-                crossfade_seconds,
-            } => self.set_sound(&transition, &crossfade_seconds),
+            Intent::RestorePreferences { saved } => self.restore_preferences(&saved),
+            Intent::Prefer(change) => self.prefer(change),
             Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length, requests),
             Intent::SaveTags {
                 job,
@@ -2047,7 +2057,7 @@ impl Library {
             Intent::AskCopy { root, tracks, label } => self.ask_copy(root, tracks, Text::plain(&label)),
             Intent::CloseCopy => self.close_copy(),
             Intent::CopyTo { root } => self.copy_to(&root),
-            Intent::LookupSettings { sources, token } => self.lookup_settings(sources, token),
+            Intent::LookupToken { token } => self.lookup_token(token),
             Intent::ToggleLookupSource { source, on } => self.toggle_lookup_source(source, on),
             Intent::LookupTerms { album, artist } => self.lookup_terms(album, artist),
             Intent::SearchReleases => self.search_releases(requests),
@@ -2925,6 +2935,13 @@ impl Library {
                 .unwrap_or_default();
             self.sent.kept = Some(kept);
             patches.push(Patch::KeepPlayback { saved });
+        }
+        if let Some(preferences) = self.preferences_view()
+            && self.sent.preferences.as_ref() != Some(preferences)
+        {
+            let preferences = preferences.clone();
+            self.sent.preferences = Some(preferences.clone());
+            patches.push(Patch::Preferences(Box::new(preferences)));
         }
         if self.sent.writing.as_ref() != Some(&self.writing) {
             self.sent.writing = Some(self.writing.clone());

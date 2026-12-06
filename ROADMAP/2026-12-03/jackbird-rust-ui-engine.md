@@ -1,14 +1,19 @@
 # The app's logic in Rust: one core for the web, Tauri and Flutter
 
 The state and the rules of the interface move from TypeScript (`src/helpers/`, `src/lib/`) to a
-sans-IO Rust core (`crates/app`), run natively by the desktop app, Tauri's phones and a Flutter app,
-and as WebAssembly by the browser's page. Each UI keeps only drawing, layout, gestures and the
-platform's own pickers and audio outputs.
+sans-IO Rust core (`crates/ui-engine`, hosted natively by `crates/ui-engine-host` and as WebAssembly
+by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter app and the browser's
+page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-04).** P0 done (the record's 22:45 UTC entry): the engine, its native and wasm hosts, the desktop app and a Flutter app over one slice, measured. P1 done (the record's
-  2026-12-04 04:10 UTC entry): every pure helper, the iPod's included, has its Rust twin on shared fixtures, and the Flutter slice
-  is drawn with the Deck. P2 done (2026-12-04 09:00–13:58 UTC): the library read, the tree and Details laid out, the search, the verifier and the session kept, by the engine; on the desktop app, a folder read and its `.meta/` written natively; the TypeScript it replaced deleted; Flutter's bridge carries its view models (F1 draws them). Open for the owner: three ways to make the wasm smaller and Details windowed (the record, 13:58 UTC). P3 started (2026-12-04 14:01 UTC): its eight steps in the record. The dates below are an estimate from the day of approval.
+- **Status (2026-12-06 11:15 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+  the engine holds the library, editing, playback, the service's people and the account; the web,
+  the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
+  lacks, common to both platforms) is under way on `claude/flutter-parity-1796552758`, not yet in a
+  pull request: step 1 (the preferences in the engine, for the page and Flutter) and step 2
+  (playlists, likes and the queue in Flutter) done. Next, in a new session and branch: step 3
+  (editing, the rest), then duplicates, sources, the account's rest, and the iPod last. The record's
+  entry of 2026-12-06 11:15 UTC says where to start. The dates from P7 step 3 on are an estimate.
 
 ```mermaid
 gantt
@@ -18,15 +23,20 @@ gantt
   section Contract
     P0 Core loop, types, FRB, one slice on three hosts :done, p0, 2026-12-03, 1d
   section Core
-    P1 Pure helpers to crates/app                      :done, p1, 2026-12-04, 1d
+    P1 Pure helpers to crates/ui-engine                :done, p1, 2026-12-04, 1d
     P2 Library (roots, tree, views, search, .meta)     :done, p2, 2026-12-04, 1d
-    P3 Editing (editor, rename, playlists, drops)      :active, p3, 2026-12-04, 14d
-    P4 Playback (queue, transitions, session)          :p4, after p3, 10d
-    P5 The service's people                            :p5, after p4, 7d
+    P3 Editing (editor, rename, playlists, drops)      :done, p3, 2026-12-04, 1d
+    P4 Playback (queue, transitions, session)          :done, p4, 2026-12-04, 1d
+    P5 The service's people and the account            :done, p5, 2026-12-05, 1d
   section Flutter
     F0 Empty app on FRB, phone and desktop (with P0)   :done, f0, 2026-12-03, 1d
-    F1 Library and album sheet                         :f1, after p2, 14d
-    F2 Editing dialogs                                 :f2, after p3, 14d
-    F3 Deck, queue, Media3 shared with Tauri           :f3, after p4, 14d
-    F4 iOS                                             :f4, after f3, 14d
+    P6 Library, playing, dialogs, account, Android     :done, p6, 2026-12-05, 1d
+    P7.1 Preferences in the engine (page and Flutter)  :done, p71, 2026-12-06, 1d
+    P7.2 Playlists, likes, the queue dragged           :done, p72, 2026-12-06, 1d
+    P7.3 Editing, the rest (cover, BPM, scope, artist) :p73, 2026-12-07, 2d
+    P7.4 Duplicates                                    :p74, after p73, 1d
+    P7.5 Sources (panel, samples, import)              :p75, after p74, 2d
+    P7.6 The account, the rest                         :p76, after p75, 2d
+    P7.7 The iPod                                      :p77, after p76, 3d
+    F4 iOS                                             :f4, after p77, 14d
 ```

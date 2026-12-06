@@ -33,7 +33,19 @@ impl crate::text::Collator for Plain {
     }
 }
 
+/// A library whose tree shows the songs (as most tests here look at them; off by default).
 fn library() -> Library {
+    let mut library = bare_library();
+    library.prefer(PreferencesChange {
+        songs_in_folders: Some(true),
+        songs_in_views: Some(true),
+        ..PreferencesChange::default()
+    });
+    library
+}
+
+/// A library with the default preferences, not yet restored.
+fn bare_library() -> Library {
     Library::new(Box::new(Fixed(Arc::new(Mutex::new(NOW)))), Box::new(Plain))
 }
 
@@ -1719,9 +1731,9 @@ fn the_settings_hide_the_songs_and_a_view_groups_them() {
     let mut library = library();
     shelf_root(&mut library);
     library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
-    let output = library.input(intent(Intent::Settings(Settings {
-        songs_in_folders: false,
-        ..Settings::default()
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        songs_in_folders: Some(false),
+        ..PreferencesChange::default()
     })));
     let rows = shelf(&output).unwrap().rows.clone().unwrap();
     assert_eq!(keys(&rows), vec!["folder:A", "folder:B"]);
@@ -3511,8 +3523,7 @@ fn the_lookup_searches_both_sources_at_their_pace_and_merges_what_they_found() {
     let view = lookup_view(&output).unwrap();
     assert_eq!((view.album.as_str(), view.artist.as_str()), ("A", ""));
     assert_eq!(view.sources, SOURCES.to_vec());
-    library.input(intent(Intent::LookupSettings {
-        sources: vec![LookupSource::Discogs, LookupSource::Musicbrainz],
+    library.input(intent(Intent::LookupToken {
         token: " secret ".into(),
     }));
     assert!(library.lookup_view().token);
@@ -4048,20 +4059,126 @@ fn the_music_is_kept_for_a_reload_and_comes_back_as_kept() {
 
 #[test]
 fn the_sound_is_told_as_preferences_keep_it() {
-    let mut library = library();
+    let mut library = bare_library();
     assert_eq!(library.queue_view().sound, Sound::default());
-    library.input(intent(Intent::Sound {
-        transition: "crossfade".into(),
-        crossfade_seconds: "30".into(),
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "transition": "crossfade", "crossfadeSeconds": "30" }),
     }));
     let sound = library.queue_view().sound;
     assert_eq!(sound.transition, crate::domain::transition::Transition::Crossfade);
     assert_eq!(sound.crossfade_seconds, 12.0, "at most twelve seconds");
-    library.input(intent(Intent::Sound {
-        transition: "loud".into(),
-        crossfade_seconds: serde_json::Value::Null,
+    library.input(intent(Intent::Prefer(PreferencesChange {
+        crossfade_seconds: Some(3.4),
+        ..PreferencesChange::default()
+    })));
+    assert_eq!(library.queue_view().sound.crossfade_seconds, 3.0, "whole seconds");
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "transition": "loud" }),
     }));
     assert_eq!(library.queue_view().sound, Sound::default());
+}
+
+fn preferences_sent(output: &Output) -> Option<&Preferences> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Preferences(preferences) => Some(&**preferences),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
+    let mut library = bare_library();
+    // Not restored: nothing to keep (the defaults would overwrite what the interface kept).
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        density: Some(Density::Compact),
+        ..PreferencesChange::default()
+    })));
+    assert!(preferences_sent(&output).is_none());
+
+    // Kept by the web page: each field leniently, the ones not understood at their default.
+    let output = library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({
+            "tone": "dark",
+            "language": "ES",
+            "density": "spacious",
+            "shownViews": "albums, files, nonsense",
+            "songsInFolders": true,
+            "spectrumLook": "sparkles",
+            "peakFall": "very-slow",
+            "autoMini": false,
+            "output": "exclusive",
+            "renamePattern": "%title%",
+            "renameDirection": "fromName",
+            "dropPattern": "",
+            "lookupSources": ["discogs", "discogs"],
+        }),
+    }));
+    let sent = preferences_sent(&output).expect("sent once restored").clone();
+    assert_eq!(sent.tone, Tone::Dark);
+    assert_eq!(sent.language, "es");
+    assert_eq!(sent.density, Density::Spacious);
+    assert_eq!(
+        sent.shown_views,
+        vec![LibraryView::Files, LibraryView::Albums],
+        "in their order"
+    );
+    assert!(sent.songs_in_folders && !sent.songs_in_views);
+    assert_eq!(
+        sent.spectrum_look,
+        SpectrumLook::Segments,
+        "not understood: the default"
+    );
+    assert_eq!(sent.peak_fall, PeakFall::VerySlow);
+    assert!(!sent.auto_mini);
+    assert_eq!(sent.output, crate::domain::output::OutputKind::Exclusive);
+    assert_eq!(sent.rename_pattern, "%title%");
+    assert_eq!(sent.rename_direction, Direction::FromName);
+    assert_eq!(
+        sent.drop_pattern,
+        Preferences::default().drop_pattern,
+        "empty: the default"
+    );
+    assert_eq!(sent.lookup_sources, vec![LookupSource::Discogs]);
+    // The engine's parts follow them.
+    assert_eq!(library.renamer.pattern, "%title%");
+    assert_eq!(library.lookup.sources, vec![LookupSource::Discogs]);
+
+    // Nothing changed: nothing sent.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange::default())));
+    assert!(preferences_sent(&output).is_none());
+
+    // The old ways change them too; one view and one source stay.
+    let output = library.input(intent(Intent::RenamePattern { pattern: String::new() }));
+    assert_eq!(
+        preferences_sent(&output).unwrap().rename_pattern,
+        "",
+        "an empty pattern, as typed"
+    );
+    library.input(intent(Intent::ToggleLookupSource {
+        source: LookupSource::Discogs,
+        on: false,
+    }));
+    assert_eq!(library.prefs.now.lookup_sources, vec![LookupSource::Discogs]);
+    library.input(intent(Intent::Prefer(PreferencesChange {
+        show_view: Some(ShowView {
+            view: LibraryView::Files,
+            on: false,
+        }),
+        ..PreferencesChange::default()
+    })));
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        show_view: Some(ShowView {
+            view: LibraryView::Albums,
+            on: false,
+        }),
+        ..PreferencesChange::default()
+    })));
+    assert!(preferences_sent(&output).is_none(), "the last view shown stays");
+    assert_eq!(library.prefs.now.shown_views, vec![LibraryView::Albums]);
+
+    // A new interface is told them at once.
+    let snapshot = library.snapshot();
+    assert!(snapshot.iter().any(|patch| matches!(patch, Patch::Preferences(_))));
 }
 
 #[test]

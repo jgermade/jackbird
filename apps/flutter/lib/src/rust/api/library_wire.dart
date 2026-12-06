@@ -681,6 +681,18 @@ enum DeleteWay {
   list,
 }
 
+/// How tall the lists' rows are.
+enum Density {
+  /// As they were first drawn.
+  compact,
+
+  /// The default.
+  comfortable,
+
+  /// Taller.
+  spacious,
+}
+
 /// The dialog's tabs.
 enum DialogTab {
   /// The files' info.
@@ -1947,6 +1959,18 @@ class Notice {
           info == other.info;
 }
 
+/// Which output plays.
+enum OutputKind {
+  /// The webview's `<audio>`.
+  embedded,
+
+  /// The native player, through the system's mixer.
+  shared,
+
+  /// The native player, the device to itself.
+  exclusive,
+}
+
 /// Which pane comes into view (a phone's).
 enum Pane {
   /// The library's tree.
@@ -1954,6 +1978,21 @@ enum Pane {
 
   /// Details.
   details,
+}
+
+/// How the display spectrum's peaks fall, or none.
+enum PeakFall {
+  /// No peaks.
+  none,
+
+  /// The default.
+  fast,
+
+  /// Slower.
+  slow,
+
+  /// Slowest.
+  verySlow,
 }
 
 /// The people panel as the interfaces show it (the server's details' tabs).
@@ -2322,6 +2361,241 @@ enum PlaylistMode {
 
   /// Rename a playlist.
   rename,
+}
+
+/// The person's preferences, as every interface shows and keeps them.
+class Preferences {
+  /// The tone.
+  final Tone tone;
+
+  /// The language ("en", "es"), or "" for the system's.
+  final String language;
+
+  /// How tall the lists' rows are.
+  final Density density;
+
+  /// The library's views whose keys are shown, in their order.
+  final List<LibraryView> shownViews;
+
+  /// Files' tree shows the songs.
+  final bool songsInFolders;
+
+  /// The other views' tree shows the songs.
+  final bool songsInViews;
+
+  /// The display spectrum's look.
+  final SpectrumLook spectrumLook;
+
+  /// How its peaks fall.
+  final PeakFall peakFall;
+
+  /// The mini player opens by itself.
+  final bool autoMini;
+
+  /// How one song follows another.
+  final Transition transition;
+
+  /// The crossfade's length, in whole seconds from 1 to 12.
+  final double crossfadeSeconds;
+
+  /// The desktop app's output.
+  final OutputKind output;
+
+  /// The native player's device, or "" for the system's.
+  final String outputDevice;
+
+  /// An Android phone's "Bit-perfect to a USB DAC".
+  final bool bitPerfect;
+
+  /// The rename tab's pattern.
+  final String renamePattern;
+
+  /// The rename tab's way.
+  final Direction renameDirection;
+
+  /// Where a dropped song goes.
+  final String dropPattern;
+
+  /// How a dropped song's name is read.
+  final String dropReadPattern;
+
+  /// Where a dropped compilation's song goes.
+  final String dropCompilationPattern;
+
+  /// Where the album lookup looks.
+  final List<LookupSource> lookupSources;
+
+  const Preferences({
+    required this.tone,
+    required this.language,
+    required this.density,
+    required this.shownViews,
+    required this.songsInFolders,
+    required this.songsInViews,
+    required this.spectrumLook,
+    required this.peakFall,
+    required this.autoMini,
+    required this.transition,
+    required this.crossfadeSeconds,
+    required this.output,
+    required this.outputDevice,
+    required this.bitPerfect,
+    required this.renamePattern,
+    required this.renameDirection,
+    required this.dropPattern,
+    required this.dropReadPattern,
+    required this.dropCompilationPattern,
+    required this.lookupSources,
+  });
+
+  @override
+  int get hashCode =>
+      tone.hashCode ^
+      language.hashCode ^
+      density.hashCode ^
+      shownViews.hashCode ^
+      songsInFolders.hashCode ^
+      songsInViews.hashCode ^
+      spectrumLook.hashCode ^
+      peakFall.hashCode ^
+      autoMini.hashCode ^
+      transition.hashCode ^
+      crossfadeSeconds.hashCode ^
+      output.hashCode ^
+      outputDevice.hashCode ^
+      bitPerfect.hashCode ^
+      renamePattern.hashCode ^
+      renameDirection.hashCode ^
+      dropPattern.hashCode ^
+      dropReadPattern.hashCode ^
+      dropCompilationPattern.hashCode ^
+      lookupSources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Preferences &&
+          runtimeType == other.runtimeType &&
+          tone == other.tone &&
+          language == other.language &&
+          density == other.density &&
+          shownViews == other.shownViews &&
+          songsInFolders == other.songsInFolders &&
+          songsInViews == other.songsInViews &&
+          spectrumLook == other.spectrumLook &&
+          peakFall == other.peakFall &&
+          autoMini == other.autoMini &&
+          transition == other.transition &&
+          crossfadeSeconds == other.crossfadeSeconds &&
+          output == other.output &&
+          outputDevice == other.outputDevice &&
+          bitPerfect == other.bitPerfect &&
+          renamePattern == other.renamePattern &&
+          renameDirection == other.renameDirection &&
+          dropPattern == other.dropPattern &&
+          dropReadPattern == other.dropReadPattern &&
+          dropCompilationPattern == other.dropCompilationPattern &&
+          lookupSources == other.lookupSources;
+}
+
+/// What `prefer` changes: the fields given.
+class PreferencesChange {
+  final Tone? tone;
+  final String? language;
+  final Density? density;
+  final List<LibraryView>? shownViews;
+  final ShowView? showView;
+  final bool? songsInFolders;
+  final bool? songsInViews;
+  final SpectrumLook? spectrumLook;
+  final PeakFall? peakFall;
+  final bool? autoMini;
+  final Transition? transition;
+  final double? crossfadeSeconds;
+  final OutputKind? output;
+  final String? outputDevice;
+  final bool? bitPerfect;
+  final String? renamePattern;
+  final Direction? renameDirection;
+  final String? dropPattern;
+  final String? dropReadPattern;
+  final String? dropCompilationPattern;
+  final List<LookupSource>? lookupSources;
+
+  const PreferencesChange({
+    this.tone,
+    this.language,
+    this.density,
+    this.shownViews,
+    this.showView,
+    this.songsInFolders,
+    this.songsInViews,
+    this.spectrumLook,
+    this.peakFall,
+    this.autoMini,
+    this.transition,
+    this.crossfadeSeconds,
+    this.output,
+    this.outputDevice,
+    this.bitPerfect,
+    this.renamePattern,
+    this.renameDirection,
+    this.dropPattern,
+    this.dropReadPattern,
+    this.dropCompilationPattern,
+    this.lookupSources,
+  });
+
+  @override
+  int get hashCode =>
+      tone.hashCode ^
+      language.hashCode ^
+      density.hashCode ^
+      shownViews.hashCode ^
+      showView.hashCode ^
+      songsInFolders.hashCode ^
+      songsInViews.hashCode ^
+      spectrumLook.hashCode ^
+      peakFall.hashCode ^
+      autoMini.hashCode ^
+      transition.hashCode ^
+      crossfadeSeconds.hashCode ^
+      output.hashCode ^
+      outputDevice.hashCode ^
+      bitPerfect.hashCode ^
+      renamePattern.hashCode ^
+      renameDirection.hashCode ^
+      dropPattern.hashCode ^
+      dropReadPattern.hashCode ^
+      dropCompilationPattern.hashCode ^
+      lookupSources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PreferencesChange &&
+          runtimeType == other.runtimeType &&
+          tone == other.tone &&
+          language == other.language &&
+          density == other.density &&
+          shownViews == other.shownViews &&
+          showView == other.showView &&
+          songsInFolders == other.songsInFolders &&
+          songsInViews == other.songsInViews &&
+          spectrumLook == other.spectrumLook &&
+          peakFall == other.peakFall &&
+          autoMini == other.autoMini &&
+          transition == other.transition &&
+          crossfadeSeconds == other.crossfadeSeconds &&
+          output == other.output &&
+          outputDevice == other.outputDevice &&
+          bitPerfect == other.bitPerfect &&
+          renamePattern == other.renamePattern &&
+          renameDirection == other.renameDirection &&
+          dropPattern == other.dropPattern &&
+          dropReadPattern == other.dropReadPattern &&
+          dropCompilationPattern == other.dropCompilationPattern &&
+          lookupSources == other.lookupSources;
 }
 
 /// A profile to pick, on an open instance with several people.
@@ -3164,25 +3438,10 @@ class Settings {
   /// An album without a title.
   final String untitled;
 
-  /// Files' tree shows the songs.
-  final bool songsInFolders;
-
-  /// The other views' tree shows the songs.
-  final bool songsInViews;
-
-  const Settings({
-    required this.labels,
-    required this.untitled,
-    required this.songsInFolders,
-    required this.songsInViews,
-  });
+  const Settings({required this.labels, required this.untitled});
 
   @override
-  int get hashCode =>
-      labels.hashCode ^
-      untitled.hashCode ^
-      songsInFolders.hashCode ^
-      songsInViews.hashCode;
+  int get hashCode => labels.hashCode ^ untitled.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3190,9 +3449,7 @@ class Settings {
       other is Settings &&
           runtimeType == other.runtimeType &&
           labels == other.labels &&
-          untitled == other.untitled &&
-          songsInFolders == other.songsInFolders &&
-          songsInViews == other.songsInViews;
+          untitled == other.untitled;
 }
 
 /// Someone on the server, to share with.
@@ -3325,6 +3582,28 @@ class ShelfPatch {
           lists == other.lists;
 }
 
+/// A view shown or hidden in the library's head.
+class ShowView {
+  /// The view.
+  final LibraryView view;
+
+  /// Shown.
+  final bool on_;
+
+  const ShowView({required this.view, required this.on_});
+
+  @override
+  int get hashCode => view.hashCode ^ on_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShowView &&
+          runtimeType == other.runtimeType &&
+          view == other.view &&
+          on_ == other.on_;
+}
+
 /// The sign-in's step: the address, or the code sent to it.
 enum SignInStep {
   /// The address is typed.
@@ -3438,6 +3717,15 @@ class Sound {
           crossfadeSeconds == other.crossfadeSeconds;
 }
 
+/// How the display's spectrum draws its columns.
+enum SpectrumLook {
+  /// Lit segments.
+  segments,
+
+  /// Thin lines.
+  lines,
+}
+
 /// What a drop's root is.
 enum TargetKind {
   /// One's own music on a server: uploaded.
@@ -3465,6 +3753,18 @@ enum TextField {
   comment,
   lyrics,
   bpm,
+}
+
+/// The interface's tone: one of the two, or the system's.
+enum Tone {
+  /// The system's.
+  auto,
+
+  /// Light.
+  light,
+
+  /// Dark.
+  dark,
 }
 
 /// A track of a root (`Track`).

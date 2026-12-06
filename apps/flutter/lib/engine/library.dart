@@ -4,6 +4,7 @@
 // part. The folder is read natively (`rust/src/api/library.rs`); F1 draws these.
 
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 
@@ -11,8 +12,21 @@ import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/wire.dart';
 
+/// The language the person chose in Preferences ("en", "es"), or "" for the system's: what
+/// `language()` (library/frame.dart) reads.
+String chosenLanguage = '';
+
 /// The engine's library, as last sent.
 class LibraryModel extends ChangeNotifier {
+  /// The person's preferences, once restored (`restorePreferences`); none before.
+  Preferences? preferences;
+
+  /// A file for the person to keep (a list exported as `.m3u8`): its name and what it holds.
+  void Function(String name, String text)? onExport;
+
+  /// The preferences to keep across a restart (their JSON): given back with `restorePreferences`.
+  void Function(String saved)? onKeepPreferences;
+
   /// The roots, in their tabs' order.
   List<RootView> roots = const [];
 
@@ -183,7 +197,8 @@ class LibraryModel extends ChangeNotifier {
   Future<void> serverAct(ServerAct act) => send(engine.LibraryIntent.server(act: act));
   Future<JobEnd> mineAct(MineAct act) => job((id) => engine.LibraryIntent.mine(act: act, job: id));
 
-  /// The rename tab's pattern and way, as last chosen (the engine is told them: `setRenamePattern`).
+  /// The rename tab's pattern and way, as last chosen (the engine keeps them with the preferences:
+  /// set here at once, as typed, and from the preferences it sends).
   String renamePattern = '%track% - %title%';
   Direction renameDirection = Direction.toName;
 
@@ -199,7 +214,8 @@ class LibraryModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Where the songs dropped land, by patterns (src/helpers/drop.ts's), and what their names give.
+  /// Where the songs dropped land, by patterns (src/helpers/drop.ts's), and what their names give
+  /// (kept with the preferences, as the rename tab's).
   String dropPattern = '%artist%/%year% - %album%/%track% %title%';
   String dropReadPattern = '%artist% - %album%/%track% %title%';
   String dropCompilationPattern = '_compilations/%album%/%track% %title%';
@@ -217,11 +233,23 @@ class LibraryModel extends ChangeNotifier {
     );
   }
 
-  /// The engine works with the patterns and the way chosen.
-  Future<void> tellChoices() async {
-    await send(engine.LibraryIntent.renamePattern(pattern: renamePattern));
-    await send(engine.LibraryIntent.renameDirection(direction: renameDirection));
-    setDropPatterns();
+  /// Some preferences changed (the fields given): the engine keeps them and sends them back.
+  Future<void> prefer(PreferencesChange change) => send(engine.LibraryIntent.prefer(change));
+
+  /// The preferences kept (the text of `file`, a JSON file in the app's data folder), handed to the
+  /// engine; kept there from now on, whenever they change.
+  Future<void> restorePreferences(File file) async {
+    var saved = '';
+    try {
+      saved = await file.readAsString();
+    } catch (_) {
+      // None kept yet, or unreadable: the defaults.
+    }
+    onKeepPreferences = (saved) {
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(saved);
+    };
+    await send(engine.LibraryIntent.restorePreferences(saved: saved));
   }
 
   /// The jobs started here (`job`), by number, until their `JobDone` patch.
@@ -279,7 +307,6 @@ class LibraryModel extends ChangeNotifier {
       if (!_started.isCompleted) _started.complete();
       apply(patches);
     });
-    started.then((_) => tellChoices());
   }
 
   /// Opens a folder of this device as a tab in front; its root's id.
@@ -342,6 +369,17 @@ class LibraryModel extends ChangeNotifier {
           onPlayed?.call(root, path);
         case engine.LibraryPatch_KeepPlayback(:final saved):
           onKeepPlayback?.call(saved);
+        case engine.LibraryPatch_Export(:final name, :final text):
+          onExport?.call(name, text);
+        case engine.LibraryPatch_Preferences(:final preferences, :final saved):
+          this.preferences = preferences;
+          chosenLanguage = preferences.language;
+          renamePattern = preferences.renamePattern;
+          renameDirection = preferences.renameDirection;
+          dropPattern = preferences.dropPattern;
+          dropReadPattern = preferences.dropReadPattern;
+          dropCompilationPattern = preferences.dropCompilationPattern;
+          onKeepPreferences?.call(saved);
         case engine.LibraryPatch_Writing(:final field0):
           writing = field0;
         case engine.LibraryPatch_Dialog():

@@ -2,7 +2,8 @@
 // P6): the library's engine, read natively (`rust/src/api/library.rs`), drawn with the Deck
 // (lib/deck/) in the system's tone.
 //
-// The session is kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
+// The preferences (`preferences.json`, the engine's: library/preferences.rs) and the session are
+// kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
 // `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one; with
 // `JACKBIRD_MEASURE=1` too, the app times itself on it and quits (lib/measure.dart).
 
@@ -21,6 +22,7 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
+import 'library/preferences.dart' show toneFor;
 import 'measure.dart';
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/frb_generated.dart';
@@ -37,7 +39,8 @@ Future<void> main() async {
   final player = PlayerModel()..start();
   idleLine = 1 + Random().nextInt(12);
   final data = dataFolder();
-  // The folders kept, then the music kept: the same track, at the same second.
+  // The preferences kept, the folders kept, then the music kept: the same track, at the same second.
+  await model.restorePreferences(File('${await data}/preferences.json'));
   final reopened = await model.restore('${await data}/session.json');
   final folder = Platform.environment['JACKBIRD_LIBRARY_FOLDER'];
   final measuring = Platform.environment['JACKBIRD_MEASURE'] == '1';
@@ -45,6 +48,7 @@ Future<void> main() async {
     await model.open(folder);
   }
   await keepServer(model, File('${await data}/server.json'));
+  model.onExport = (name, text) => exportFile(name, text);
   runApp(JackbirdApp(model: model, player: player));
   if (measuring && folder != null) {
     await measure(model, folder, Platform.environment['JACKBIRD_CHECK_REPORT']);
@@ -85,6 +89,13 @@ Future<void> keepServer(LibraryModel model, File file) async {
   }
 }
 
+/// A list exported (`name`, an `.m3u8` file's): saved where the person says, through the system's
+/// dialog (none chosen: not saved).
+Future<void> exportFile(String name, String text) async {
+  final place = await getSaveLocation(suggestedName: name);
+  if (place != null) await File(place.path).writeAsString(text);
+}
+
 /// "Open folder": the system's folder dialog (on Android, its folder picker: a folder kept for good),
 /// then the folder as a tab in front.
 Future<void> openFolder(LibraryModel model) async {
@@ -107,15 +118,11 @@ class JackbirdApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'jackbird',
     debugShowCheckedModeBanner: false,
-    home: Builder(
-      builder: (context) {
-        // The system's tone, or `JACKBIRD_TONE` (silver, graphite: the Deck's screenshots).
-        final dark = switch (Platform.environment['JACKBIRD_TONE']) {
-          'graphite' => true,
-          'silver' => false,
-          _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-        };
-        final tone = dark ? DeckTone.graphite : DeckTone.silver;
+    home: ListenableBuilder(
+      listenable: model,
+      builder: (context, _) {
+        // The tone chosen in Preferences, else the system's (`JACKBIRD_TONE` first).
+        final tone = toneFor(model, context);
         return LayoutBuilder(
           builder: (context, size) => Deck(
             tone: tone,

@@ -168,4 +168,21 @@ abstract final class Glyphs {
       '<path d="M2.5 12h11M2.5 8h6M2.5 4h4.5M10 2l3.5 3.5M13.5 2 10 5.5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
   static const close =
       '<path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>';
+
+  /// The queue saved as a playlist: a list and a plus.
+  static const saveList =
+      '<path d="M2.5 4h8M2.5 8h8M2.5 12h5M12 9.5v5M9.5 12h5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
+
+  /// A row's grip, to drag it (six dots).
+  static const grip =
+      '<circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/>';
+
+  /// A heart: a song liked (filled) or not (`heartOutline`).
+  static const heart = '<path d="M8 14s-5.5-3.4-5.5-7.4A3 3 0 0 1 8 4.6a3 3 0 0 1 5.5 2C13.5 10.6 8 14 8 14z"/>';
+  static const heartOutline =
+      '<path d="M8 13.4s-5-3.1-5-6.8A2.6 2.6 0 0 1 8 5.2a2.6 2.6 0 0 1 5 1.4c0 3.7-5 6.8-5 6.8z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>';
+
+  /// Preferences: sliders (the web's General section's icon).
+  static const preferences =
+      '<path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h9M10.5 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M5.5 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12.5 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
 }

@@ -144,13 +144,24 @@ void main() {
     told.status = null;
     told.model.refresh();
     tester.view.physicalSize = const Size(1280, 800);
-    final model = Heard()..apply([LibraryPatch.roots(roots: [root('a', active: true)])]);
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+      ]);
     await tester.pumpWidget(JackbirdApp(model: model, player: told.model, onOpen: () {}));
     expect(find.text('SILENCE IS GOLDEN. MUSIC IS BETTER.'), findsOneWidget);
     expect(find.byKey(const ValueKey('display-clock')), findsNothing);
 
     model.apply(playing());
-    told.status = const PlayerStatus(key: 'a:a/2.mp3', playing: false, position: 0, duration: 0, rate: 0, bits: 0, failed: 'no device');
+    told.status = const PlayerStatus(
+      key: 'a:a/2.mp3',
+      playing: false,
+      position: 0,
+      duration: 0,
+      rate: 0,
+      bits: 0,
+      failed: 'no device',
+    );
     told.model.refresh();
     await tester.pump();
     expect(find.text('COULD NOT LOAD THE AUDIO.'), findsOneWidget);
@@ -183,6 +194,61 @@ void main() {
     model.apply([LibraryPatch.queue(queueOf(index: 0))]);
     await tester.pump();
     expect(find.text('QUEUE · 1 OF 3'), findsOneWidget);
+  }, skip: lib == null);
+
+  testWidgets('the queue: a track dragged by its grip, the queue saved as a playlist', (tester) async {
+    final (model, _) = await draw(tester);
+    await tester.tap(find.byKey(const ValueKey('queue-key')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('queue-grip:1')), findsNothing, reason: 'the one playing does not move');
+    // The played one, dropped on the one queued: played again, queued on purpose there.
+    final from = tester.getCenter(find.byKey(const ValueKey('queue-grip:0')));
+    final to = tester.getCenter(find.byKey(const ValueKey('queue:2')));
+    await tester.timedDragFrom(from, to - from, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    // Onto the one playing: nowhere.
+    final grip = tester.getCenter(find.byKey(const ValueKey('queue-grip:2')));
+    await tester.timedDragFrom(
+      grip,
+      tester.getCenter(find.byKey(const ValueKey('queue:1'))) - grip,
+      const Duration(milliseconds: 400),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('queue-save')));
+    await tester.pump();
+    expect(model.sent, [
+      const LibraryIntent.moveInQueue(from: 0, to: 2, queued: true),
+      const LibraryIntent.openPlaylistDialog(
+        mode: PlaylistMode.queue,
+        root: 'a',
+        tracks: [],
+        name: '',
+        label: '',
+        sub: true,
+      ),
+    ]);
+  }, skip: lib == null);
+
+  testWidgets("the display's heart: the song playing liked, or not", (tester) async {
+    final (model, _) = await draw(tester);
+    expect(find.bySemanticsLabel('Like Second song'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('like')));
+    expect(model.sent, [const LibraryIntent.toggleLike(root: 'a', track: 'a/2.mp3')]);
+    // Liked: in the folder's Liked.m3u8.
+    model.apply([
+      const LibraryPatch.playlists(
+        root: 'a',
+        playlists: [
+          Playlist(
+            path: 'Liked.m3u8',
+            name: 'Liked',
+            entries: [PlaylistEntry(path: 'a/2.mp3', raw: 'a/2.mp3')],
+          ),
+        ],
+      ),
+    ]);
+    await tester.pump();
+    expect(find.bySemanticsLabel('Unlike Second song'), findsOneWidget);
   }, skip: lib == null);
 
   testWidgets("on a phone: the keys in the footer, the queue a sheet", (tester) async {

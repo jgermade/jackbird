@@ -337,6 +337,86 @@ class ListCardView extends StatelessWidget {
   final LibraryModel model;
   final ListCard list;
 
+  /// A playlist of a root that can be written: its entries move (by their grip) and go out.
+  bool get editable => list.path != null && model.active != null && !model.active!.caps.readOnly;
+
+  /// One entry: in a playlist that can be written, dragged by its grip onto another's place, and
+  /// taken out by its key (its file stays).
+  Widget entryRow(BuildContext context, String? root, ListEntry entry) {
+    final tone = context.tone;
+    final path = list.path;
+    Widget row(bool over, bool before) => DecoratedBox(
+      decoration: BoxDecoration(
+        border: over
+            ? Border(
+                top: before ? BorderSide(color: tone.accent, width: 2) : BorderSide.none,
+                bottom: before ? BorderSide.none : BorderSide(color: tone.accent, width: 2),
+              )
+            : const Border(),
+      ),
+      child: Row(
+        children: [
+          if (editable)
+            Draggable<int>(
+              key: ValueKey('entry-grip:${entry.key}'),
+              data: entry.index,
+              axis: Axis.vertical,
+              feedback: Material(
+                color: tone.surface,
+                elevation: 4,
+                child: Padding(
+                  padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                  child: Text(entry.title, style: DeckText.sans(context, weight: DeckType.weightMedium)),
+                ),
+              ),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: SizedBox(
+                  width: context.rem(1.25),
+                  height: context.rem(2.5),
+                  child: Center(child: Glyph(Glyphs.grip, size: .75, color: tone.fgSubtle)),
+                ),
+              ),
+            )
+          else
+            SizedBox(width: context.rem(DeckRem.space2)),
+          Cover(root: root, cover: entry.cover, size: 1.75),
+          Expanded(
+            child: ListRow(
+              key: ValueKey('entry:${entry.key}'),
+              muted: entry.missing,
+              label: entry.title,
+              sub: entry.missing ? words('lists.missing') : entry.sub,
+              onSelect: entry.missing || entry.trackId == null
+                  ? null
+                  : () => model.send(engine.LibraryIntent.pick(track: entry.trackId!, range: false)),
+            ),
+          ),
+          if (editable && root != null && path != null)
+            DeckKey(
+              key: ValueKey('entry-out:${entry.key}'),
+              label: words('menu.removeFromPlaylist'),
+              variant: KeyVariant.ghost,
+              size: KeySize.sm,
+              square: true,
+              onPressed: () =>
+                  model.send(engine.LibraryIntent.removePlaylistEntry(root: root, path: path, index: entry.index)),
+              child: const Glyph(Glyphs.close, size: .625),
+            ),
+        ],
+      ),
+    );
+    if (!editable || root == null || path == null) return row(false, false);
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) => details.data != entry.index,
+      onAcceptWithDetails: (details) => model.send(
+        engine.LibraryIntent.movePlaylistEntry(root: root, path: path, from: details.data, to: entry.index),
+      ),
+      builder: (context, candidates, _) =>
+          row(candidates.isNotEmpty, candidates.isNotEmpty && candidates.first! > entry.index),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
@@ -353,9 +433,29 @@ class ListCardView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    list.name,
-                    style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          list.name,
+                          style: DeckText.sans(context, size: DeckRem.textLg, weight: DeckType.weightMedium),
+                        ),
+                      ),
+                      // Its songs as an `.m3u8` file, for other players.
+                      if (root != null && list.trackIds.isNotEmpty)
+                        DeckKey(
+                          key: ValueKey('export:${list.key}'),
+                          label: words('menu.exportPlaylist'),
+                          size: KeySize.sm,
+                          onPressed: () => model.send(
+                            engine.LibraryIntent.exportList(root: root, name: list.name, tracks: list.trackIds),
+                          ),
+                          child: Text(
+                            words('menu.exportPlaylist'),
+                            style: DeckText.sans(context, weight: DeckType.weightMedium),
+                          ),
+                        ),
+                    ],
                   ),
                   SizedBox(height: context.rem(DeckRem.space1)),
                   Text(
@@ -375,26 +475,7 @@ class ListCardView extends StatelessWidget {
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final entry in list.entries)
-                        Row(
-                          children: [
-                            SizedBox(width: context.rem(DeckRem.space2)),
-                            Cover(root: root, cover: entry.cover, size: 1.75),
-                            Expanded(
-                              child: ListRow(
-                                key: ValueKey('entry:${entry.key}'),
-                                muted: entry.missing,
-                                label: entry.title,
-                                sub: entry.missing ? words('lists.missing') : entry.sub,
-                                onSelect: entry.missing || entry.trackId == null
-                                    ? null
-                                    : () => model.send(engine.LibraryIntent.pick(track: entry.trackId!, range: false)),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
+                    children: [for (final entry in list.entries) entryRow(context, root, entry)],
                   ),
           ],
         ),

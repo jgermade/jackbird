@@ -1,6 +1,6 @@
 // The desktop app's output (E5): native and shared by default, or native
 // and exclusive, or embedded (the webview's <audio>), and the device the
-// native player uses; kept between visits, and given to the app. What sounds
+// native player uses; kept between visits (with the preferences, lib/preferences.ts), and given to the app. What sounds
 // now (its format and its way to the device) is written here by
 // lib/player.ts for the faceplate and the preferences to show.
 // See RECORD/2026-08-11.musikmatch-rust-migration.WIP.md (E5).
@@ -12,7 +12,8 @@ import { describeFormat, fileKind, formatRate, parseOutputKind, sampleDepth, set
 import { t } from "./i18n";
 import type { Sounding } from "./native-audio";
 import { isDesktop, isPhone } from "./platform";
-import { STORAGE_KEYS, readStored, writeStored } from "./storage";
+import { tellPreference } from "./preferences";
+import { STORAGE_KEYS, readStored } from "./storage";
 
 export const output = $reactive({
   /** Only the desktop app has the native player (not a phone's). */
@@ -46,7 +47,7 @@ function applyPhoneOutput(): void {
 /** Turns "Bit-perfect to a USB DAC" on or off (E6b-D10). */
 export function setBitPerfect(on: boolean): void {
   output.bitPerfect = on;
-  writeStored(STORAGE_KEYS.phoneBitPerfect, on ? "on" : "");
+  tellPreference({ bitPerfect: on });
   applyPhoneOutput();
 }
 
@@ -66,13 +67,13 @@ export function applyOutput(): void {
 
 export function setOutputKind(kind: OutputKind): void {
   output.kind = kind;
-  writeStored(STORAGE_KEYS.output, kind);
+  tellPreference({ output: kind });
   applyOutput();
 }
 
 export function setOutputDevice(device: string | null): void {
   output.device = device;
-  writeStored(STORAGE_KEYS.outputDevice, device ?? "");
+  tellPreference({ outputDevice: device ?? "" });
   applyOutput();
 }
 

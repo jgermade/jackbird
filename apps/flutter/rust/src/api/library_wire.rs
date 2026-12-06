@@ -20,6 +20,7 @@ pub use jackbird_ui_engine::domain::lookup::LookupSource;
 pub use jackbird_ui_engine::domain::lookup::Release;
 pub use jackbird_ui_engine::domain::lookup::ReleaseTrack;
 pub use jackbird_ui_engine::domain::order::Repeat;
+pub use jackbird_ui_engine::domain::output::OutputKind;
 pub use jackbird_ui_engine::domain::queue::PlaybackQueue;
 pub use jackbird_ui_engine::domain::queue::QueueItem;
 pub use jackbird_ui_engine::domain::rename::ReadStatus;
@@ -50,6 +51,7 @@ pub use jackbird_ui_engine::library::CopyTab;
 pub use jackbird_ui_engine::library::CopyView;
 pub use jackbird_ui_engine::library::CoverState;
 pub use jackbird_ui_engine::library::DeleteWay;
+pub use jackbird_ui_engine::library::Density;
 pub use jackbird_ui_engine::library::DialogTab;
 pub use jackbird_ui_engine::library::Direction;
 pub use jackbird_ui_engine::library::DiscView;
@@ -80,12 +82,15 @@ pub use jackbird_ui_engine::library::Moved;
 pub use jackbird_ui_engine::library::MySettings;
 pub use jackbird_ui_engine::library::Notice;
 pub use jackbird_ui_engine::library::Pane;
+pub use jackbird_ui_engine::library::PeakFall;
 pub use jackbird_ui_engine::library::PeopleView;
 pub use jackbird_ui_engine::library::PlanView;
 pub use jackbird_ui_engine::library::PlayerAct;
 pub use jackbird_ui_engine::library::PlaylistChoice;
 pub use jackbird_ui_engine::library::PlaylistDialogView;
 pub use jackbird_ui_engine::library::PlaylistMode;
+pub use jackbird_ui_engine::library::Preferences;
+pub use jackbird_ui_engine::library::PreferencesChange;
 pub use jackbird_ui_engine::library::Profile;
 pub use jackbird_ui_engine::library::QueueView;
 pub use jackbird_ui_engine::library::Replace;
@@ -103,11 +108,14 @@ pub use jackbird_ui_engine::library::Settings;
 pub use jackbird_ui_engine::library::ShareCandidate;
 pub use jackbird_ui_engine::library::SharingView;
 pub use jackbird_ui_engine::library::ShelfPatch;
+pub use jackbird_ui_engine::library::ShowView;
 pub use jackbird_ui_engine::library::SignInStep;
 pub use jackbird_ui_engine::library::SmtpShown;
 pub use jackbird_ui_engine::library::SongLayers;
 pub use jackbird_ui_engine::library::Sound;
+pub use jackbird_ui_engine::library::SpectrumLook;
 pub use jackbird_ui_engine::library::TargetKind;
+pub use jackbird_ui_engine::library::Tone;
 pub use jackbird_ui_engine::library::TrashedSong;
 pub use jackbird_ui_engine::library::UpdateView;
 pub use jackbird_ui_engine::library::UpdateWay;
@@ -477,10 +485,6 @@ pub struct _Settings {
     pub labels: ViewLabels,
     /// An album without a title.
     pub untitled: String,
-    /// Files' tree shows the songs.
-    pub songs_in_folders: bool,
-    /// The other views' tree shows the songs.
-    pub songs_in_views: bool,
 }
 
 /// What a click on a group's song plays with: a track's album, or its artist.
@@ -1892,4 +1896,139 @@ pub enum _MineAct {
         /// One's own.
         on: bool,
     },
+}
+
+/// The interface's tone: one of the two, or the system's.
+#[frb(mirror(Tone))]
+pub enum _Tone {
+    /// The system's.
+    Auto,
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+}
+
+/// How tall the lists' rows are.
+#[frb(mirror(Density))]
+pub enum _Density {
+    /// As they were first drawn.
+    Compact,
+    /// The default.
+    Comfortable,
+    /// Taller.
+    Spacious,
+}
+
+/// How the display's spectrum draws its columns.
+#[frb(mirror(SpectrumLook))]
+pub enum _SpectrumLook {
+    /// Lit segments.
+    Segments,
+    /// Thin lines.
+    Lines,
+}
+
+/// How the display spectrum's peaks fall, or none.
+#[frb(mirror(PeakFall))]
+pub enum _PeakFall {
+    /// No peaks.
+    None,
+    /// The default.
+    Fast,
+    /// Slower.
+    Slow,
+    /// Slowest.
+    VerySlow,
+}
+
+/// Which output plays.
+#[frb(mirror(OutputKind))]
+pub enum _OutputKind {
+    /// The webview's `<audio>`.
+    Embedded,
+    /// The native player, through the system's mixer.
+    Shared,
+    /// The native player, the device to itself.
+    Exclusive,
+}
+
+/// A view shown or hidden in the library's head.
+#[frb(mirror(ShowView))]
+pub struct _ShowView {
+    /// The view.
+    pub view: LibraryView,
+    /// Shown.
+    pub on: bool,
+}
+
+/// The person's preferences, as every interface shows and keeps them.
+#[frb(mirror(Preferences))]
+pub struct _Preferences {
+    /// The tone.
+    pub tone: Tone,
+    /// The language ("en", "es"), or "" for the system's.
+    pub language: String,
+    /// How tall the lists' rows are.
+    pub density: Density,
+    /// The library's views whose keys are shown, in their order.
+    pub shown_views: Vec<LibraryView>,
+    /// Files' tree shows the songs.
+    pub songs_in_folders: bool,
+    /// The other views' tree shows the songs.
+    pub songs_in_views: bool,
+    /// The display spectrum's look.
+    pub spectrum_look: SpectrumLook,
+    /// How its peaks fall.
+    pub peak_fall: PeakFall,
+    /// The mini player opens by itself.
+    pub auto_mini: bool,
+    /// How one song follows another.
+    pub transition: Transition,
+    /// The crossfade's length, in whole seconds from 1 to 12.
+    pub crossfade_seconds: f64,
+    /// The desktop app's output.
+    pub output: OutputKind,
+    /// The native player's device, or "" for the system's.
+    pub output_device: String,
+    /// An Android phone's "Bit-perfect to a USB DAC".
+    pub bit_perfect: bool,
+    /// The rename tab's pattern.
+    pub rename_pattern: String,
+    /// The rename tab's way.
+    pub rename_direction: Direction,
+    /// Where a dropped song goes.
+    pub drop_pattern: String,
+    /// How a dropped song's name is read.
+    pub drop_read_pattern: String,
+    /// Where a dropped compilation's song goes.
+    pub drop_compilation_pattern: String,
+    /// Where the album lookup looks.
+    pub lookup_sources: Vec<LookupSource>,
+}
+
+/// What `prefer` changes: the fields given.
+#[frb(mirror(PreferencesChange))]
+pub struct _PreferencesChange {
+    pub tone: Option<Tone>,
+    pub language: Option<String>,
+    pub density: Option<Density>,
+    pub shown_views: Option<Vec<LibraryView>>,
+    pub show_view: Option<ShowView>,
+    pub songs_in_folders: Option<bool>,
+    pub songs_in_views: Option<bool>,
+    pub spectrum_look: Option<SpectrumLook>,
+    pub peak_fall: Option<PeakFall>,
+    pub auto_mini: Option<bool>,
+    pub transition: Option<Transition>,
+    pub crossfade_seconds: Option<f64>,
+    pub output: Option<OutputKind>,
+    pub output_device: Option<String>,
+    pub bit_perfect: Option<bool>,
+    pub rename_pattern: Option<String>,
+    pub rename_direction: Option<Direction>,
+    pub drop_pattern: Option<String>,
+    pub drop_read_pattern: Option<String>,
+    pub drop_compilation_pattern: Option<String>,
+    pub lookup_sources: Option<Vec<LookupSource>>,
 }

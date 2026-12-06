@@ -16,7 +16,10 @@ part 'library.freezed.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
 
-/// Starts the library (once): every change to its view models goes to `patches`.
+/// Starts the library (once): every change to its view models goes to `patches`. Its first batch
+/// is empty and says the library answers from now on: each call runs on a thread of the bridge's
+/// pool, so one Dart makes after this one may run before it, and would find no library (Dart waits
+/// for that batch, `LibraryModel.started`). Started again, the new stream gets that batch alone.
 Stream<List<LibraryPatch>> startLibrary() =>
     RustLib.instance.api.crateApiLibraryStartLibrary();
 
@@ -283,14 +286,16 @@ sealed class LibraryIntent with _$LibraryIntent {
     String? saved,
   }) = LibraryIntent_RestorePlayback;
 
-  /// How one song follows another.
-  const factory LibraryIntent.sound({
-    /// The way.
-    required Transition transition,
+  /// The preferences the app kept (`preferences.json`'s text, as a `Preferences` patch wrote
+  /// it), handed over once at start: from then on they are sent. Read leniently.
+  const factory LibraryIntent.restorePreferences({
+    /// The text kept ("" for none).
+    required String saved,
+  }) = LibraryIntent_RestorePreferences;
 
-    /// The crossfade's length, in seconds.
-    required double crossfadeSeconds,
-  }) = LibraryIntent_Sound;
+  /// Some preferences changed: the fields given.
+  const factory LibraryIntent.prefer(PreferencesChange field0) =
+      LibraryIntent_Prefer;
 
   /// The answer about a disc waiting to replace the queue (none: nothing changes).
   const factory LibraryIntent.answerReplace({
@@ -315,6 +320,63 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// Queued on purpose there.
     bool? queued,
   }) = LibraryIntent_MoveInQueue;
+
+  /// A track liked, or no longer (the root's liked songs, made on the first).
+  const factory LibraryIntent.toggleLike({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The track.
+    required String track,
+  }) = LibraryIntent_ToggleLike;
+
+  /// A playlist's entry moved.
+  const factory LibraryIntent.movePlaylistEntry({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The playlist.
+    required String path,
+
+    /// From where.
+    required PlatformInt64 from,
+
+    /// To where.
+    required PlatformInt64 to,
+  }) = LibraryIntent_MovePlaylistEntry;
+
+  /// A playlist's entry taken out (its file stays).
+  const factory LibraryIntent.removePlaylistEntry({
+    /// Its number, to wait for.
+    BigInt? job,
+
+    /// The root.
+    required String root,
+
+    /// The playlist.
+    required String path,
+
+    /// Which.
+    required PlatformInt64 index,
+  }) = LibraryIntent_RemovePlaylistEntry;
+
+  /// A list exported as a `.m3u8` file (an `Export` patch asks where).
+  const factory LibraryIntent.exportList({
+    /// The root.
+    required String root,
+
+    /// The file's name, without its extension.
+    required String name,
+
+    /// The tracks, in order.
+    required List<String> tracks,
+  }) = LibraryIntent_ExportList;
 
   /// Every track after the current one out.
   const factory LibraryIntent.clearUpcoming() = LibraryIntent_ClearUpcoming;
@@ -569,14 +631,11 @@ sealed class LibraryIntent with _$LibraryIntent {
     required BigInt job,
   }) = LibraryIntent_ConfirmDrop;
 
-  /// Where the lookup looks, and Discogs' token.
-  const factory LibraryIntent.lookupSettings({
-    /// The sources.
-    required List<LookupSource> sources,
-
-    /// The token ("" for none).
+  /// Discogs' token ("" for none).
+  const factory LibraryIntent.lookupToken({
+    /// The token.
     required String token,
-  }) = LibraryIntent_LookupSettings;
+  }) = LibraryIntent_LookupToken;
 
   /// A source of the lookup ticked or not.
   const factory LibraryIntent.toggleLookupSource({
@@ -696,6 +755,16 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// What to keep.
     required String saved,
   }) = LibraryPatch_KeepPlayback;
+
+  /// The preferences, for the app to apply its parts and keep in `preferences.json` (`saved`,
+  /// their JSON, which `RestorePreferences` reads back): once restored, and whenever they change.
+  const factory LibraryPatch.preferences({
+    /// The preferences.
+    required Preferences preferences,
+
+    /// Them as JSON.
+    required String saved,
+  }) = LibraryPatch_Preferences;
 
   /// A track played (past half of it, or four minutes): counted where its root counts plays.
   const factory LibraryPatch.played({
@@ -858,6 +927,15 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// The token; none, forgotten.
     String? token,
   }) = LibraryPatch_SessionToken;
+
+  /// A file for the person to keep (a list exported as `.m3u8`): the app asks where.
+  const factory LibraryPatch.export_({
+    /// Its name.
+    required String name,
+
+    /// What it holds.
+    required String text,
+  }) = LibraryPatch_Export;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).

@@ -21,7 +21,6 @@ import type { MediaHandle, QueueItem, RootWorkspace, Track } from "../types";
 import { NativeAudio, type Sounding } from "./native-audio";
 import { PhoneAudio, phoneAudioAvailable, type PhoneSong } from "./phone-audio";
 import { TwinAudio } from "./twin-audio";
-import { preferences } from "./preferences";
 import { coverDataUrlNow } from "./covers";
 import { output } from "./output";
 import { mirror, mirroredSpectrum, sendCommand } from "./mirror";
@@ -123,11 +122,6 @@ onPlayerAct((asked) => obey(asked));
 // The music as the engine keeps it for this tab across a reload: when the queue, the track or the
 // state changes, and each second it plays.
 onKeepPlayback((saved) => writeSession(SESSION_KEYS.playback, saved));
-
-// How one song follows another, as Preferences keep it: the engine tells every player (`sound`).
-preferences.$effect(() => {
-  void dispatch({ type: "sound", transition: preferences.transition, crossfadeSeconds: preferences.crossfadeSeconds });
-});
 
 /** One track of the queue, as its dialog lists it. */
 export type QueueEntry = {

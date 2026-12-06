@@ -3,7 +3,7 @@
 // lookup.rs, P3's step 7): the album and artist to look for, the releases MusicBrainz and Discogs
 // find (either or both), best fit first, each source's pace and retries; the one chosen, paired with
 // the dialog's tracks, per file what would change, the fields ticked; and their writing, step 1's
-// save. This page keeps where to look and Discogs' token (in this browser, sent to Discogs alone),
+// save. This page keeps Discogs' token (in this browser, sent to Discogs alone),
 // and makes the requests the engine asks for: its `fetch`, and a cover scaled on a canvas. See
 // RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
@@ -19,18 +19,11 @@ export const SOURCES: readonly LookupSource[] = ["musicbrainz", "discogs"];
 /** Discogs' personal token, optional (Preferences, Library): kept in this browser. */
 export const discogs = $reactive({ token: readStored(STORAGE_KEYS.discogsToken) ?? "" });
 
-const storedSources = (): LookupSource[] => (readStored(STORAGE_KEYS.lookupSources) ?? "").split(",").filter((one): one is LookupSource => SOURCES.includes(one as LookupSource));
+// The engine knows the token (where to look is a preference: lib/preferences.ts).
+act({ type: "lookupToken", token: discogs.token });
 
-const tellSettings = (sources: LookupSource[]): void => act({ type: "lookupSettings", sources, token: discogs.token });
-
-// The engine looks where it was last told to.
-tellSettings(storedSources());
-
-/** Looks in a source or not; one at least stays. Kept for the next time. */
+/** Looks in a source or not; one at least stays. Kept for the next time, with the preferences. */
 export function toggleSource(source: LookupSource, on: boolean): void {
-  const next = SOURCES.filter((one) => (one === source ? on : lookup.sources.includes(one)));
-  if (next.length === 0) return;
-  writeStored(STORAGE_KEYS.lookupSources, next.join(","));
   act({ type: "toggleLookupSource", source, on });
 }
 
@@ -39,7 +32,7 @@ export function setDiscogsToken(token: string): void {
   discogs.token = token.trim();
   if (discogs.token) writeStored(STORAGE_KEYS.discogsToken, discogs.token);
   else removeStored(STORAGE_KEYS.discogsToken);
-  tellSettings([...lookup.sources]);
+  act({ type: "lookupToken", token: discogs.token });
 }
 
 export const sourceName = (source: LookupSource): string => (source === "musicbrainz" ? "MusicBrainz" : "Discogs");
