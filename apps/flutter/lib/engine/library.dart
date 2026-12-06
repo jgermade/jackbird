@@ -380,6 +380,53 @@ class LibraryModel extends ChangeNotifier {
   /// Asks the bridge to eject the iPod of the tab `root`: its tabs closed, then its drive let go.
   Future<void> ejectDrive(String root) => ipod.ejectIpod(root: root);
 
+  /// Whether songs of the tab `root` can be sent to an iPod from: a folder of this computer.
+  bool ipodCanSendFrom(String root) => ipodsHere && ipod.ipodCanSendFrom(root: root);
+
+  /// The iPods songs can be sent to, as last looked for: those with a library jackbird writes.
+  List<ipod.IpodFound> get ipodTargets => [
+    for (final one in ipods)
+      if (one.sendsTo.isNotEmpty) one,
+  ];
+
+  /// Where songs sent to Rockbox's library go, as kept from last time.
+  Future<ipod.IpodLayout> rockboxLayout() => ipod.rockboxLayout();
+
+  /// A send of `tracks` of the tab `root` to the iPod at `target`, as its dialog shows it.
+  Future<ipod.IpodSendPlan> ipodSendPlan(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>
+      ipod.ipodSendPlan(root: root, tracks: tracks, target: target, layout: layout);
+
+  /// Sends `tracks` of the tab `root` to the iPod at `target` (Rockbox's layout kept when it goes
+  /// there).
+  Future<ipod.IpodSent> sendToIpod(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>
+      ipod.sendToIpod(root: root, tracks: tracks, target: target, layout: layout);
+
+  /// Takes `tracks` of an iPod's tab off it: how many.
+  Future<int> removeFromIpod(String root, List<String> tracks) => ipod.removeFromIpod(root: root, tracks: tracks);
+
+  /// Songs were sent to the iPod at `drive`: said, and what its open tabs show of it asked again.
+  void ipodSent(String drive, ipod.IpodSent sent) {
+    onToast?.call(
+      sent.rockbox
+          ? Text(key: 'ipod.sentRockbox', n: sent.count, params: {'count': '${sent.count}'}, texts: const {})
+          : Text(
+              key: 'ipod.sent',
+              n: sent.count,
+              params: {'count': '${sent.count}', 'covers': '${sent.covers}'},
+              texts: const {},
+            ),
+    );
+    for (final MapEntry(key: root, value: shown) in [...ipodsShown.entries]) {
+      if (shown.drive == drive) watchIpod(root, again: true);
+    }
+  }
+
+  /// Songs of the tab `root` were taken off its iPod: said, and what it shows of it asked again.
+  void ipodRemoved(String root, int count) {
+    onToast?.call(Text(key: 'ipod.removed', n: count, params: {'count': '$count'}, texts: const {}));
+    watchIpod(root, again: true);
+  }
+
   /// Ejects the iPod of the tab `root`, named `name` (the page's W6): its tabs closed, then the
   /// system asked to let its drive go; said either way.
   Future<void> ejectIpod(String root, String name) async {
@@ -502,15 +549,28 @@ class LibraryModel extends ChangeNotifier {
 
     addListener(heard);
     try {
-      await send(engine.LibraryIntent.openMenu(target: target, facts: const MenuFacts(sendToIpod: false)));
+      // "Send to iPod…" where the tab in front is a folder of this computer and an iPod plugged in
+      // takes songs (as last looked for).
+      final from = active?.id;
+      final sendToIpod = from != null && ipodTargets.isNotEmpty && ipodCanSendFrom(from);
+      await send(
+        engine.LibraryIntent.openMenu(
+          target: target,
+          facts: MenuFacts(sendToIpod: sendToIpod),
+        ),
+      );
       return await made.future.timeout(const Duration(seconds: 2), onTimeout: () => const []);
     } finally {
       removeListener(heard);
     }
   }
 
-  /// Files or folders dropped from the system on the tab in front: the drop's dialog opens.
-  Future<void> dropFiles(List<String> paths) => engine.libraryDrop(paths: paths);
+  /// Files or folders dropped from the system on the tab in front: the drop's dialog opens. On an
+  /// iPod's tab, the iPods looked for first: whether it can be written is told then.
+  Future<void> dropFiles(List<String> paths) async {
+    if (active?.caps.ipod ?? false) await lookForIpods();
+    await engine.libraryDrop(paths: paths);
+  }
 
   /// The root in front.
   RootView? get active {

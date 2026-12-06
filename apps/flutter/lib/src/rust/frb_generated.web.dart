@@ -144,6 +144,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings dco_decode_box_autoadd_instance_settings(dynamic raw);
 
   @protected
+  IpodLayout dco_decode_box_autoadd_ipod_layout(dynamic raw);
+
+  @protected
   IpodSpace dco_decode_box_autoadd_ipod_space(dynamic raw);
 
   @protected
@@ -399,10 +402,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IpodFound dco_decode_ipod_found(dynamic raw);
 
   @protected
+  IpodLayout dco_decode_ipod_layout(dynamic raw);
+
+  @protected
   IpodPart dco_decode_ipod_part(dynamic raw);
 
   @protected
+  IpodSendPlan dco_decode_ipod_send_plan(dynamic raw);
+
+  @protected
+  IpodSent dco_decode_ipod_sent(dynamic raw);
+
+  @protected
   IpodShown dco_decode_ipod_shown(dynamic raw);
+
+  @protected
+  IpodSong dco_decode_ipod_song(dynamic raw);
 
   @protected
   IpodSpace dco_decode_ipod_space(dynamic raw);
@@ -487,6 +502,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<IpodPart> dco_decode_list_ipod_part(dynamic raw);
+
+  @protected
+  List<IpodSong> dco_decode_list_ipod_song(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -1176,6 +1194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  IpodLayout sse_decode_box_autoadd_ipod_layout(SseDeserializer deserializer);
+
+  @protected
   IpodSpace sse_decode_box_autoadd_ipod_space(SseDeserializer deserializer);
 
   @protected
@@ -1453,10 +1474,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IpodFound sse_decode_ipod_found(SseDeserializer deserializer);
 
   @protected
+  IpodLayout sse_decode_ipod_layout(SseDeserializer deserializer);
+
+  @protected
   IpodPart sse_decode_ipod_part(SseDeserializer deserializer);
 
   @protected
+  IpodSendPlan sse_decode_ipod_send_plan(SseDeserializer deserializer);
+
+  @protected
+  IpodSent sse_decode_ipod_sent(SseDeserializer deserializer);
+
+  @protected
   IpodShown sse_decode_ipod_shown(SseDeserializer deserializer);
+
+  @protected
+  IpodSong sse_decode_ipod_song(SseDeserializer deserializer);
 
   @protected
   IpodSpace sse_decode_ipod_space(SseDeserializer deserializer);
@@ -1547,6 +1580,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<IpodPart> sse_decode_list_ipod_part(SseDeserializer deserializer);
+
+  @protected
+  List<IpodSong> sse_decode_list_ipod_song(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -2369,6 +2405,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ipod_layout(
+    IpodLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ipod_space(
     IpodSpace self,
     SseSerializer serializer,
@@ -2735,10 +2777,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ipod_found(IpodFound self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ipod_layout(IpodLayout self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ipod_part(IpodPart self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ipod_send_plan(IpodSendPlan self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_sent(IpodSent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ipod_shown(IpodShown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_song(IpodSong self, SseSerializer serializer);
 
   @protected
   void sse_encode_ipod_space(IpodSpace self, SseSerializer serializer);
@@ -2856,6 +2910,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_ipod_part(List<IpodPart> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ipod_song(List<IpodSong> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);

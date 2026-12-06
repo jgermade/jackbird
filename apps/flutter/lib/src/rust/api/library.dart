@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_ipod`, `add_served`, `answer`, `bridge`, `deliver`, `download`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `server_file`, `song_file`, `songs_folder`, `tell`, `uploaded_landing`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_ipod`, `add_served`, `answer`, `bridge`, `deliver`, `download`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `ipod_library`, `keep_covers`, `keep_playback`, `label_of`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `send_staged`, `server_file`, `song_file`, `songs_folder`, `staging_of`, `tell`, `uploaded_landing`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 

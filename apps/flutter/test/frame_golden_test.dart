@@ -12,7 +12,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/player.dart';
 import 'package:jackbird/main.dart';
-import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodPart, IpodShown, IpodSpace;
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodPart, IpodSendPlan, IpodShown, IpodSong, IpodSpace;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
@@ -88,6 +88,7 @@ void main() {
     List<LibraryPatch> then = const [],
     void Function(Heard model)? setup,
     List<String> thenPress = const [],
+    MenuAct? act,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -106,6 +107,11 @@ void main() {
       await tester.tap(find.byKey(ValueKey(press)));
       await tester.pumpAndSettle();
       model.apply(then);
+      await tester.pumpAndSettle();
+    }
+    // A menu's item chosen that the interface does (a dialog opened).
+    if (act != null) {
+      model.onMenuAct!(act);
       await tester.pumpAndSettle();
     }
     // Then other keys, in what opened.
@@ -359,8 +365,22 @@ void main() {
           ..reachesIpods = true
           ..mounts = ['/media/jo/NANO', '/media/jo/IPOD']
           ..plugged = const [
-            IpodFound(path: '/media/jo/NANO', name: "Jo's nano", writable: true, needsSysinfo: false, rockbox: false),
-            IpodFound(path: '/media/jo/IPOD', name: 'Old iPod', writable: false, needsSysinfo: false, rockbox: false),
+            IpodFound(
+              path: '/media/jo/NANO',
+              name: "Jo's nano",
+              writable: true,
+              needsSysinfo: false,
+              rockbox: false,
+              sendsTo: 'apple',
+            ),
+            IpodFound(
+              path: '/media/jo/IPOD',
+              name: 'Old iPod',
+              writable: false,
+              needsSysinfo: false,
+              rockbox: false,
+              sendsTo: '',
+            ),
           ],
         press: 'open-sources',
         thenPress: ['sources-tab:ipod'],
@@ -439,6 +459,93 @@ void main() {
           rockbox: '3.15',
           writing: 'sources.ipodReadOnly',
         ),
+    );
+  }, skip: lib == null);
+
+  // The iPod dialog (P7 step 7d): songs of a folder sent to Apple's library of one of two iPods,
+  // the one it seems to have already listed; to Rockbox's library, where each goes; one taken off.
+  IpodSong toSend(String track, String title, {bool duplicate = false, String place = ''}) => IpodSong(
+    track: track,
+    path: track,
+    title: title,
+    duplicate: duplicate,
+    compilation: false,
+    place: place,
+    refused: false,
+  );
+  const twoIpods = [
+    IpodFound(
+      path: '/media/jo/NANO',
+      name: "Jo's nano",
+      writable: true,
+      needsSysinfo: false,
+      rockbox: false,
+      sendsTo: 'apple',
+    ),
+    IpodFound(
+      path: '/media/jo/IPOD',
+      name: 'Old iPod',
+      writable: false,
+      needsSysinfo: false,
+      rockbox: true,
+      sendsTo: 'rockbox',
+    ),
+  ];
+  void sendsTo(Heard model) => model
+    ..reachesIpods = true
+    ..plugged = twoIpods
+    ..planned = ((target, layout) => target == '/media/jo/IPOD'
+        ? IpodSendPlan(
+            rockbox: true,
+            songs: [
+              toSend('a/1.mp3', 'First song', place: 'Music/mp3/Someone - Album A/01 - First song.mp3'),
+              toSend('a/2.mp3', 'Second song', place: 'Music/flac/Someone - Album A/02 - Second song.flac'),
+            ],
+            skipped: 0,
+          )
+        : IpodSendPlan(
+            rockbox: false,
+            songs: [toSend('a/1.mp3', 'First song'), toSend('a/2.mp3', 'Second song', duplicate: true)],
+            skipped: 1,
+          ));
+  const sendAct = MenuAct.sendToIpod(root: 'a', tracks: ['a/1.mp3', 'a/2.mp3']);
+  testWidgets('the iPod dialog sending to Apple at 1280x800, silver', (tester) async {
+    await shot(
+      tester,
+      'ipod-send-1280x800-silver',
+      const Size(1280, 800),
+      Brightness.light,
+      library(),
+      setup: sendsTo,
+      act: sendAct,
+    );
+  }, skip: lib == null);
+  testWidgets("the iPod dialog sending to Rockbox's library at 1280x800, graphite", (tester) async {
+    await shot(
+      tester,
+      'ipod-send-rockbox-1280x800-graphite',
+      const Size(1280, 800),
+      Brightness.dark,
+      library(),
+      setup: sendsTo,
+      act: sendAct,
+      thenPress: ['ipod-target:/media/jo/IPOD'],
+    );
+  }, skip: lib == null);
+  testWidgets('the iPod dialog taking a song off at 1280x800, silver', (tester) async {
+    await shot(
+      tester,
+      'ipod-remove-1280x800-silver',
+      const Size(1280, 800),
+      Brightness.light,
+      [
+        LibraryPatch.roots(roots: [root('a', active: true, ipod: true, label: "Jo's nano")]),
+        ...library().skip(1),
+      ],
+      setup: (model) => model
+        ..reachesIpods = true
+        ..shownIpod = ipodShown,
+      act: const MenuAct.removeFromIpod(root: 'a', tracks: ['a/1.mp3']),
     );
   }, skip: lib == null);
 

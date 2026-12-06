@@ -1241,7 +1241,7 @@ pub(crate) struct Bridge {
     /// Each open folder's path (a phone's: its `content://` address), by root.
     paths: Mutex<HashMap<String, String>>,
     /// Each open folder, by root.
-    folders: Mutex<HashMap<String, jackbird_core::Root>>,
+    pub(crate) folders: Mutex<HashMap<String, jackbird_core::Root>>,
     /// Where the covers a folder could not keep are kept (beside the session).
     covers: Mutex<Option<PathBuf>>,
     /// The app's player, following the queue (P6 step 3).
@@ -1267,6 +1267,11 @@ pub(crate) struct Bridge {
     pub(crate) ipods: Mutex<HashMap<String, PathBuf>>,
     /// Where the library last shown of each iPod is kept (beside the session, P7 step 7c).
     pub(crate) ipod_libraries: Mutex<Option<PathBuf>>,
+    /// The iPods' tabs that show their Rockbox library, not Apple's.
+    pub(crate) ipod_rockbox: Mutex<HashSet<String>>,
+    /// The songs dropped or copied on an iPod, staged until they are sent to it (P7 step 7d): by
+    /// its root, their paths in its staging folder.
+    staged: Mutex<HashMap<String, Vec<String>>>,
 }
 
 /// A lock, even if a thread that held it panicked.
@@ -1385,6 +1390,7 @@ impl Bridge {
             Effect::Release { root } => {
                 // An iPod is not among the folders closed lately: it is opened again from "Open"'s iPod tab.
                 held(&self.ipods).remove(root);
+                held(&self.ipod_rockbox).remove(root);
                 let path = held(&self.paths).remove(root);
                 held(&self.folders).remove(root);
                 let server = held(&self.servers).remove(root);
@@ -1400,6 +1406,11 @@ impl Bridge {
             Effect::Export { .. } => None,
             Effect::CopyIn { root, song, path, tags } => {
                 self.land(id, root, song, path, tags);
+                None
+            }
+            #[cfg(not(target_os = "android"))]
+            Effect::SendStaged { root, any } => {
+                self.send_staged(id, root, *any);
                 None
             }
             _ => Some(Outcome::Failed {
@@ -1438,9 +1449,18 @@ impl Bridge {
             }
             _ => None,
         };
-        // A server's tab: uploaded to one's own music, or written into the server's folder.
+        // A server's tab: uploaded to one's own music, or written into the server's folder. An
+        // iPod's: staged on this computer, sent to it once all are (`send_staged`).
         let target = match target {
             Some(folder) => Some(LandsIn::Folder(folder)),
+            None if held(&self.ipods).contains_key(root) => {
+                let staging = self.staging_of(root);
+                std::fs::create_dir_all(&staging)
+                    .map_err(|error| error.to_string())
+                    .and_then(|()| jackbird_core::Root::open(&staging).map_err(|error| error.to_string()))
+                    .ok()
+                    .map(|folder| LandsIn::Ipod(root.to_string(), folder))
+            }
             None => match held(&self.servers).get(root).cloned() {
                 Some(Served::Library { server, shelf: None }) => Some(LandsIn::Library(server)),
                 Some(Served::Folder { .. }) => Some(LandsIn::ServerFolder(root.to_string())),
@@ -1471,6 +1491,19 @@ impl Bridge {
                     crate::landing::land_aside(&source, &aside, &path, &tags, &covers, |file| {
                         put_landing(host, &root, &path, file)
                     })
+                }
+                (Ok(Some(source)), Some(LandsIn::Ipod(root, staging))) => {
+                    let outcome = crate::landing::land(&source, &staging, &path, &tags, &covers);
+                    if matches!(
+                        outcome,
+                        Outcome::Copied {
+                            result: CopyResult::Added,
+                            ..
+                        }
+                    ) {
+                        held(&bridge.staged).entry(root).or_default().push(path.clone());
+                    }
+                    outcome
                 }
                 _ => crate::landing::copied(CopyResult::Failed, "its folder is not open"),
             };
@@ -1653,6 +1686,44 @@ impl Bridge {
             .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"))
     }
 
+    /// Where songs dropped or copied on an iPod's tab are staged before they are sent to it.
+    fn staging_of(&self, root: &str) -> PathBuf {
+        self.songs_folder().join(format!("ipod-staged-{root}"))
+    }
+
+    /// The songs staged for an iPod sent to its Apple library (the page's `sendStaged`: its drop
+    /// always goes there), on a thread of its own; its staging let go, its tab read again when it
+    /// shows that library. How many, in [`Outcome::Sent`].
+    #[cfg(not(target_os = "android"))]
+    fn send_staged(&self, id: u64, root: &str, any: bool) {
+        let staged = held(&self.staged).remove(root).unwrap_or_default();
+        let staging = self.staging_of(root);
+        let drive = held(&self.ipods).get(root).cloned();
+        std::thread::spawn(move || {
+            let Ok(bridge) = bridge() else { return };
+            let outcome = match drive {
+                _ if !any || staged.is_empty() => Outcome::Sent { count: 0 },
+                None => Outcome::Failed {
+                    code: "gone".into(),
+                    message: "the iPod's tab is closed".into(),
+                },
+                Some(drive) => {
+                    let files: Vec<PathBuf> = staged.iter().map(|path| staging.join(path)).collect();
+                    match crate::api::ipod::send_staged(&drive, &files) {
+                        Ok(count) => Outcome::Sent { count },
+                        Err(message) => Outcome::Failed {
+                            code: "ipod".into(),
+                            message,
+                        },
+                    }
+                }
+            };
+            let _ = std::fs::remove_dir_all(&staging);
+            let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+            bridge.deliver(sent);
+        });
+    }
+
     /// Where a server's song is downloaded: a name of its own (its root and path hashed), its
     /// extension kept (the player knows a file by it).
     fn song_file(&self, root: &str, track: &str) -> PathBuf {
@@ -1815,6 +1886,11 @@ impl Bridge {
             self.host.on_ipod(id.to_owned(), drive);
         }
         held(&self.ipods).insert(id.to_owned(), drive.to_path_buf());
+        if rockbox {
+            held(&self.ipod_rockbox).insert(id.to_owned());
+        } else {
+            held(&self.ipod_rockbox).remove(id);
+        }
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.to_owned()),
             label,
@@ -1909,6 +1985,8 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             labels: Mutex::new(HashMap::new()),
             ipods: Mutex::new(HashMap::new()),
             ipod_libraries: Mutex::new(None),
+            ipod_rockbox: Mutex::new(HashSet::new()),
+            staged: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge

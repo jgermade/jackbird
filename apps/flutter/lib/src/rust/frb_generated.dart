@@ -73,7 +73,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 748250836;
+  int get rustContentHash => -17504564;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -104,7 +104,16 @@ abstract class RustLibApi extends BaseApi {
     required String path,
   });
 
+  bool crateApiIpodIpodCanSendFrom({required String root});
+
   Future<List<String>> crateApiIpodIpodMounts();
+
+  Future<IpodSendPlan> crateApiIpodIpodSendPlan({
+    required String root,
+    required List<String> tracks,
+    required String target,
+    required IpodLayout layout,
+  });
 
   Future<IpodShown> crateApiIpodIpodShown({
     required String root,
@@ -125,6 +134,8 @@ abstract class RustLibApi extends BaseApi {
     required String root,
     required List<int> jpeg,
   });
+
+  Future<void> crateApiIpodKeepRockboxLayout({required IpodLayout layout});
 
   Future<void> crateApiLibraryLibraryDrop({required List<String> paths});
 
@@ -181,6 +192,11 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiPlayerPlayerToggle();
 
+  Future<int> crateApiIpodRemoveFromIpod({
+    required String root,
+    required List<String> tracks,
+  });
+
   Future<String> crateApiLibraryReopenRecent({
     required String saved,
     required String label,
@@ -188,7 +204,16 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<String>> crateApiLibraryRestoreLibrary({required String file});
 
+  Future<IpodLayout> crateApiIpodRockboxLayout();
+
   String crateApiTextsSay({required Text text, required String language});
+
+  Future<IpodSent> crateApiIpodSendToIpod({
+    required String root,
+    required List<String> tracks,
+    required String target,
+    required IpodLayout layout,
+  });
 
   Future<List<ServerFolder>> crateApiLibraryServerFolders({
     required String server,
@@ -384,6 +409,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  bool crateApiIpodIpodCanSendFrom({required String root}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiIpodIpodCanSendFromConstMeta,
+        argValues: [root],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodIpodCanSendFromConstMeta =>
+      const TaskConstMeta(debugName: "ipod_can_send_from", argNames: ["root"]);
+
+  @override
   Future<List<String>> crateApiIpodIpodMounts() {
     return handler.executeNormal(
       NormalTask(
@@ -392,7 +440,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -411,6 +459,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "ipod_mounts", argNames: []);
 
   @override
+  Future<IpodSendPlan> crateApiIpodIpodSendPlan({
+    required String root,
+    required List<String> tracks,
+    required String target,
+    required IpodLayout layout,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_list_String(tracks, serializer);
+          sse_encode_String(target, serializer);
+          sse_encode_box_autoadd_ipod_layout(layout, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ipod_send_plan,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiIpodIpodSendPlanConstMeta,
+        argValues: [root, tracks, target, layout],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodIpodSendPlanConstMeta => const TaskConstMeta(
+    debugName: "ipod_send_plan",
+    argNames: ["root", "tracks", "target", "layout"],
+  );
+
+  @override
   Future<IpodShown> crateApiIpodIpodShown({
     required String root,
     required bool again,
@@ -424,7 +510,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 9,
             port: port_,
           );
         },
@@ -451,7 +537,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 10,
             port: port_,
           );
         },
@@ -475,7 +561,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -507,7 +593,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 12,
             port: port_,
           );
         },
@@ -541,7 +627,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -562,6 +648,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiIpodKeepRockboxLayout({required IpodLayout layout}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_ipod_layout(layout, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiIpodKeepRockboxLayoutConstMeta,
+        argValues: [layout],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodKeepRockboxLayoutConstMeta =>
+      const TaskConstMeta(
+        debugName: "keep_rockbox_layout",
+        argNames: ["layout"],
+      );
+
+  @override
   Future<void> crateApiLibraryLibraryDrop({required List<String> paths}) {
     return handler.executeNormal(
       NormalTask(
@@ -571,7 +688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 15,
             port: port_,
           );
         },
@@ -599,7 +716,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 16,
             port: port_,
           );
         },
@@ -627,7 +744,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 17,
             port: port_,
           );
         },
@@ -657,7 +774,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 18,
             port: port_,
           );
         },
@@ -689,7 +806,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 19,
             port: port_,
           );
         },
@@ -724,7 +841,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 20,
             port: port_,
           );
         },
@@ -759,7 +876,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 21,
             port: port_,
           );
         },
@@ -787,7 +904,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 22,
             port: port_,
           );
         },
@@ -815,7 +932,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 23,
             port: port_,
           );
         },
@@ -847,7 +964,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 24,
             port: port_,
           );
         },
@@ -884,7 +1001,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 25,
             port: port_,
           );
         },
@@ -919,7 +1036,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 26,
             port: port_,
           );
         },
@@ -951,7 +1068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 24,
+              funcId: 27,
               port: port_,
             );
           },
@@ -981,7 +1098,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1009,7 +1126,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1033,7 +1150,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_player_status,
@@ -1058,7 +1175,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1077,6 +1194,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "player_toggle", argNames: []);
 
   @override
+  Future<int> crateApiIpodRemoveFromIpod({
+    required String root,
+    required List<String> tracks,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_list_String(tracks, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiIpodRemoveFromIpodConstMeta,
+        argValues: [root, tracks],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodRemoveFromIpodConstMeta => const TaskConstMeta(
+    debugName: "remove_from_ipod",
+    argNames: ["root", "tracks"],
+  );
+
+  @override
   Future<String> crateApiLibraryReopenRecent({
     required String saved,
     required String label,
@@ -1090,7 +1241,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1121,7 +1272,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1140,6 +1291,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "restore_library", argNames: ["file"]);
 
   @override
+  Future<IpodLayout> crateApiIpodRockboxLayout() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 35,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ipod_layout,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiIpodRockboxLayoutConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodRockboxLayoutConstMeta =>
+      const TaskConstMeta(debugName: "rockbox_layout", argNames: []);
+
+  @override
   String crateApiTextsSay({required Text text, required String language}) {
     return handler.executeSync(
       SyncTask(
@@ -1147,7 +1325,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1164,6 +1342,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "say", argNames: ["text", "language"]);
 
   @override
+  Future<IpodSent> crateApiIpodSendToIpod({
+    required String root,
+    required List<String> tracks,
+    required String target,
+    required IpodLayout layout,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_list_String(tracks, serializer);
+          sse_encode_String(target, serializer);
+          sse_encode_box_autoadd_ipod_layout(layout, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 37,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ipod_sent,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiIpodSendToIpodConstMeta,
+        argValues: [root, tracks, target, layout],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiIpodSendToIpodConstMeta => const TaskConstMeta(
+    debugName: "send_to_ipod",
+    argNames: ["root", "tracks", "target", "layout"],
+  );
+
+  @override
   Future<List<ServerFolder>> crateApiLibraryServerFolders({
     required String server,
   }) {
@@ -1175,7 +1391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1207,7 +1423,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1242,7 +1458,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1281,7 +1497,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1314,7 +1530,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 36,
+              funcId: 42,
               port: port_,
             );
           },
@@ -1688,6 +1904,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   InstanceSettings dco_decode_box_autoadd_instance_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_instance_settings(raw);
+  }
+
+  @protected
+  IpodLayout dco_decode_box_autoadd_ipod_layout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_ipod_layout(raw);
   }
 
   @protected
@@ -2394,8 +2616,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   IpodFound dco_decode_ipod_found(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return IpodFound(
       path: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -2403,6 +2625,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reason: dco_decode_opt_String(arr[3]),
       needsSysinfo: dco_decode_bool(arr[4]),
       rockbox: dco_decode_bool(arr[5]),
+      sendsTo: dco_decode_String(arr[6]),
+    );
+  }
+
+  @protected
+  IpodLayout dco_decode_ipod_layout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return IpodLayout(
+      root: dco_decode_String(arr[0]),
+      pattern: dco_decode_String(arr[1]),
+      compilationRoot: dco_decode_String(arr[2]),
+      compilationPattern: dco_decode_String(arr[3]),
     );
   }
 
@@ -2415,6 +2652,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return IpodPart(
       kind: dco_decode_String(arr[0]),
       bytes: dco_decode_f_64(arr[1]),
+    );
+  }
+
+  @protected
+  IpodSendPlan dco_decode_ipod_send_plan(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return IpodSendPlan(
+      rockbox: dco_decode_bool(arr[0]),
+      songs: dco_decode_list_ipod_song(arr[1]),
+      skipped: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  IpodSent dco_decode_ipod_sent(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return IpodSent(
+      count: dco_decode_u_32(arr[0]),
+      covers: dco_decode_u_32(arr[1]),
+      rockbox: dco_decode_bool(arr[2]),
     );
   }
 
@@ -2437,6 +2700,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       modelNumber: dco_decode_opt_String(arr[9]),
       rockbox: dco_decode_opt_String(arr[10]),
       writing: dco_decode_String(arr[11]),
+    );
+  }
+
+  @protected
+  IpodSong dco_decode_ipod_song(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return IpodSong(
+      track: dco_decode_String(arr[0]),
+      path: dco_decode_String(arr[1]),
+      title: dco_decode_String(arr[2]),
+      duplicate: dco_decode_bool(arr[3]),
+      compilation: dco_decode_bool(arr[4]),
+      place: dco_decode_String(arr[5]),
+      refused: dco_decode_bool(arr[6]),
     );
   }
 
@@ -3125,6 +3405,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<IpodPart> dco_decode_list_ipod_part(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_ipod_part).toList();
+  }
+
+  @protected
+  List<IpodSong> dco_decode_list_ipod_song(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_ipod_song).toList();
   }
 
   @protected
@@ -5460,6 +5746,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  IpodLayout sse_decode_box_autoadd_ipod_layout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_ipod_layout(deserializer));
+  }
+
+  @protected
   IpodSpace sse_decode_box_autoadd_ipod_space(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_ipod_space(deserializer));
@@ -6210,6 +6502,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_reason = sse_decode_opt_String(deserializer);
     var var_needsSysinfo = sse_decode_bool(deserializer);
     var var_rockbox = sse_decode_bool(deserializer);
+    var var_sendsTo = sse_decode_String(deserializer);
     return IpodFound(
       path: var_path,
       name: var_name,
@@ -6217,6 +6510,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       reason: var_reason,
       needsSysinfo: var_needsSysinfo,
       rockbox: var_rockbox,
+      sendsTo: var_sendsTo,
+    );
+  }
+
+  @protected
+  IpodLayout sse_decode_ipod_layout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_root = sse_decode_String(deserializer);
+    var var_pattern = sse_decode_String(deserializer);
+    var var_compilationRoot = sse_decode_String(deserializer);
+    var var_compilationPattern = sse_decode_String(deserializer);
+    return IpodLayout(
+      root: var_root,
+      pattern: var_pattern,
+      compilationRoot: var_compilationRoot,
+      compilationPattern: var_compilationPattern,
     );
   }
 
@@ -6226,6 +6535,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_kind = sse_decode_String(deserializer);
     var var_bytes = sse_decode_f_64(deserializer);
     return IpodPart(kind: var_kind, bytes: var_bytes);
+  }
+
+  @protected
+  IpodSendPlan sse_decode_ipod_send_plan(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_rockbox = sse_decode_bool(deserializer);
+    var var_songs = sse_decode_list_ipod_song(deserializer);
+    var var_skipped = sse_decode_u_32(deserializer);
+    return IpodSendPlan(
+      rockbox: var_rockbox,
+      songs: var_songs,
+      skipped: var_skipped,
+    );
+  }
+
+  @protected
+  IpodSent sse_decode_ipod_sent(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_count = sse_decode_u_32(deserializer);
+    var var_covers = sse_decode_u_32(deserializer);
+    var var_rockbox = sse_decode_bool(deserializer);
+    return IpodSent(count: var_count, covers: var_covers, rockbox: var_rockbox);
   }
 
   @protected
@@ -6256,6 +6587,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       modelNumber: var_modelNumber,
       rockbox: var_rockbox,
       writing: var_writing,
+    );
+  }
+
+  @protected
+  IpodSong sse_decode_ipod_song(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_track = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_duplicate = sse_decode_bool(deserializer);
+    var var_compilation = sse_decode_bool(deserializer);
+    var var_place = sse_decode_String(deserializer);
+    var var_refused = sse_decode_bool(deserializer);
+    return IpodSong(
+      track: var_track,
+      path: var_path,
+      title: var_title,
+      duplicate: var_duplicate,
+      compilation: var_compilation,
+      place: var_place,
+      refused: var_refused,
     );
   }
 
@@ -7169,6 +7521,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <IpodPart>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_ipod_part(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<IpodSong> sse_decode_list_ipod_song(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <IpodSong>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_ipod_song(deserializer));
     }
     return ans_;
   }
@@ -10302,6 +10666,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_ipod_layout(
+    IpodLayout self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_ipod_layout(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_ipod_space(
     IpodSpace self,
     SseSerializer serializer,
@@ -11012,6 +11385,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.reason, serializer);
     sse_encode_bool(self.needsSysinfo, serializer);
     sse_encode_bool(self.rockbox, serializer);
+    sse_encode_String(self.sendsTo, serializer);
+  }
+
+  @protected
+  void sse_encode_ipod_layout(IpodLayout self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.root, serializer);
+    sse_encode_String(self.pattern, serializer);
+    sse_encode_String(self.compilationRoot, serializer);
+    sse_encode_String(self.compilationPattern, serializer);
   }
 
   @protected
@@ -11019,6 +11402,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.kind, serializer);
     sse_encode_f_64(self.bytes, serializer);
+  }
+
+  @protected
+  void sse_encode_ipod_send_plan(IpodSendPlan self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.rockbox, serializer);
+    sse_encode_list_ipod_song(self.songs, serializer);
+    sse_encode_u_32(self.skipped, serializer);
+  }
+
+  @protected
+  void sse_encode_ipod_sent(IpodSent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.count, serializer);
+    sse_encode_u_32(self.covers, serializer);
+    sse_encode_bool(self.rockbox, serializer);
   }
 
   @protected
@@ -11036,6 +11435,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.modelNumber, serializer);
     sse_encode_opt_String(self.rockbox, serializer);
     sse_encode_String(self.writing, serializer);
+  }
+
+  @protected
+  void sse_encode_ipod_song(IpodSong self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.track, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_bool(self.duplicate, serializer);
+    sse_encode_bool(self.compilation, serializer);
+    sse_encode_String(self.place, serializer);
+    sse_encode_bool(self.refused, serializer);
   }
 
   @protected
@@ -11875,6 +12286,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_ipod_part(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_ipod_song(
+    List<IpodSong> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_ipod_song(item, serializer);
     }
   }
 

@@ -7,8 +7,63 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `send_staged`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+
 /// Whether this device can reach an iPod: a computer, not a phone.
 bool ipodsHere() => RustLib.instance.api.crateApiIpodIpodsHere();
+
+/// Whether songs of the tab `root` can be sent to an iPod from: a folder of this computer (the
+/// menu's "Send to iPod…", with an iPod that can take them).
+bool ipodCanSendFrom({required String root}) =>
+    RustLib.instance.api.crateApiIpodIpodCanSendFrom(root: root);
+
+/// Where songs sent to Rockbox's library go, as kept from last time (each field kept, else its
+/// default; a blank one stays blank).
+Future<IpodLayout> rockboxLayout() =>
+    RustLib.instance.api.crateApiIpodRockboxLayout();
+
+/// Keeps where songs sent to Rockbox's library go, for the next time (beside the session).
+Future<void> keepRockboxLayout({required IpodLayout layout}) =>
+    RustLib.instance.api.crateApiIpodKeepRockboxLayout(layout: layout);
+
+/// A send of songs of the tab `root` (`tracks`) to the iPod at `target`, as its dialog shows it:
+/// the library they go to, each song it takes (where it goes in Rockbox's by `layout`; whether the
+/// iPod seems to have it), how many stay out.
+Future<IpodSendPlan> ipodSendPlan({
+  required String root,
+  required List<String> tracks,
+  required String target,
+  required IpodLayout layout,
+}) => RustLib.instance.api.crateApiIpodIpodSendPlan(
+  root: root,
+  tracks: tracks,
+  target: target,
+  layout: layout,
+);
+
+/// Sends songs of the tab `root` (`tracks`, those the dialog keeps) to the iPod at `target`: to
+/// Apple's database (with their covers), or copied into Rockbox's folders by `layout` (then kept
+/// for next time). All or nothing. The iPod's tab read again when it shows that library.
+Future<IpodSent> sendToIpod({
+  required String root,
+  required List<String> tracks,
+  required String target,
+  required IpodLayout layout,
+}) => RustLib.instance.api.crateApiIpodSendToIpod(
+  root: root,
+  tracks: tracks,
+  target: target,
+  layout: layout,
+);
+
+/// Takes songs of an iPod's tab off it (its files deleted from the iPod, by their database's ids;
+/// the iPod's old databases kept in its backups folder): how many. They leave the tab.
+Future<int> removeFromIpod({
+  required String root,
+  required List<String> tracks,
+}) =>
+    RustLib.instance.api.crateApiIpodRemoveFromIpod(root: root, tracks: tracks);
 
 /// The iPods mounted on this computer (none on a phone). The tabs of those no longer plugged in
 /// are closed.
@@ -68,6 +123,11 @@ class IpodFound {
   /// Whether Rockbox is on its drive (a `.rockbox` folder).
   final bool rockbox;
 
+  /// The library songs sent to it go to (the page's `sendLibraryOf`): `rockbox` when its tab
+  /// last showed Rockbox's and Rockbox is on its drive, else `apple` when jackbird can write
+  /// that; "" for none.
+  final String sendsTo;
+
   const IpodFound({
     required this.path,
     required this.name,
@@ -75,6 +135,7 @@ class IpodFound {
     this.reason,
     required this.needsSysinfo,
     required this.rockbox,
+    required this.sendsTo,
   });
 
   @override
@@ -84,7 +145,8 @@ class IpodFound {
       writable.hashCode ^
       reason.hashCode ^
       needsSysinfo.hashCode ^
-      rockbox.hashCode;
+      rockbox.hashCode ^
+      sendsTo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -96,7 +158,41 @@ class IpodFound {
           writable == other.writable &&
           reason == other.reason &&
           needsSysinfo == other.needsSysinfo &&
-          rockbox == other.rockbox;
+          rockbox == other.rockbox &&
+          sendsTo == other.sendsTo;
+}
+
+/// Where songs sent to Rockbox's library go (`domain/ipod.rs`'s `RockboxLayout`): a root folder of
+/// the drive and a pattern, and a pair for the compilations (blank, everyone's).
+class IpodLayout {
+  final String root;
+  final String pattern;
+  final String compilationRoot;
+  final String compilationPattern;
+
+  const IpodLayout({
+    required this.root,
+    required this.pattern,
+    required this.compilationRoot,
+    required this.compilationPattern,
+  });
+
+  @override
+  int get hashCode =>
+      root.hashCode ^
+      pattern.hashCode ^
+      compilationRoot.hashCode ^
+      compilationPattern.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodLayout &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          pattern == other.pattern &&
+          compilationRoot == other.compilationRoot &&
+          compilationPattern == other.compilationPattern;
 }
 
 /// A part of an iPod's used space: its kind (`music`, `covers`, `photos`, `rockbox`, `other`, as
@@ -117,6 +213,67 @@ class IpodPart {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           bytes == other.bytes;
+}
+
+/// A send to an iPod, as its dialog shows it (the page's `IpodDialog`, worked out by
+/// `domain/ipod.rs`): the library it goes to, the songs it takes, how many stay out.
+class IpodSendPlan {
+  /// To Rockbox's library (its folders), not Apple's database.
+  final bool rockbox;
+
+  /// The songs it takes, in the selection's order.
+  final List<IpodSong> songs;
+
+  /// The songs of the selection that cannot go to that library.
+  final int skipped;
+
+  const IpodSendPlan({
+    required this.rockbox,
+    required this.songs,
+    required this.skipped,
+  });
+
+  @override
+  int get hashCode => rockbox.hashCode ^ songs.hashCode ^ skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodSendPlan &&
+          runtimeType == other.runtimeType &&
+          rockbox == other.rockbox &&
+          songs == other.songs &&
+          skipped == other.skipped;
+}
+
+/// What a send did.
+class IpodSent {
+  /// The songs sent.
+  final int count;
+
+  /// Those that went with their cover (Apple's library).
+  final int covers;
+
+  /// They went to Rockbox's library.
+  final bool rockbox;
+
+  const IpodSent({
+    required this.count,
+    required this.covers,
+    required this.rockbox,
+  });
+
+  @override
+  int get hashCode => count.hashCode ^ covers.hashCode ^ rockbox.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodSent &&
+          runtimeType == other.runtimeType &&
+          count == other.count &&
+          covers == other.covers &&
+          rockbox == other.rockbox;
 }
 
 /// What an iPod's tab shows of it, at its foot and in its sheet (`ipod-foot.html`,
@@ -200,6 +357,63 @@ class IpodShown {
           modelNumber == other.modelNumber &&
           rockbox == other.rockbox &&
           writing == other.writing;
+}
+
+/// A song a send takes.
+class IpodSong {
+  /// Its track's id in its tab.
+  final String track;
+
+  /// Its path in its folder.
+  final String path;
+
+  /// Its title (its file's name without one).
+  final String title;
+
+  /// It looks like a song the iPod has already: left out unless kept.
+  final bool duplicate;
+
+  /// Its tags mark it as part of a compilation (the compilations' root and pattern then show).
+  final bool compilation;
+
+  /// Where it goes in Rockbox's library, from the drive's root ("" for Apple's).
+  final String place;
+
+  /// The root folder it would go in is none of Rockbox's: nothing is sent until it is mended.
+  final bool refused;
+
+  const IpodSong({
+    required this.track,
+    required this.path,
+    required this.title,
+    required this.duplicate,
+    required this.compilation,
+    required this.place,
+    required this.refused,
+  });
+
+  @override
+  int get hashCode =>
+      track.hashCode ^
+      path.hashCode ^
+      title.hashCode ^
+      duplicate.hashCode ^
+      compilation.hashCode ^
+      place.hashCode ^
+      refused.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodSong &&
+          runtimeType == other.runtimeType &&
+          track == other.track &&
+          path == other.path &&
+          title == other.title &&
+          duplicate == other.duplicate &&
+          compilation == other.compilation &&
+          place == other.place &&
+          refused == other.refused;
 }
 
 /// An iPod's drive's space: its size, what is used and free, and what fills it, part by part.

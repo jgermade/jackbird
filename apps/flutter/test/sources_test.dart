@@ -452,7 +452,14 @@ void main() {
     model
       ..mounts = ['/media/jo/NANO', '/media/jo/IPOD']
       ..plugged = const [
-        IpodFound(path: '/media/jo/NANO', name: "Jo's nano", writable: true, needsSysinfo: false, rockbox: false),
+        IpodFound(
+          path: '/media/jo/NANO',
+          name: "Jo's nano",
+          writable: true,
+          needsSysinfo: false,
+          rockbox: false,
+          sendsTo: 'apple',
+        ),
         IpodFound(
           path: '/media/jo/IPOD',
           name: 'Old iPod',
@@ -460,6 +467,7 @@ void main() {
           reason: 'jackbird writes only to an iPod nano 6G or 7G',
           needsSysinfo: false,
           rockbox: false,
+          sendsTo: '',
         ),
       ];
     await tester.pump(const Duration(seconds: 3));

@@ -20,6 +20,7 @@ import 'account.dart';
 import 'artists.dart';
 import 'form.dart';
 import 'frame.dart' show counted, say, words;
+import 'ipod_dialog.dart';
 import 'selection.dart';
 
 /// Opens the engine's menu for `target` at `at` (a point on the screen), and does the item chosen.
@@ -110,14 +111,19 @@ class _DialogHostState extends State<DialogHost> {
           widget.onPane?.call(pane);
         case MenuAct_Revealed():
           widget.onPane?.call(Pane.library_);
+        case MenuAct_CopyAsked():
+          // Whether an iPod's tab can take songs is known once the iPods are looked for.
+          unawaited(model.lookForIpods());
+        case MenuAct_SendToIpod(:final root, :final tracks):
+          unawaited(showIpodSend(context, model, root, tracks));
+        case MenuAct_RemoveFromIpod(:final root, :final tracks):
+          unawaited(showIpodRemove(context, model, root, tracks));
         case MenuAct_ArtistPicture(:final artist):
           editArtistPicture(context, model, artist).then((kept) {
             if (!kept && mounted) {
               showToast(const text.Text(key: 'artist.pictureNotKept', params: {}, texts: {}));
             }
           });
-        default:
-          break;
       }
     };
   }

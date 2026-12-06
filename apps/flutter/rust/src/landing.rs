@@ -118,6 +118,8 @@ pub enum LandsIn {
     Folder(Root),
     Library(String),
     ServerFolder(String),
+    /// An iPod's tab (its root), its songs staged in a folder of this computer.
+    Ipod(String, Root),
 }
 
 /// A song from `source` written at `path` in `target`, with `tags` (and their cover) over its own.

@@ -4213,6 +4213,7 @@ dependencies = [
  "jackbird-api",
  "jackbird-audio",
  "jackbird-core",
+ "jackbird-ipod",
  "jackbird-ipod-sync",
  "jackbird-ipod-usb",
  "jackbird-phone-fd",

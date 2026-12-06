@@ -567,4 +567,116 @@ void main() {
     await until(() => model.roots.every((one) => one.id != again));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 7d: songs of a folder of this computer sent to an iPod. Its Rockbox library takes them
+  // (copied where its layout says, the layout kept, its tab read again); the one it seems to have
+  // already is left out unless kept. Its Apple library refuses them (the fixture lacks its
+  // SysInfoExtended), and refuses to have songs taken off.
+  test("songs are sent to an iPod's Rockbox library; its Apple library refuses without SysInfoExtended", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-send');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final drive = Directory('${data.path}/NANO');
+    void copy(Directory from, Directory to) {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final name = entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+        if (entry is Directory) {
+          copy(entry, Directory('${to.path}/$name'));
+        } else if (entry is File) {
+          entry.copySync('${to.path}/$name');
+        }
+      }
+    }
+
+    copy(Directory('../../fixtures/ipod/web'), drive);
+    Directory('${drive.path}/.rockbox').createSync();
+    const bench = 'The Bench at the Fountain.mp3';
+    Directory('${drive.path}/Music/Someone').createSync(recursive: true);
+    File('../../samples/$bench').copySync('${drive.path}/Music/Someone/$bench');
+    final from = Directory('${data.path}/from')..createSync();
+    File('../../samples/$bench').copySync('${from.path}/$bench');
+    File('../../samples/Kuroi Shin Kikan.mp3').copySync('${from.path}/Kuroi.mp3');
+    File('../../fixtures/tags/flac-full.flac').copySync('${from.path}/full.flac');
+
+    final folderId = await model.open(from.path);
+    await until(() => !model.roots.firstWhere((one) => one.id == folderId).loading);
+    await until(() => (model.tracks[folderId]?.length ?? 0) == 3);
+    final tracks = model.tracks[folderId]!.keys.toList()..sort();
+    expect(ipodCanSendFrom(root: folderId), isTrue);
+    final layout = await rockboxLayout();
+    expect(layout.root, 'Music/%format%', reason: 'its default, none kept yet');
+
+    // Its Apple library: jackbird cannot write it without its SysInfoExtended.
+    final ipodId = await openIpod(path: drive.path);
+    await until(() => !model.roots.firstWhere((one) => one.id == ipodId).loading);
+    expect(ipodCanSendFrom(root: ipodId), isFalse, reason: "an iPod's songs are sent from no tab of it");
+    await expectLater(
+      ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout),
+      throwsA(anything),
+    );
+    final appleSong = model.tracks[ipodId]!.keys.first;
+    await expectLater(removeFromIpod(root: ipodId, tracks: [appleSong]), throwsA(anything));
+    expect(model.tracks[ipodId], contains(appleSong), reason: 'nothing taken off');
+
+    // Its Rockbox library shown: songs go there.
+    await showIpodLibrary(root: ipodId, rockbox: true);
+    await until(() {
+      final root = model.roots.firstWhere((one) => one.id == ipodId);
+      return !root.caps.ipodApple && !root.loading && (model.tracks[ipodId]?.length ?? 0) == 1;
+    });
+    final plan = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout);
+    expect(plan.rockbox, isTrue);
+    expect(plan.skipped, 0, reason: 'MP3, FLAC and M4A all go to Rockbox');
+    expect(plan.songs, hasLength(3));
+    final duplicate = plan.songs.singleWhere((song) => song.duplicate);
+    expect(duplicate.path, bench, reason: 'its tab lists one by its title and artist');
+    expect(plan.songs.every((song) => !song.refused), isTrue);
+    final mp3 = plan.songs.singleWhere((song) => song.path == 'Kuroi.mp3');
+    expect(mp3.place, startsWith('Music/mp3/'));
+    expect(plan.songs.singleWhere((song) => song.path == 'full.flac').place, startsWith('Music/flac/'));
+
+    // A root folder none of Rockbox's: refused, nothing sent.
+    final hidden = IpodLayout(
+      root: 'iPod_Control',
+      pattern: layout.pattern,
+      compilationRoot: layout.compilationRoot,
+      compilationPattern: layout.compilationPattern,
+    );
+    final refused = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: hidden);
+    expect(refused.songs.every((song) => song.refused), isTrue);
+    await expectLater(
+      sendToIpod(root: folderId, tracks: [mp3.track], target: drive.path, layout: hidden),
+      throwsA(anything),
+    );
+
+    // Sent, the duplicate left out: copied where they go, the layout kept, its tab read again.
+    final sending = [
+      for (final song in plan.songs)
+        if (!song.duplicate) song.track,
+    ];
+    final sent = await sendToIpod(root: folderId, tracks: sending, target: drive.path, layout: layout);
+    expect(sent.count, 2);
+    expect(sent.rockbox, isTrue);
+    expect(File('${drive.path}/${mp3.place}').existsSync(), isTrue);
+    expect(jsonDecode(File('${data.path}/rockbox-layout.json').readAsStringSync())['root'], 'Music/%format%');
+    await until(() => (model.tracks[ipodId]?.length ?? 0) == 3);
+    // Asked again: all three look like songs it has now.
+    final again = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout);
+    expect(again.songs.where((song) => song.duplicate), hasLength(3));
+
+    await model.send(LibraryIntent.closeRoot(root: ipodId));
+    await model.send(LibraryIntent.closeRoot(root: folderId));
+    await until(() => model.roots.every((one) => one.id != ipodId && one.id != folderId));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

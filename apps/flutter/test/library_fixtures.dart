@@ -4,7 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:jackbird/engine/library.dart';
-import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodShown;
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodLayout, IpodSendPlan, IpodSent, IpodShown;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 
@@ -163,6 +163,58 @@ class Heard extends LibraryModel {
   Future<void> ejectDrive(String root) async {
     if (ejectRefused case final why?) throw why;
     ejected.add(root);
+  }
+
+  /// Whether songs of a tab can be sent to an iPod from (`ipodCanSendFrom`): a folder's, unless a
+  /// test says not.
+  bool sendsFrom = true;
+
+  @override
+  bool ipodCanSendFrom(String root) => ipodsHere && sendsFrom;
+
+  /// Rockbox's layout as kept (`rockboxLayout`), in place of the bridge's.
+  IpodLayout layoutKept = const IpodLayout(
+    root: 'Music/%format%',
+    pattern: '%artist% - %album%/%track% - %title%',
+    compilationRoot: 'Music/%format%',
+    compilationPattern: '%album%/%track% - %artist% - %title%',
+  );
+
+  @override
+  Future<IpodLayout> rockboxLayout() async => layoutKept;
+
+  /// What a send takes (`ipodSendPlan`), in place of the bridge's: by its target and layout; the
+  /// targets and layouts asked, heard.
+  IpodSendPlan Function(String target, IpodLayout layout)? planned;
+  final plansAsked = <(String, IpodLayout)>[];
+
+  @override
+  Future<IpodSendPlan> ipodSendPlan(String root, List<String> tracks, String target, IpodLayout layout) async {
+    plansAsked.add((target, layout));
+    return planned?.call(target, layout) ?? (throw 'no plan');
+  }
+
+  /// The sends asked (`sendToIpod`), heard: their tracks and target; what each did, or why not.
+  final sentToIpod = <(List<String>, String)>[];
+  IpodSent ipodSentAs = const IpodSent(count: 0, covers: 0, rockbox: false);
+  String? sendRefused;
+
+  @override
+  Future<IpodSent> sendToIpod(String root, List<String> tracks, String target, IpodLayout layout) async {
+    if (sendRefused case final why?) throw why;
+    sentToIpod.add((tracks, target));
+    return ipodSentAs;
+  }
+
+  /// The songs taken off an iPod (`removeFromIpod`), heard; why not, if refused.
+  final removedFromIpod = <(String, List<String>)>[];
+  String? removeRefused;
+
+  @override
+  Future<int> removeFromIpod(String root, List<String> tracks) async {
+    if (removeRefused case final why?) throw why;
+    removedFromIpod.add((root, tracks));
+    return tracks.length;
   }
 }
 
