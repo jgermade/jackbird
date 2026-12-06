@@ -338,6 +338,63 @@ class LibraryModel extends ChangeNotifier {
     onToast?.call(const Text(key: 'ipod.opened', params: {}, texts: {}));
   }
 
+  /// What each iPod's tab shows of it at its foot and in its sheet, as last asked (`watchIpod`);
+  /// none until it answers.
+  final Map<String, ipod.IpodShown> ipodsShown = {};
+  final Map<String, String> _ipodAsked = {};
+
+  /// Whether an iPod is being ejected (its keys wait).
+  bool ejecting = false;
+
+  /// What the iPod of the tab `root` shows: what it said of itself, asked once (`again`: its drive
+  /// read again, after songs were sent to it or taken off), and its songs as the tab holds them.
+  Future<ipod.IpodShown> ipodShown(String root, {bool again = false}) => ipod.ipodShown(root: root, again: again);
+
+  /// Asks what the iPod of `root` shows when its songs changed since last asked (as they are read,
+  /// once read), or `again`; its foot and its sheet draw the answer.
+  void watchIpod(String root, {bool again = false}) {
+    final view = roots.where((one) => one.id == root).firstOrNull;
+    if (view == null) return;
+    final asked = '${view.loading}:${view.loaded}:${tracks[root]?.length}';
+    if (!again && _ipodAsked[root] == asked) return;
+    _ipodAsked[root] = asked;
+    unawaited(_askIpod(root, again));
+  }
+
+  Future<void> _askIpod(String root, bool again) async {
+    try {
+      final shown = await ipodShown(root, again: again);
+      if (!roots.any((one) => one.id == root)) return;
+      ipodsShown[root] = shown;
+    } catch (_) {
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Asks the bridge to eject the iPod of the tab `root`: its tabs closed, then its drive let go.
+  Future<void> ejectDrive(String root) => ipod.ejectIpod(root: root);
+
+  /// Ejects the iPod of the tab `root`, named `name` (the page's W6): its tabs closed, then the
+  /// system asked to let its drive go; said either way.
+  Future<void> ejectIpod(String root, String name) async {
+    if (ejecting) return;
+    ejecting = true;
+    notifyListeners();
+    try {
+      await ejectDrive(root);
+      onToast?.call(Text(key: 'ipod.ejected', params: {'name': name}, texts: const {}));
+    } catch (error) {
+      onToast?.call(Text(key: 'ipod.ejectFailed', params: {'name': name, 'reason': '$error'}, texts: const {}));
+    } finally {
+      ejecting = false;
+      ipodsShown.remove(root);
+      _ipodAsked.remove(root);
+      await lookForIpods();
+      notifyListeners();
+    }
+  }
+
   /// Whose music is shared with one on the server.
   Future<List<engine.SharedShelf>> shelves() async {
     final at = home;

@@ -26,6 +26,17 @@ Future<List<String>> ipodMounts() =>
 Future<String> openIpod({required String path}) =>
     RustLib.instance.api.crateApiIpodOpenIpod(path: path);
 
+/// What the iPod of the tab `root` shows at its foot and in its sheet: what it said of itself
+/// asked once (`again`: after songs were sent to it or taken off), its songs counted as the tab
+/// holds them now.
+Future<IpodShown> ipodShown({required String root, required bool again}) =>
+    RustLib.instance.api.crateApiIpodIpodShown(root: root, again: again);
+
+/// Ejects the iPod of the tab `root` (the page's W6): its tabs closed first, then the system asked
+/// to let its drive go; what the system said, when it would not.
+Future<void> ejectIpod({required String root}) =>
+    RustLib.instance.api.crateApiIpodEjectIpod(root: root);
+
 /// An iPod mounted on this computer.
 class IpodFound {
   /// Its mount point: its tab's drive once opened.
@@ -75,4 +86,138 @@ class IpodFound {
           reason == other.reason &&
           needsSysinfo == other.needsSysinfo &&
           rockbox == other.rockbox;
+}
+
+/// A part of an iPod's used space: its kind (`music`, `covers`, `photos`, `rockbox`, `other`, as
+/// `ipod.content.<kind>` names it) and its bytes.
+class IpodPart {
+  final String kind;
+  final double bytes;
+
+  const IpodPart({required this.kind, required this.bytes});
+
+  @override
+  int get hashCode => kind.hashCode ^ bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodPart &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          bytes == other.bytes;
+}
+
+/// What an iPod's tab shows of it, at its foot and in its sheet (`ipod-foot.html`,
+/// `ipod-sheet.html`): what it says of itself and of its drive (asked once, `again` after songs
+/// are sent or taken off), and its songs as the tab holds them, counted by `domain/ipod.rs`.
+class IpodShown {
+  /// Its drive's mount point.
+  final String drive;
+
+  /// Its model, as `ipod.model.<model>` names it (`nano7`, `nano67`, `nano5`, `hash58`,
+  /// `older`, `unknown`).
+  final String model;
+
+  /// Its songs, albums and artists, as the tab holds them.
+  final int songs;
+  final int albums;
+  final int artists;
+
+  /// Its music's bytes.
+  final double music;
+
+  /// Its drive's space, where the system told it.
+  final IpodSpace? space;
+
+  /// What it says of itself, where it does.
+  final String? firmware;
+  final String? serial;
+  final String? modelNumber;
+
+  /// Rockbox's version when Rockbox is installed ("" where it names none); none without.
+  final String? rockbox;
+
+  /// Whether jackbird can send songs to it, as a catalogue's key: `ipod.sheet.writable`,
+  /// `ipod.sheet.needsSysinfo` or `sources.ipodReadOnly`.
+  final String writing;
+
+  const IpodShown({
+    required this.drive,
+    required this.model,
+    required this.songs,
+    required this.albums,
+    required this.artists,
+    required this.music,
+    this.space,
+    this.firmware,
+    this.serial,
+    this.modelNumber,
+    this.rockbox,
+    required this.writing,
+  });
+
+  @override
+  int get hashCode =>
+      drive.hashCode ^
+      model.hashCode ^
+      songs.hashCode ^
+      albums.hashCode ^
+      artists.hashCode ^
+      music.hashCode ^
+      space.hashCode ^
+      firmware.hashCode ^
+      serial.hashCode ^
+      modelNumber.hashCode ^
+      rockbox.hashCode ^
+      writing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodShown &&
+          runtimeType == other.runtimeType &&
+          drive == other.drive &&
+          model == other.model &&
+          songs == other.songs &&
+          albums == other.albums &&
+          artists == other.artists &&
+          music == other.music &&
+          space == other.space &&
+          firmware == other.firmware &&
+          serial == other.serial &&
+          modelNumber == other.modelNumber &&
+          rockbox == other.rockbox &&
+          writing == other.writing;
+}
+
+/// An iPod's drive's space: its size, what is used and free, and what fills it, part by part.
+class IpodSpace {
+  final double total;
+  final double used;
+  final double free;
+
+  /// In the bar's order, those of 0 bytes left out.
+  final List<IpodPart> parts;
+
+  const IpodSpace({
+    required this.total,
+    required this.used,
+    required this.free,
+    required this.parts,
+  });
+
+  @override
+  int get hashCode =>
+      total.hashCode ^ used.hashCode ^ free.hashCode ^ parts.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IpodSpace &&
+          runtimeType == other.runtimeType &&
+          total == other.total &&
+          used == other.used &&
+          free == other.free &&
+          parts == other.parts;
 }

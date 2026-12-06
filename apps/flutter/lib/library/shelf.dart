@@ -16,6 +16,7 @@ import 'cover.dart';
 import 'dialogs.dart' show MenuArea;
 import 'duplicates.dart';
 import 'frame.dart' show words;
+import 'ipod.dart' show IpodFoot;
 
 /// The views a root can be listed by, in the web's order, and their names in the catalogues.
 const viewLabels = {
@@ -60,6 +61,8 @@ class LibraryPane extends StatelessWidget {
       Expanded(
         child: phone ? Levels(model: model, onShown: onShown) : Tree(model: model),
       ),
+      // An iPod's tab: its foot, a key to its sheet (P7 step 7).
+      if (model.active case final root? when root.caps.ipod) IpodFoot(model: model, root: root, onShown: onShown),
     ],
   );
 }

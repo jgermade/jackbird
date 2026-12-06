@@ -144,6 +144,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings dco_decode_box_autoadd_instance_settings(dynamic raw);
 
   @protected
+  IpodSpace dco_decode_box_autoadd_ipod_space(dynamic raw);
+
+  @protected
   Levels dco_decode_box_autoadd_levels(dynamic raw);
 
   @protected
@@ -396,6 +399,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IpodFound dco_decode_ipod_found(dynamic raw);
 
   @protected
+  IpodPart dco_decode_ipod_part(dynamic raw);
+
+  @protected
+  IpodShown dco_decode_ipod_shown(dynamic raw);
+
+  @protected
+  IpodSpace dco_decode_ipod_space(dynamic raw);
+
+  @protected
   JobState dco_decode_job_state(dynamic raw);
 
   @protected
@@ -472,6 +484,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<IpodFound> dco_decode_list_ipod_found(dynamic raw);
+
+  @protected
+  List<IpodPart> dco_decode_list_ipod_part(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -700,6 +715,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   InstanceSettings? dco_decode_opt_box_autoadd_instance_settings(dynamic raw);
+
+  @protected
+  IpodSpace? dco_decode_opt_box_autoadd_ipod_space(dynamic raw);
 
   @protected
   Levels? dco_decode_opt_box_autoadd_levels(dynamic raw);
@@ -1158,6 +1176,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  IpodSpace sse_decode_box_autoadd_ipod_space(SseDeserializer deserializer);
+
+  @protected
   Levels sse_decode_box_autoadd_levels(SseDeserializer deserializer);
 
   @protected
@@ -1432,6 +1453,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IpodFound sse_decode_ipod_found(SseDeserializer deserializer);
 
   @protected
+  IpodPart sse_decode_ipod_part(SseDeserializer deserializer);
+
+  @protected
+  IpodShown sse_decode_ipod_shown(SseDeserializer deserializer);
+
+  @protected
+  IpodSpace sse_decode_ipod_space(SseDeserializer deserializer);
+
+  @protected
   JobState sse_decode_job_state(SseDeserializer deserializer);
 
   @protected
@@ -1514,6 +1544,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<IpodFound> sse_decode_list_ipod_found(SseDeserializer deserializer);
+
+  @protected
+  List<IpodPart> sse_decode_list_ipod_part(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -1780,6 +1813,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   InstanceSettings? sse_decode_opt_box_autoadd_instance_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  IpodSpace? sse_decode_opt_box_autoadd_ipod_space(
     SseDeserializer deserializer,
   );
 
@@ -2331,6 +2369,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ipod_space(
+    IpodSpace self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_levels(Levels self, SseSerializer serializer);
 
   @protected
@@ -2691,6 +2735,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ipod_found(IpodFound self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ipod_part(IpodPart self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_shown(IpodShown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_space(IpodSpace self, SseSerializer serializer);
+
+  @protected
   void sse_encode_job_state(JobState self, SseSerializer serializer);
 
   @protected
@@ -2800,6 +2853,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<IpodFound> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_ipod_part(List<IpodPart> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);
@@ -3146,6 +3202,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_instance_settings(
     InstanceSettings? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ipod_space(
+    IpodSpace? self,
     SseSerializer serializer,
   );
 

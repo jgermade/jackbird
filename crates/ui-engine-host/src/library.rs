@@ -214,6 +214,15 @@ impl LibraryHost {
         self.state().ipods.insert(root_id, crate::ipod_root::OnIpod::new(drive));
     }
 
+    /// What `read` makes of a root's tracks, as the engine holds them now; none for a root not open.
+    pub fn read_tracks<R>(
+        &self,
+        root: &str,
+        read: impl FnOnce(&[jackbird_ui_engine::domain::types::Track]) -> R,
+    ) -> Option<R> {
+        self.state().library.tracks(root).map(read)
+    }
+
     /// Where the pictures of a server's songs are kept, by their names (`jackbird-cover:<name>`).
     pub fn covers_at(&self, folder: Option<PathBuf>) {
         *self

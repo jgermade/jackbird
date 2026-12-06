@@ -13,6 +13,7 @@ import 'artists.dart';
 import 'cover.dart';
 import 'dialogs.dart' show MenuArea, showLibraryMenu;
 import 'frame.dart' show counted, words;
+import 'ipod.dart' show IpodSheet, showsIpodSheet;
 import 'shelf.dart' show viewLabels;
 
 /// A counted text of the catalogues (`tracks.count`: "1 track", "3 tracks").
@@ -42,6 +43,8 @@ class Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     if (model.found.query.isNotEmpty) return Found(model: model, onShown: onShown);
     final root = model.active;
+    // An iPod's sheet, shown from its foot (P7 step 7).
+    if (root != null && showsIpodSheet(model)) return IpodSheet(model: model, root: root);
     final listing = root?.view == LibraryView.playlists;
     // A scope not in an order of its own sends no ids: its albums name them.
     final empty = model.scope.trackIds.isEmpty && model.albums.isEmpty && !listing;

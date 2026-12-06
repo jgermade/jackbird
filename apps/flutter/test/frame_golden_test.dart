@@ -12,7 +12,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/player.dart';
 import 'package:jackbird/main.dart';
-import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound;
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodPart, IpodShown, IpodSpace;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
@@ -364,6 +364,53 @@ void main() {
           ],
         press: 'open-sources',
         thenPress: ['sources-tab:ipod'],
+      );
+    }, skip: lib == null);
+  }
+
+  // An iPod's tab (P7 step 7): its foot under its songs; on a computer its sheet in Details.
+  final ipodShown = IpodShown(
+    drive: '/media/jo/NANO',
+    model: 'nano7',
+    songs: 1234,
+    albums: 98,
+    artists: 45,
+    music: 5.2e9,
+    space: const IpodSpace(
+      total: 15.8e9,
+      used: 6.1e9,
+      free: 9.7e9,
+      parts: [
+        IpodPart(kind: 'music', bytes: 5.2e9),
+        IpodPart(kind: 'covers', bytes: 3e8),
+        IpodPart(kind: 'other', bytes: 6e8),
+      ],
+    ),
+    firmware: '1.1.2',
+    serial: 'CCQK1234ABCD',
+    modelNumber: 'MD480',
+    writing: 'ipod.sheet.writable',
+  );
+  for (final (size, at, name, tone, row) in [
+    ('1280x800', const Size(1280, 800), 'silver', Brightness.light, '@ipod'),
+    ('1280x800', const Size(1280, 800), 'graphite', Brightness.dark, '@ipod'),
+    ('400x800', const Size(400, 800), 'silver', Brightness.light, null),
+  ]) {
+    testWidgets("an iPod's tab at $size, $name", (tester) async {
+      await shot(
+        tester,
+        'ipod-$size-$name',
+        at,
+        tone,
+        [
+          LibraryPatch.roots(
+            roots: [root('a', active: true, ipod: true, row: row, label: "Jo's nano")],
+          ),
+          ...library().skip(1),
+        ],
+        setup: (model) => model
+          ..reachesIpods = true
+          ..shownIpod = ipodShown,
       );
     }, skip: lib == null);
   }

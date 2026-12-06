@@ -468,7 +468,22 @@ void main() {
     // Nothing written on the iPod.
     expect(listing(), before);
 
-    await model.send(LibraryIntent.closeRoot(root: id));
+    // What its foot and its sheet show: its songs counted as the tab holds them, its drive's space,
+    // and why songs cannot be sent to it yet (no SysInfoExtended).
+    final shown = await ipodShown(root: id, again: false);
+    expect(shown.drive, drive.path);
+    expect(shown.songs, 3);
+    expect(shown.albums, greaterThan(0));
+    expect(shown.artists, greaterThan(0));
+    expect(shown.music, tracks.fold<double>(0, (sum, track) => sum + track.size));
+    expect(shown.space?.total, greaterThan(0));
+    expect(shown.space!.parts.first.kind, 'music');
+    expect(shown.rockbox, isNull);
+    expect(shown.writing, 'ipod.sheet.needsSysinfo');
+    await expectLater(ipodShown(root: 'nothing', again: false), throwsA(anything));
+
+    // Ejected: its tab closed first; a folder that is no mount point is not let go.
+    await expectLater(ejectIpod(root: id), throwsA(anything));
     await until(() => model.roots.every((one) => one.id != id));
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(model.recent.where((closed) => closed.saved.contains('NANO')), isEmpty);

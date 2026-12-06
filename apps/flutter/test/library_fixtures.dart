@@ -4,7 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:jackbird/engine/library.dart';
-import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound;
+import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodShown;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 
@@ -135,6 +135,29 @@ class Heard extends LibraryModel {
     if (ipodRefused case final why?) throw why;
     openedIpods.add(found.path);
   }
+
+  /// What an iPod's tab shows (`ipodShown`), in place of the bridge's (none: not read yet); how
+  /// often it was asked, and how often again.
+  IpodShown? shownIpod;
+  var askedIpod = 0;
+  var askedIpodAgain = 0;
+
+  @override
+  Future<IpodShown> ipodShown(String root, {bool again = false}) async {
+    askedIpod++;
+    if (again) askedIpodAgain++;
+    return shownIpod ?? (throw 'not read yet');
+  }
+
+  /// The iPods' tabs ejected, heard; why the system would not, if it would not.
+  final ejected = <String>[];
+  String? ejectRefused;
+
+  @override
+  Future<void> ejectDrive(String root) async {
+    if (ejectRefused case final why?) throw why;
+    ejected.add(root);
+  }
 }
 
 RootView root(
@@ -145,18 +168,21 @@ RootView root(
   LibraryView view = LibraryView.files,
   bool family = false,
   bool shared = false,
+  bool ipod = false,
+  String? row = 'a/1.mp3',
+  String? label,
 }) => RootView(
   id: id,
-  label: id.toUpperCase(),
+  label: label ?? id.toUpperCase(),
   active: active,
   caps: Caps(
     bulk: !family,
     listed: family,
-    readOnly: false,
-    sums: !family,
-    ipod: false,
-    ipodApple: false,
-    allTracks: false,
+    readOnly: ipod,
+    sums: !family && !ipod,
+    ipod: ipod,
+    ipodApple: ipod,
+    allTracks: ipod,
     family: family,
     shared: shared,
   ),
@@ -165,7 +191,7 @@ RootView root(
   total: 9,
   view: view,
   expandedAlbums: const [],
-  activeRowKey: 'a/1.mp3',
+  activeRowKey: row,
   selected: selected,
 );
 

@@ -22,6 +22,50 @@ pub struct IpodFound {
     pub rockbox: bool,
 }
 
+/// What an iPod's tab shows of it, at its foot and in its sheet (`ipod-foot.html`,
+/// `ipod-sheet.html`): what it says of itself and of its drive (asked once, `again` after songs
+/// are sent or taken off), and its songs as the tab holds them, counted by `domain/ipod.rs`.
+pub struct IpodShown {
+    /// Its drive's mount point.
+    pub drive: String,
+    /// Its model, as `ipod.model.<model>` names it (`nano7`, `nano67`, `nano5`, `hash58`,
+    /// `older`, `unknown`).
+    pub model: String,
+    /// Its songs, albums and artists, as the tab holds them.
+    pub songs: u32,
+    pub albums: u32,
+    pub artists: u32,
+    /// Its music's bytes.
+    pub music: f64,
+    /// Its drive's space, where the system told it.
+    pub space: Option<IpodSpace>,
+    /// What it says of itself, where it does.
+    pub firmware: Option<String>,
+    pub serial: Option<String>,
+    pub model_number: Option<String>,
+    /// Rockbox's version when Rockbox is installed ("" where it names none); none without.
+    pub rockbox: Option<String>,
+    /// Whether jackbird can send songs to it, as a catalogue's key: `ipod.sheet.writable`,
+    /// `ipod.sheet.needsSysinfo` or `sources.ipodReadOnly`.
+    pub writing: String,
+}
+
+/// An iPod's drive's space: its size, what is used and free, and what fills it, part by part.
+pub struct IpodSpace {
+    pub total: f64,
+    pub used: f64,
+    pub free: f64,
+    /// In the bar's order, those of 0 bytes left out.
+    pub parts: Vec<IpodPart>,
+}
+
+/// A part of an iPod's used space: its kind (`music`, `covers`, `photos`, `rockbox`, `other`, as
+/// `ipod.content.<kind>` names it) and its bytes.
+pub struct IpodPart {
+    pub kind: String,
+    pub bytes: f64,
+}
+
 /// Whether this device can reach an iPod: a computer, not a phone.
 #[frb(sync)]
 pub fn ipods_here() -> bool {
@@ -35,6 +79,7 @@ mod here {
     use jackbird_ipod_sync::listing::{self, Found};
     use jackbird_ui_engine::library::Intent;
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
     pub(super) fn found(found: Found) -> IpodFound {
         let reason = found.writable.err();
@@ -54,6 +99,139 @@ mod here {
         listing::find_in([PathBuf::from(path)])
             .pop()
             .ok_or_else(|| format!("{path:?} is not an iPod"))
+    }
+
+    /// What the system and the iPod's files said of an iPod, by its drive: asked once (a drive's
+    /// size and its covers' and Rockbox's folders' bytes take a moment over USB).
+    pub(super) struct Told {
+        info: listing::Info,
+        writable: Result<(), String>,
+    }
+
+    fn told() -> std::sync::MutexGuard<'static, std::collections::HashMap<PathBuf, Arc<Told>>> {
+        static TOLD: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Arc<Told>>>> =
+            std::sync::OnceLock::new();
+        TOLD.get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The drive of an iPod's tab.
+    pub(super) fn drive_of(root: &str) -> Result<PathBuf, String> {
+        let bridge = bridge()?;
+        crate::api::library::held(&bridge.ipods)
+            .get(root)
+            .cloned()
+            .ok_or_else(|| format!("{root:?} is no iPod's tab"))
+    }
+
+    pub(super) fn shown(root: &str, again: bool) -> Result<super::IpodShown, String> {
+        use jackbird_ui_engine::domain::ipod::{
+            ContentKind, IpodContent, ModelClues, ipod_model, ipod_usage, library_counts, usage_parts,
+        };
+        let drive = drive_of(root)?;
+        let cached = if again { None } else { told().get(&drive).cloned() };
+        let told_now = match cached {
+            Some(told) => told,
+            None => {
+                let fresh = Arc::new(Told {
+                    info: listing::info(&drive),
+                    writable: listing::writable(&drive),
+                });
+                told().insert(drive.clone(), Arc::clone(&fresh));
+                fresh
+            }
+        };
+        let counts = bridge()?
+            .host
+            .read_tracks(root, |tracks| {
+                library_counts(tracks.iter().map(|track| (track.size, &track.metadata)))
+            })
+            .ok_or_else(|| format!("{root:?} is not open"))?;
+        let info = &told_now.info;
+        let model = ipod_model(&ModelClues {
+            family_id: info.facts.family_id.clone(),
+            checksum: info.checksum.map(i64::from),
+        });
+        let model = serde_json::to_value(model)
+            .ok()
+            .and_then(|key| key.as_str().map(str::to_owned))
+            .unwrap_or_else(|| "unknown".into());
+        let usage = ipod_usage(
+            info.space.map(|space| space.total as f64),
+            info.space.map(|space| space.free as f64),
+            counts.bytes,
+        );
+        let parts = usage_parts(
+            &usage,
+            &IpodContent {
+                artwork: Some(info.content.artwork as f64),
+                photos: Some(info.content.photos as f64),
+                rockbox: Some(info.content.rockbox as f64),
+            },
+        );
+        let space = match (usage.total, usage.used, usage.free) {
+            (Some(total), Some(used), Some(free)) => Some(super::IpodSpace {
+                total,
+                used,
+                free,
+                parts: parts
+                    .into_iter()
+                    .map(|part| super::IpodPart {
+                        kind: match part.kind {
+                            ContentKind::Music => "music",
+                            ContentKind::Covers => "covers",
+                            ContentKind::Photos => "photos",
+                            ContentKind::Rockbox => "rockbox",
+                            ContentKind::Other => "other",
+                        }
+                        .into(),
+                        bytes: part.bytes,
+                    })
+                    .collect(),
+            }),
+            _ => None,
+        };
+        let writing = match &told_now.writable {
+            Ok(()) => "ipod.sheet.writable",
+            Err(why) if why.contains(listing::NO_SYSINFO) => "ipod.sheet.needsSysinfo",
+            Err(_) => "sources.ipodReadOnly",
+        };
+        Ok(super::IpodShown {
+            drive: drive.to_string_lossy().into_owned(),
+            model,
+            songs: counts.songs as u32,
+            albums: counts.albums as u32,
+            artists: counts.artists as u32,
+            music: counts.bytes,
+            space,
+            firmware: info.facts.firmware.clone(),
+            serial: info.facts.serial.clone(),
+            model_number: info.facts.model_number.clone(),
+            rockbox: info
+                .facts
+                .rockbox
+                .clone()
+                .or_else(|| drive.join(".rockbox").is_dir().then(String::new)),
+            writing: writing.into(),
+        })
+    }
+
+    /// Ejects the iPod of a tab: its tabs closed first (the queue lets go of their songs), then
+    /// the system asked to let its drive go.
+    pub(super) fn eject(root: &str) -> Result<(), String> {
+        let bridge = bridge()?;
+        let drive = drive_of(root)?;
+        let tabs: Vec<String> = crate::api::library::held(&bridge.ipods)
+            .iter()
+            .filter(|(_, at)| **at == drive)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for root in tabs {
+            bridge.tell(Intent::CloseRoot { root });
+        }
+        told().remove(&drive);
+        listing::eject(&drive)
     }
 
     /// The iPods' tabs whose iPod is no longer plugged in, closed (the queue lets go of their
@@ -119,4 +297,27 @@ pub fn open_ipod(path: String) -> Result<String, String> {
     }
     #[cfg(target_os = "android")]
     Err(format!("{path:?}: a phone reaches no iPod"))
+}
+
+/// What the iPod of the tab `root` shows at its foot and in its sheet: what it said of itself
+/// asked once (`again`: after songs were sent to it or taken off), its songs counted as the tab
+/// holds them now.
+pub fn ipod_shown(root: String, again: bool) -> Result<IpodShown, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        here::shown(&root, again)
+    }
+    #[cfg(target_os = "android")]
+    Err(format!("{root:?}: a phone reaches no iPod"))
+}
+
+/// Ejects the iPod of the tab `root` (the page's W6): its tabs closed first, then the system asked
+/// to let its drive go; what the system said, when it would not.
+pub fn eject_ipod(root: String) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        here::eject(&root)
+    }
+    #[cfg(target_os = "android")]
+    Err(format!("{root:?}: a phone reaches no iPod"))
 }

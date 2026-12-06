@@ -30,13 +30,18 @@ String driveSize(double bytes, [String? lang]) {
       : (bytes / 1e3, 'KB');
   final rounded = (value * 10).round() / 10;
   final spanish = (lang ?? language()) == 'es';
-  final whole = rounded.truncate().toString();
-  // Thousands grouped as each language writes them: English from 1,000; Spanish from 10.000.
-  final grouped = whole.length > (spanish ? 4 : 3)
+  final tenth = ((rounded - rounded.truncate()) * 10).round();
+  return '${grouped(rounded.truncate(), lang)}${tenth == 0 ? '' : '${spanish ? ',' : '.'}$tenth'} $unit';
+}
+
+/// A whole number as the page writes one (`Intl.NumberFormat`): its thousands grouped as each
+/// language does, English from 1,000, Spanish from 10.000.
+String grouped(int n, [String? lang]) {
+  final spanish = (lang ?? language()) == 'es';
+  final whole = n.toString();
+  return whole.length > (spanish ? 4 : 3)
       ? whole.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => spanish ? '.' : ',')
       : whole;
-  final tenth = ((rounded - rounded.truncate()) * 10).round();
-  return '$grouped${tenth == 0 ? '' : '${spanish ? ',' : '.'}$tenth'} $unit';
 }
 
 /// A part of a usage bar: how much, in which colour.
@@ -45,15 +50,18 @@ typedef UsagePart = ({double amount, Color color});
 /// A continuous bar of how a whole is used (the page's `usage-bar.html`): each part a colour, the
 /// rest of the sunken track free; read as one image, `label` saying it.
 class UsageBar extends StatelessWidget {
-  const UsageBar({super.key, required this.parts, required this.max, required this.label});
+  const UsageBar({super.key, required this.parts, required this.max, required this.label, this.tall = false});
   final List<UsagePart> parts;
   final double max;
   final String label;
 
+  /// A band (the page's `md`), not a line.
+  final bool tall;
+
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
-    final height = context.rem(.375);
+    final height = context.rem(tall ? .75 : .375);
     return Semantics(
       image: true,
       label: label,
@@ -69,10 +77,16 @@ class UsageBar extends StatelessWidget {
           builder: (context, room) => Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final part in parts)
+              for (final (at, part) in parts.indexed)
                 SizedBox(
                   width: room.maxWidth * (part.amount / (max <= 0 ? 1 : max)).clamp(0, 1),
-                  child: ColoredBox(color: part.color),
+                  // A hairline between parts, so two parts of near colours still read apart.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: part.color,
+                      border: at == 0 ? null : Border(left: BorderSide(color: tone.surface, width: 1)),
+                    ),
+                  ),
                 ),
             ],
           ),
