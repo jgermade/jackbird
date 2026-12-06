@@ -61,6 +61,9 @@ pub use jackbird_ui_engine::library::DropReport;
 pub use jackbird_ui_engine::library::DropSongView;
 pub use jackbird_ui_engine::library::DropTarget;
 pub use jackbird_ui_engine::library::DropView;
+pub use jackbird_ui_engine::library::DuplicateCopy;
+pub use jackbird_ui_engine::library::DuplicateSet;
+pub use jackbird_ui_engine::library::DuplicatesView;
 pub use jackbird_ui_engine::library::Group;
 pub use jackbird_ui_engine::library::GroupKind;
 pub use jackbird_ui_engine::library::How;
@@ -631,6 +634,47 @@ pub struct _SearchView {
     pub results: Vec<SearchResult>,
     /// How many songs answer.
     pub total: u32,
+}
+
+/// A song of a group of copies.
+#[frb(mirror(DuplicateCopy))]
+pub struct _DuplicateCopy {
+    /// Its track.
+    pub id: String,
+    /// Where it is in the root.
+    pub path: String,
+    /// Its format, rates and length, then its size.
+    pub facts: String,
+    /// It has a cover.
+    pub cover: bool,
+}
+
+/// A group of copies, as the dialog lists it.
+#[frb(mirror(DuplicateSet))]
+pub struct _DuplicateSet {
+    /// `audio:<checksum>` or `song:<key>`.
+    pub key: String,
+    /// Its first song's title (or file name).
+    pub title: String,
+    /// Its first song's artist.
+    pub artist: String,
+    /// Its songs, in path order.
+    pub copies: Vec<DuplicateCopy>,
+    /// Of exact copies, the one kept; of probable ones, the best in quality.
+    pub chosen: String,
+}
+
+/// A root's duplicates.
+#[frb(mirror(DuplicatesView))]
+pub struct _DuplicatesView {
+    /// The root.
+    pub root: String,
+    /// The same audio.
+    pub exact: Vec<DuplicateSet>,
+    /// The same artist and title, the audio not the same.
+    pub probable: Vec<DuplicateSet>,
+    /// Songs whose audio is not summed yet.
+    pub unchecked: u32,
 }
 
 /// Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is.

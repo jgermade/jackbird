@@ -173,9 +173,10 @@ abstract final class Glyphs {
   static const saveList =
       '<path d="M2.5 4h8M2.5 8h8M2.5 12h5M12 9.5v5M9.5 12h5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
 
-  /// A row's grip, to drag it (six dots).
   /// A menu's key (`menu.html`'s ⋮).
   static const dots = '<circle cx="8" cy="3.25" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.75" r="1.4"/>';
+
+  /// A row's grip, to drag it (six dots).
   static const grip =
       '<circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/>';
 
@@ -183,6 +184,18 @@ abstract final class Glyphs {
   static const heart = '<path d="M8 14s-5.5-3.4-5.5-7.4A3 3 0 0 1 8 4.6a3 3 0 0 1 5.5 2C13.5 10.6 8 14 8 14z"/>';
   static const heartOutline =
       '<path d="M8 13.4s-5-3.1-5-6.8A2.6 2.6 0 0 1 8 5.2a2.6 2.6 0 0 1 5 1.4c0 3.7-5 6.8-5 6.8z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>';
+
+  /// The library's head (`library.html`): its duplicates found, two notes one over the other (the
+  /// web's back square is hidden under the front one's surface; here its seen edges alone, as the
+  /// glyph is drawn in one ink), and the folder scanned again.
+  static const duplicates =
+      '<path d="M5.25 10.5H2A1.25 1.25 0 0 1 .75 9.25V2A1.25 1.25 0 0 1 2 .75h7.25A1.25 1.25 0 0 1 10.5 2v3.25M5.25 5.25v10h10v-10z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.6 12.6V8.4l2.9-.7" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.75" cy="12.6" r="1.05"/>';
+  static const rescan =
+      '<path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3M12.25 1.75v2.9h-2.9" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+  /// A song shown where it is (`duplicates-dialog.html`'s crosshair).
+  static const reveal =
+      '<circle cx="8" cy="8" r="4.75" fill="none" stroke="#000" stroke-width="1.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>';
 
   /// Preferences: sliders (the web's General section's icon).
   static const preferences =

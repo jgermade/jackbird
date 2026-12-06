@@ -313,4 +313,46 @@ void main() {
     await model.send(LibraryIntent.closeRoot(root: id));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 4: a song copied twice in a folder, found as exact copies by the engine while they are
+  // asked for, the one kept said; worked out again when the folder is scanned again and a third
+  // copy is there; not said once no longer asked for.
+  test("a folder's duplicates are found natively while asked for", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-duplicates');
+    const name = 'The Bench at the Fountain.mp3';
+    for (final (to, from) in [('A/$name', name), ('B/copy.mp3', name), ('other.mp3', 'Kuroi Shin Kikan.mp3')]) {
+      File('${data.path}/$to').parent.createSync();
+      File('../../samples/$from').copySync('${data.path}/$to');
+    }
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    final id = await model.open(data.path);
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 3);
+    await model.askDuplicates(id);
+    await until(() => model.duplicates?.root == id);
+    // Read first, then summed by the verifier: the copies are found once their audio is.
+    await until(() => model.duplicates!.unchecked == 0);
+    final found = model.duplicates!;
+    final copies = found.exact.single.copies;
+    expect(copies.map((copy) => copy.path), ['A/$name', 'B/copy.mp3']);
+    expect(copies.map((copy) => copy.id), contains(found.exact.single.chosen));
+    expect(copies.first.facts, startsWith('MP3 · '));
+    expect(found.probable, isEmpty);
+
+    File('../../samples/$name').copySync('${data.path}/C.mp3');
+    await model.send(LibraryIntent.rescanRoot(root: id));
+    await until(() => model.duplicates?.exact.single.copies.length == 3);
+    await model.askDuplicates(null);
+    expect(model.duplicates, isNull);
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

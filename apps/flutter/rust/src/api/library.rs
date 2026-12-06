@@ -37,10 +37,10 @@ use jackbird_ui_engine::domain::roles::Role;
 use jackbird_ui_engine::domain::types::TextField;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
-    KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice, Outcome, Patch,
-    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView, Replace, RootView,
-    Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
+    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, DuplicatesView, Effect, Group, How,
+    Input, Intent, KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice,
+    Outcome, Patch, PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView,
+    Replace, RootView, Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine::library::{CopyResult, SongSource};
 use jackbird_ui_engine::library::{Direction, PlaylistMode};
@@ -82,6 +82,8 @@ pub enum LibraryPatch {
     Notice(Notice),
     /// What the search finds in the active root.
     Search(SearchView),
+    /// A root's duplicates, while they are asked for (`Duplicates`).
+    Duplicates(DuplicatesView),
     /// The active root as the tree and Details show it: what changed.
     Shelf(ShelfPatch),
     /// The queue, as it changed: the app's player loads its current track.
@@ -260,6 +262,7 @@ impl From<Patch> for LibraryPatch {
             Patch::Playlists { root, playlists } => LibraryPatch::Playlists { root, playlists },
             Patch::Notice(notice) => LibraryPatch::Notice(notice),
             Patch::Search(found) => LibraryPatch::Search(found),
+            Patch::Duplicates(found) => LibraryPatch::Duplicates(*found),
             Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
             Patch::Queue(view) => LibraryPatch::Queue(*view),
             Patch::Player { act } => LibraryPatch::Player { act },
@@ -432,6 +435,11 @@ pub enum LibraryIntent {
     Search {
         /// The query.
         query: String,
+    },
+    /// A root's duplicates asked for (the dialog open), or no longer (none).
+    Duplicates {
+        /// The root.
+        root: Option<String>,
     },
     /// A key in the tree.
     TreeKey {
@@ -858,6 +866,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::SetView { view } => Intent::SetView { view },
             LibraryIntent::GoToGroup { track, group } => Intent::GoToGroup { track, group },
             LibraryIntent::Search { query } => Intent::Search { query },
+            LibraryIntent::Duplicates { root } => Intent::Duplicates { root },
             LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
             LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
             LibraryIntent::PlayTracks {

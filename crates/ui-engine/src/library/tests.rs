@@ -1888,6 +1888,118 @@ fn the_search_follows_the_roots_tracks() {
     assert_eq!(library.search_sent.as_ref().unwrap().total, 0);
 }
 
+// Duplicates (P7 step 4).
+
+fn duplicates_of(output: &Output) -> Option<&DuplicatesView> {
+    output.patches.iter().find_map(|patch| match patch {
+        Patch::Duplicates(view) => Some(&**view),
+        _ => None,
+    })
+}
+
+/// A root with a song twice (the same audio), a song in two qualities (the same title and artist,
+/// other audio), and one whose audio is not summed yet.
+fn duplicates_root(library: &mut Library) {
+    let tagged = |path: &str, audio: Option<&str>, title: &str, artist: &str| {
+        let mut record = record(path, 10.0, 5.0, title);
+        record.audio_checksum = audio.map(str::to_string);
+        record.metadata.artist = artist.into();
+        record
+    };
+    let mut flac = tagged("C/other.flac", Some("o1"), "Other", "Y");
+    flac.audio = Some(Some(crate::domain::types::AudioProps {
+        duration_ms: 197_000.0,
+        bitrate: 900.0,
+        sample_rate: 44_100.0,
+        bits: 16.0,
+        ..crate::domain::types::AudioProps::default()
+    }));
+    flac.metadata.cover_data_url = Some("jackbird-cover:x.jpg".into());
+    let records = vec![
+        ("A/song.mp3", tagged("A/song.mp3", Some("same"), "Song", "X")),
+        ("B/song copy.mp3", tagged("B/song copy.mp3", Some("same"), "Song", "X")),
+        ("C/other.flac", flac),
+        ("D/other.mp3", tagged("D/other.mp3", Some("o2"), "Other", "Y")),
+        ("E/new.mp3", tagged("E/new.mp3", None, "New", "Z")),
+    ];
+    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: records.iter().map(|(path, _)| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(library, lists, Outcome::Texts { texts: vec![] });
+}
+
+#[test]
+fn a_roots_duplicates_are_said_while_asked_for() {
+    let mut library = library();
+    duplicates_root(&mut library);
+    let ask = |library: &mut Library, root: Option<&str>| {
+        library.input(intent(Intent::Duplicates {
+            root: root.map(str::to_string),
+        }))
+    };
+    let output = ask(&mut library, Some("r"));
+    let view = duplicates_of(&output).expect("what it finds").clone();
+    assert_eq!(view.root, "r");
+    // The same audio: kept, the one with the shorter path (the rest being equal).
+    assert_eq!(view.exact.len(), 1);
+    let exact = &view.exact[0];
+    assert_eq!((exact.title.as_str(), exact.artist.as_str()), ("Song", "X"));
+    let paths: Vec<&str> = exact.copies.iter().map(|copy| copy.path.as_str()).collect();
+    assert_eq!(paths, ["A/song.mp3", "B/song copy.mp3"]);
+    assert_eq!(exact.chosen, "A/song.mp3");
+    // The same song, other audio: the lossless one the best; its facts as the page writes them.
+    assert_eq!(view.probable.len(), 1);
+    let probable = &view.probable[0];
+    assert_eq!(probable.chosen, "C/other.flac");
+    let flac = probable.copies.iter().find(|copy| copy.id == "C/other.flac").unwrap();
+    assert_eq!(flac.facts, "FLAC · 900 kbps · 44.1 kHz · 16 bits · 3:17 · 10.00 Bytes");
+    assert!(flac.cover);
+    let mp3 = probable.copies.iter().find(|copy| copy.id == "D/other.mp3").unwrap();
+    assert_eq!(mp3.facts, "MP3 · 10.00 Bytes");
+    assert!(!mp3.cover);
+    assert_eq!(view.unchecked, 1, "a song not summed yet");
+    // Nothing changed: nothing sent again. The language changed: its facts written in it.
+    assert!(duplicates_of(&ask(&mut library, Some("r"))).is_none_or(|again| *again == view));
+    assert!(duplicates_of(&library.input(intent(Intent::Search { query: "x".into() }))).is_none());
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        language: Some("es".into()),
+        ..PreferencesChange::default()
+    })));
+    let spanish = duplicates_of(&output).expect("written again");
+    let flac = spanish.probable[0]
+        .copies
+        .iter()
+        .find(|copy| copy.id == "C/other.flac")
+        .unwrap();
+    assert_eq!(flac.facts, "FLAC · 900 kbps · 44,1 kHz · 16 bits · 3:17 · 10.00 Bytes");
+    // Its tracks changed: found again (one copy gone, no exact group left).
+    let output = library.input(intent(Intent::TracksGone {
+        root: "r".into(),
+        tracks: vec!["B/song copy.mp3".into()],
+    }));
+    let view = duplicates_of(&output).expect("found again");
+    assert!(view.exact.is_empty());
+    assert_eq!(view.probable.len(), 1);
+    // No longer asked for: nothing, whatever changes.
+    ask(&mut library, None);
+    let output = library.input(intent(Intent::TracksGone {
+        root: "r".into(),
+        tracks: vec!["D/other.mp3".into()],
+    }));
+    assert!(duplicates_of(&output).is_none());
+    // A root not open: none found.
+    let output = ask(&mut library, Some("elsewhere"));
+    let view = duplicates_of(&output).unwrap();
+    assert!(view.exact.is_empty() && view.probable.is_empty() && view.unchecked == 0);
+}
+
 // The verifier (P2, step 5).
 
 /// `shelf_root`'s root read with these caps; the output of its last step (the verifier's first

@@ -116,7 +116,8 @@ class _DeckFieldState extends State<DeckField> {
   }
 }
 
-/// A box and its words: ticked or not; `mixed`, neither (the tracks differ).
+/// A box and its words: ticked or not; `mixed`, neither (the tracks differ). `bare`: the box
+/// alone, its words said only to screen readers (the web's `.visually-hidden`).
 class DeckCheck extends StatelessWidget {
   const DeckCheck({
     super.key,
@@ -125,6 +126,7 @@ class DeckCheck extends StatelessWidget {
     required this.onChanged,
     this.mixed = false,
     this.tooltip,
+    this.bare = false,
   });
 
   final String label;
@@ -132,6 +134,7 @@ class DeckCheck extends StatelessWidget {
   final bool mixed;
   final ValueChanged<bool>? onChanged;
   final String? tooltip;
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -170,10 +173,12 @@ class DeckCheck extends StatelessWidget {
                       )
                     : null,
               ),
-              SizedBox(width: context.rem(DeckRem.space1)),
-              Flexible(
-                child: Text(label, style: DeckText.sans(context, color: tone.fgMuted)),
-              ),
+              if (!bare) ...[
+                SizedBox(width: context.rem(DeckRem.space1)),
+                Flexible(
+                  child: Text(label, style: DeckText.sans(context, color: tone.fgMuted)),
+                ),
+              ],
             ],
           ),
         ),
@@ -328,26 +333,37 @@ class DialogFrame extends StatelessWidget {
                   vertical: context.rem(DeckRem.space3),
                   horizontal: context.rem(DeckRem.space4),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        status,
-                        key: const ValueKey('dialog-status'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: DeckText.mono(context, color: tone.fgMuted),
+                // With no file being written, the keys wrap where they do not fit (a phone), at the
+                // right as the page's.
+                child: status.isEmpty
+                    ? Align(alignment: Alignment.centerRight, child: footKeys(context))
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              status,
+                              key: const ValueKey('dialog-status'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: DeckText.mono(context, color: tone.fgMuted),
+                            ),
+                          ),
+                          footKeys(context),
+                        ],
                       ),
-                    ),
-                    Wrap(spacing: context.rem(DeckRem.space2), runSpacing: context.rem(DeckRem.space2), children: keys),
-                  ],
-                ),
               ),
             ),
         ],
       ),
     );
   }
+
+  Widget footKeys(BuildContext context) => Wrap(
+    alignment: WrapAlignment.end,
+    spacing: context.rem(DeckRem.space2),
+    runSpacing: context.rem(DeckRem.space2),
+    children: keys,
+  );
 }
 
 /// A short text in a colour: what went wrong (`bad`), or a word to know.

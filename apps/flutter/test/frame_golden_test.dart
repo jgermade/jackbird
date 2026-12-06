@@ -83,15 +83,25 @@ void main() {
     List<LibraryPatch> patches, {
     PlayerModel? player,
     bool queue = false,
+    String? press,
+    List<LibraryPatch> then = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.platformBrightnessTestValue = tone;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.pumpWidget(JackbirdApp(model: Heard()..apply(patches), player: player, onOpen: () {}));
+    final model = Heard()..apply(patches);
+    await tester.pumpWidget(JackbirdApp(model: model, player: player, onOpen: () {}));
     if (queue) {
       await tester.tap(find.byKey(const ValueKey('queue-key')));
+      await tester.pumpAndSettle();
+    }
+    // A key pressed (a dialog opened), then what the engine says.
+    if (press != null) {
+      await tester.tap(find.byKey(ValueKey(press)));
+      await tester.pumpAndSettle();
+      model.apply(then);
       await tester.pumpAndSettle();
     }
     // The marks' pictures load from the bundle.
@@ -236,6 +246,71 @@ void main() {
     ];
     await shot(tester, 'library-albums-by-artist-1280x800-silver', const Size(1280, 800), Brightness.light, artists);
   }, skip: lib == null);
+
+  // The duplicates (P7 step 4): exact copies, the one kept; songs that may be the same, the best.
+  const duplicates = LibraryPatch.duplicates(
+    DuplicatesView(
+      root: 'a',
+      exact: [
+        DuplicateSet(
+          key: 'audio:same',
+          title: 'First song',
+          artist: 'Someone',
+          copies: [
+            DuplicateCopy(
+              id: 'a/1.mp3',
+              path: 'Someone/2001 - Album A/01 First song.mp3',
+              facts: 'MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB',
+              cover: true,
+            ),
+            DuplicateCopy(
+              id: 'a/2.mp3',
+              path: 'Downloads/First song (1).mp3',
+              facts: 'MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB',
+              cover: false,
+            ),
+          ],
+          chosen: 'a/1.mp3',
+        ),
+      ],
+      probable: [
+        DuplicateSet(
+          key: 'song:someone|other',
+          title: 'Other',
+          artist: 'Someone',
+          copies: [
+            DuplicateCopy(
+              id: 'a/3.flac',
+              path: 'Someone/Live/Other.flac',
+              facts: 'FLAC · 900 kbps · 44.1 kHz · 16 bits · 3:17 · 25.10 MB',
+              cover: false,
+            ),
+            DuplicateCopy(
+              id: 'a/4.mp3',
+              path: 'Someone/Other.mp3',
+              facts: 'MP3 · 128 kbps · 44.1 kHz · 3:15 · 4.02 MB',
+              cover: false,
+            ),
+          ],
+          chosen: 'a/3.flac',
+        ),
+      ],
+      unchecked: 2,
+    ),
+  );
+  for (final MapEntry(key: size, value: at) in sizes.entries) {
+    testWidgets('the duplicates at $size, silver', (tester) async {
+      await shot(
+        tester,
+        'duplicates-$size-silver',
+        at,
+        Brightness.light,
+        library(),
+        press: 'duplicates-find',
+        then: [duplicates],
+      );
+    }, skip: lib == null);
+  }
 
   testWidgets('what the search finds, at 1280x800, silver', (tester) async {
     await shot(

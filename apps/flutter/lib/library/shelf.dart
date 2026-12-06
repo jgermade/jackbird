@@ -12,6 +12,7 @@ import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
 import 'cover.dart';
 import 'dialogs.dart' show MenuArea;
+import 'duplicates.dart';
 import 'frame.dart' show words;
 
 /// The views a root can be listed by, in the web's order, and their names in the catalogues.
@@ -44,6 +45,8 @@ class LibraryPane extends StatelessWidget {
             ViewPicker(model: model),
             SizedBox(width: context.rem(DeckRem.space2)),
             Expanded(child: SearchField(model: model)),
+            SizedBox(width: context.rem(DeckRem.space2)),
+            HeadKeys(model: model),
           ],
         ),
       ),
@@ -52,6 +55,43 @@ class LibraryPane extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// At the head's right, as the page has them: the root's duplicates found (their dialog), and the
+/// folder scanned again (new, changed and removed files). Neither while its tags are read.
+class HeadKeys extends StatelessWidget {
+  const HeadKeys({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final root = model.active;
+    final ready = root != null && !root.loading;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DeckKey(
+          key: const ValueKey('duplicates-find'),
+          label: words('duplicates.find'),
+          variant: KeyVariant.ghost,
+          size: KeySize.sm,
+          square: true,
+          onPressed: ready ? () => showDuplicates(context, model) : null,
+          child: const Glyph(Glyphs.duplicates),
+        ),
+        SizedBox(width: context.rem(.125)),
+        DeckKey(
+          key: const ValueKey('rescan'),
+          label: words('library.rescan'),
+          variant: KeyVariant.ghost,
+          size: KeySize.sm,
+          square: true,
+          onPressed: ready ? () => model.send(engine.LibraryIntent.rescanRoot(root: root.id)) : null,
+          child: const Glyph(Glyphs.rescan),
+        ),
+      ],
+    );
+  }
 }
 
 /// The view the active root is listed by, chosen from a menu.

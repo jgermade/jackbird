@@ -71,6 +71,9 @@ class LibraryModel extends ChangeNotifier {
   /// The album lookup, as the engine keeps it (F2 draws it).
   LookupView? lookup;
 
+  /// A root's duplicates, while their dialog asks for them (`askDuplicates`).
+  DuplicatesView? duplicates;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
 
@@ -385,6 +388,16 @@ class LibraryModel extends ChangeNotifier {
   /// Something the person did.
   Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
 
+  /// A root's duplicates asked for (their dialog open), worked out again as its tracks change; or no
+  /// longer (none: the dialog closed). Those last said are dropped either way.
+  Future<void> askDuplicates(String? root) {
+    if (duplicates != null) {
+      duplicates = null;
+      notifyListeners();
+    }
+    return send(engine.LibraryIntent.duplicates(root: root));
+  }
+
   /// The account speaks to the server at `home` (`https://music.example.org`), with the sessions
   /// the app kept: who is in there, or what signing in asks.
   Future<void> startAccount(String home, {Map<String, String> kept = const {}}) async {
@@ -461,6 +474,8 @@ class LibraryModel extends ChangeNotifier {
           drop = field0;
         case engine.LibraryPatch_Copy(:final field0):
           copy = field0;
+        case engine.LibraryPatch_Duplicates(:final field0):
+          duplicates = field0;
         case engine.LibraryPatch_Lookup(:final field0):
           lookup = field0;
         case engine.LibraryPatch_Menu(:final items):

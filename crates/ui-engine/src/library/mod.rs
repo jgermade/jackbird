@@ -13,6 +13,7 @@ mod account;
 mod delete;
 mod dialog;
 mod drops;
+mod duplicates;
 mod find;
 mod lookup;
 mod menus;
@@ -37,6 +38,7 @@ pub use drops::{
     CopyResult, CopyTab, CopyView, DropFailure, DropReport, DropSongView, DropTarget, DropView, DroppedSong,
     SongSource, TargetKind,
 };
+pub use duplicates::{DuplicateCopy, DuplicateSet, DuplicatesView};
 pub use find::{GROUP_LIMIT, GroupKind, SEARCH_LIMIT, SearchGroup, SearchResult, SearchView};
 pub use lookup::{
     COVER_MAX, Candidate, ChosenView, CoverState, LookupBusy, LookupCover, LookupView, PlanView, SOURCES,
@@ -270,6 +272,13 @@ pub enum Intent {
     Search {
         /// What was typed.
         query: String,
+    },
+    /// A root's duplicates asked for (its dialog open), or no longer (none): while asked for,
+    /// [`Patch::Duplicates`] says them, again whenever its tracks change.
+    Duplicates {
+        /// The root.
+        #[serde(default)]
+        root: Option<String>,
     },
     /// A key on the tree.
     TreeKey {
@@ -1363,6 +1372,8 @@ pub enum Patch {
     Notice(Notice),
     /// What the search finds in the active root.
     Search(SearchView),
+    /// A root's duplicates, while they are asked for ([`Intent::Duplicates`]).
+    Duplicates(Box<DuplicatesView>),
     /// The active root as the tree and Details show it: what changed.
     Shelf(Box<ShelfPatch>),
     /// The queue, as it changed (sent at once: the interface's player loads its current track).
@@ -1684,6 +1695,8 @@ pub struct Library {
     query: String,
     indexes: HashMap<String, find::Index>,
     search_sent: Option<SearchView>,
+    /// Whose duplicates are asked for.
+    duplicates: duplicates::Asked,
     /// The verifier's run on the root in front, the last run's id, and whether a save is under way.
     verifier: Option<verify::Run>,
     next_run: u64,
@@ -1743,6 +1756,7 @@ impl Library {
             query: String::new(),
             indexes: HashMap::new(),
             search_sent: None,
+            duplicates: duplicates::Asked::default(),
             verifier: None,
             next_run: 0,
             saving: false,
@@ -1973,6 +1987,7 @@ impl Library {
             Intent::SetView { view } => self.set_view(view),
             Intent::GoToGroup { track, group } => self.go_to_group(&track, group),
             Intent::Search { query } => self.query = query,
+            Intent::Duplicates { root } => self.ask_duplicates(root),
             Intent::Saving { on } => self.saving = on,
             Intent::TreeKey { key, shift, levels } => self.tree_key(&key, shift, levels),
             Intent::Restored { active } => self.restored(active),
@@ -2860,6 +2875,7 @@ impl Library {
                 });
             }
         }
+        patches.extend(self.duplicates_patch());
         if self.sent.notice.as_ref() != Some(&self.notice) {
             self.sent.notice = Some(self.notice.clone());
             patches.push(Patch::Notice(self.notice.clone()));

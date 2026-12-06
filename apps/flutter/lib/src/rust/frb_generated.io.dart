@@ -106,6 +106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView dco_decode_box_autoadd_drop_view(dynamic raw);
 
   @protected
+  DuplicatesView dco_decode_box_autoadd_duplicates_view(dynamic raw);
+
+  @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
@@ -319,6 +322,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView dco_decode_drop_view(dynamic raw);
 
   @protected
+  DuplicateCopy dco_decode_duplicate_copy(dynamic raw);
+
+  @protected
+  DuplicateSet dco_decode_duplicate_set(dynamic raw);
+
+  @protected
+  DuplicatesView dco_decode_duplicates_view(dynamic raw);
+
+  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -401,6 +413,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DropSongView> dco_decode_list_drop_song_view(dynamic raw);
+
+  @protected
+  List<DuplicateCopy> dco_decode_list_duplicate_copy(dynamic raw);
+
+  @protected
+  List<DuplicateSet> dco_decode_list_duplicate_set(dynamic raw);
 
   @protected
   ListEntry dco_decode_list_entry(dynamic raw);
@@ -1025,6 +1043,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView sse_decode_box_autoadd_drop_view(SseDeserializer deserializer);
 
   @protected
+  DuplicatesView sse_decode_box_autoadd_duplicates_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
@@ -1262,6 +1285,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView sse_decode_drop_view(SseDeserializer deserializer);
 
   @protected
+  DuplicateCopy sse_decode_duplicate_copy(SseDeserializer deserializer);
+
+  @protected
+  DuplicateSet sse_decode_duplicate_set(SseDeserializer deserializer);
+
+  @protected
+  DuplicatesView sse_decode_duplicates_view(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
@@ -1344,6 +1376,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DropSongView> sse_decode_list_drop_song_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DuplicateCopy> sse_decode_list_duplicate_copy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DuplicateSet> sse_decode_list_duplicate_set(
     SseDeserializer deserializer,
   );
 
@@ -2082,6 +2124,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -2406,6 +2454,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_drop_view(DropView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_duplicate_copy(DuplicateCopy self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_duplicate_set(DuplicateSet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -2504,6 +2564,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_drop_song_view(
     List<DropSongView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_duplicate_copy(
+    List<DuplicateCopy> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_duplicate_set(
+    List<DuplicateSet> self,
     SseSerializer serializer,
   );
 

@@ -1048,6 +1048,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DuplicatesView dco_decode_box_autoadd_duplicates_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_duplicates_view(raw);
+  }
+
+  @protected
   double dco_decode_box_autoadd_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
@@ -1593,6 +1599,49 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DuplicateCopy dco_decode_duplicate_copy(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return DuplicateCopy(
+      id: dco_decode_String(arr[0]),
+      path: dco_decode_String(arr[1]),
+      facts: dco_decode_String(arr[2]),
+      cover: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
+  DuplicateSet dco_decode_duplicate_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return DuplicateSet(
+      key: dco_decode_String(arr[0]),
+      title: dco_decode_String(arr[1]),
+      artist: dco_decode_String(arr[2]),
+      copies: dco_decode_list_duplicate_copy(arr[3]),
+      chosen: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  DuplicatesView dco_decode_duplicates_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return DuplicatesView(
+      root: dco_decode_String(arr[0]),
+      exact: dco_decode_list_duplicate_set(arr[1]),
+      probable: dco_decode_list_duplicate_set(arr[2]),
+      unchecked: dco_decode_u_32(arr[3]),
+    );
+  }
+
+  @protected
   double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
@@ -1808,18 +1857,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 18:
         return LibraryIntent_Search(query: dco_decode_String(raw[1]));
       case 19:
+        return LibraryIntent_Duplicates(root: dco_decode_opt_String(raw[1]));
+      case 20:
         return LibraryIntent_TreeKey(
           key: dco_decode_String(raw[1]),
           shift: dco_decode_bool(raw[2]),
           levels: dco_decode_bool(raw[3]),
         );
-      case 20:
+      case 21:
         return LibraryIntent_Play(
           row: dco_decode_opt_String(raw[1]),
           track: dco_decode_opt_String(raw[2]),
           how: dco_decode_how(raw[3]),
         );
-      case 21:
+      case 22:
         return LibraryIntent_PlayTracks(
           root: dco_decode_String(raw[1]),
           tracks: dco_decode_list_String(raw[2]),
@@ -1828,57 +1879,57 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           toggle: dco_decode_bool(raw[5]),
           shuffle: dco_decode_bool(raw[6]),
         );
-      case 22:
-        return LibraryIntent_ShuffleQueue();
       case 23:
-        return LibraryIntent_QueueAt(at: dco_decode_u_32(raw[1]));
+        return LibraryIntent_ShuffleQueue();
       case 24:
-        return LibraryIntent_QueueNext();
+        return LibraryIntent_QueueAt(at: dco_decode_u_32(raw[1]));
       case 25:
-        return LibraryIntent_QueuePrevious();
+        return LibraryIntent_QueueNext();
       case 26:
-        return LibraryIntent_TrackEnded();
+        return LibraryIntent_QueuePrevious();
       case 27:
-        return LibraryIntent_Playing(on_: dco_decode_bool(raw[1]));
+        return LibraryIntent_TrackEnded();
       case 28:
+        return LibraryIntent_Playing(on_: dco_decode_bool(raw[1]));
+      case 29:
         return LibraryIntent_TrackProgress(
           key: dco_decode_String(raw[1]),
           at: dco_decode_f_64(raw[2]),
           length: dco_decode_f_64(raw[3]),
         );
-      case 29:
-        return LibraryIntent_TurnRepeat();
       case 30:
+        return LibraryIntent_TurnRepeat();
+      case 31:
         return LibraryIntent_RestorePlayback(
           saved: dco_decode_opt_String(raw[1]),
         );
-      case 31:
+      case 32:
         return LibraryIntent_RestorePreferences(
           saved: dco_decode_String(raw[1]),
         );
-      case 32:
+      case 33:
         return LibraryIntent_Prefer(
           dco_decode_box_autoadd_preferences_change(raw[1]),
         );
-      case 33:
+      case 34:
         return LibraryIntent_AnswerReplace(
           choice: dco_decode_opt_box_autoadd_replace(raw[1]),
         );
-      case 34:
-        return LibraryIntent_RemoveFromQueue(at: dco_decode_u_32(raw[1]));
       case 35:
+        return LibraryIntent_RemoveFromQueue(at: dco_decode_u_32(raw[1]));
+      case 36:
         return LibraryIntent_MoveInQueue(
           from: dco_decode_u_32(raw[1]),
           to: dco_decode_u_32(raw[2]),
           queued: dco_decode_opt_box_autoadd_bool(raw[3]),
         );
-      case 36:
+      case 37:
         return LibraryIntent_ToggleLike(
           job: dco_decode_opt_box_autoadd_u_64(raw[1]),
           root: dco_decode_String(raw[2]),
           track: dco_decode_String(raw[3]),
         );
-      case 37:
+      case 38:
         return LibraryIntent_MovePlaylistEntry(
           job: dco_decode_opt_box_autoadd_u_64(raw[1]),
           root: dco_decode_String(raw[2]),
@@ -1886,98 +1937,98 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           from: dco_decode_i_64(raw[4]),
           to: dco_decode_i_64(raw[5]),
         );
-      case 38:
+      case 39:
         return LibraryIntent_RemovePlaylistEntry(
           job: dco_decode_opt_box_autoadd_u_64(raw[1]),
           root: dco_decode_String(raw[2]),
           path: dco_decode_String(raw[3]),
           index: dco_decode_i_64(raw[4]),
         );
-      case 39:
+      case 40:
         return LibraryIntent_ExportList(
           root: dco_decode_String(raw[1]),
           name: dco_decode_String(raw[2]),
           tracks: dco_decode_list_String(raw[3]),
         );
-      case 40:
-        return LibraryIntent_ClearUpcoming();
       case 41:
-        return LibraryIntent_ClearPlayed();
+        return LibraryIntent_ClearUpcoming();
       case 42:
-        return LibraryIntent_ClearQueue();
+        return LibraryIntent_ClearPlayed();
       case 43:
+        return LibraryIntent_ClearQueue();
+      case 44:
         return LibraryIntent_OpenMenu(
           target: dco_decode_box_autoadd_menu_for(raw[1]),
           facts: dco_decode_box_autoadd_menu_facts(raw[2]),
         );
-      case 44:
-        return LibraryIntent_ChooseMenu(id: dco_decode_String(raw[1]));
       case 45:
+        return LibraryIntent_ChooseMenu(id: dco_decode_String(raw[1]));
+      case 46:
         return LibraryIntent_Account(
           act: dco_decode_box_autoadd_account_act(raw[1]),
           job: dco_decode_opt_box_autoadd_u_64(raw[2]),
         );
-      case 46:
+      case 47:
         return LibraryIntent_People(
           act: dco_decode_box_autoadd_people_intent(raw[1]),
           job: dco_decode_opt_box_autoadd_u_64(raw[2]),
         );
-      case 47:
+      case 48:
         return LibraryIntent_Server(
           act: dco_decode_box_autoadd_server_act(raw[1]),
         );
-      case 48:
+      case 49:
         return LibraryIntent_Mine(
           act: dco_decode_box_autoadd_mine_act(raw[1]),
           job: dco_decode_opt_box_autoadd_u_64(raw[2]),
         );
-      case 49:
+      case 50:
         return LibraryIntent_OpenDialog(
           tab: dco_decode_dialog_tab(raw[1]),
           track: dco_decode_opt_String(raw[2]),
         );
-      case 50:
-        return LibraryIntent_CloseDialog();
       case 51:
-        return LibraryIntent_DialogTab(tab: dco_decode_dialog_tab(raw[1]));
+        return LibraryIntent_CloseDialog();
       case 52:
+        return LibraryIntent_DialogTab(tab: dco_decode_dialog_tab(raw[1]));
+      case 53:
         return LibraryIntent_EditField(
           field: dco_decode_String(raw[1]),
           value: dco_decode_String(raw[2]),
         );
-      case 53:
+      case 54:
         return LibraryIntent_ConfirmField(
           field: dco_decode_String(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 54:
-        return LibraryIntent_SetCompilation(on_: dco_decode_bool(raw[1]));
       case 55:
-        return LibraryIntent_SetCover(cover: dco_decode_opt_String(raw[1]));
+        return LibraryIntent_SetCompilation(on_: dco_decode_bool(raw[1]));
       case 56:
-        return LibraryIntent_SetScope(scope: dco_decode_scope(raw[1]));
+        return LibraryIntent_SetCover(cover: dco_decode_opt_String(raw[1]));
       case 57:
-        return LibraryIntent_ClearBpms();
+        return LibraryIntent_SetScope(scope: dco_decode_scope(raw[1]));
       case 58:
+        return LibraryIntent_ClearBpms();
+      case 59:
         return LibraryIntent_BpmFound(
           track: dco_decode_String(raw[1]),
           bpm: dco_decode_String(raw[2]),
         );
-      case 59:
-        return LibraryIntent_SaveDialog(job: dco_decode_u_64(raw[1]));
       case 60:
-        return LibraryIntent_RenamePattern(pattern: dco_decode_String(raw[1]));
+        return LibraryIntent_SaveDialog(job: dco_decode_u_64(raw[1]));
       case 61:
+        return LibraryIntent_RenamePattern(pattern: dco_decode_String(raw[1]));
+      case 62:
         return LibraryIntent_RenameDirection(
           direction: dco_decode_direction(raw[1]),
         );
-      case 62:
-        return LibraryIntent_RenameTracks(job: dco_decode_u_64(raw[1]));
       case 63:
-        return LibraryIntent_ReadNames(job: dco_decode_u_64(raw[1]));
+        return LibraryIntent_RenameTracks(job: dco_decode_u_64(raw[1]));
       case 64:
-        return LibraryIntent_DeleteTracks(job: dco_decode_u_64(raw[1]));
+        return LibraryIntent_ReadNames(job: dco_decode_u_64(raw[1]));
       case 65:
+        return LibraryIntent_DeleteTracks(job: dco_decode_u_64(raw[1]));
+      case 66:
         return LibraryIntent_OpenPlaylistDialog(
           mode: dco_decode_playlist_mode(raw[1]),
           root: dco_decode_opt_String(raw[2]),
@@ -1987,78 +2038,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           label: dco_decode_String(raw[6]),
           sub: dco_decode_bool(raw[7]),
         );
-      case 66:
-        return LibraryIntent_ClosePlaylistDialog();
       case 67:
-        return LibraryIntent_PlaylistName(name: dco_decode_String(raw[1]));
+        return LibraryIntent_ClosePlaylistDialog();
       case 68:
-        return LibraryIntent_PlaylistRoot(root: dco_decode_String(raw[1]));
+        return LibraryIntent_PlaylistName(name: dco_decode_String(raw[1]));
       case 69:
-        return LibraryIntent_SubmitPlaylist(job: dco_decode_u_64(raw[1]));
+        return LibraryIntent_PlaylistRoot(root: dco_decode_String(raw[1]));
       case 70:
+        return LibraryIntent_SubmitPlaylist(job: dco_decode_u_64(raw[1]));
+      case 71:
         return LibraryIntent_AddToChosenPlaylist(
           job: dco_decode_u_64(raw[1]),
           path: dco_decode_String(raw[2]),
         );
-      case 71:
+      case 72:
         return LibraryIntent_AskCopy(
           root: dco_decode_String(raw[1]),
           tracks: dco_decode_list_String(raw[2]),
           label: dco_decode_String(raw[3]),
         );
-      case 72:
-        return LibraryIntent_CloseCopy();
       case 73:
-        return LibraryIntent_CopyTo(root: dco_decode_String(raw[1]));
+        return LibraryIntent_CloseCopy();
       case 74:
+        return LibraryIntent_CopyTo(root: dco_decode_String(raw[1]));
+      case 75:
         return LibraryIntent_DropPatterns(
           pattern: dco_decode_String(raw[1]),
           readPattern: dco_decode_String(raw[2]),
           compilationPattern: dco_decode_String(raw[3]),
         );
-      case 75:
+      case 76:
         return LibraryIntent_DropTag(
           index: dco_decode_u_32(raw[1]),
           tag: dco_decode_text_field(raw[2]),
           value: dco_decode_String(raw[3]),
         );
-      case 76:
-        return LibraryIntent_ReadDropNames();
       case 77:
-        return LibraryIntent_CloseDrop();
+        return LibraryIntent_ReadDropNames();
       case 78:
-        return LibraryIntent_ConfirmDrop(job: dco_decode_u_64(raw[1]));
+        return LibraryIntent_CloseDrop();
       case 79:
-        return LibraryIntent_LookupToken(token: dco_decode_String(raw[1]));
+        return LibraryIntent_ConfirmDrop(job: dco_decode_u_64(raw[1]));
       case 80:
+        return LibraryIntent_LookupToken(token: dco_decode_String(raw[1]));
+      case 81:
         return LibraryIntent_ToggleLookupSource(
           source: dco_decode_lookup_source(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 81:
+      case 82:
         return LibraryIntent_LookupTerms(
           album: dco_decode_opt_String(raw[1]),
           artist: dco_decode_opt_String(raw[2]),
         );
-      case 82:
-        return LibraryIntent_SearchReleases();
       case 83:
+        return LibraryIntent_SearchReleases();
+      case 84:
         return LibraryIntent_ChooseRelease(
           source: dco_decode_lookup_source(raw[1]),
           id: dco_decode_String(raw[2]),
         );
-      case 84:
-        return LibraryIntent_LeaveRelease();
       case 85:
+        return LibraryIntent_LeaveRelease();
+      case 86:
         return LibraryIntent_ToggleLookupField(
           field: dco_decode_lookup_field(raw[1]),
           on_: dco_decode_bool(raw[2]),
         );
-      case 86:
-        return LibraryIntent_ToggleLookupIds(on_: dco_decode_bool(raw[1]));
       case 87:
-        return LibraryIntent_ToggleLookupCover(on_: dco_decode_bool(raw[1]));
+        return LibraryIntent_ToggleLookupIds(on_: dco_decode_bool(raw[1]));
       case 88:
+        return LibraryIntent_ToggleLookupCover(on_: dco_decode_bool(raw[1]));
+      case 89:
         return LibraryIntent_ApplyLookup(job: dco_decode_u_64(raw[1]));
       default:
         throw Exception("unreachable");
@@ -2088,26 +2139,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 4:
         return LibraryPatch_Search(dco_decode_box_autoadd_search_view(raw[1]));
       case 5:
-        return LibraryPatch_Shelf(dco_decode_box_autoadd_shelf_patch(raw[1]));
+        return LibraryPatch_Duplicates(
+          dco_decode_box_autoadd_duplicates_view(raw[1]),
+        );
       case 6:
-        return LibraryPatch_Queue(dco_decode_box_autoadd_queue_view(raw[1]));
+        return LibraryPatch_Shelf(dco_decode_box_autoadd_shelf_patch(raw[1]));
       case 7:
-        return LibraryPatch_Player(act: dco_decode_player_act(raw[1]));
+        return LibraryPatch_Queue(dco_decode_box_autoadd_queue_view(raw[1]));
       case 8:
-        return LibraryPatch_KeepPlayback(saved: dco_decode_String(raw[1]));
+        return LibraryPatch_Player(act: dco_decode_player_act(raw[1]));
       case 9:
+        return LibraryPatch_KeepPlayback(saved: dco_decode_String(raw[1]));
+      case 10:
         return LibraryPatch_Preferences(
           preferences: dco_decode_box_autoadd_preferences(raw[1]),
           saved: dco_decode_String(raw[2]),
         );
-      case 10:
+      case 11:
         return LibraryPatch_Played(
           root: dco_decode_String(raw[1]),
           path: dco_decode_String(raw[2]),
         );
-      case 11:
-        return LibraryPatch_Writing(dco_decode_box_autoadd_writing(raw[1]));
       case 12:
+        return LibraryPatch_Writing(dco_decode_box_autoadd_writing(raw[1]));
+      case 13:
         return LibraryPatch_Dialog(
           open: dco_decode_bool(raw[1]),
           tab: dco_decode_dialog_tab(raw[2]),
@@ -2118,11 +2173,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           varied: dco_decode_list_String(raw[7]),
           way: dco_decode_delete_way(raw[8]),
         );
-      case 13:
+      case 14:
         return LibraryPatch_DialogForm(
           dco_decode_box_autoadd_track_metadata(raw[1]),
         );
-      case 14:
+      case 15:
         return LibraryPatch_Rename(
           plans: dco_decode_list_rename_plan(raw[1]),
           reads: dco_decode_list_library_read(raw[2]),
@@ -2132,63 +2187,63 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           readCount: dco_decode_u_32(raw[6]),
           example: dco_decode_opt_box_autoadd_text(raw[7]),
         );
-      case 15:
+      case 16:
         return LibraryPatch_Renamed(
           root: dco_decode_String(raw[1]),
           moved: dco_decode_list_moved(raw[2]),
         );
-      case 16:
+      case 17:
         return LibraryPatch_Removed(
           root: dco_decode_String(raw[1]),
           tracks: dco_decode_list_String(raw[2]),
         );
-      case 17:
+      case 18:
         return LibraryPatch_PlaylistDialog(
           dco_decode_box_autoadd_playlist_dialog_view(raw[1]),
         );
-      case 18:
-        return LibraryPatch_Drop(dco_decode_box_autoadd_drop_view(raw[1]));
       case 19:
-        return LibraryPatch_Copy(dco_decode_box_autoadd_copy_view(raw[1]));
+        return LibraryPatch_Drop(dco_decode_box_autoadd_drop_view(raw[1]));
       case 20:
-        return LibraryPatch_Lookup(dco_decode_box_autoadd_lookup_view(raw[1]));
+        return LibraryPatch_Copy(dco_decode_box_autoadd_copy_view(raw[1]));
       case 21:
+        return LibraryPatch_Lookup(dco_decode_box_autoadd_lookup_view(raw[1]));
+      case 22:
         return LibraryPatch_Artists(
           root: dco_decode_String(raw[1]),
           artists: dco_decode_opt_Map_String_String_None(raw[2]),
         );
-      case 22:
-        return LibraryPatch_Toast(dco_decode_box_autoadd_text(raw[1]));
       case 23:
-        return LibraryPatch_Menu(items: dco_decode_list_menu_item(raw[1]));
+        return LibraryPatch_Toast(dco_decode_box_autoadd_text(raw[1]));
       case 24:
-        return LibraryPatch_MenuAct(dco_decode_box_autoadd_menu_act(raw[1]));
+        return LibraryPatch_Menu(items: dco_decode_list_menu_item(raw[1]));
       case 25:
+        return LibraryPatch_MenuAct(dco_decode_box_autoadd_menu_act(raw[1]));
+      case 26:
         return LibraryPatch_JobDone(
           job: dco_decode_u_64(raw[1]),
           ok: dco_decode_bool(raw[2]),
           stale: dco_decode_bool(raw[3]),
         );
-      case 26:
+      case 27:
         return LibraryPatch_Account(
           dco_decode_box_autoadd_account_view(raw[1]),
         );
-      case 27:
-        return LibraryPatch_People(dco_decode_box_autoadd_people_view(raw[1]));
       case 28:
-        return LibraryPatch_Server(dco_decode_box_autoadd_server_view(raw[1]));
+        return LibraryPatch_People(dco_decode_box_autoadd_people_view(raw[1]));
       case 29:
-        return LibraryPatch_Mine(dco_decode_box_autoadd_mine_view(raw[1]));
+        return LibraryPatch_Server(dco_decode_box_autoadd_server_view(raw[1]));
       case 30:
-        return LibraryPatch_SignedIn(done: dco_decode_bool(raw[1]));
+        return LibraryPatch_Mine(dco_decode_box_autoadd_mine_view(raw[1]));
       case 31:
-        return LibraryPatch_Reload();
+        return LibraryPatch_SignedIn(done: dco_decode_bool(raw[1]));
       case 32:
+        return LibraryPatch_Reload();
+      case 33:
         return LibraryPatch_SessionToken(
           server: dco_decode_String(raw[1]),
           token: dco_decode_opt_String(raw[2]),
         );
-      case 33:
+      case 34:
         return LibraryPatch_Export(
           name: dco_decode_String(raw[1]),
           text: dco_decode_String(raw[2]),
@@ -2287,6 +2342,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<DropSongView> dco_decode_list_drop_song_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_drop_song_view).toList();
+  }
+
+  @protected
+  List<DuplicateCopy> dco_decode_list_duplicate_copy(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_duplicate_copy).toList();
+  }
+
+  @protected
+  List<DuplicateSet> dco_decode_list_duplicate_set(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_duplicate_set).toList();
   }
 
   @protected
@@ -4403,6 +4470,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DuplicatesView sse_decode_box_autoadd_duplicates_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_duplicates_view(deserializer));
+  }
+
+  @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_f_64(deserializer));
@@ -4978,6 +5053,53 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DuplicateCopy sse_decode_duplicate_copy(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_facts = sse_decode_String(deserializer);
+    var var_cover = sse_decode_bool(deserializer);
+    return DuplicateCopy(
+      id: var_id,
+      path: var_path,
+      facts: var_facts,
+      cover: var_cover,
+    );
+  }
+
+  @protected
+  DuplicateSet sse_decode_duplicate_set(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_title = sse_decode_String(deserializer);
+    var var_artist = sse_decode_String(deserializer);
+    var var_copies = sse_decode_list_duplicate_copy(deserializer);
+    var var_chosen = sse_decode_String(deserializer);
+    return DuplicateSet(
+      key: var_key,
+      title: var_title,
+      artist: var_artist,
+      copies: var_copies,
+      chosen: var_chosen,
+    );
+  }
+
+  @protected
+  DuplicatesView sse_decode_duplicates_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_root = sse_decode_String(deserializer);
+    var var_exact = sse_decode_list_duplicate_set(deserializer);
+    var var_probable = sse_decode_list_duplicate_set(deserializer);
+    var var_unchecked = sse_decode_u_32(deserializer);
+    return DuplicatesView(
+      root: var_root,
+      exact: var_exact,
+      probable: var_probable,
+      unchecked: var_unchecked,
+    );
+  }
+
+  @protected
   double sse_decode_f_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat64();
@@ -5227,6 +5349,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_query = sse_decode_String(deserializer);
         return LibraryIntent_Search(query: var_query);
       case 19:
+        var var_root = sse_decode_opt_String(deserializer);
+        return LibraryIntent_Duplicates(root: var_root);
+      case 20:
         var var_key = sse_decode_String(deserializer);
         var var_shift = sse_decode_bool(deserializer);
         var var_levels = sse_decode_bool(deserializer);
@@ -5235,12 +5360,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           shift: var_shift,
           levels: var_levels,
         );
-      case 20:
+      case 21:
         var var_row = sse_decode_opt_String(deserializer);
         var var_track = sse_decode_opt_String(deserializer);
         var var_how = sse_decode_how(deserializer);
         return LibraryIntent_Play(row: var_row, track: var_track, how: var_how);
-      case 21:
+      case 22:
         var var_root = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
         var var_at = sse_decode_u_32(deserializer);
@@ -5255,21 +5380,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           toggle: var_toggle,
           shuffle: var_shuffle,
         );
-      case 22:
-        return LibraryIntent_ShuffleQueue();
       case 23:
+        return LibraryIntent_ShuffleQueue();
+      case 24:
         var var_at = sse_decode_u_32(deserializer);
         return LibraryIntent_QueueAt(at: var_at);
-      case 24:
-        return LibraryIntent_QueueNext();
       case 25:
-        return LibraryIntent_QueuePrevious();
+        return LibraryIntent_QueueNext();
       case 26:
-        return LibraryIntent_TrackEnded();
+        return LibraryIntent_QueuePrevious();
       case 27:
+        return LibraryIntent_TrackEnded();
+      case 28:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_Playing(on_: var_on_);
-      case 28:
+      case 29:
         var var_key = sse_decode_String(deserializer);
         var var_at = sse_decode_f_64(deserializer);
         var var_length = sse_decode_f_64(deserializer);
@@ -5278,26 +5403,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           at: var_at,
           length: var_length,
         );
-      case 29:
-        return LibraryIntent_TurnRepeat();
       case 30:
+        return LibraryIntent_TurnRepeat();
+      case 31:
         var var_saved = sse_decode_opt_String(deserializer);
         return LibraryIntent_RestorePlayback(saved: var_saved);
-      case 31:
+      case 32:
         var var_saved = sse_decode_String(deserializer);
         return LibraryIntent_RestorePreferences(saved: var_saved);
-      case 32:
+      case 33:
         var var_field0 = sse_decode_box_autoadd_preferences_change(
           deserializer,
         );
         return LibraryIntent_Prefer(var_field0);
-      case 33:
+      case 34:
         var var_choice = sse_decode_opt_box_autoadd_replace(deserializer);
         return LibraryIntent_AnswerReplace(choice: var_choice);
-      case 34:
+      case 35:
         var var_at = sse_decode_u_32(deserializer);
         return LibraryIntent_RemoveFromQueue(at: var_at);
-      case 35:
+      case 36:
         var var_from = sse_decode_u_32(deserializer);
         var var_to = sse_decode_u_32(deserializer);
         var var_queued = sse_decode_opt_box_autoadd_bool(deserializer);
@@ -5306,7 +5431,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           to: var_to,
           queued: var_queued,
         );
-      case 36:
+      case 37:
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         var var_root = sse_decode_String(deserializer);
         var var_track = sse_decode_String(deserializer);
@@ -5315,7 +5440,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           root: var_root,
           track: var_track,
         );
-      case 37:
+      case 38:
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         var var_root = sse_decode_String(deserializer);
         var var_path = sse_decode_String(deserializer);
@@ -5328,7 +5453,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           from: var_from,
           to: var_to,
         );
-      case 38:
+      case 39:
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         var var_root = sse_decode_String(deserializer);
         var var_path = sse_decode_String(deserializer);
@@ -5339,7 +5464,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: var_path,
           index: var_index,
         );
-      case 39:
+      case 40:
         var var_root = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
@@ -5348,85 +5473,85 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           name: var_name,
           tracks: var_tracks,
         );
-      case 40:
-        return LibraryIntent_ClearUpcoming();
       case 41:
-        return LibraryIntent_ClearPlayed();
+        return LibraryIntent_ClearUpcoming();
       case 42:
-        return LibraryIntent_ClearQueue();
+        return LibraryIntent_ClearPlayed();
       case 43:
+        return LibraryIntent_ClearQueue();
+      case 44:
         var var_target = sse_decode_box_autoadd_menu_for(deserializer);
         var var_facts = sse_decode_box_autoadd_menu_facts(deserializer);
         return LibraryIntent_OpenMenu(target: var_target, facts: var_facts);
-      case 44:
+      case 45:
         var var_id = sse_decode_String(deserializer);
         return LibraryIntent_ChooseMenu(id: var_id);
-      case 45:
+      case 46:
         var var_act = sse_decode_box_autoadd_account_act(deserializer);
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         return LibraryIntent_Account(act: var_act, job: var_job);
-      case 46:
+      case 47:
         var var_act = sse_decode_box_autoadd_people_intent(deserializer);
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         return LibraryIntent_People(act: var_act, job: var_job);
-      case 47:
+      case 48:
         var var_act = sse_decode_box_autoadd_server_act(deserializer);
         return LibraryIntent_Server(act: var_act);
-      case 48:
+      case 49:
         var var_act = sse_decode_box_autoadd_mine_act(deserializer);
         var var_job = sse_decode_opt_box_autoadd_u_64(deserializer);
         return LibraryIntent_Mine(act: var_act, job: var_job);
-      case 49:
+      case 50:
         var var_tab = sse_decode_dialog_tab(deserializer);
         var var_track = sse_decode_opt_String(deserializer);
         return LibraryIntent_OpenDialog(tab: var_tab, track: var_track);
-      case 50:
-        return LibraryIntent_CloseDialog();
       case 51:
+        return LibraryIntent_CloseDialog();
+      case 52:
         var var_tab = sse_decode_dialog_tab(deserializer);
         return LibraryIntent_DialogTab(tab: var_tab);
-      case 52:
+      case 53:
         var var_field = sse_decode_String(deserializer);
         var var_value = sse_decode_String(deserializer);
         return LibraryIntent_EditField(field: var_field, value: var_value);
-      case 53:
+      case 54:
         var var_field = sse_decode_String(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ConfirmField(field: var_field, on_: var_on_);
-      case 54:
+      case 55:
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_SetCompilation(on_: var_on_);
-      case 55:
+      case 56:
         var var_cover = sse_decode_opt_String(deserializer);
         return LibraryIntent_SetCover(cover: var_cover);
-      case 56:
+      case 57:
         var var_scope = sse_decode_scope(deserializer);
         return LibraryIntent_SetScope(scope: var_scope);
-      case 57:
-        return LibraryIntent_ClearBpms();
       case 58:
+        return LibraryIntent_ClearBpms();
+      case 59:
         var var_track = sse_decode_String(deserializer);
         var var_bpm = sse_decode_String(deserializer);
         return LibraryIntent_BpmFound(track: var_track, bpm: var_bpm);
-      case 59:
+      case 60:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_SaveDialog(job: var_job);
-      case 60:
+      case 61:
         var var_pattern = sse_decode_String(deserializer);
         return LibraryIntent_RenamePattern(pattern: var_pattern);
-      case 61:
+      case 62:
         var var_direction = sse_decode_direction(deserializer);
         return LibraryIntent_RenameDirection(direction: var_direction);
-      case 62:
-        var var_job = sse_decode_u_64(deserializer);
-        return LibraryIntent_RenameTracks(job: var_job);
       case 63:
         var var_job = sse_decode_u_64(deserializer);
-        return LibraryIntent_ReadNames(job: var_job);
+        return LibraryIntent_RenameTracks(job: var_job);
       case 64:
         var var_job = sse_decode_u_64(deserializer);
-        return LibraryIntent_DeleteTracks(job: var_job);
+        return LibraryIntent_ReadNames(job: var_job);
       case 65:
+        var var_job = sse_decode_u_64(deserializer);
+        return LibraryIntent_DeleteTracks(job: var_job);
+      case 66:
         var var_mode = sse_decode_playlist_mode(deserializer);
         var var_root = sse_decode_opt_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
@@ -5443,22 +5568,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           label: var_label,
           sub: var_sub,
         );
-      case 66:
-        return LibraryIntent_ClosePlaylistDialog();
       case 67:
+        return LibraryIntent_ClosePlaylistDialog();
+      case 68:
         var var_name = sse_decode_String(deserializer);
         return LibraryIntent_PlaylistName(name: var_name);
-      case 68:
+      case 69:
         var var_root = sse_decode_String(deserializer);
         return LibraryIntent_PlaylistRoot(root: var_root);
-      case 69:
+      case 70:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_SubmitPlaylist(job: var_job);
-      case 70:
+      case 71:
         var var_job = sse_decode_u_64(deserializer);
         var var_path = sse_decode_String(deserializer);
         return LibraryIntent_AddToChosenPlaylist(job: var_job, path: var_path);
-      case 71:
+      case 72:
         var var_root = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
         var var_label = sse_decode_String(deserializer);
@@ -5467,12 +5592,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           tracks: var_tracks,
           label: var_label,
         );
-      case 72:
-        return LibraryIntent_CloseCopy();
       case 73:
+        return LibraryIntent_CloseCopy();
+      case 74:
         var var_root = sse_decode_String(deserializer);
         return LibraryIntent_CopyTo(root: var_root);
-      case 74:
+      case 75:
         var var_pattern = sse_decode_String(deserializer);
         var var_readPattern = sse_decode_String(deserializer);
         var var_compilationPattern = sse_decode_String(deserializer);
@@ -5481,7 +5606,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           readPattern: var_readPattern,
           compilationPattern: var_compilationPattern,
         );
-      case 75:
+      case 76:
         var var_index = sse_decode_u_32(deserializer);
         var var_tag = sse_decode_text_field(deserializer);
         var var_value = sse_decode_String(deserializer);
@@ -5490,46 +5615,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           tag: var_tag,
           value: var_value,
         );
-      case 76:
-        return LibraryIntent_ReadDropNames();
       case 77:
-        return LibraryIntent_CloseDrop();
+        return LibraryIntent_ReadDropNames();
       case 78:
+        return LibraryIntent_CloseDrop();
+      case 79:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_ConfirmDrop(job: var_job);
-      case 79:
+      case 80:
         var var_token = sse_decode_String(deserializer);
         return LibraryIntent_LookupToken(token: var_token);
-      case 80:
+      case 81:
         var var_source = sse_decode_lookup_source(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupSource(
           source: var_source,
           on_: var_on_,
         );
-      case 81:
+      case 82:
         var var_album = sse_decode_opt_String(deserializer);
         var var_artist = sse_decode_opt_String(deserializer);
         return LibraryIntent_LookupTerms(album: var_album, artist: var_artist);
-      case 82:
-        return LibraryIntent_SearchReleases();
       case 83:
+        return LibraryIntent_SearchReleases();
+      case 84:
         var var_source = sse_decode_lookup_source(deserializer);
         var var_id = sse_decode_String(deserializer);
         return LibraryIntent_ChooseRelease(source: var_source, id: var_id);
-      case 84:
-        return LibraryIntent_LeaveRelease();
       case 85:
+        return LibraryIntent_LeaveRelease();
+      case 86:
         var var_field = sse_decode_lookup_field(deserializer);
         var var_on_ = sse_decode_bool(deserializer);
         return LibraryIntent_ToggleLookupField(field: var_field, on_: var_on_);
-      case 86:
-        var var_on_ = sse_decode_bool(deserializer);
-        return LibraryIntent_ToggleLookupIds(on_: var_on_);
       case 87:
         var var_on_ = sse_decode_bool(deserializer);
-        return LibraryIntent_ToggleLookupCover(on_: var_on_);
+        return LibraryIntent_ToggleLookupIds(on_: var_on_);
       case 88:
+        var var_on_ = sse_decode_bool(deserializer);
+        return LibraryIntent_ToggleLookupCover(on_: var_on_);
+      case 89:
         var var_job = sse_decode_u_64(deserializer);
         return LibraryIntent_ApplyLookup(job: var_job);
       default:
@@ -5568,32 +5693,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_box_autoadd_search_view(deserializer);
         return LibraryPatch_Search(var_field0);
       case 5:
+        var var_field0 = sse_decode_box_autoadd_duplicates_view(deserializer);
+        return LibraryPatch_Duplicates(var_field0);
+      case 6:
         var var_field0 = sse_decode_box_autoadd_shelf_patch(deserializer);
         return LibraryPatch_Shelf(var_field0);
-      case 6:
+      case 7:
         var var_field0 = sse_decode_box_autoadd_queue_view(deserializer);
         return LibraryPatch_Queue(var_field0);
-      case 7:
+      case 8:
         var var_act = sse_decode_player_act(deserializer);
         return LibraryPatch_Player(act: var_act);
-      case 8:
+      case 9:
         var var_saved = sse_decode_String(deserializer);
         return LibraryPatch_KeepPlayback(saved: var_saved);
-      case 9:
+      case 10:
         var var_preferences = sse_decode_box_autoadd_preferences(deserializer);
         var var_saved = sse_decode_String(deserializer);
         return LibraryPatch_Preferences(
           preferences: var_preferences,
           saved: var_saved,
         );
-      case 10:
+      case 11:
         var var_root = sse_decode_String(deserializer);
         var var_path = sse_decode_String(deserializer);
         return LibraryPatch_Played(root: var_root, path: var_path);
-      case 11:
+      case 12:
         var var_field0 = sse_decode_box_autoadd_writing(deserializer);
         return LibraryPatch_Writing(var_field0);
-      case 12:
+      case 13:
         var var_open = sse_decode_bool(deserializer);
         var var_tab = sse_decode_dialog_tab(deserializer);
         var var_targets = sse_decode_opt_list_String(deserializer);
@@ -5612,10 +5740,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           varied: var_varied,
           way: var_way,
         );
-      case 13:
+      case 14:
         var var_field0 = sse_decode_box_autoadd_track_metadata(deserializer);
         return LibraryPatch_DialogForm(var_field0);
-      case 14:
+      case 15:
         var var_plans = sse_decode_list_rename_plan(deserializer);
         var var_reads = sse_decode_list_library_read(deserializer);
         var var_fields = sse_decode_list_String(deserializer);
@@ -5632,68 +5760,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           readCount: var_readCount,
           example: var_example,
         );
-      case 15:
+      case 16:
         var var_root = sse_decode_String(deserializer);
         var var_moved = sse_decode_list_moved(deserializer);
         return LibraryPatch_Renamed(root: var_root, moved: var_moved);
-      case 16:
+      case 17:
         var var_root = sse_decode_String(deserializer);
         var var_tracks = sse_decode_list_String(deserializer);
         return LibraryPatch_Removed(root: var_root, tracks: var_tracks);
-      case 17:
+      case 18:
         var var_field0 = sse_decode_box_autoadd_playlist_dialog_view(
           deserializer,
         );
         return LibraryPatch_PlaylistDialog(var_field0);
-      case 18:
+      case 19:
         var var_field0 = sse_decode_box_autoadd_drop_view(deserializer);
         return LibraryPatch_Drop(var_field0);
-      case 19:
+      case 20:
         var var_field0 = sse_decode_box_autoadd_copy_view(deserializer);
         return LibraryPatch_Copy(var_field0);
-      case 20:
+      case 21:
         var var_field0 = sse_decode_box_autoadd_lookup_view(deserializer);
         return LibraryPatch_Lookup(var_field0);
-      case 21:
+      case 22:
         var var_root = sse_decode_String(deserializer);
         var var_artists = sse_decode_opt_Map_String_String_None(deserializer);
         return LibraryPatch_Artists(root: var_root, artists: var_artists);
-      case 22:
+      case 23:
         var var_field0 = sse_decode_box_autoadd_text(deserializer);
         return LibraryPatch_Toast(var_field0);
-      case 23:
+      case 24:
         var var_items = sse_decode_list_menu_item(deserializer);
         return LibraryPatch_Menu(items: var_items);
-      case 24:
+      case 25:
         var var_field0 = sse_decode_box_autoadd_menu_act(deserializer);
         return LibraryPatch_MenuAct(var_field0);
-      case 25:
+      case 26:
         var var_job = sse_decode_u_64(deserializer);
         var var_ok = sse_decode_bool(deserializer);
         var var_stale = sse_decode_bool(deserializer);
         return LibraryPatch_JobDone(job: var_job, ok: var_ok, stale: var_stale);
-      case 26:
+      case 27:
         var var_field0 = sse_decode_box_autoadd_account_view(deserializer);
         return LibraryPatch_Account(var_field0);
-      case 27:
+      case 28:
         var var_field0 = sse_decode_box_autoadd_people_view(deserializer);
         return LibraryPatch_People(var_field0);
-      case 28:
+      case 29:
         var var_field0 = sse_decode_box_autoadd_server_view(deserializer);
         return LibraryPatch_Server(var_field0);
-      case 29:
+      case 30:
         var var_field0 = sse_decode_box_autoadd_mine_view(deserializer);
         return LibraryPatch_Mine(var_field0);
-      case 30:
+      case 31:
         var var_done = sse_decode_bool(deserializer);
         return LibraryPatch_SignedIn(done: var_done);
-      case 31:
-        return LibraryPatch_Reload();
       case 32:
+        return LibraryPatch_Reload();
+      case 33:
         var var_server = sse_decode_String(deserializer);
         var var_token = sse_decode_opt_String(deserializer);
         return LibraryPatch_SessionToken(server: var_server, token: var_token);
-      case 33:
+      case 34:
         var var_name = sse_decode_String(deserializer);
         var var_text = sse_decode_String(deserializer);
         return LibraryPatch_Export(name: var_name, text: var_text);
@@ -5851,6 +5979,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DropSongView>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_drop_song_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DuplicateCopy> sse_decode_list_duplicate_copy(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DuplicateCopy>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_duplicate_copy(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DuplicateSet> sse_decode_list_duplicate_set(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DuplicateSet>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_duplicate_set(deserializer));
     }
     return ans_;
   }
@@ -8713,6 +8869,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_duplicates_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_64(self, serializer);
@@ -9305,6 +9470,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_duplicate_copy(DuplicateCopy self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.facts, serializer);
+    sse_encode_bool(self.cover, serializer);
+  }
+
+  @protected
+  void sse_encode_duplicate_set(DuplicateSet self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.title, serializer);
+    sse_encode_String(self.artist, serializer);
+    sse_encode_list_duplicate_copy(self.copies, serializer);
+    sse_encode_String(self.chosen, serializer);
+  }
+
+  @protected
+  void sse_encode_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.root, serializer);
+    sse_encode_list_duplicate_set(self.exact, serializer);
+    sse_encode_list_duplicate_set(self.probable, serializer);
+    sse_encode_u_32(self.unchecked, serializer);
+  }
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat64(self);
@@ -9501,12 +9697,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryIntent_Search(query: final query):
         sse_encode_i_32(18, serializer);
         sse_encode_String(query, serializer);
+      case LibraryIntent_Duplicates(root: final root):
+        sse_encode_i_32(19, serializer);
+        sse_encode_opt_String(root, serializer);
       case LibraryIntent_TreeKey(
         key: final key,
         shift: final shift,
         levels: final levels,
       ):
-        sse_encode_i_32(19, serializer);
+        sse_encode_i_32(20, serializer);
         sse_encode_String(key, serializer);
         sse_encode_bool(shift, serializer);
         sse_encode_bool(levels, serializer);
@@ -9515,7 +9714,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         track: final track,
         how: final how,
       ):
-        sse_encode_i_32(20, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_opt_String(row, serializer);
         sse_encode_opt_String(track, serializer);
         sse_encode_how(how, serializer);
@@ -9527,7 +9726,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         toggle: final toggle,
         shuffle: final shuffle,
       ):
-        sse_encode_i_32(21, serializer);
+        sse_encode_i_32(22, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
         sse_encode_u_32(at, serializer);
@@ -9535,51 +9734,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_bool(toggle, serializer);
         sse_encode_bool(shuffle, serializer);
       case LibraryIntent_ShuffleQueue():
-        sse_encode_i_32(22, serializer);
-      case LibraryIntent_QueueAt(at: final at):
         sse_encode_i_32(23, serializer);
+      case LibraryIntent_QueueAt(at: final at):
+        sse_encode_i_32(24, serializer);
         sse_encode_u_32(at, serializer);
       case LibraryIntent_QueueNext():
-        sse_encode_i_32(24, serializer);
-      case LibraryIntent_QueuePrevious():
         sse_encode_i_32(25, serializer);
-      case LibraryIntent_TrackEnded():
+      case LibraryIntent_QueuePrevious():
         sse_encode_i_32(26, serializer);
-      case LibraryIntent_Playing(on_: final on_):
+      case LibraryIntent_TrackEnded():
         sse_encode_i_32(27, serializer);
+      case LibraryIntent_Playing(on_: final on_):
+        sse_encode_i_32(28, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_TrackProgress(
         key: final key,
         at: final at,
         length: final length,
       ):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(29, serializer);
         sse_encode_String(key, serializer);
         sse_encode_f_64(at, serializer);
         sse_encode_f_64(length, serializer);
       case LibraryIntent_TurnRepeat():
-        sse_encode_i_32(29, serializer);
-      case LibraryIntent_RestorePlayback(saved: final saved):
         sse_encode_i_32(30, serializer);
+      case LibraryIntent_RestorePlayback(saved: final saved):
+        sse_encode_i_32(31, serializer);
         sse_encode_opt_String(saved, serializer);
       case LibraryIntent_RestorePreferences(saved: final saved):
-        sse_encode_i_32(31, serializer);
+        sse_encode_i_32(32, serializer);
         sse_encode_String(saved, serializer);
       case LibraryIntent_Prefer(field0: final field0):
-        sse_encode_i_32(32, serializer);
+        sse_encode_i_32(33, serializer);
         sse_encode_box_autoadd_preferences_change(field0, serializer);
       case LibraryIntent_AnswerReplace(choice: final choice):
-        sse_encode_i_32(33, serializer);
+        sse_encode_i_32(34, serializer);
         sse_encode_opt_box_autoadd_replace(choice, serializer);
       case LibraryIntent_RemoveFromQueue(at: final at):
-        sse_encode_i_32(34, serializer);
+        sse_encode_i_32(35, serializer);
         sse_encode_u_32(at, serializer);
       case LibraryIntent_MoveInQueue(
         from: final from,
         to: final to,
         queued: final queued,
       ):
-        sse_encode_i_32(35, serializer);
+        sse_encode_i_32(36, serializer);
         sse_encode_u_32(from, serializer);
         sse_encode_u_32(to, serializer);
         sse_encode_opt_box_autoadd_bool(queued, serializer);
@@ -9588,7 +9787,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         root: final root,
         track: final track,
       ):
-        sse_encode_i_32(36, serializer);
+        sse_encode_i_32(37, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
         sse_encode_String(root, serializer);
         sse_encode_String(track, serializer);
@@ -9599,7 +9798,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         from: final from,
         to: final to,
       ):
-        sse_encode_i_32(37, serializer);
+        sse_encode_i_32(38, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
         sse_encode_String(root, serializer);
         sse_encode_String(path, serializer);
@@ -9611,7 +9810,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         path: final path,
         index: final index,
       ):
-        sse_encode_i_32(38, serializer);
+        sse_encode_i_32(39, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
         sse_encode_String(root, serializer);
         sse_encode_String(path, serializer);
@@ -9621,87 +9820,87 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         name: final name,
         tracks: final tracks,
       ):
-        sse_encode_i_32(39, serializer);
+        sse_encode_i_32(40, serializer);
         sse_encode_String(root, serializer);
         sse_encode_String(name, serializer);
         sse_encode_list_String(tracks, serializer);
       case LibraryIntent_ClearUpcoming():
-        sse_encode_i_32(40, serializer);
-      case LibraryIntent_ClearPlayed():
         sse_encode_i_32(41, serializer);
-      case LibraryIntent_ClearQueue():
+      case LibraryIntent_ClearPlayed():
         sse_encode_i_32(42, serializer);
-      case LibraryIntent_OpenMenu(target: final target, facts: final facts):
+      case LibraryIntent_ClearQueue():
         sse_encode_i_32(43, serializer);
+      case LibraryIntent_OpenMenu(target: final target, facts: final facts):
+        sse_encode_i_32(44, serializer);
         sse_encode_box_autoadd_menu_for(target, serializer);
         sse_encode_box_autoadd_menu_facts(facts, serializer);
       case LibraryIntent_ChooseMenu(id: final id):
-        sse_encode_i_32(44, serializer);
+        sse_encode_i_32(45, serializer);
         sse_encode_String(id, serializer);
       case LibraryIntent_Account(act: final act, job: final job):
-        sse_encode_i_32(45, serializer);
+        sse_encode_i_32(46, serializer);
         sse_encode_box_autoadd_account_act(act, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
       case LibraryIntent_People(act: final act, job: final job):
-        sse_encode_i_32(46, serializer);
+        sse_encode_i_32(47, serializer);
         sse_encode_box_autoadd_people_intent(act, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
       case LibraryIntent_Server(act: final act):
-        sse_encode_i_32(47, serializer);
+        sse_encode_i_32(48, serializer);
         sse_encode_box_autoadd_server_act(act, serializer);
       case LibraryIntent_Mine(act: final act, job: final job):
-        sse_encode_i_32(48, serializer);
+        sse_encode_i_32(49, serializer);
         sse_encode_box_autoadd_mine_act(act, serializer);
         sse_encode_opt_box_autoadd_u_64(job, serializer);
       case LibraryIntent_OpenDialog(tab: final tab, track: final track):
-        sse_encode_i_32(49, serializer);
+        sse_encode_i_32(50, serializer);
         sse_encode_dialog_tab(tab, serializer);
         sse_encode_opt_String(track, serializer);
       case LibraryIntent_CloseDialog():
-        sse_encode_i_32(50, serializer);
-      case LibraryIntent_DialogTab(tab: final tab):
         sse_encode_i_32(51, serializer);
+      case LibraryIntent_DialogTab(tab: final tab):
+        sse_encode_i_32(52, serializer);
         sse_encode_dialog_tab(tab, serializer);
       case LibraryIntent_EditField(field: final field, value: final value):
-        sse_encode_i_32(52, serializer);
+        sse_encode_i_32(53, serializer);
         sse_encode_String(field, serializer);
         sse_encode_String(value, serializer);
       case LibraryIntent_ConfirmField(field: final field, on_: final on_):
-        sse_encode_i_32(53, serializer);
+        sse_encode_i_32(54, serializer);
         sse_encode_String(field, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_SetCompilation(on_: final on_):
-        sse_encode_i_32(54, serializer);
+        sse_encode_i_32(55, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_SetCover(cover: final cover):
-        sse_encode_i_32(55, serializer);
+        sse_encode_i_32(56, serializer);
         sse_encode_opt_String(cover, serializer);
       case LibraryIntent_SetScope(scope: final scope):
-        sse_encode_i_32(56, serializer);
+        sse_encode_i_32(57, serializer);
         sse_encode_scope(scope, serializer);
       case LibraryIntent_ClearBpms():
-        sse_encode_i_32(57, serializer);
-      case LibraryIntent_BpmFound(track: final track, bpm: final bpm):
         sse_encode_i_32(58, serializer);
+      case LibraryIntent_BpmFound(track: final track, bpm: final bpm):
+        sse_encode_i_32(59, serializer);
         sse_encode_String(track, serializer);
         sse_encode_String(bpm, serializer);
       case LibraryIntent_SaveDialog(job: final job):
-        sse_encode_i_32(59, serializer);
+        sse_encode_i_32(60, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_RenamePattern(pattern: final pattern):
-        sse_encode_i_32(60, serializer);
+        sse_encode_i_32(61, serializer);
         sse_encode_String(pattern, serializer);
       case LibraryIntent_RenameDirection(direction: final direction):
-        sse_encode_i_32(61, serializer);
+        sse_encode_i_32(62, serializer);
         sse_encode_direction(direction, serializer);
       case LibraryIntent_RenameTracks(job: final job):
-        sse_encode_i_32(62, serializer);
-        sse_encode_u_64(job, serializer);
-      case LibraryIntent_ReadNames(job: final job):
         sse_encode_i_32(63, serializer);
         sse_encode_u_64(job, serializer);
-      case LibraryIntent_DeleteTracks(job: final job):
+      case LibraryIntent_ReadNames(job: final job):
         sse_encode_i_32(64, serializer);
+        sse_encode_u_64(job, serializer);
+      case LibraryIntent_DeleteTracks(job: final job):
+        sse_encode_i_32(65, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_OpenPlaylistDialog(
         mode: final mode,
@@ -9712,7 +9911,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         label: final label,
         sub: final sub,
       ):
-        sse_encode_i_32(65, serializer);
+        sse_encode_i_32(66, serializer);
         sse_encode_playlist_mode(mode, serializer);
         sse_encode_opt_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
@@ -9721,18 +9920,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(label, serializer);
         sse_encode_bool(sub, serializer);
       case LibraryIntent_ClosePlaylistDialog():
-        sse_encode_i_32(66, serializer);
-      case LibraryIntent_PlaylistName(name: final name):
         sse_encode_i_32(67, serializer);
+      case LibraryIntent_PlaylistName(name: final name):
+        sse_encode_i_32(68, serializer);
         sse_encode_String(name, serializer);
       case LibraryIntent_PlaylistRoot(root: final root):
-        sse_encode_i_32(68, serializer);
+        sse_encode_i_32(69, serializer);
         sse_encode_String(root, serializer);
       case LibraryIntent_SubmitPlaylist(job: final job):
-        sse_encode_i_32(69, serializer);
+        sse_encode_i_32(70, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_AddToChosenPlaylist(job: final job, path: final path):
-        sse_encode_i_32(70, serializer);
+        sse_encode_i_32(71, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_String(path, serializer);
       case LibraryIntent_AskCopy(
@@ -9740,21 +9939,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         tracks: final tracks,
         label: final label,
       ):
-        sse_encode_i_32(71, serializer);
+        sse_encode_i_32(72, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
         sse_encode_String(label, serializer);
       case LibraryIntent_CloseCopy():
-        sse_encode_i_32(72, serializer);
-      case LibraryIntent_CopyTo(root: final root):
         sse_encode_i_32(73, serializer);
+      case LibraryIntent_CopyTo(root: final root):
+        sse_encode_i_32(74, serializer);
         sse_encode_String(root, serializer);
       case LibraryIntent_DropPatterns(
         pattern: final pattern,
         readPattern: final readPattern,
         compilationPattern: final compilationPattern,
       ):
-        sse_encode_i_32(74, serializer);
+        sse_encode_i_32(75, serializer);
         sse_encode_String(pattern, serializer);
         sse_encode_String(readPattern, serializer);
         sse_encode_String(compilationPattern, serializer);
@@ -9763,51 +9962,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         tag: final tag,
         value: final value,
       ):
-        sse_encode_i_32(75, serializer);
+        sse_encode_i_32(76, serializer);
         sse_encode_u_32(index, serializer);
         sse_encode_text_field(tag, serializer);
         sse_encode_String(value, serializer);
       case LibraryIntent_ReadDropNames():
-        sse_encode_i_32(76, serializer);
-      case LibraryIntent_CloseDrop():
         sse_encode_i_32(77, serializer);
-      case LibraryIntent_ConfirmDrop(job: final job):
+      case LibraryIntent_CloseDrop():
         sse_encode_i_32(78, serializer);
+      case LibraryIntent_ConfirmDrop(job: final job):
+        sse_encode_i_32(79, serializer);
         sse_encode_u_64(job, serializer);
       case LibraryIntent_LookupToken(token: final token):
-        sse_encode_i_32(79, serializer);
+        sse_encode_i_32(80, serializer);
         sse_encode_String(token, serializer);
       case LibraryIntent_ToggleLookupSource(
         source: final source,
         on_: final on_,
       ):
-        sse_encode_i_32(80, serializer);
+        sse_encode_i_32(81, serializer);
         sse_encode_lookup_source(source, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_LookupTerms(album: final album, artist: final artist):
-        sse_encode_i_32(81, serializer);
+        sse_encode_i_32(82, serializer);
         sse_encode_opt_String(album, serializer);
         sse_encode_opt_String(artist, serializer);
       case LibraryIntent_SearchReleases():
-        sse_encode_i_32(82, serializer);
-      case LibraryIntent_ChooseRelease(source: final source, id: final id):
         sse_encode_i_32(83, serializer);
+      case LibraryIntent_ChooseRelease(source: final source, id: final id):
+        sse_encode_i_32(84, serializer);
         sse_encode_lookup_source(source, serializer);
         sse_encode_String(id, serializer);
       case LibraryIntent_LeaveRelease():
-        sse_encode_i_32(84, serializer);
-      case LibraryIntent_ToggleLookupField(field: final field, on_: final on_):
         sse_encode_i_32(85, serializer);
+      case LibraryIntent_ToggleLookupField(field: final field, on_: final on_):
+        sse_encode_i_32(86, serializer);
         sse_encode_lookup_field(field, serializer);
         sse_encode_bool(on_, serializer);
       case LibraryIntent_ToggleLookupIds(on_: final on_):
-        sse_encode_i_32(86, serializer);
-        sse_encode_bool(on_, serializer);
-      case LibraryIntent_ToggleLookupCover(on_: final on_):
         sse_encode_i_32(87, serializer);
         sse_encode_bool(on_, serializer);
-      case LibraryIntent_ApplyLookup(job: final job):
+      case LibraryIntent_ToggleLookupCover(on_: final on_):
         sse_encode_i_32(88, serializer);
+        sse_encode_bool(on_, serializer);
+      case LibraryIntent_ApplyLookup(job: final job):
+        sse_encode_i_32(89, serializer);
         sse_encode_u_64(job, serializer);
     }
   }
@@ -9840,31 +10039,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case LibraryPatch_Search(field0: final field0):
         sse_encode_i_32(4, serializer);
         sse_encode_box_autoadd_search_view(field0, serializer);
-      case LibraryPatch_Shelf(field0: final field0):
+      case LibraryPatch_Duplicates(field0: final field0):
         sse_encode_i_32(5, serializer);
+        sse_encode_box_autoadd_duplicates_view(field0, serializer);
+      case LibraryPatch_Shelf(field0: final field0):
+        sse_encode_i_32(6, serializer);
         sse_encode_box_autoadd_shelf_patch(field0, serializer);
       case LibraryPatch_Queue(field0: final field0):
-        sse_encode_i_32(6, serializer);
+        sse_encode_i_32(7, serializer);
         sse_encode_box_autoadd_queue_view(field0, serializer);
       case LibraryPatch_Player(act: final act):
-        sse_encode_i_32(7, serializer);
+        sse_encode_i_32(8, serializer);
         sse_encode_player_act(act, serializer);
       case LibraryPatch_KeepPlayback(saved: final saved):
-        sse_encode_i_32(8, serializer);
+        sse_encode_i_32(9, serializer);
         sse_encode_String(saved, serializer);
       case LibraryPatch_Preferences(
         preferences: final preferences,
         saved: final saved,
       ):
-        sse_encode_i_32(9, serializer);
+        sse_encode_i_32(10, serializer);
         sse_encode_box_autoadd_preferences(preferences, serializer);
         sse_encode_String(saved, serializer);
       case LibraryPatch_Played(root: final root, path: final path):
-        sse_encode_i_32(10, serializer);
+        sse_encode_i_32(11, serializer);
         sse_encode_String(root, serializer);
         sse_encode_String(path, serializer);
       case LibraryPatch_Writing(field0: final field0):
-        sse_encode_i_32(11, serializer);
+        sse_encode_i_32(12, serializer);
         sse_encode_box_autoadd_writing(field0, serializer);
       case LibraryPatch_Dialog(
         open: final open,
@@ -9876,7 +10078,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         varied: final varied,
         way: final way,
       ):
-        sse_encode_i_32(12, serializer);
+        sse_encode_i_32(13, serializer);
         sse_encode_bool(open, serializer);
         sse_encode_dialog_tab(tab, serializer);
         sse_encode_opt_list_String(targets, serializer);
@@ -9886,7 +10088,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_list_String(varied, serializer);
         sse_encode_delete_way(way, serializer);
       case LibraryPatch_DialogForm(field0: final field0):
-        sse_encode_i_32(13, serializer);
+        sse_encode_i_32(14, serializer);
         sse_encode_box_autoadd_track_metadata(field0, serializer);
       case LibraryPatch_Rename(
         plans: final plans,
@@ -9897,7 +10099,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         readCount: final readCount,
         example: final example,
       ):
-        sse_encode_i_32(14, serializer);
+        sse_encode_i_32(15, serializer);
         sse_encode_list_rename_plan(plans, serializer);
         sse_encode_list_library_read(reads, serializer);
         sse_encode_list_String(fields, serializer);
@@ -9906,70 +10108,70 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_32(readCount, serializer);
         sse_encode_opt_box_autoadd_text(example, serializer);
       case LibraryPatch_Renamed(root: final root, moved: final moved):
-        sse_encode_i_32(15, serializer);
+        sse_encode_i_32(16, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_moved(moved, serializer);
       case LibraryPatch_Removed(root: final root, tracks: final tracks):
-        sse_encode_i_32(16, serializer);
+        sse_encode_i_32(17, serializer);
         sse_encode_String(root, serializer);
         sse_encode_list_String(tracks, serializer);
       case LibraryPatch_PlaylistDialog(field0: final field0):
-        sse_encode_i_32(17, serializer);
+        sse_encode_i_32(18, serializer);
         sse_encode_box_autoadd_playlist_dialog_view(field0, serializer);
       case LibraryPatch_Drop(field0: final field0):
-        sse_encode_i_32(18, serializer);
+        sse_encode_i_32(19, serializer);
         sse_encode_box_autoadd_drop_view(field0, serializer);
       case LibraryPatch_Copy(field0: final field0):
-        sse_encode_i_32(19, serializer);
+        sse_encode_i_32(20, serializer);
         sse_encode_box_autoadd_copy_view(field0, serializer);
       case LibraryPatch_Lookup(field0: final field0):
-        sse_encode_i_32(20, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_box_autoadd_lookup_view(field0, serializer);
       case LibraryPatch_Artists(root: final root, artists: final artists):
-        sse_encode_i_32(21, serializer);
+        sse_encode_i_32(22, serializer);
         sse_encode_String(root, serializer);
         sse_encode_opt_Map_String_String_None(artists, serializer);
       case LibraryPatch_Toast(field0: final field0):
-        sse_encode_i_32(22, serializer);
+        sse_encode_i_32(23, serializer);
         sse_encode_box_autoadd_text(field0, serializer);
       case LibraryPatch_Menu(items: final items):
-        sse_encode_i_32(23, serializer);
+        sse_encode_i_32(24, serializer);
         sse_encode_list_menu_item(items, serializer);
       case LibraryPatch_MenuAct(field0: final field0):
-        sse_encode_i_32(24, serializer);
+        sse_encode_i_32(25, serializer);
         sse_encode_box_autoadd_menu_act(field0, serializer);
       case LibraryPatch_JobDone(
         job: final job,
         ok: final ok,
         stale: final stale,
       ):
-        sse_encode_i_32(25, serializer);
+        sse_encode_i_32(26, serializer);
         sse_encode_u_64(job, serializer);
         sse_encode_bool(ok, serializer);
         sse_encode_bool(stale, serializer);
       case LibraryPatch_Account(field0: final field0):
-        sse_encode_i_32(26, serializer);
+        sse_encode_i_32(27, serializer);
         sse_encode_box_autoadd_account_view(field0, serializer);
       case LibraryPatch_People(field0: final field0):
-        sse_encode_i_32(27, serializer);
+        sse_encode_i_32(28, serializer);
         sse_encode_box_autoadd_people_view(field0, serializer);
       case LibraryPatch_Server(field0: final field0):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(29, serializer);
         sse_encode_box_autoadd_server_view(field0, serializer);
       case LibraryPatch_Mine(field0: final field0):
-        sse_encode_i_32(29, serializer);
+        sse_encode_i_32(30, serializer);
         sse_encode_box_autoadd_mine_view(field0, serializer);
       case LibraryPatch_SignedIn(done: final done):
-        sse_encode_i_32(30, serializer);
+        sse_encode_i_32(31, serializer);
         sse_encode_bool(done, serializer);
       case LibraryPatch_Reload():
-        sse_encode_i_32(31, serializer);
-      case LibraryPatch_SessionToken(server: final server, token: final token):
         sse_encode_i_32(32, serializer);
+      case LibraryPatch_SessionToken(server: final server, token: final token):
+        sse_encode_i_32(33, serializer);
         sse_encode_String(server, serializer);
         sse_encode_opt_String(token, serializer);
       case LibraryPatch_Export(name: final name, text: final text):
-        sse_encode_i_32(33, serializer);
+        sse_encode_i_32(34, serializer);
         sse_encode_String(name, serializer);
         sse_encode_String(text, serializer);
     }
@@ -10095,6 +10297,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_drop_song_view(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_duplicate_copy(
+    List<DuplicateCopy> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_duplicate_copy(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_duplicate_set(
+    List<DuplicateSet> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_duplicate_set(item, serializer);
     }
   }
 

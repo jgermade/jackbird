@@ -74,9 +74,9 @@ Future<Uint8List> jpegOf({
 );
 
 /// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
-/// library gives a cover: in the folder's `.meta/covers/` where it can be written there, else
-/// among the app's own covers (a server's music, a folder only read). Its reference
-/// (`jackbird-cover:<name>`), for `ArtistPicture`.
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there (and
+/// `.meta/` may be: `library_may_write`), else among the app's own covers (a server's music, a
+/// folder only read). Its reference (`jackbird-cover:<name>`), for `ArtistPicture`.
 Future<String> keepPicture({required String root, required List<int> jpeg}) =>
     RustLib.instance.api.crateApiLibraryKeepPicture(root: root, jpeg: jpeg);
 
@@ -235,6 +235,12 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// The query.
     required String query,
   }) = LibraryIntent_Search;
+
+  /// A root's duplicates asked for (the dialog open), or no longer (none).
+  const factory LibraryIntent.duplicates({
+    /// The root.
+    String? root,
+  }) = LibraryIntent_Duplicates;
 
   /// A key in the tree.
   const factory LibraryIntent.treeKey({
@@ -797,6 +803,10 @@ sealed class LibraryPatch with _$LibraryPatch {
 
   /// What the search finds in the active root.
   const factory LibraryPatch.search(SearchView field0) = LibraryPatch_Search;
+
+  /// A root's duplicates, while they are asked for (`Duplicates`).
+  const factory LibraryPatch.duplicates(DuplicatesView field0) =
+      LibraryPatch_Duplicates;
 
   /// The active root as the tree and Details show it: what changed.
   const factory LibraryPatch.shelf(ShelfPatch field0) = LibraryPatch_Shelf;

@@ -556,6 +556,87 @@ void main() {
     expect(model.sent.last, isA<LibraryIntent_CloseDrop>());
   }, skip: lib == null);
 
+  testWidgets("the duplicates: asked for while their dialog is open, marked by hand or the extra ones, deleted or shown", (tester) async {
+    final model = await draw(tester);
+    const exact = DuplicateSet(
+      key: 'audio:same',
+      title: 'First song',
+      artist: 'Someone',
+      copies: [
+        DuplicateCopy(id: 'a/1.mp3', path: 'a/1.mp3', facts: 'MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB', cover: true),
+        DuplicateCopy(id: 'a/2.mp3', path: 'a/2.mp3', facts: 'MP3 · 7.52 MB', cover: false),
+      ],
+      chosen: 'a/1.mp3',
+    );
+    const probable = DuplicateSet(
+      key: 'song:other',
+      title: 'Other',
+      artist: '',
+      copies: [
+        DuplicateCopy(id: 'c/other.flac', path: 'c/other.flac', facts: 'FLAC · 25.10 MB', cover: false),
+        DuplicateCopy(id: 'd/other.mp3', path: 'd/other.mp3', facts: 'MP3 · 4.02 MB', cover: false),
+      ],
+      chosen: 'c/other.flac',
+    );
+    const found = LibraryPatch.duplicates(DuplicatesView(root: 'a', exact: [exact], probable: [probable], unchecked: 1));
+    Future<void> press(String key) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await press('duplicates-find');
+    expect(last<LibraryIntent_Duplicates>(model).root, 'a');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsOneWidget);
+    await give(tester, model, [found]);
+    expect(find.text('In A'), findsOneWidget);
+    expect(find.text('1 song has no audio fingerprint yet: it is left out of the exact copies.'), findsOneWidget);
+    expect(find.text('EXACT COPIES · 1'), findsOneWidget);
+    expect(find.text('MAYBE THE SAME SONG · 1'), findsOneWidget);
+    expect(find.text('MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB · cover'), findsOneWidget);
+    expect(find.text('Kept'), findsOneWidget);
+    expect(find.text('Best quality'), findsOneWidget);
+    expect(find.text('Delete 0 marked…'), findsOneWidget);
+    await press('duplicates-delete');
+    expect(model.sent.whereType<LibraryIntent_PickMany>(), isEmpty, reason: 'nothing is marked');
+    await press('duplicates-extra');
+    expect(find.text('Delete 1 marked…'), findsOneWidget);
+    await press('dup-p:d/other.mp3');
+    expect(find.text('Delete 2 marked…'), findsOneWidget);
+    await press('dup-p:d/other.mp3');
+    expect(find.text('Delete 1 marked…'), findsOneWidget);
+    final asked = model.sent.length;
+    await press('duplicates-delete');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsNothing);
+    final after = model.sent.sublist(asked);
+    expect(after.whereType<LibraryIntent_Duplicates>().single.root, isNull, reason: 'no longer asked for');
+    expect(after.whereType<LibraryIntent_ClearSelection>(), hasLength(1));
+    final picked = after.whereType<LibraryIntent_PickMany>().single;
+    expect(picked.tracks, ['a/2.mp3']);
+    expect(picked.on_, isTrue);
+    expect(after.whereType<LibraryIntent_OpenDialog>().single.tab, DialogTab.danger);
+    expect(model.duplicates, isNull);
+
+    // Opened again, nothing marked; a copy shown in the tree.
+    await press('duplicates-find');
+    await give(tester, model, [found]);
+    expect(find.text('Delete 0 marked…'), findsOneWidget);
+    await press('dup-show:a/2.mp3');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsNothing);
+    final shown = last<LibraryIntent_ShowTrack>(model);
+    expect((shown.root, shown.track, shown.details), ('a', 'a/2.mp3', false));
+
+    // The folder scanned again; neither key while its tags are read.
+    await press('rescan');
+    expect(last<LibraryIntent_RescanRoot>(model).root, 'a');
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, loading: true), root('b')]),
+    ]);
+    final sent = model.sent.length;
+    await press('rescan');
+    await press('duplicates-find');
+    expect(model.sent.length, sent);
+  }, skip: lib == null);
+
   testWidgets('a toast comes and goes', (tester) async {
     final model = await draw(tester);
     await give(tester, model, [LibraryPatch.toast(say('menu.play'))]);
