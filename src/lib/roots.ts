@@ -48,7 +48,10 @@ export async function hydrateRoot(
   // Its tags with their covers by reference, each picture kept once (lib/covers.ts).
   const source = withCovers(given);
   const roots = $toRaw(library).roots;
-  const rootId = options.rootId ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  // A folder already open, given no tab: that tab, read again (else a second tab of it, as when a
+  // service's folders come back while the same folder is being opened).
+  const rootId =
+    options.rootId ?? roots.find((root) => root.source.saved === given.saved)?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const open = roots.find((root) => root.id === rootId);
   const label = options.rootLabel ?? (source.vfs.name || t("roots.fallbackName", { number: roots.length + 1 }));
   if (open) {
