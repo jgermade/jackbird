@@ -1,7 +1,7 @@
 # Bumps the version, builds the new tag (build.yml), the desktop app's bundles (desktop.yml) and
 # the service's binaries (service.yml; static Linux ones and macOS x64 from ship.yml, which also pushes
-# the Docker image to ghcr.io), Android's APK (phone-release.yml, signed with the keystore in the
-# repository's secrets), publishes a GitHub release with the build attached as
+# the Docker image to ghcr.io), Android's APKs (phone-release.yml: Tauri's and, for now, the Flutter
+# app's, the same app; signed with the keystore in the repository's secrets), publishes a GitHub release with the build attached as
 # <repo>-vX.Y.Z.zip and the bundles and binaries beside it, then puts the GitHub Pages site together
 # on that build (the landing page, the app as its demo, the design system, and screenshots taken on
 # the build) and attaches it as <repo>-vX.Y.Z-pages.zip, the screenshots also as screenshot-*.png
@@ -150,10 +150,12 @@ jobs:
           path: service
           merge-multiple: true
 
+      # Both APKs of the Android app, Tauri's and the Flutter app's (phone-release.yml).
       - uses: actions/download-artifact@v7
         with:
-          name: phone-apk
+          pattern: phone-apk*
           path: phone
+          merge-multiple: true
 
       # Each of the service's binaries' SHA-256, which a server updating itself from the app checks
       # before it uses one (crates/service/src/update.rs).

@@ -6,6 +6,12 @@
 # installs, but a newer one installs only after the old app is removed. Called by release.yml; run
 # by hand on any branch, or on a push that changes the phone's app, to try it: the APK is the run's
 # `phone-apk` artifact.
+#
+# For now there are two APKs of the same app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7
+# step 9e): Tauri's (`jackbird-vX.Y.Z-android.apk`) and the Flutter app's
+# (`…-android-flutter.apk`, the `phone-apk-flutter` artifact). Both are `es.germade.jackbird`,
+# signed with the same key and at the same version, so installing one replaces the other; each
+# keeps its own settings apart.
 name: phone-release
 
 on:
@@ -126,4 +132,86 @@ jobs:
         with:
           name: phone-apk
           path: ${{ runner.temp }}/phone
+          if-no-files-found: error
+
+  # The Flutter app (apps/flutter), built as mobile.yml's check builds it, without the check: drawn
+  # with Impeller, as on any phone. Gradle signs it (apps/flutter/android/app/build.gradle.kts) with
+  # the keystore it is given: the repository's, or one made for this run, as above.
+  android-flutter:
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name != 'push' && github.event_name != 'pull_request') || contains(github.event.head_commit.message, '[ci phone]') || contains(github.event.head_commit.message, '[ci all]')
+    name: Android's APK, the Flutter app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      # 21: the Android Gradle plugin the Flutter app builds with lints a release build with Java
+      # 21's `List.removeLast()` (mobile.yml).
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      # The NDK Flutter's Gradle plugin names (flutter.ndkVersion): the app's Rust is built with it.
+      - name: Android's NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+
+      - name: The app for Android, signed
+        working-directory: apps/flutter
+        env:
+          VERSION: ${{ inputs.version }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="${VERSION:-v$(jq -r .version ../../package.json)}"
+          # Maven Central through Google's mirror, and the mirror ahead of the plugin portal (mobile.yml).
+          mkdir -p ~/.gradle/init.d
+          cp ../../src-tauri/android/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/
+          cp android/plugin-portal-mirror.init.gradle.kts ~/.gradle/init.d/
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+            suffix=""
+          else
+            echo "::warning::No Android keystore in the repository's secrets: the APK is signed with a key made for this run, and a newer one installs only after the old app is removed."
+            export ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 16)" ANDROID_KEY_ALIAS=jackbird
+            export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias "$ANDROID_KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=jackbird test key" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD"
+            suffix="-testkey"
+          fi
+          flutter config --no-analytics
+          ANDROID_KEYSTORE_FILE="$keystore" flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+          rm -f "$keystore"
+          mkdir -p "$RUNNER_TEMP/phone-flutter"
+          out="$RUNNER_TEMP/phone-flutter/jackbird-$version-android-flutter$suffix.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$out"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "$out"
+          # The same app as Tauri's APK: its id, version and name, said in the run's log.
+          "$tools/aapt2" dump badging "$out" | grep -E "^(package|application-label):"
+          echo "APK: \`$(basename "$out")\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phone-apk-flutter
+          path: ${{ runner.temp }}/phone-flutter
           if-no-files-found: error

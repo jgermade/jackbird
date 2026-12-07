@@ -39,10 +39,21 @@ want.
 
 ## `phone-release.yml`: the Android app
 
-`release.yml` calls it, and the release carries its APK: `jackbird-vX.Y.Z-android.apk`, one APK
-for phones (arm64, armv7) and emulators (x86_64). It also runs by hand (**Actions → phone-release
-→ Run workflow**, on any branch) and on pushes that change the phone's app, with the APK as the
-run's `phone-apk` artifact, to try it before a release.
+`release.yml` calls it, and the release carries its APKs, each one APK for phones (arm64, armv7)
+and emulators (x86_64). For now there are two of the same app, `es.germade.jackbird`:
+
+- `jackbird-vX.Y.Z-android.apk`: the app as it has been, its interface the web page in Tauri's
+  WebView.
+- `jackbird-vX.Y.Z-android-flutter.apk`: the app drawn with Flutter (`apps/flutter`), which is
+  to take its place.
+
+Both are signed with the same key and have the same version, so installing one replaces the
+other. Each keeps its own settings and tabs apart: going back to the other finds its own as it
+left them.
+
+The workflow also runs by hand (**Actions → phone-release → Run workflow**, on any branch) and on
+pushes that change the phone's app. The APKs are then the run's `phone-apk` and `phone-apk-flutter`
+artifacts, to try before a release.
 
 Android installs an update over an app only if both are signed with the same key, so the APK is
 signed with a keystore kept in the repository's secrets (**Settings → Secrets and variables →
@@ -64,7 +75,7 @@ keytool -genkeypair -v -keystore jackbird-release.jks -alias jackbird \
 
 Keep the file and its password somewhere safe besides GitHub: a secret cannot be read back, and
 without the key, the next APK installs only after the app is removed. Without the secrets, the APK
-is signed with a key made for that run and named `…-android-testkey.apk`.
+is signed with a key made for that run and named `…-android-testkey.apk` (`…-android-flutter-testkey.apk`).
 
 ## `deploy.yml`: deploy a release
 
