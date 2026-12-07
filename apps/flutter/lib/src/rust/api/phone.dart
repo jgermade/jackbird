@@ -230,13 +230,30 @@ class PhoneSong {
   /// Where it is: a file's path, or a `content://` address.
   final String url;
 
-  /// What the notification and the lock screen show.
+  /// What the notification and the lock screen show: its title, artist and album (empty: none),
+  /// and its cover as a data URL.
   final String title;
+  final String artist;
+  final String album;
+  final String? cover;
 
-  const PhoneSong({required this.key, required this.url, required this.title});
+  const PhoneSong({
+    required this.key,
+    required this.url,
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.cover,
+  });
 
   @override
-  int get hashCode => key.hashCode ^ url.hashCode ^ title.hashCode;
+  int get hashCode =>
+      key.hashCode ^
+      url.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      cover.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -245,5 +262,8 @@ class PhoneSong {
           runtimeType == other.runtimeType &&
           key == other.key &&
           url == other.url &&
-          title == other.title;
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          cover == other.cover;
 }

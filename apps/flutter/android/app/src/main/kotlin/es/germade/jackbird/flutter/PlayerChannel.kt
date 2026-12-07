@@ -192,6 +192,7 @@ class PlayerChannel :
         title = song["title"] as String?,
         artist = song["artist"] as String?,
         album = song["album"] as String?,
+        cover = song["cover"] as String?,
       )
     }
 

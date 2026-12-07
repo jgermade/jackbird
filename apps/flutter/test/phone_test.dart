@@ -15,13 +15,35 @@ void sent(PhoneCall call, String method, Object? arguments) {
 
 void main() {
   test("the engine's calls, as the plugin's methods and arguments", () {
-    const song = PhoneSong(key: 'r:A/One.flac', url: '/data/songs/One.flac', title: 'One');
+    // Its tags and cover, for the notification and the lock screen (P7 step 9c).
+    const song = PhoneSong(
+      key: 'r:A/One.flac',
+      url: '/data/songs/One.flac',
+      title: 'One Song',
+      artist: 'An Artist',
+      album: 'An Album',
+      cover: 'data:image/jpeg;base64,/9j/',
+    );
     sent(const PhoneCall.setQueue(songs: [song], at: 12, play: true), 'setQueue', {
       'songs': [
-        {'key': 'r:A/One.flac', 'url': '/data/songs/One.flac', 'title': 'One'},
+        {
+          'key': 'r:A/One.flac',
+          'url': '/data/songs/One.flac',
+          'title': 'One Song',
+          'artist': 'An Artist',
+          'album': 'An Album',
+          'cover': 'data:image/jpeg;base64,/9j/',
+        },
       ],
       'at': 12.0,
       'play': true,
+    });
+    // None known: the file's name, nothing else.
+    const bare = PhoneSong(key: 'r:Two.mp3', url: '/s/Two.mp3', title: 'Two', artist: '', album: '');
+    sent(const PhoneCall.setUpcoming(songs: [bare]), 'setUpcoming', {
+      'songs': [
+        {'key': 'r:Two.mp3', 'url': '/s/Two.mp3', 'title': 'Two', 'artist': '', 'album': '', 'cover': null},
+      ],
     });
     sent(const PhoneCall.setUpcoming(songs: []), 'setUpcoming', {'songs': <Object>[]});
     sent(const PhoneCall.play(), 'play', null);

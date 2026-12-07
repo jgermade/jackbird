@@ -6260,10 +6260,16 @@ impl SseDecode for crate::api::phone::PhoneSong {
         let mut var_key = <String>::sse_decode(deserializer);
         let mut var_url = <String>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_artist = <String>::sse_decode(deserializer);
+        let mut var_album = <String>::sse_decode(deserializer);
+        let mut var_cover = <Option<String>>::sse_decode(deserializer);
         return crate::api::phone::PhoneSong {
             key: var_key,
             url: var_url,
             title: var_title,
+            artist: var_artist,
+            album: var_album,
+            cover: var_cover,
         };
     }
 }
@@ -10147,6 +10153,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::phone::PhoneSong {
             self.key.into_into_dart().into_dart(),
             self.url.into_into_dart().into_dart(),
             self.title.into_into_dart().into_dart(),
+            self.artist.into_into_dart().into_dart(),
+            self.album.into_into_dart().into_dart(),
+            self.cover.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14765,6 +14774,9 @@ impl SseEncode for crate::api::phone::PhoneSong {
         <String>::sse_encode(self.key, serializer);
         <String>::sse_encode(self.url, serializer);
         <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.artist, serializer);
+        <String>::sse_encode(self.album, serializer);
+        <Option<String>>::sse_encode(self.cover, serializer);
     }
 }
 

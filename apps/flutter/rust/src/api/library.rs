@@ -31,6 +31,7 @@ use crate::served::Served;
 use flutter_rust_bridge::frb;
 use jackbird_api::{CoverJson, cover_name, cover_ref};
 use jackbird_ui_engine::Text;
+use jackbird_ui_engine::domain::cover::{WireCover, cover_mime, cover_to_data_url, ref_name};
 use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
 use jackbird_ui_engine::domain::rename::{ReadStatus, RenamePlan};
@@ -2415,4 +2416,50 @@ pub fn cover_file(root: String, cover: String) -> Option<String> {
         .chain(kept)
         .find(|at| at.is_file())
         .map(|at| at.to_string_lossy().into_owned())
+}
+
+/// A song of the queue (`root:track`) as the phone's notification and lock screen show it (P7
+/// step 9c), as the page sends it (`src/lib/player.ts`'s `songOf`): its track's title, artist and
+/// album, and its cover as a data URL; none for a track of no open tab.
+pub(crate) fn describe_song(key: &str) -> Option<crate::phone::Described> {
+    let (root, track) = key.split_once(':')?;
+    let bridge = bridge().ok()?;
+    let tags = bridge
+        .host
+        .read_tracks(root, |tracks| {
+            tracks
+                .iter()
+                .find(|held| held.id == track)
+                .map(|held| held.metadata.clone())
+        })
+        .flatten()?;
+    Some(crate::phone::Described {
+        cover: tags
+            .cover_data_url
+            .as_deref()
+            .and_then(|cover| cover_data_url(bridge, root, cover)),
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+    })
+}
+
+/// A track's cover as a data URL: one already as it is; one held by reference (`jackbird-cover:`),
+/// its picture read where `cover_file` finds it, else in a phone's folder's `.meta/covers/`.
+fn cover_data_url(bridge: &Bridge, root: &str, cover: &str) -> Option<String> {
+    if cover.starts_with("data:") {
+        return Some(cover.to_owned());
+    }
+    let name = ref_name(Some(cover))?;
+    let data = match cover_file(root.to_owned(), cover.to_owned()) {
+        Some(file) => std::fs::read(file).ok()?,
+        None => held(&bridge.folders)
+            .get(root)?
+            .read(&format!("{COVERS_DIR}/{name}"))
+            .ok()?,
+    };
+    Some(cover_to_data_url(&WireCover {
+        mime: cover_mime(name).to_owned(),
+        data,
+    }))
 }

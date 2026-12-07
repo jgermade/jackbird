@@ -4,16 +4,34 @@ use std::sync::Arc;
 /// What was kept of something said.
 type Kept<T> = Arc<Mutex<Vec<T>>>;
 
-/// The phone's player, its calls and what it heard kept.
+/// The phone's player, its calls and what it heard kept; the library knows none of its songs.
 fn phone() -> (Arc<Phone>, Kept<PhoneCall>, Kept<Heard>) {
+    phone_describing(Box::new(|_| None))
+}
+
+/// The phone's player, its songs described by `describe`.
+fn phone_describing(describe: Describe) -> (Arc<Phone>, Kept<PhoneCall>, Kept<Heard>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::new(Mutex::new(Vec::new()));
     let (sent, told) = (Arc::clone(&calls), Arc::clone(&heard));
     let phone = Phone::new(
         Box::new(move |call| sent.lock().unwrap().push(call)),
         Box::new(move |event| told.lock().unwrap().push(event)),
+        describe,
     );
     (Arc::new(phone), calls, heard)
+}
+
+/// A song the library knows nothing of: its file's name.
+fn named(key: &str, url: &str, title: &str) -> PhoneSong {
+    PhoneSong {
+        key: key.into(),
+        url: url.into(),
+        title: title.into(),
+        artist: String::new(),
+        album: String::new(),
+        cover: None,
+    }
 }
 
 #[test]
@@ -28,20 +46,12 @@ fn a_song_loaded_is_a_queue_of_it_and_the_one_after() {
         calls,
         vec![
             PhoneCall::SetQueue {
-                songs: vec![PhoneSong {
-                    key: "r:A/One.flac".into(),
-                    url: "/data/songs/One.flac".into(),
-                    title: "One".into(),
-                }],
+                songs: vec![named("r:A/One.flac", "/data/songs/One.flac", "One")],
                 at: 12.0,
                 play: true,
             },
             PhoneCall::SetUpcoming {
-                songs: vec![PhoneSong {
-                    key: "r:A/Two.mp3".into(),
-                    url: "content://tree/Two.mp3".into(),
-                    title: "Two".into(),
-                }],
+                songs: vec![named("r:A/Two.mp3", "content://tree/Two.mp3", "Two")],
             },
             PhoneCall::SetTransition { crossfade: 4.0 },
             PhoneCall::SetUpcoming { songs: Vec::new() },
@@ -129,4 +139,50 @@ fn a_servers_song_played_at_its_address_is_named_by_its_path() {
     };
     assert_eq!(songs[0].url, url);
     assert_eq!(songs[0].title, "01 One");
+}
+
+/// The notification and the lock screen show a song as the library knows it (P7 step 9c): its
+/// title, artist, album and cover; with no title in its tags, its file's name.
+#[test]
+fn a_song_is_sent_with_its_tags_and_cover() {
+    let (phone, calls, _) = phone_describing(Box::new(|key| match key {
+        "r:A/01.flac" => Some(Described {
+            title: "One Song".into(),
+            artist: "An Artist".into(),
+            album: "An Album".into(),
+            cover: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+        }),
+        "r:A/02.flac" => Some(Described {
+            title: " ".into(),
+            artist: "An Artist".into(),
+            ..Described::default()
+        }),
+        _ => None,
+    }));
+    phone.load(Path::new("/s/A/01.flac"), "r:A/01.flac", 0.0, true);
+    phone.set_next(Some((Path::new("/s/A/02.flac"), "r:A/02.flac")));
+    let calls = calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        vec![
+            PhoneCall::SetQueue {
+                songs: vec![PhoneSong {
+                    key: "r:A/01.flac".into(),
+                    url: "/s/A/01.flac".into(),
+                    title: "One Song".into(),
+                    artist: "An Artist".into(),
+                    album: "An Album".into(),
+                    cover: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+                }],
+                at: 0.0,
+                play: true,
+            },
+            PhoneCall::SetUpcoming {
+                songs: vec![PhoneSong {
+                    artist: "An Artist".into(),
+                    ..named("r:A/02.flac", "/s/A/02.flac", "02")
+                }],
+            },
+        ]
+    );
 }

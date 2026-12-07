@@ -21,6 +21,20 @@ use std::time::Instant;
 /// Sends a call to the phone's player.
 pub type Calls = Box<dyn Fn(PhoneCall) + Send + Sync>;
 
+/// A song as the library knows it (P7 step 9c): what the notification and the lock screen show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Described {
+    /// Its title (empty: none, the file's name shown instead), artist and album.
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    /// Its cover, as a data URL.
+    pub cover: Option<String>,
+}
+
+/// How a song (its key, `root:track`) is described; none for one the library does not know.
+pub type Describe = Box<dyn Fn(&str) -> Option<Described> + Send + Sync>;
+
 #[derive(Default)]
 struct Kept {
     /// The song loaded, as the player was last told or said.
@@ -36,6 +50,7 @@ struct Kept {
 pub struct Phone {
     calls: Calls,
     hear: Hear,
+    describe: Describe,
     kept: Mutex<Kept>,
 }
 
@@ -43,9 +58,9 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// A song for the player: its file's name as its title (until the queue carries its tags); a
-/// server's song, played at its address, by its path's.
-fn song(file: &Path, key: &str) -> PhoneSong {
+/// A song's file's name, as its title when its tags have none: a server's song, played at its
+/// address, by its path's.
+fn file_name(file: &Path, key: &str) -> String {
     let url = file.to_string_lossy();
     let named = if url.starts_with("http://") || url.starts_with("https://") {
         let track = key.split_once(':').map_or(key, |(_, track)| track);
@@ -53,21 +68,36 @@ fn song(file: &Path, key: &str) -> PhoneSong {
     } else {
         file.file_stem()
     };
-    let title = named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned());
-    PhoneSong {
-        key: key.to_string(),
-        url: file.to_string_lossy().into_owned(),
-        title,
-    }
+    named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned())
 }
 
 impl Phone {
-    /// The phone's player, sent its calls by `calls`, telling what it hears to `hear`.
-    pub fn new(calls: Calls, hear: Hear) -> Phone {
+    /// The phone's player, sent its calls by `calls`, telling what it hears to `hear`, its songs
+    /// described by `describe`.
+    pub fn new(calls: Calls, hear: Hear, describe: Describe) -> Phone {
         Phone {
             calls,
             hear,
+            describe,
             kept: Mutex::new(Kept::default()),
+        }
+    }
+
+    /// A song for the player: its tags as the library has them (as the page sends them), its
+    /// file's name for a title when they have none.
+    fn song(&self, file: &Path, key: &str) -> PhoneSong {
+        let described = (self.describe)(key).unwrap_or_default();
+        PhoneSong {
+            key: key.to_string(),
+            url: file.to_string_lossy().into_owned(),
+            title: if described.title.trim().is_empty() {
+                file_name(file, key)
+            } else {
+                described.title
+            },
+            artist: described.artist,
+            album: described.album,
+            cover: described.cover,
         }
     }
 
@@ -148,7 +178,7 @@ impl Sound for Phone {
             kept.said = Some(Instant::now());
         }
         (self.calls)(PhoneCall::SetQueue {
-            songs: vec![song(file, key)],
+            songs: vec![self.song(file, key)],
             at,
             play,
         });
@@ -157,7 +187,7 @@ impl Sound for Phone {
     fn set_next(&self, next: Option<(&Path, &str)>) {
         held(&self.kept).next = next.map(|(_, key)| key.to_string());
         (self.calls)(PhoneCall::SetUpcoming {
-            songs: next.map(|(file, key)| song(file, key)).into_iter().collect(),
+            songs: next.map(|(file, key)| self.song(file, key)).into_iter().collect(),
         });
     }
 

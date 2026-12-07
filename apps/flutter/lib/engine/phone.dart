@@ -22,7 +22,15 @@ import '../src/rust/api/phone.dart';
       {'method': ask.method, 'tree': ask.tree, 'path': ask.path, 'to': ask.to, 'data': ask.data, 'write': ask.write},
     );
   }
-  Map<String, Object?> song(PhoneSong song) => {'key': song.key, 'url': song.url, 'title': song.title};
+  // What the notification and the lock screen show, as the page sends it (PhonePlayer's Song).
+  Map<String, Object?> song(PhoneSong song) => {
+    'key': song.key,
+    'url': song.url,
+    'title': song.title,
+    'artist': song.artist,
+    'album': song.album,
+    'cover': song.cover,
+  };
   return switch (call) {
     PhoneCall_SetQueue(:final songs, :final at, :final play) => (
       'setQueue',

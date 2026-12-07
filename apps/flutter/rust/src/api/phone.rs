@@ -16,8 +16,12 @@ pub struct PhoneSong {
     pub key: String,
     /// Where it is: a file's path, or a `content://` address.
     pub url: String,
-    /// What the notification and the lock screen show.
+    /// What the notification and the lock screen show: its title, artist and album (empty: none),
+    /// and its cover as a data URL.
     pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub cover: Option<String>,
 }
 
 /// What the phone's player is asked to do.
@@ -176,9 +180,14 @@ pub fn phone_heard(event: PhoneEvent) {
     }
 }
 
-/// The phone's player as the library's sound, telling what it hears to `hear`.
+/// The phone's player as the library's sound, telling what it hears to `hear`; its songs
+/// described by the library's tracks (`describe_song`).
 pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
-    let phone = Arc::new(Phone::new(Box::new(send), hear));
+    let phone = Arc::new(Phone::new(
+        Box::new(send),
+        hear,
+        Box::new(crate::api::library::describe_song),
+    ));
     let _ = PHONE.set(Arc::clone(&phone));
     Box::new(phone)
 }
