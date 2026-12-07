@@ -121,7 +121,15 @@ void main() {
     }
     // The marks' pictures load from the bundle.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pumpAndSettle();
+    // A spectrum playing draws on every frame, as the page's: it never settles. Its frames for a
+    // second, then.
+    if (player != null && player.spectral && player.playing) {
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    } else {
+      await tester.pumpAndSettle();
+    }
     await expectLater(find.byType(JackbirdApp), matchesGoldenFile('goldens/$name.png'));
   }
 

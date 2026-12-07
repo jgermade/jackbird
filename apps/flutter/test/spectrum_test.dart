@@ -1,7 +1,7 @@
 // The Deck's spectrum (P7 step 8c), as theme/default/components/spectrum.html: read with its bands
-// while active, on every frame while what it reads moves (four times a second while it does not, or
-// under reduced motion); once not active, its columns and peaks fall, unread, and it says so once
-// they are down.
+// while active, on every frame, whether what it reads moved or not (four times a second under
+// reduced motion); once not active, its columns and peaks fall, unread, and it says so once they
+// are down.
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,7 @@ void main() {
     ),
   );
 
-  testWidgets('read with its bands while active; still levels let it rest', (tester) async {
+  testWidgets('read with its bands on every frame while active, still levels too', (tester) async {
     final asked = <int>[];
     List<double> levels(int bands) {
       asked.add(bands);
@@ -26,13 +26,40 @@ void main() {
     }
 
     await tester.pumpWidget(boxed(Spectrum(source: levels, bands: 12, active: true)));
-    // Nothing moves once the columns are up: no frame waits (pumpAndSettle returns).
-    await tester.pumpAndSettle();
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     expect(asked.toSet(), {12});
+    // The levels are the same each time (a phone's come fewer than the frames): read on each
+    // frame all the same, not four times a second.
     final read = asked.length;
-    // Still read, four times a second, in case the music moves again.
-    await tester.pump(const Duration(seconds: 1));
-    expect(asked.length, read + 4);
+    for (var frame = 0; frame < 30; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(asked.length, read + 30);
+    // Still waiting on the next frame: drawing goes on while it is active.
+    expect(tester.binding.hasScheduledFrame, true);
+  });
+
+  testWidgets('levels that come less often than the frames: drawn as they come', (tester) async {
+    // New levels every third frame, as the phone's come over its channel.
+    var frame = 0;
+    final drawn = <double>[];
+    List<double> levels(int bands) {
+      final level = (frame ~/ 3) % 2 == 0 ? .8 : .2;
+      drawn.add(level);
+      return List.filled(bands, level);
+    }
+
+    await tester.pumpWidget(boxed(Spectrum(source: levels, bands: 4, active: true)));
+    for (; frame < 60; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // Read on each of the 60 frames (a stall reads four times a second: about 4 in a second).
+    expect(drawn.length, greaterThanOrEqualTo(60));
+    // Turned off: it falls, then stops.
+    await tester.pumpWidget(boxed(Spectrum(source: levels, bands: 4, active: false)));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('not active: unread; it falls, then says so once', (tester) async {
@@ -49,8 +76,10 @@ void main() {
     );
     await tester.pumpWidget(boxed(spectrum(true)));
     await tester.pump(const Duration(milliseconds: 16));
-    final read = asked;
+    // The frame that turns it off still reads, as the frames before it did (its tick comes before
+    // the widget is built anew); none after it.
     await tester.pumpWidget(boxed(spectrum(false)));
+    final read = asked;
     // Half the height a second: a full column takes two; its peak is held 600 ms, then falls
     // 0.4 of the height a second.
     await tester.pump(const Duration(seconds: 1));

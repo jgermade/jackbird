@@ -188,14 +188,16 @@ class FooterKeys extends StatelessWidget {
   }
 }
 
-/// Previous, play or pause, next.
+/// Previous, play or pause, next. Drawn again as the player's state changes (the frame is not).
 class Transport extends StatelessWidget {
   const Transport({super.key, required this.model, required this.player});
   final LibraryModel model;
   final PlayerModel player;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: player, builder: (context, _) => _keys(context));
+
+  Widget _keys(BuildContext context) {
     final current = model.currentKey != null;
     final queue = model.queue;
     final playing = player.playing;
@@ -282,8 +284,12 @@ class DisplayUnit extends StatelessWidget {
   final LibraryModel model;
   final PlayerModel player;
 
+  // Drawn again as the player's state changes (five times a second while a song plays), alone: the
+  // library's frame is drawn again only as the library changes.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: player, builder: (context, _) => _unit(context));
+
+  Widget _unit(BuildContext context) {
     final tone = context.tone;
     final now = NowPlaying.of(model);
     final status = player.status;

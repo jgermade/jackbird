@@ -10,17 +10,39 @@ import 'package:material_ui/material_ui.dart';
 import '../deck/deck.dart';
 import '../src/rust/api/library.dart' as engine;
 
-/// Where a cover's picture comes from; none without one.
+/// Where a cover's picture comes from; none without one. The same source each time for the same
+/// cover, so the image cache finds the picture already decoded when a row is built again (a data
+/// URL's bytes, decoded anew, would be another image to it), and a file found once is not looked
+/// for again.
 ImageProvider? coverImage(String? root, String? cover) {
   if (cover == null || cover.isEmpty) return null;
-  if (cover.startsWith('data:')) {
-    final data = Uri.tryParse(cover)?.data?.contentAsBytes();
-    return data == null ? null : MemoryImage(data);
+  final data = cover.startsWith('data:');
+  if (!data && root == null) return null;
+  final key = data ? cover : '$root\u0000$cover';
+  final kept = _sources.remove(key);
+  if (kept != null) {
+    _sources[key] = kept;
+    return kept;
   }
-  if (root == null) return null;
-  final file = engine.coverFile(root: root, cover: cover);
-  return file == null ? null : FileImage(File(file));
+  final ImageProvider? found;
+  if (data) {
+    final bytes = Uri.tryParse(cover)?.data?.contentAsBytes();
+    found = bytes == null ? null : MemoryImage(bytes);
+  } else {
+    final file = engine.coverFile(root: root!, cover: cover);
+    found = file == null ? null : FileImage(File(file));
+  }
+  // None found is not kept: the file may be written later (a folder's `.meta/` being made).
+  if (found != null) {
+    _sources[key] = found;
+    if (_sources.length > _kept) _sources.remove(_sources.keys.first);
+  }
+  return found;
 }
+
+/// The covers' sources, the latest used last; at most `_kept`.
+final _sources = <String, ImageProvider>{};
+const _kept = 512;
 
 /// A cover's bytes, to be cropped again: a data URL's, or its file's; none without one, or when
 /// it cannot be read.
