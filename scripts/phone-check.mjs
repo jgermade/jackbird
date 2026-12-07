@@ -125,8 +125,12 @@ if (platform === "android") {
     const asked = Date.now();
     const what = `${incoming.method} ${incoming.url.replace(/([?&]t=)[^&]+/, "$1…")}`;
     console.log(`phone-check: proxy <- ${what}`);
+    // Asked by its own name, and so is its origin: the Flutter app's native requests say the server
+    // they ask (this proxy) is their origin, as a page of it would.
+    const headers = { ...incoming.headers, host: "localhost:4646" };
+    if (headers.origin === "http://10.0.2.2:4647") headers.origin = "http://localhost:4646";
     const upstream = forward(
-      { host: "127.0.0.1", port: 4646, method: incoming.method, path: incoming.url, headers: { ...incoming.headers, host: "localhost:4646" } },
+      { host: "127.0.0.1", port: 4646, method: incoming.method, path: incoming.url, headers },
       (answer) => {
         console.log(`phone-check: proxy -> ${what} ${answer.statusCode} in ${Date.now() - asked} ms`);
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers);

@@ -238,7 +238,8 @@ class _Checking {
   /// is written there.
   Future<Map<String, Object?>> _phoneFolder(String folder) async {
     beacon('picking', folder);
-    final path = await pickPhoneFolder();
+    // Opened at the check's folder, as the page's is: the script taps "Use this folder".
+    final path = await pickPhoneFolder(initial: folder);
     if (path == null) return {'picked': false};
     final root = await model.open(path);
     final tracks = await songsOf(root);

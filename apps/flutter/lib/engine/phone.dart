@@ -96,9 +96,10 @@ FolderAnswer folderAnswerOf(Object? said) {
 final StreamController<PhoneEvent> _heard = StreamController<PhoneEvent>.broadcast();
 Stream<PhoneEvent> get phoneEvents => _heard.stream;
 
-/// Android's folder picker: the folder chosen (kept for good), its `content://` address; none if
-/// the person chose none.
-Future<String?> pickPhoneFolder() => const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder');
+/// Android's folder picker, opened at `initial` (a `content://` address) if given: the folder
+/// chosen (kept for good), its `content://` address; none if the person chose none.
+Future<String?> pickPhoneFolder({String? initial}) =>
+    const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder', {'initial': initial});
 
 /// On Android, the engine's player's calls handed to the plugin, one after the other, and what the
 /// plugin says handed back; elsewhere, nothing (the desktop's player plays). Before the library
