@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter/widgets.dart' show Image, Offset, Size, ValueKey;
 import 'package:jackbird/deck/key.dart' show DeckKey;
-import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:material_ui/material_ui.dart' show EditableText, TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/deck/list_row.dart' show ListRow, SelectBox;
 import 'package:jackbird/main.dart';
@@ -51,6 +51,23 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('field:server-address')), findsOneWidget);
     expect(find.byKey(const ValueKey('open-folder')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("a phone's keyboard: the frame laid out over what it leaves, the field in focus in view", (tester) async {
+    final model = Heard();
+    size(tester, const Size(400, 800));
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.tap(find.text('Server'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('field:server-email'));
+    await tester.tap(find.descendant(of: field, matching: find.byType(EditableText)));
+    await tester.pumpAndSettle();
+    // The keyboard comes up, half the window tall.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(400));
+    expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
   }, skip: lib == null);
 
   testWidgets('the roots as tabs, the notice, the tree; what the person does is sent', (tester) async {

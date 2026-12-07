@@ -255,99 +255,102 @@ class _LibraryFrameState extends State<LibraryFrame> {
             ),
           );
     final player = widget.player;
-    return DialogHost(
-      model: model,
-      onPane: (pane) {
-        if (phone && panes.hasClients) {
-          panes.animateToPage(
-            pane == wire_lib.Pane.details ? 1 : 0,
-            duration: DeckMotion.durationSlow,
-            curve: DeckMotion.ease,
-          );
-        }
-      },
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Faceplate(
-              model: model,
-              player: player,
-              phone: phone,
-              queueOpen: queueOpen,
-              onQueue: () => openQueue(context, phone),
-            ),
-            tabs,
-            if (notice != null)
-              Padding(
-                padding: EdgeInsets.all(context.rem(DeckRem.space2)),
-                child: Text(
-                  say(notice),
-                  key: const ValueKey('notice'),
-                  style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
-                ),
-              ),
-            Expanded(
-              child: ColoredBox(
-                color: tone.surface,
-                child: model.roots.isEmpty
-                    ? Welcome(model: model, tab: welcome, onFolder: widget.onOpen)
-                    : phone
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          PageView(
-                            key: const ValueKey('panes'),
-                            controller: panes,
-                            children: [
-                              LibraryPane(model: model, phone: true, onShown: showDetails),
-                              Sheet(model: model, phone: true),
-                            ],
-                          ),
-                          if (searchOpen)
-                            PopScope(
-                              canPop: false,
-                              onPopInvokedWithResult: (_, _) => setState(() => searchOpen = false),
-                              child: SearchLayer(
-                                model: model,
-                                onChosen: searchChosen,
-                                onClose: () => setState(() => searchOpen = false),
-                              ),
-                            ),
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: context.rem(22),
-                            child: LibraryPane(model: model, phone: false),
-                          ),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border(left: BorderSide(color: tone.border)),
-                            ),
-                            child: const SizedBox(height: double.infinity),
-                          ),
-                          Expanded(
-                            child: ColoredBox(
-                              color: tone.bg,
-                              child: Sheet(model: model, phone: false),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            if (phone)
-              FooterKeys(
+    // Out of the keyboard's way.
+    return KeyboardRoom(
+      child: DialogHost(
+        model: model,
+        onPane: (pane) {
+          if (phone && panes.hasClients) {
+            panes.animateToPage(
+              pane == wire_lib.Pane.details ? 1 : 0,
+              duration: DeckMotion.durationSlow,
+              curve: DeckMotion.ease,
+            );
+          }
+        },
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Faceplate(
                 model: model,
                 player: player,
+                phone: phone,
                 queueOpen: queueOpen,
                 onQueue: () => openQueue(context, phone),
-                onPreferences: () => showPreferences(context, model: model, phone: phone),
               ),
-          ],
+              tabs,
+              if (notice != null)
+                Padding(
+                  padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                  child: Text(
+                    say(notice),
+                    key: const ValueKey('notice'),
+                    style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
+                  ),
+                ),
+              Expanded(
+                child: ColoredBox(
+                  color: tone.surface,
+                  child: model.roots.isEmpty
+                      ? Welcome(model: model, tab: welcome, onFolder: widget.onOpen)
+                      : phone
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            PageView(
+                              key: const ValueKey('panes'),
+                              controller: panes,
+                              children: [
+                                LibraryPane(model: model, phone: true, onShown: showDetails),
+                                Sheet(model: model, phone: true),
+                              ],
+                            ),
+                            if (searchOpen)
+                              PopScope(
+                                canPop: false,
+                                onPopInvokedWithResult: (_, _) => setState(() => searchOpen = false),
+                                child: SearchLayer(
+                                  model: model,
+                                  onChosen: searchChosen,
+                                  onClose: () => setState(() => searchOpen = false),
+                                ),
+                              ),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: context.rem(22),
+                              child: LibraryPane(model: model, phone: false),
+                            ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(left: BorderSide(color: tone.border)),
+                              ),
+                              child: const SizedBox(height: double.infinity),
+                            ),
+                            Expanded(
+                              child: ColoredBox(
+                                color: tone.bg,
+                                child: Sheet(model: model, phone: false),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              if (phone)
+                FooterKeys(
+                  model: model,
+                  player: player,
+                  queueOpen: queueOpen,
+                  onQueue: () => openQueue(context, phone),
+                  onPreferences: () => showPreferences(context, model: model, phone: phone),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -389,4 +392,17 @@ class OpenKey extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the keyboard leaves (there is no Scaffold to keep out of its way): what it holds laid out
+/// over the rest of the window, so a field in focus is scrolled into view above the keyboard.
+class KeyboardRoom extends StatelessWidget {
+  const KeyboardRoom({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: MediaQuery.removeViewInsets(context: context, removeBottom: true, child: child),
+  );
 }

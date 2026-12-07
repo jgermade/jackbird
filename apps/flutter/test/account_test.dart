@@ -5,7 +5,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show Size, Text, ValueKey;
+import 'package:flutter/widgets.dart' show EditableText, Size, Text, ValueKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/deck/deck.dart' show DeckKey;
@@ -225,6 +225,22 @@ void main() {
     expect(lastAccount(model), isA<AccountAct_CancelSignIn>());
     expect(find.byKey(const ValueKey('server-dialog')), findsNothing);
     expect(model.opened, isEmpty);
+  }, skip: lib == null);
+
+  testWidgets("on a phone, the sign-in's field above the keyboard", (tester) async {
+    final model = await draw(tester);
+    tester.view.physicalSize = const Size(400, 800);
+    await model.connect('192.168.1.20:4646');
+    model.openServer();
+    await give(tester, model, [LibraryPatch.account(account(step: SignInStep.code))]);
+    final field = find.byKey(const ValueKey('field:signin-code'));
+    await tester.tap(find.descendant(of: field, matching: find.byType(EditableText)));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(400));
+    expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
   }, skip: lib == null);
 
   testWidgets("signing in asked for shows the dialog by itself; a profile is picked", (tester) async {
