@@ -7,7 +7,8 @@
 // and has the bridge check what is written there (`check_phone_folder`); and posts what it found.
 // Then it plays the server's five 20 s silences through the app's queue while the script sends the
 // app away and back, and posts what it heard: each change of song the phone's player made, and
-// whether the app was hidden. Nothing happens in any other build.
+// whether the app was hidden, and whether the display had the player's spectrum while it was
+// seen (P7 step 9c). Nothing happens in any other build.
 
 import 'dart:async';
 import 'dart:convert';
@@ -258,8 +259,9 @@ class _Checking {
   /// five silences played, while the script sends the app away for two minutes. The player goes
   /// through them by itself, each next song handed to it by the engine as the one before starts;
   /// each change of song it says is noted (when, and whether the app was hidden), and how far the
-  /// queue got, a sample a second. It stops ten seconds after the app is shown again, or after
-  /// 240 s.
+  /// queue got, a sample a second, and whether the display has the player's spectrum then (asked
+  /// as the display asks it, while the app is seen and the music plays). It stops ten seconds after
+  /// the app is shown again, or after 240 s.
   Future<void> _background(String root) async {
     final silences = silencesOf(model.tracks[root]?.values ?? const []);
     if (silences.isEmpty) return;
@@ -300,6 +302,7 @@ class _Checking {
     );
     await post('playing', {'native': true, 'muted': false, 'mediaSession': false});
     final samples = <Map<String, Object?>>[];
+    var spectral = 0;
     DateTime? shownAgain;
     while (now() < 240000 &&
         (shownAgain == null || DateTime.now().difference(shownAgain) < const Duration(seconds: 10))) {
@@ -307,6 +310,8 @@ class _Checking {
       // How far the queue got: 20 s for each song it left, and the current one's position.
       final played = ended != null ? silences.length * 20.0 : changes.length * 20 + player.position;
       samples.add({'at': now(), 'played': played, 'hidden': hidden, 'paused': !player.playing});
+      // Asked now, given by the next sample's time: silence's spectrum, but one.
+      if (!hidden && player.playing && player.spectrum(24) != null) spectral++;
       if (wasHidden && !hidden) shownAgain ??= DateTime.now();
       await Future<void>.delayed(const Duration(seconds: 1));
     }
@@ -321,6 +326,7 @@ class _Checking {
       'changes': changes,
       'ended': ended,
       'failures': failures,
+      'spectrum': spectral,
     });
   }
 }

@@ -180,6 +180,15 @@ pub fn phone_heard(event: PhoneEvent) {
     }
 }
 
+/// The spectrum the phone's player gave when asked (`bins` 0–255, low first; none while nothing is
+/// heard) and its `rate` (0: the one given before): the player's spectrum from now on.
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_spectrum(bins: Option<Vec<u8>>, rate: u32) {
+    if let Some(phone) = PHONE.get() {
+        phone.spectrum_given(bins, rate);
+    }
+}
+
 /// The phone's player as the library's sound, telling what it hears to `hear`; its songs
 /// described by the library's tracks (`describe_song`).
 pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {

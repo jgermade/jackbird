@@ -186,3 +186,30 @@ fn a_song_is_sent_with_its_tags_and_cover() {
         ]
     );
 }
+
+#[test]
+fn its_spectrum_is_the_last_the_plugin_gave_until_it_stops() {
+    let (phone, calls, _) = phone();
+    assert_eq!(phone.spectrum(), None, "none given yet");
+    phone.load(Path::new("/s/One.flac"), "r:One", 0.0, true);
+    phone.spectrum_given(Some(vec![1, 2, 3]), 48_000);
+    assert_eq!(phone.spectrum(), Some((vec![1, 2, 3], 48_000)));
+    // Given without its rate: the one before.
+    phone.spectrum_given(Some(vec![4, 5]), 0);
+    assert_eq!(phone.spectrum(), Some((vec![4, 5], 48_000)));
+    // Nothing heard now: none.
+    phone.spectrum_given(None, 0);
+    assert_eq!(phone.spectrum(), None);
+    phone.spectrum_given(Some(vec![6]), 44_100);
+    phone.stop();
+    assert_eq!(phone.spectrum(), None, "stopped");
+    // Asking for it calls nothing of the player.
+    assert_eq!(calls.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn a_spectrum_without_a_rate_yet_is_none() {
+    let (phone, _, _) = phone();
+    phone.spectrum_given(Some(vec![1]), 0);
+    assert_eq!(phone.spectrum(), None);
+}

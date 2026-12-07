@@ -1,6 +1,8 @@
 // The phone's player's calls and events as the plugin's channel carries them (lib/engine/phone.dart;
 // P6 step 6). No engine runs: the generated classes are plain Dart.
 
+import 'dart:async';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/phone.dart';
@@ -129,5 +131,53 @@ void main() {
     final missing = folderAnswerOf({'error': 'A/Two.flac', 'missing': true});
     expect((missing.error, missing.missing), ('A/Two.flac', true));
     expect(folderAnswerOf(null).error, 'no answer');
+  });
+
+  test("the player's spectrum: asked at most every 25 ms, one call at a time, each answer given", () async {
+    var now = Duration.zero;
+    final answers = <Completer<Object?>>[];
+    final given = <List<Object?>>[];
+    final spectrum = PhoneSpectrum(
+      ask: () => (answers..add(Completer())).last.future,
+      give: (bins, rate) => given.add([bins?.toList(), rate]),
+      now: () => now,
+    );
+    spectrum();
+    expect(answers, hasLength(1));
+    // On its way: not asked again, however long it takes.
+    now += const Duration(milliseconds: 60);
+    spectrum();
+    expect(answers, hasLength(1));
+    answers.last.complete({
+      'bins': Uint8List.fromList([0, 128, 255]),
+      'rate': 48000,
+    });
+    await pumpEventQueue();
+    expect(given, [
+      [
+        [0, 128, 255],
+        48000,
+      ],
+    ]);
+    // Answered: asked again, as it was asked 60 ms ago.
+    spectrum();
+    expect(answers, hasLength(2));
+    answers.last.complete({'bins': null});
+    await pumpEventQueue();
+    expect(given.last, [null, 0], reason: 'nothing heard');
+    // Under 25 ms since: not yet.
+    now += const Duration(milliseconds: 10);
+    spectrum();
+    expect(answers, hasLength(2));
+    now += const Duration(milliseconds: 15);
+    spectrum();
+    expect(answers, hasLength(3));
+    // A call that fails gives nothing, and the next is asked.
+    answers.last.completeError(Exception('gone'));
+    await pumpEventQueue();
+    expect(given, hasLength(2));
+    now += const Duration(milliseconds: 25);
+    spectrum();
+    expect(answers, hasLength(4));
   });
 }

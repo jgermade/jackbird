@@ -24,12 +24,12 @@ Future<void> playerSeek({required double seconds}) =>
     RustLib.instance.api.crateApiPlayerPlayerSeek(seconds: seconds);
 
 /// The display's spectrum: `bands` levels from 0 to 1, low first, as the page draws them (40 Hz to
-/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds, or where the
-/// player gives no spectrum (the phone's).
+/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds (on the phone,
+/// until its plugin has given some: `crate::api::phone::phone_spectrum`).
 Float64List? playerSpectrum({required int bands}) =>
     RustLib.instance.api.crateApiPlayerPlayerSpectrum(bands: bands);
 
-/// Whether this player gives a spectrum: not the phone's (it shows the song's format instead).
+/// Whether this player gives a spectrum: every one does now, the phone's too (P7 step 9c).
 bool playerHasSpectrum() =>
     RustLib.instance.api.crateApiPlayerPlayerHasSpectrum();
 

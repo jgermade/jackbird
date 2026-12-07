@@ -221,6 +221,9 @@ class PlayerChannel :
       "status" -> player.status(done)
       "setTransition" -> player.setTransition(call.argument<Double>("crossfade") ?: 0.0, done)
       "setOutput" -> player.setOutput(call.argument<Boolean>("bitPerfect") ?: false, done)
+      // The bins as bytes (a Uint8List in Dart), not a list of 4096 numbers each boxed and coded on
+      // its own, many times a second; made so on the analyser's thread, not the main one.
+      "spectrum" -> player.spectrum { answer -> done(answer.map { fields -> fields?.let { binsAsBytes(it) } }) }
       "outputInfo" -> result.success(player.outputInfo())
       "folder" -> folder(call, result)
       "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
@@ -231,5 +234,11 @@ class PlayerChannel :
   private companion object {
     /** The folder picker's request. */
     const val PICK = 0x6a62
+
+    /** The spectrum's answer with its bins (0-255) as bytes. */
+    fun binsAsBytes(fields: Map<String, Any?>): Map<String, Any?> {
+      val bins = fields["bins"] as? List<*> ?: return fields
+      return fields + ("bins" to ByteArray(bins.size) { ((bins[it] as? Int) ?: 0).toByte() })
+    }
   }
 }

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/phone.dart';
+import 'package:jackbird/src/rust/api/player.dart';
 import 'package:jackbird/src/rust/frb_generated.dart';
 
 /// What `found` gives once it gives something, asked every 50 ms, for up to 30 s.
@@ -57,5 +58,16 @@ void main() {
     expect(kept, isNotNull, reason: "kept in the folder's .meta/covers/");
     expect(song.cover, startsWith('data:image/jpeg;base64,'));
     expect(base64Decode(song.cover!.split(',').last), File(kept!).readAsBytesSync());
+
+    // Its spectrum (P7 step 9c): none until the plugin gives one; then the display's bands made from
+    // the bins given; none again once nothing is heard.
+    expect(playerHasSpectrum(), isTrue);
+    expect(playerSpectrum(bands: 24), isNull);
+    phoneSpectrum(bins: Uint8List(4096)..fillRange(0, 4096, 200), rate: 48000);
+    final bands = playerSpectrum(bands: 24)!;
+    expect(bands, hasLength(24));
+    expect(bands.every((level) => level > 0), isTrue, reason: '$bands');
+    phoneSpectrum(bins: null, rate: 0);
+    expect(playerSpectrum(bands: 24), isNull);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

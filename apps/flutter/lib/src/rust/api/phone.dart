@@ -27,6 +27,11 @@ Future<void> phoneAnswered({
 Future<void> phoneHeard({required PhoneEvent event}) =>
     RustLib.instance.api.crateApiPhonePhoneHeard(event: event);
 
+/// The spectrum the phone's player gave when asked (`bins` 0–255, low first; none while nothing is
+/// heard) and its `rate` (0: the one given before): the player's spectrum from now on.
+void phoneSpectrum({Uint8List? bins, required int rate}) =>
+    RustLib.instance.api.crateApiPhonePhoneSpectrum(bins: bins, rate: rate);
+
 /// A phone's folder's answer: why not (and whether nothing was there), or what it gave.
 class FolderAnswer {
   final String? error;

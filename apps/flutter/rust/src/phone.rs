@@ -10,6 +10,10 @@
 //! player goes on to by itself (without a gap, or crossfading: PlayerService), saying so
 //! (`Advance`). Where it is, it says when it changes (`State`); in between, the position is
 //! worked out from the time gone by while it plays.
+//!
+//! Its spectrum (P7 step 9c) is the plugin's (`Spectrum.kt`'s bins), asked by Dart as the display
+//! draws (`lib/engine/phone.dart`'s `PhoneSpectrum`) and handed here: the last one given is the
+//! player's, until it stops.
 
 use crate::api::phone::{PhoneCall, PhoneEvent, PhoneSong};
 use crate::playing::{Hear, Heard, Sound, Sounding};
@@ -44,6 +48,9 @@ struct Kept {
     /// Where it is, as the player said last, and when.
     sounding: Sounding,
     said: Option<Instant>,
+    /// The spectrum last given (bins 0–255, low first) and the rate it was worked out at.
+    bins: Option<Vec<u8>>,
+    bins_rate: u32,
 }
 
 /// The phone's player, driven by calls.
@@ -162,6 +169,16 @@ impl Phone {
             (self.hear)(heard);
         }
     }
+
+    /// The spectrum the player gave: its bins, none while nothing is heard; the rate they were
+    /// worked out at (0: the one given before).
+    pub fn spectrum_given(&self, bins: Option<Vec<u8>>, rate: u32) {
+        let mut kept = held(&self.kept);
+        kept.bins = bins;
+        if rate > 0 {
+            kept.bins_rate = rate;
+        }
+    }
 }
 
 impl Sound for Phone {
@@ -220,6 +237,12 @@ impl Sound for Phone {
             Way::Normal | Way::Gapless => 0.0,
         };
         (self.calls)(PhoneCall::SetTransition { crossfade });
+    }
+
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        let kept = held(&self.kept);
+        let bins = kept.bins.clone()?;
+        (kept.bins_rate > 0).then_some((bins, kept.bins_rate))
     }
 
     fn status(&self) -> Sounding {

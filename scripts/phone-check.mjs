@@ -291,6 +291,8 @@ if (background?.samples) {
     changes,
     mediaSession: background.mediaSession,
     hiddenSamples: samples.filter((sample) => sample.hidden).length,
+    // The Flutter app's: the samples, while it was seen and played, with the player's spectrum.
+    spectrum: background.spectrum ?? null,
     awaySeconds: Math.round(away * 10) / 10,
     playedWhileAway: Math.round(played * 10) / 10,
     samples
@@ -340,6 +342,7 @@ if (platform === "android") {
     if (background.changesWhileHidden < 2) problems.push(`${background.changesWhileHidden} changes of song while hidden (2 or more expected)`);
     if (background.failures.length > 0) problems.push(`the native player failed: ${JSON.stringify(background.failures)}`);
     if (!background.sessionPlaying) problems.push("no media session of the app's seen playing while it was away");
+    if (background.spectrum === 0) problems.push("no spectrum from the native player while the app was seen");
   }
 }
 if (problems.length > 0) {

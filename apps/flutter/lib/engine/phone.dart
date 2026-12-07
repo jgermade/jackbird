@@ -4,7 +4,7 @@
 // (android/app/src/main/kotlin/…/PlayerChannel.kt, over crates/player/android/core, which Tauri's
 // plugin drives too). The player's calls are handed to the plugin's channel here, in order, and
 // what the plugin says goes back; a folder's calls go at once, each answer given back to the
-// thread waiting for it.
+// thread waiting for it. The player's spectrum is asked as the display draws it (P7 step 9c).
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -103,6 +103,60 @@ FolderAnswer folderAnswerOf(Object? said) {
 /// check, lib/phone_check.dart): the channel's stream has one listener, the engine's.
 final StreamController<PhoneEvent> _heard = StreamController<PhoneEvent>.broadcast();
 Stream<PhoneEvent> get phoneEvents => _heard.stream;
+
+/// The phone's player's spectrum (`Spectrum.kt`'s bins, as bytes, and its rate), asked of the
+/// plugin as the page asks it (src/lib/phone-audio.ts): when the display reads the spectrum (on its
+/// frames, while the music plays and the app is seen), at most every 25 ms, one call at a time
+/// (an answer can take longer than 25 ms, and calls asked meanwhile would each be answered later
+/// than the one before), outside the player's calls (it changes nothing). Each answer is handed to
+/// the engine's player (`give`), whose spectrum the display draws: the last answer.
+class PhoneSpectrum {
+  PhoneSpectrum({required this.ask, required this.give, Duration Function()? now}) : _now = now ?? _sinceStart;
+
+  /// The plugin's answer (`{ bins, rate }`).
+  final Future<Object?> Function() ask;
+
+  /// The bins (none: nothing heard) and the rate (0: not given).
+  final void Function(Uint8List? bins, int rate) give;
+  final Duration Function() _now;
+  bool _asking = false;
+  Duration? _asked;
+
+  static const every = Duration(milliseconds: 25);
+
+  /// The next answer asked for, unless one is on its way or the last was asked under 25 ms ago.
+  void call() {
+    final now = _now();
+    if (_asking || (_asked != null && now - _asked! < every)) return;
+    _asking = true;
+    _asked = now;
+    unawaited(
+      ask()
+          .then(
+            (said) {
+              if (said is! Map) return;
+              final bins = said['bins'];
+              give(bins is Uint8List ? bins : null, (said['rate'] as num?)?.toInt() ?? 0);
+            },
+            onError: (Object _) {
+              // The spectrum is the display's decoration: one not given leaves the last one.
+            },
+          )
+          .whenComplete(() => _asking = false),
+    );
+  }
+}
+
+final Stopwatch _clock = Stopwatch()..start();
+Duration _sinceStart() => _clock.elapsed;
+
+/// On Android, the phone's player's spectrum asked (`PhoneSpectrum`); nothing elsewhere.
+final PhoneSpectrum? phoneSpectrumAsker = Platform.isAndroid
+    ? PhoneSpectrum(
+        ask: () => const MethodChannel('jackbird/player').invokeMethod<Object?>('spectrum'),
+        give: (bins, rate) => phoneSpectrum(bins: bins, rate: rate),
+      )
+    : null;
 
 /// Android's folder picker, opened at `initial` (a `content://` address) if given: the folder
 /// chosen (kept for good), its `content://` address; none if the person chose none.
