@@ -258,6 +258,7 @@ class DialogFrame extends StatelessWidget {
     this.status = '',
     this.onClose,
     this.closeLabel = '',
+    this.scrolls = true,
   });
 
   final String eyebrow;
@@ -268,6 +269,9 @@ class DialogFrame extends StatelessWidget {
   final String status;
   final VoidCallback? onClose;
   final String closeLabel;
+
+  /// Its body scrolls as a whole; not, for a body with a list of its own (the search's).
+  final bool scrolls;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +330,9 @@ class DialogFrame extends StatelessWidget {
             child: const SizedBox(width: double.infinity),
           ),
           Flexible(
-            child: SingleChildScrollView(padding: EdgeInsets.all(context.rem(DeckRem.space4)), child: child),
+            child: scrolls
+                ? SingleChildScrollView(padding: EdgeInsets.all(context.rem(DeckRem.space4)), child: child)
+                : Padding(padding: EdgeInsets.all(context.rem(DeckRem.space4)), child: child),
           ),
           if (keys.isNotEmpty || status.isNotEmpty)
             DecoratedBox(

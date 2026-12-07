@@ -272,7 +272,12 @@ class QueueRow extends StatelessWidget {
                 width: context.rem(_gripRem + DeckRem.space3 + _coverRem),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: _playingCoverRem),
+                  child: Cover(
+                    root: item.rootId,
+                    cover: track?.metadata.coverDataUrl,
+                    size: _playingCoverRem,
+                    band: true,
+                  ),
                 ),
               )
             else ...[
@@ -298,7 +303,7 @@ class QueueRow extends StatelessWidget {
                 ),
               ),
               SizedBox(width: context.rem(DeckRem.space3)),
-              Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: _coverRem),
+              Cover(root: item.rootId, cover: track?.metadata.coverDataUrl, size: _coverRem, band: true),
             ],
             SizedBox(width: context.rem(DeckRem.space3)),
             Expanded(

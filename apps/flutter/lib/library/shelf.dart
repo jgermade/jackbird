@@ -1,6 +1,7 @@
-// The library's pane (P6 step 2): the view the active root is listed by, the search field ("Add
-// music" beside it, P7 step 5; the duplicates' and the rescan's keys after), and its rows, as
-// `src/views/library.html` draws them. On a computer the tree: a folder (or group) becomes
+// The library's pane (P6 step 2): its head, the views as keys (those shown in Preferences, the one
+// the active root is listed by down) and at its right the duplicates' and the rescan's keys; then
+// its rows, as `src/views/library.html` draws them (the search and "Add music" are the tabs' bar's,
+// `frame.dart`). On a computer the tree: a folder (or group) becomes
 // current and opens or closes, a song's row is followed, a song's box picks it. On a phone the
 // levels: the open folders above what the last one holds; a folder's row enters it, an open one's
 // leaves it, and a song (or a folder with nothing to enter) shows in Details.
@@ -11,7 +12,6 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
-import 'add_music.dart';
 import 'cover.dart';
 import 'dialogs.dart' show MenuArea;
 import 'duplicates.dart';
@@ -28,7 +28,7 @@ const viewLabels = {
   LibraryView.compilations: 'views.compilations',
 };
 
-/// The pane: its head (the view, the search), then the rows.
+/// The pane: its head (the views, the duplicates, the rescan), then the rows.
 class LibraryPane extends StatelessWidget {
   const LibraryPane({super.key, required this.model, required this.phone, this.onShown});
   final LibraryModel model;
@@ -38,33 +38,43 @@ class LibraryPane extends StatelessWidget {
   final VoidCallback? onShown;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: EdgeInsets.all(context.rem(DeckRem.space2)),
-        child: Row(
-          children: [
-            ViewPicker(model: model),
-            SizedBox(width: context.rem(DeckRem.space2)),
-            Expanded(child: SearchField(model: model)),
-            // Adding music to the folder in front, beside the search, as the page has it.
-            if (addTarget(model) != null) ...[
-              SizedBox(width: context.rem(DeckRem.space2)),
-              AddMusicKey(model: model),
-            ],
-            SizedBox(width: context.rem(DeckRem.space2)),
-            HeadKeys(model: model),
-          ],
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: tone.surface,
+            border: Border(bottom: BorderSide(color: tone.border)),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: context.rem(2.75)),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.rem(DeckRem.space2),
+                context.rem(DeckRem.space1),
+                context.rem(DeckRem.space4),
+                context.rem(DeckRem.space1),
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: ViewKeys(model: model)),
+                  SizedBox(width: context.rem(DeckRem.space3)),
+                  HeadKeys(model: model),
+                ],
+              ),
+            ),
+          ),
         ),
-      ),
-      Expanded(
-        child: phone ? Levels(model: model, onShown: onShown) : Tree(model: model),
-      ),
-      // An iPod's tab: its foot, a key to its sheet (P7 step 7).
-      if (model.active case final root? when root.caps.ipod) IpodFoot(model: model, root: root, onShown: onShown),
-    ],
-  );
+        Expanded(
+          child: phone ? Levels(model: model, onShown: onShown) : Tree(model: model),
+        ),
+        // An iPod's tab: its foot, a key to its sheet (P7 step 7).
+        if (model.active case final root? when root.caps.ipod) IpodFoot(model: model, root: root, onShown: onShown),
+      ],
+    );
+  }
 }
 
 /// At the head's right, as the page has them: the root's duplicates found (their dialog), and the
@@ -104,103 +114,61 @@ class HeadKeys extends StatelessWidget {
   }
 }
 
-/// The view the active root is listed by, chosen from a menu.
-class ViewPicker extends StatelessWidget {
-  const ViewPicker({super.key, required this.model});
+/// The views' glyphs (`src/components/view-glyph.html`), each in a 16-unit box.
+const viewGlyphs = {
+  LibraryView.files: '<path d="M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>',
+  LibraryView.playlists: '<path d="M2 4h8M2 7.5h8M2 11h5M12.25 12.5V5.5l2-.75" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/><circle cx="11" cy="12.5" r="1.3"/>',
+  LibraryView.artists: '<circle cx="8" cy="5.25" r="2.5" fill="none" stroke="#000" stroke-width="1.4"/><path d="M3 13.75c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>',
+  LibraryView.albumsByArtist: '<circle cx="5" cy="4.5" r="2" fill="none" stroke="#000" stroke-width="1.4"/><path d="M1.5 11.5c.4-2 1.8-3.25 3.5-3.25" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/><circle cx="11" cy="10.5" r="3.75" fill="none" stroke="#000" stroke-width="1.4"/><circle cx="11" cy="10.5" r=".8"/>',
+  LibraryView.albums:
+      '<circle cx="8" cy="8" r="6" fill="none" stroke="#000" stroke-width="1.4"/><circle cx="8" cy="8" r="1.4"/>',
+  LibraryView.compilations: '<circle cx="6" cy="8" r="4.75" fill="none" stroke="#000" stroke-width="1.4"/><circle cx="6" cy="8" r=".8"/><path d="M10 3.6a4.75 4.75 0 0 1 0 8.8M12.75 3.6a4.75 4.75 0 0 1 0 8.8" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>',
+};
+
+/// The views shown before the preferences come: all but Artists (the engine's `default_shown`).
+const defaultShownViews = [
+  LibraryView.files,
+  LibraryView.playlists,
+  LibraryView.albumsByArtist,
+  LibraryView.albums,
+  LibraryView.compilations,
+];
+
+/// The views chosen in Preferences as keys, flat on the head; the one the active root is listed by
+/// is down. A view hidden while the root is listed by it: the root goes to the first one shown.
+class ViewKeys extends StatelessWidget {
+  const ViewKeys({super.key, required this.model});
   final LibraryModel model;
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.tone;
-    final view = model.active?.view ?? LibraryView.files;
-    return PopupMenuButton<LibraryView>(
-      key: const ValueKey('view-picker'),
-      tooltip: words('views.label'),
-      color: tone.surface,
-      initialValue: view,
-      onSelected: (chosen) => model.send(engine.LibraryIntent.setView(view: chosen)),
-      itemBuilder: (context) => [
-        for (final MapEntry(key: one, value: label) in viewLabels.entries)
-          PopupMenuItem(
-            value: one,
-            child: Text(words(label), style: DeckText.sans(context, weight: DeckType.weightMedium)),
-          ),
-      ],
-      child: DeckBox(
-        height: context.rem(DeckRem.controlSm),
-        color: tone.field,
-        radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
-        border: Border.all(color: tone.borderStrong),
-        padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(words(viewLabels[view]!), style: DeckText.sans(context, weight: DeckType.weightMedium)),
-            SizedBox(width: context.rem(DeckRem.space1)),
-            // ▾, drawn: the faces have no such glyph.
-            CustomPaint(size: Size(context.rem(.5), context.rem(.3)), painter: Caret(tone.fgMuted)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The search: each change asks the engine, which answers with what it finds in the active root.
-class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.model});
-  final LibraryModel model;
-
-  @override
-  State<SearchField> createState() => _SearchFieldState();
-}
-
-class _SearchFieldState extends State<SearchField> {
-  late final field = TextEditingController(text: widget.model.found.query);
-
-  @override
-  void dispose() {
-    field.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = context.tone;
-    final style = DeckText.sans(context, size: DeckRem.textMd);
-    // Emptied elsewhere (a result chosen): the field follows.
-    if (widget.model.found.query.isEmpty && field.text.isNotEmpty) field.clear();
-    return SizedBox(
-      height: context.rem(DeckRem.controlSm),
-      child: TextField(
-        key: const ValueKey('search'),
-        controller: field,
-        style: style,
-        cursorColor: tone.accent,
-        onChanged: (query) => widget.model.send(engine.LibraryIntent.search(query: query)),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: tone.field,
-          hintText: words('search.placeholder'),
-          hintStyle: style.copyWith(color: tone.fgSubtle),
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: context.rem(DeckRem.space2),
-            vertical: context.rem(DeckRem.space1),
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
-            borderSide: BorderSide(color: tone.borderStrong),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
-            borderSide: BorderSide(color: tone.borderStrong),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
-            borderSide: BorderSide(color: tone.accent),
-          ),
-        ),
+    final root = model.active;
+    final view = root?.view ?? LibraryView.files;
+    final shown = model.preferences?.shownViews ?? defaultShownViews;
+    if (root != null && shown.isNotEmpty && !shown.contains(view)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (model.active?.view == view) model.send(engine.LibraryIntent.setView(view: shown.first));
+      });
+    }
+    return Semantics(
+      container: true,
+      label: words('views.label'),
+      child: Wrap(
+        spacing: context.rem(.125),
+        runSpacing: context.rem(.125),
+        children: [
+          for (final one in shown)
+            DeckKey(
+              key: ValueKey('head-view:${one.name}'),
+              label: words(viewLabels[one]!),
+              variant: KeyVariant.ghost,
+              size: KeySize.sm,
+              square: true,
+              pressed: one == view,
+              onPressed: () => model.send(engine.LibraryIntent.setView(view: one)),
+              child: Glyph(viewGlyphs[one]!),
+            ),
+        ],
       ),
     );
   }

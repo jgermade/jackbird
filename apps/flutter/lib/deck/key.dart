@@ -56,7 +56,14 @@ class _DeckKeyState extends State<DeckKey> {
     final low = down || widget.pressed;
     final primary = widget.variant == KeyVariant.primary;
     final ghost = widget.variant == KeyVariant.ghost;
-    final ink = primary ? tone.onAccentKey : (enabled ? tone.fg : tone.fgSubtle);
+    // A ghost key's ink is muted; latched, it is the accent's ink (the library's view in use).
+    final ink = primary
+        ? tone.onAccentKey
+        : !enabled
+        ? tone.fgSubtle
+        : ghost
+        ? (widget.pressed ? tone.accentInk : tone.fgMuted)
+        : tone.fg;
     final face = ghost
         ? null
         : primary
@@ -70,8 +77,9 @@ class _DeckKeyState extends State<DeckKey> {
             end: Alignment.bottomCenter,
             colors: low ? [tone.keyDown, tone.keyDown] : [tone.keyTop, tone.keyBottom],
           );
+    // A ghost key held or latched is down in the panel: sunken, and latched in its shadow.
     final shadows = ghost
-        ? const <DeckShadow>[]
+        ? (widget.pressed ? tone.keyPressed : const <DeckShadow>[])
         : primary
         ? (low ? tone.keyPressedSignal : tone.keyShadowSignal)
         : (low ? tone.keyPressed : tone.keyShadow);
@@ -92,6 +100,7 @@ class _DeckKeyState extends State<DeckKey> {
           child: DeckBox(
             width: widget.square ? height : null,
             height: height,
+            color: ghost && low ? tone.sunken : null,
             gradient: face,
             radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
             border: ghost
@@ -192,6 +201,15 @@ abstract final class Glyphs {
       '<path d="M5.25 10.5H2A1.25 1.25 0 0 1 .75 9.25V2A1.25 1.25 0 0 1 2 .75h7.25A1.25 1.25 0 0 1 10.5 2v3.25M5.25 5.25v10h10v-10z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.6 12.6V8.4l2.9-.7" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.75" cy="12.6" r="1.05"/>';
   static const rescan =
       '<path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3M12.25 1.75v2.9h-2.9" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+  /// The tabs' bar (`faceplate.html`): the search's lens, the selection's pen (its dialog, on
+  /// Edit), the selection cleared (an ×, `close`'s a little bigger and bolder).
+  static const search =
+      '<circle cx="7" cy="7" r="4.75" fill="none" stroke="#000" stroke-width="1.4"/><path d="M10.5 10.5 14 14" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
+  static const edit =
+      '<path d="M9.6 2.9 13.1 6.4 5.85 13.65H2.35v-3.5L9.6 2.9z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.35 4.15 11.85 7.65" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
+  static const clear =
+      '<path d="M2.4 2.4l11.2 11.2M13.6 2.4l-11.2 11.2" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>';
 
   /// A song shown where it is (`duplicates-dialog.html`'s crosshair).
   static const reveal =

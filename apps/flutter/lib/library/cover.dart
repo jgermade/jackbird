@@ -59,12 +59,14 @@ Future<Uint8List?> coverBytes(String? root, String? cover) async {
   }
 }
 
-/// A square cover, `size` rem wide.
+/// A square cover, `size` rem wide. With no picture, an empty square; `band`, a row's (the queue's,
+/// the search's): the display's bezel crossed by the stripes' band, as the page's `no-cover`.
 class Cover extends StatelessWidget {
-  const Cover({super.key, required this.root, required this.cover, required this.size});
+  const Cover({super.key, required this.root, required this.cover, required this.size, this.band = false});
   final String? root;
   final String? cover;
   final double size;
+  final bool band;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +78,33 @@ class Cover extends StatelessWidget {
         ? null
         : ResizeImage(found, width: (side * MediaQuery.devicePixelRatioOf(context)).ceil());
     final radius = BorderRadius.circular(context.rem(DeckRem.radiusKey));
+    if (image == null && band) {
+      return SizedBox.square(
+        dimension: side,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: ColoredBox(
+            color: tone.displayBezel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: side * .3),
+                SizedBox(
+                  height: side * .16,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final colour in [tone.stripe1, tone.stripe2, tone.stripe3])
+                        Expanded(child: ColoredBox(color: colour)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox.square(
       dimension: side,
       child: DecoratedBox(

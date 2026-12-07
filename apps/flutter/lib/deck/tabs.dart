@@ -1,6 +1,7 @@
 // Tabs (theme/default/components/tabs.html): tabs on the chassis, the open folders. The open one
 // joins the panel below and carries the stripes. `compact`, at 720px and below: the open tab alone,
-// with a caret, and every tab in its drop-down.
+// with a caret, and every tab in its drop-down. Keys after the tabs (`end`), and at the bar's right
+// end (`aside`).
 
 import 'package:flutter/widgets.dart';
 
@@ -24,6 +25,7 @@ class Tabs extends StatelessWidget {
     this.compact = false,
     this.onPicker,
     this.end = const [],
+    this.aside = const [],
   });
 
   final List<TabItem> items;
@@ -39,6 +41,9 @@ class Tabs extends StatelessWidget {
 
   /// Keys right after the tabs, that do not scroll.
   final List<Widget> end;
+
+  /// Keys at the bar's right end, pushed along by the tabs and `end` when the bar is tight.
+  final List<Widget> aside;
 
   @override
   Widget build(BuildContext context) {
@@ -60,42 +65,62 @@ class Tabs extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Flexible(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                // With keys at the end, the gap before them is theirs (a padding cannot be negative).
-                padding: EdgeInsets.only(
-                  left: context.rem(DeckRem.space3),
-                  right: end.isEmpty ? context.rem(DeckRem.space3) : 0,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final (at, item) in shown.indexed) ...[
-                      if (at > 0) SizedBox(width: context.rem(DeckRem.space1)),
-                      _Tab(
-                        item: item,
-                        on: item.id == active,
-                        caret: compact,
-                        onPress: compact && onPicker != null
-                            ? onPicker!
-                            : () => onSelect(item.id),
-                        onClose: compact || onClose == null
-                            ? null
-                            : () => onClose!(item.id),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      // With keys at the end, the gap before them is theirs (a padding cannot be negative).
+                      padding: EdgeInsets.only(
+                        left: context.rem(DeckRem.space3),
+                        right: end.isEmpty ? context.rem(DeckRem.space3) : 0,
                       ),
-                    ],
-                  ],
-                ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final (at, item) in shown.indexed) ...[
+                            if (at > 0)
+                              SizedBox(width: context.rem(DeckRem.space1)),
+                            _Tab(
+                              item: item,
+                              on: item.id == active,
+                              caret: compact,
+                              onPress: compact && onPicker != null
+                                  ? onPicker!
+                                  : () => onSelect(item.id),
+                              onClose: compact || onClose == null
+                                  ? null
+                                  : () => onClose!(item.id),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (end.isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: context.rem(DeckRem.space2),
+                        bottom: context.rem(DeckRem.space1),
+                      ),
+                      child: Row(children: end),
+                    ),
+                ],
               ),
             ),
-            if (end.isNotEmpty)
+            if (aside.isNotEmpty)
               Padding(
                 padding: EdgeInsets.only(
                   left: context.rem(DeckRem.space2),
+                  right: context.rem(DeckRem.space3),
                   bottom: context.rem(DeckRem.space1),
                 ),
-                child: Row(children: end),
+                child: Row(
+                  spacing: context.rem(DeckRem.space2),
+                  children: aside,
+                ),
               ),
           ],
         ),
