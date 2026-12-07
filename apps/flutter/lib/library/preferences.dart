@@ -31,6 +31,14 @@ bool darkFor(LibraryModel model, BuildContext context) => switch (Platform.envir
 DeckTone toneFor(LibraryModel model, BuildContext context) =>
     darkFor(model, context) ? DeckTone.graphite : DeckTone.silver;
 
+/// How tall the lists' rows are: the density chosen in Preferences (helpers/density.ts), else
+/// comfortable.
+DeckRows rowsFor(LibraryModel model) => switch (model.preferences?.density) {
+  Density.compact => DeckRows.compact,
+  Density.spacious => DeckRows.spacious,
+  _ => DeckRows.comfortable,
+};
+
 /// The views in their order, as the library's head has them.
 const views = [
   LibraryView.files,
@@ -50,6 +58,7 @@ Future<void> showPreferences(BuildContext context, {required LibraryModel model,
     builder: (context, _) => Deck(
       tone: toneFor(model, context),
       root: root,
+      rows: rowsFor(model),
       child: PreferencesPanel(model: model, onClose: () => Navigator.of(context).pop()),
     ),
   );

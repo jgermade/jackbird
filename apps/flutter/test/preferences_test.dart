@@ -16,31 +16,6 @@ import 'package:jackbird/src/rust/frb_generated.dart';
 
 import 'library_fixtures.dart';
 
-/// The preferences as the engine sends them by default, with `tone`, `language` and the songs in
-/// Files as given.
-Preferences preferences({Tone tone = Tone.auto, String language = '', bool songsInFolders = false}) => Preferences(
-  tone: tone,
-  language: language,
-  density: Density.comfortable,
-  shownViews: const [LibraryView.files, LibraryView.albums],
-  songsInFolders: songsInFolders,
-  songsInViews: false,
-  spectrumLook: SpectrumLook.segments,
-  peakFall: PeakFall.fast,
-  autoMini: true,
-  transition: Transition.gapless,
-  crossfadeSeconds: 6,
-  output: OutputKind.shared,
-  outputDevice: '',
-  bitPerfect: false,
-  renamePattern: '%track% - %title%',
-  renameDirection: Direction.toName,
-  dropPattern: '%artist%/%year% - %album%/%track% %title%',
-  dropReadPattern: '%artist% - %album%/%track% %title%',
-  dropCompilationPattern: '_compilations/%album%/%track% %title%',
-  lookupSources: const [LookupSource.musicbrainz, LookupSource.discogs],
-);
-
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
   setUpAll(() async {
@@ -97,5 +72,35 @@ void main() {
     expect(find.byKey(const ValueKey('crossfade-seconds')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('transition:crossfade')));
     expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.transition, Transition.crossfade);
+  }, skip: lib == null);
+
+  testWidgets('The rows as tall as the density chosen (helpers/density.ts)', (tester) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/1.mp3', 'First song', 1)], removed: const []),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    // At 18px a rem: a tree row (two lines here) 2.75rem comfortable, 2.25rem compact, 3.25rem spacious.
+    double tall() => tester.getSize(find.byKey(const ValueKey('row:a/1.mp3'))).height;
+    expect(tall(), 2.75 * 18);
+
+    for (final (density, rem) in [(Density.compact, 2.25), (Density.spacious, 3.25)]) {
+      model.apply([
+        LibraryPatch.preferences(
+          preferences: preferences(density: density),
+          saved: '{}',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tall(), rem * 18, reason: density.name);
+      expect(tester.widget<Deck>(find.byType(Deck).first).rows.rowTwo, rem);
+    }
   }, skip: lib == null);
 }

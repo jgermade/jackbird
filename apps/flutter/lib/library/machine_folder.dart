@@ -34,6 +34,7 @@ Future<void> showMachineFolder(
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: MachineFolderDialog(list: list, chosen: chosen),
         ),
       ),

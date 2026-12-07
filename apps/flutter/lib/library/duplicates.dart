@@ -42,6 +42,7 @@ Future<void> showDuplicates(BuildContext context, LibraryModel model) async {
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: ListenableBuilder(
             listenable: model,
             builder: (context, _) => DuplicatesDialog(model: model, label: root.label),
@@ -223,7 +224,7 @@ class _DuplicatesDialogState extends State<DuplicatesDialog> {
     final gap = SizedBox(width: context.rem(DeckRem.space3));
     return Container(
       key: ValueKey('$at-row:${copy.id}'),
-      constraints: BoxConstraints(minHeight: context.rem(DeckRem.row)),
+      constraints: BoxConstraints(minHeight: context.rem(context.rows.row)),
       padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space2)),
       decoration: BoxDecoration(
         color: on ? tone.badSoft : null,

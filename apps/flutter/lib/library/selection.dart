@@ -100,6 +100,7 @@ Future<void> showSelection(BuildContext context, LibraryModel model) {
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: ListenableBuilder(
             listenable: model,
             builder: (context, _) => SelectionDialog(model: model),

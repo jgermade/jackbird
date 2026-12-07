@@ -178,6 +178,29 @@ void main() {
       }, skip: lib == null);
     }
   }
+  // The rows' density (P7 step 8b): the tree's and the queue's rows as tall as Preferences say.
+  for (final (density, name, tone) in [
+    (Density.compact, 'silver', Brightness.light),
+    (Density.spacious, 'graphite', Brightness.dark),
+  ]) {
+    testWidgets('playing, the rows ${density.name}', (tester) async {
+      await shot(
+        tester,
+        'playing-${density.name}-1280x800-$name',
+        const Size(1280, 800),
+        tone,
+        [
+          ...queued,
+          LibraryPatch.preferences(
+            preferences: preferences(density: density),
+            saved: '{}',
+          ),
+        ],
+        player: sounding(),
+        queue: true,
+      );
+    }, skip: lib == null);
+  }
 
   // Albums by artist (P7 step 3): an artist with a picture (round), one without (its frame, their
   // glyph), and under the first, opened, an album with a cover and one without (square).

@@ -36,6 +36,7 @@ Future<void> showQueue(
   Widget drawn(BuildContext context) => Deck(
     tone: deck.tone,
     root: deck.root,
+    rows: deck.rows,
     child: ListenableBuilder(
       listenable: Listenable.merge([model, player]),
       builder: (context, _) => QueuePanel(model: model, player: player),
@@ -249,7 +250,7 @@ class QueueRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => model.send(engine.LibraryIntent.queueAt(at: at)),
       child: Container(
-        height: context.rem(DeckRem.rowQueue),
+        height: context.rem(context.rows.rowQueue),
         decoration: BoxDecoration(
           color: current ? tone.accentSoft : null,
           // Where it would land: a line before the row (moving up) or after it (moving down).
@@ -291,7 +292,7 @@ class QueueRow extends StatelessWidget {
                   cursor: SystemMouseCursors.grab,
                   child: SizedBox(
                     width: context.rem(_gripRem),
-                    height: context.rem(DeckRem.rowQueue),
+                    height: context.rem(context.rows.rowQueue),
                     child: Center(child: Glyph(Glyphs.grip, size: .75, color: tone.fgSubtle)),
                   ),
                 ),

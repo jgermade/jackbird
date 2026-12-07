@@ -330,7 +330,7 @@ class _ListRowState extends State<ListRow> {
 
     final height = row.height != null
         ? context.rem(row.height!)
-        : context.rem(row.sub.isNotEmpty ? DeckRem.rowTwo : DeckRem.row);
+        : context.rem(row.sub.isNotEmpty ? context.rows.rowTwo : context.rows.row);
     Widget body = Container(
       height: height,
       color: ground,

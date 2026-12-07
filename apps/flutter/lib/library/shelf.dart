@@ -233,7 +233,7 @@ Widget shelfRow(
       sub: song ? (row.artist ?? '') : (row.sub ?? ''),
       meta: row.meta ?? '',
       format: song ? (row.format ?? '') : '',
-      height: DeckRem.rowTwo,
+      height: context.rows.rowTwo,
       selectable: song,
       glyph: glyphOf(row),
       cover: coverImage(root?.id, row.cover),
@@ -295,7 +295,7 @@ class _TreeState extends State<Tree> with RevealsRows {
   Widget build(BuildContext context) {
     final model = widget.model;
     final rows = model.rows;
-    final extent = context.rem(DeckRem.rowTwo);
+    final extent = context.rem(context.rows.rowTwo);
     follow(model, rows, extent);
     return ListView.builder(
       key: const ValueKey('shelf-rows'),
@@ -344,7 +344,7 @@ class _LevelsState extends State<Levels> with RevealsRows {
     final onShown = widget.onShown;
     final open = model.levels.open;
     final rows = model.levels.rows;
-    final extent = context.rem(DeckRem.rowTwo);
+    final extent = context.rem(context.rows.rowTwo);
     follow(model, [...open, ...rows], extent);
     return ListView.builder(
       key: const ValueKey('shelf-levels'),

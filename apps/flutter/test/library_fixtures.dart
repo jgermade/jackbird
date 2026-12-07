@@ -292,3 +292,33 @@ const rows = [
     format: 'MP3',
   ),
 ];
+
+/// The preferences as the engine sends them by default, with `tone`, `language`, the rows' density
+/// and the songs in Files as given.
+Preferences preferences({
+  Tone tone = Tone.auto,
+  String language = '',
+  Density density = Density.comfortable,
+  bool songsInFolders = false,
+}) => Preferences(
+  tone: tone,
+  language: language,
+  density: density,
+  shownViews: const [LibraryView.files, LibraryView.albums],
+  songsInFolders: songsInFolders,
+  songsInViews: false,
+  spectrumLook: SpectrumLook.segments,
+  peakFall: PeakFall.fast,
+  autoMini: true,
+  transition: Transition.gapless,
+  crossfadeSeconds: 6,
+  output: OutputKind.shared,
+  outputDevice: '',
+  bitPerfect: false,
+  renamePattern: '%track% - %title%',
+  renameDirection: Direction.toName,
+  dropPattern: '%artist%/%year% - %album%/%track% %title%',
+  dropReadPattern: '%artist% - %album%/%track% %title%',
+  dropCompilationPattern: '_compilations/%album%/%track% %title%',
+  lookupSources: const [LookupSource.musicbrainz, LookupSource.discogs],
+);

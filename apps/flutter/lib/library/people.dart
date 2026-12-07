@@ -230,6 +230,7 @@ Future<void> showPersonForm(BuildContext context, LibraryModel model, Me me, Me?
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: ListenableBuilder(
             listenable: model,
             builder: (context, _) => PersonForm(model: model, me: me, person: person),
@@ -697,6 +698,7 @@ Future<void> showPeoplePanel(BuildContext context, LibraryModel model, PeoplePan
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: ListenableBuilder(
             listenable: model,
             builder: (context, _) => DialogFrame(

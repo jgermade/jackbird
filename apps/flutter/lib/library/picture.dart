@@ -79,6 +79,7 @@ Future<PictureChosen?> showPicture(BuildContext context, PictureAsk ask, {Uint8L
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: PictureDialog(ask: ask, from: from, jpeg: jpeg),
         ),
       ),

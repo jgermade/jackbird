@@ -22,7 +22,7 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
-import 'library/preferences.dart' show toneFor;
+import 'library/preferences.dart' show rowsFor, toneFor;
 import 'measure.dart';
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/frb_generated.dart';
@@ -127,6 +127,7 @@ class JackbirdApp extends StatelessWidget {
           builder: (context, size) => Deck(
             tone: tone,
             root: rootFor(size.maxWidth),
+            rows: rowsFor(model),
             // A material under everything: the search field and the menus draw on it.
             child: Material(
               color: tone.bg,

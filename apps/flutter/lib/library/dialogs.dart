@@ -215,6 +215,7 @@ class _DialogHostState extends State<DialogHost> {
           child: Deck(
             tone: deck.tone,
             root: deck.root,
+            rows: deck.rows,
             child: ListenableBuilder(listenable: model, builder: (context, _) => dialog()),
           ),
         ),

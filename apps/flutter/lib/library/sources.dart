@@ -71,6 +71,7 @@ Future<void> showSources(BuildContext context, LibraryModel model, {required Voi
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: ListenableBuilder(
             listenable: model,
             builder: (context, _) => SourcesDialog(model: model, onFolder: onFolder),

@@ -96,6 +96,7 @@ Future<void> showAddMusic(
         child: Deck(
           tone: deck.tone,
           root: deck.root,
+          rows: deck.rows,
           child: AddMusicDialog(model: model, root: root, pickFiles: pickFiles, pickFolder: pickFolder),
         ),
       ),

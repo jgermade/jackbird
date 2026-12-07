@@ -18,6 +18,7 @@ class Deck extends InheritedWidget {
     super.key,
     required this.tone,
     required this.root,
+    this.rows = DeckRows.comfortable,
     required super.child,
   });
 
@@ -27,6 +28,9 @@ class Deck extends InheritedWidget {
   /// Logical pixels per rem.
   final double root;
 
+  /// How tall the lists' rows are: the density chosen in Preferences (comfortable unless chosen).
+  final DeckRows rows;
+
   static Deck of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<Deck>()!;
 
@@ -34,13 +38,14 @@ class Deck extends InheritedWidget {
   double rem(double value) => value * root;
 
   @override
-  bool updateShouldNotify(Deck old) => old.tone != tone || old.root != root;
+  bool updateShouldNotify(Deck old) => old.tone != tone || old.root != root || old.rows != rows;
 }
 
 /// Shortcuts for a component's build.
 extension DeckContext on BuildContext {
   Deck get deck => Deck.of(this);
   DeckTone get tone => Deck.of(this).tone;
+  DeckRows get rows => Deck.of(this).rows;
   double rem(double value) => Deck.of(this).rem(value);
 }
 

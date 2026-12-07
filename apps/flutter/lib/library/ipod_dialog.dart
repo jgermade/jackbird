@@ -25,7 +25,7 @@ Future<void> _showOver(BuildContext context, Widget dialog) {
       insetPadding: EdgeInsets.all(deck.root),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: deck.root * 25, maxHeight: MediaQuery.sizeOf(context).height * .9),
-        child: Deck(tone: deck.tone, root: deck.root, child: dialog),
+        child: Deck(tone: deck.tone, root: deck.root, rows: deck.rows, child: dialog),
       ),
     ),
   );
