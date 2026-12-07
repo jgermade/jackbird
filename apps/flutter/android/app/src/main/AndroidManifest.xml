@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The name is the build's (app/build.gradle.kts): "jackbird", or "jackbird (Flutter)" for a
+         build tried beside it. The icons are jackbird's (scripts/app-icons.mjs). Plain HTTP is
+         allowed, as Tauri's APK does: a server at home is often http://192.168.…, and Media3 streams
+         its songs through Java's network, which a release build would otherwise refuse it. -->
     <application
-        android:label="jackbird (Flutter)"
+        android:label="${appName}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

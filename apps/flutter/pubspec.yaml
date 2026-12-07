@@ -16,6 +16,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
+# Android does not use it: its version is the app's, package.json's (android/app/build.gradle.kts,
+# RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 9a).
 version: 1.0.0+1
 
 environment:

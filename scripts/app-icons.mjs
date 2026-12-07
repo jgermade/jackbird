@@ -10,9 +10,10 @@
 //   `tauri icon` from a 1024px source drawn here: for the desktop a rounded square inside the
 //   usual margin; for iOS the glass full-bleed (iOS rounds it).
 // - Android (src-tauri/icons/android, copied into the generated project by mobile.yml and
-//   phone-release.yml): adaptive layers, Silver by day and Graphite at night (`-night`
-//   resources, for the launchers that honour them), and the bird in one colour for Android 13's
-//   themed icons. The legacy icons (before Android 8) too.
+//   phone-release.yml, and into the Flutter app's resources, apps/flutter/android/app/src/main/res):
+//   adaptive layers, Silver by day and Graphite at night (`-night` resources, for the launchers
+//   that honour them), and the bird in one colour for Android 13's themed icons. The legacy icons
+//   (before Android 8) too.
 //
 // The bird is centred on the smallest circle that holds it, so its margin is the same all round
 // (its left wing reaches furthest), and fitted inside it. Needs Playwright's Chromium.
@@ -174,7 +175,9 @@ try {
 `;
   write(join(android, "values", "ic_launcher_background.xml"), Buffer.from(colour(TONES.silver.ground)).toString("base64"));
   write(join(android, "values-night", "ic_launcher_background.xml"), Buffer.from(colour(TONES.graphite.ground)).toString("base64"));
-  console.log("Icons written: src-tauri/icons (desktop, ios, android)");
+  // The Flutter app's, over Flutter's own (the same names: nothing of its own is left behind).
+  cpSync(android, join(repo, "apps/flutter/android/app/src/main/res"), { recursive: true });
+  console.log("Icons written: src-tauri/icons (desktop, ios, android) and the Flutter app's (android)");
 } finally {
   await browser.close();
   rmSync(work, { recursive: true, force: true });
