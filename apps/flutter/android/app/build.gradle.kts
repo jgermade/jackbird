@@ -44,6 +44,10 @@ android {
         versionName = appVersion
         // The launcher's name (AndroidManifest.xml).
         manifestPlaceholders["appName"] = "jackbird"
+        // Impeller draws, as on any phone; the build for the emulator's check (mobile.yml, with
+        // JACKBIRD_EMULATOR_SKIA=1) draws with Skia instead: Impeller took the emulator down there.
+        manifestPlaceholders["enableImpeller"] =
+            if (System.getenv("JACKBIRD_EMULATOR_SKIA") == "1") "false" else "true"
     }
 
     signingConfigs {
