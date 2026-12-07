@@ -149,7 +149,14 @@ class _ListRowState extends State<ListRow> {
     final roomy = row.cover != null || row.framed;
     final coverSide = (context.rem(1.75) / 2).round() * 2.0;
     final marked = !row.folder && !roomy && row.format.isNotEmpty;
-    final iconWidth = roomy ? coverSide : context.rem(marked ? 1.75 : 1.125);
+    // A selectable track with a number and no picture's room: the number in its box, which always
+    // shows (`list-row.html`'s `.numbered`), and not beside the title.
+    final numbered = pickable && !roomy && boxNumber(row.lead).isNotEmpty;
+    final iconWidth = numbered
+        ? context.rem(2)
+        : roomy
+        ? coverSide
+        : context.rem(marked ? 1.75 : 1.125);
     final gap = context.rem(DeckRem.space2);
     final left = context.rem(DeckRem.space3 + .1875 + indent);
     final right = context.rem(row.folder ? 1.125 - .5 : DeckRem.space3);
@@ -243,7 +250,13 @@ class _ListRowState extends State<ListRow> {
             );
       if (row.folder) glyph = picture;
     }
-    if (pickable) {
+    if (numbered) {
+      glyph = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: row.onPick,
+        child: SelectBox(chosen: row.chosen, number: row.lead),
+      );
+    } else if (pickable) {
       final boxShown = !pointer || hovered || row.chosen || row.current;
       final note = marked
           ? glyph
@@ -313,7 +326,7 @@ class _ListRowState extends State<ListRow> {
         ],
       ],
     );
-    final labelled = row.lead.isEmpty
+    final labelled = row.lead.isEmpty || numbered
         ? label
         : Row(
             children: [
@@ -401,15 +414,58 @@ class _ListRowState extends State<ListRow> {
   }
 }
 
+/// A track's number as a box holds it: "03/12" is 3; one with no digits first, as it is.
+String boxNumber(String number) {
+  final text = number.trim();
+  final digits = RegExp(r'^\d+').stringMatch(text);
+  return digits != null ? '${int.parse(digits)}' : text.split('/').first.trim();
+}
+
 /// A box to choose a row by (select-box.html): a well when not chosen, the accent with a tick when
 /// chosen.
 class SelectBox extends StatelessWidget {
-  const SelectBox({super.key, this.chosen = false});
+  const SelectBox({super.key, this.chosen = false, this.number = ''});
   final bool chosen;
+
+  /// A track's number, drawn inside a larger box (`select-box.html`'s `number`): its border
+  /// light and no well, no tick; chosen, filled in the accent with no border.
+  final String number;
 
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
+    final shown = boxNumber(number);
+    if (shown.isNotEmpty) {
+      final side = context.rem(1.25);
+      return DeckBox(
+        height: side,
+        color: chosen ? tone.accent : tone.field,
+        radius: BorderRadius.circular(context.rem(DeckRem.radiusKey)),
+        border: Border.all(
+          color: chosen
+              ? const Color(0x00000000)
+              : tone.border.withValues(alpha: tone.border.a * .55),
+          width: DeckPx.borderWidth,
+        ),
+        padding: EdgeInsets.symmetric(horizontal: context.rem(.125)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: side - context.rem(.25) - 2 * DeckPx.borderWidth,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              shown,
+              style: DeckText.mono(
+                context,
+                size: DeckRem.textMd,
+                color: chosen ? tone.onAccent : tone.fg,
+              ).copyWith(height: 1),
+            ),
+          ),
+        ),
+      );
+    }
     final size = context.rem(1);
     return DeckBox(
       width: size,
