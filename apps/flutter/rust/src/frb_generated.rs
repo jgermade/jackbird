@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1763494473;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -187683817;
 
 // Section: executor
 
@@ -760,6 +760,34 @@ fn wire__crate__api__library__open_server_library_impl(
         },
     )
 }
+fn wire__crate__api__player__output_devices_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "output_devices",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_kind = <crate::api::library_wire::OutputKind>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::player::output_devices(api_kind))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__player__peak_motion_of_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -928,6 +956,30 @@ fn wire__crate__api__player__player_seek_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__player__player_sounding_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_sounding",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_sounding())?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -4468,6 +4520,18 @@ impl SseDecode for Vec<crate::api::library_wire::Moved> {
     }
 }
 
+impl SseDecode for Vec<crate::api::player::OutputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::OutputDevice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::phone::PhoneSong> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5459,6 +5523,17 @@ impl SseDecode for Option<crate::api::library_wire::OutputKind> {
     }
 }
 
+impl SseDecode for Option<crate::api::player::OutputNow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::player::OutputNow>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::PeakFall> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5800,6 +5875,20 @@ impl SseDecode for Option<Vec<crate::api::library_wire::TreeRow>> {
     }
 }
 
+impl SseDecode for crate::api::player::OutputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_default_ = <bool>::sse_decode(deserializer);
+        return crate::api::player::OutputDevice {
+            id: var_id,
+            name: var_name,
+            default: var_default_,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::OutputKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5809,6 +5898,24 @@ impl SseDecode for crate::api::library_wire::OutputKind {
             1 => crate::api::library_wire::OutputKind::Shared,
             2 => crate::api::library_wire::OutputKind::Exclusive,
             _ => unreachable!("Invalid variant for OutputKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::OutputNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_format = <String>::sse_decode(deserializer);
+        let mut var_device = <String>::sse_decode(deserializer);
+        let mut var_rate = <String>::sse_decode(deserializer);
+        let mut var_fidelity = <String>::sse_decode(deserializer);
+        let mut var_dac = <bool>::sse_decode(deserializer);
+        return crate::api::player::OutputNow {
+            format: var_format,
+            device: var_device,
+            rate: var_rate,
+            fidelity: var_fidelity,
+            dac: var_dac,
         };
     }
 }
@@ -7401,21 +7508,22 @@ fn pde_ffi_dispatcher_primary_impl(
         23 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
         24 => wire__crate__api__library__open_server_folder_impl(port, ptr, rust_vec_len, data_len),
         25 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__ipod__remove_from_ipod_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__ipod__rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__ipod__send_to_ipod_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__ipod__show_ipod_library_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__player__output_devices_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__ipod__remove_from_ipod_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__ipod__rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__ipod__send_to_ipod_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__ipod__show_ipod_library_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7431,11 +7539,12 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__ipod__ipod_can_send_from_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__ipod__ipods_here_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__player__peak_motion_of_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__player__player_has_spectrum_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__player__player_spectrum_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__player__peak_motion_of_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__player__player_has_spectrum_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__player__player_sounding_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__player__player_spectrum_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9672,6 +9781,23 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Noti
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::OutputDevice {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.default.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::OutputDevice {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::OutputDevice> for crate::api::player::OutputDevice {
+    fn into_into_dart(self) -> crate::api::player::OutputDevice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::OutputKind> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -9688,6 +9814,25 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Outp
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::OutputKind> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::OutputNow {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.format.into_into_dart().into_dart(),
+            self.device.into_into_dart().into_dart(),
+            self.rate.into_into_dart().into_dart(),
+            self.fidelity.into_into_dart().into_dart(),
+            self.dac.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::OutputNow {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::OutputNow> for crate::api::player::OutputNow {
+    fn into_into_dart(self) -> crate::api::player::OutputNow {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -13126,6 +13271,16 @@ impl SseEncode for Vec<crate::api::library_wire::Moved> {
     }
 }
 
+impl SseEncode for Vec<crate::api::player::OutputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::OutputDevice>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::phone::PhoneSong> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13951,6 +14106,16 @@ impl SseEncode for Option<crate::api::library_wire::OutputKind> {
     }
 }
 
+impl SseEncode for Option<crate::api::player::OutputNow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::player::OutputNow>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::PeakFall> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14261,6 +14426,15 @@ impl SseEncode for Option<Vec<crate::api::library_wire::TreeRow>> {
     }
 }
 
+impl SseEncode for crate::api::player::OutputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.default, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::OutputKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14275,6 +14449,17 @@ impl SseEncode for crate::api::library_wire::OutputKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::player::OutputNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.format, serializer);
+        <String>::sse_encode(self.device, serializer);
+        <String>::sse_encode(self.rate, serializer);
+        <String>::sse_encode(self.fidelity, serializer);
+        <bool>::sse_encode(self.dac, serializer);
     }
 }
 

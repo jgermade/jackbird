@@ -227,6 +227,46 @@ void main() {
     ], player: spectral(dropped: true));
   }, skip: lib == null);
 
+  // Preferences (P7 step 8): General with the rows and the display's spectrum; Sound with the
+  // output (shared, a USB DAC chosen, and what sounds now), on a computer.
+  testWidgets('Preferences, General', (tester) async {
+    await shot(tester, 'preferences-general-1280x800-silver', const Size(1280, 800), Brightness.light, [
+      ...library(),
+      LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+    ], press: 'open-preferences');
+  }, skip: lib == null);
+  testWidgets('Preferences, Sound', (tester) async {
+    await shot(
+      tester,
+      'preferences-sound-1280x800-graphite',
+      const Size(1280, 800),
+      Brightness.dark,
+      [
+        ...library(),
+        LibraryPatch.preferences(
+          preferences: preferences(outputDevice: 'usb'),
+          saved: '{}',
+        ),
+      ],
+      press: 'open-preferences',
+      thenPress: ['preferences-section:sound'],
+      setup: (model) => model
+        ..devices = const {
+          OutputKind.shared: [
+            OutputDevice(id: 'speakers', name: 'Built-in Speakers', default_: true),
+            OutputDevice(id: 'usb', name: 'USB DAC', default_: false),
+          ],
+        }
+        ..sounding = const OutputNow(
+          format: 'FLAC 24 bit · 96 kHz',
+          device: 'USB DAC',
+          rate: '96 kHz',
+          fidelity: 'mixer',
+          dac: false,
+        ),
+    );
+  }, skip: lib == null);
+
   // The rows' density (P7 step 8b): the tree's and the queue's rows as tall as Preferences say.
   for (final (density, name, tone) in [
     (Density.compact, 'silver', Brightness.light),

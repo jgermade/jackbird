@@ -7,6 +7,7 @@ import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodLayout, IpodSendPlan, IpodSent, IpodShown;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/player.dart' show OutputDevice, OutputNow;
 
 /// A model whose intents are heard instead of sent.
 class Heard extends LibraryModel {
@@ -183,6 +184,23 @@ class Heard extends LibraryModel {
   @override
   Future<IpodLayout> rockboxLayout() async => layoutKept;
 
+  /// The devices each output can use (`outputDevices`), in place of the system's; the kinds asked,
+  /// heard.
+  Map<OutputKind, List<OutputDevice>> devices = const {};
+  final devicesAsked = <OutputKind>[];
+
+  @override
+  Future<List<OutputDevice>> outputDevices(OutputKind kind) async {
+    devicesAsked.add(kind);
+    return devices[kind] ?? const [];
+  }
+
+  /// How the song sounding reaches its device (`outputNow`), as a test says.
+  OutputNow? sounding;
+
+  @override
+  OutputNow? outputNow() => sounding;
+
   /// What a send takes (`ipodSendPlan`), in place of the bridge's: by its target and layout; the
   /// targets and layouts asked, heard.
   IpodSendPlan Function(String target, IpodLayout layout)? planned;
@@ -294,7 +312,7 @@ const rows = [
 ];
 
 /// The preferences as the engine sends them by default, with `tone`, `language`, the rows' density,
-/// the spectrum's look and peaks and the songs in Files as given.
+/// the spectrum's look and peaks, the songs in Files and the output as given.
 Preferences preferences({
   Tone tone = Tone.auto,
   String language = '',
@@ -302,6 +320,8 @@ Preferences preferences({
   SpectrumLook spectrumLook = SpectrumLook.segments,
   PeakFall peakFall = PeakFall.fast,
   bool songsInFolders = false,
+  OutputKind output = OutputKind.shared,
+  String outputDevice = '',
 }) => Preferences(
   tone: tone,
   language: language,
@@ -314,8 +334,8 @@ Preferences preferences({
   autoMini: true,
   transition: Transition.gapless,
   crossfadeSeconds: 6,
-  output: OutputKind.shared,
-  outputDevice: '',
+  output: output,
+  outputDevice: outputDevice,
   bitPerfect: false,
   renamePattern: '%track% - %title%',
   renameDirection: Direction.toName,

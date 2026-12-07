@@ -37,6 +37,92 @@ bool playerHasSpectrum() =>
 PeakMotion? peakMotionOf({required PeakFall fall}) =>
     RustLib.instance.api.crateApiPlayerPeakMotionOf(fall: fall);
 
+/// The devices `kind` can use (`domain/output.rs`'s `devices_for`): those that take its mode. None
+/// on Android, whose player has one way only.
+Future<List<OutputDevice>> outputDevices({required OutputKind kind}) =>
+    RustLib.instance.api.crateApiPlayerOutputDevices(kind: kind);
+
+/// How the song sounding reaches its device; none before it sounds there (or on the phone's
+/// player, which does not say).
+OutputNow? playerSounding() =>
+    RustLib.instance.api.crateApiPlayerPlayerSounding();
+
+/// A device the output chosen can use.
+class OutputDevice {
+  /// What the preferences keep of it (`outputDevice`).
+  final String id;
+
+  /// Its name, as the system gives it.
+  final String name;
+
+  /// Whether it is the system's default.
+  final bool default_;
+
+  const OutputDevice({
+    required this.id,
+    required this.name,
+    required this.default_,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ default_.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OutputDevice &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          default_ == other.default_;
+}
+
+/// How the song sounding reaches its device, in the words' parts (`output.now`: "Now: {format} →
+/// {device} · {rate} · {fidelity}").
+class OutputNow {
+  /// The song's format: "FLAC 24 bit · 96 kHz".
+  final String format;
+
+  /// The device's name.
+  final String device;
+
+  /// The rate the device runs at: "96 kHz".
+  final String rate;
+
+  /// How faithful the way is: "bit-perfect", "mixer" or "converted" (`output.fidelity.*`).
+  final String fidelity;
+
+  /// Whether the system says the device is a DAC of one's own.
+  final bool dac;
+
+  const OutputNow({
+    required this.format,
+    required this.device,
+    required this.rate,
+    required this.fidelity,
+    required this.dac,
+  });
+
+  @override
+  int get hashCode =>
+      format.hashCode ^
+      device.hashCode ^
+      rate.hashCode ^
+      fidelity.hashCode ^
+      dac.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OutputNow &&
+          runtimeType == other.runtimeType &&
+          format == other.format &&
+          device == other.device &&
+          rate == other.rate &&
+          fidelity == other.fidelity &&
+          dac == other.dac;
+}
+
 /// How the display spectrum's peaks move: held `hold_ms` at the highest their column reached,
 /// then falling `speed` of the height a second.
 class PeakMotion {

@@ -323,3 +323,58 @@ fn a_sound_without_a_spectrum_gives_none() {
     );
     assert_eq!(playing.spectrum(), None);
 }
+
+/// A sound that keeps the outputs it was told of.
+#[derive(Default)]
+struct Told(Mutex<Vec<OutputSettings>>);
+
+impl Sound for Told {
+    fn load(&self, _: &Path, _: &str, _: f64, _: bool) {}
+    fn set_next(&self, _: Option<(&Path, &str)>) {}
+    fn play(&self) {}
+    fn pause(&self) {}
+    fn stop(&self) {}
+    fn seek(&self, _: f64) {}
+    fn set_transition(&self, _: Way) {}
+    fn status(&self) -> Sounding {
+        Sounding::default()
+    }
+    fn configure(&self, settings: &OutputSettings) {
+        held(&self.0).push(settings.clone());
+    }
+}
+
+#[test]
+fn the_output_chosen_is_told_when_it_changes() {
+    let sound = Arc::new(Told::default());
+    let playing = {
+        let sound = Arc::clone(&sound);
+        Playing::with(
+            move |_| Box::new(sound),
+            Box::new(|_, _| File::Missing),
+            Box::new(|_| {}),
+        )
+    };
+    let told = || held(&sound.0).clone();
+    let settings = |mode, device: Option<&str>| OutputSettings {
+        mode,
+        device: device.map(String::from),
+    };
+    // As it started (shared, the system's default): nothing to tell.
+    playing.configure(OutputKind::Shared, "");
+    assert_eq!(told(), vec![]);
+    playing.configure(OutputKind::Exclusive, "");
+    playing.configure(OutputKind::Exclusive, "");
+    assert_eq!(told(), vec![settings(OutputMode::Exclusive, None)], "told once");
+    playing.configure(OutputKind::Shared, "usb-dac");
+    // Flutter has no embedded output: that choice plays shared, on the system's default.
+    playing.configure(OutputKind::Embedded, "");
+    assert_eq!(
+        told(),
+        vec![
+            settings(OutputMode::Exclusive, None),
+            settings(OutputMode::Shared, Some("usb-dac")),
+            settings(OutputMode::Shared, None),
+        ]
+    );
+}

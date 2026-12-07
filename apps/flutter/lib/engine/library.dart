@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../src/rust/api/ipod.dart' as ipod;
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/player.dart' as player;
 import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/wire.dart';
 
@@ -441,6 +442,12 @@ class LibraryModel extends ChangeNotifier {
 
   /// Where songs sent to Rockbox's library go, as kept from last time.
   Future<ipod.IpodLayout> rockboxLayout() => ipod.rockboxLayout();
+
+  /// The devices an output can use (Preferences' Sound, P7 step 8d): those that take its mode.
+  Future<List<player.OutputDevice>> outputDevices(OutputKind kind) => player.outputDevices(kind: kind);
+
+  /// How the song sounding reaches its device; null before it sounds there.
+  player.OutputNow? outputNow() => player.playerSounding();
 
   /// A send of `tracks` of the tab `root` to the iPod at `target`, as its dialog shows it.
   Future<ipod.IpodSendPlan> ipodSendPlan(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>

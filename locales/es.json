@@ -526,6 +526,7 @@
   "output.exclusive": "Nativa, exclusiva",
   "output.embedded": "Embebida",
   "output.kindHint": "La nativa reproduce cada canción a su propia frecuencia y resolución, sin remuestrear por el camino. La exclusiva además deja el dispositivo solo para jackbird: las demás apps callan mientras suena y nada cambia su frecuencia. La embebida suena como una página web, por el mezclador del sistema a su frecuencia.",
+  "output.kindHintNative": "La nativa reproduce cada canción a su propia frecuencia y resolución, sin remuestrear por el camino. La exclusiva además deja el dispositivo solo para jackbird: las demás apps callan mientras suena y nada cambia su frecuencia.",
   "output.device": "Dispositivo",
   "output.defaultDevice": "El predeterminado del sistema",
   "output.now": "Ahora: {format} → {device} · {rate} · {fidelity}",

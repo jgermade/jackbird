@@ -526,6 +526,7 @@
   "output.exclusive": "Native, exclusive",
   "output.embedded": "Embedded",
   "output.kindHint": "Native plays each song at its own rate and depth, with no resampling on the way. Exclusive also gives the device to jackbird alone: other apps are silent while it plays, and nothing changes its rate. Embedded plays as a web page does, through the system's mixer at its rate.",
+  "output.kindHintNative": "Native plays each song at its own rate and depth, with no resampling on the way. Exclusive also gives the device to jackbird alone: other apps are silent while it plays, and nothing changes its rate.",
   "output.device": "Device",
   "output.defaultDevice": "The system's default",
   "output.now": "Now: {format} → {device} · {rate} · {fidelity}",

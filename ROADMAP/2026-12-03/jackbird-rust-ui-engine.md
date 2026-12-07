@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-06 22:07 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-07 06:26 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -17,10 +17,13 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   dialog), step 5 (sources: "Open" with the folders closed lately, the welcome, "Add music"
   into a folder; no samples, as the desktop app) and step 6 (one's account and the server's
   details, the people panels, a server's folders, uploads and imports, a server's song played as
-  it comes) and step 7 (the iPod, a computer's: opened as a tab, its foot, its sheet and its eject,
-  its Rockbox library, songs sent to it and taken off) done on `claude/determined-davinci-zj57qs`,
-  not yet in a pull request. Not yet in Flutter: the deck's locate key (its faceplate has none).
-  The record's entry of 2026-12-06 22:06 UTC says where things are. F4 (iOS) is an estimate.
+  it comes), step 7 (the iPod, a computer's: opened as a tab, its foot, its sheet and its eject,
+  its Rockbox library, songs sent to it and taken off) and step 8 (what was left: the faceplate's
+  locate key, the rows' density, the display's spectrum, the output's kind and device) done on
+  `claude/determined-davinci-zj57qs`, not yet in a pull request. Left for later: the display's DAC
+  view, the mini player and the desktop's own (its title bar, mini mode, shortcuts); an Android
+  phone's bit-perfect output to a USB DAC. The record's entry of 2026-12-07 06:26 UTC says where
+  things are. F4 (iOS) is an estimate.
 
 ```mermaid
 gantt
@@ -45,5 +48,6 @@ gantt
     P7.5 Sources (Open, the welcome, Add music)        :done, p75, 2026-12-06, 1d
     P7.6 The account, the rest; a server's folders     :done, p76, 2026-12-06, 1d
     P7.7 The iPod                                      :done, p77, 2026-12-06, 1d
-    F4 iOS                                             :f4, after p77, 14d
+    P7.8 What was left (locate, rows, spectrum, output):done, p78, 2026-12-07, 1d
+    F4 iOS                                             :f4, after p78, 14d
 ```

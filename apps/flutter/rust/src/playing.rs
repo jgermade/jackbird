@@ -14,6 +14,7 @@
 //! phone's own player (Media3, `crate::phone`; P6 step 6), driven the same way.
 
 use jackbird_audio::Transition as Way;
+use jackbird_ui_engine::domain::output::{OutputKind, OutputMode, OutputSettings, settings_for};
 use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::library::{Intent, PlayerAct, QueueView, key_of};
 use std::path::{Path, PathBuf};
@@ -67,6 +68,21 @@ pub struct Sounding {
     /// Its rate (Hz) and depth (bits), when known; 0 before.
     pub rate: u32,
     pub bits: u32,
+    /// How it reaches the device, once it sounds there.
+    pub route: Option<Reaching>,
+}
+
+/// How a song reaches the device (`jackbird-audio`'s `Route`), as the interface says it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reaching {
+    /// The device's name.
+    pub device: String,
+    /// The rate the device runs at.
+    pub rate: u32,
+    /// How faithful the way is: "bit-perfect", "mixer" or "converted".
+    pub fidelity: &'static str,
+    /// Whether the system says the device is a DAC of one's own.
+    pub dac: bool,
 }
 
 /// What plays the songs: a file loaded (at a second, playing or not), the one to follow it, and
@@ -85,6 +101,9 @@ pub trait Sound: Send + Sync {
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         None
     }
+    /// The output chosen (shared or exclusive, a device or the system's default); nothing for a
+    /// sound that has one way only (the phone's player).
+    fn configure(&self, _settings: &OutputSettings) {}
 }
 
 /// A sound shared (the phone's: also told what its player says).
@@ -115,6 +134,9 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
     }
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         (**self).spectrum()
+    }
+    fn configure(&self, settings: &OutputSettings) {
+        (**self).configure(settings);
     }
 }
 
@@ -155,10 +177,29 @@ impl Sound for Device {
             codec: status.codec,
             rate: status.format.map_or(0, |format| format.rate),
             bits: status.format.map_or(0, |format| format.bits),
+            route: status.route.map(|route| Reaching {
+                device: route.device,
+                rate: route.rate,
+                fidelity: match route.fidelity {
+                    jackbird_audio::Fidelity::BitPerfect => "bit-perfect",
+                    jackbird_audio::Fidelity::Mixer => "mixer",
+                    jackbird_audio::Fidelity::Converted => "converted",
+                },
+                dac: route.dac,
+            }),
         }
     }
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         self.0.spectrum()
+    }
+    fn configure(&self, settings: &OutputSettings) {
+        self.0.configure(jackbird_audio::Settings {
+            mode: match settings.mode {
+                OutputMode::Shared => jackbird_audio::Mode::Shared,
+                OutputMode::Exclusive => jackbird_audio::Mode::Exclusive,
+            },
+            device: settings.device.clone(),
+        });
     }
 }
 
@@ -183,6 +224,9 @@ struct State {
     sound: Option<(Transition, u64)>,
     /// The track loaded is on its way: where it is to start, and whether it is to play then.
     waiting: Option<(f64, bool)>,
+    /// The output the player was told of last (none: as it started, shared on the system's
+    /// default).
+    output: Option<OutputSettings>,
 }
 
 /// Where the player is, as the app draws it.
@@ -201,6 +245,8 @@ pub struct Now {
     /// Its rate and depth, once it sounds.
     pub rate: u32,
     pub bits: u32,
+    /// How it reaches the device, once it sounds there.
+    pub route: Option<Reaching>,
     /// Why it cannot be played.
     pub failed: Option<String>,
 }
@@ -485,6 +531,28 @@ impl Playing {
         self.player.spectrum()
     }
 
+    /// The output Preferences chose (`kind`, `device`: empty for the system's default), as the
+    /// desktop app's `applyOutput`: the player told when it changes (the song sounding goes on
+    /// where it was). Flutter has no embedded output: that choice plays shared.
+    pub fn configure(&self, kind: OutputKind, device: &str) {
+        let device = (!device.is_empty()).then_some(device);
+        let settings = settings_for(kind, device).unwrap_or(OutputSettings {
+            mode: OutputMode::Shared,
+            device: device.map(String::from),
+        });
+        let mut state = held(&self.state);
+        // As it started (shared, the system's default), it is not told again.
+        let was = state.output.clone().unwrap_or(OutputSettings {
+            mode: OutputMode::Shared,
+            device: None,
+        });
+        state.output = Some(settings.clone());
+        drop(state);
+        if settings != was {
+            self.player.configure(&settings);
+        }
+    }
+
     /// Where it is.
     pub fn now(&self) -> Now {
         let state = held(&self.state);
@@ -495,6 +563,7 @@ impl Playing {
             codec,
             rate,
             bits,
+            route,
             ..
         } = self.player.status();
         // What the player says of another track (the one before, until the new one sounds) is not shown.
@@ -507,6 +576,7 @@ impl Playing {
             codec: codec.filter(|_| sounding),
             rate: if sounding { rate } else { 0 },
             bits: if sounding { bits } else { 0 },
+            route: route.filter(|_| sounding),
             failed: state.failed.clone(),
         }
     }

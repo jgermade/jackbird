@@ -195,6 +195,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind dco_decode_box_autoadd_output_kind(dynamic raw);
 
   @protected
+  OutputNow dco_decode_box_autoadd_output_now(dynamic raw);
+
+  @protected
   PeakFall dco_decode_box_autoadd_peak_fall(dynamic raw);
 
   @protected
@@ -552,6 +555,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moved> dco_decode_list_moved(dynamic raw);
 
   @protected
+  List<OutputDevice> dco_decode_list_output_device(dynamic raw);
+
+  @protected
   List<PhoneSong> dco_decode_list_phone_song(dynamic raw);
 
   @protected
@@ -765,6 +771,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind? dco_decode_opt_box_autoadd_output_kind(dynamic raw);
 
   @protected
+  OutputNow? dco_decode_opt_box_autoadd_output_now(dynamic raw);
+
+  @protected
   PeakFall? dco_decode_opt_box_autoadd_peak_fall(dynamic raw);
 
   @protected
@@ -858,7 +867,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw);
 
   @protected
+  OutputDevice dco_decode_output_device(dynamic raw);
+
+  @protected
   OutputKind dco_decode_output_kind(dynamic raw);
+
+  @protected
+  OutputNow dco_decode_output_now(dynamic raw);
 
   @protected
   Pane dco_decode_pane(dynamic raw);
@@ -1264,6 +1279,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind sse_decode_box_autoadd_output_kind(SseDeserializer deserializer);
 
   @protected
+  OutputNow sse_decode_box_autoadd_output_now(SseDeserializer deserializer);
+
+  @protected
   PeakFall sse_decode_box_autoadd_peak_fall(SseDeserializer deserializer);
 
   @protected
@@ -1653,6 +1671,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moved> sse_decode_list_moved(SseDeserializer deserializer);
 
   @protected
+  List<OutputDevice> sse_decode_list_output_device(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PhoneSong> sse_decode_list_phone_song(SseDeserializer deserializer);
 
   @protected
@@ -1910,6 +1933,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  OutputNow? sse_decode_opt_box_autoadd_output_now(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PeakFall? sse_decode_opt_box_autoadd_peak_fall(SseDeserializer deserializer);
 
   @protected
@@ -2033,7 +2061,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer);
 
   @protected
+  OutputDevice sse_decode_output_device(SseDeserializer deserializer);
+
+  @protected
   OutputKind sse_decode_output_kind(SseDeserializer deserializer);
+
+  @protected
+  OutputNow sse_decode_output_now(SseDeserializer deserializer);
 
   @protected
   Pane sse_decode_pane(SseDeserializer deserializer);
@@ -2519,6 +2553,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_output_kind(
     OutputKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_output_now(
+    OutputNow self,
     SseSerializer serializer,
   );
 
@@ -3021,6 +3061,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moved(List<Moved> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_output_device(
+    List<OutputDevice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_phone_song(
     List<PhoneSong> self,
     SseSerializer serializer,
@@ -3354,6 +3400,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_output_now(
+    OutputNow? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_peak_fall(
     PeakFall? self,
     SseSerializer serializer,
@@ -3519,7 +3571,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_output_device(OutputDevice self, SseSerializer serializer);
+
+  @protected
   void sse_encode_output_kind(OutputKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_output_now(OutputNow self, SseSerializer serializer);
 
   @protected
   void sse_encode_pane(Pane self, SseSerializer serializer);
