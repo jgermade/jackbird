@@ -26,8 +26,10 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   CI, by hand: the server's folder, a folder of the phone written to, playing in the background)
   done; 9c (the phone's player's rest: the song's tags and cover on the notification, the
   display's spectrum, bit-perfect to a USB DAC in Preferences) done and passed in the emulator;
-  9d (what Tauri's app kept) done: the owner chose to start anew, nothing carried over; next, the
-  release (9e), once the owner has tried the Flutter APK on their phone. Left for later: the display's DAC view, the mini player
+  9d (what Tauri's app kept) done: the owner chose to start anew, nothing carried over; 9e, for
+  now: the release carries both APKs, Tauri's and the Flutter app's, the same app
+  (`es.germade.jackbird`); Tauri's is to be dropped once the owner says the Flutter one takes its
+  place. Left for later: the display's DAC view, the mini player
   and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
 

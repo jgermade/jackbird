@@ -142,8 +142,10 @@ off, with its controls in the notification and on the lock screen.
 3. Updating: install the new APK over the old one. An APK named `…-testkey.apk` was signed
    with a key made for that build: remove the app before installing the next one.
 
-The two APKs are the same app, so installing one replaces the other. Each keeps its own settings
-and open folders: the Flutter one starts anew the first time, with its folders opened again from
-**Open**, and going back to the other finds its own as it left them.
+The two APKs are the same app, so installing one replaces the other. That holds when both are
+signed with the release key; two `…-testkey.apk` ones each have their own key, so remove the app
+first. Each keeps its own settings and open folders: the Flutter one starts anew the first time,
+with its folders opened again from **Open**, and going back to the other finds its own as it left
+them.
 
 Android 7 or later. It is not in Google Play.

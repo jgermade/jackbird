@@ -48,7 +48,8 @@ and emulators (x86_64). For now there are two of the same app, `es.germade.jackb
   to take its place.
 
 Both are signed with the same key and have the same version, so installing one replaces the
-other. Each keeps its own settings and tabs apart: going back to the other finds its own as it
+other. Without the keystore below, each is signed with a key of its own run, and the app has to be
+removed first. Each keeps its own settings and tabs apart: going back to the other finds its own as it
 left them.
 
 The workflow also runs by hand (**Actions → phone-release → Run workflow**, on any branch) and on
