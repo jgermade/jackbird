@@ -5,11 +5,11 @@
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:flutter/widgets.dart' show Image, Size, ValueKey;
+import 'package:flutter/widgets.dart' show Image, Offset, Size, ValueKey;
 import 'package:jackbird/deck/key.dart' show DeckKey;
 import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jackbird/deck/list_row.dart' show SelectBox;
+import 'package:jackbird/deck/list_row.dart' show ListRow, SelectBox;
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart' hide TextField;
@@ -463,7 +463,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('B').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Album A'));
+    // The open level: its ‹ leaves it, the rest of it shows it in Details; under it, not indented.
+    expect(find.byKey(const ValueKey('levels')), findsOneWidget);
+    expect(tester.widget<ListRow>(find.byKey(const ValueKey('row:a/1.mp3'))).depth, 0);
+    await tester.tap(find.byKey(const ValueKey('leave:a')));
     await tester.tap(find.text('First song'));
     await tester.pumpAndSettle();
     expect(model.sent, [
@@ -472,5 +475,12 @@ void main() {
       const LibraryIntent.currentRow(row: 'a/1.mp3'),
     ]);
     expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in');
+    await tester.fling(find.byKey(const ValueKey('panes')), const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+    model.sent.clear();
+    await tester.tap(find.text('Album A'));
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.currentRow(row: 'a')]);
+    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in again');
   }, skip: lib == null);
 }

@@ -174,13 +174,17 @@ class ViewKeys extends StatelessWidget {
   }
 }
 
-/// One of the shelf's rows as the Deck draws it.
+/// One of the shelf's rows as the Deck draws it: at `depth` if given (a phone's, none); an open
+/// level's (`level`), open, not indented, its picture's frame only where it has a picture, and
+/// never current.
 Widget shelfRow(
   BuildContext context,
   LibraryModel model,
   TreeRow row, {
   required VoidCallback onSelect,
   VoidCallback? onToggle,
+  int? depth,
+  bool level = false,
 }) {
   final root = model.active;
   final song = row.kind == TreeRowKind.track;
@@ -192,10 +196,10 @@ Widget shelfRow(
     child: ListRow(
       key: ValueKey('row:${row.key}'),
       folder: !song,
-      depth: row.depth,
-      expanded: row.expanded ?? false,
+      depth: level ? 0 : depth ?? row.depth,
+      expanded: level || (row.expanded ?? false),
       chosen: track != null && (root?.selected.contains(track) ?? false),
-      current: row.key == root?.activeRowKey,
+      current: !level && row.key == root?.activeRowKey,
       lead: song ? (row.trackNumber ?? '') : '',
       label: row.label,
       sub: song ? (row.artist ?? '') : (row.sub ?? ''),
@@ -205,7 +209,7 @@ Widget shelfRow(
       selectable: song,
       glyph: glyphOf(row),
       cover: coverImage(root?.id, row.cover),
-      framed: row.framed ?? false,
+      framed: !level && (row.framed ?? false),
       round: row.round ?? false,
       onSelect: onSelect,
       onToggle: onToggle,
@@ -295,7 +299,10 @@ class _TreeState extends State<Tree> with RevealsRows {
   }
 }
 
-/// A phone's levels: the folders open, from the top one down, then what the last holds.
+/// A phone's levels (`library.html`): the folders open, from the top one down, on the sunken band
+/// under the head, then what the last holds, not indented, scrolling under them. An open level has
+/// two zones: its ‹ leaves it (the ones under it closing too), the rest of it shows it in Details.
+/// A folder's row enters it; a song, or a folder with nothing to enter, shows in Details.
 class Levels extends StatefulWidget {
   const Levels({super.key, required this.model, this.onShown});
   final LibraryModel model;
@@ -312,38 +319,115 @@ class _LevelsState extends State<Levels> with RevealsRows {
     final onShown = widget.onShown;
     final open = model.levels.open;
     final rows = model.levels.rows;
+    final tone = context.tone;
     final extent = context.rem(context.rows.rowTwo);
-    follow(model, [...open, ...rows], extent);
-    return ListView.builder(
-      key: const ValueKey('shelf-levels'),
-      controller: scroller,
-      itemExtent: extent,
-      itemCount: open.length + rows.length,
-      itemBuilder: (context, index) {
-        if (index < open.length) {
-          final row = open[index];
-          return shelfRow(
-            context,
-            model,
-            row,
-            onSelect: () => model.send(engine.LibraryIntent.leaveLevel(row: row.key)),
-          );
-        }
-        final row = rows[index - open.length];
-        return shelfRow(
-          context,
-          model,
-          row,
-          onSelect: () {
-            if (row.kind == TreeRowKind.album && row.leaf != true) {
-              model.send(engine.LibraryIntent.enterLevel(row: row.key));
-              return;
-            }
-            model.send(engine.LibraryIntent.currentRow(row: row.key));
-            onShown?.call();
-          },
-        );
-      },
+    follow(model, rows, extent);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (open.isNotEmpty)
+          DecoratedBox(
+            key: const ValueKey('levels'),
+            decoration: BoxDecoration(
+              color: tone.sunken,
+              border: Border(bottom: BorderSide(color: tone.border)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (at, row) in open.indexed)
+                  SizedBox(
+                    height: extent,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LevelBack(
+                          key: ValueKey('leave:${row.key}'),
+                          label: words('tree.leave', {'title': row.label}),
+                          // Each ‹ a step right of the one above it, the group centred.
+                          shift: (at - (open.length - 1) / 2) * context.rem(.625),
+                          onLeave: () => model.send(engine.LibraryIntent.leaveLevel(row: row.key)),
+                        ),
+                        Expanded(
+                          child: shelfRow(
+                            context,
+                            model,
+                            row,
+                            level: true,
+                            onSelect: () {
+                              model.send(engine.LibraryIntent.currentRow(row: row.key));
+                              onShown?.call();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: ListView.builder(
+            key: const ValueKey('shelf-levels'),
+            controller: scroller,
+            itemExtent: extent,
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              return shelfRow(
+                context,
+                model,
+                row,
+                depth: 0,
+                onSelect: () {
+                  if (row.kind == TreeRowKind.album && row.leaf != true) {
+                    model.send(engine.LibraryIntent.enterLevel(row: row.key));
+                    return;
+                  }
+                  model.send(engine.LibraryIntent.currentRow(row: row.key));
+                  onShown?.call();
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An open level's way back: a zone as wide on every level (a golden rectangle on the row's
+/// height), a little lighter than the band, its ‹ moved by `shift` (how deep the level is).
+class LevelBack extends StatelessWidget {
+  const LevelBack({super.key, required this.label, required this.shift, required this.onLeave});
+  final String label;
+  final double shift;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onLeave,
+        child: Container(
+          width: context.rem(context.rows.rowTwo) * 1.618,
+          color: tone.surface,
+          alignment: Alignment.center,
+          child: Transform.translate(
+            offset: Offset(shift, 0),
+            child: Glyph(
+              '<path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+              size: 1,
+              color: tone.fgMuted,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
