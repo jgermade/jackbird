@@ -9,7 +9,8 @@
 //! sounding reaches its device.
 //!
 //! While it plays, the display draws its spectrum: the player's bins made into the display's bands
-//! as the page makes them (`domain/spectrum.rs`, P7 step 8c); the phone's player gives none.
+//! as the page makes them (`domain/spectrum.rs`, P7 step 8c); the phone's player's are the ones
+//! its plugin last gave (P7 step 9c).
 //!
 //! It plays to the system's default output, shared (the `device` feature, as the desktop app);
 //! `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines
@@ -92,8 +93,8 @@ pub fn player_seek(seconds: f64) -> Result<(), String> {
 }
 
 /// The display's spectrum: `bands` levels from 0 to 1, low first, as the page draws them (40 Hz to
-/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds, or where the
-/// player gives no spectrum (the phone's).
+/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds (on the phone,
+/// until its plugin has given some: `crate::api::phone::phone_spectrum`).
 #[frb(sync)]
 pub fn player_spectrum(bands: u32) -> Option<Vec<f64>> {
     let (bins, rate) = bridge().ok()?.playing.spectrum()?;
@@ -107,10 +108,10 @@ pub fn player_spectrum(bands: u32) -> Option<Vec<f64>> {
     ))
 }
 
-/// Whether this player gives a spectrum: not the phone's (it shows the song's format instead).
+/// Whether this player gives a spectrum: every one does now, the phone's too (P7 step 9c).
 #[frb(sync)]
 pub fn player_has_spectrum() -> bool {
-    cfg!(not(target_os = "android"))
+    true
 }
 
 /// How the display spectrum's peaks move: held `hold_ms` at the highest their column reached,
@@ -192,8 +193,8 @@ pub struct OutputNow {
     pub dac: bool,
 }
 
-/// How the song sounding reaches its device; none before it sounds there (or on the phone's
-/// player, which does not say).
+/// How the song sounding reaches its device; none before it sounds there (the phone's player says
+/// it with what the song sounds as: its own output or a USB DAC, P7 step 9c).
 #[frb(sync)]
 pub fn player_sounding() -> Option<OutputNow> {
     let now = bridge().ok()?.playing.now();

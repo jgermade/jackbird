@@ -324,9 +324,9 @@ fn a_sound_without_a_spectrum_gives_none() {
     assert_eq!(playing.spectrum(), None);
 }
 
-/// A sound that keeps the outputs it was told of.
+/// A sound that keeps the outputs it was told of, and whether bit-perfect.
 #[derive(Default)]
-struct Told(Mutex<Vec<OutputSettings>>);
+struct Told(Mutex<Vec<OutputSettings>>, Mutex<Vec<bool>>);
 
 impl Sound for Told {
     fn load(&self, _: &Path, _: &str, _: f64, _: bool) {}
@@ -341,6 +341,9 @@ impl Sound for Told {
     }
     fn configure(&self, settings: &OutputSettings) {
         held(&self.0).push(settings.clone());
+    }
+    fn set_bit_perfect(&self, on: bool) {
+        held(&self.1).push(on);
     }
 }
 
@@ -377,4 +380,26 @@ fn the_output_chosen_is_told_when_it_changes() {
             settings(OutputMode::Shared, None),
         ]
     );
+}
+
+#[test]
+fn bit_perfect_is_told_once_the_preferences_come_then_when_it_changes() {
+    let sound = Arc::new(Told::default());
+    let playing = {
+        let sound = Arc::clone(&sound);
+        Playing::with(
+            move |_| Box::new(sound),
+            Box::new(|_, _| File::Missing),
+            Box::new(|_| {}),
+        )
+    };
+    let told = || held(&sound.1).clone();
+    // Off, as the preferences first come: told (the page's player is told at start too).
+    playing.bit_perfect(false);
+    playing.bit_perfect(false);
+    assert_eq!(told(), vec![false]);
+    playing.bit_perfect(true);
+    playing.bit_perfect(true);
+    playing.bit_perfect(false);
+    assert_eq!(told(), vec![false, true, false]);
 }

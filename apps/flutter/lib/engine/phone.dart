@@ -4,7 +4,7 @@
 // (android/app/src/main/kotlin/…/PlayerChannel.kt, over crates/player/android/core, which Tauri's
 // plugin drives too). The player's calls are handed to the plugin's channel here, in order, and
 // what the plugin says goes back; a folder's calls go at once, each answer given back to the
-// thread waiting for it.
+// thread waiting for it. The player's spectrum is asked as the display draws it (P7 step 9c).
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -22,7 +22,15 @@ import '../src/rust/api/phone.dart';
       {'method': ask.method, 'tree': ask.tree, 'path': ask.path, 'to': ask.to, 'data': ask.data, 'write': ask.write},
     );
   }
-  Map<String, Object?> song(PhoneSong song) => {'key': song.key, 'url': song.url, 'title': song.title};
+  // What the notification and the lock screen show, as the page sends it (PhonePlayer's Song).
+  Map<String, Object?> song(PhoneSong song) => {
+    'key': song.key,
+    'url': song.url,
+    'title': song.title,
+    'artist': song.artist,
+    'album': song.album,
+    'cover': song.cover,
+  };
   return switch (call) {
     PhoneCall_SetQueue(:final songs, :final at, :final play) => (
       'setQueue',
@@ -34,6 +42,7 @@ import '../src/rust/api/phone.dart';
     PhoneCall_Seek(:final seconds) => ('seek', {'seconds': seconds}),
     PhoneCall_Stop() => ('stop', null),
     PhoneCall_SetTransition(:final crossfade) => ('setTransition', {'crossfade': crossfade}),
+    PhoneCall_SetOutput(:final bitPerfect) => ('setOutput', {'bitPerfect': bitPerfect}),
     PhoneCall_Folder() => throw StateError('answered above'),
   };
 }
@@ -60,6 +69,15 @@ PhoneEvent? phoneEventOf(Object? said) {
       codec: '${said['codec'] ?? ''}',
       rate: ((said['format'] as Map?)?['rate'] as num?)?.toInt() ?? 0,
       bits: ((said['format'] as Map?)?['bits'] as num?)?.toInt() ?? 0,
+      route: switch (said['route']) {
+        final Map route => PhoneRoute(
+          device: '${route['device'] ?? ''}',
+          rate: (route['rate'] as num?)?.toInt() ?? 0,
+          fidelity: '${route['fidelity'] ?? ''}',
+        ),
+        _ => null,
+      },
+      offered: '${said['offered'] ?? ''}',
     ),
     _ => null,
   };
@@ -91,9 +109,83 @@ FolderAnswer folderAnswerOf(Object? said) {
   );
 }
 
-/// Android's folder picker: the folder chosen (kept for good), its `content://` address; none if
-/// the person chose none.
-Future<String?> pickPhoneFolder() => const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder');
+/// What the phone's player says, as the engine hears it, for whoever else listens (the phone's
+/// check, lib/phone_check.dart): the channel's stream has one listener, the engine's.
+final StreamController<PhoneEvent> _heard = StreamController<PhoneEvent>.broadcast();
+Stream<PhoneEvent> get phoneEvents => _heard.stream;
+
+/// The phone's player's spectrum (`Spectrum.kt`'s bins, as bytes, and its rate), asked of the
+/// plugin as the page asks it (src/lib/phone-audio.ts): when the display reads the spectrum (on its
+/// frames, while the music plays and the app is seen), at most every 25 ms, one call at a time
+/// (an answer can take longer than 25 ms, and calls asked meanwhile would each be answered later
+/// than the one before), outside the player's calls (it changes nothing). Each answer is handed to
+/// the engine's player (`give`), whose spectrum the display draws: the last answer.
+class PhoneSpectrum {
+  PhoneSpectrum({required this.ask, required this.give, Duration Function()? now}) : _now = now ?? _sinceStart;
+
+  /// The plugin's answer (`{ bins, rate }`).
+  final Future<Object?> Function() ask;
+
+  /// The bins (none: nothing heard) and the rate (0: not given).
+  final void Function(Uint8List? bins, int rate) give;
+  final Duration Function() _now;
+  bool _asking = false;
+  Duration? _asked;
+
+  static const every = Duration(milliseconds: 25);
+
+  /// The next answer asked for, unless one is on its way or the last was asked under 25 ms ago.
+  void call() {
+    final now = _now();
+    if (_asking || (_asked != null && now - _asked! < every)) return;
+    _asking = true;
+    _asked = now;
+    unawaited(
+      ask()
+          .then(
+            (said) {
+              if (said is! Map) return;
+              final bins = said['bins'];
+              give(bins is Uint8List ? bins : null, (said['rate'] as num?)?.toInt() ?? 0);
+            },
+            onError: (Object _) {
+              // The spectrum is the display's decoration: one not given leaves the last one.
+            },
+          )
+          .whenComplete(() => _asking = false),
+    );
+  }
+}
+
+final Stopwatch _clock = Stopwatch()..start();
+Duration _sinceStart() => _clock.elapsed;
+
+/// On Android, the phone's player's spectrum asked (`PhoneSpectrum`); nothing elsewhere.
+final PhoneSpectrum? phoneSpectrumAsker = Platform.isAndroid
+    ? PhoneSpectrum(
+        ask: () => const MethodChannel('jackbird/player').invokeMethod<Object?>('spectrum'),
+        give: (bins, rate) => phoneSpectrum(bins: bins, rate: rate),
+      )
+    : null;
+
+/// What the phone's player can do (PhonePlayer's `outputInfo`): play bit-perfect to a USB DAC
+/// (Android 14 and later), and the DAC connected, if any.
+typedef PhoneOutput = ({bool possible, String? usb});
+
+/// The plugin's answer as a `PhoneOutput` (none, or not one: it cannot).
+PhoneOutput phoneOutputOf(Object? said) =>
+    said is Map ? (possible: said['bitPerfect'] == true, usb: said['usb'] as String?) : (possible: false, usb: null);
+
+/// What the phone's player can do now (Preferences asks it as it opens, as the page does).
+Future<PhoneOutput> phoneOutputInfo() =>
+    const MethodChannel('jackbird/player')
+        .invokeMethod<Object?>('outputInfo')
+        .then(phoneOutputOf, onError: (Object _) => phoneOutputOf(null));
+
+/// Android's folder picker, opened at `initial` (a `content://` address) if given: the folder
+/// chosen (kept for good), its `content://` address; none if the person chose none.
+Future<String?> pickPhoneFolder({String? initial}) =>
+    const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder', {'initial': initial});
 
 /// On Android, the engine's player's calls handed to the plugin, one after the other, and what the
 /// plugin says handed back; elsewhere, nothing (the desktop's player plays). Before the library
@@ -104,7 +196,9 @@ void startPhone() {
   const events = EventChannel('jackbird/player/events');
   events.receiveBroadcastStream().listen((said) {
     final event = phoneEventOf(said);
-    if (event != null) unawaited(phoneHeard(event: event));
+    if (event == null) return;
+    unawaited(phoneHeard(event: event));
+    _heard.add(event);
   });
   var last = Future<void>.value();
   phoneCalls().listen((call) {
@@ -125,6 +219,9 @@ void startPhone() {
       } on PlatformException catch (error) {
         // The player says why it failed in its events; the call's failure is only noted.
         debugPrint('jackbird/player $method: ${error.message}');
+      } catch (error) {
+        // Any other failure noted too: one left to fail the chain would drop every call after it.
+        debugPrint('jackbird/player $method: $error');
       }
     });
   });

@@ -4,15 +4,17 @@
 // part. The folder is read natively (`rust/src/api/library.rs`); F1 draws these.
 
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' show File, Platform;
 
 import 'package:flutter/foundation.dart';
 
 import '../src/rust/api/ipod.dart' as ipod;
+import '../src/rust/api/phone.dart' as phone;
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/player.dart' as player;
 import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/wire.dart';
+import 'phone.dart' show PhoneOutput, phoneOutputInfo;
 
 /// The language the person chose in Preferences ("en", "es"), or "" for the system's: what
 /// `language()` (library/frame.dart) reads.
@@ -448,6 +450,16 @@ class LibraryModel extends ChangeNotifier {
 
   /// How the song sounding reaches its device; null before it sounds there.
   player.OutputNow? outputNow() => player.playerSounding();
+
+  /// Whether the songs play in the phone's player (Android): Preferences' output is then the
+  /// phone's (bit-perfect to a USB DAC, P7 step 9c).
+  bool get onPhone => Platform.isAndroid;
+
+  /// What the phone's player can do: bit-perfect (Android 14 and later), and the DAC connected.
+  Future<PhoneOutput> phoneOutput() => phoneOutputInfo();
+
+  /// The formats the USB DAC takes bit-perfect, as the phone's player said last ('': none said).
+  String phoneOffered() => phone.phoneOffered();
 
   /// A send of `tracks` of the tab `root` to the iPod at `target`, as its dialog shows it.
   Future<ipod.IpodSendPlan> ipodSendPlan(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>

@@ -10,9 +10,16 @@
 //! player goes on to by itself (without a gap, or crossfading: PlayerService), saying so
 //! (`Advance`). Where it is, it says when it changes (`State`); in between, the position is
 //! worked out from the time gone by while it plays.
+//!
+//! Bit-perfect to a USB DAC is the preferences' (P7 step 9c): the player is told when it changes,
+//! and says how each song reaches the device (`Sounding`'s route), kept for the status.
+//!
+//! Its spectrum (P7 step 9c) is the plugin's (`Spectrum.kt`'s bins), asked by Dart as the display
+//! draws (`lib/engine/phone.dart`'s `PhoneSpectrum`) and handed here: the last one given is the
+//! player's, until it stops.
 
-use crate::api::phone::{PhoneCall, PhoneEvent, PhoneSong};
-use crate::playing::{Hear, Heard, Sound, Sounding};
+use crate::api::phone::{PhoneCall, PhoneEvent, PhoneRoute, PhoneSong};
+use crate::playing::{Hear, Heard, Reaching, Sound, Sounding};
 use jackbird_audio::Transition as Way;
 use std::path::Path;
 use std::sync::Mutex;
@@ -20,6 +27,20 @@ use std::time::Instant;
 
 /// Sends a call to the phone's player.
 pub type Calls = Box<dyn Fn(PhoneCall) + Send + Sync>;
+
+/// A song as the library knows it (P7 step 9c): what the notification and the lock screen show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Described {
+    /// Its title (empty: none, the file's name shown instead), artist and album.
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    /// Its cover, as a data URL.
+    pub cover: Option<String>,
+}
+
+/// How a song (its key, `root:track`) is described; none for one the library does not know.
+pub type Describe = Box<dyn Fn(&str) -> Option<Described> + Send + Sync>;
 
 #[derive(Default)]
 struct Kept {
@@ -30,12 +51,18 @@ struct Kept {
     /// Where it is, as the player said last, and when.
     sounding: Sounding,
     said: Option<Instant>,
+    /// The spectrum last given (bins 0–255, low first) and the rate it was worked out at.
+    bins: Option<Vec<u8>>,
+    bins_rate: u32,
+    /// The formats the USB DAC takes bit-perfect, as the player said last.
+    offered: String,
 }
 
 /// The phone's player, driven by calls.
 pub struct Phone {
     calls: Calls,
     hear: Hear,
+    describe: Describe,
     kept: Mutex<Kept>,
 }
 
@@ -43,9 +70,9 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// A song for the player: its file's name as its title (until the queue carries its tags); a
-/// server's song, played at its address, by its path's.
-fn song(file: &Path, key: &str) -> PhoneSong {
+/// A song's file's name, as its title when its tags have none: a server's song, played at its
+/// address, by its path's.
+fn file_name(file: &Path, key: &str) -> String {
     let url = file.to_string_lossy();
     let named = if url.starts_with("http://") || url.starts_with("https://") {
         let track = key.split_once(':').map_or(key, |(_, track)| track);
@@ -53,21 +80,51 @@ fn song(file: &Path, key: &str) -> PhoneSong {
     } else {
         file.file_stem()
     };
-    let title = named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned());
-    PhoneSong {
-        key: key.to_string(),
-        url: file.to_string_lossy().into_owned(),
-        title,
+    named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned())
+}
+
+/// How a song reaches the device, as the interface says it: the phone's own output is not a DAC
+/// (the page's `soundingDac`); an unknown way, Android's mixer.
+fn reaching(route: PhoneRoute) -> Reaching {
+    Reaching {
+        dac: route.device != "Android",
+        device: route.device,
+        rate: route.rate,
+        fidelity: match route.fidelity.as_str() {
+            "bit-perfect" => "bit-perfect",
+            "volume" => "volume",
+            _ => "mixer",
+        },
     }
 }
 
 impl Phone {
-    /// The phone's player, sent its calls by `calls`, telling what it hears to `hear`.
-    pub fn new(calls: Calls, hear: Hear) -> Phone {
+    /// The phone's player, sent its calls by `calls`, telling what it hears to `hear`, its songs
+    /// described by `describe`.
+    pub fn new(calls: Calls, hear: Hear, describe: Describe) -> Phone {
         Phone {
             calls,
             hear,
+            describe,
             kept: Mutex::new(Kept::default()),
+        }
+    }
+
+    /// A song for the player: its tags as the library has them (as the page sends them), its
+    /// file's name for a title when they have none.
+    fn song(&self, file: &Path, key: &str) -> PhoneSong {
+        let described = (self.describe)(key).unwrap_or_default();
+        PhoneSong {
+            key: key.to_string(),
+            url: file.to_string_lossy().into_owned(),
+            title: if described.title.trim().is_empty() {
+                file_name(file, key)
+            } else {
+                described.title
+            },
+            artist: described.artist,
+            album: described.album,
+            cover: described.cover,
         }
     }
 
@@ -83,10 +140,11 @@ impl Phone {
                     duration,
                 } => {
                     if key.is_some() && key != kept.sounding.key {
-                        // Another song: what it sounds as is told again.
+                        // Another song: what it sounds as, and how, is told again.
                         kept.sounding.codec = None;
                         kept.sounding.rate = 0;
                         kept.sounding.bits = 0;
+                        kept.sounding.route = None;
                     }
                     kept.sounding.key = key;
                     kept.sounding.playing = playing;
@@ -118,18 +176,42 @@ impl Phone {
                     key.or_else(|| kept.key.clone())
                         .map(|key| Heard::Failed { key, message })
                 }
-                PhoneEvent::Sounding { key, codec, rate, bits } => {
+                PhoneEvent::Sounding {
+                    key,
+                    codec,
+                    rate,
+                    bits,
+                    route,
+                    offered,
+                } => {
                     if kept.sounding.key.as_ref() == Some(&key) {
                         kept.sounding.codec = Some(codec);
                         kept.sounding.rate = rate;
                         kept.sounding.bits = bits;
+                        kept.sounding.route = route.map(reaching);
                     }
+                    kept.offered = offered;
                     None
                 }
             }
         };
         if let Some(heard) = tell {
             (self.hear)(heard);
+        }
+    }
+
+    /// The formats the USB DAC takes bit-perfect, as the player said last ("": none said).
+    pub fn offered(&self) -> String {
+        held(&self.kept).offered.clone()
+    }
+
+    /// The spectrum the player gave: its bins, none while nothing is heard; the rate they were
+    /// worked out at (0: the one given before).
+    pub fn spectrum_given(&self, bins: Option<Vec<u8>>, rate: u32) {
+        let mut kept = held(&self.kept);
+        kept.bins = bins;
+        if rate > 0 {
+            kept.bins_rate = rate;
         }
     }
 }
@@ -148,7 +230,7 @@ impl Sound for Phone {
             kept.said = Some(Instant::now());
         }
         (self.calls)(PhoneCall::SetQueue {
-            songs: vec![song(file, key)],
+            songs: vec![self.song(file, key)],
             at,
             play,
         });
@@ -157,7 +239,7 @@ impl Sound for Phone {
     fn set_next(&self, next: Option<(&Path, &str)>) {
         held(&self.kept).next = next.map(|(_, key)| key.to_string());
         (self.calls)(PhoneCall::SetUpcoming {
-            songs: next.map(|(file, key)| song(file, key)).into_iter().collect(),
+            songs: next.map(|(file, key)| self.song(file, key)).into_iter().collect(),
         });
     }
 
@@ -190,6 +272,16 @@ impl Sound for Phone {
             Way::Normal | Way::Gapless => 0.0,
         };
         (self.calls)(PhoneCall::SetTransition { crossfade });
+    }
+
+    fn set_bit_perfect(&self, on: bool) {
+        (self.calls)(PhoneCall::SetOutput { bit_perfect: on });
+    }
+
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        let kept = held(&self.kept);
+        let bins = kept.bins.clone()?;
+        (kept.bins_rate > 0).then_some((bins, kept.bins_rate))
     }
 
     fn status(&self) -> Sounding {

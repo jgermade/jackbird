@@ -161,6 +161,80 @@ void main() {
     expect((sent.outputDevice, sent.output), ('usb', null), reason: 'only the field changed');
   }, skip: lib == null);
 
+  testWidgets("The output, on the phone: what sounds now, bit-perfect to a USB DAC, the DAC and what it takes", (
+    tester,
+  ) async {
+    final model = Heard()
+      ..phone = true
+      ..phoneCan = (possible: true, usb: 'USB Audio DAC')
+      ..offered = '16/24 bit · 44.1–192 kHz'
+      ..sounding = const OutputNow(
+        format: 'FLAC 24 bit · 96 kHz',
+        device: 'USB Audio DAC',
+        rate: '96 kHz',
+        fidelity: 'volume',
+        dac: true,
+      )
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('open-preferences')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preferences-section:sound')));
+    await tester.pumpAndSettle();
+
+    // Not a computer's output: no kind, no device.
+    expect(find.byKey(const ValueKey('output-kind:shared')), findsNothing);
+    expect(find.byKey(const ValueKey('output-device:')), findsNothing);
+    expect(find.textContaining('Now: FLAC 24 bit · 96 kHz → USB Audio DAC · 96 kHz'), findsOneWidget);
+    expect(find.text('USB DAC: USB Audio DAC'), findsOneWidget);
+    // What the DAC takes, only once bit-perfect is on.
+    expect(find.textContaining('16/24 bit'), findsNothing);
+    expect(model.phoneAsked, 1, reason: 'asked as the panel opens');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('bit-perfect')));
+    await tester.tap(find.byKey(const ValueKey('bit-perfect')));
+    expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.bitPerfect, isTrue);
+    model.apply([LibraryPatch.preferences(preferences: preferences(bitPerfect: true), saved: '{}')]);
+    await tester.pumpAndSettle();
+    expect(find.text('The DAC takes bit-perfect: 16/24 bit · 44.1–192 kHz'), findsOneWidget);
+    expect(model.phoneAsked, 1, reason: 'not asked again as it is drawn again');
+  }, skip: lib == null);
+
+  testWidgets('The output, on a phone that cannot: bit-perfect greyed, Android 14 said', (tester) async {
+    final model = Heard()
+      ..phone = true
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('open-preferences')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preferences-section:sound')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('output-now')), findsNothing, reason: 'nothing sounds');
+    expect(find.text('Bit-perfect output needs Android 14 or later.'), findsOneWidget);
+    // Neither the DAC nor its absence said: it cannot be anyway.
+    expect(find.textContaining('USB DAC:'), findsNothing);
+    expect(find.text('No USB DAC connected.'), findsNothing);
+    final sent = model.sent.length;
+    await tester.ensureVisible(find.byKey(const ValueKey('bit-perfect')));
+    await tester.tap(find.byKey(const ValueKey('bit-perfect')));
+    expect(model.sent, hasLength(sent), reason: 'greyed: nothing sent');
+  }, skip: lib == null);
+
   testWidgets('The rows as tall as the density chosen (helpers/density.ts)', (tester) async {
     final model = Heard()
       ..apply([

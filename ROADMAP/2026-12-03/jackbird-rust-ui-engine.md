@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-07 06:26 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-07 14:52 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -19,11 +19,19 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   details, the people panels, a server's folders, uploads and imports, a server's song played as
   it comes), step 7 (the iPod, a computer's: opened as a tab, its foot, its sheet and its eject,
   its Rockbox library, songs sent to it and taken off) and step 8 (what was left: the faceplate's
-  locate key, the rows' density, the display's spectrum, the output's kind and device) done on
-  `claude/determined-davinci-zj57qs`, not yet in a pull request. Left for later: the display's DAC
-  view, the mini player and the desktop's own (its title bar, mini mode, shortcuts); an Android
-  phone's bit-perfect output to a USB DAC. The record's entry of 2026-12-07 06:26 UTC says where
-  things are. F4 (iOS) is an estimate.
+  locate key, the rows' density, the display's spectrum, the output's kind and device) merged into
+  `main` (https://github.com/jgermade/jackbird/pull/73). Step 9 (the Flutter app as the Android
+  APK, in place of Tauri's) under way on `claude/flutter-apk-179664717024995`, from `main`: 9a (its
+  id, name, version, icons and release key) and 9b (the app's check, run in Android's emulator by
+  CI, by hand: the server's folder, a folder of the phone written to, playing in the background)
+  done; 9c (the phone's player's rest: the song's tags and cover on the notification, the
+  display's spectrum, bit-perfect to a USB DAC in Preferences) done and passed in the emulator;
+  9d (what Tauri's app kept) done: the owner chose to start anew, nothing carried over; 9e, for
+  now: the release carries both APKs, Tauri's and the Flutter app's, the same app
+  (`es.germade.jackbird`); Tauri's is to be dropped once the owner says the Flutter one takes its
+  place. Left for later: the display's DAC view, the mini player
+  and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
+  12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
 
 ```mermaid
 gantt
@@ -49,5 +57,6 @@ gantt
     P7.6 The account, the rest; a server's folders     :done, p76, 2026-12-06, 1d
     P7.7 The iPod                                      :done, p77, 2026-12-06, 1d
     P7.8 What was left (locate, rows, spectrum, output):done, p78, 2026-12-07, 1d
-    F4 iOS                                             :f4, after p78, 14d
+    P7.9 The Flutter app as the Android APK            :active, p79, 2026-12-07, 3d
+    F4 iOS                                             :f4, after p79, 14d
 ```

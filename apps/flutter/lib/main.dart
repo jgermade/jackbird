@@ -5,8 +5,10 @@
 // The preferences (`preferences.json`, the engine's: library/preferences.rs) and the session are
 // kept in the app's data folder (`JACKBIRD_DATA_DIR` instead, for the checks), and
 // `JACKBIRD_LIBRARY_FOLDER` opens a folder at start when the session does not hold one; with
-// `JACKBIRD_MEASURE=1` too, the app times itself on it and quits (lib/measure.dart).
+// `JACKBIRD_MEASURE=1` too, the app times itself on it and quits (lib/measure.dart). A build made
+// with `--dart-define=JACKBIRD_PHONE_CHECK=…` checks itself on a phone (lib/phone_check.dart).
 
+import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, Platform;
 import 'dart:math' show Random;
@@ -24,6 +26,7 @@ import 'library/faceplate.dart' show idleLine;
 import 'library/frame.dart';
 import 'library/preferences.dart' show rowsFor, toneFor;
 import 'measure.dart';
+import 'phone_check.dart';
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/frb_generated.dart';
 
@@ -32,6 +35,9 @@ Future<String> dataFolder() async =>
     Platform.environment['JACKBIRD_DATA_DIR'] ?? (await getApplicationSupportDirectory()).path;
 
 Future<void> main() async {
+  // Before any platform channel (the phone's player, the app's data folder on Android): they need
+  // the binding, which `runApp` would make only later.
+  WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
   startPhone();
   final model = LibraryModel()..start();
@@ -50,6 +56,8 @@ Future<void> main() async {
   await keepServer(model, File('${await data}/server.json'));
   model.onExport = (name, text) => exportFile(name, text);
   runApp(JackbirdApp(model: model, player: player));
+  // Only in a build made for the phone's check (mobile.yml): nothing otherwise.
+  unawaited(runPhoneCheckIfBuilt(model, player));
   if (measuring && folder != null) {
     await measure(model, folder, Platform.environment['JACKBIRD_CHECK_REPORT']);
   }

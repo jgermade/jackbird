@@ -11,6 +11,7 @@ package es.germade.jackbird.flutter
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Handler
 import android.os.Looper
 import es.germade.jackbird.player.Folders
@@ -77,14 +78,18 @@ class PlayerChannel :
     activity = null
   }
 
-  /** Android's folder picker; the folder chosen is kept for good (read and write). */
-  private fun pickFolder(result: MethodChannel.Result) {
+  /**
+   * Android's folder picker, opened at `initial` (a `content://` address) when one is given, as
+   * Tauri's is; the folder chosen is kept for good (read and write).
+   */
+  private fun pickFolder(initial: String?, result: MethodChannel.Result) {
     val activity = activity?.activity ?: return result.error("gone", "no activity to pick from", null)
     picking?.success(null)
     picking = result
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
       Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
     )
+    initial?.let { intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(it)) }
     activity.startActivityForResult(intent, PICK)
   }
 
@@ -187,6 +192,7 @@ class PlayerChannel :
         title = song["title"] as String?,
         artist = song["artist"] as String?,
         album = song["album"] as String?,
+        cover = song["cover"] as String?,
       )
     }
 
@@ -215,9 +221,12 @@ class PlayerChannel :
       "status" -> player.status(done)
       "setTransition" -> player.setTransition(call.argument<Double>("crossfade") ?: 0.0, done)
       "setOutput" -> player.setOutput(call.argument<Boolean>("bitPerfect") ?: false, done)
+      // The bins as bytes (a Uint8List in Dart), not a list of 4096 numbers each boxed and coded on
+      // its own, many times a second; made so on the analyser's thread, not the main one.
+      "spectrum" -> player.spectrum { answer -> done(answer.map { fields -> fields?.let { binsAsBytes(it) } }) }
       "outputInfo" -> result.success(player.outputInfo())
       "folder" -> folder(call, result)
-      "pickFolder" -> pickFolder(result)
+      "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
       else -> result.notImplemented()
     }
   }
@@ -225,5 +234,11 @@ class PlayerChannel :
   private companion object {
     /** The folder picker's request. */
     const val PICK = 0x6a62
+
+    /** The spectrum's answer with its bins (0-255) as bytes. */
+    fun binsAsBytes(fields: Map<String, Any?>): Map<String, Any?> {
+      val bins = fields["bins"] as? List<*> ?: return fields
+      return fields + ("bins" to ByteArray(bins.size) { ((bins[it] as? Int) ?: 0).toByte() })
+    }
   }
 }

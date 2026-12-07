@@ -1,8 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The network, for a server's songs and the service: said here, not left to a plugin's
+         manifest (Flutter's template says it only for debug and profile builds). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The name is the build's (app/build.gradle.kts): "jackbird", or "jackbird (Flutter)" for a
+         build tried beside it. The icons are jackbird's (scripts/app-icons.mjs). Plain HTTP is
+         allowed, as Tauri's APK does: a server at home is often http://192.168.…, and Media3 streams
+         its songs through Java's network, which a release build would otherwise refuse it. -->
     <application
-        android:label="jackbird (Flutter)"
+        android:label="${appName}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -25,6 +34,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Impeller, but in the build for the emulator's check (app/build.gradle.kts). -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="${enableImpeller}" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:jackbird/engine/library.dart';
+import 'package:jackbird/engine/phone.dart' show PhoneOutput;
 import 'package:jackbird/src/rust/api/ipod.dart' show IpodFound, IpodLayout, IpodSendPlan, IpodSent, IpodShown;
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
@@ -201,6 +202,28 @@ class Heard extends LibraryModel {
   @override
   OutputNow? outputNow() => sounding;
 
+  /// Whether the songs play in the phone's player, as a test says (not by the platform's).
+  bool phone = false;
+
+  @override
+  bool get onPhone => phone;
+
+  /// What the phone's player can do (`phoneOutput`), in place of the plugin's; how often asked.
+  PhoneOutput phoneCan = (possible: false, usb: null);
+  var phoneAsked = 0;
+
+  @override
+  Future<PhoneOutput> phoneOutput() async {
+    phoneAsked++;
+    return phoneCan;
+  }
+
+  /// The formats the USB DAC takes (`phoneOffered`), as a test says.
+  String offered = '';
+
+  @override
+  String phoneOffered() => offered;
+
   /// What a send takes (`ipodSendPlan`), in place of the bridge's: by its target and layout; the
   /// targets and layouts asked, heard.
   IpodSendPlan Function(String target, IpodLayout layout)? planned;
@@ -322,6 +345,7 @@ Preferences preferences({
   bool songsInFolders = false,
   OutputKind output = OutputKind.shared,
   String outputDevice = '',
+  bool bitPerfect = false,
 }) => Preferences(
   tone: tone,
   language: language,
@@ -336,7 +360,7 @@ Preferences preferences({
   crossfadeSeconds: 6,
   output: output,
   outputDevice: outputDevice,
-  bitPerfect: false,
+  bitPerfect: bitPerfect,
   renamePattern: '%track% - %title%',
   renameDirection: Direction.toName,
   dropPattern: '%artist%/%year% - %album%/%track% %title%',

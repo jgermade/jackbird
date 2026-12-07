@@ -3,19 +3,21 @@
 // few times a second, for the display, and sends what the engine does not decide: the play key
 // and the meter's seconds. The queue's own keys (next, previous, repeat, shuffle, a row played) are
 // the library's intents. The display's spectrum is read from it on every frame while it plays
-// (P7 step 8c): the levels of the bands it shows, made from the player's bins in Rust.
+// (P7 step 8c): the levels of the bands it shows, made from the player's bins in Rust; on Android,
+// the bins the phone's player gave when last asked, and the next asked for (P7 step 9c).
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import '../src/rust/api/player.dart' as native;
+import 'phone.dart' show phoneSpectrumAsker;
 
 /// Where the player is, as last asked.
 class PlayerModel extends ChangeNotifier {
   /// The native player's (`read`, `toggle`, `seek` replaced in the tests). Its spectrum is the
-  /// native one where it gives one (not the phone's player); a player the tests give has one only
-  /// if they give it.
+  /// native one where it gives one (all do: the phone's player's too); a player the tests give has
+  /// one only if they give it.
   PlayerModel({
     native.PlayerStatus? Function()? read,
     Future<void> Function()? toggle,
@@ -32,7 +34,11 @@ class PlayerModel extends ChangeNotifier {
   final List<double>? Function(int bands)? _spectrum;
   Timer? _timer;
 
-  static List<double>? _native(int bands) => native.playerSpectrum(bands: bands);
+  static List<double>? _native(int bands) {
+    // The phone's player works its bins out when asked: asked here, as the display draws.
+    phoneSpectrumAsker?.call();
+    return native.playerSpectrum(bands: bands);
+  }
 
   /// Whether it gives a spectrum: the display shows it while the music plays (else the format).
   bool get spectral => _spectrum != null;

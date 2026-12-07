@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/check.dart';
 import 'api/ipod.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
@@ -209,6 +210,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneEvent dco_decode_box_autoadd_phone_event(dynamic raw);
+
+  @protected
+  PhoneRoute dco_decode_box_autoadd_phone_route(dynamic raw);
 
   @protected
   PlaybackQueue dco_decode_box_autoadd_playback_queue(dynamic raw);
@@ -778,6 +782,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeakMotion? dco_decode_opt_box_autoadd_peak_motion(dynamic raw);
 
   @protected
+  PhoneRoute? dco_decode_opt_box_autoadd_phone_route(dynamic raw);
+
+  @protected
   PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
 
   @protected
@@ -893,6 +900,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneEvent dco_decode_phone_event(dynamic raw);
+
+  @protected
+  PhoneRoute dco_decode_phone_route(dynamic raw);
 
   @protected
   PhoneSong dco_decode_phone_song(dynamic raw);
@@ -1295,6 +1305,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneEvent sse_decode_box_autoadd_phone_event(SseDeserializer deserializer);
+
+  @protected
+  PhoneRoute sse_decode_box_autoadd_phone_route(SseDeserializer deserializer);
 
   @protected
   PlaybackQueue sse_decode_box_autoadd_playback_queue(
@@ -1944,6 +1957,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PhoneRoute? sse_decode_opt_box_autoadd_phone_route(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlaybackQueue? sse_decode_opt_box_autoadd_playback_queue(
     SseDeserializer deserializer,
   );
@@ -2087,6 +2105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneEvent sse_decode_phone_event(SseDeserializer deserializer);
+
+  @protected
+  PhoneRoute sse_decode_phone_route(SseDeserializer deserializer);
 
   @protected
   PhoneSong sse_decode_phone_song(SseDeserializer deserializer);
@@ -2587,6 +2608,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_phone_event(
     PhoneEvent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_phone_route(
+    PhoneRoute self,
     SseSerializer serializer,
   );
 
@@ -3416,6 +3443,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_phone_route(
+    PhoneRoute? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_playback_queue(
     PlaybackQueue? self,
     SseSerializer serializer,
@@ -3597,6 +3630,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_phone_event(PhoneEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_phone_route(PhoneRoute self, SseSerializer serializer);
 
   @protected
   void sse_encode_phone_song(PhoneSong self, SseSerializer serializer);

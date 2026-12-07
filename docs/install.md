@@ -135,10 +135,17 @@ instance's address the first time (`192.168.1.20:4646` at home, or the address i
 home, such as one through intergate) and signs in there. Its player keeps playing with the screen
 off, with its controls in the notification and on the lock screen.
 
-1. On the phone, download `jackbird-vX.Y.Z-android.apk` from the latest release.
+1. On the phone, download `jackbird-vX.Y.Z-android.apk` from the latest release. Or, to try the
+   app drawn with Flutter, which is to take its place, `jackbird-vX.Y.Z-android-flutter.apk`.
 2. Open it. The first time, Android asks to allow the browser (or Files) to install apps: allow it,
    go back, and install.
-3. Updating: install the new APK over the old one. An APK named `…-android-testkey.apk` was signed
+3. Updating: install the new APK over the old one. An APK named `…-testkey.apk` was signed
    with a key made for that build: remove the app before installing the next one.
+
+The two APKs are the same app, so installing one replaces the other. That holds when both are
+signed with the release key; two `…-testkey.apk` ones each have their own key, so remove the app
+first. Each keeps its own settings and open folders: the Flutter one starts anew the first time,
+with its folders opened again from **Open**, and going back to the other finds its own as it left
+them.
 
 Android 7 or later. It is not in Google Play.

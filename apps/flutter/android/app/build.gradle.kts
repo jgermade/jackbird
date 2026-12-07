@@ -4,6 +4,28 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The app as Android knows it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 9a): a
+// release build is jackbird, the app Tauri's APK was, to be installed over it as its next version;
+// debug and profile builds are "jackbird (Flutter)", an app of their own, so one can be tried
+// beside it (a build signed with another key cannot replace it).
+
+// The version is the app's, package.json's (pubspec.yaml's is not used): its name as it is, its
+// code as Tauri makes it (major × 1,000,000 + minor × 1,000 + patch), so a release is the next
+// version whichever app built the one before.
+val appVersion: String =
+    Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+        .find(rootProject.file("../../../package.json").readText())
+        ?.groupValues
+        ?.get(1) ?: error("package.json has no version")
+val appVersionCode: Int =
+    appVersion.substringBefore('-').split('.').map(String::toInt).let { (major, minor, patch) ->
+        major * 1_000_000 + minor * 1_000 + patch
+    }
+
+// The release key, when the build is given it (phone-release.yml's secrets): the keystore's file
+// and its passwords. Without it a release is signed with the debug key, as Flutter's template does.
+val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf(String::isNotEmpty)
+
 android {
     namespace = "es.germade.jackbird.flutter"
     compileSdk = flutter.compileSdkVersion
@@ -15,25 +37,38 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "es.germade.jackbird.flutter"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = "es.germade.jackbird"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionCode = appVersionCode
+        versionName = appVersion
+        // The launcher's name (AndroidManifest.xml).
+        manifestPlaceholders["appName"] = "jackbird"
+        // Impeller draws, as on any phone; the build for the emulator's check (mobile.yml, with
+        // JACKBIRD_EMULATOR_SKIA=1) draws with Skia instead: Impeller took the emulator down there.
+        manifestPlaceholders["enableImpeller"] =
+            if (System.getenv("JACKBIRD_EMULATOR_SKIA") == "1") "false" else "true"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // Flutter's plugin makes "profile" from "debug": both are the app tried beside jackbird.
+        matching { it.name == "debug" || it.name == "profile" }.configureEach {
+            applicationIdSuffix = ".flutter"
+            manifestPlaceholders["appName"] = "jackbird (Flutter)"
         }
     }
 }

@@ -1,7 +1,8 @@
 // Preferences (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 1): the engine's
 // (crates/ui-engine's library/preferences.rs), as the web's dialog shows them, in its sections:
 // General (the tone, the rows, the spectrum, the language), Library (the views shown, the songs in
-// the tree, where the lookup looks) and Sound (between songs; on a computer, the output). Each change is the engine's `prefer`; what it
+// the tree, where the lookup looks) and Sound (between songs; the output: a computer's, or the
+// phone's bit-perfect to a USB DAC). Each change is the engine's `prefer`; what it
 // sends back is drawn, and kept in `preferences.json` (main.dart).
 
 import 'dart:io' show Platform;
@@ -10,8 +11,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../deck/deck.dart';
 import '../engine/library.dart';
+import '../engine/phone.dart' show PhoneOutput;
 import '../src/rust/api/library_wire.dart';
-import '../src/rust/api/player.dart' show OutputDevice;
+import '../src/rust/api/player.dart' show OutputDevice, OutputNow;
 import 'form.dart';
 import 'frame.dart';
 import 'lookup.dart' show sourceName;
@@ -104,6 +106,9 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
   /// `loadDevices` as its dialog opens).
   (OutputKind, Future<List<OutputDevice>>)? devices;
 
+  /// What the phone's player can do, asked once as the panel opens (the page's `loadPhoneOutput`).
+  Future<PhoneOutput>? phoneInfo;
+
   Future<List<OutputDevice>> devicesFor(OutputKind kind) {
     final asked = devices;
     if (asked != null && asked.$1 == kind) return asked.$2;
@@ -193,36 +198,33 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         ),
         hint: words('preferences.densityHint'),
       ),
-      // The display spectrum's look and how its peaks fall (`helpers/spectrum.ts`): not on Android,
-      // whose player gives no spectrum yet.
-      if (!Platform.isAndroid)
-        setting(
-          context,
-          words('preferences.spectrum'),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: context.rem(DeckRem.space2),
-            children: [
-              caption(context, words('preferences.spectrumLook')),
-              DeckChoice<SpectrumLook>(
-                id: 'spectrum-look',
-                options: [
-                  for (final look in SpectrumLook.values) (look, words('preferences.spectrumLook.${look.name}')),
-                ],
-                value: now.spectrumLook,
-                onChanged: (look) => prefer(PreferencesChange(spectrumLook: look)),
-              ),
-              caption(context, words('preferences.peakFall')),
-              DeckChoice<PeakFall>(
-                id: 'peak-fall',
-                options: [for (final fall in PeakFall.values) (fall, words('preferences.peakFall.${fallName(fall)}'))],
-                value: now.peakFall,
-                onChanged: (fall) => prefer(PreferencesChange(peakFall: fall)),
-              ),
-            ],
-          ),
-          hint: words('preferences.spectrumHint'),
+      // The display spectrum's look and how its peaks fall (`helpers/spectrum.ts`), on Android too
+      // (its player's spectrum: P7 step 9c).
+      setting(
+        context,
+        words('preferences.spectrum'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: context.rem(DeckRem.space2),
+          children: [
+            caption(context, words('preferences.spectrumLook')),
+            DeckChoice<SpectrumLook>(
+              id: 'spectrum-look',
+              options: [for (final look in SpectrumLook.values) (look, words('preferences.spectrumLook.${look.name}'))],
+              value: now.spectrumLook,
+              onChanged: (look) => prefer(PreferencesChange(spectrumLook: look)),
+            ),
+            caption(context, words('preferences.peakFall')),
+            DeckChoice<PeakFall>(
+              id: 'peak-fall',
+              options: [for (final fall in PeakFall.values) (fall, words('preferences.peakFall.${fallName(fall)}'))],
+              value: now.peakFall,
+              onChanged: (fall) => prefer(PreferencesChange(peakFall: fall)),
+            ),
+          ],
         ),
+        hint: words('preferences.spectrumHint'),
+      ),
       setting(
         context,
         words('preferences.language'),
@@ -358,8 +360,58 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
             ],
           ),
         ),
-      if (!Platform.isAndroid) output(context, now),
+      if (widget.model.onPhone) phoneOutput(context, now) else output(context, now),
     ],
+  );
+
+  /// The output on the phone (the page's, E6b-D10): what sounds now and how it reaches the device,
+  /// and "Bit-perfect to a USB DAC" (greyed below Android 14), with the DAC connected or none and,
+  /// once on, the formats the DAC takes.
+  Widget phoneOutput(BuildContext context, Preferences now) {
+    final sounding = widget.model.outputNow();
+    final offered = widget.model.phoneOffered();
+    return FutureBuilder<PhoneOutput>(
+      future: phoneInfo ??= widget.model.phoneOutput(),
+      builder: (context, found) {
+        final possible = found.data?.possible ?? false;
+        final usb = found.data?.usb;
+        return setting(
+          context,
+          words('output.title'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: context.rem(DeckRem.space2),
+            children: [
+              note(context, words('output.phoneAbout')),
+              if (sounding != null) nowSounding(context, sounding),
+              DeckCheck(
+                key: const ValueKey('bit-perfect'),
+                label: words('output.bitPerfect'),
+                on: now.bitPerfect,
+                onChanged: possible ? (on) => prefer(PreferencesChange(bitPerfect: on)) : null,
+              ),
+            ],
+          ),
+          hint: words(possible ? 'output.bitPerfectHint' : 'output.bitPerfectOld'),
+          more: [
+            if (possible) note(context, usb != null ? words('output.usb', {'device': usb}) : words('output.noUsb')),
+            if (now.bitPerfect && offered.isNotEmpty) note(context, words('output.offered', {'formats': offered})),
+          ],
+        );
+      },
+    );
+  }
+
+  /// "Now: FLAC 24 bit · 96 kHz → USB DAC · 96 kHz · bit-perfect".
+  Widget nowSounding(BuildContext context, OutputNow sounding) => Text(
+    words('output.now', {
+      'format': sounding.format,
+      'device': sounding.device,
+      'rate': sounding.rate,
+      'fidelity': words('output.fidelity.${sounding.fidelity}'),
+    }),
+    key: const ValueKey('output-now'),
+    style: DeckText.sans(context, color: context.tone.fg),
   );
 
   /// The output, on a computer (the desktop app's): native shared or exclusive (Flutter has no
@@ -376,17 +428,7 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         spacing: context.rem(DeckRem.space2),
         children: [
           note(context, words('output.about')),
-          if (sounding != null)
-            Text(
-              words('output.now', {
-                'format': sounding.format,
-                'device': sounding.device,
-                'rate': sounding.rate,
-                'fidelity': words('output.fidelity.${sounding.fidelity}'),
-              }),
-              key: const ValueKey('output-now'),
-              style: DeckText.sans(context, color: context.tone.fg),
-            ),
+          if (sounding != null) nowSounding(context, sounding),
           caption(context, words('output.kind')),
           DeckChoice<OutputKind>(
             id: 'output-kind',

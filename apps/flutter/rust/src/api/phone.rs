@@ -16,8 +16,12 @@ pub struct PhoneSong {
     pub key: String,
     /// Where it is: a file's path, or a `content://` address.
     pub url: String,
-    /// What the notification and the lock screen show.
+    /// What the notification and the lock screen show: its title, artist and album (empty: none),
+    /// and its cover as a data URL.
     pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub cover: Option<String>,
 }
 
 /// What the phone's player is asked to do.
@@ -43,6 +47,11 @@ pub enum PhoneCall {
     /// The crossfade's length in seconds (0: none).
     SetTransition {
         crossfade: f64,
+    },
+    /// Bit-perfect to a USB DAC, or Android's mixer (Preferences' "Bit-perfect to a USB DAC",
+    /// P7 step 9c): from the next song, or at once for the one playing.
+    SetOutput {
+        bit_perfect: bool,
     },
     /// Something asked of a folder the person chose in Android's picker (`crate::tree`): its
     /// answer is given back with `id` ([`phone_answered`]).
@@ -109,13 +118,28 @@ pub enum PhoneEvent {
     Ended { key: Option<String> },
     /// A song could not be played.
     Failed { key: Option<String>, message: String },
-    /// What a song sounds as: its codec, rate and depth.
+    /// What a song sounds as: its codec, rate and depth; how it reaches the device, when said;
+    /// and the formats the USB DAC takes bit-perfect ("": none said).
     Sounding {
         key: String,
         codec: String,
         rate: u32,
         bits: u32,
+        route: Option<PhoneRoute>,
+        offered: String,
     },
+}
+
+/// How a song reaches the device on the phone (PhonePlayer's `route`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PhoneRoute {
+    /// The device's name: "Android" for the phone's own output, else the USB DAC's.
+    pub device: String,
+    /// The rate the device runs at.
+    pub rate: u32,
+    /// How faithful the way is: "bit-perfect", "volume" (bit-perfect but for the phone's volume,
+    /// below its top) or "mixer" (Android's).
+    pub fidelity: String,
 }
 
 /// Where the calls go: Dart's listener, once it listens; until then they wait (the library may
@@ -176,9 +200,30 @@ pub fn phone_heard(event: PhoneEvent) {
     }
 }
 
-/// The phone's player as the library's sound, telling what it hears to `hear`.
+/// The spectrum the phone's player gave when asked (`bins` 0–255, low first; none while nothing is
+/// heard) and its `rate` (0: the one given before): the player's spectrum from now on.
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_spectrum(bins: Option<Vec<u8>>, rate: u32) {
+    if let Some(phone) = PHONE.get() {
+        phone.spectrum_given(bins, rate);
+    }
+}
+
+/// The formats the USB DAC takes bit-perfect, as the phone's player said last ("": none said, or
+/// no DAC): Preferences' "Your DAC takes …".
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_offered() -> String {
+    PHONE.get().map(|phone| phone.offered()).unwrap_or_default()
+}
+
+/// The phone's player as the library's sound, telling what it hears to `hear`; its songs
+/// described by the library's tracks (`describe_song`).
 pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
-    let phone = Arc::new(Phone::new(Box::new(send), hear));
+    let phone = Arc::new(Phone::new(
+        Box::new(send),
+        hear,
+        Box::new(crate::api::library::describe_song),
+    ));
     let _ = PHONE.set(Arc::clone(&phone));
     Box::new(phone)
 }
