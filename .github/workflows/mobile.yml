@@ -221,12 +221,15 @@ jobs:
         env:
           QEMU_AUDIO_DRV: none
         with:
-          # As the Tauri app's check above (its reasons there).
+          # As the Tauri app's check above (its reasons there), but the GPU: on the emulator 37.3 an
+          # image that cannot draw in the guest falls back to lavapipe, and the emulator went away as
+          # soon as the app drew its first frame (Impeller, OpenGL ES; 2026-12-07). SwiftShader on the
+          # host is what Flutter's own checks use.
           api-level: 35
           arch: x86_64
           target: default
           disable-animations: true
-          emulator-options: -no-window -gpu guest -no-snapshot -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           ram-size: 4096M
           script: mkdir -p /tmp/jackbird-phone-shots && node scripts/phone-check.mjs android apps/flutter/build/app/outputs/flutter-apk/app-release.apk
 
@@ -240,7 +243,10 @@ jobs:
         if: always()
         with:
           name: phone-android-flutter
-          path: /tmp/jackbird-phone-shots
+          # The screenshot, the phone's whole log, and what the emulator kept when it crashed.
+          path: |
+            /tmp/jackbird-phone-shots
+            /tmp/android-runner/emu-crash-*
           if-no-files-found: ignore
 
   ios:

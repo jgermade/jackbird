@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The network, for a server's songs and the service: said here, not left to a plugin's
+         manifest (Flutter's template says it only for debug and profile builds). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- The name is the build's (app/build.gradle.kts): "jackbird", or "jackbird (Flutter)" for a
          build tried beside it. The icons are jackbird's (scripts/app-icons.mjs). Plain HTTP is
          allowed, as Tauri's APK does: a server at home is often http://192.168.…, and Media3 streams

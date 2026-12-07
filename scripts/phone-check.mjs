@@ -15,7 +15,7 @@
 // PHONE_MUSIC is the folder the build names. See RECORD/2026-08-11.musikmatch-rust-migration.WIP.md (E6).
 
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer, request as forward } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -172,7 +172,14 @@ const screenshot = () => {
 const showLog = () => {
   screenshot();
   logger?.kill();
-  const lines = readFileSync(logPath, "utf8").split("\n");
+  const text = readFileSync(logPath, "utf8");
+  // All of it beside the screenshot (the job keeps that folder): what the lines shown leave out.
+  try {
+    writeFileSync(join(process.env.PHONE_SHOTS ?? home, `${platform}.log`), text);
+  } catch (error) {
+    console.log(`phone-check: the log not kept (${error})`);
+  }
+  const lines = text.split("\n");
   const wanted = lines.filter((line) => /jackbird|Tauri|chromium|Console|WebView|flutter|FATAL|AndroidRuntime|JACKBIRD/i.test(line));
   console.log(`phone-check: the phone's log (${wanted.length} of ${lines.length} lines):`);
   console.log(wanted.slice(-300).join("\n"));

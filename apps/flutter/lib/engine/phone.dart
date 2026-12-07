@@ -132,6 +132,9 @@ void startPhone() {
       } on PlatformException catch (error) {
         // The player says why it failed in its events; the call's failure is only noted.
         debugPrint('jackbird/player $method: ${error.message}');
+      } catch (error) {
+        // Any other failure noted too: one left to fail the chain would drop every call after it.
+        debugPrint('jackbird/player $method: $error');
       }
     });
   });

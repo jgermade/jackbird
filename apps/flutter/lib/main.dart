@@ -35,6 +35,9 @@ Future<String> dataFolder() async =>
     Platform.environment['JACKBIRD_DATA_DIR'] ?? (await getApplicationSupportDirectory()).path;
 
 Future<void> main() async {
+  // Before any platform channel (the phone's player, the app's data folder on Android): they need
+  // the binding, which `runApp` would make only later.
+  WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
   startPhone();
   final model = LibraryModel()..start();
