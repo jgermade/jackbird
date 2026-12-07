@@ -1,3 +1,4 @@
+pub mod check;
 pub mod ipod;
 pub mod library;
 pub mod library_wire;

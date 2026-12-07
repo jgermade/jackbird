@@ -2,8 +2,10 @@
 // A phone's unattended check (E6's spike): starts jackbird's service on this machine (open, its
 // owner the only person), a receiver for the report, puts the audio fixtures in the folder the
 // build was made for, and starts the app built with VITE_JACKBIRD_PHONE_CHECK
-// (src/lib/phone-check.ts) in Android's emulator or iOS's simulator; then checks its report:
-// connected as the owner, the folder's tracks listed, a FLAC played. Run by mobile.yml:
+// (src/lib/phone-check.ts), or the Flutter app built with `--dart-define=JACKBIRD_PHONE_CHECK`
+// (apps/flutter/lib/phone_check.dart, the same report), in Android's emulator or iOS's simulator;
+// then checks its report: connected as the owner, the folder's tracks listed, a FLAC played. Run
+// by mobile.yml:
 //
 //   node scripts/phone-check.mjs android path/to/app.apk
 //   node scripts/phone-check.mjs ios path/to/jackbird.app
@@ -46,6 +48,9 @@ mkdirSync(music, { recursive: true });
 for (const name of readdirSync("fixtures/audio").filter((name) => /\.(flac|mp3)$/.test(name))) {
   cpSync(join("fixtures/audio", name), join(music, name));
 }
+// The silence again under four more names: the Flutter app's check plays a queue of five 20 s songs
+// through its own queue, each a song of its own (the page's check queues the one silence five times).
+for (let copy = 2; copy <= 5; copy += 1) cpSync("fixtures/audio/silence-20s.flac", join(music, `silence-20s-${copy}.flac`));
 
 const home = mkdtempSync(join(tmpdir(), "jackbird-phone-"));
 const server = spawn(service, ["--port", "4646"], {
@@ -138,7 +143,8 @@ if (platform === "android") {
 
 const bundle = "es.germade.jackbird";
 // The phone's own log, kept from the start, shown when the check fails: the page's console is there
-// (Android: Tauri/Console in logcat; iOS: the app's process in the simulator's log).
+// (Android: Tauri/Console in logcat, or the Flutter app's `flutter`; iOS: the app's process in the
+// simulator's log).
 const logPath = join(home, "phone.log");
 const logFile = openSync(logPath, "w");
 let logger = null;
@@ -167,7 +173,7 @@ const showLog = () => {
   screenshot();
   logger?.kill();
   const lines = readFileSync(logPath, "utf8").split("\n");
-  const wanted = lines.filter((line) => /jackbird|Tauri|chromium|Console|WebView|FATAL|AndroidRuntime|JACKBIRD/i.test(line));
+  const wanted = lines.filter((line) => /jackbird|Tauri|chromium|Console|WebView|flutter|FATAL|AndroidRuntime|JACKBIRD/i.test(line));
   console.log(`phone-check: the phone's log (${wanted.length} of ${lines.length} lines):`);
   console.log(wanted.slice(-300).join("\n"));
 };
