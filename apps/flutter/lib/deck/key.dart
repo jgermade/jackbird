@@ -198,6 +198,9 @@ abstract final class Glyphs {
       '<circle cx="8" cy="8" r="4.75" fill="none" stroke="#000" stroke-width="1.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>';
 
   /// Preferences: sliders (the web's General section's icon).
+  /// The song playing shown in the library: a sight's ring and its centre.
+  static const locate =
+      '<circle cx="8" cy="8" r="4.75" fill="none" stroke="#000" stroke-width="1.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="8" r="1.25" fill="#000"/>';
   static const preferences =
       '<path d="M2 4h7M12 4h2M2 8h2M7 8h7M2 12h9M10.5 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M5.5 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12.5 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>';
 }

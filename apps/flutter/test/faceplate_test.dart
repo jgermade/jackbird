@@ -272,4 +272,122 @@ void main() {
     expect(told.toggled, 1, reason: 'already playing: Play does nothing');
     expect(model.sent, [const LibraryIntent.queueNext(), const LibraryIntent.queuePrevious()]);
   }, skip: lib == null);
+
+  // P7 step 8a: the faceplate's locate key, under the queue's (a computer's): the song playing
+  // shown in the library, its row brought to the tree's middle.
+  testWidgets('the locate key shows the song playing in the library, its row brought into view', (tester) async {
+    final (model, told) = await draw(tester);
+    // Many albums before the song's: its row far down the tree.
+    model.apply([
+      LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: [
+            for (var at = 0; at < 60; at++)
+              TreeRow(
+                key: 'f$at',
+                kind: TreeRowKind.album,
+                album: 'f$at',
+                label: 'Folder $at',
+                depth: 0,
+                expanded: false,
+              ),
+            const TreeRow(
+              key: 'a/2.mp3',
+              kind: TreeRowKind.track,
+              album: 'a',
+              label: 'Second song',
+              depth: 1,
+              trackId: 'a/2.mp3',
+              trackNumber: '2',
+              artist: 'Someone',
+              format: 'FLAC',
+            ),
+          ],
+        ),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row:a/2.mp3')), findsNothing, reason: 'below the fold');
+    final key = tester.getRect(find.byKey(const ValueKey('queue-key')));
+    expect(tester.getRect(find.byKey(const ValueKey('locate-key'))).top, greaterThan(key.bottom), reason: 'under it');
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.showTrack(root: 'a', track: 'a/2.mp3', details: false)]);
+    final tree = tester.getRect(find.byKey(const ValueKey('shelf-rows')));
+    final row = tester.getRect(find.byKey(const ValueKey('row:a/2.mp3')));
+    expect(tree.contains(row.center), isTrue, reason: 'in view');
+    expect(told.toggled, 0);
+    // "Show in library" in Details: its row brought into view too.
+    model.onMenuAct!(const MenuAct.revealed(root: 'a', track: 'f0'));
+    expect(model.revealAsked, isTrue);
+    await tester.pumpAndSettle();
+    expect(model.revealAsked, isTrue, reason: 'no row of that track yet: waited for');
+    model.onMenuAct!(const MenuAct.revealed(root: 'a', track: 'a/2.mp3'));
+    await tester.pumpAndSettle();
+    expect(model.revealAsked, isFalse, reason: 'its row found');
+  }, skip: lib == null);
+
+  testWidgets('nothing playing, the locate key waits; a phone has none', (tester) async {
+    final (model, _) = await draw(
+      tester,
+      queue: QueueView(
+        index: 0,
+        repeat: Repeat.off,
+        upcoming: Uint32List(0),
+        hasNext: false,
+        hasPrevious: false,
+        asking: false,
+        sound: const Sound(transition: Transition.normal, crossfadeSeconds: 6),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pump();
+    expect(model.sent, isEmpty);
+    await draw(tester, size: const Size(400, 800));
+    expect(find.byKey(const ValueKey('locate-key')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("a song of an iPod's other library: that library shown first, the song waited for", (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const playingOn = 'iPod_Control/Music/F00/ABCD.mp3';
+    final model = Heard()
+      ..reachesIpods = true
+      ..apply([
+        // Its Rockbox library shown, the song playing is of Apple's.
+        LibraryPatch.roots(roots: [root('nano', active: true, ipod: true, rockbox: true)]),
+        LibraryPatch.tracks(root: 'nano', reset: true, put: [song('Music/a.mp3', 'A song', 1)], removed: const []),
+        const LibraryPatch.shelf(ShelfPatch(root: 'nano', rows: rows)),
+        LibraryPatch.queue(
+          QueueView(
+            queue: const PlaybackQueue(
+              items: [QueueItem(rootId: 'nano', trackId: playingOn)],
+              sourceLabel: '',
+            ),
+            index: 0,
+            repeat: Repeat.off,
+            upcoming: Uint32List(0),
+            hasNext: false,
+            hasPrevious: false,
+            asking: false,
+            sound: const Sound(transition: Transition.normal, crossfadeSeconds: 6),
+          ),
+        ),
+      ]);
+    await tester.pumpWidget(JackbirdApp(model: model, player: Told().model, onOpen: () {}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pump();
+    expect(model.librariesShown, [('nano', false)], reason: "Apple's library shown");
+    expect(model.sent, isEmpty, reason: 'the song waited for');
+    // Apple's library read: the song is there.
+    model.apply([
+      LibraryPatch.roots(roots: [root('nano', active: true, ipod: true)]),
+      LibraryPatch.tracks(root: 'nano', reset: true, put: [song(playingOn, 'First song', 1)], removed: const []),
+    ]);
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.showTrack(root: 'nano', track: playingOn, details: false)]);
+  }, skip: lib == null);
 }

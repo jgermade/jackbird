@@ -166,6 +166,56 @@ class LibraryModel extends ChangeNotifier {
     return '${items[at].rootId}:${items[at].trackId}';
   }
 
+  /// How many times a track was shown in the library (the page's `ui.revealed`). While
+  /// `revealAsked`, the list drawn brings `revealedTrack`'s row (none: the current row) into view
+  /// once it lists it, and lets the ask go.
+  int revealed = 0;
+  bool revealAsked = false;
+  String? revealedTrack;
+
+  /// The list drawn is to bring `track`'s row (none: the current row) into view.
+  void reveal([String? track]) {
+    revealed++;
+    revealAsked = true;
+    revealedTrack = track;
+    notifyListeners();
+  }
+
+  /// Shows the song playing in the library (the faceplate's locate key, the page's `locatePlaying`):
+  /// one of an iPod's other library first has that library shown, and is waited for as it is read.
+  Future<void> locatePlaying() async {
+    final items = queue?.queue?.items;
+    final at = queue?.index ?? 0;
+    if (items == null || at >= items.length) return;
+    final (rootId, track) = (items[at].rootId, items[at].trackId);
+    final root = roots.where((one) => one.id == rootId).firstOrNull;
+    if (root != null && root.caps.ipod && !(tracks[rootId]?.containsKey(track) ?? false)) {
+      await showIpodLibrary(rootId, rockbox: root.caps.ipodApple);
+      // Read for the first time, its tracks come in as it is read: the song waited for.
+      bool read() {
+        final shown = roots.where((one) => one.id == rootId).firstOrNull;
+        if (shown == null || (tracks[rootId]?.containsKey(track) ?? false)) return true;
+        return shown.caps.ipodApple != root.caps.ipodApple && !shown.loading;
+      }
+
+      if (!read()) {
+        final done = Completer<void>();
+        void heard() {
+          if (read() && !done.isCompleted) done.complete();
+        }
+
+        addListener(heard);
+        try {
+          await done.future.timeout(const Duration(seconds: 30), onTimeout: () {});
+        } finally {
+          removeListener(heard);
+        }
+      }
+    }
+    await send(engine.LibraryIntent.showTrack(root: rootId, track: track, details: false));
+    reveal(track);
+  }
+
   /// A queue row's part, as the queue's dialog shows it: played, playing, queued on purpose, or suggested.
   QueuePart partOf(int at) {
     final index = queue?.index ?? 0;

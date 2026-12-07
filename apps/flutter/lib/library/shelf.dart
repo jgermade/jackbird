@@ -252,16 +252,55 @@ Widget shelfRow(
 }
 
 /// A computer's tree: every row the shelf lays out, only those in view built.
-class Tree extends StatelessWidget {
+class Tree extends StatefulWidget {
   const Tree({super.key, required this.model});
   final LibraryModel model;
 
   @override
+  State<Tree> createState() => _TreeState();
+}
+
+/// A list of the shelf's rows that brings the row of a track shown in the library into view (the
+/// page's `scrollOnReveal`): to its middle, once it lists it.
+mixin RevealsRows<T extends StatefulWidget> on State<T> {
+  final scroller = ScrollController();
+
+  @override
+  void dispose() {
+    scroller.dispose();
+    super.dispose();
+  }
+
+  /// While a reveal is asked, the row shown scrolled to once `listed` holds it (each `extent` tall).
+  void follow(LibraryModel model, List<TreeRow> listed, double extent) {
+    if (!model.revealAsked) return;
+    final track = model.revealedTrack;
+    final current = model.active?.activeRowKey;
+    final at = track != null
+        ? listed.indexWhere((row) => row.trackId == track)
+        : listed.indexWhere((row) => row.key == current);
+    if (at < 0) return;
+    model.revealAsked = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroller.hasClients) return;
+      final position = scroller.position;
+      final middle = at * extent + extent / 2 - position.viewportDimension / 2;
+      scroller.jumpTo(middle.clamp(0.0, position.maxScrollExtent));
+    });
+  }
+}
+
+class _TreeState extends State<Tree> with RevealsRows {
+  @override
   Widget build(BuildContext context) {
+    final model = widget.model;
     final rows = model.rows;
+    final extent = context.rem(DeckRem.rowTwo);
+    follow(model, rows, extent);
     return ListView.builder(
       key: const ValueKey('shelf-rows'),
-      itemExtent: context.rem(DeckRem.rowTwo),
+      controller: scroller,
+      itemExtent: extent,
       itemCount: rows.length,
       itemBuilder: (context, index) {
         final row = rows[index];
@@ -289,18 +328,28 @@ class Tree extends StatelessWidget {
 }
 
 /// A phone's levels: the folders open, from the top one down, then what the last holds.
-class Levels extends StatelessWidget {
+class Levels extends StatefulWidget {
   const Levels({super.key, required this.model, this.onShown});
   final LibraryModel model;
   final VoidCallback? onShown;
 
   @override
+  State<Levels> createState() => _LevelsState();
+}
+
+class _LevelsState extends State<Levels> with RevealsRows {
+  @override
   Widget build(BuildContext context) {
+    final model = widget.model;
+    final onShown = widget.onShown;
     final open = model.levels.open;
     final rows = model.levels.rows;
+    final extent = context.rem(DeckRem.rowTwo);
+    follow(model, [...open, ...rows], extent);
     return ListView.builder(
       key: const ValueKey('shelf-levels'),
-      itemExtent: context.rem(DeckRem.rowTwo),
+      controller: scroller,
+      itemExtent: extent,
       itemCount: open.length + rows.length,
       itemBuilder: (context, index) {
         if (index < open.length) {

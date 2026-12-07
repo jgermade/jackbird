@@ -109,8 +109,9 @@ class _DialogHostState extends State<DialogHost> {
       switch (act) {
         case MenuAct_Pane(:final pane):
           widget.onPane?.call(pane);
-        case MenuAct_Revealed():
+        case MenuAct_Revealed(:final track):
           widget.onPane?.call(Pane.library_);
+          model.reveal(track);
         case MenuAct_CopyAsked():
           // Whether an iPod's tab can take songs is known once the iPods are looked for.
           unawaited(model.lookForIpods());

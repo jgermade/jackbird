@@ -113,7 +113,15 @@ class Faceplate extends StatelessWidget {
                 SizedBox(width: context.rem(DeckRem.space4)),
                 Transport(model: model, player: player),
                 SizedBox(width: context.rem(DeckRem.space3)),
-                QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.sm),
+                // The queue's key, and under it the song playing shown in the library.
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: context.rem(DeckRem.space1),
+                  children: [
+                    QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.sm),
+                    LocateKey(model: model),
+                  ],
+                ),
               ],
             ),
     );
@@ -245,6 +253,22 @@ class QueueKey extends StatelessWidget {
     pressed: open,
     onPressed: model.queue?.queue != null || open ? onPressed : null,
     child: const Glyph(Glyphs.queue),
+  );
+}
+
+/// The song playing shown in the library (the page's `faceplate.locate`): its row brought into view.
+class LocateKey extends StatelessWidget {
+  const LocateKey({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) => DeckKey(
+    key: const ValueKey('locate-key'),
+    label: words('faceplate.locate'),
+    square: true,
+    size: KeySize.sm,
+    onPressed: model.currentKey != null ? model.locatePlaying : null,
+    child: const Glyph(Glyphs.locate),
   );
 }
 
