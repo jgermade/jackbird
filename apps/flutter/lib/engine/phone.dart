@@ -91,6 +91,11 @@ FolderAnswer folderAnswerOf(Object? said) {
   );
 }
 
+/// What the phone's player says, as the engine hears it, for whoever else listens (the phone's
+/// check, lib/phone_check.dart): the channel's stream has one listener, the engine's.
+final StreamController<PhoneEvent> _heard = StreamController<PhoneEvent>.broadcast();
+Stream<PhoneEvent> get phoneEvents => _heard.stream;
+
 /// Android's folder picker: the folder chosen (kept for good), its `content://` address; none if
 /// the person chose none.
 Future<String?> pickPhoneFolder() => const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder');
@@ -104,7 +109,9 @@ void startPhone() {
   const events = EventChannel('jackbird/player/events');
   events.receiveBroadcastStream().listen((said) {
     final event = phoneEventOf(said);
-    if (event != null) unawaited(phoneHeard(event: event));
+    if (event == null) return;
+    unawaited(phoneHeard(event: event));
+    _heard.add(event);
   });
   var last = Future<void>.value();
   phoneCalls().listen((call) {
