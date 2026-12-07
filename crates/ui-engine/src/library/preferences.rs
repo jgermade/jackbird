@@ -22,6 +22,7 @@ use crate::domain::lookup::LookupSource;
 use crate::domain::output::OutputKind;
 use crate::domain::rename::RENAME_PRESETS;
 use crate::domain::shown_views::{VIEW_ORDER, default_shown, toggled_view};
+pub use crate::domain::spectrum::{PeakFall, SpectrumLook};
 use crate::domain::transition::{CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transition, crossfade_seconds_of};
 use crate::domain::types::LibraryView;
 use serde::de::DeserializeOwned;
@@ -52,32 +53,6 @@ pub enum Density {
     Comfortable,
     /// Taller.
     Spacious,
-}
-
-/// How the display's spectrum draws its columns.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum SpectrumLook {
-    /// Lit segments.
-    #[default]
-    Segments,
-    /// Thin lines.
-    Lines,
-}
-
-/// How the display spectrum's peaks fall, or none.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum PeakFall {
-    /// No peaks.
-    None,
-    /// The default.
-    #[default]
-    Fast,
-    /// Slower.
-    Slow,
-    /// Slowest.
-    VerySlow,
 }
 
 /// The person's preferences, as every interface shows and keeps them.

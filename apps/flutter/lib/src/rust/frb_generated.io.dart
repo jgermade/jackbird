@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/ipod.dart';
 import 'api/library.dart';
 import 'api/library_wire.dart';
 import 'api/phone.dart';
@@ -36,6 +37,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<String, Text> dco_decode_Map_String_text_None(dynamic raw);
 
   @protected
+  RustStreamSink<AddProgress> dco_decode_StreamSink_add_progress_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<List<LibraryPatch>>
   dco_decode_StreamSink_list_library_patch_Sse(dynamic raw);
 
@@ -50,6 +56,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccountView dco_decode_account_view(dynamic raw);
+
+  @protected
+  AddLeftOut dco_decode_add_left_out(dynamic raw);
+
+  @protected
+  AddProgress dco_decode_add_progress(dynamic raw);
+
+  @protected
+  AddReport dco_decode_add_report(dynamic raw);
 
   @protected
   AlbumView dco_decode_album_view(dynamic raw);
@@ -68,6 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccountView dco_decode_box_autoadd_account_view(dynamic raw);
+
+  @protected
+  AddReport dco_decode_box_autoadd_add_report(dynamic raw);
 
   @protected
   AudioProps dco_decode_box_autoadd_audio_props(dynamic raw);
@@ -106,6 +124,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView dco_decode_box_autoadd_drop_view(dynamic raw);
 
   @protected
+  DuplicatesView dco_decode_box_autoadd_duplicates_view(dynamic raw);
+
+  @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
@@ -121,6 +142,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings dco_decode_box_autoadd_instance_settings(dynamic raw);
 
   @protected
+  IpodLayout dco_decode_box_autoadd_ipod_layout(dynamic raw);
+
+  @protected
+  IpodSpace dco_decode_box_autoadd_ipod_space(dynamic raw);
+
+  @protected
   Levels dco_decode_box_autoadd_levels(dynamic raw);
 
   @protected
@@ -134,6 +161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView dco_decode_box_autoadd_lookup_view(dynamic raw);
+
+  @protected
+  MachineShown dco_decode_box_autoadd_machine_shown(dynamic raw);
 
   @protected
   Me dco_decode_box_autoadd_me(dynamic raw);
@@ -163,7 +193,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind dco_decode_box_autoadd_output_kind(dynamic raw);
 
   @protected
+  OutputNow dco_decode_box_autoadd_output_now(dynamic raw);
+
+  @protected
   PeakFall dco_decode_box_autoadd_peak_fall(dynamic raw);
+
+  @protected
+  PeakMotion dco_decode_box_autoadd_peak_motion(dynamic raw);
 
   @protected
   PeopleIntent dco_decode_box_autoadd_people_intent(dynamic raw);
@@ -200,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume dco_decode_box_autoadd_resume(dynamic raw);
+
+  @protected
+  Role dco_decode_box_autoadd_role(dynamic raw);
 
   @protected
   ScopeView dco_decode_box_autoadd_scope_view(dynamic raw);
@@ -274,6 +313,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView dco_decode_chosen_view(dynamic raw);
 
   @protected
+  ClosedRoot dco_decode_closed_root(dynamic raw);
+
+  @protected
   CopyTab dco_decode_copy_tab(dynamic raw);
 
   @protected
@@ -319,6 +361,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView dco_decode_drop_view(dynamic raw);
 
   @protected
+  DuplicateCopy dco_decode_duplicate_copy(dynamic raw);
+
+  @protected
+  DuplicateSet dco_decode_duplicate_set(dynamic raw);
+
+  @protected
+  DuplicatesView dco_decode_duplicates_view(dynamic raw);
+
+  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -329,6 +380,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FolderEntry dco_decode_folder_entry(dynamic raw);
+
+  @protected
+  GpuShown dco_decode_gpu_shown(dynamic raw);
 
   @protected
   Group dco_decode_group(dynamic raw);
@@ -347,6 +401,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   InstanceSettings dco_decode_instance_settings(dynamic raw);
+
+  @protected
+  IpodFound dco_decode_ipod_found(dynamic raw);
+
+  @protected
+  IpodLayout dco_decode_ipod_layout(dynamic raw);
+
+  @protected
+  IpodPart dco_decode_ipod_part(dynamic raw);
+
+  @protected
+  IpodSendPlan dco_decode_ipod_send_plan(dynamic raw);
+
+  @protected
+  IpodSent dco_decode_ipod_sent(dynamic raw);
+
+  @protected
+  IpodShown dco_decode_ipod_shown(dynamic raw);
+
+  @protected
+  IpodSong dco_decode_ipod_song(dynamic raw);
+
+  @protected
+  IpodSpace dco_decode_ipod_space(dynamic raw);
 
   @protected
   JobState dco_decode_job_state(dynamic raw);
@@ -376,6 +454,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<AddLeftOut> dco_decode_list_add_left_out(dynamic raw);
+
+  @protected
   List<AlbumView> dco_decode_list_album_view(dynamic raw);
 
   @protected
@@ -386,6 +467,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Change> dco_decode_list_change(dynamic raw);
+
+  @protected
+  List<ClosedRoot> dco_decode_list_closed_root(dynamic raw);
 
   @protected
   List<CopyTab> dco_decode_list_copy_tab(dynamic raw);
@@ -403,10 +487,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DropSongView> dco_decode_list_drop_song_view(dynamic raw);
 
   @protected
+  List<DuplicateCopy> dco_decode_list_duplicate_copy(dynamic raw);
+
+  @protected
+  List<DuplicateSet> dco_decode_list_duplicate_set(dynamic raw);
+
+  @protected
   ListEntry dco_decode_list_entry(dynamic raw);
 
   @protected
   List<FolderEntry> dco_decode_list_folder_entry(dynamic raw);
+
+  @protected
+  List<GpuShown> dco_decode_list_gpu_shown(dynamic raw);
+
+  @protected
+  List<IpodFound> dco_decode_list_ipod_found(dynamic raw);
+
+  @protected
+  List<IpodPart> dco_decode_list_ipod_part(dynamic raw);
+
+  @protected
+  List<IpodSong> dco_decode_list_ipod_song(dynamic raw);
 
   @protected
   List<KeyInfo> dco_decode_list_key_info(dynamic raw);
@@ -451,6 +553,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moved> dco_decode_list_moved(dynamic raw);
 
   @protected
+  List<OutputDevice> dco_decode_list_output_device(dynamic raw);
+
+  @protected
   List<PhoneSong> dco_decode_list_phone_song(dynamic raw);
 
   @protected
@@ -466,10 +571,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw);
 
   @protected
+  Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
+
+  @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
   Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -500,6 +611,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SearchResult> dco_decode_list_search_result(dynamic raw);
+
+  @protected
+  List<SensorShown> dco_decode_list_sensor_shown(dynamic raw);
+
+  @protected
+  List<ServerFolder> dco_decode_list_server_folder(dynamic raw);
 
   @protected
   List<SessionInfo> dco_decode_list_session_info(dynamic raw);
@@ -544,6 +661,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView dco_decode_lookup_view(dynamic raw);
 
   @protected
+  MachineFolder dco_decode_machine_folder(dynamic raw);
+
+  @protected
+  MachineShown dco_decode_machine_shown(dynamic raw);
+
+  @protected
   Me dco_decode_me(dynamic raw);
 
   @protected
@@ -578,6 +701,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  AddReport? dco_decode_opt_box_autoadd_add_report(dynamic raw);
 
   @protected
   AudioProps? dco_decode_opt_box_autoadd_audio_props(dynamic raw);
@@ -619,6 +745,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   InstanceSettings? dco_decode_opt_box_autoadd_instance_settings(dynamic raw);
 
   @protected
+  IpodSpace? dco_decode_opt_box_autoadd_ipod_space(dynamic raw);
+
+  @protected
   Levels? dco_decode_opt_box_autoadd_levels(dynamic raw);
 
   @protected
@@ -626,6 +755,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupBusy? dco_decode_opt_box_autoadd_lookup_busy(dynamic raw);
+
+  @protected
+  MachineShown? dco_decode_opt_box_autoadd_machine_shown(dynamic raw);
 
   @protected
   Me? dco_decode_opt_box_autoadd_me(dynamic raw);
@@ -637,7 +769,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind? dco_decode_opt_box_autoadd_output_kind(dynamic raw);
 
   @protected
+  OutputNow? dco_decode_opt_box_autoadd_output_now(dynamic raw);
+
+  @protected
   PeakFall? dco_decode_opt_box_autoadd_peak_fall(dynamic raw);
+
+  @protected
+  PeakMotion? dco_decode_opt_box_autoadd_peak_motion(dynamic raw);
 
   @protected
   PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
@@ -653,6 +791,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume? dco_decode_opt_box_autoadd_resume(dynamic raw);
+
+  @protected
+  Role? dco_decode_opt_box_autoadd_role(dynamic raw);
 
   @protected
   ScopeView? dco_decode_opt_box_autoadd_scope_view(dynamic raw);
@@ -712,6 +853,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LookupSource>? dco_decode_opt_list_lookup_source(dynamic raw);
 
   @protected
+  Float64List? dco_decode_opt_list_prim_f_64_strict(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -721,13 +865,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw);
 
   @protected
+  OutputDevice dco_decode_output_device(dynamic raw);
+
+  @protected
   OutputKind dco_decode_output_kind(dynamic raw);
+
+  @protected
+  OutputNow dco_decode_output_now(dynamic raw);
 
   @protected
   Pane dco_decode_pane(dynamic raw);
 
   @protected
   PeakFall dco_decode_peak_fall(dynamic raw);
+
+  @protected
+  PeakMotion dco_decode_peak_motion(dynamic raw);
 
   @protected
   PeopleIntent dco_decode_people_intent(dynamic raw);
@@ -838,7 +991,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView dco_decode_search_view(dynamic raw);
 
   @protected
+  SensorShown dco_decode_sensor_shown(dynamic raw);
+
+  @protected
   ServerAct dco_decode_server_act(dynamic raw);
+
+  @protected
+  ServerFolder dco_decode_server_folder(dynamic raw);
 
   @protected
   ServerView dco_decode_server_view(dynamic raw);
@@ -950,6 +1109,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AddProgress> sse_decode_StreamSink_add_progress_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<List<LibraryPatch>>
   sse_decode_StreamSink_list_library_patch_Sse(SseDeserializer deserializer);
 
@@ -968,6 +1132,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccountView sse_decode_account_view(SseDeserializer deserializer);
 
   @protected
+  AddLeftOut sse_decode_add_left_out(SseDeserializer deserializer);
+
+  @protected
+  AddProgress sse_decode_add_progress(SseDeserializer deserializer);
+
+  @protected
+  AddReport sse_decode_add_report(SseDeserializer deserializer);
+
+  @protected
   AlbumView sse_decode_album_view(SseDeserializer deserializer);
 
   @protected
@@ -984,6 +1157,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccountView sse_decode_box_autoadd_account_view(SseDeserializer deserializer);
+
+  @protected
+  AddReport sse_decode_box_autoadd_add_report(SseDeserializer deserializer);
 
   @protected
   AudioProps sse_decode_box_autoadd_audio_props(SseDeserializer deserializer);
@@ -1022,6 +1198,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView sse_decode_box_autoadd_drop_view(SseDeserializer deserializer);
 
   @protected
+  DuplicatesView sse_decode_box_autoadd_duplicates_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
@@ -1041,6 +1222,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  IpodLayout sse_decode_box_autoadd_ipod_layout(SseDeserializer deserializer);
+
+  @protected
+  IpodSpace sse_decode_box_autoadd_ipod_space(SseDeserializer deserializer);
+
+  @protected
   Levels sse_decode_box_autoadd_levels(SseDeserializer deserializer);
 
   @protected
@@ -1056,6 +1243,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupView sse_decode_box_autoadd_lookup_view(SseDeserializer deserializer);
+
+  @protected
+  MachineShown sse_decode_box_autoadd_machine_shown(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Me sse_decode_box_autoadd_me(SseDeserializer deserializer);
@@ -1085,7 +1277,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputKind sse_decode_box_autoadd_output_kind(SseDeserializer deserializer);
 
   @protected
+  OutputNow sse_decode_box_autoadd_output_now(SseDeserializer deserializer);
+
+  @protected
   PeakFall sse_decode_box_autoadd_peak_fall(SseDeserializer deserializer);
+
+  @protected
+  PeakMotion sse_decode_box_autoadd_peak_motion(SseDeserializer deserializer);
 
   @protected
   PeopleIntent sse_decode_box_autoadd_people_intent(
@@ -1134,6 +1332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume sse_decode_box_autoadd_resume(SseDeserializer deserializer);
+
+  @protected
+  Role sse_decode_box_autoadd_role(SseDeserializer deserializer);
 
   @protected
   ScopeView sse_decode_box_autoadd_scope_view(SseDeserializer deserializer);
@@ -1214,6 +1415,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView sse_decode_chosen_view(SseDeserializer deserializer);
 
   @protected
+  ClosedRoot sse_decode_closed_root(SseDeserializer deserializer);
+
+  @protected
   CopyTab sse_decode_copy_tab(SseDeserializer deserializer);
 
   @protected
@@ -1259,6 +1463,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DropView sse_decode_drop_view(SseDeserializer deserializer);
 
   @protected
+  DuplicateCopy sse_decode_duplicate_copy(SseDeserializer deserializer);
+
+  @protected
+  DuplicateSet sse_decode_duplicate_set(SseDeserializer deserializer);
+
+  @protected
+  DuplicatesView sse_decode_duplicates_view(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
@@ -1269,6 +1482,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FolderEntry sse_decode_folder_entry(SseDeserializer deserializer);
+
+  @protected
+  GpuShown sse_decode_gpu_shown(SseDeserializer deserializer);
 
   @protected
   Group sse_decode_group(SseDeserializer deserializer);
@@ -1287,6 +1503,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   InstanceSettings sse_decode_instance_settings(SseDeserializer deserializer);
+
+  @protected
+  IpodFound sse_decode_ipod_found(SseDeserializer deserializer);
+
+  @protected
+  IpodLayout sse_decode_ipod_layout(SseDeserializer deserializer);
+
+  @protected
+  IpodPart sse_decode_ipod_part(SseDeserializer deserializer);
+
+  @protected
+  IpodSendPlan sse_decode_ipod_send_plan(SseDeserializer deserializer);
+
+  @protected
+  IpodSent sse_decode_ipod_sent(SseDeserializer deserializer);
+
+  @protected
+  IpodShown sse_decode_ipod_shown(SseDeserializer deserializer);
+
+  @protected
+  IpodSong sse_decode_ipod_song(SseDeserializer deserializer);
+
+  @protected
+  IpodSpace sse_decode_ipod_space(SseDeserializer deserializer);
 
   @protected
   JobState sse_decode_job_state(SseDeserializer deserializer);
@@ -1316,6 +1556,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<AddLeftOut> sse_decode_list_add_left_out(SseDeserializer deserializer);
+
+  @protected
   List<AlbumView> sse_decode_list_album_view(SseDeserializer deserializer);
 
   @protected
@@ -1326,6 +1569,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Change> sse_decode_list_change(SseDeserializer deserializer);
+
+  @protected
+  List<ClosedRoot> sse_decode_list_closed_root(SseDeserializer deserializer);
 
   @protected
   List<CopyTab> sse_decode_list_copy_tab(SseDeserializer deserializer);
@@ -1345,10 +1591,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<DuplicateCopy> sse_decode_list_duplicate_copy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DuplicateSet> sse_decode_list_duplicate_set(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ListEntry sse_decode_list_entry(SseDeserializer deserializer);
 
   @protected
   List<FolderEntry> sse_decode_list_folder_entry(SseDeserializer deserializer);
+
+  @protected
+  List<GpuShown> sse_decode_list_gpu_shown(SseDeserializer deserializer);
+
+  @protected
+  List<IpodFound> sse_decode_list_ipod_found(SseDeserializer deserializer);
+
+  @protected
+  List<IpodPart> sse_decode_list_ipod_part(SseDeserializer deserializer);
+
+  @protected
+  List<IpodSong> sse_decode_list_ipod_song(SseDeserializer deserializer);
 
   @protected
   List<KeyInfo> sse_decode_list_key_info(SseDeserializer deserializer);
@@ -1401,6 +1669,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moved> sse_decode_list_moved(SseDeserializer deserializer);
 
   @protected
+  List<OutputDevice> sse_decode_list_output_device(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PhoneSong> sse_decode_list_phone_song(SseDeserializer deserializer);
 
   @protected
@@ -1420,10 +1693,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
   Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
+
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -1460,6 +1739,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SearchResult> sse_decode_list_search_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer);
+
+  @protected
+  List<ServerFolder> sse_decode_list_server_folder(
     SseDeserializer deserializer,
   );
 
@@ -1508,6 +1795,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LookupView sse_decode_lookup_view(SseDeserializer deserializer);
 
   @protected
+  MachineFolder sse_decode_machine_folder(SseDeserializer deserializer);
+
+  @protected
+  MachineShown sse_decode_machine_shown(SseDeserializer deserializer);
+
+  @protected
   Me sse_decode_me(SseDeserializer deserializer);
 
   @protected
@@ -1544,6 +1837,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  AddReport? sse_decode_opt_box_autoadd_add_report(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AudioProps? sse_decode_opt_box_autoadd_audio_props(
@@ -1597,6 +1895,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  IpodSpace? sse_decode_opt_box_autoadd_ipod_space(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Levels? sse_decode_opt_box_autoadd_levels(SseDeserializer deserializer);
 
   @protected
@@ -1606,6 +1909,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LookupBusy? sse_decode_opt_box_autoadd_lookup_busy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MachineShown? sse_decode_opt_box_autoadd_machine_shown(
     SseDeserializer deserializer,
   );
 
@@ -1623,7 +1931,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  OutputNow? sse_decode_opt_box_autoadd_output_now(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PeakFall? sse_decode_opt_box_autoadd_peak_fall(SseDeserializer deserializer);
+
+  @protected
+  PeakMotion? sse_decode_opt_box_autoadd_peak_motion(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PlaybackQueue? sse_decode_opt_box_autoadd_playback_queue(
@@ -1645,6 +1963,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Resume? sse_decode_opt_box_autoadd_resume(SseDeserializer deserializer);
+
+  @protected
+  Role? sse_decode_opt_box_autoadd_role(SseDeserializer deserializer);
 
   @protected
   ScopeView? sse_decode_opt_box_autoadd_scope_view(
@@ -1724,6 +2045,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Float64List? sse_decode_opt_list_prim_f_64_strict(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -1733,13 +2059,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer);
 
   @protected
+  OutputDevice sse_decode_output_device(SseDeserializer deserializer);
+
+  @protected
   OutputKind sse_decode_output_kind(SseDeserializer deserializer);
+
+  @protected
+  OutputNow sse_decode_output_now(SseDeserializer deserializer);
 
   @protected
   Pane sse_decode_pane(SseDeserializer deserializer);
 
   @protected
   PeakFall sse_decode_peak_fall(SseDeserializer deserializer);
+
+  @protected
+  PeakMotion sse_decode_peak_motion(SseDeserializer deserializer);
 
   @protected
   PeopleIntent sse_decode_people_intent(SseDeserializer deserializer);
@@ -1854,7 +2189,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchView sse_decode_search_view(SseDeserializer deserializer);
 
   @protected
+  SensorShown sse_decode_sensor_shown(SseDeserializer deserializer);
+
+  @protected
   ServerAct sse_decode_server_act(SseDeserializer deserializer);
+
+  @protected
+  ServerFolder sse_decode_server_folder(SseDeserializer deserializer);
 
   @protected
   ServerView sse_decode_server_view(SseDeserializer deserializer);
@@ -1971,6 +2312,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_add_progress_Sse(
+    RustStreamSink<AddProgress> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_list_library_patch_Sse(
     RustStreamSink<List<LibraryPatch>> self,
     SseSerializer serializer,
@@ -1990,6 +2337,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_account_view(AccountView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_add_left_out(AddLeftOut self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_add_progress(AddProgress self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_add_report(AddReport self, SseSerializer serializer);
 
   @protected
   void sse_encode_album_view(AlbumView self, SseSerializer serializer);
@@ -2012,6 +2368,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_account_view(
     AccountView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_add_report(
+    AddReport self,
     SseSerializer serializer,
   );
 
@@ -2076,6 +2438,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -2103,6 +2471,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ipod_layout(
+    IpodLayout self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ipod_space(
+    IpodSpace self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_levels(Levels self, SseSerializer serializer);
 
   @protected
@@ -2126,6 +2506,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_lookup_view(
     LookupView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_machine_shown(
+    MachineShown self,
     SseSerializer serializer,
   );
 
@@ -2169,8 +2555,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_output_now(
+    OutputNow self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_peak_fall(
     PeakFall self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_peak_motion(
+    PeakMotion self,
     SseSerializer serializer,
   );
 
@@ -2239,6 +2637,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_resume(Resume self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_role(Role self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_scope_view(
@@ -2355,6 +2756,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_chosen_view(ChosenView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_closed_root(ClosedRoot self, SseSerializer serializer);
+
+  @protected
   void sse_encode_copy_tab(CopyTab self, SseSerializer serializer);
 
   @protected
@@ -2400,6 +2804,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_drop_view(DropView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_duplicate_copy(DuplicateCopy self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_duplicate_set(DuplicateSet self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_duplicates_view(
+    DuplicatesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -2410,6 +2826,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_folder_entry(FolderEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_gpu_shown(GpuShown self, SseSerializer serializer);
 
   @protected
   void sse_encode_group(Group self, SseSerializer serializer);
@@ -2431,6 +2850,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     InstanceSettings self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_ipod_found(IpodFound self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_layout(IpodLayout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_part(IpodPart self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_send_plan(IpodSendPlan self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_sent(IpodSent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_shown(IpodShown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_song(IpodSong self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ipod_space(IpodSpace self, SseSerializer serializer);
 
   @protected
   void sse_encode_job_state(JobState self, SseSerializer serializer);
@@ -2463,6 +2906,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_add_left_out(
+    List<AddLeftOut> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_album_view(
     List<AlbumView> self,
     SseSerializer serializer,
@@ -2479,6 +2928,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_change(List<Change> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_closed_root(
+    List<ClosedRoot> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_copy_tab(List<CopyTab> self, SseSerializer serializer);
@@ -2502,6 +2957,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_duplicate_copy(
+    List<DuplicateCopy> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_duplicate_set(
+    List<DuplicateSet> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_entry(ListEntry self, SseSerializer serializer);
 
   @protected
@@ -2509,6 +2976,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<FolderEntry> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_gpu_shown(List<GpuShown> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ipod_found(
+    List<IpodFound> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ipod_part(List<IpodPart> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ipod_song(List<IpodSong> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_key_info(List<KeyInfo> self, SseSerializer serializer);
@@ -2577,6 +3059,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moved(List<Moved> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_output_device(
+    List<OutputDevice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_phone_song(
     List<PhoneSong> self,
     SseSerializer serializer,
@@ -2601,6 +3089,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_f_64_strict(
+    Float64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_32_strict(
     Uint32List self,
     SseSerializer serializer,
@@ -2611,6 +3105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint64List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -2663,6 +3160,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_search_result(
     List<SearchResult> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sensor_shown(
+    List<SensorShown> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_server_folder(
+    List<ServerFolder> self,
     SseSerializer serializer,
   );
 
@@ -2724,6 +3233,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lookup_view(LookupView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_machine_folder(MachineFolder self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_machine_shown(MachineShown self, SseSerializer serializer);
+
+  @protected
   void sse_encode_me(Me self, SseSerializer serializer);
 
   @protected
@@ -2761,6 +3276,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_add_report(
+    AddReport? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_audio_props(
@@ -2832,6 +3353,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_ipod_space(
+    IpodSpace? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_levels(
     Levels? self,
     SseSerializer serializer,
@@ -2846,6 +3373,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lookup_busy(
     LookupBusy? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_machine_shown(
+    MachineShown? self,
     SseSerializer serializer,
   );
 
@@ -2865,8 +3398,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_output_now(
+    OutputNow? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_peak_fall(
     PeakFall? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_peak_motion(
+    PeakMotion? self,
     SseSerializer serializer,
   );
 
@@ -2899,6 +3444,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Resume? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_role(Role? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_scope_view(
@@ -2997,6 +3545,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_list_prim_f_64_strict(
+    Float64List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -3015,13 +3569,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_output_device(OutputDevice self, SseSerializer serializer);
+
+  @protected
   void sse_encode_output_kind(OutputKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_output_now(OutputNow self, SseSerializer serializer);
 
   @protected
   void sse_encode_pane(Pane self, SseSerializer serializer);
 
   @protected
   void sse_encode_peak_fall(PeakFall self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_peak_motion(PeakMotion self, SseSerializer serializer);
 
   @protected
   void sse_encode_people_intent(PeopleIntent self, SseSerializer serializer);
@@ -3147,7 +3710,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_sensor_shown(SensorShown self, SseSerializer serializer);
+
+  @protected
   void sse_encode_server_act(ServerAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_server_folder(ServerFolder self, SseSerializer serializer);
 
   @protected
   void sse_encode_server_view(ServerView self, SseSerializer serializer);

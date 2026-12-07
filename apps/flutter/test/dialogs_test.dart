@@ -3,10 +3,13 @@
 // heard. Their words are the catalogues', said by the built library: run with its path in
 // JACKBIRD_RUST_LIB; skipped without.
 
+import 'dart:async';
+import 'dart:convert' show base64Encode;
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
-import 'package:flutter/widgets.dart' show Size, ValueKey;
+import 'package:flutter/widgets.dart' show Canvas, Color, Paint, Rect, Size, ValueKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/main.dart';
@@ -50,6 +53,24 @@ TrackMetadata withArtist(String artist) => TrackMetadata(
   comment: '',
   lyrics: '',
   bpm: '',
+);
+
+/// The form with a cover.
+TrackMetadata withCover(String cover) => TrackMetadata(
+  title: metadata.title,
+  artist: metadata.artist,
+  album: metadata.album,
+  year: metadata.year,
+  genre: metadata.genre,
+  trackNumber: metadata.trackNumber,
+  discNumber: metadata.discNumber,
+  albumArtist: '',
+  compilation: '',
+  composer: '',
+  comment: '',
+  lyrics: '',
+  bpm: '',
+  coverDataUrl: cover,
 );
 
 LibraryPatch dialog({
@@ -145,6 +166,199 @@ void main() {
       dialog(open: false),
     ]);
     expect(find.byKey(const ValueKey('selection-dialog')), findsNothing);
+  }, skip: lib == null);
+
+  /// "Calculate", brought into view (the edit tab is longer than the window).
+  Future<void> calculate(WidgetTester tester) async {
+    final key = find.byKey(const ValueKey('bpm-calculate'));
+    await tester.ensureVisible(key);
+    await tester.pumpAndSettle();
+    await tester.tap(key);
+  }
+
+  testWidgets("the BPM worked out from the audio: each track in turn, stopped, the ones not told said", (tester) async {
+    final model = await draw(tester);
+    final first = Completer<String>();
+    model.measure = (root, path) => path == 'a/1.mp3' ? first.future : Future.value('');
+    await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);
+    await calculate(tester);
+    await tester.pump();
+    // Several tracks: theirs afresh, each its own; the file at the foot, and "Stop" in its place.
+    expect(model.sent.whereType<LibraryIntent_ClearBpms>(), hasLength(1));
+    expect(find.text('BPM 1 of 2 · 1.mp3'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    first.complete('128');
+    await tester.pumpAndSettle();
+    final found = last<LibraryIntent_BpmFound>(model);
+    expect((found.track, found.bpm), ('a/1.mp3', '128'));
+    expect(model.sent.whereType<LibraryIntent_BpmFound>(), hasLength(1), reason: 'none for a track whose beat was not told');
+    expect(find.text('The BPM of 1 track could not be worked out.'), findsOneWidget);
+    expect(find.text('Calculate'), findsOneWidget);
+    // Stopped: the track it is on is not sent, and no other is measured.
+    model.sent.clear();
+    final slow = Completer<String>();
+    var asked = 0;
+    model.measure = (root, path) {
+      asked++;
+      return slow.future;
+    };
+    await calculate(tester);
+    await tester.pump();
+    await calculate(tester);
+    slow.complete('90');
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(model.sent.whereType<LibraryIntent_BpmFound>(), isEmpty);
+    expect(find.text('Calculate'), findsOneWidget);
+  }, skip: lib == null);
+
+  /// A wait for the engine's own work (a picture decoded, drawn, read back), then the frames.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  testWidgets("the cover: framed in the crop and saved as a JPEG, removed, and left alone across albums until asked", (tester) async {
+    final model = await draw(tester);
+    final written = <(int, int)>[];
+    model.jpeg = (rgba, width, height) async {
+      expect(rgba, hasLength(width * height * 4));
+      written.add((width, height));
+      return Uint8List.fromList(const [1, 2, 3]);
+    };
+    // A 4 × 2 picture as the cover there is.
+    final png = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 4, 2), Paint()..color = const Color(0xFF336699));
+      final image = await recorder.endRecording().toImage(4, 2);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    });
+    await give(tester, model, [dialog(), LibraryPatch.dialogForm(withCover('data:image/png;base64,${base64Encode(png!)}'))]);
+    expect(find.text('Album A'), findsWidgets, reason: "the album's chip beside the title");
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    // The crop, over the edit dialog, from the cover there is.
+    expect(find.byKey(const ValueKey('picture-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-stage')), findsOneWidget);
+    expect(find.byKey(const ValueKey('selection-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    // What the frame shows of it, its shorter side square, no larger than that.
+    expect(written, [(2, 2)]);
+    expect(last<LibraryIntent_SetCover>(model).cover, 'data:image/jpeg;base64,AQID');
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    // Removed: none for every track.
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-remove')));
+    await settle(tester);
+    expect(last<LibraryIntent_SetCover>(model).cover, isNull);
+    // Tracks of several albums: not to be changed until asked; closed, nothing is sent.
+    await give(tester, model, [dialog(varied: const ['album']), const LibraryPatch.dialogForm(metadata)]);
+    model.sent.clear();
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('cover-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cover-edit')));
+    await settle(tester);
+    // None there yet: where one is chosen, and nothing to remove.
+    expect(find.byKey(const ValueKey('picture-choose')), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-remove')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('picture-cancel')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsNothing);
+    expect(model.sent.whereType<LibraryIntent_SetCover>(), isEmpty);
+  }, skip: lib == null);
+
+  testWidgets("an artist's picture: Details' ⋮ while it shows them, the round crop, kept and drawn by their name", (tester) async {
+    final model = await draw(tester);
+    final kept = <(String, int)>[];
+    model.jpeg = (rgba, width, height) async => Uint8List.fromList(const [1, 2, 3]);
+    model.keep = (root, jpeg) async {
+      kept.add((root, jpeg.length));
+      return 'jackbird-cover:face.jpg';
+    };
+    final png = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 4, 4), Paint()..color = const Color(0xFF996633));
+      final image = await recorder.endRecording().toImage(4, 4);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    });
+    await give(tester, model, [
+      const LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: rows,
+          crumbs: [Crumb(label: 'Artists'), Crumb(key: '@artist:someone', label: 'Someone')],
+        ),
+      ),
+    ]);
+    expect(find.byKey(const ValueKey('crumb-picture')), findsNothing, reason: 'none yet');
+    await tester.tap(find.byKey(const ValueKey('shown-menu')));
+    await tester.pump();
+    expect((last<LibraryIntent_OpenMenu>(model).target as MenuFor_Shown).artist, 'Someone');
+    // The engine's act: the crop, round, for them; nothing to remove yet.
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-dialog')), findsOneWidget);
+    expect(find.text('Artist picture'.toUpperCase()), findsOneWidget);
+    expect(find.byKey(const ValueKey('picture-remove')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('picture-cancel')));
+    await settle(tester);
+    expect(model.sent.whereType<LibraryIntent_ArtistPicture>(), isEmpty);
+    // One they have: drawn by their name; the crop starts from it, saved it is kept, then `.meta/`.
+    await give(tester, model, [
+      LibraryPatch.artists(root: 'a', artists: {'someone': 'data:image/png;base64,${base64Encode(png!)}'}),
+    ]);
+    expect(find.byKey(const ValueKey('crumb-picture')), findsOneWidget);
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('picture-stage')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    expect(kept, [('a', 3)]);
+    final set = last<LibraryIntent_ArtistPicture>(model);
+    expect((set.root, set.artist, set.picture), ('a', 'someone', 'jackbird-cover:face.jpg'));
+    expect(model.sent.last, isA<LibraryIntent_FlushMeta>());
+    // Removed: none, and `.meta/` written again.
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-remove')));
+    await settle(tester);
+    expect(last<LibraryIntent_ArtistPicture>(model).picture, isNull);
+    expect(model.sent.last, isA<LibraryIntent_FlushMeta>());
+    // Not kept (the bridge could not write it): said.
+    model.keep = (root, jpeg) async => throw 'no room';
+    await give(tester, model, [const LibraryPatch.menuAct(MenuAct.artistPicture(artist: 'Someone'))]);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('picture-save')));
+    await settle(tester);
+    expect(find.text('The picture shows, but could not be kept in the folder.'), findsOneWidget);
+  }, skip: lib == null);
+
+  testWidgets("whose tags a save changes: chosen by an editor in the family library, one's own in someone's music", (tester) async {
+    final model = await draw(tester);
+    await give(tester, model, [dialog(), const LibraryPatch.dialogForm(metadata)]);
+    expect(find.byKey(const ValueKey('scope:mine')), findsNothing, reason: "a folder's file is everyone's");
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, family: true, selected: const ['a/1.mp3', 'a/2.mp3'])]),
+    ]);
+    expect(find.text('For everyone'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scope:mine')));
+    expect(last<LibraryIntent_SetScope>(model).scope, Scope.mine);
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, family: true, shared: true, selected: const ['a/1.mp3', 'a/2.mp3'])]),
+    ]);
+    expect(find.byKey(const ValueKey('scope:mine')), findsNothing);
+    expect(find.text('Saved for you only'), findsOneWidget);
   }, skip: lib == null);
 
   testWidgets('its tabs: Info, Rename by a pattern, and Delete into the quarantine', (tester) async {
@@ -340,6 +554,87 @@ void main() {
     expect(find.text('2 songs added.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('drop-close')));
     expect(model.sent.last, isA<LibraryIntent_CloseDrop>());
+  }, skip: lib == null);
+
+  testWidgets("the duplicates: asked for while their dialog is open, marked by hand or the extra ones, deleted or shown", (tester) async {
+    final model = await draw(tester);
+    const exact = DuplicateSet(
+      key: 'audio:same',
+      title: 'First song',
+      artist: 'Someone',
+      copies: [
+        DuplicateCopy(id: 'a/1.mp3', path: 'a/1.mp3', facts: 'MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB', cover: true),
+        DuplicateCopy(id: 'a/2.mp3', path: 'a/2.mp3', facts: 'MP3 · 7.52 MB', cover: false),
+      ],
+      chosen: 'a/1.mp3',
+    );
+    const probable = DuplicateSet(
+      key: 'song:other',
+      title: 'Other',
+      artist: '',
+      copies: [
+        DuplicateCopy(id: 'c/other.flac', path: 'c/other.flac', facts: 'FLAC · 25.10 MB', cover: false),
+        DuplicateCopy(id: 'd/other.mp3', path: 'd/other.mp3', facts: 'MP3 · 4.02 MB', cover: false),
+      ],
+      chosen: 'c/other.flac',
+    );
+    const found = LibraryPatch.duplicates(DuplicatesView(root: 'a', exact: [exact], probable: [probable], unchecked: 1));
+    Future<void> press(String key) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await press('duplicates-find');
+    expect(last<LibraryIntent_Duplicates>(model).root, 'a');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsOneWidget);
+    await give(tester, model, [found]);
+    expect(find.text('In A'), findsOneWidget);
+    expect(find.text('1 song has no audio fingerprint yet: it is left out of the exact copies.'), findsOneWidget);
+    expect(find.text('EXACT COPIES · 1'), findsOneWidget);
+    expect(find.text('MAYBE THE SAME SONG · 1'), findsOneWidget);
+    expect(find.text('MP3 · 320 kbps · 44.1 kHz · 3:17 · 7.52 MB · cover'), findsOneWidget);
+    expect(find.text('Kept'), findsOneWidget);
+    expect(find.text('Best quality'), findsOneWidget);
+    expect(find.text('Delete 0 marked…'), findsOneWidget);
+    await press('duplicates-delete');
+    expect(model.sent.whereType<LibraryIntent_PickMany>(), isEmpty, reason: 'nothing is marked');
+    await press('duplicates-extra');
+    expect(find.text('Delete 1 marked…'), findsOneWidget);
+    await press('dup-p:d/other.mp3');
+    expect(find.text('Delete 2 marked…'), findsOneWidget);
+    await press('dup-p:d/other.mp3');
+    expect(find.text('Delete 1 marked…'), findsOneWidget);
+    final asked = model.sent.length;
+    await press('duplicates-delete');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsNothing);
+    final after = model.sent.sublist(asked);
+    expect(after.whereType<LibraryIntent_Duplicates>().single.root, isNull, reason: 'no longer asked for');
+    expect(after.whereType<LibraryIntent_ClearSelection>(), hasLength(1));
+    final picked = after.whereType<LibraryIntent_PickMany>().single;
+    expect(picked.tracks, ['a/2.mp3']);
+    expect(picked.on_, isTrue);
+    expect(after.whereType<LibraryIntent_OpenDialog>().single.tab, DialogTab.danger);
+    expect(model.duplicates, isNull);
+
+    // Opened again, nothing marked; a copy shown in the tree.
+    await press('duplicates-find');
+    await give(tester, model, [found]);
+    expect(find.text('Delete 0 marked…'), findsOneWidget);
+    await press('dup-show:a/2.mp3');
+    expect(find.byKey(const ValueKey('duplicates-dialog')), findsNothing);
+    final shown = last<LibraryIntent_ShowTrack>(model);
+    expect((shown.root, shown.track, shown.details), ('a', 'a/2.mp3', false));
+
+    // The folder scanned again; neither key while its tags are read.
+    await press('rescan');
+    expect(last<LibraryIntent_RescanRoot>(model).root, 'a');
+    await give(tester, model, [
+      LibraryPatch.roots(roots: [root('a', active: true, loading: true), root('b')]),
+    ]);
+    final sent = model.sent.length;
+    await press('rescan');
+    await press('duplicates-find');
+    expect(model.sent.length, sent);
   }, skip: lib == null);
 
   testWidgets('a toast comes and goes', (tester) async {

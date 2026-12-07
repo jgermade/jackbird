@@ -9,9 +9,11 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide TextField;
+import 'artists.dart';
 import 'cover.dart';
-import 'dialogs.dart' show MenuArea;
+import 'dialogs.dart' show MenuArea, showLibraryMenu;
 import 'frame.dart' show counted, words;
+import 'ipod.dart' show IpodSheet, showsIpodSheet;
 import 'shelf.dart' show viewLabels;
 
 /// A counted text of the catalogues (`tracks.count`: "1 track", "3 tracks").
@@ -41,6 +43,8 @@ class Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     if (model.found.query.isNotEmpty) return Found(model: model, onShown: onShown);
     final root = model.active;
+    // An iPod's sheet, shown from its foot (P7 step 7).
+    if (root != null && showsIpodSheet(model)) return IpodSheet(model: model, root: root);
     final listing = root?.view == LibraryView.playlists;
     // A scope not in an order of its own sends no ids: its albums name them.
     final empty = model.scope.trackIds.isEmpty && model.albums.isEmpty && !listing;
@@ -194,12 +198,23 @@ class Crumbs extends StatelessWidget {
     }
   }
 
+  /// The artist Details shows (the breadcrumb's last step an artist's group), by name; else none.
+  String? get shownArtist {
+    final last = model.crumbs.lastOrNull;
+    final key = last?.key;
+    return key != null && artistOfKey(key) != null ? last!.label : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = context.tone;
     final crumbs = model.crumbs;
-    final view = model.active?.view ?? LibraryView.files;
+    final root = model.active;
+    final view = root?.view ?? LibraryView.files;
     final style = DeckText.sans(context, size: DeckRem.textMd, weight: DeckType.weightMedium);
+    final artist = shownArtist;
+    final picture = artist == null ? null : model.artistPicture(root?.id, artist);
+    final name = crumbs.lastOrNull?.label ?? words(viewLabels[view]!);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         context.rem(DeckRem.space3),
@@ -207,22 +222,56 @@ class Crumbs extends StatelessWidget {
         context.rem(DeckRem.space3),
         0,
       ),
-      child: Wrap(
-        key: const ValueKey('crumbs'),
-        spacing: context.rem(DeckRem.space1),
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Row(
         children: [
-          if (crumbs.isEmpty) Text(words(viewLabels[view]!), style: style),
-          for (final (at, crumb) in crumbs.indexed) ...[
-            if (at > 0) Text('›', style: style.copyWith(color: tone.fgSubtle)),
-            if (at < crumbs.length - 1)
-              GestureDetector(
-                onTap: () => goTo(crumb.key),
-                child: Text(crumb.label, style: style.copyWith(color: tone.accentInk)),
-              )
-            else
-              Text(crumb.label, style: style),
-          ],
+          Expanded(
+            child: Wrap(
+              key: const ValueKey('crumbs'),
+              spacing: context.rem(DeckRem.space1),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (crumbs.isEmpty) Text(words(viewLabels[view]!), style: style),
+                for (final (at, crumb) in crumbs.indexed) ...[
+                  if (at > 0) Text('›', style: style.copyWith(color: tone.fgSubtle)),
+                  if (at < crumbs.length - 1)
+                    GestureDetector(
+                      onTap: () => goTo(crumb.key),
+                      child: Text(crumb.label, style: style.copyWith(color: tone.accentInk)),
+                    )
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // The artist's picture beside their name, round.
+                        if (picture != null && picture.isNotEmpty) ...[
+                          ArtistFace(key: const ValueKey('crumb-picture'), root: root?.id, picture: picture, size: 1.5),
+                          SizedBox(width: context.rem(DeckRem.space2)),
+                        ],
+                        Text(crumb.label, style: style),
+                      ],
+                    ),
+                ],
+              ],
+            ),
+          ),
+          // The rest of what it shows does (play next, add to the queue; an artist's picture while
+          // it shows an artist). Not in Lists, whose cards have their own.
+          if (root != null && view != LibraryView.playlists)
+            Builder(
+              builder: (context) => DeckKey(
+                key: const ValueKey('shown-menu'),
+                label: words('menu.folder', {'title': name}),
+                variant: KeyVariant.ghost,
+                size: KeySize.sm,
+                square: true,
+                onPressed: () {
+                  final box = context.findRenderObject()! as RenderBox;
+                  final at = box.localToGlobal(Offset(0, box.size.height));
+                  showLibraryMenu(context, model, MenuFor.shown(artist: artist), at);
+                },
+                child: const Glyph(Glyphs.dots),
+              ),
+            ),
         ],
       ),
     );

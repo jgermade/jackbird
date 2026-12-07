@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1837530486;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -187683817;
 
 // Section: executor
 
@@ -47,6 +47,39 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__library__add_music_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "add_music",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_paths = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_progress = <StreamSink<
+                crate::api::library::AddProgress,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::add_music(api_root, api_paths, api_progress)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__cover_file_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -73,6 +106,34 @@ fn wire__crate__api__library__cover_file_impl(
         },
     )
 }
+fn wire__crate__api__ipod__eject_ipod_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "eject_ipod",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::eject_ipod(api_root)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__phone__folder_answer_default_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -94,6 +155,291 @@ fn wire__crate__api__phone__folder_answer_default_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::phone::FolderAnswer::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__import_server_folder_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_server_folder",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_progress = <StreamSink<
+                crate::api::library::AddProgress,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::import_server_folder(api_root, api_path, api_progress)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipod_can_send_from_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipod_can_send_from",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::ipod::ipod_can_send_from(api_root))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__ipod__ipod_mounts_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipod_mounts",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::ipod::ipod_mounts())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipod_send_plan_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipod_send_plan",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_tracks = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_target = <String>::sse_decode(&mut deserializer);
+            let api_layout = <crate::api::ipod::IpodLayout>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::ipod_send_plan(api_root, api_tracks, api_target, api_layout)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipod_shown_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipod_shown",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_again = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::ipod_shown(api_root, api_again)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipods_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipods",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::ipod::ipods())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__ipods_here_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ipods_here",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::ipod::ipods_here())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__library__jpeg_of_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "jpeg_of",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_rgba = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_width = <u32>::sse_decode(&mut deserializer);
+            let api_height = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::jpeg_of(api_rgba, api_width, api_height)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__keep_picture_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "keep_picture",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_jpeg = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::keep_picture(api_root, api_jpeg)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__keep_rockbox_layout_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "keep_rockbox_layout",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_layout = <crate::api::ipod::IpodLayout>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::ipod::keep_rockbox_layout(api_layout);
+                    })?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -241,6 +587,92 @@ fn wire__crate__api__library__library_token_impl(
         },
     )
 }
+fn wire__crate__api__library__machine_folder_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "machine_folder",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            let api_path = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::machine_folder(api_server, api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__measure_bpm_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "measure_bpm",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::measure_bpm(api_root, api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__open_ipod_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_ipod",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::open_ipod(api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__open_library_folder_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -263,6 +695,35 @@ fn wire__crate__api__library__open_library_folder_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::open_library_folder(api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__open_server_folder_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_server_folder",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::open_server_folder(api_server, api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -296,6 +757,59 @@ fn wire__crate__api__library__open_server_library_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__player__output_devices_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "output_devices",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_kind = <crate::api::library_wire::OutputKind>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::player::output_devices(api_kind))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__player__peak_motion_of_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "peak_motion_of",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_fall = <crate::api::library_wire::PeakFall>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::peak_motion_of(api_fall))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -393,6 +907,30 @@ fn wire__crate__api__phone__phone_heard_impl(
         },
     )
 }
+fn wire__crate__api__player__player_has_spectrum_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_has_spectrum",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_has_spectrum())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__player_seek_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -418,6 +956,55 @@ fn wire__crate__api__player__player_seek_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__player__player_sounding_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_sounding",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_sounding())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__player__player_spectrum_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_spectrum",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_bands = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_spectrum(api_bands))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -472,6 +1059,64 @@ fn wire__crate__api__player__player_toggle_impl(
         },
     )
 }
+fn wire__crate__api__ipod__remove_from_ipod_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "remove_from_ipod",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_tracks = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::remove_from_ipod(api_root, api_tracks)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__reopen_recent_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "reopen_recent",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_saved = <String>::sse_decode(&mut deserializer);
+            let api_label = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::reopen_recent(api_saved, api_label)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__restore_library_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -494,6 +1139,33 @@ fn wire__crate__api__library__restore_library_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::restore_library(api_file)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__rockbox_layout_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "rockbox_layout",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::ipod::rockbox_layout())?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -523,6 +1195,155 @@ fn wire__crate__api__texts__say_impl(
                 let output_ok = Ok::<_, ()>(crate::api::texts::say(api_text, api_language))?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__ipod__send_to_ipod_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "send_to_ipod",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_tracks = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_target = <String>::sse_decode(&mut deserializer);
+            let api_layout = <crate::api::ipod::IpodLayout>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::send_to_ipod(api_root, api_tracks, api_target, api_layout)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__server_folders_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "server_folders",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::server_folders(api_server)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__server_machine_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "server_machine",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            let api_language = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::server_machine(api_server, api_language)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__ipod__show_ipod_library_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "show_ipod_library",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_rockbox = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::ipod::show_ipod_library(api_root, api_rockbox)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__show_server_folder_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "show_server_folder",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_label = <String>::sse_decode(&mut deserializer);
+            let api_activate = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::library::show_server_folder(api_server, api_path, api_label, api_activate)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -767,6 +1588,28 @@ const _: fn() = || {
         let _: f64 = DropView.bytes_total;
         let _: Option<crate::api::library_wire::DropReport> = DropView.report;
         let _: Option<crate::api::wire::Text> = DropView.error;
+    }
+    {
+        let DuplicateCopy = None::<crate::api::library_wire::DuplicateCopy>.unwrap();
+        let _: String = DuplicateCopy.id;
+        let _: String = DuplicateCopy.path;
+        let _: String = DuplicateCopy.facts;
+        let _: bool = DuplicateCopy.cover;
+    }
+    {
+        let DuplicateSet = None::<crate::api::library_wire::DuplicateSet>.unwrap();
+        let _: String = DuplicateSet.key;
+        let _: String = DuplicateSet.title;
+        let _: String = DuplicateSet.artist;
+        let _: Vec<crate::api::library_wire::DuplicateCopy> = DuplicateSet.copies;
+        let _: String = DuplicateSet.chosen;
+    }
+    {
+        let DuplicatesView = None::<crate::api::library_wire::DuplicatesView>.unwrap();
+        let _: String = DuplicatesView.root;
+        let _: Vec<crate::api::library_wire::DuplicateSet> = DuplicatesView.exact;
+        let _: Vec<crate::api::library_wire::DuplicateSet> = DuplicatesView.probable;
+        let _: u32 = DuplicatesView.unchecked;
     }
     {
         let InstanceSettings = None::<crate::api::library_wire::InstanceSettings>.unwrap();
@@ -1426,6 +2269,14 @@ impl SseDecode for std::collections::HashMap<String, crate::api::wire::Text> {
     }
 }
 
+impl SseDecode for StreamSink<crate::api::library::AddProgress, flutter_rust_bridge::for_generated::SseCodec> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <String>::sse_decode(deserializer);
+        return StreamSink::deserialize(inner);
+    }
+}
+
 impl SseDecode for StreamSink<Vec<crate::api::library::LibraryPatch>, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1584,6 +2435,58 @@ impl SseDecode for crate::api::library_wire::AccountView {
     }
 }
 
+impl SseDecode for crate::api::library::AddLeftOut {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_why = <String>::sse_decode(deserializer);
+        let mut var_overQuota = <bool>::sse_decode(deserializer);
+        return crate::api::library::AddLeftOut {
+            name: var_name,
+            why: var_why,
+            over_quota: var_overQuota,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::AddProgress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_done = <u32>::sse_decode(deserializer);
+        let mut var_total = <u32>::sse_decode(deserializer);
+        let mut var_bytesDone = <u64>::sse_decode(deserializer);
+        let mut var_bytesTotal = <u64>::sse_decode(deserializer);
+        let mut var_current = <String>::sse_decode(deserializer);
+        let mut var_report = <Option<crate::api::library::AddReport>>::sse_decode(deserializer);
+        let mut var_error = <Option<String>>::sse_decode(deserializer);
+        return crate::api::library::AddProgress {
+            done: var_done,
+            total: var_total,
+            bytes_done: var_bytesDone,
+            bytes_total: var_bytesTotal,
+            current: var_current,
+            report: var_report,
+            error: var_error,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::AddReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_added = <u32>::sse_decode(deserializer);
+        let mut var_existing = <u32>::sse_decode(deserializer);
+        let mut var_suggested = <u32>::sse_decode(deserializer);
+        let mut var_leftOut = <Vec<crate::api::library::AddLeftOut>>::sse_decode(deserializer);
+        return crate::api::library::AddReport {
+            added: var_added,
+            existing: var_existing,
+            suggested: var_suggested,
+            left_out: var_leftOut,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::AlbumView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1723,6 +2626,18 @@ impl SseDecode for crate::api::library_wire::ChosenView {
             columns: var_columns,
             ids: var_ids,
             unpaired: var_unpaired,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::ClosedRoot {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_saved = <String>::sse_decode(deserializer);
+        return crate::api::library::ClosedRoot {
+            label: var_label,
+            saved: var_saved,
         };
     }
 }
@@ -1962,6 +2877,56 @@ impl SseDecode for crate::api::library_wire::DropView {
     }
 }
 
+impl SseDecode for crate::api::library_wire::DuplicateCopy {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_facts = <String>::sse_decode(deserializer);
+        let mut var_cover = <bool>::sse_decode(deserializer);
+        return crate::api::library_wire::DuplicateCopy {
+            id: var_id,
+            path: var_path,
+            facts: var_facts,
+            cover: var_cover,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::DuplicateSet {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_key = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_artist = <String>::sse_decode(deserializer);
+        let mut var_copies = <Vec<crate::api::library_wire::DuplicateCopy>>::sse_decode(deserializer);
+        let mut var_chosen = <String>::sse_decode(deserializer);
+        return crate::api::library_wire::DuplicateSet {
+            key: var_key,
+            title: var_title,
+            artist: var_artist,
+            copies: var_copies,
+            chosen: var_chosen,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::DuplicatesView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_root = <String>::sse_decode(deserializer);
+        let mut var_exact = <Vec<crate::api::library_wire::DuplicateSet>>::sse_decode(deserializer);
+        let mut var_probable = <Vec<crate::api::library_wire::DuplicateSet>>::sse_decode(deserializer);
+        let mut var_unchecked = <u32>::sse_decode(deserializer);
+        return crate::api::library_wire::DuplicatesView {
+            root: var_root,
+            exact: var_exact,
+            probable: var_probable,
+            unchecked: var_unchecked,
+        };
+    }
+}
+
 impl SseDecode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2023,6 +2988,24 @@ impl SseDecode for crate::api::phone::FolderEntry {
             folder: var_folder,
             size: var_size,
             mtime: var_mtime,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::GpuShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_percent = <Option<f64>>::sse_decode(deserializer);
+        let mut var_percentText = <String>::sse_decode(deserializer);
+        let mut var_celsiusText = <String>::sse_decode(deserializer);
+        let mut var_hot = <bool>::sse_decode(deserializer);
+        return crate::api::library::GpuShown {
+            name: var_name,
+            percent: var_percent,
+            percent_text: var_percentText,
+            celsius_text: var_celsiusText,
+            hot: var_hot,
         };
     }
 }
@@ -2092,6 +3075,154 @@ impl SseDecode for crate::api::library_wire::InstanceSettings {
             address: var_address,
             network: var_network,
             proxies: var_proxies,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodFound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_writable = <bool>::sse_decode(deserializer);
+        let mut var_reason = <Option<String>>::sse_decode(deserializer);
+        let mut var_needsSysinfo = <bool>::sse_decode(deserializer);
+        let mut var_rockbox = <bool>::sse_decode(deserializer);
+        let mut var_sendsTo = <String>::sse_decode(deserializer);
+        return crate::api::ipod::IpodFound {
+            path: var_path,
+            name: var_name,
+            writable: var_writable,
+            reason: var_reason,
+            needs_sysinfo: var_needsSysinfo,
+            rockbox: var_rockbox,
+            sends_to: var_sendsTo,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodLayout {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_root = <String>::sse_decode(deserializer);
+        let mut var_pattern = <String>::sse_decode(deserializer);
+        let mut var_compilationRoot = <String>::sse_decode(deserializer);
+        let mut var_compilationPattern = <String>::sse_decode(deserializer);
+        return crate::api::ipod::IpodLayout {
+            root: var_root,
+            pattern: var_pattern,
+            compilation_root: var_compilationRoot,
+            compilation_pattern: var_compilationPattern,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodPart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_bytes = <f64>::sse_decode(deserializer);
+        return crate::api::ipod::IpodPart {
+            kind: var_kind,
+            bytes: var_bytes,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodSendPlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_rockbox = <bool>::sse_decode(deserializer);
+        let mut var_songs = <Vec<crate::api::ipod::IpodSong>>::sse_decode(deserializer);
+        let mut var_skipped = <u32>::sse_decode(deserializer);
+        return crate::api::ipod::IpodSendPlan {
+            rockbox: var_rockbox,
+            songs: var_songs,
+            skipped: var_skipped,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodSent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_count = <u32>::sse_decode(deserializer);
+        let mut var_covers = <u32>::sse_decode(deserializer);
+        let mut var_rockbox = <bool>::sse_decode(deserializer);
+        return crate::api::ipod::IpodSent {
+            count: var_count,
+            covers: var_covers,
+            rockbox: var_rockbox,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_drive = <String>::sse_decode(deserializer);
+        let mut var_model = <String>::sse_decode(deserializer);
+        let mut var_songs = <u32>::sse_decode(deserializer);
+        let mut var_albums = <u32>::sse_decode(deserializer);
+        let mut var_artists = <u32>::sse_decode(deserializer);
+        let mut var_music = <f64>::sse_decode(deserializer);
+        let mut var_space = <Option<crate::api::ipod::IpodSpace>>::sse_decode(deserializer);
+        let mut var_firmware = <Option<String>>::sse_decode(deserializer);
+        let mut var_serial = <Option<String>>::sse_decode(deserializer);
+        let mut var_modelNumber = <Option<String>>::sse_decode(deserializer);
+        let mut var_rockbox = <Option<String>>::sse_decode(deserializer);
+        let mut var_writing = <String>::sse_decode(deserializer);
+        return crate::api::ipod::IpodShown {
+            drive: var_drive,
+            model: var_model,
+            songs: var_songs,
+            albums: var_albums,
+            artists: var_artists,
+            music: var_music,
+            space: var_space,
+            firmware: var_firmware,
+            serial: var_serial,
+            model_number: var_modelNumber,
+            rockbox: var_rockbox,
+            writing: var_writing,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_track = <String>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_duplicate = <bool>::sse_decode(deserializer);
+        let mut var_compilation = <bool>::sse_decode(deserializer);
+        let mut var_place = <String>::sse_decode(deserializer);
+        let mut var_refused = <bool>::sse_decode(deserializer);
+        return crate::api::ipod::IpodSong {
+            track: var_track,
+            path: var_path,
+            title: var_title,
+            duplicate: var_duplicate,
+            compilation: var_compilation,
+            place: var_place,
+            refused: var_refused,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ipod::IpodSpace {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_total = <f64>::sse_decode(deserializer);
+        let mut var_used = <f64>::sse_decode(deserializer);
+        let mut var_free = <f64>::sse_decode(deserializer);
+        let mut var_parts = <Vec<crate::api::ipod::IpodPart>>::sse_decode(deserializer);
+        return crate::api::ipod::IpodSpace {
+            total: var_total,
+            used: var_used,
+            free: var_free,
+            parts: var_parts,
         };
     }
 }
@@ -2193,6 +3324,16 @@ impl SseDecode for crate::api::library::LibraryIntent {
             }
             5 => {
                 let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_artist = <String>::sse_decode(deserializer);
+                let mut var_picture = <Option<String>>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::ArtistPicture {
+                    root: var_root,
+                    artist: var_artist,
+                    picture: var_picture,
+                };
+            }
+            6 => {
+                let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_track = <String>::sse_decode(deserializer);
                 let mut var_details = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ShowTrack {
@@ -2201,11 +3342,11 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     details: var_details,
                 };
             }
-            6 => {
+            7 => {
                 let mut var_field0 = <crate::api::library_wire::Settings>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Settings(var_field0);
             }
-            7 => {
+            8 => {
                 let mut var_track = <String>::sse_decode(deserializer);
                 let mut var_range = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Pick {
@@ -2213,7 +3354,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     range: var_range,
                 };
             }
-            8 => {
+            9 => {
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::PickMany {
@@ -2221,34 +3362,34 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     on: var_on_,
                 };
             }
-            9 => {
+            10 => {
                 return crate::api::library::LibraryIntent::ClearSelection;
             }
-            10 => {
+            11 => {
                 let mut var_row = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::CurrentRow { row: var_row };
             }
-            11 => {
+            12 => {
                 let mut var_folder = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ToggleFolder { folder: var_folder };
             }
-            12 => {
+            13 => {
                 let mut var_row = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::FollowRow { row: var_row };
             }
-            13 => {
+            14 => {
                 let mut var_row = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::EnterLevel { row: var_row };
             }
-            14 => {
+            15 => {
                 let mut var_row = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::LeaveLevel { row: var_row };
             }
-            15 => {
+            16 => {
                 let mut var_view = <crate::api::library_wire::LibraryView>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::SetView { view: var_view };
             }
-            16 => {
+            17 => {
                 let mut var_track = <String>::sse_decode(deserializer);
                 let mut var_group = <crate::api::library_wire::Group>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::GoToGroup {
@@ -2256,11 +3397,15 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     group: var_group,
                 };
             }
-            17 => {
+            18 => {
                 let mut var_query = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Search { query: var_query };
             }
-            18 => {
+            19 => {
+                let mut var_root = <Option<String>>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::Duplicates { root: var_root };
+            }
+            20 => {
                 let mut var_key = <String>::sse_decode(deserializer);
                 let mut var_shift = <bool>::sse_decode(deserializer);
                 let mut var_levels = <bool>::sse_decode(deserializer);
@@ -2270,7 +3415,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     levels: var_levels,
                 };
             }
-            19 => {
+            21 => {
                 let mut var_row = <Option<String>>::sse_decode(deserializer);
                 let mut var_track = <Option<String>>::sse_decode(deserializer);
                 let mut var_how = <crate::api::library_wire::How>::sse_decode(deserializer);
@@ -2280,7 +3425,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     how: var_how,
                 };
             }
-            20 => {
+            22 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
                 let mut var_at = <u32>::sse_decode(deserializer);
@@ -2296,27 +3441,27 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     shuffle: var_shuffle,
                 };
             }
-            21 => {
+            23 => {
                 return crate::api::library::LibraryIntent::ShuffleQueue;
             }
-            22 => {
+            24 => {
                 let mut var_at = <u32>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::QueueAt { at: var_at };
             }
-            23 => {
+            25 => {
                 return crate::api::library::LibraryIntent::QueueNext;
             }
-            24 => {
+            26 => {
                 return crate::api::library::LibraryIntent::QueuePrevious;
             }
-            25 => {
+            27 => {
                 return crate::api::library::LibraryIntent::TrackEnded;
             }
-            26 => {
+            28 => {
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Playing { on: var_on_ };
             }
-            27 => {
+            29 => {
                 let mut var_key = <String>::sse_decode(deserializer);
                 let mut var_at = <f64>::sse_decode(deserializer);
                 let mut var_length = <f64>::sse_decode(deserializer);
@@ -2326,30 +3471,30 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     length: var_length,
                 };
             }
-            28 => {
+            30 => {
                 return crate::api::library::LibraryIntent::TurnRepeat;
             }
-            29 => {
+            31 => {
                 let mut var_saved = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RestorePlayback { saved: var_saved };
             }
-            30 => {
+            32 => {
                 let mut var_saved = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RestorePreferences { saved: var_saved };
             }
-            31 => {
+            33 => {
                 let mut var_field0 = <crate::api::library_wire::PreferencesChange>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Prefer(var_field0);
             }
-            32 => {
+            34 => {
                 let mut var_choice = <Option<crate::api::library_wire::Replace>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::AnswerReplace { choice: var_choice };
             }
-            33 => {
+            35 => {
                 let mut var_at = <u32>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RemoveFromQueue { at: var_at };
             }
-            34 => {
+            36 => {
                 let mut var_from = <u32>::sse_decode(deserializer);
                 let mut var_to = <u32>::sse_decode(deserializer);
                 let mut var_queued = <Option<bool>>::sse_decode(deserializer);
@@ -2359,7 +3504,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     queued: var_queued,
                 };
             }
-            35 => {
+            37 => {
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_track = <String>::sse_decode(deserializer);
@@ -2369,7 +3514,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     track: var_track,
                 };
             }
-            36 => {
+            38 => {
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_path = <String>::sse_decode(deserializer);
@@ -2383,7 +3528,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     to: var_to,
                 };
             }
-            37 => {
+            39 => {
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_path = <String>::sse_decode(deserializer);
@@ -2395,7 +3540,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     index: var_index,
                 };
             }
-            38 => {
+            40 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_name = <String>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
@@ -2405,16 +3550,16 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     tracks: var_tracks,
                 };
             }
-            39 => {
+            41 => {
                 return crate::api::library::LibraryIntent::ClearUpcoming;
             }
-            40 => {
+            42 => {
                 return crate::api::library::LibraryIntent::ClearPlayed;
             }
-            41 => {
+            43 => {
                 return crate::api::library::LibraryIntent::ClearQueue;
             }
-            42 => {
+            44 => {
                 let mut var_target = <crate::api::library_wire::MenuFor>::sse_decode(deserializer);
                 let mut var_facts = <crate::api::library_wire::MenuFacts>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::OpenMenu {
@@ -2422,11 +3567,11 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     facts: var_facts,
                 };
             }
-            43 => {
+            45 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ChooseMenu { id: var_id };
             }
-            44 => {
+            46 => {
                 let mut var_act = <crate::api::library_wire::AccountAct>::sse_decode(deserializer);
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Account {
@@ -2434,7 +3579,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     job: var_job,
                 };
             }
-            45 => {
+            47 => {
                 let mut var_act = <crate::api::library::PeopleIntent>::sse_decode(deserializer);
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::People {
@@ -2442,11 +3587,11 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     job: var_job,
                 };
             }
-            46 => {
+            48 => {
                 let mut var_act = <crate::api::library_wire::ServerAct>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Server { act: var_act };
             }
-            47 => {
+            49 => {
                 let mut var_act = <crate::api::library_wire::MineAct>::sse_decode(deserializer);
                 let mut var_job = <Option<u64>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::Mine {
@@ -2454,7 +3599,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     job: var_job,
                 };
             }
-            48 => {
+            50 => {
                 let mut var_tab = <crate::api::library_wire::DialogTab>::sse_decode(deserializer);
                 let mut var_track = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::OpenDialog {
@@ -2462,14 +3607,14 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     track: var_track,
                 };
             }
-            49 => {
+            51 => {
                 return crate::api::library::LibraryIntent::CloseDialog;
             }
-            50 => {
+            52 => {
                 let mut var_tab = <crate::api::library_wire::DialogTab>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::DialogTab { tab: var_tab };
             }
-            51 => {
+            53 => {
                 let mut var_field = <String>::sse_decode(deserializer);
                 let mut var_value = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::EditField {
@@ -2477,7 +3622,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     value: var_value,
                 };
             }
-            52 => {
+            54 => {
                 let mut var_field = <String>::sse_decode(deserializer);
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ConfirmField {
@@ -2485,41 +3630,56 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     on: var_on_,
                 };
             }
-            53 => {
+            55 => {
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::SetCompilation { on: var_on_ };
             }
-            54 => {
+            56 => {
                 let mut var_cover = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::SetCover { cover: var_cover };
             }
-            55 => {
+            57 => {
+                let mut var_scope = <crate::api::library_wire::Scope>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::SetScope { scope: var_scope };
+            }
+            58 => {
+                return crate::api::library::LibraryIntent::ClearBpms;
+            }
+            59 => {
+                let mut var_track = <String>::sse_decode(deserializer);
+                let mut var_bpm = <String>::sse_decode(deserializer);
+                return crate::api::library::LibraryIntent::BpmFound {
+                    track: var_track,
+                    bpm: var_bpm,
+                };
+            }
+            60 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::SaveDialog { job: var_job };
             }
-            56 => {
+            61 => {
                 let mut var_pattern = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RenamePattern { pattern: var_pattern };
             }
-            57 => {
+            62 => {
                 let mut var_direction = <crate::api::library_wire::Direction>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RenameDirection {
                     direction: var_direction,
                 };
             }
-            58 => {
+            63 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::RenameTracks { job: var_job };
             }
-            59 => {
+            64 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ReadNames { job: var_job };
             }
-            60 => {
+            65 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::DeleteTracks { job: var_job };
             }
-            61 => {
+            66 => {
                 let mut var_mode = <crate::api::library_wire::PlaylistMode>::sse_decode(deserializer);
                 let mut var_root = <Option<String>>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
@@ -2537,22 +3697,22 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     sub: var_sub,
                 };
             }
-            62 => {
+            67 => {
                 return crate::api::library::LibraryIntent::ClosePlaylistDialog;
             }
-            63 => {
+            68 => {
                 let mut var_name = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::PlaylistName { name: var_name };
             }
-            64 => {
+            69 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::PlaylistRoot { root: var_root };
             }
-            65 => {
+            70 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::SubmitPlaylist { job: var_job };
             }
-            66 => {
+            71 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 let mut var_path = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::AddToChosenPlaylist {
@@ -2560,7 +3720,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     path: var_path,
                 };
             }
-            67 => {
+            72 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
                 let mut var_label = <String>::sse_decode(deserializer);
@@ -2570,14 +3730,14 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     label: var_label,
                 };
             }
-            68 => {
+            73 => {
                 return crate::api::library::LibraryIntent::CloseCopy;
             }
-            69 => {
+            74 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::CopyTo { root: var_root };
             }
-            70 => {
+            75 => {
                 let mut var_pattern = <String>::sse_decode(deserializer);
                 let mut var_readPattern = <String>::sse_decode(deserializer);
                 let mut var_compilationPattern = <String>::sse_decode(deserializer);
@@ -2587,7 +3747,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     compilation_pattern: var_compilationPattern,
                 };
             }
-            71 => {
+            76 => {
                 let mut var_index = <u32>::sse_decode(deserializer);
                 let mut var_tag = <crate::api::library_wire::TextField>::sse_decode(deserializer);
                 let mut var_value = <String>::sse_decode(deserializer);
@@ -2597,21 +3757,21 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     value: var_value,
                 };
             }
-            72 => {
+            77 => {
                 return crate::api::library::LibraryIntent::ReadDropNames;
             }
-            73 => {
+            78 => {
                 return crate::api::library::LibraryIntent::CloseDrop;
             }
-            74 => {
+            79 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ConfirmDrop { job: var_job };
             }
-            75 => {
+            80 => {
                 let mut var_token = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::LookupToken { token: var_token };
             }
-            76 => {
+            81 => {
                 let mut var_source = <crate::api::library_wire::LookupSource>::sse_decode(deserializer);
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ToggleLookupSource {
@@ -2619,7 +3779,7 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     on: var_on_,
                 };
             }
-            77 => {
+            82 => {
                 let mut var_album = <Option<String>>::sse_decode(deserializer);
                 let mut var_artist = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::LookupTerms {
@@ -2627,10 +3787,10 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     artist: var_artist,
                 };
             }
-            78 => {
+            83 => {
                 return crate::api::library::LibraryIntent::SearchReleases;
             }
-            79 => {
+            84 => {
                 let mut var_source = <crate::api::library_wire::LookupSource>::sse_decode(deserializer);
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ChooseRelease {
@@ -2638,10 +3798,10 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     id: var_id,
                 };
             }
-            80 => {
+            85 => {
                 return crate::api::library::LibraryIntent::LeaveRelease;
             }
-            81 => {
+            86 => {
                 let mut var_field = <crate::api::library_wire::LookupField>::sse_decode(deserializer);
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ToggleLookupField {
@@ -2649,15 +3809,15 @@ impl SseDecode for crate::api::library::LibraryIntent {
                     on: var_on_,
                 };
             }
-            82 => {
+            87 => {
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ToggleLookupIds { on: var_on_ };
             }
-            83 => {
+            88 => {
                 let mut var_on_ = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ToggleLookupCover { on: var_on_ };
             }
-            84 => {
+            89 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 return crate::api::library::LibraryIntent::ApplyLookup { job: var_job };
             }
@@ -2706,22 +3866,26 @@ impl SseDecode for crate::api::library::LibraryPatch {
                 return crate::api::library::LibraryPatch::Search(var_field0);
             }
             5 => {
+                let mut var_field0 = <crate::api::library_wire::DuplicatesView>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::Duplicates(var_field0);
+            }
+            6 => {
                 let mut var_field0 = <crate::api::library_wire::ShelfPatch>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Shelf(var_field0);
             }
-            6 => {
+            7 => {
                 let mut var_field0 = <crate::api::library_wire::QueueView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Queue(var_field0);
             }
-            7 => {
+            8 => {
                 let mut var_act = <crate::api::library_wire::PlayerAct>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Player { act: var_act };
             }
-            8 => {
+            9 => {
                 let mut var_saved = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::KeepPlayback { saved: var_saved };
             }
-            9 => {
+            10 => {
                 let mut var_preferences = <crate::api::library_wire::Preferences>::sse_decode(deserializer);
                 let mut var_saved = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Preferences {
@@ -2729,7 +3893,7 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     saved: var_saved,
                 };
             }
-            10 => {
+            11 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_path = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Played {
@@ -2737,11 +3901,11 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     path: var_path,
                 };
             }
-            11 => {
+            12 => {
                 let mut var_field0 = <crate::api::library_wire::Writing>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Writing(var_field0);
             }
-            12 => {
+            13 => {
                 let mut var_open = <bool>::sse_decode(deserializer);
                 let mut var_tab = <crate::api::library_wire::DialogTab>::sse_decode(deserializer);
                 let mut var_targets = <Option<Vec<String>>>::sse_decode(deserializer);
@@ -2761,11 +3925,11 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     way: var_way,
                 };
             }
-            13 => {
+            14 => {
                 let mut var_field0 = <crate::api::library_wire::TrackMetadata>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::DialogForm(var_field0);
             }
-            14 => {
+            15 => {
                 let mut var_plans = <Vec<crate::api::library_wire::RenamePlan>>::sse_decode(deserializer);
                 let mut var_reads = <Vec<crate::api::library::LibraryRead>>::sse_decode(deserializer);
                 let mut var_fields = <Vec<String>>::sse_decode(deserializer);
@@ -2783,7 +3947,7 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     example: var_example,
                 };
             }
-            15 => {
+            16 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_moved = <Vec<crate::api::library_wire::Moved>>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Renamed {
@@ -2791,7 +3955,7 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     moved: var_moved,
                 };
             }
-            16 => {
+            17 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Removed {
@@ -2799,23 +3963,23 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     tracks: var_tracks,
                 };
             }
-            17 => {
+            18 => {
                 let mut var_field0 = <crate::api::library_wire::PlaylistDialogView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::PlaylistDialog(var_field0);
             }
-            18 => {
+            19 => {
                 let mut var_field0 = <crate::api::library_wire::DropView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Drop(var_field0);
             }
-            19 => {
+            20 => {
                 let mut var_field0 = <crate::api::library_wire::CopyView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Copy(var_field0);
             }
-            20 => {
+            21 => {
                 let mut var_field0 = <crate::api::library_wire::LookupView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Lookup(var_field0);
             }
-            21 => {
+            22 => {
                 let mut var_root = <String>::sse_decode(deserializer);
                 let mut var_artists = <Option<std::collections::HashMap<String, String>>>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Artists {
@@ -2823,19 +3987,19 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     artists: var_artists,
                 };
             }
-            22 => {
+            23 => {
                 let mut var_field0 = <crate::api::wire::Text>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Toast(var_field0);
             }
-            23 => {
+            24 => {
                 let mut var_items = <Vec<crate::api::library_wire::MenuItem>>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Menu { items: var_items };
             }
-            24 => {
+            25 => {
                 let mut var_field0 = <crate::api::library_wire::MenuAct>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::MenuAct(var_field0);
             }
-            25 => {
+            26 => {
                 let mut var_job = <u64>::sse_decode(deserializer);
                 let mut var_ok = <bool>::sse_decode(deserializer);
                 let mut var_stale = <bool>::sse_decode(deserializer);
@@ -2845,30 +4009,30 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     stale: var_stale,
                 };
             }
-            26 => {
+            27 => {
                 let mut var_field0 = <crate::api::library_wire::AccountView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Account(var_field0);
             }
-            27 => {
+            28 => {
                 let mut var_field0 = <crate::api::library_wire::PeopleView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::People(var_field0);
             }
-            28 => {
+            29 => {
                 let mut var_field0 = <crate::api::library_wire::ServerView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Server(var_field0);
             }
-            29 => {
+            30 => {
                 let mut var_field0 = <crate::api::library_wire::MineView>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Mine(var_field0);
             }
-            30 => {
+            31 => {
                 let mut var_done = <bool>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::SignedIn { done: var_done };
             }
-            31 => {
+            32 => {
                 return crate::api::library::LibraryPatch::Reload;
             }
-            32 => {
+            33 => {
                 let mut var_server = <String>::sse_decode(deserializer);
                 let mut var_token = <Option<String>>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::SessionToken {
@@ -2876,13 +4040,17 @@ impl SseDecode for crate::api::library::LibraryPatch {
                     token: var_token,
                 };
             }
-            33 => {
+            34 => {
                 let mut var_name = <String>::sse_decode(deserializer);
                 let mut var_text = <String>::sse_decode(deserializer);
                 return crate::api::library::LibraryPatch::Export {
                     name: var_name,
                     text: var_text,
                 };
+            }
+            35 => {
+                let mut var_closed = <Vec<crate::api::library::ClosedRoot>>::sse_decode(deserializer);
+                return crate::api::library::LibraryPatch::Recent { closed: var_closed };
             }
             _ => {
                 unimplemented!("");
@@ -2930,6 +4098,18 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::AddLeftOut> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::AddLeftOut>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -2988,6 +4168,18 @@ impl SseDecode for Vec<crate::api::library_wire::Change> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library_wire::Change>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::ClosedRoot> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::ClosedRoot>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3053,6 +4245,30 @@ impl SseDecode for Vec<crate::api::library_wire::DropSongView> {
     }
 }
 
+impl SseDecode for Vec<crate::api::library_wire::DuplicateCopy> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library_wire::DuplicateCopy>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library_wire::DuplicateSet> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library_wire::DuplicateSet>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for crate::api::library_wire::ListEntry {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3082,6 +4298,54 @@ impl SseDecode for Vec<crate::api::phone::FolderEntry> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::phone::FolderEntry>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::GpuShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::GpuShown>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::ipod::IpodFound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::ipod::IpodFound>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::ipod::IpodPart> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::ipod::IpodPart>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::ipod::IpodSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::ipod::IpodSong>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3256,6 +4520,18 @@ impl SseDecode for Vec<crate::api::library_wire::Moved> {
     }
 }
 
+impl SseDecode for Vec<crate::api::player::OutputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::OutputDevice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::phone::PhoneSong> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3311,6 +4587,18 @@ impl SseDecode for Vec<crate::api::library_wire::PlaylistEntry> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library_wire::PlaylistEntry>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<f64>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3455,6 +4743,30 @@ impl SseDecode for Vec<crate::api::library_wire::SearchResult> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library_wire::SearchResult>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::SensorShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::SensorShown>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::ServerFolder> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::ServerFolder>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3660,6 +4972,42 @@ impl SseDecode for crate::api::library_wire::LookupView {
             fields: var_fields,
             cover: var_cover,
             count: var_count,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::MachineFolder {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_parent = <Option<String>>::sse_decode(deserializer);
+        let mut var_folders = <Vec<crate::api::library::ServerFolder>>::sse_decode(deserializer);
+        return crate::api::library::MachineFolder {
+            path: var_path,
+            parent: var_parent,
+            folders: var_folders,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::MachineShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_cpuPercent = <f64>::sse_decode(deserializer);
+        let mut var_cpuText = <String>::sse_decode(deserializer);
+        let mut var_cpuCores = <u32>::sse_decode(deserializer);
+        let mut var_cpuName = <String>::sse_decode(deserializer);
+        let mut var_cpuHot = <bool>::sse_decode(deserializer);
+        let mut var_gpus = <Vec<crate::api::library::GpuShown>>::sse_decode(deserializer);
+        let mut var_sensors = <Vec<crate::api::library::SensorShown>>::sse_decode(deserializer);
+        return crate::api::library::MachineShown {
+            cpu_percent: var_cpuPercent,
+            cpu_text: var_cpuText,
+            cpu_cores: var_cpuCores,
+            cpu_name: var_cpuName,
+            cpu_hot: var_cpuHot,
+            gpus: var_gpus,
+            sensors: var_sensors,
         };
     }
 }
@@ -3933,6 +5281,17 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<crate::api::library::AddReport> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library::AddReport>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::AudioProps> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4076,6 +5435,17 @@ impl SseDecode for Option<crate::api::library_wire::InstanceSettings> {
     }
 }
 
+impl SseDecode for Option<crate::api::ipod::IpodSpace> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::ipod::IpodSpace>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::Levels> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4103,6 +5473,17 @@ impl SseDecode for Option<crate::api::library_wire::LookupBusy> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::library_wire::LookupBusy>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::library::MachineShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library::MachineShown>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -4142,11 +5523,33 @@ impl SseDecode for Option<crate::api::library_wire::OutputKind> {
     }
 }
 
+impl SseDecode for Option<crate::api::player::OutputNow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::player::OutputNow>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::PeakFall> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::library_wire::PeakFall>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::player::PeakMotion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::player::PeakMotion>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -4202,6 +5605,17 @@ impl SseDecode for Option<crate::api::library_wire::Resume> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::library_wire::Resume>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::library_wire::Role> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library_wire::Role>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -4417,6 +5831,17 @@ impl SseDecode for Option<Vec<crate::api::library_wire::LookupSource>> {
     }
 }
 
+impl SseDecode for Option<Vec<f64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<f64>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4450,6 +5875,20 @@ impl SseDecode for Option<Vec<crate::api::library_wire::TreeRow>> {
     }
 }
 
+impl SseDecode for crate::api::player::OutputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_default_ = <bool>::sse_decode(deserializer);
+        return crate::api::player::OutputDevice {
+            id: var_id,
+            name: var_name,
+            default: var_default_,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::OutputKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4459,6 +5898,24 @@ impl SseDecode for crate::api::library_wire::OutputKind {
             1 => crate::api::library_wire::OutputKind::Shared,
             2 => crate::api::library_wire::OutputKind::Exclusive,
             _ => unreachable!("Invalid variant for OutputKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::OutputNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_format = <String>::sse_decode(deserializer);
+        let mut var_device = <String>::sse_decode(deserializer);
+        let mut var_rate = <String>::sse_decode(deserializer);
+        let mut var_fidelity = <String>::sse_decode(deserializer);
+        let mut var_dac = <bool>::sse_decode(deserializer);
+        return crate::api::player::OutputNow {
+            format: var_format,
+            device: var_device,
+            rate: var_rate,
+            fidelity: var_fidelity,
+            dac: var_dac,
         };
     }
 }
@@ -4489,6 +5946,18 @@ impl SseDecode for crate::api::library_wire::PeakFall {
     }
 }
 
+impl SseDecode for crate::api::player::PeakMotion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_holdMs = <f64>::sse_decode(deserializer);
+        let mut var_speed = <f64>::sse_decode(deserializer);
+        return crate::api::player::PeakMotion {
+            hold_ms: var_holdMs,
+            speed: var_speed,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library::PeopleIntent {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4504,6 +5973,15 @@ impl SseDecode for crate::api::library::PeopleIntent {
                 return crate::api::library::PeopleIntent::LoadPeople;
             }
             3 => {
+                return crate::api::library::PeopleIntent::LoadLog;
+            }
+            4 => {
+                return crate::api::library::PeopleIntent::LoadTrash;
+            }
+            5 => {
+                return crate::api::library::PeopleIntent::LoadBackups;
+            }
+            6 => {
                 let mut var_name = <String>::sse_decode(deserializer);
                 let mut var_email = <String>::sse_decode(deserializer);
                 let mut var_role = <crate::api::library_wire::Role>::sse_decode(deserializer);
@@ -4515,19 +5993,94 @@ impl SseDecode for crate::api::library::PeopleIntent {
                     lang: var_lang,
                 };
             }
-            4 => {
+            7 => {
                 let mut var_id = <u64>::sse_decode(deserializer);
-                let mut var_role = <crate::api::library_wire::Role>::sse_decode(deserializer);
+                let mut var_name = <Option<String>>::sse_decode(deserializer);
+                let mut var_email = <Option<String>>::sse_decode(deserializer);
+                let mut var_role = <Option<crate::api::library_wire::Role>>::sse_decode(deserializer);
+                let mut var_setQuota = <bool>::sse_decode(deserializer);
+                let mut var_quota = <Option<f64>>::sse_decode(deserializer);
                 let mut var_lang = <String>::sse_decode(deserializer);
-                return crate::api::library::PeopleIntent::SetRole {
+                return crate::api::library::PeopleIntent::UpdatePerson {
                     id: var_id,
+                    name: var_name,
+                    email: var_email,
                     role: var_role,
+                    set_quota: var_setQuota,
+                    quota: var_quota,
                     lang: var_lang,
                 };
             }
-            5 => {
+            8 => {
                 let mut var_id = <u64>::sse_decode(deserializer);
                 return crate::api::library::PeopleIntent::RemovePerson { id: var_id };
+            }
+            9 => {
+                let mut var_host = <String>::sse_decode(deserializer);
+                let mut var_port = <u32>::sse_decode(deserializer);
+                let mut var_security = <String>::sse_decode(deserializer);
+                let mut var_username = <String>::sse_decode(deserializer);
+                let mut var_password = <String>::sse_decode(deserializer);
+                let mut var_from = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SaveSmtp {
+                    host: var_host,
+                    port: var_port,
+                    security: var_security,
+                    username: var_username,
+                    password: var_password,
+                    from: var_from,
+                };
+            }
+            10 => {
+                let mut var_to = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::TestSmtp { to: var_to };
+            }
+            11 => {
+                let mut var_address = <Option<String>>::sse_decode(deserializer);
+                let mut var_network = <Option<bool>>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SaveSettings {
+                    address: var_address,
+                    network: var_network,
+                };
+            }
+            12 => {
+                let mut var_email = <String>::sse_decode(deserializer);
+                let mut var_lang = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::SendSetupCode {
+                    email: var_email,
+                    lang: var_lang,
+                };
+            }
+            13 => {
+                let mut var_code = <String>::sse_decode(deserializer);
+                let mut var_lang = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::ConfirmSetupCode {
+                    code: var_code,
+                    lang: var_lang,
+                };
+            }
+            14 => {
+                return crate::api::library::PeopleIntent::CancelSetup;
+            }
+            15 => {
+                return crate::api::library::PeopleIntent::SigninOff;
+            }
+            16 => {
+                let mut var_id = <u64>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::RestoreSong { id: var_id };
+            }
+            17 => {
+                return crate::api::library::PeopleIntent::EmptyTrash;
+            }
+            18 => {
+                return crate::api::library::PeopleIntent::TakeSnapshot;
+            }
+            19 => {
+                return crate::api::library::PeopleIntent::StartScrub;
+            }
+            20 => {
+                let mut var_path = <String>::sse_decode(deserializer);
+                return crate::api::library::PeopleIntent::ExportLibrary { path: var_path };
             }
             _ => {
                 unimplemented!("");
@@ -5301,6 +6854,20 @@ impl SseDecode for crate::api::library_wire::SearchView {
     }
 }
 
+impl SseDecode for crate::api::library::SensorShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_celsiusText = <String>::sse_decode(deserializer);
+        let mut var_hot = <bool>::sse_decode(deserializer);
+        return crate::api::library::SensorShown {
+            label: var_label,
+            celsius_text: var_celsiusText,
+            hot: var_hot,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::ServerAct {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5335,6 +6902,18 @@ impl SseDecode for crate::api::library_wire::ServerAct {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseDecode for crate::api::library::ServerFolder {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        return crate::api::library::ServerFolder {
+            path: var_path,
+            name: var_name,
+        };
     }
 }
 
@@ -5907,21 +7486,44 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        2 => wire__crate__api__phone__folder_answer_default_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__library__library_drop_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__library__library_intent_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__library__library_may_write_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__library__library_shelves_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__library__add_music_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__ipod__eject_ipod_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__phone__folder_answer_default_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__library__import_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__ipod__ipod_mounts_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__ipod__ipod_send_plan_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__ipod__ipod_shown_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__ipod__ipods_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__library__jpeg_of_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__library__keep_picture_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__ipod__keep_rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__library__library_drop_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__library__library_intent_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__library__library_may_write_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__library__library_shelves_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__library__library_token_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__machine_folder_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__measure_bpm_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__ipod__open_ipod_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__library__open_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__player__output_devices_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__ipod__remove_from_ipod_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__ipod__rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__ipod__send_to_ipod_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__ipod__show_ipod_library_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5934,9 +7536,15 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__ipod__ipod_can_send_from_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__ipod__ipods_here_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__player__peak_motion_of_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__player__player_has_spectrum_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__player__player_sounding_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__player__player_spectrum_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6045,6 +7653,62 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Acco
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::AccountView> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::AddLeftOut {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.why.into_into_dart().into_dart(),
+            self.over_quota.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::AddLeftOut {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::AddLeftOut> for crate::api::library::AddLeftOut {
+    fn into_into_dart(self) -> crate::api::library::AddLeftOut {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::AddProgress {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.done.into_into_dart().into_dart(),
+            self.total.into_into_dart().into_dart(),
+            self.bytes_done.into_into_dart().into_dart(),
+            self.bytes_total.into_into_dart().into_dart(),
+            self.current.into_into_dart().into_dart(),
+            self.report.into_into_dart().into_dart(),
+            self.error.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::AddProgress {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::AddProgress> for crate::api::library::AddProgress {
+    fn into_into_dart(self) -> crate::api::library::AddProgress {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::AddReport {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.added.into_into_dart().into_dart(),
+            self.existing.into_into_dart().into_dart(),
+            self.suggested.into_into_dart().into_dart(),
+            self.left_out.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::AddReport {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::AddReport> for crate::api::library::AddReport {
+    fn into_into_dart(self) -> crate::api::library::AddReport {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -6195,6 +7859,22 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Chos
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::ChosenView> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::ClosedRoot {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.label.into_into_dart().into_dart(),
+            self.saved.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::ClosedRoot {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::ClosedRoot> for crate::api::library::ClosedRoot {
+    fn into_into_dart(self) -> crate::api::library::ClosedRoot {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -6500,6 +8180,76 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Drop
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::DuplicateCopy> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.path.into_into_dart().into_dart(),
+            self.0.facts.into_into_dart().into_dart(),
+            self.0.cover.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::DuplicateCopy>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::DuplicateCopy>>
+    for crate::api::library_wire::DuplicateCopy
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::DuplicateCopy> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::DuplicateSet> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.key.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.artist.into_into_dart().into_dart(),
+            self.0.copies.into_into_dart().into_dart(),
+            self.0.chosen.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::DuplicateSet>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::DuplicateSet>>
+    for crate::api::library_wire::DuplicateSet
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::DuplicateSet> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::DuplicatesView> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.root.into_into_dart().into_dart(),
+            self.0.exact.into_into_dart().into_dart(),
+            self.0.probable.into_into_dart().into_dart(),
+            self.0.unchecked.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::DuplicatesView>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::DuplicatesView>>
+    for crate::api::library_wire::DuplicatesView
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::DuplicatesView> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::phone::FolderAnswer {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6555,6 +8305,25 @@ impl flutter_rust_bridge::IntoDart for crate::api::phone::FolderEntry {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::phone::FolderEntry {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::phone::FolderEntry> for crate::api::phone::FolderEntry {
     fn into_into_dart(self) -> crate::api::phone::FolderEntry {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::GpuShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.percent.into_into_dart().into_dart(),
+            self.percent_text.into_into_dart().into_dart(),
+            self.celsius_text.into_into_dart().into_dart(),
+            self.hot.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::GpuShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::GpuShown> for crate::api::library::GpuShown {
+    fn into_into_dart(self) -> crate::api::library::GpuShown {
         self
     }
 }
@@ -6634,6 +8403,160 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Inst
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::InstanceSettings> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodFound {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.writable.into_into_dart().into_dart(),
+            self.reason.into_into_dart().into_dart(),
+            self.needs_sysinfo.into_into_dart().into_dart(),
+            self.rockbox.into_into_dart().into_dart(),
+            self.sends_to.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodFound {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodFound> for crate::api::ipod::IpodFound {
+    fn into_into_dart(self) -> crate::api::ipod::IpodFound {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodLayout {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.root.into_into_dart().into_dart(),
+            self.pattern.into_into_dart().into_dart(),
+            self.compilation_root.into_into_dart().into_dart(),
+            self.compilation_pattern.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodLayout {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodLayout> for crate::api::ipod::IpodLayout {
+    fn into_into_dart(self) -> crate::api::ipod::IpodLayout {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodPart {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodPart {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodPart> for crate::api::ipod::IpodPart {
+    fn into_into_dart(self) -> crate::api::ipod::IpodPart {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodSendPlan {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.rockbox.into_into_dart().into_dart(),
+            self.songs.into_into_dart().into_dart(),
+            self.skipped.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodSendPlan {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodSendPlan> for crate::api::ipod::IpodSendPlan {
+    fn into_into_dart(self) -> crate::api::ipod::IpodSendPlan {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodSent {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.count.into_into_dart().into_dart(),
+            self.covers.into_into_dart().into_dart(),
+            self.rockbox.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodSent {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodSent> for crate::api::ipod::IpodSent {
+    fn into_into_dart(self) -> crate::api::ipod::IpodSent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.drive.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+            self.songs.into_into_dart().into_dart(),
+            self.albums.into_into_dart().into_dart(),
+            self.artists.into_into_dart().into_dart(),
+            self.music.into_into_dart().into_dart(),
+            self.space.into_into_dart().into_dart(),
+            self.firmware.into_into_dart().into_dart(),
+            self.serial.into_into_dart().into_dart(),
+            self.model_number.into_into_dart().into_dart(),
+            self.rockbox.into_into_dart().into_dart(),
+            self.writing.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodShown> for crate::api::ipod::IpodShown {
+    fn into_into_dart(self) -> crate::api::ipod::IpodShown {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodSong {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.track.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+            self.title.into_into_dart().into_dart(),
+            self.duplicate.into_into_dart().into_dart(),
+            self.compilation.into_into_dart().into_dart(),
+            self.place.into_into_dart().into_dart(),
+            self.refused.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodSong {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodSong> for crate::api::ipod::IpodSong {
+    fn into_into_dart(self) -> crate::api::ipod::IpodSong {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ipod::IpodSpace {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.total.into_into_dart().into_dart(),
+            self.used.into_into_dart().into_dart(),
+            self.free.into_into_dart().into_dart(),
+            self.parts.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ipod::IpodSpace {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ipod::IpodSpace> for crate::api::ipod::IpodSpace {
+    fn into_into_dart(self) -> crate::api::ipod::IpodSpace {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -6741,65 +8664,75 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
             crate::api::library::LibraryIntent::FlushMeta { root } => {
                 [4.into_dart(), root.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::ShowTrack { root, track, details } => [
+            crate::api::library::LibraryIntent::ArtistPicture { root, artist, picture } => [
                 5.into_dart(),
+                root.into_into_dart().into_dart(),
+                artist.into_into_dart().into_dart(),
+                picture.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::LibraryIntent::ShowTrack { root, track, details } => [
+                6.into_dart(),
                 root.into_into_dart().into_dart(),
                 track.into_into_dart().into_dart(),
                 details.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::Settings(field0) => {
-                [6.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [7.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::Pick { track, range } => [
-                7.into_dart(),
+                8.into_dart(),
                 track.into_into_dart().into_dart(),
                 range.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::PickMany { tracks, on } => [
-                8.into_dart(),
+                9.into_dart(),
                 tracks.into_into_dart().into_dart(),
                 on.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::ClearSelection => [9.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearSelection => [10.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::CurrentRow { row } => {
-                [10.into_dart(), row.into_into_dart().into_dart()].into_dart()
+                [11.into_dart(), row.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::ToggleFolder { folder } => {
-                [11.into_dart(), folder.into_into_dart().into_dart()].into_dart()
+                [12.into_dart(), folder.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::FollowRow { row } => {
-                [12.into_dart(), row.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::library::LibraryIntent::EnterLevel { row } => {
                 [13.into_dart(), row.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::LeaveLevel { row } => {
+            crate::api::library::LibraryIntent::EnterLevel { row } => {
                 [14.into_dart(), row.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library::LibraryIntent::LeaveLevel { row } => {
+                [15.into_dart(), row.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::library::LibraryIntent::SetView { view } => {
-                [15.into_dart(), view.into_into_dart().into_dart()].into_dart()
+                [16.into_dart(), view.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::GoToGroup { track, group } => [
-                16.into_dart(),
+                17.into_dart(),
                 track.into_into_dart().into_dart(),
                 group.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::Search { query } => {
-                [17.into_dart(), query.into_into_dart().into_dart()].into_dart()
+                [18.into_dart(), query.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryIntent::Duplicates { root } => {
+                [19.into_dart(), root.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::TreeKey { key, shift, levels } => [
-                18.into_dart(),
+                20.into_dart(),
                 key.into_into_dart().into_dart(),
                 shift.into_into_dart().into_dart(),
                 levels.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::Play { row, track, how } => [
-                19.into_dart(),
+                21.into_dart(),
                 row.into_into_dart().into_dart(),
                 track.into_into_dart().into_dart(),
                 how.into_into_dart().into_dart(),
@@ -6813,7 +8746,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 toggle,
                 shuffle,
             } => [
-                20.into_dart(),
+                22.into_dart(),
                 root.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
                 at.into_into_dart().into_dart(),
@@ -6822,48 +8755,48 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 shuffle.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::ShuffleQueue => [21.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ShuffleQueue => [23.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::QueueAt { at } => {
-                [22.into_dart(), at.into_into_dart().into_dart()].into_dart()
+                [24.into_dart(), at.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryIntent::QueueNext => [23.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::QueuePrevious => [24.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::TrackEnded => [25.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::QueueNext => [25.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::QueuePrevious => [26.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::TrackEnded => [27.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::Playing { on } => {
-                [26.into_dart(), on.into_into_dart().into_dart()].into_dart()
+                [28.into_dart(), on.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::TrackProgress { key, at, length } => [
-                27.into_dart(),
+                29.into_dart(),
                 key.into_into_dart().into_dart(),
                 at.into_into_dart().into_dart(),
                 length.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::TurnRepeat => [28.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::TurnRepeat => [30.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::RestorePlayback { saved } => {
-                [29.into_dart(), saved.into_into_dart().into_dart()].into_dart()
+                [31.into_dart(), saved.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::RestorePreferences { saved } => {
-                [30.into_dart(), saved.into_into_dart().into_dart()].into_dart()
+                [32.into_dart(), saved.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::Prefer(field0) => {
-                [31.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [33.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::AnswerReplace { choice } => {
-                [32.into_dart(), choice.into_into_dart().into_dart()].into_dart()
+                [34.into_dart(), choice.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::RemoveFromQueue { at } => {
-                [33.into_dart(), at.into_into_dart().into_dart()].into_dart()
+                [35.into_dart(), at.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::MoveInQueue { from, to, queued } => [
-                34.into_dart(),
+                36.into_dart(),
                 from.into_into_dart().into_dart(),
                 to.into_into_dart().into_dart(),
                 queued.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ToggleLike { job, root, track } => [
-                35.into_dart(),
+                37.into_dart(),
                 job.into_into_dart().into_dart(),
                 root.into_into_dart().into_dart(),
                 track.into_into_dart().into_dart(),
@@ -6876,7 +8809,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 from,
                 to,
             } => [
-                36.into_dart(),
+                38.into_dart(),
                 job.into_into_dart().into_dart(),
                 root.into_into_dart().into_dart(),
                 path.into_into_dart().into_dart(),
@@ -6885,7 +8818,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::RemovePlaylistEntry { job, root, path, index } => [
-                37.into_dart(),
+                39.into_dart(),
                 job.into_into_dart().into_dart(),
                 root.into_into_dart().into_dart(),
                 path.into_into_dart().into_dart(),
@@ -6893,90 +8826,100 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ExportList { root, name, tracks } => [
-                38.into_dart(),
+                40.into_dart(),
                 root.into_into_dart().into_dart(),
                 name.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::ClearUpcoming => [39.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::ClearPlayed => [40.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::ClearQueue => [41.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearUpcoming => [41.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearPlayed => [42.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClearQueue => [43.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::OpenMenu { target, facts } => [
-                42.into_dart(),
+                44.into_dart(),
                 target.into_into_dart().into_dart(),
                 facts.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                [43.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [45.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::Account { act, job } => [
-                44.into_dart(),
+                46.into_dart(),
                 act.into_into_dart().into_dart(),
                 job.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::People { act, job } => [
-                45.into_dart(),
-                act.into_into_dart().into_dart(),
-                job.into_into_dart().into_dart(),
-            ]
-            .into_dart(),
-            crate::api::library::LibraryIntent::Server { act } => {
-                [46.into_dart(), act.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::library::LibraryIntent::Mine { act, job } => [
                 47.into_dart(),
                 act.into_into_dart().into_dart(),
                 job.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library::LibraryIntent::Server { act } => {
+                [48.into_dart(), act.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryIntent::Mine { act, job } => [
+                49.into_dart(),
+                act.into_into_dart().into_dart(),
+                job.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::library::LibraryIntent::OpenDialog { tab, track } => [
-                48.into_dart(),
+                50.into_dart(),
                 tab.into_into_dart().into_dart(),
                 track.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::CloseDialog => [49.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::CloseDialog => [51.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::DialogTab { tab } => {
-                [50.into_dart(), tab.into_into_dart().into_dart()].into_dart()
+                [52.into_dart(), tab.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::EditField { field, value } => [
-                51.into_dart(),
+                53.into_dart(),
                 field.into_into_dart().into_dart(),
                 value.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ConfirmField { field, on } => [
-                52.into_dart(),
+                54.into_dart(),
                 field.into_into_dart().into_dart(),
                 on.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::SetCompilation { on } => {
-                [53.into_dart(), on.into_into_dart().into_dart()].into_dart()
+                [55.into_dart(), on.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::SetCover { cover } => {
-                [54.into_dart(), cover.into_into_dart().into_dart()].into_dart()
+                [56.into_dart(), cover.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library::LibraryIntent::SetScope { scope } => {
+                [57.into_dart(), scope.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryIntent::ClearBpms => [58.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::BpmFound { track, bpm } => [
+                59.into_dart(),
+                track.into_into_dart().into_dart(),
+                bpm.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::library::LibraryIntent::SaveDialog { job } => {
-                [55.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [60.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::RenamePattern { pattern } => {
-                [56.into_dart(), pattern.into_into_dart().into_dart()].into_dart()
+                [61.into_dart(), pattern.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::RenameDirection { direction } => {
-                [57.into_dart(), direction.into_into_dart().into_dart()].into_dart()
+                [62.into_dart(), direction.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::RenameTracks { job } => {
-                [58.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [63.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::ReadNames { job } => {
-                [59.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [64.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::DeleteTracks { job } => {
-                [60.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [65.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::OpenPlaylistDialog {
                 mode,
@@ -6987,7 +8930,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 label,
                 sub,
             } => [
-                61.into_dart(),
+                66.into_dart(),
                 mode.into_into_dart().into_dart(),
                 root.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
@@ -6997,93 +8940,93 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryIntent {
                 sub.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::ClosePlaylistDialog => [62.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ClosePlaylistDialog => [67.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::PlaylistName { name } => {
-                [63.into_dart(), name.into_into_dart().into_dart()].into_dart()
+                [68.into_dart(), name.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::PlaylistRoot { root } => {
-                [64.into_dart(), root.into_into_dart().into_dart()].into_dart()
+                [69.into_dart(), root.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::SubmitPlaylist { job } => {
-                [65.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [70.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::AddToChosenPlaylist { job, path } => [
-                66.into_dart(),
+                71.into_dart(),
                 job.into_into_dart().into_dart(),
                 path.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::AskCopy { root, tracks, label } => [
-                67.into_dart(),
+                72.into_dart(),
                 root.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
                 label.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::CloseCopy => [68.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::CloseCopy => [73.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::CopyTo { root } => {
-                [69.into_dart(), root.into_into_dart().into_dart()].into_dart()
+                [74.into_dart(), root.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::DropPatterns {
                 pattern,
                 read_pattern,
                 compilation_pattern,
             } => [
-                70.into_dart(),
+                75.into_dart(),
                 pattern.into_into_dart().into_dart(),
                 read_pattern.into_into_dart().into_dart(),
                 compilation_pattern.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::DropTag { index, tag, value } => [
-                71.into_dart(),
+                76.into_dart(),
                 index.into_into_dart().into_dart(),
                 tag.into_into_dart().into_dart(),
                 value.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::ReadDropNames => [72.into_dart()].into_dart(),
-            crate::api::library::LibraryIntent::CloseDrop => [73.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::ReadDropNames => [77.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::CloseDrop => [78.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::ConfirmDrop { job } => {
-                [74.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [79.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::LookupToken { token } => {
-                [75.into_dart(), token.into_into_dart().into_dart()].into_dart()
+                [80.into_dart(), token.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::ToggleLookupSource { source, on } => [
-                76.into_dart(),
+                81.into_dart(),
                 source.into_into_dart().into_dart(),
                 on.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::LookupTerms { album, artist } => [
-                77.into_dart(),
+                82.into_dart(),
                 album.into_into_dart().into_dart(),
                 artist.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::SearchReleases => [78.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::SearchReleases => [83.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::ChooseRelease { source, id } => [
-                79.into_dart(),
+                84.into_dart(),
                 source.into_into_dart().into_dart(),
                 id.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::LibraryIntent::LeaveRelease => [80.into_dart()].into_dart(),
+            crate::api::library::LibraryIntent::LeaveRelease => [85.into_dart()].into_dart(),
             crate::api::library::LibraryIntent::ToggleLookupField { field, on } => [
-                81.into_dart(),
+                86.into_dart(),
                 field.into_into_dart().into_dart(),
                 on.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryIntent::ToggleLookupIds { on } => {
-                [82.into_dart(), on.into_into_dart().into_dart()].into_dart()
+                [87.into_dart(), on.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::ToggleLookupCover { on } => {
-                [83.into_dart(), on.into_into_dart().into_dart()].into_dart()
+                [88.into_dart(), on.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryIntent::ApplyLookup { job } => {
-                [84.into_dart(), job.into_into_dart().into_dart()].into_dart()
+                [89.into_dart(), job.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -7129,32 +9072,35 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
             crate::api::library::LibraryPatch::Search(field0) => {
                 [4.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Shelf(field0) => {
+            crate::api::library::LibraryPatch::Duplicates(field0) => {
                 [5.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Queue(field0) => {
+            crate::api::library::LibraryPatch::Shelf(field0) => {
                 [6.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library::LibraryPatch::Queue(field0) => {
+                [7.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::library::LibraryPatch::Player { act } => {
-                [7.into_dart(), act.into_into_dart().into_dart()].into_dart()
+                [8.into_dart(), act.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::KeepPlayback { saved } => {
-                [8.into_dart(), saved.into_into_dart().into_dart()].into_dart()
+                [9.into_dart(), saved.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::Preferences { preferences, saved } => [
-                9.into_dart(),
+                10.into_dart(),
                 preferences.into_into_dart().into_dart(),
                 saved.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Played { root, path } => [
-                10.into_dart(),
+                11.into_dart(),
                 root.into_into_dart().into_dart(),
                 path.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Writing(field0) => {
-                [11.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [12.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::Dialog {
                 open,
@@ -7166,7 +9112,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 varied,
                 way,
             } => [
-                12.into_dart(),
+                13.into_dart(),
                 open.into_into_dart().into_dart(),
                 tab.into_into_dart().into_dart(),
                 targets.into_into_dart().into_dart(),
@@ -7178,7 +9124,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::DialogForm(field0) => {
-                [13.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [14.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::Rename {
                 plans,
@@ -7189,7 +9135,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
                 read_count,
                 example,
             } => [
-                14.into_dart(),
+                15.into_dart(),
                 plans.into_into_dart().into_dart(),
                 reads.into_into_dart().into_dart(),
                 fields.into_into_dart().into_dart(),
@@ -7200,79 +9146,82 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryPatch {
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Renamed { root, moved } => [
-                15.into_dart(),
+                16.into_dart(),
                 root.into_into_dart().into_dart(),
                 moved.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Removed { root, tracks } => [
-                16.into_dart(),
+                17.into_dart(),
                 root.into_into_dart().into_dart(),
                 tracks.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
-                [17.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::library::LibraryPatch::Drop(field0) => {
                 [18.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Copy(field0) => {
+            crate::api::library::LibraryPatch::Drop(field0) => {
                 [19.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Lookup(field0) => {
+            crate::api::library::LibraryPatch::Copy(field0) => {
                 [20.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library::LibraryPatch::Lookup(field0) => {
+                [21.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::library::LibraryPatch::Artists { root, artists } => [
-                21.into_dart(),
+                22.into_dart(),
                 root.into_into_dart().into_dart(),
                 artists.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Toast(field0) => {
-                [22.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [23.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::Menu { items } => {
-                [23.into_dart(), items.into_into_dart().into_dart()].into_dart()
+                [24.into_dart(), items.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::MenuAct(field0) => {
-                [24.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [25.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             crate::api::library::LibraryPatch::JobDone { job, ok, stale } => [
-                25.into_dart(),
+                26.into_dart(),
                 job.into_into_dart().into_dart(),
                 ok.into_into_dart().into_dart(),
                 stale.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Account(field0) => {
-                [26.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::library::LibraryPatch::People(field0) => {
                 [27.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Server(field0) => {
+            crate::api::library::LibraryPatch::People(field0) => {
                 [28.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Mine(field0) => {
+            crate::api::library::LibraryPatch::Server(field0) => {
                 [29.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::SignedIn { done } => {
-                [30.into_dart(), done.into_into_dart().into_dart()].into_dart()
+            crate::api::library::LibraryPatch::Mine(field0) => {
+                [30.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::library::LibraryPatch::Reload => [31.into_dart()].into_dart(),
+            crate::api::library::LibraryPatch::SignedIn { done } => {
+                [31.into_dart(), done.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::LibraryPatch::Reload => [32.into_dart()].into_dart(),
             crate::api::library::LibraryPatch::SessionToken { server, token } => [
-                32.into_dart(),
+                33.into_dart(),
                 server.into_into_dart().into_dart(),
                 token.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::LibraryPatch::Export { name, text } => [
-                33.into_dart(),
+                34.into_dart(),
                 name.into_into_dart().into_dart(),
                 text.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::library::LibraryPatch::Recent { closed } => {
+                [35.into_dart(), closed.into_into_dart().into_dart()].into_dart()
+            }
             _ => {
                 unimplemented!("");
             }
@@ -7526,6 +9475,44 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Look
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::LookupView> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::MachineFolder {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.parent.into_into_dart().into_dart(),
+            self.folders.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::MachineFolder {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::MachineFolder> for crate::api::library::MachineFolder {
+    fn into_into_dart(self) -> crate::api::library::MachineFolder {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::MachineShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.cpu_percent.into_into_dart().into_dart(),
+            self.cpu_text.into_into_dart().into_dart(),
+            self.cpu_cores.into_into_dart().into_dart(),
+            self.cpu_name.into_into_dart().into_dart(),
+            self.cpu_hot.into_into_dart().into_dart(),
+            self.gpus.into_into_dart().into_dart(),
+            self.sensors.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::MachineShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::MachineShown> for crate::api::library::MachineShown {
+    fn into_into_dart(self) -> crate::api::library::MachineShown {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -7794,6 +9781,23 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Noti
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::OutputDevice {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.default.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::OutputDevice {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::OutputDevice> for crate::api::player::OutputDevice {
+    fn into_into_dart(self) -> crate::api::player::OutputDevice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::OutputKind> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -7810,6 +9814,25 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Outp
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::OutputKind> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::OutputNow {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.format.into_into_dart().into_dart(),
+            self.device.into_into_dart().into_dart(),
+            self.rate.into_into_dart().into_dart(),
+            self.fidelity.into_into_dart().into_dart(),
+            self.dac.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::OutputNow {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::OutputNow> for crate::api::player::OutputNow {
+    fn into_into_dart(self) -> crate::api::player::OutputNow {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -7849,34 +9872,114 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Peak
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::PeakMotion {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.hold_ms.into_into_dart().into_dart(),
+            self.speed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::PeakMotion {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::PeakMotion> for crate::api::player::PeakMotion {
+    fn into_into_dart(self) -> crate::api::player::PeakMotion {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::library::PeopleIntent {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             crate::api::library::PeopleIntent::Show => [0.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::Hide => [1.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::LoadPeople => [2.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadLog => [3.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadTrash => [4.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::LoadBackups => [5.into_dart()].into_dart(),
             crate::api::library::PeopleIntent::AddPerson {
                 name,
                 email,
                 role,
                 lang,
             } => [
-                3.into_dart(),
+                6.into_dart(),
                 name.into_into_dart().into_dart(),
                 email.into_into_dart().into_dart(),
                 role.into_into_dart().into_dart(),
                 lang.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::library::PeopleIntent::SetRole { id, role, lang } => [
-                4.into_dart(),
+            crate::api::library::PeopleIntent::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => [
+                7.into_dart(),
                 id.into_into_dart().into_dart(),
+                name.into_into_dart().into_dart(),
+                email.into_into_dart().into_dart(),
                 role.into_into_dart().into_dart(),
+                set_quota.into_into_dart().into_dart(),
+                quota.into_into_dart().into_dart(),
                 lang.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::library::PeopleIntent::RemovePerson { id } => {
-                [5.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [8.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => [
+                9.into_dart(),
+                host.into_into_dart().into_dart(),
+                port.into_into_dart().into_dart(),
+                security.into_into_dart().into_dart(),
+                username.into_into_dart().into_dart(),
+                password.into_into_dart().into_dart(),
+                from.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::TestSmtp { to } => {
+                [10.into_dart(), to.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::PeopleIntent::SaveSettings { address, network } => [
+                11.into_dart(),
+                address.into_into_dart().into_dart(),
+                network.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::SendSetupCode { email, lang } => [
+                12.into_dart(),
+                email.into_into_dart().into_dart(),
+                lang.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::ConfirmSetupCode { code, lang } => [
+                13.into_dart(),
+                code.into_into_dart().into_dart(),
+                lang.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library::PeopleIntent::CancelSetup => [14.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::SigninOff => [15.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::RestoreSong { id } => {
+                [16.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library::PeopleIntent::EmptyTrash => [17.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::TakeSnapshot => [18.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::StartScrub => [19.into_dart()].into_dart(),
+            crate::api::library::PeopleIntent::ExportLibrary { path } => {
+                [20.into_dart(), path.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -8700,6 +10803,23 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Sear
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::SensorShown {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.label.into_into_dart().into_dart(),
+            self.celsius_text.into_into_dart().into_dart(),
+            self.hot.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::SensorShown {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::SensorShown> for crate::api::library::SensorShown {
+    fn into_into_dart(self) -> crate::api::library::SensorShown {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::ServerAct> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -8730,6 +10850,22 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Serv
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::ServerAct> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::ServerFolder {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::library::ServerFolder {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::ServerFolder> for crate::api::library::ServerFolder {
+    fn into_into_dart(self) -> crate::api::library::ServerFolder {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -9369,6 +11505,13 @@ impl SseEncode for std::collections::HashMap<String, crate::api::wire::Text> {
     }
 }
 
+impl SseEncode for StreamSink<crate::api::library::AddProgress, flutter_rust_bridge::for_generated::SseCodec> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        unimplemented!("")
+    }
+}
+
 impl SseEncode for StreamSink<Vec<crate::api::library::LibraryPatch>, flutter_rust_bridge::for_generated::SseCodec> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9496,6 +11639,38 @@ impl SseEncode for crate::api::library_wire::AccountView {
     }
 }
 
+impl SseEncode for crate::api::library::AddLeftOut {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.why, serializer);
+        <bool>::sse_encode(self.over_quota, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::AddProgress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.done, serializer);
+        <u32>::sse_encode(self.total, serializer);
+        <u64>::sse_encode(self.bytes_done, serializer);
+        <u64>::sse_encode(self.bytes_total, serializer);
+        <String>::sse_encode(self.current, serializer);
+        <Option<crate::api::library::AddReport>>::sse_encode(self.report, serializer);
+        <Option<String>>::sse_encode(self.error, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::AddReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.added, serializer);
+        <u32>::sse_encode(self.existing, serializer);
+        <u32>::sse_encode(self.suggested, serializer);
+        <Vec<crate::api::library::AddLeftOut>>::sse_encode(self.left_out, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::AlbumView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9582,6 +11757,14 @@ impl SseEncode for crate::api::library_wire::ChosenView {
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.columns, serializer);
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.ids, serializer);
         <u32>::sse_encode(self.unpaired, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::ClosedRoot {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.label, serializer);
+        <String>::sse_encode(self.saved, serializer);
     }
 }
 
@@ -9776,6 +11959,37 @@ impl SseEncode for crate::api::library_wire::DropView {
     }
 }
 
+impl SseEncode for crate::api::library_wire::DuplicateCopy {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.facts, serializer);
+        <bool>::sse_encode(self.cover, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::DuplicateSet {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.key, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.artist, serializer);
+        <Vec<crate::api::library_wire::DuplicateCopy>>::sse_encode(self.copies, serializer);
+        <String>::sse_encode(self.chosen, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::DuplicatesView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.root, serializer);
+        <Vec<crate::api::library_wire::DuplicateSet>>::sse_encode(self.exact, serializer);
+        <Vec<crate::api::library_wire::DuplicateSet>>::sse_encode(self.probable, serializer);
+        <u32>::sse_encode(self.unchecked, serializer);
+    }
+}
+
 impl SseEncode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9815,6 +12029,17 @@ impl SseEncode for crate::api::phone::FolderEntry {
         <bool>::sse_encode(self.folder, serializer);
         <u64>::sse_encode(self.size, serializer);
         <u64>::sse_encode(self.mtime, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::GpuShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <Option<f64>>::sse_encode(self.percent, serializer);
+        <String>::sse_encode(self.percent_text, serializer);
+        <String>::sse_encode(self.celsius_text, serializer);
+        <bool>::sse_encode(self.hot, serializer);
     }
 }
 
@@ -9893,6 +12118,96 @@ impl SseEncode for crate::api::library_wire::InstanceSettings {
     }
 }
 
+impl SseEncode for crate::api::ipod::IpodFound {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.writable, serializer);
+        <Option<String>>::sse_encode(self.reason, serializer);
+        <bool>::sse_encode(self.needs_sysinfo, serializer);
+        <bool>::sse_encode(self.rockbox, serializer);
+        <String>::sse_encode(self.sends_to, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodLayout {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.root, serializer);
+        <String>::sse_encode(self.pattern, serializer);
+        <String>::sse_encode(self.compilation_root, serializer);
+        <String>::sse_encode(self.compilation_pattern, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodPart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.kind, serializer);
+        <f64>::sse_encode(self.bytes, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodSendPlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.rockbox, serializer);
+        <Vec<crate::api::ipod::IpodSong>>::sse_encode(self.songs, serializer);
+        <u32>::sse_encode(self.skipped, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodSent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.count, serializer);
+        <u32>::sse_encode(self.covers, serializer);
+        <bool>::sse_encode(self.rockbox, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.drive, serializer);
+        <String>::sse_encode(self.model, serializer);
+        <u32>::sse_encode(self.songs, serializer);
+        <u32>::sse_encode(self.albums, serializer);
+        <u32>::sse_encode(self.artists, serializer);
+        <f64>::sse_encode(self.music, serializer);
+        <Option<crate::api::ipod::IpodSpace>>::sse_encode(self.space, serializer);
+        <Option<String>>::sse_encode(self.firmware, serializer);
+        <Option<String>>::sse_encode(self.serial, serializer);
+        <Option<String>>::sse_encode(self.model_number, serializer);
+        <Option<String>>::sse_encode(self.rockbox, serializer);
+        <String>::sse_encode(self.writing, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.track, serializer);
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <bool>::sse_encode(self.duplicate, serializer);
+        <bool>::sse_encode(self.compilation, serializer);
+        <String>::sse_encode(self.place, serializer);
+        <bool>::sse_encode(self.refused, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ipod::IpodSpace {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.total, serializer);
+        <f64>::sse_encode(self.used, serializer);
+        <f64>::sse_encode(self.free, serializer);
+        <Vec<crate::api::ipod::IpodPart>>::sse_encode(self.parts, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::JobState {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9960,70 +12275,80 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <i32>::sse_encode(4, serializer);
                 <String>::sse_encode(root, serializer);
             }
-            crate::api::library::LibraryIntent::ShowTrack { root, track, details } => {
+            crate::api::library::LibraryIntent::ArtistPicture { root, artist, picture } => {
                 <i32>::sse_encode(5, serializer);
+                <String>::sse_encode(root, serializer);
+                <String>::sse_encode(artist, serializer);
+                <Option<String>>::sse_encode(picture, serializer);
+            }
+            crate::api::library::LibraryIntent::ShowTrack { root, track, details } => {
+                <i32>::sse_encode(6, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(track, serializer);
                 <bool>::sse_encode(details, serializer);
             }
             crate::api::library::LibraryIntent::Settings(field0) => {
-                <i32>::sse_encode(6, serializer);
+                <i32>::sse_encode(7, serializer);
                 <crate::api::library_wire::Settings>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryIntent::Pick { track, range } => {
-                <i32>::sse_encode(7, serializer);
+                <i32>::sse_encode(8, serializer);
                 <String>::sse_encode(track, serializer);
                 <bool>::sse_encode(range, serializer);
             }
             crate::api::library::LibraryIntent::PickMany { tracks, on } => {
-                <i32>::sse_encode(8, serializer);
+                <i32>::sse_encode(9, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::ClearSelection => {
-                <i32>::sse_encode(9, serializer);
+                <i32>::sse_encode(10, serializer);
             }
             crate::api::library::LibraryIntent::CurrentRow { row } => {
-                <i32>::sse_encode(10, serializer);
+                <i32>::sse_encode(11, serializer);
                 <Option<String>>::sse_encode(row, serializer);
             }
             crate::api::library::LibraryIntent::ToggleFolder { folder } => {
-                <i32>::sse_encode(11, serializer);
+                <i32>::sse_encode(12, serializer);
                 <String>::sse_encode(folder, serializer);
             }
             crate::api::library::LibraryIntent::FollowRow { row } => {
-                <i32>::sse_encode(12, serializer);
-                <String>::sse_encode(row, serializer);
-            }
-            crate::api::library::LibraryIntent::EnterLevel { row } => {
                 <i32>::sse_encode(13, serializer);
                 <String>::sse_encode(row, serializer);
             }
-            crate::api::library::LibraryIntent::LeaveLevel { row } => {
+            crate::api::library::LibraryIntent::EnterLevel { row } => {
                 <i32>::sse_encode(14, serializer);
                 <String>::sse_encode(row, serializer);
             }
-            crate::api::library::LibraryIntent::SetView { view } => {
+            crate::api::library::LibraryIntent::LeaveLevel { row } => {
                 <i32>::sse_encode(15, serializer);
+                <String>::sse_encode(row, serializer);
+            }
+            crate::api::library::LibraryIntent::SetView { view } => {
+                <i32>::sse_encode(16, serializer);
                 <crate::api::library_wire::LibraryView>::sse_encode(view, serializer);
             }
             crate::api::library::LibraryIntent::GoToGroup { track, group } => {
-                <i32>::sse_encode(16, serializer);
+                <i32>::sse_encode(17, serializer);
                 <String>::sse_encode(track, serializer);
                 <crate::api::library_wire::Group>::sse_encode(group, serializer);
             }
             crate::api::library::LibraryIntent::Search { query } => {
-                <i32>::sse_encode(17, serializer);
+                <i32>::sse_encode(18, serializer);
                 <String>::sse_encode(query, serializer);
             }
+            crate::api::library::LibraryIntent::Duplicates { root } => {
+                <i32>::sse_encode(19, serializer);
+                <Option<String>>::sse_encode(root, serializer);
+            }
             crate::api::library::LibraryIntent::TreeKey { key, shift, levels } => {
-                <i32>::sse_encode(18, serializer);
+                <i32>::sse_encode(20, serializer);
                 <String>::sse_encode(key, serializer);
                 <bool>::sse_encode(shift, serializer);
                 <bool>::sse_encode(levels, serializer);
             }
             crate::api::library::LibraryIntent::Play { row, track, how } => {
-                <i32>::sse_encode(19, serializer);
+                <i32>::sse_encode(21, serializer);
                 <Option<String>>::sse_encode(row, serializer);
                 <Option<String>>::sse_encode(track, serializer);
                 <crate::api::library_wire::How>::sse_encode(how, serializer);
@@ -10036,7 +12361,7 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 toggle,
                 shuffle,
             } => {
-                <i32>::sse_encode(20, serializer);
+                <i32>::sse_encode(22, serializer);
                 <String>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
                 <u32>::sse_encode(at, serializer);
@@ -10045,62 +12370,62 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <bool>::sse_encode(shuffle, serializer);
             }
             crate::api::library::LibraryIntent::ShuffleQueue => {
-                <i32>::sse_encode(21, serializer);
+                <i32>::sse_encode(23, serializer);
             }
             crate::api::library::LibraryIntent::QueueAt { at } => {
-                <i32>::sse_encode(22, serializer);
+                <i32>::sse_encode(24, serializer);
                 <u32>::sse_encode(at, serializer);
             }
             crate::api::library::LibraryIntent::QueueNext => {
-                <i32>::sse_encode(23, serializer);
-            }
-            crate::api::library::LibraryIntent::QueuePrevious => {
-                <i32>::sse_encode(24, serializer);
-            }
-            crate::api::library::LibraryIntent::TrackEnded => {
                 <i32>::sse_encode(25, serializer);
             }
-            crate::api::library::LibraryIntent::Playing { on } => {
+            crate::api::library::LibraryIntent::QueuePrevious => {
                 <i32>::sse_encode(26, serializer);
+            }
+            crate::api::library::LibraryIntent::TrackEnded => {
+                <i32>::sse_encode(27, serializer);
+            }
+            crate::api::library::LibraryIntent::Playing { on } => {
+                <i32>::sse_encode(28, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::TrackProgress { key, at, length } => {
-                <i32>::sse_encode(27, serializer);
+                <i32>::sse_encode(29, serializer);
                 <String>::sse_encode(key, serializer);
                 <f64>::sse_encode(at, serializer);
                 <f64>::sse_encode(length, serializer);
             }
             crate::api::library::LibraryIntent::TurnRepeat => {
-                <i32>::sse_encode(28, serializer);
+                <i32>::sse_encode(30, serializer);
             }
             crate::api::library::LibraryIntent::RestorePlayback { saved } => {
-                <i32>::sse_encode(29, serializer);
+                <i32>::sse_encode(31, serializer);
                 <Option<String>>::sse_encode(saved, serializer);
             }
             crate::api::library::LibraryIntent::RestorePreferences { saved } => {
-                <i32>::sse_encode(30, serializer);
+                <i32>::sse_encode(32, serializer);
                 <String>::sse_encode(saved, serializer);
             }
             crate::api::library::LibraryIntent::Prefer(field0) => {
-                <i32>::sse_encode(31, serializer);
+                <i32>::sse_encode(33, serializer);
                 <crate::api::library_wire::PreferencesChange>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryIntent::AnswerReplace { choice } => {
-                <i32>::sse_encode(32, serializer);
+                <i32>::sse_encode(34, serializer);
                 <Option<crate::api::library_wire::Replace>>::sse_encode(choice, serializer);
             }
             crate::api::library::LibraryIntent::RemoveFromQueue { at } => {
-                <i32>::sse_encode(33, serializer);
+                <i32>::sse_encode(35, serializer);
                 <u32>::sse_encode(at, serializer);
             }
             crate::api::library::LibraryIntent::MoveInQueue { from, to, queued } => {
-                <i32>::sse_encode(34, serializer);
+                <i32>::sse_encode(36, serializer);
                 <u32>::sse_encode(from, serializer);
                 <u32>::sse_encode(to, serializer);
                 <Option<bool>>::sse_encode(queued, serializer);
             }
             crate::api::library::LibraryIntent::ToggleLike { job, root, track } => {
-                <i32>::sse_encode(35, serializer);
+                <i32>::sse_encode(37, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(track, serializer);
@@ -10112,7 +12437,7 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 from,
                 to,
             } => {
-                <i32>::sse_encode(36, serializer);
+                <i32>::sse_encode(38, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(path, serializer);
@@ -10120,107 +12445,119 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <i64>::sse_encode(to, serializer);
             }
             crate::api::library::LibraryIntent::RemovePlaylistEntry { job, root, path, index } => {
-                <i32>::sse_encode(37, serializer);
+                <i32>::sse_encode(39, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(path, serializer);
                 <i64>::sse_encode(index, serializer);
             }
             crate::api::library::LibraryIntent::ExportList { root, name, tracks } => {
-                <i32>::sse_encode(38, serializer);
+                <i32>::sse_encode(40, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(name, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
             }
             crate::api::library::LibraryIntent::ClearUpcoming => {
-                <i32>::sse_encode(39, serializer);
-            }
-            crate::api::library::LibraryIntent::ClearPlayed => {
-                <i32>::sse_encode(40, serializer);
-            }
-            crate::api::library::LibraryIntent::ClearQueue => {
                 <i32>::sse_encode(41, serializer);
             }
-            crate::api::library::LibraryIntent::OpenMenu { target, facts } => {
+            crate::api::library::LibraryIntent::ClearPlayed => {
                 <i32>::sse_encode(42, serializer);
+            }
+            crate::api::library::LibraryIntent::ClearQueue => {
+                <i32>::sse_encode(43, serializer);
+            }
+            crate::api::library::LibraryIntent::OpenMenu { target, facts } => {
+                <i32>::sse_encode(44, serializer);
                 <crate::api::library_wire::MenuFor>::sse_encode(target, serializer);
                 <crate::api::library_wire::MenuFacts>::sse_encode(facts, serializer);
             }
             crate::api::library::LibraryIntent::ChooseMenu { id } => {
-                <i32>::sse_encode(43, serializer);
+                <i32>::sse_encode(45, serializer);
                 <String>::sse_encode(id, serializer);
             }
             crate::api::library::LibraryIntent::Account { act, job } => {
-                <i32>::sse_encode(44, serializer);
+                <i32>::sse_encode(46, serializer);
                 <crate::api::library_wire::AccountAct>::sse_encode(act, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::People { act, job } => {
-                <i32>::sse_encode(45, serializer);
+                <i32>::sse_encode(47, serializer);
                 <crate::api::library::PeopleIntent>::sse_encode(act, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::Server { act } => {
-                <i32>::sse_encode(46, serializer);
+                <i32>::sse_encode(48, serializer);
                 <crate::api::library_wire::ServerAct>::sse_encode(act, serializer);
             }
             crate::api::library::LibraryIntent::Mine { act, job } => {
-                <i32>::sse_encode(47, serializer);
+                <i32>::sse_encode(49, serializer);
                 <crate::api::library_wire::MineAct>::sse_encode(act, serializer);
                 <Option<u64>>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::OpenDialog { tab, track } => {
-                <i32>::sse_encode(48, serializer);
+                <i32>::sse_encode(50, serializer);
                 <crate::api::library_wire::DialogTab>::sse_encode(tab, serializer);
                 <Option<String>>::sse_encode(track, serializer);
             }
             crate::api::library::LibraryIntent::CloseDialog => {
-                <i32>::sse_encode(49, serializer);
+                <i32>::sse_encode(51, serializer);
             }
             crate::api::library::LibraryIntent::DialogTab { tab } => {
-                <i32>::sse_encode(50, serializer);
+                <i32>::sse_encode(52, serializer);
                 <crate::api::library_wire::DialogTab>::sse_encode(tab, serializer);
             }
             crate::api::library::LibraryIntent::EditField { field, value } => {
-                <i32>::sse_encode(51, serializer);
+                <i32>::sse_encode(53, serializer);
                 <String>::sse_encode(field, serializer);
                 <String>::sse_encode(value, serializer);
             }
             crate::api::library::LibraryIntent::ConfirmField { field, on } => {
-                <i32>::sse_encode(52, serializer);
+                <i32>::sse_encode(54, serializer);
                 <String>::sse_encode(field, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::SetCompilation { on } => {
-                <i32>::sse_encode(53, serializer);
+                <i32>::sse_encode(55, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::SetCover { cover } => {
-                <i32>::sse_encode(54, serializer);
+                <i32>::sse_encode(56, serializer);
                 <Option<String>>::sse_encode(cover, serializer);
             }
+            crate::api::library::LibraryIntent::SetScope { scope } => {
+                <i32>::sse_encode(57, serializer);
+                <crate::api::library_wire::Scope>::sse_encode(scope, serializer);
+            }
+            crate::api::library::LibraryIntent::ClearBpms => {
+                <i32>::sse_encode(58, serializer);
+            }
+            crate::api::library::LibraryIntent::BpmFound { track, bpm } => {
+                <i32>::sse_encode(59, serializer);
+                <String>::sse_encode(track, serializer);
+                <String>::sse_encode(bpm, serializer);
+            }
             crate::api::library::LibraryIntent::SaveDialog { job } => {
-                <i32>::sse_encode(55, serializer);
+                <i32>::sse_encode(60, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::RenamePattern { pattern } => {
-                <i32>::sse_encode(56, serializer);
+                <i32>::sse_encode(61, serializer);
                 <String>::sse_encode(pattern, serializer);
             }
             crate::api::library::LibraryIntent::RenameDirection { direction } => {
-                <i32>::sse_encode(57, serializer);
+                <i32>::sse_encode(62, serializer);
                 <crate::api::library_wire::Direction>::sse_encode(direction, serializer);
             }
             crate::api::library::LibraryIntent::RenameTracks { job } => {
-                <i32>::sse_encode(58, serializer);
+                <i32>::sse_encode(63, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::ReadNames { job } => {
-                <i32>::sse_encode(59, serializer);
+                <i32>::sse_encode(64, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::DeleteTracks { job } => {
-                <i32>::sse_encode(60, serializer);
+                <i32>::sse_encode(65, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::OpenPlaylistDialog {
@@ -10232,7 +12569,7 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 label,
                 sub,
             } => {
-                <i32>::sse_encode(61, serializer);
+                <i32>::sse_encode(66, serializer);
                 <crate::api::library_wire::PlaylistMode>::sse_encode(mode, serializer);
                 <Option<String>>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
@@ -10242,36 +12579,36 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 <bool>::sse_encode(sub, serializer);
             }
             crate::api::library::LibraryIntent::ClosePlaylistDialog => {
-                <i32>::sse_encode(62, serializer);
+                <i32>::sse_encode(67, serializer);
             }
             crate::api::library::LibraryIntent::PlaylistName { name } => {
-                <i32>::sse_encode(63, serializer);
+                <i32>::sse_encode(68, serializer);
                 <String>::sse_encode(name, serializer);
             }
             crate::api::library::LibraryIntent::PlaylistRoot { root } => {
-                <i32>::sse_encode(64, serializer);
+                <i32>::sse_encode(69, serializer);
                 <String>::sse_encode(root, serializer);
             }
             crate::api::library::LibraryIntent::SubmitPlaylist { job } => {
-                <i32>::sse_encode(65, serializer);
+                <i32>::sse_encode(70, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::AddToChosenPlaylist { job, path } => {
-                <i32>::sse_encode(66, serializer);
+                <i32>::sse_encode(71, serializer);
                 <u64>::sse_encode(job, serializer);
                 <String>::sse_encode(path, serializer);
             }
             crate::api::library::LibraryIntent::AskCopy { root, tracks, label } => {
-                <i32>::sse_encode(67, serializer);
+                <i32>::sse_encode(72, serializer);
                 <String>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
                 <String>::sse_encode(label, serializer);
             }
             crate::api::library::LibraryIntent::CloseCopy => {
-                <i32>::sse_encode(68, serializer);
+                <i32>::sse_encode(73, serializer);
             }
             crate::api::library::LibraryIntent::CopyTo { root } => {
-                <i32>::sse_encode(69, serializer);
+                <i32>::sse_encode(74, serializer);
                 <String>::sse_encode(root, serializer);
             }
             crate::api::library::LibraryIntent::DropPatterns {
@@ -10279,67 +12616,67 @@ impl SseEncode for crate::api::library::LibraryIntent {
                 read_pattern,
                 compilation_pattern,
             } => {
-                <i32>::sse_encode(70, serializer);
+                <i32>::sse_encode(75, serializer);
                 <String>::sse_encode(pattern, serializer);
                 <String>::sse_encode(read_pattern, serializer);
                 <String>::sse_encode(compilation_pattern, serializer);
             }
             crate::api::library::LibraryIntent::DropTag { index, tag, value } => {
-                <i32>::sse_encode(71, serializer);
+                <i32>::sse_encode(76, serializer);
                 <u32>::sse_encode(index, serializer);
                 <crate::api::library_wire::TextField>::sse_encode(tag, serializer);
                 <String>::sse_encode(value, serializer);
             }
             crate::api::library::LibraryIntent::ReadDropNames => {
-                <i32>::sse_encode(72, serializer);
+                <i32>::sse_encode(77, serializer);
             }
             crate::api::library::LibraryIntent::CloseDrop => {
-                <i32>::sse_encode(73, serializer);
+                <i32>::sse_encode(78, serializer);
             }
             crate::api::library::LibraryIntent::ConfirmDrop { job } => {
-                <i32>::sse_encode(74, serializer);
+                <i32>::sse_encode(79, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             crate::api::library::LibraryIntent::LookupToken { token } => {
-                <i32>::sse_encode(75, serializer);
+                <i32>::sse_encode(80, serializer);
                 <String>::sse_encode(token, serializer);
             }
             crate::api::library::LibraryIntent::ToggleLookupSource { source, on } => {
-                <i32>::sse_encode(76, serializer);
+                <i32>::sse_encode(81, serializer);
                 <crate::api::library_wire::LookupSource>::sse_encode(source, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::LookupTerms { album, artist } => {
-                <i32>::sse_encode(77, serializer);
+                <i32>::sse_encode(82, serializer);
                 <Option<String>>::sse_encode(album, serializer);
                 <Option<String>>::sse_encode(artist, serializer);
             }
             crate::api::library::LibraryIntent::SearchReleases => {
-                <i32>::sse_encode(78, serializer);
+                <i32>::sse_encode(83, serializer);
             }
             crate::api::library::LibraryIntent::ChooseRelease { source, id } => {
-                <i32>::sse_encode(79, serializer);
+                <i32>::sse_encode(84, serializer);
                 <crate::api::library_wire::LookupSource>::sse_encode(source, serializer);
                 <String>::sse_encode(id, serializer);
             }
             crate::api::library::LibraryIntent::LeaveRelease => {
-                <i32>::sse_encode(80, serializer);
+                <i32>::sse_encode(85, serializer);
             }
             crate::api::library::LibraryIntent::ToggleLookupField { field, on } => {
-                <i32>::sse_encode(81, serializer);
+                <i32>::sse_encode(86, serializer);
                 <crate::api::library_wire::LookupField>::sse_encode(field, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::ToggleLookupIds { on } => {
-                <i32>::sse_encode(82, serializer);
+                <i32>::sse_encode(87, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::ToggleLookupCover { on } => {
-                <i32>::sse_encode(83, serializer);
+                <i32>::sse_encode(88, serializer);
                 <bool>::sse_encode(on, serializer);
             }
             crate::api::library::LibraryIntent::ApplyLookup { job } => {
-                <i32>::sse_encode(84, serializer);
+                <i32>::sse_encode(89, serializer);
                 <u64>::sse_encode(job, serializer);
             }
             _ => {
@@ -10382,34 +12719,38 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <i32>::sse_encode(4, serializer);
                 <crate::api::library_wire::SearchView>::sse_encode(field0, serializer);
             }
-            crate::api::library::LibraryPatch::Shelf(field0) => {
+            crate::api::library::LibraryPatch::Duplicates(field0) => {
                 <i32>::sse_encode(5, serializer);
+                <crate::api::library_wire::DuplicatesView>::sse_encode(field0, serializer);
+            }
+            crate::api::library::LibraryPatch::Shelf(field0) => {
+                <i32>::sse_encode(6, serializer);
                 <crate::api::library_wire::ShelfPatch>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Queue(field0) => {
-                <i32>::sse_encode(6, serializer);
+                <i32>::sse_encode(7, serializer);
                 <crate::api::library_wire::QueueView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Player { act } => {
-                <i32>::sse_encode(7, serializer);
+                <i32>::sse_encode(8, serializer);
                 <crate::api::library_wire::PlayerAct>::sse_encode(act, serializer);
             }
             crate::api::library::LibraryPatch::KeepPlayback { saved } => {
-                <i32>::sse_encode(8, serializer);
+                <i32>::sse_encode(9, serializer);
                 <String>::sse_encode(saved, serializer);
             }
             crate::api::library::LibraryPatch::Preferences { preferences, saved } => {
-                <i32>::sse_encode(9, serializer);
+                <i32>::sse_encode(10, serializer);
                 <crate::api::library_wire::Preferences>::sse_encode(preferences, serializer);
                 <String>::sse_encode(saved, serializer);
             }
             crate::api::library::LibraryPatch::Played { root, path } => {
-                <i32>::sse_encode(10, serializer);
+                <i32>::sse_encode(11, serializer);
                 <String>::sse_encode(root, serializer);
                 <String>::sse_encode(path, serializer);
             }
             crate::api::library::LibraryPatch::Writing(field0) => {
-                <i32>::sse_encode(11, serializer);
+                <i32>::sse_encode(12, serializer);
                 <crate::api::library_wire::Writing>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Dialog {
@@ -10422,7 +12763,7 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 varied,
                 way,
             } => {
-                <i32>::sse_encode(12, serializer);
+                <i32>::sse_encode(13, serializer);
                 <bool>::sse_encode(open, serializer);
                 <crate::api::library_wire::DialogTab>::sse_encode(tab, serializer);
                 <Option<Vec<String>>>::sse_encode(targets, serializer);
@@ -10433,7 +12774,7 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <crate::api::library_wire::DeleteWay>::sse_encode(way, serializer);
             }
             crate::api::library::LibraryPatch::DialogForm(field0) => {
-                <i32>::sse_encode(13, serializer);
+                <i32>::sse_encode(14, serializer);
                 <crate::api::library_wire::TrackMetadata>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Rename {
@@ -10445,7 +12786,7 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 read_count,
                 example,
             } => {
-                <i32>::sse_encode(14, serializer);
+                <i32>::sse_encode(15, serializer);
                 <Vec<crate::api::library_wire::RenamePlan>>::sse_encode(plans, serializer);
                 <Vec<crate::api::library::LibraryRead>>::sse_encode(reads, serializer);
                 <Vec<String>>::sse_encode(fields, serializer);
@@ -10455,86 +12796,90 @@ impl SseEncode for crate::api::library::LibraryPatch {
                 <Option<crate::api::wire::Text>>::sse_encode(example, serializer);
             }
             crate::api::library::LibraryPatch::Renamed { root, moved } => {
-                <i32>::sse_encode(15, serializer);
+                <i32>::sse_encode(16, serializer);
                 <String>::sse_encode(root, serializer);
                 <Vec<crate::api::library_wire::Moved>>::sse_encode(moved, serializer);
             }
             crate::api::library::LibraryPatch::Removed { root, tracks } => {
-                <i32>::sse_encode(16, serializer);
+                <i32>::sse_encode(17, serializer);
                 <String>::sse_encode(root, serializer);
                 <Vec<String>>::sse_encode(tracks, serializer);
             }
             crate::api::library::LibraryPatch::PlaylistDialog(field0) => {
-                <i32>::sse_encode(17, serializer);
+                <i32>::sse_encode(18, serializer);
                 <crate::api::library_wire::PlaylistDialogView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Drop(field0) => {
-                <i32>::sse_encode(18, serializer);
+                <i32>::sse_encode(19, serializer);
                 <crate::api::library_wire::DropView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Copy(field0) => {
-                <i32>::sse_encode(19, serializer);
+                <i32>::sse_encode(20, serializer);
                 <crate::api::library_wire::CopyView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Lookup(field0) => {
-                <i32>::sse_encode(20, serializer);
+                <i32>::sse_encode(21, serializer);
                 <crate::api::library_wire::LookupView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Artists { root, artists } => {
-                <i32>::sse_encode(21, serializer);
+                <i32>::sse_encode(22, serializer);
                 <String>::sse_encode(root, serializer);
                 <Option<std::collections::HashMap<String, String>>>::sse_encode(artists, serializer);
             }
             crate::api::library::LibraryPatch::Toast(field0) => {
-                <i32>::sse_encode(22, serializer);
+                <i32>::sse_encode(23, serializer);
                 <crate::api::wire::Text>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Menu { items } => {
-                <i32>::sse_encode(23, serializer);
+                <i32>::sse_encode(24, serializer);
                 <Vec<crate::api::library_wire::MenuItem>>::sse_encode(items, serializer);
             }
             crate::api::library::LibraryPatch::MenuAct(field0) => {
-                <i32>::sse_encode(24, serializer);
+                <i32>::sse_encode(25, serializer);
                 <crate::api::library_wire::MenuAct>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::JobDone { job, ok, stale } => {
-                <i32>::sse_encode(25, serializer);
+                <i32>::sse_encode(26, serializer);
                 <u64>::sse_encode(job, serializer);
                 <bool>::sse_encode(ok, serializer);
                 <bool>::sse_encode(stale, serializer);
             }
             crate::api::library::LibraryPatch::Account(field0) => {
-                <i32>::sse_encode(26, serializer);
+                <i32>::sse_encode(27, serializer);
                 <crate::api::library_wire::AccountView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::People(field0) => {
-                <i32>::sse_encode(27, serializer);
+                <i32>::sse_encode(28, serializer);
                 <crate::api::library_wire::PeopleView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Server(field0) => {
-                <i32>::sse_encode(28, serializer);
+                <i32>::sse_encode(29, serializer);
                 <crate::api::library_wire::ServerView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::Mine(field0) => {
-                <i32>::sse_encode(29, serializer);
+                <i32>::sse_encode(30, serializer);
                 <crate::api::library_wire::MineView>::sse_encode(field0, serializer);
             }
             crate::api::library::LibraryPatch::SignedIn { done } => {
-                <i32>::sse_encode(30, serializer);
+                <i32>::sse_encode(31, serializer);
                 <bool>::sse_encode(done, serializer);
             }
             crate::api::library::LibraryPatch::Reload => {
-                <i32>::sse_encode(31, serializer);
+                <i32>::sse_encode(32, serializer);
             }
             crate::api::library::LibraryPatch::SessionToken { server, token } => {
-                <i32>::sse_encode(32, serializer);
+                <i32>::sse_encode(33, serializer);
                 <String>::sse_encode(server, serializer);
                 <Option<String>>::sse_encode(token, serializer);
             }
             crate::api::library::LibraryPatch::Export { name, text } => {
-                <i32>::sse_encode(33, serializer);
+                <i32>::sse_encode(34, serializer);
                 <String>::sse_encode(name, serializer);
                 <String>::sse_encode(text, serializer);
+            }
+            crate::api::library::LibraryPatch::Recent { closed } => {
+                <i32>::sse_encode(35, serializer);
+                <Vec<crate::api::library::ClosedRoot>>::sse_encode(closed, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -10583,6 +12928,16 @@ impl SseEncode for Vec<String> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library::AddLeftOut> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::AddLeftOut>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library_wire::AlbumView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10622,6 +12977,16 @@ impl SseEncode for Vec<crate::api::library_wire::Change> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library_wire::Change>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::ClosedRoot> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::ClosedRoot>::sse_encode(item, serializer);
         }
     }
 }
@@ -10676,6 +13041,26 @@ impl SseEncode for Vec<crate::api::library_wire::DropSongView> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library_wire::DuplicateCopy> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library_wire::DuplicateCopy>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library_wire::DuplicateSet> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library_wire::DuplicateSet>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::library_wire::ListEntry {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10695,6 +13080,46 @@ impl SseEncode for Vec<crate::api::phone::FolderEntry> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::phone::FolderEntry>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::GpuShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::GpuShown>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::ipod::IpodFound> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::ipod::IpodFound>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::ipod::IpodPart> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::ipod::IpodPart>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::ipod::IpodSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::ipod::IpodSong>::sse_encode(item, serializer);
         }
     }
 }
@@ -10846,6 +13271,16 @@ impl SseEncode for Vec<crate::api::library_wire::Moved> {
     }
 }
 
+impl SseEncode for Vec<crate::api::player::OutputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::OutputDevice>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::phone::PhoneSong> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10892,6 +13327,16 @@ impl SseEncode for Vec<crate::api::library_wire::PlaylistEntry> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library_wire::PlaylistEntry>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <f64>::sse_encode(item, serializer);
         }
     }
 }
@@ -11012,6 +13457,26 @@ impl SseEncode for Vec<crate::api::library_wire::SearchResult> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library_wire::SearchResult>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::SensorShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::SensorShown>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::ServerFolder> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::ServerFolder>::sse_encode(item, serializer);
         }
     }
 }
@@ -11189,6 +13654,28 @@ impl SseEncode for crate::api::library_wire::LookupView {
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.fields, serializer);
         <crate::api::library_wire::LookupCover>::sse_encode(self.cover, serializer);
         <u32>::sse_encode(self.count, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::MachineFolder {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <Option<String>>::sse_encode(self.parent, serializer);
+        <Vec<crate::api::library::ServerFolder>>::sse_encode(self.folders, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::MachineShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.cpu_percent, serializer);
+        <String>::sse_encode(self.cpu_text, serializer);
+        <u32>::sse_encode(self.cpu_cores, serializer);
+        <String>::sse_encode(self.cpu_name, serializer);
+        <bool>::sse_encode(self.cpu_hot, serializer);
+        <Vec<crate::api::library::GpuShown>>::sse_encode(self.gpus, serializer);
+        <Vec<crate::api::library::SensorShown>>::sse_encode(self.sensors, serializer);
     }
 }
 
@@ -11399,6 +13886,16 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<crate::api::library::AddReport> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library::AddReport>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::AudioProps> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11529,6 +14026,16 @@ impl SseEncode for Option<crate::api::library_wire::InstanceSettings> {
     }
 }
 
+impl SseEncode for Option<crate::api::ipod::IpodSpace> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::ipod::IpodSpace>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::Levels> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11555,6 +14062,16 @@ impl SseEncode for Option<crate::api::library_wire::LookupBusy> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::library_wire::LookupBusy>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::library::MachineShown> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library::MachineShown>::sse_encode(value, serializer);
         }
     }
 }
@@ -11589,12 +14106,32 @@ impl SseEncode for Option<crate::api::library_wire::OutputKind> {
     }
 }
 
+impl SseEncode for Option<crate::api::player::OutputNow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::player::OutputNow>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::PeakFall> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::library_wire::PeakFall>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::player::PeakMotion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::player::PeakMotion>::sse_encode(value, serializer);
         }
     }
 }
@@ -11645,6 +14182,16 @@ impl SseEncode for Option<crate::api::library_wire::Resume> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::library_wire::Resume>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::library_wire::Role> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library_wire::Role>::sse_encode(value, serializer);
         }
     }
 }
@@ -11839,6 +14386,16 @@ impl SseEncode for Option<Vec<crate::api::library_wire::LookupSource>> {
     }
 }
 
+impl SseEncode for Option<Vec<f64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<f64>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11869,6 +14426,15 @@ impl SseEncode for Option<Vec<crate::api::library_wire::TreeRow>> {
     }
 }
 
+impl SseEncode for crate::api::player::OutputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.default, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::OutputKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11883,6 +14449,17 @@ impl SseEncode for crate::api::library_wire::OutputKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::player::OutputNow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.format, serializer);
+        <String>::sse_encode(self.device, serializer);
+        <String>::sse_encode(self.rate, serializer);
+        <String>::sse_encode(self.fidelity, serializer);
+        <bool>::sse_encode(self.dac, serializer);
     }
 }
 
@@ -11920,6 +14497,14 @@ impl SseEncode for crate::api::library_wire::PeakFall {
     }
 }
 
+impl SseEncode for crate::api::player::PeakMotion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.hold_ms, serializer);
+        <f64>::sse_encode(self.speed, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library::PeopleIntent {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11933,27 +14518,106 @@ impl SseEncode for crate::api::library::PeopleIntent {
             crate::api::library::PeopleIntent::LoadPeople => {
                 <i32>::sse_encode(2, serializer);
             }
+            crate::api::library::PeopleIntent::LoadLog => {
+                <i32>::sse_encode(3, serializer);
+            }
+            crate::api::library::PeopleIntent::LoadTrash => {
+                <i32>::sse_encode(4, serializer);
+            }
+            crate::api::library::PeopleIntent::LoadBackups => {
+                <i32>::sse_encode(5, serializer);
+            }
             crate::api::library::PeopleIntent::AddPerson {
                 name,
                 email,
                 role,
                 lang,
             } => {
-                <i32>::sse_encode(3, serializer);
+                <i32>::sse_encode(6, serializer);
                 <String>::sse_encode(name, serializer);
                 <String>::sse_encode(email, serializer);
                 <crate::api::library_wire::Role>::sse_encode(role, serializer);
                 <String>::sse_encode(lang, serializer);
             }
-            crate::api::library::PeopleIntent::SetRole { id, role, lang } => {
-                <i32>::sse_encode(4, serializer);
+            crate::api::library::PeopleIntent::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => {
+                <i32>::sse_encode(7, serializer);
                 <u64>::sse_encode(id, serializer);
-                <crate::api::library_wire::Role>::sse_encode(role, serializer);
+                <Option<String>>::sse_encode(name, serializer);
+                <Option<String>>::sse_encode(email, serializer);
+                <Option<crate::api::library_wire::Role>>::sse_encode(role, serializer);
+                <bool>::sse_encode(set_quota, serializer);
+                <Option<f64>>::sse_encode(quota, serializer);
                 <String>::sse_encode(lang, serializer);
             }
             crate::api::library::PeopleIntent::RemovePerson { id } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(8, serializer);
                 <u64>::sse_encode(id, serializer);
+            }
+            crate::api::library::PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => {
+                <i32>::sse_encode(9, serializer);
+                <String>::sse_encode(host, serializer);
+                <u32>::sse_encode(port, serializer);
+                <String>::sse_encode(security, serializer);
+                <String>::sse_encode(username, serializer);
+                <String>::sse_encode(password, serializer);
+                <String>::sse_encode(from, serializer);
+            }
+            crate::api::library::PeopleIntent::TestSmtp { to } => {
+                <i32>::sse_encode(10, serializer);
+                <String>::sse_encode(to, serializer);
+            }
+            crate::api::library::PeopleIntent::SaveSettings { address, network } => {
+                <i32>::sse_encode(11, serializer);
+                <Option<String>>::sse_encode(address, serializer);
+                <Option<bool>>::sse_encode(network, serializer);
+            }
+            crate::api::library::PeopleIntent::SendSetupCode { email, lang } => {
+                <i32>::sse_encode(12, serializer);
+                <String>::sse_encode(email, serializer);
+                <String>::sse_encode(lang, serializer);
+            }
+            crate::api::library::PeopleIntent::ConfirmSetupCode { code, lang } => {
+                <i32>::sse_encode(13, serializer);
+                <String>::sse_encode(code, serializer);
+                <String>::sse_encode(lang, serializer);
+            }
+            crate::api::library::PeopleIntent::CancelSetup => {
+                <i32>::sse_encode(14, serializer);
+            }
+            crate::api::library::PeopleIntent::SigninOff => {
+                <i32>::sse_encode(15, serializer);
+            }
+            crate::api::library::PeopleIntent::RestoreSong { id } => {
+                <i32>::sse_encode(16, serializer);
+                <u64>::sse_encode(id, serializer);
+            }
+            crate::api::library::PeopleIntent::EmptyTrash => {
+                <i32>::sse_encode(17, serializer);
+            }
+            crate::api::library::PeopleIntent::TakeSnapshot => {
+                <i32>::sse_encode(18, serializer);
+            }
+            crate::api::library::PeopleIntent::StartScrub => {
+                <i32>::sse_encode(19, serializer);
+            }
+            crate::api::library::PeopleIntent::ExportLibrary { path } => {
+                <i32>::sse_encode(20, serializer);
+                <String>::sse_encode(path, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -12516,6 +15180,15 @@ impl SseEncode for crate::api::library_wire::SearchView {
     }
 }
 
+impl SseEncode for crate::api::library::SensorShown {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.label, serializer);
+        <String>::sse_encode(self.celsius_text, serializer);
+        <bool>::sse_encode(self.hot, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::ServerAct {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12546,6 +15219,14 @@ impl SseEncode for crate::api::library_wire::ServerAct {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseEncode for crate::api::library::ServerFolder {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
     }
 }
 

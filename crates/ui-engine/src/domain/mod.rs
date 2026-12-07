@@ -37,6 +37,7 @@ pub mod selection;
 pub mod session;
 pub mod shown_views;
 pub mod snapshot;
+pub mod spectrum;
 pub mod split;
 pub mod stream_info;
 pub mod track_facts;

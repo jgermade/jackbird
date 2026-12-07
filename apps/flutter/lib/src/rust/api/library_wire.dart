@@ -1012,6 +1012,123 @@ class DropView {
           error == other.error;
 }
 
+/// A song of a group of copies.
+class DuplicateCopy {
+  /// Its track.
+  final String id;
+
+  /// Where it is in the root.
+  final String path;
+
+  /// Its format, rates and length, then its size.
+  final String facts;
+
+  /// It has a cover.
+  final bool cover;
+
+  const DuplicateCopy({
+    required this.id,
+    required this.path,
+    required this.facts,
+    required this.cover,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ path.hashCode ^ facts.hashCode ^ cover.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DuplicateCopy &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          path == other.path &&
+          facts == other.facts &&
+          cover == other.cover;
+}
+
+/// A group of copies, as the dialog lists it.
+class DuplicateSet {
+  /// `audio:<checksum>` or `song:<key>`.
+  final String key;
+
+  /// Its first song's title (or file name).
+  final String title;
+
+  /// Its first song's artist.
+  final String artist;
+
+  /// Its songs, in path order.
+  final List<DuplicateCopy> copies;
+
+  /// Of exact copies, the one kept; of probable ones, the best in quality.
+  final String chosen;
+
+  const DuplicateSet({
+    required this.key,
+    required this.title,
+    required this.artist,
+    required this.copies,
+    required this.chosen,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      copies.hashCode ^
+      chosen.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DuplicateSet &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          title == other.title &&
+          artist == other.artist &&
+          copies == other.copies &&
+          chosen == other.chosen;
+}
+
+/// A root's duplicates.
+class DuplicatesView {
+  /// The root.
+  final String root;
+
+  /// The same audio.
+  final List<DuplicateSet> exact;
+
+  /// The same artist and title, the audio not the same.
+  final List<DuplicateSet> probable;
+
+  /// Songs whose audio is not summed yet.
+  final int unchecked;
+
+  const DuplicatesView({
+    required this.root,
+    required this.exact,
+    required this.probable,
+    required this.unchecked,
+  });
+
+  @override
+  int get hashCode =>
+      root.hashCode ^ exact.hashCode ^ probable.hashCode ^ unchecked.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DuplicatesView &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          exact == other.exact &&
+          probable == other.probable &&
+          unchecked == other.unchecked;
+}
+
 /// What a click on a group's song plays with: a track's album, or its artist.
 enum Group {
   /// Its album (Albums).

@@ -25,10 +25,11 @@
 //! until it is here).
 
 use crate::frb_generated::StreamSink;
-use crate::landing::Source;
+use crate::landing::{LandsIn, Source};
 use crate::playing::{File, Files, Playing, Tell};
+use crate::served::Served;
 use flutter_rust_bridge::frb;
-use jackbird_api::CoverJson;
+use jackbird_api::{CoverJson, cover_name, cover_ref};
 use jackbird_ui_engine::Text;
 use jackbird_ui_engine::domain::lookup::{LookupField, LookupSource};
 use jackbird_ui_engine::domain::metadata::field_name;
@@ -37,10 +38,10 @@ use jackbird_ui_engine::domain::roles::Role;
 use jackbird_ui_engine::domain::types::TextField;
 use jackbird_ui_engine::domain::types::{LibraryView, Playlist, Track, TrackMetadata};
 use jackbird_ui_engine::library::{
-    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, Effect, Group, How, Input, Intent,
-    KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice, Outcome, Patch,
-    PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView, Replace, RootView,
-    Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
+    AccountAct, AccountView, Caps, CopyView, DeleteWay, DialogTab, Done, DropView, DuplicatesView, Effect, Group, How,
+    Input, Intent, KeptRoot, LookupView, MenuAct, MenuFacts, MenuFor, MenuItem, MineAct, MineView, Moved, Notice,
+    Outcome, Patch, PeopleAct, PeopleView, PlayerAct, PlaylistDialogView, Preferences, PreferencesChange, QueueView,
+    Replace, RootView, Scope, SearchView, ServerAct, ServerView, Settings, ShelfPatch, Writing,
 };
 use jackbird_ui_engine::library::{CopyResult, SongSource};
 use jackbird_ui_engine::library::{Direction, PlaylistMode};
@@ -82,6 +83,8 @@ pub enum LibraryPatch {
     Notice(Notice),
     /// What the search finds in the active root.
     Search(SearchView),
+    /// A root's duplicates, while they are asked for (`Duplicates`).
+    Duplicates(DuplicatesView),
     /// The active root as the tree and Details show it: what changed.
     Shelf(ShelfPatch),
     /// The queue, as it changed: the app's player loads its current track.
@@ -228,6 +231,95 @@ pub enum LibraryPatch {
         /// What it holds.
         text: String,
     },
+    /// The tabs closed lately, newest first (P7 step 5): "Open" offers them again.
+    Recent {
+        /// Each one.
+        closed: Vec<ClosedRoot>,
+    },
+}
+
+/// A tab closed lately: its name, and where it was (as the session keeps it).
+pub struct ClosedRoot {
+    /// Its tab's name.
+    pub label: String,
+    /// Where it was: a folder's path (a phone's `content://` tree), or a server's music by its mark.
+    pub saved: String,
+}
+
+impl From<crate::recent::Closed> for ClosedRoot {
+    fn from(closed: crate::recent::Closed) -> ClosedRoot {
+        ClosedRoot {
+            label: closed.label,
+            saved: closed.saved,
+        }
+    }
+}
+
+/// A song "Add music" left out, and why.
+pub struct AddLeftOut {
+    /// Its name.
+    pub name: String,
+    /// What went wrong.
+    pub why: String,
+    /// The server refused it: over the person's quota there (said in their language).
+    pub over_quota: bool,
+}
+
+/// What became of the songs "Add music" added.
+pub struct AddReport {
+    /// Copied in (uploaded, imported).
+    pub added: u32,
+    /// A file of that name was there: left as it was (on a server: the same song).
+    pub existing: u32,
+    /// On a server: the same song with other tags, kept as a suggestion beside it.
+    pub suggested: u32,
+    /// Not copied.
+    pub left_out: Vec<AddLeftOut>,
+}
+
+/// How far "Add music" is: songs and bytes done, the one going; at the end, its report.
+pub struct AddProgress {
+    /// Songs done.
+    pub done: u32,
+    /// Songs in all.
+    pub total: u32,
+    /// Their bytes done.
+    pub bytes_done: u64,
+    /// Their bytes in all (0: not known).
+    pub bytes_total: u64,
+    /// The song going.
+    pub current: String,
+    /// At the end, what became of them.
+    pub report: Option<AddReport>,
+    /// A folder of the server's machine imported: why it stopped, if it failed.
+    pub error: Option<String>,
+}
+
+impl From<crate::adding::Copying> for AddProgress {
+    fn from(progress: crate::adding::Copying) -> AddProgress {
+        AddProgress {
+            done: progress.done,
+            total: progress.total,
+            bytes_done: progress.bytes_done,
+            bytes_total: progress.bytes_total,
+            current: progress.current,
+            report: progress.report.map(|report| AddReport {
+                added: report.added,
+                existing: report.existing,
+                suggested: report.suggested,
+                left_out: report
+                    .left_out
+                    .into_iter()
+                    .map(|left| AddLeftOut {
+                        name: left.name,
+                        why: left.why,
+                        over_quota: left.over_quota,
+                    })
+                    .collect(),
+            }),
+            error: progress.error,
+        }
+    }
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -260,6 +352,7 @@ impl From<Patch> for LibraryPatch {
             Patch::Playlists { root, playlists } => LibraryPatch::Playlists { root, playlists },
             Patch::Notice(notice) => LibraryPatch::Notice(notice),
             Patch::Search(found) => LibraryPatch::Search(found),
+            Patch::Duplicates(found) => LibraryPatch::Duplicates(*found),
             Patch::Shelf(shelf) => LibraryPatch::Shelf(*shelf),
             Patch::Queue(view) => LibraryPatch::Queue(*view),
             Patch::Player { act } => LibraryPatch::Player { act },
@@ -354,6 +447,16 @@ pub enum LibraryIntent {
         /// The root.
         root: String,
     },
+    /// An artist's picture set (a cover's reference: `keep_picture`) or taken away; `FlushMeta`
+    /// after it keeps it in the folder.
+    ArtistPicture {
+        /// The root.
+        root: String,
+        /// The artist, as named.
+        artist: String,
+        /// The picture, or none.
+        picture: Option<String>,
+    },
     /// A track shown in the tree (and in Details, with `details`).
     ShowTrack {
         /// The root.
@@ -422,6 +525,11 @@ pub enum LibraryIntent {
     Search {
         /// The query.
         query: String,
+    },
+    /// A root's duplicates asked for (the dialog open), or no longer (none).
+    Duplicates {
+        /// The root.
+        root: Option<String>,
     },
     /// A key in the tree.
     TreeKey {
@@ -643,6 +751,21 @@ pub enum LibraryIntent {
         /// The picture.
         cover: Option<String>,
     },
+    /// Whose tags a save changes, in the family library: one's own version, or everyone's.
+    SetScope {
+        /// Whose.
+        scope: Scope,
+    },
+    /// The BPMs of several tracks to be worked out afresh (before "Calculate" measures them).
+    ClearBpms,
+    /// A track's BPM, measured (`measure_bpm`): one track's goes into the form, several tracks'
+    /// are kept, each its own, for the save.
+    BpmFound {
+        /// The track.
+        track: String,
+        /// Its BPM.
+        bpm: String,
+    },
     /// The form saved.
     SaveDialog {
         /// The job.
@@ -819,6 +942,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
             LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
             LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
+            LibraryIntent::ArtistPicture { root, artist, picture } => Intent::ArtistPicture { root, artist, picture },
             LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },
             LibraryIntent::Settings(settings) => Intent::Settings(settings),
             LibraryIntent::Pick { track, range } => Intent::Pick { track, range },
@@ -832,6 +956,7 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::SetView { view } => Intent::SetView { view },
             LibraryIntent::GoToGroup { track, group } => Intent::GoToGroup { track, group },
             LibraryIntent::Search { query } => Intent::Search { query },
+            LibraryIntent::Duplicates { root } => Intent::Duplicates { root },
             LibraryIntent::TreeKey { key, shift, levels } => Intent::TreeKey { key, shift, levels },
             LibraryIntent::Play { row, track, how } => Intent::Play { row, track, how },
             LibraryIntent::PlayTracks {
@@ -899,6 +1024,9 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::ConfirmField { field, on } => Intent::ConfirmField { field, on },
             LibraryIntent::SetCompilation { on } => Intent::SetCompilation { on },
             LibraryIntent::SetCover { cover } => Intent::SetCover { cover },
+            LibraryIntent::SetScope { scope } => Intent::SetScope { scope },
+            LibraryIntent::ClearBpms => Intent::ClearBpms,
+            LibraryIntent::BpmFound { track, bpm } => Intent::BpmFound { track, bpm },
             LibraryIntent::SaveDialog { job } => Intent::SaveDialog { job },
             LibraryIntent::RenamePattern { pattern } => Intent::RenamePattern { pattern },
             LibraryIntent::RenameDirection { direction } => Intent::RenameDirection { direction },
@@ -957,9 +1085,11 @@ impl From<LibraryIntent> for Intent {
     }
 }
 
-/// What the people panel does here (P6 step 5): the people read, added, given another role or
-/// removed. The rest of the engine's `PeopleAct` (email, the instance's settings, the trash, the
-/// backups) is the web's and the desktop app's panel for now.
+/// What the people panel does here (P6 step 5, P7 step 6), as the engine's `PeopleAct`: the
+/// people read, added, changed or removed; email set up and tested; the instance's address and
+/// home network; sign-in turned on (by a code to one's own address) or off; the log, the trash and
+/// the backups. The library's export, which chooses a folder of the server's machine, comes with
+/// that folder's dialog.
 pub enum PeopleIntent {
     /// Shown: the people (and, owners, the settings) read.
     Show,
@@ -967,6 +1097,12 @@ pub enum PeopleIntent {
     Hide,
     /// The people read again.
     LoadPeople,
+    /// The log read.
+    LoadLog,
+    /// The trash read.
+    LoadTrash,
+    /// The backups read.
+    LoadBackups,
     /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
     AddPerson {
         name: String,
@@ -974,10 +1110,53 @@ pub enum PeopleIntent {
         role: Role,
         lang: String,
     },
-    /// Someone's role changed.
-    SetRole { id: u64, role: Role, lang: String },
+    /// Someone changed: only what is given. Their quota (bytes) when `set_quota`, none for no
+    /// limit.
+    UpdatePerson {
+        id: u64,
+        name: Option<String>,
+        email: Option<String>,
+        role: Option<Role>,
+        set_quota: bool,
+        quota: Option<f64>,
+        lang: String,
+    },
     /// Someone removed.
     RemovePerson { id: u64 },
+    /// Email saved (an empty password keeps the one there is).
+    SaveSmtp {
+        host: String,
+        port: u32,
+        security: String,
+        username: String,
+        password: String,
+        from: String,
+    },
+    /// A test mail sent.
+    TestSmtp { to: String },
+    /// The instance's address, or whether the home network reaches it, saved.
+    SaveSettings {
+        address: Option<String>,
+        network: Option<bool>,
+    },
+    /// Turning sign-in on, first: a code to the owner's own address.
+    SendSetupCode { email: String, lang: String },
+    /// Then the code typed back (sessions end: the app starts again).
+    ConfirmSetupCode { code: String, lang: String },
+    /// Turning sign-in on given up.
+    CancelSetup,
+    /// Sign-in off: people are profiles again (the app starts again).
+    SigninOff,
+    /// A song put back from the trash.
+    RestoreSong { id: u64 },
+    /// The trash emptied.
+    EmptyTrash,
+    /// A snapshot taken now.
+    TakeSnapshot,
+    /// The library checked for damage.
+    StartScrub,
+    /// The library written to a folder of the server's machine (`path`), with the family's tags.
+    ExportLibrary { path: String },
 }
 
 impl From<PeopleIntent> for PeopleAct {
@@ -986,6 +1165,9 @@ impl From<PeopleIntent> for PeopleAct {
             PeopleIntent::Show => PeopleAct::Show,
             PeopleIntent::Hide => PeopleAct::Hide,
             PeopleIntent::LoadPeople => PeopleAct::LoadPeople,
+            PeopleIntent::LoadLog => PeopleAct::LoadLog,
+            PeopleIntent::LoadTrash => PeopleAct::LoadTrash,
+            PeopleIntent::LoadBackups => PeopleAct::LoadBackups,
             PeopleIntent::AddPerson {
                 name,
                 email,
@@ -997,38 +1179,51 @@ impl From<PeopleIntent> for PeopleAct {
                 role,
                 lang,
             },
-            PeopleIntent::SetRole { id, role, lang } => PeopleAct::UpdatePerson {
+            PeopleIntent::UpdatePerson {
                 id,
-                name: None,
-                email: None,
-                role: Some(role),
-                quota: None,
+                name,
+                email,
+                role,
+                set_quota,
+                quota,
+                lang,
+            } => PeopleAct::UpdatePerson {
+                id,
+                name,
+                email,
+                role,
+                quota: set_quota.then_some(quota),
                 lang,
             },
             PeopleIntent::RemovePerson { id } => PeopleAct::RemovePerson { id },
+            PeopleIntent::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            } => PeopleAct::SaveSmtp {
+                host,
+                port,
+                security,
+                username,
+                password,
+                from,
+            },
+            PeopleIntent::TestSmtp { to } => PeopleAct::TestSmtp { to },
+            PeopleIntent::SaveSettings { address, network } => PeopleAct::SaveSettings { address, network },
+            PeopleIntent::SendSetupCode { email, lang } => PeopleAct::SendSetupCode { email, lang },
+            PeopleIntent::ConfirmSetupCode { code, lang } => PeopleAct::ConfirmSetupCode { code, lang },
+            PeopleIntent::CancelSetup => PeopleAct::CancelSetup,
+            PeopleIntent::SigninOff => PeopleAct::SigninOff,
+            PeopleIntent::RestoreSong { id } => PeopleAct::RestoreSong { id },
+            PeopleIntent::EmptyTrash => PeopleAct::EmptyTrash,
+            PeopleIntent::TakeSnapshot => PeopleAct::TakeSnapshot,
+            PeopleIntent::StartScrub => PeopleAct::StartScrub,
+            PeopleIntent::ExportLibrary { path } => PeopleAct::ExportLibrary { path },
         }
     }
-}
-
-/// How the session file names a root whose music is on a server: `jackbird-server:<shelf>|<address>`
-/// (no shelf: one's own).
-const SERVER_MARK: &str = "jackbird-server:";
-
-fn server_mark(server: &str, shelf: Option<u64>) -> String {
-    format!(
-        "{SERVER_MARK}{}|{server}",
-        shelf.map(|shelf| shelf.to_string()).unwrap_or_default()
-    )
-}
-
-fn server_of_mark(path: &str) -> Option<(String, Option<u64>)> {
-    let (shelf, server) = path.strip_prefix(SERVER_MARK)?.split_once('|')?;
-    let shelf = if shelf.is_empty() {
-        None
-    } else {
-        Some(shelf.parse().ok()?)
-    };
-    Some((server.to_string(), shelf))
 }
 
 /// The outputs in the order the engine gave them (its native effects finish on threads of their own).
@@ -1038,7 +1233,7 @@ struct Order {
 }
 
 pub(crate) struct Bridge {
-    host: LibraryHost,
+    pub(crate) host: LibraryHost,
     patches: StreamSink<Vec<LibraryPatch>>,
     order: Mutex<Order>,
     /// Where the session is kept, once the app named it (`restore_library`).
@@ -1046,7 +1241,7 @@ pub(crate) struct Bridge {
     /// Each open folder's path (a phone's: its `content://` address), by root.
     paths: Mutex<HashMap<String, String>>,
     /// Each open folder, by root.
-    folders: Mutex<HashMap<String, jackbird_core::Root>>,
+    pub(crate) folders: Mutex<HashMap<String, jackbird_core::Root>>,
     /// Where the covers a folder could not keep are kept (beside the session).
     covers: Mutex<Option<PathBuf>>,
     /// The app's player, following the queue (P6 step 3).
@@ -1055,20 +1250,42 @@ pub(crate) struct Bridge {
     playback: Mutex<Option<PathBuf>>,
     /// The files dropped from the system, by the handle the engine knows them by.
     dropped: Mutex<HashMap<String, PathBuf>>,
-    /// The roots whose music is on a server (its address, and someone's shelf), by root.
-    servers: Mutex<HashMap<String, (String, Option<u64>)>>,
+    /// The roots whose music is on a server (its library, or a folder of its machine), by root.
+    servers: Mutex<HashMap<String, Served>>,
     /// Where a server's songs are downloaded to be played (beside the session; emptied at start).
     songs: Mutex<Option<PathBuf>>,
-    /// The songs being downloaded, by their queue key.
+    /// The songs being downloaded (or, on a phone, their address asked for), by their queue key.
     fetching: Mutex<HashSet<String>>,
+    /// Where a server's song can be played from before it is kept, and since when: its file as it
+    /// downloads, or its address with the media token.
+    ready: Mutex<HashMap<String, (PathBuf, std::time::Instant)>>,
+    /// The tabs closed lately, kept beside the session (P7 step 5).
+    recent: Mutex<Option<crate::recent::Recent>>,
+    /// Each root's tab's name, as the engine last said it: remembered when the tab closes.
+    labels: Mutex<HashMap<String, String>>,
+    /// The iPods open as tabs (a computer's), by root: their drives' mount points.
+    pub(crate) ipods: Mutex<HashMap<String, PathBuf>>,
+    /// Where the library last shown of each iPod is kept (beside the session, P7 step 7c).
+    pub(crate) ipod_libraries: Mutex<Option<PathBuf>>,
+    /// The iPods' tabs that show their Rockbox library, not Apple's.
+    pub(crate) ipod_rockbox: Mutex<HashSet<String>>,
+    /// The songs dropped or copied on an iPod, staged until they are sent to it (P7 step 7d): by
+    /// its root, their paths in its staging folder.
+    staged: Mutex<HashMap<String, Vec<String>>>,
 }
 
 /// A lock, even if a thread that held it panicked.
-fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
+
+/// How much of a server's song is downloaded before it plays (the rest read as it comes).
+const FIRST_BYTES: u64 = 256 << 10;
+
+/// How long a server's song's address is played at: its media token lasts 12 hours.
+const READY_KEPT: std::time::Duration = std::time::Duration::from_secs(11 * 3600);
 
 impl Bridge {
     /// Sends what the engine gave, in order, and answers the effects it handed to the interface.
@@ -1092,8 +1309,16 @@ impl Bridge {
                 for patch in &one.patches {
                     match patch {
                         Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
+                        // The output Preferences chose, the player told (P7 step 8d).
+                        Patch::Preferences(preferences) => {
+                            self.playing.configure(preferences.output, &preferences.output_device)
+                        }
                         Patch::Player { act } => told.extend(self.playing.act(*act)),
                         Patch::KeepPlayback { saved } => self.keep_playback(saved),
+                        Patch::Roots { roots } => {
+                            let mut labels = held(&self.labels);
+                            labels.extend(roots.iter().map(|root| (root.id.clone(), root.label.clone())));
+                        }
                         _ => {}
                     }
                 }
@@ -1159,28 +1384,37 @@ impl Bridge {
                 if let Some(keeping) = held(&self.keeping).as_ref() {
                     let paths = held(&self.paths);
                     let servers = held(&self.servers);
-                    // A root on a server is kept by its address (and shelf), reopened as it was.
-                    let path_of = |id: &str| {
-                        paths
-                            .get(id)
-                            .cloned()
-                            .or_else(|| servers.get(id).map(|(server, shelf)| server_mark(server, *shelf)))
-                    };
+                    // A root on a server is kept by its address (and shelf, or folder), reopened as it was.
+                    let path_of = |id: &str| paths.get(id).cloned().or_else(|| servers.get(id).map(Served::mark));
                     // Not kept this time: the last one stays, and the next change tries again.
                     let _ = keeping.keep(session, path_of);
                 }
                 None
             }
             Effect::Release { root } => {
-                held(&self.paths).remove(root);
+                // An iPod is not among the folders closed lately: it is opened again from "Open"'s iPod tab.
+                held(&self.ipods).remove(root);
+                held(&self.ipod_rockbox).remove(root);
+                let path = held(&self.paths).remove(root);
                 held(&self.folders).remove(root);
-                held(&self.servers).remove(root);
+                let server = held(&self.servers).remove(root);
+                let label = held(&self.labels).remove(root);
+                // Remembered as closed lately, where it was as the session keeps it.
+                let saved = path.or_else(|| server.map(|served| served.mark()));
+                if let (Some(saved), Some(label)) = (saved, label) {
+                    self.remember_closed(label, saved);
+                }
                 None
             }
             // Sent to the app as an `Export` patch.
             Effect::Export { .. } => None,
             Effect::CopyIn { root, song, path, tags } => {
                 self.land(id, root, song, path, tags);
+                None
+            }
+            #[cfg(not(target_os = "android"))]
+            Effect::SendStaged { root, any } => {
+                self.send_staged(id, root, *any);
                 None
             }
             _ => Some(Outcome::Failed {
@@ -1212,19 +1446,74 @@ impl Bridge {
         covers.extend(paths.get(root).map(|folder| Path::new(folder).join(COVERS_DIR)));
         covers.extend(held(&self.covers).clone());
         drop(paths);
+        // A song of a server's tab: its file where the player keeps it, downloaded first.
+        let from_server = match song {
+            SongSource::Track { root: from, path } if source.is_none() && held(&self.servers).contains_key(from) => {
+                Some((from.clone(), path.clone()))
+            }
+            _ => None,
+        };
+        // A server's tab: uploaded to one's own music, or written into the server's folder. An
+        // iPod's: staged on this computer, sent to it once all are (`send_staged`).
+        let target = match target {
+            Some(folder) => Some(LandsIn::Folder(folder)),
+            None if held(&self.ipods).contains_key(root) => {
+                let staging = self.staging_of(root);
+                std::fs::create_dir_all(&staging)
+                    .map_err(|error| error.to_string())
+                    .and_then(|()| jackbird_core::Root::open(&staging).map_err(|error| error.to_string()))
+                    .ok()
+                    .map(|folder| LandsIn::Ipod(root.to_string(), folder))
+            }
+            None => match held(&self.servers).get(root).cloned() {
+                Some(Served::Library { server, shelf: None }) => Some(LandsIn::Library(server)),
+                Some(Served::Folder { .. }) => Some(LandsIn::ServerFolder(root.to_string())),
+                _ => None,
+            },
+        };
+        let aside = self.songs_folder().join(format!("landing-{id}"));
         let (path, tags) = (path.to_string(), tags.clone());
         std::thread::spawn(move || {
-            let outcome = match (source, target) {
-                (Some(source), Some(target)) => crate::landing::land(&source, &target, &path, &tags, &covers),
-                _ => Outcome::Copied {
-                    result: CopyResult::Failed,
-                    why: "its folder is not open".into(),
-                },
+            let Ok(bridge) = bridge() else { return };
+            let source = match (source, from_server) {
+                (Some(source), _) => Ok(Some(source)),
+                (None, Some((from, song))) => bridge.server_file(&from, &song).map(|file| Some(Source::Path(file))),
+                (None, None) => Ok(None),
             };
-            if let Ok(bridge) = bridge() {
-                let sent = bridge.host.input(Input::Done(Done { id, outcome }));
-                bridge.deliver(sent);
-            }
+            let host = &bridge.host;
+            let outcome = match (source, target) {
+                (Err(why), _) => crate::landing::copied(CopyResult::Failed, why),
+                (Ok(Some(source)), Some(LandsIn::Folder(target))) => {
+                    crate::landing::land(&source, &target, &path, &tags, &covers)
+                }
+                (Ok(Some(source)), Some(LandsIn::Library(server))) => {
+                    crate::landing::land_aside(&source, &aside, &path, &tags, &covers, |file| {
+                        uploaded_landing(host, &server, &path, file)
+                    })
+                }
+                (Ok(Some(source)), Some(LandsIn::ServerFolder(root))) => {
+                    crate::landing::land_aside(&source, &aside, &path, &tags, &covers, |file| {
+                        put_landing(host, &root, &path, file)
+                    })
+                }
+                (Ok(Some(source)), Some(LandsIn::Ipod(root, staging))) => {
+                    let outcome = crate::landing::land(&source, &staging, &path, &tags, &covers);
+                    if matches!(
+                        outcome,
+                        Outcome::Copied {
+                            result: CopyResult::Added,
+                            ..
+                        }
+                    ) {
+                        held(&bridge.staged).entry(root).or_default().push(path.clone());
+                    }
+                    outcome
+                }
+                _ => crate::landing::copied(CopyResult::Failed, "its folder is not open"),
+            };
+            let _ = std::fs::remove_dir_all(&aside);
+            let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+            bridge.deliver(sent);
         });
     }
 
@@ -1266,9 +1555,17 @@ impl Bridge {
         }
     }
 
-    /// A queue's track as a file of this device: a folder's, at once; a server's, once downloaded
-    /// (on a thread of its own; the player hears when it is here).
+    /// A queue's track as a file of this device: a folder's, at once; a server's, once it can be
+    /// played (on a thread of its own; the player hears when it is here): kept already, or as it
+    /// downloads (a computer), or at its address (a phone: Media3 streams it, as the page's player).
     fn file_of(&self, root: &str, track: &str) -> File {
+        // An iPod's song: its file on its drive, where its database says it is.
+        if let Some(drive) = held(&self.ipods).get(root) {
+            return match jackbird_core::Root::open(drive).and_then(|drive| drive.resolve(track)) {
+                Ok(at) if at.is_file() => File::Here(at),
+                _ => File::Missing,
+            };
+        }
         let folder = held(&self.folders).get(root).cloned();
         if let Some(folder) = folder {
             // A phone's folder's file is played at its `content://` address.
@@ -1285,20 +1582,150 @@ impl Bridge {
             return File::Here(to);
         }
         let key = format!("{root}:{track}");
-        if held(&self.fetching).insert(key.clone()) {
-            let (root, track) = (root.to_string(), track.to_string());
+        let ready = held(&self.ready)
+            .get(&key)
+            .filter(|(_, since)| since.elapsed() < READY_KEPT)
+            .map(|(at, _)| at.clone());
+        if let Some(at) = ready {
+            return File::Here(at);
+        }
+        let (root, track) = (root.to_string(), track.to_string());
+        if cfg!(target_os = "android") {
+            if held(&self.fetching).insert(key.clone()) {
+                std::thread::spawn(move || {
+                    let Ok(bridge) = bridge() else { return };
+                    let got = bridge.host.server_song_url(&root, &track);
+                    held(&bridge.fetching).remove(&key);
+                    match got {
+                        Some(Ok(url)) => {
+                            held(&bridge.ready).insert(key.clone(), (PathBuf::from(url), std::time::Instant::now()));
+                            bridge.playing.arrived(&key);
+                        }
+                        Some(Err(why)) => bridge.playing.lost(&key, why),
+                        None => bridge.playing.lost(&key, "its server's music is closed".into()),
+                    }
+                });
+            }
+        } else if !held(&self.fetching).contains(&key) {
             std::thread::spawn(move || {
-                let Ok(bridge) = bridge() else { return };
-                let got = bridge.host.server_song(&root, &track, &to);
-                held(&bridge.fetching).remove(&key);
-                match got {
-                    Some(Ok(_)) => bridge.playing.arrived(&key),
-                    Some(Err(why)) => bridge.playing.lost(&key, why),
-                    None => bridge.playing.lost(&key, "its server's music is closed".into()),
+                if let Ok(bridge) = bridge() {
+                    bridge.download(&root, &track);
                 }
             });
         }
         File::Coming
+    }
+
+    /// A server's song downloaded where the player keeps it, played from its file as it comes:
+    /// the player hears it is here once its first bytes are, and `jackbird-audio` reads the rest
+    /// as it comes, and why, if it never does. None when it is downloading already.
+    fn download(&self, root: &str, track: &str) -> Option<Result<PathBuf, String>> {
+        use jackbird_ui_engine_host::server_root::Downloading;
+        let key = format!("{root}:{track}");
+        if !held(&self.fetching).insert(key.clone()) {
+            return None;
+        }
+        let to = self.song_file(root, track);
+        let mut arrival: Option<jackbird_audio::Arrival> = None;
+        let mut told = false;
+        let got = self.host.server_song(root, track, &to, &mut |going| match going {
+            Downloading::Started { file, length } => {
+                arrival = Some(jackbird_audio::coming(file, length));
+                held(&self.ready).insert(key.clone(), (file.to_path_buf(), std::time::Instant::now()));
+            }
+            Downloading::Wrote(written) => {
+                if let Some(arrival) = &arrival {
+                    arrival.wrote(written);
+                }
+                if !told && written >= FIRST_BYTES {
+                    told = true;
+                    self.playing.arrived(&key);
+                }
+            }
+        });
+        held(&self.ready).remove(&key);
+        held(&self.fetching).remove(&key);
+        let got = got.unwrap_or_else(|| Err("its server's music is closed".into()));
+        match &got {
+            Ok(_) => {
+                if let Some(arrival) = arrival {
+                    arrival.ended(Ok(()));
+                }
+                if !told {
+                    self.playing.arrived(&key);
+                }
+            }
+            Err(why) => {
+                // A song playing as it came fails as it reads on.
+                if let Some(arrival) = arrival {
+                    arrival.ended(Err(why.clone()));
+                }
+                if !told {
+                    self.playing.lost(&key, why.clone());
+                }
+            }
+        }
+        Some(got)
+    }
+
+    /// A server's song, its file where the player keeps it: downloaded first if it is not there,
+    /// or once the download going (to play it) is done, not twice.
+    fn server_file(&self, root: &str, path: &str) -> Result<PathBuf, String> {
+        let to = self.song_file(root, path);
+        loop {
+            if to.is_file() {
+                return Ok(to);
+            }
+            if let Some(got) = self.download(root, path) {
+                return got;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
+    /// Where a server's songs are downloaded (and songs landing on one are written aside).
+    fn songs_folder(&self) -> PathBuf {
+        held(&self.songs)
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"))
+    }
+
+    /// Where songs dropped or copied on an iPod's tab are staged before they are sent to it.
+    fn staging_of(&self, root: &str) -> PathBuf {
+        self.songs_folder().join(format!("ipod-staged-{root}"))
+    }
+
+    /// The songs staged for an iPod sent to its Apple library (the page's `sendStaged`: its drop
+    /// always goes there), on a thread of its own; its staging let go, its tab read again when it
+    /// shows that library. How many, in [`Outcome::Sent`].
+    #[cfg(not(target_os = "android"))]
+    fn send_staged(&self, id: u64, root: &str, any: bool) {
+        let staged = held(&self.staged).remove(root).unwrap_or_default();
+        let staging = self.staging_of(root);
+        let drive = held(&self.ipods).get(root).cloned();
+        std::thread::spawn(move || {
+            let Ok(bridge) = bridge() else { return };
+            let outcome = match drive {
+                _ if !any || staged.is_empty() => Outcome::Sent { count: 0 },
+                None => Outcome::Failed {
+                    code: "gone".into(),
+                    message: "the iPod's tab is closed".into(),
+                },
+                Some(drive) => {
+                    let files: Vec<PathBuf> = staged.iter().map(|path| staging.join(path)).collect();
+                    match crate::api::ipod::send_staged(&drive, &files) {
+                        Ok(count) => Outcome::Sent { count },
+                        Err(message) => Outcome::Failed {
+                            code: "ipod".into(),
+                            message,
+                        },
+                    }
+                }
+            };
+            let _ = std::fs::remove_dir_all(&staging);
+            let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+            bridge.deliver(sent);
+        });
     }
 
     /// Where a server's song is downloaded: a name of its own (its root and path hashed), its
@@ -1311,47 +1738,91 @@ impl Bridge {
             .extension()
             .map(|extension| extension.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        let folder = held(&self.songs)
-            .clone()
-            .unwrap_or_else(|| std::env::temp_dir().join("jackbird-songs"));
-        folder.join(format!("{:016x}.{extension}", hasher.finish()))
+        self.songs_folder()
+            .join(format!("{:016x}.{extension}", hasher.finish()))
     }
 
-    /// Adds the music on a server as a root (in front, or behind as a session restores): one's
-    /// own, or someone's shared with one (`shelf`). Its effects are asked there by the host.
-    fn add_server(
-        &self,
-        server: &str,
-        shelf: Option<u64>,
-        label: String,
-        kept: Option<KeptRoot>,
-        activate: bool,
-    ) -> String {
+    /// A tab closed: remembered first among the closed lately, and the list sent to the app.
+    fn remember_closed(&self, label: String, saved: String) {
+        let list = held(&self.recent)
+            .as_ref()
+            .and_then(|recent| recent.remember(crate::recent::Closed { label, saved }).ok());
+        if let Some(list) = list {
+            self.send_recent(list);
+        }
+    }
+
+    /// A folder opened (or one that could not be): no longer among the closed lately.
+    fn forget_closed(&self, saved: &str) {
+        let list = held(&self.recent)
+            .as_ref()
+            .and_then(|recent| recent.forget(saved).ok().flatten());
+        if let Some(list) = list {
+            self.send_recent(list);
+        }
+    }
+
+    fn send_recent(&self, list: Vec<crate::recent::Closed>) {
+        let _ = self.patches.add(vec![LibraryPatch::Recent {
+            closed: list.into_iter().map(ClosedRoot::from).collect(),
+        }]);
+    }
+
+    /// Adds the music on a server as a root (in front, or behind as a session restores): its
+    /// library (one's own, or someone's shared with one), or a folder of its machine. Its effects
+    /// are asked there by the host.
+    fn add_served(&self, served: Served, label: String, kept: Option<KeptRoot>, activate: bool) -> String {
+        // Open already (a session restored it, the person opened it before): that tab.
+        if kept.is_none() {
+            let open = held(&self.servers)
+                .iter()
+                .find(|(_, one)| **one == served)
+                .map(|(id, _)| id.clone());
+            if let Some(id) = open {
+                if activate {
+                    self.tell(Intent::SelectRoot { root: id.clone() });
+                }
+                return id;
+            }
+        }
         let id = kept.as_ref().map_or_else(made_id, |kept| kept.id.clone());
         let label = kept.as_ref().map_or(label, |kept| kept.label.clone());
-        self.host.on_server(id.clone(), server, shelf);
-        held(&self.servers).insert(id.clone(), (server.to_string(), shelf));
+        let caps = match &served {
+            Served::Library { server, shelf } => {
+                self.host.on_server(id.clone(), server, *shelf);
+                Caps {
+                    listed: true,
+                    family: true,
+                    shared: shelf.is_some(),
+                    ..Caps::default()
+                }
+            }
+            // Read as a folder of this device is, one song at a time.
+            Served::Folder { server, path } => {
+                self.host.on_server_folder(id.clone(), server, path);
+                Caps::default()
+            }
+        };
+        held(&self.servers).insert(id.clone(), served.clone());
+        self.forget_closed(&served.mark());
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
             label,
-            caps: Caps {
-                listed: true,
-                family: true,
-                shared: shelf.is_some(),
-                ..Caps::default()
-            },
+            caps,
             view: kept.as_ref().map(|kept| kept.view),
             expanded_albums: kept.as_ref().map_or_else(Vec::new, |kept| kept.expanded_albums.clone()),
             active_row_key: kept.and_then(|kept| kept.active_row_key),
             activate,
         }));
         self.deliver(sent);
-        // Its plays are counted there, and one's own acts on its songs asked there.
-        self.tell(Intent::RootOnServer {
-            root: id.clone(),
-            server: server.to_string(),
-            shelf,
-        });
+        // A library's plays are counted there, and one's own acts on its songs asked there.
+        if let Served::Library { server, shelf } = served {
+            self.tell(Intent::RootOnServer {
+                root: id.clone(),
+                server,
+                shelf,
+            });
+        }
         id
     }
 
@@ -1369,6 +1840,7 @@ impl Bridge {
         let label = kept.as_ref().map_or_else(|| root.name(), |kept| kept.label.clone());
         self.host.native(id.clone(), root.clone());
         held(&self.paths).insert(id.clone(), path.to_string());
+        self.forget_closed(path);
         held(&self.folders).insert(id.clone(), root);
         let sent = self.host.input(Input::Intent(Intent::AddRoot {
             id: Some(id.clone()),
@@ -1385,6 +1857,67 @@ impl Bridge {
         }));
         self.deliver(sent);
         Ok(id)
+    }
+}
+
+impl Bridge {
+    /// Adds an iPod as a tab in front, or shows its tab when it is open: its root's id. Its Apple
+    /// library (answered from its database by the host), or its Rockbox library (`rockbox`: its
+    /// drive's music files, read as a folder's).
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn add_ipod(&self, drive: &Path, label: String, rockbox: bool) -> Result<String, String> {
+        let open = held(&self.ipods)
+            .iter()
+            .find(|(_, at)| at.as_path() == drive)
+            .map(|(id, _)| id.clone());
+        if let Some(id) = open {
+            self.tell(Intent::SelectRoot { root: id.clone() });
+            return Ok(id);
+        }
+        let id = made_id();
+        self.ipod_library(&id, drive, label, rockbox)?;
+        Ok(id)
+    }
+
+    /// The tab `id` shows the iPod at `drive`'s Apple library, or its Rockbox library (the foot's
+    /// switch, P7 step 7c): its source told to the host, then the tab read again from it, its view
+    /// and its name kept.
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn ipod_library(&self, id: &str, drive: &Path, label: String, rockbox: bool) -> Result<(), String> {
+        if rockbox {
+            self.host.on_rockbox(id.to_owned(), drive, label.clone())?;
+        } else {
+            self.host.on_ipod(id.to_owned(), drive);
+        }
+        held(&self.ipods).insert(id.to_owned(), drive.to_path_buf());
+        if rockbox {
+            held(&self.ipod_rockbox).insert(id.to_owned());
+        } else {
+            held(&self.ipod_rockbox).remove(id);
+        }
+        let sent = self.host.input(Input::Intent(Intent::AddRoot {
+            id: Some(id.to_owned()),
+            label,
+            caps: Caps {
+                bulk: true,
+                read_only: true,
+                ipod: true,
+                ipod_apple: !rockbox,
+                all_tracks: !rockbox,
+                ..Caps::default()
+            },
+            view: None,
+            expanded_albums: Vec::new(),
+            active_row_key: None,
+            activate: true,
+        }));
+        self.deliver(sent);
+        Ok(())
+    }
+
+    /// A root's tab's name, as the engine last said it.
+    pub(crate) fn label_of(&self, root: &str) -> Option<String> {
+        held(&self.labels).get(root).cloned()
     }
 }
 
@@ -1451,6 +1984,13 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             servers: Mutex::new(HashMap::new()),
             songs: Mutex::new(None),
             fetching: Mutex::new(HashSet::new()),
+            ready: Mutex::new(HashMap::new()),
+            recent: Mutex::new(None),
+            labels: Mutex::new(HashMap::new()),
+            ipods: Mutex::new(HashMap::new()),
+            ipod_libraries: Mutex::new(None),
+            ipod_rockbox: Mutex::new(HashSet::new()),
+            staged: Mutex::new(HashMap::new()),
         });
         let _ = started.set(Arc::clone(&bridge));
         bridge
@@ -1469,7 +2009,195 @@ pub fn open_library_folder(path: String) -> Result<String, String> {
 /// Opens the music on a server as a tab in front: one's own (`shelf` none), or someone's shared
 /// with one; named `label`. Its id.
 pub fn open_server_library(server: String, shelf: Option<u64>, label: String) -> Result<String, String> {
-    Ok(bridge()?.add_server(&server, shelf, label, None, true))
+    Ok(bridge()?.add_served(Served::Library { server, shelf }, label, None, true))
+}
+
+/// A folder of a server's machine (by its path there), opened there (an owner's choice: the
+/// service keeps it open for everyone) and as a tab in front, named as the server names it: its
+/// root's id.
+pub fn open_server_folder(server: String, path: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    let opened = bridge
+        .host
+        .send_server(&server, "roots", serde_json::json!({ "path": path }))?;
+    let path = opened["path"].as_str().unwrap_or(&path).to_string();
+    let label = opened["name"].as_str().unwrap_or_default().to_string();
+    Ok(bridge.add_served(Served::Folder { server, path }, label, None, true))
+}
+
+/// A folder a server has open already, as a tab named `label` (in front when `activate`): its
+/// root's id.
+pub fn show_server_folder(server: String, path: String, label: String, activate: bool) -> Result<String, String> {
+    Ok(bridge()?.add_served(Served::Folder { server, path }, label, None, activate))
+}
+
+/// A folder of a server's machine, by its path there, and its name.
+pub struct ServerFolder {
+    pub path: String,
+    pub name: String,
+}
+
+/// The folders a server has open (its owners opened them for everyone), with the session kept
+/// for it.
+pub fn server_folders(server: String) -> Result<Vec<ServerFolder>, String> {
+    let answer = bridge()?.host.ask_server(&server, "roots")?;
+    Ok(folders_in(&answer))
+}
+
+fn folders_in(answer: &serde_json::Value) -> Vec<ServerFolder> {
+    answer
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|folder| {
+            Some(ServerFolder {
+                path: folder["path"].as_str()?.to_string(),
+                name: folder["name"].as_str().unwrap_or_default().to_string(),
+            })
+        })
+        .collect()
+}
+
+/// A folder of a server's machine, as its dialog shows it: its path, its parent (none at the
+/// top), its folders.
+pub struct MachineFolder {
+    pub path: String,
+    pub parent: Option<String>,
+    pub folders: Vec<ServerFolder>,
+}
+
+/// The folders in a folder of a server's machine (its owners'), the person's home there when no
+/// path is given (`folders`).
+pub fn machine_folder(server: String, path: Option<String>) -> Result<MachineFolder, String> {
+    let asked = match &path {
+        Some(path) => format!("folders?path={}", jackbird_ui_engine_host::server_root::encode(path)),
+        None => "folders".to_string(),
+    };
+    let answer = bridge()?.host.ask_server(&server, &asked)?;
+    Ok(MachineFolder {
+        path: answer["path"].as_str().unwrap_or_default().to_string(),
+        parent: answer["parent"].as_str().map(str::to_string),
+        folders: folders_in(&answer["folders"]),
+    })
+}
+
+/// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
+/// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
+pub fn reopen_recent(saved: String, label: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    if let Some(served) = Served::of_mark(&saved) {
+        return Ok(bridge.add_served(served, label, None, true));
+    }
+    bridge
+        .add_folder(&saved, None, true)
+        .inspect_err(|_| bridge.forget_closed(&saved))
+}
+
+/// "Add music" (P7 steps 5 and 6d): the songs among the files and folders picked (`paths`) added
+/// to the tab `root`, each where it was in what was picked: copied into a folder of this device or
+/// of a server's machine (a file of that name there left as it is), or uploaded to one's own music
+/// on a server. How far it is told to `progress` as it goes, its report last; the tab is read
+/// again after.
+pub fn add_music(root: String, paths: Vec<String>, progress: StreamSink<AddProgress>) -> Result<(), String> {
+    use crate::adding::{Destination, ToLibrary, ToServerFolder};
+    let bridge = bridge()?;
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let served = held(&bridge.servers).get(&root).cloned();
+    let mut into: Box<dyn Destination + Send> = match (folder, served) {
+        (Some(folder), _) => Box::new(folder),
+        (None, Some(Served::Library { server, shelf: None })) => Box::new(ToLibrary {
+            host: bridge.host.clone(),
+            server,
+        }),
+        (None, Some(Served::Folder { .. })) => Box::new(ToServerFolder {
+            host: bridge.host.clone(),
+            root: root.clone(),
+        }),
+        _ => return Err("its folder is not open".into()),
+    };
+    std::thread::spawn(move || {
+        let songs = crate::adding::songs_picked(&paths);
+        crate::adding::add_songs(&mut *into, &songs, &mut |now| {
+            let _ = progress.add(AddProgress::from(now));
+        });
+        if let Ok(bridge) = self::bridge() {
+            bridge.tell(Intent::RefreshRoot { root });
+        }
+    });
+    Ok(())
+}
+
+/// How often a folder imported is asked how far it is (the page's).
+const IMPORT_ASKED_EVERY: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// A folder of the server's machine (`path` there) imported into one's own music, the tab `root`
+/// (its owners, as the page's `importMachineFolder`): started, then asked how far it is every 400
+/// ms until it ends, each told to `progress`; last its report, or why it stopped. The tab is read
+/// again after.
+pub fn import_server_folder(root: String, path: String, progress: StreamSink<AddProgress>) -> Result<(), String> {
+    let bridge = bridge()?;
+    let served = held(&bridge.servers).get(&root).cloned();
+    let Some(Served::Library { server, shelf: None }) = served else {
+        return Err("its music is not open".into());
+    };
+    let host = bridge.host.clone();
+    let mut state = host.send_server(&server, "library/import", serde_json::json!({ "path": path }))?;
+    std::thread::spawn(move || {
+        loop {
+            let now = AddProgress::from(crate::adding::importing(&state));
+            let ended = !state["running"].as_bool().unwrap_or(false);
+            let _ = progress.add(now);
+            if ended {
+                break;
+            }
+            std::thread::sleep(IMPORT_ASKED_EVERY);
+            match host.ask_server(&server, "library/import") {
+                Ok(next) => state = next,
+                Err(why) => {
+                    let ended = crate::adding::Copying {
+                        error: Some(why),
+                        ..crate::adding::Copying::default()
+                    };
+                    let _ = progress.add(AddProgress::from(ended));
+                    break;
+                }
+            }
+        }
+        if let Ok(bridge) = self::bridge() {
+            bridge.tell(Intent::RefreshRoot { root });
+        }
+    });
+    Ok(())
+}
+
+/// A song landed aside, uploaded to one's own music on `server` as `path`: added (or kept as a
+/// suggestion beside the same song with other tags), there already, or why not.
+fn uploaded_landing(host: &LibraryHost, server: &str, path: &str, file: &Path) -> Outcome {
+    use crate::adding::Became;
+    use crate::landing::copied;
+    match host.upload_song(server, path, file, &mut |_| {}) {
+        Ok(answer) => match crate::adding::uploaded(&answer) {
+            Ok(Became::Existing) => copied(CopyResult::Existing, ""),
+            Ok(Became::Added | Became::Suggested) => copied(CopyResult::Added, ""),
+            Err(left) => copied(CopyResult::Failed, left.why),
+        },
+        Err(refused) => copied(CopyResult::Failed, refused.message),
+    }
+}
+
+/// A song landed aside, written into the folder of a server's machine that is the tab `root`, at
+/// `path` (made free already).
+fn put_landing(host: &LibraryHost, root: &str, path: &str, file: &Path) -> Outcome {
+    use crate::landing::copied;
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(error) => return copied(CopyResult::Failed, error.to_string()),
+    };
+    match host.put_on_server(root, path, bytes, false) {
+        Some(Ok(_)) => copied(CopyResult::Added, ""),
+        Some(Err(refused)) => copied(CopyResult::Failed, refused.message),
+        None => copied(CopyResult::Failed, "its folder is not open"),
+    }
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.
@@ -1494,12 +2222,59 @@ pub fn library_shelves(server: String) -> Result<Vec<SharedShelf>, String> {
         .collect())
 }
 
+/// The server machine's load and temperatures as the page shows them to its owners
+/// (`server-details.html`): the CPU's, each GPU's, the sensors worth showing.
+pub struct MachineShown {
+    /// The CPU's load, 0 to 100.
+    pub cpu_percent: f64,
+    /// It, written in the person's language ("23 %").
+    pub cpu_text: String,
+    pub cpu_cores: u32,
+    /// Its name (empty when not told).
+    pub cpu_name: String,
+    /// Busy: its bar in the accent.
+    pub cpu_hot: bool,
+    pub gpus: Vec<GpuShown>,
+    pub sensors: Vec<SensorShown>,
+}
+
+/// A GPU: its load (none when not told) and temperature, written.
+pub struct GpuShown {
+    pub name: String,
+    pub percent: Option<f64>,
+    pub percent_text: String,
+    pub celsius_text: String,
+    /// Busy or hot.
+    pub hot: bool,
+}
+
+/// A temperature sensor, written.
+pub struct SensorShown {
+    pub label: String,
+    pub celsius_text: String,
+    /// Hot.
+    pub hot: bool,
+}
+
+/// The server machine's reading (`GET /api/machine`, owners), in `language`; none when the answer
+/// is not one (an older service's).
+pub fn server_machine(server: String, language: String) -> Result<Option<MachineShown>, String> {
+    let answer = bridge()?.host.ask_server(&server, "machine")?;
+    Ok(crate::machine::shown(&answer, &language))
+}
+
 /// The session is kept in `file` from now on; what it holds is reopened first (each folder still
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
 pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     let bridge = bridge()?;
     let keeping = Keeping::new(&file);
     let kept = keeping.read();
+    // The tabs closed lately, beside it: sent at once, for "Open".
+    let recent = crate::recent::Recent::new(Path::new(&file).with_file_name("recent.json"));
+    let closed = recent.read();
+    *held(&bridge.recent) = Some(recent);
+    bridge.send_recent(closed);
+    *held(&bridge.ipod_libraries) = Some(Path::new(&file).with_file_name("ipod-libraries.json"));
     let mut reopened = Vec::new();
     let data = Path::new(&file).parent().map(Path::to_path_buf);
     *held(&bridge.covers) = data.as_ref().map(|folder| folder.join("covers"));
@@ -1511,8 +2286,8 @@ pub fn restore_library(file: String) -> Result<Vec<String>, String> {
     }
     for folder in kept.roots {
         // Music on a server: reopened as it was (asked there once someone is in).
-        if let Some((server, shelf)) = server_of_mark(&folder.path) {
-            reopened.push(bridge.add_server(&server, shelf, String::new(), Some(folder.root), false));
+        if let Some(served) = Served::of_mark(&folder.path) {
+            reopened.push(bridge.add_served(served, String::new(), Some(folder.root), false));
             continue;
         }
         // A folder gone (unplugged, deleted) is not reopened: the next keep forgets it.
@@ -1542,6 +2317,64 @@ pub fn library_intent(intent: LibraryIntent) -> Result<(), String> {
     let sent = bridge.host.input(Input::Intent(intent.into()));
     bridge.deliver(sent);
     Ok(())
+}
+
+/// The tempo of the song at `path` in the root `root` (P7 step 3: the edit dialog's "Calculate"),
+/// worked out natively as the page works it out in the browser (`crate::bpm`): a whole number as
+/// text, "" when no beat could be told. A folder's song is read where it is (a phone's through its
+/// document provider); a server's is downloaded first, where the player would put it. Fails when
+/// the file cannot be read or decoded. Runs on a thread of the bridge's, one song a call: the app
+/// goes through them in turn, says how far it is, and can stop between two.
+pub fn measure_bpm(root: String, path: String) -> Result<String, String> {
+    let bridge = bridge()?;
+    let extension = Path::new(&path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_owned);
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let file = if let Some(folder) = folder {
+        folder.open_read(&path).map_err(|error| error.to_string())?
+    } else if held(&bridge.servers).contains_key(&root) {
+        let file = bridge.server_file(&root, &path)?;
+        std::fs::File::open(&file).map_err(|error| error.to_string())?
+    } else {
+        return Err("its folder is not open".into());
+    };
+    crate::bpm::tempo(file, extension.as_deref())
+}
+
+/// A picture the app's crop drew (P7 step 3: a cover, an artist's picture), its pixels as RGBA
+/// (the alpha left out), written as a JPEG at the quality of the page canvas's.
+pub fn jpeg_of(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
+    jackbird_ui_engine_host::fetch::jpeg_of_rgba(&rgba, width, height).ok_or_else(|| "not a picture".into())
+}
+
+/// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there (and
+/// `.meta/` may be: `library_may_write`), else among the app's own covers (a server's music, a
+/// folder only read). Its reference (`jackbird-cover:<name>`), for `ArtistPicture`.
+pub fn keep_picture(root: String, jpeg: Vec<u8>) -> Result<String, String> {
+    let bridge = bridge()?;
+    let cover = jackbird_tags::Cover {
+        data: jpeg,
+        mime: "image/jpeg".into(),
+    };
+    let name = cover_name(&cover);
+    let folder = held(&bridge.folders).get(&root).cloned();
+    let at = format!("{COVERS_DIR}/{name}");
+    if let Some(folder) = folder
+        && (matches!(folder.stat(&at), Ok(Some(_)))
+            || (bridge.host.writes_meta() && folder.write(&at, &cover.data).is_ok()))
+    {
+        return Ok(cover_ref(&name));
+    }
+    let kept = held(&bridge.covers).clone().ok_or("the app keeps no covers")?;
+    std::fs::create_dir_all(&kept).map_err(|error| error.to_string())?;
+    let file = kept.join(&name);
+    if !file.is_file() {
+        std::fs::write(&file, &cover.data).map_err(|error| error.to_string())?;
+    }
+    Ok(cover_ref(&name))
 }
 
 /// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens

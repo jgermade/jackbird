@@ -15,24 +15,30 @@
 //!   capture output, which records what a device would have been given (the tests).
 //! - **The spectrum** ([`Spectrum`]): from what the output took, on the same scale as Web Audio's
 //!   analyser, so the interface draws it the same way in both outputs.
+//! - **One channel at a low rate** ([`mono`]): a song for what is told from its sound (its tempo,
+//!   in the Flutter app), as the page's `OfflineAudioContext` gives it.
 //!
 //! The tag crates stay free of dependencies; this one is beside them, as `store` is.
 
 mod capture;
+pub mod coming;
 mod convert;
 mod decode;
 #[cfg(feature = "device")]
 mod device;
 mod engine;
+mod mono;
 mod pipe;
 mod spectrum;
 
 pub use capture::{Capture, CaptureOutput};
+pub use coming::{Arrival, coming};
 pub use convert::Converter;
 pub use decode::Source;
 #[cfg(feature = "device")]
 pub use device::{DeviceOutput, devices};
 pub use engine::{Event, Player, Status};
+pub use mono::{Mono, mono};
 pub use pipe::{Pipe, to_device};
 pub use spectrum::Spectrum;
 

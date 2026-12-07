@@ -58,10 +58,14 @@ class Told {
   var toggled = 0;
   final sought = <double>[];
 
+  /// Its spectrum, if it gives one (set before `model` is first read).
+  List<double>? Function(int bands)? spectrum;
+
   late final model = PlayerModel(
     read: () => status,
     toggle: () async => toggled++,
     seek: (seconds) async => sought.add(seconds),
+    spectrum: spectrum,
   );
 }
 
@@ -71,12 +75,18 @@ void main() {
     if (lib != null) await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
   });
 
-  Future<(Heard, Told)> draw(WidgetTester tester, {Size size = const Size(1280, 800), QueueView? queue}) async {
+  Future<(Heard, Told)> draw(
+    WidgetTester tester, {
+    Size size = const Size(1280, 800),
+    QueueView? queue,
+    List<double>? Function(int bands)? spectrum,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final model = Heard()..apply(playing(queue: queue));
     final told = Told()
+      ..spectrum = spectrum
       ..status = const PlayerStatus(
         key: 'a:a/2.mp3',
         playing: true,
@@ -125,6 +135,74 @@ void main() {
     await tester.pump();
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
     expect(find.byKey(const ValueKey('display-format')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("the display's spectrum: each song starts on it, a tap turns it, it falls on a pause", (tester) async {
+    final asked = <int>[];
+    final (model, told) = await draw(
+      tester,
+      spectrum: (bands) {
+        asked.add(bands);
+        return [for (var band = 0; band < bands; band++) 1 - band / bands];
+      },
+    );
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget, reason: 'a song starts on the spectrum');
+    expect(find.byKey(const ValueKey('display-format')), findsNothing);
+    expect(asked.toSet(), {12}, reason: "the display's twelve bands, read while it plays");
+    expect(find.bySemanticsLabel("Show the song's format"), findsOneWidget);
+
+    // A tap: the song's format; another, the spectrum again.
+    await tester.tap(find.byKey(const ValueKey('display-mark')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-format')), findsOneWidget);
+    expect(find.text('24 bit'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show the spectrum'), findsOneWidget);
+    // The next song starts on the spectrum, wherever it was turned.
+    model.apply([LibraryPatch.queue(queueOf(index: 2))]);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget);
+
+    // Paused: the spectrum stays while its columns and peaks fall, unread; then the logo.
+    PlayerStatus paused(bool playing) => PlayerStatus(
+      key: 'a:a/3.mp3',
+      playing: playing,
+      position: 3,
+      duration: 205,
+      codec: 'FLAC',
+      rate: 96000,
+      bits: 24,
+    );
+    told.status = paused(false);
+    told.model.refresh();
+    await tester.pump();
+    final read = asked.length;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget, reason: 'still falling');
+    for (var frame = 0; frame < 50; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asked.length, read, reason: 'not read while paused');
+    expect(find.byKey(const ValueKey('display-spectrum')), findsNothing, reason: 'the logo once it fell');
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
+
+    // Played again, turned to the format, paused: the logo at once.
+    told.status = paused(true);
+    told.model.refresh();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('display-mark')));
+    await tester.pump();
+    told.status = paused(false);
+    told.model.refresh();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-format')), findsNothing);
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('a player with no spectrum (the phone\'s) shows the format, with nothing to turn', (tester) async {
+    await draw(tester);
+    expect(find.byKey(const ValueKey('display-format')), findsOneWidget);
+    expect(find.byKey(const ValueKey('display-spectrum')), findsNothing);
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
   }, skip: lib == null);
 
   testWidgets('repeat says which, and the last track has no next', (tester) async {
@@ -271,5 +349,123 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlay);
     expect(told.toggled, 1, reason: 'already playing: Play does nothing');
     expect(model.sent, [const LibraryIntent.queueNext(), const LibraryIntent.queuePrevious()]);
+  }, skip: lib == null);
+
+  // P7 step 8a: the faceplate's locate key, under the queue's (a computer's): the song playing
+  // shown in the library, its row brought to the tree's middle.
+  testWidgets('the locate key shows the song playing in the library, its row brought into view', (tester) async {
+    final (model, told) = await draw(tester);
+    // Many albums before the song's: its row far down the tree.
+    model.apply([
+      LibraryPatch.shelf(
+        ShelfPatch(
+          root: 'a',
+          rows: [
+            for (var at = 0; at < 60; at++)
+              TreeRow(
+                key: 'f$at',
+                kind: TreeRowKind.album,
+                album: 'f$at',
+                label: 'Folder $at',
+                depth: 0,
+                expanded: false,
+              ),
+            const TreeRow(
+              key: 'a/2.mp3',
+              kind: TreeRowKind.track,
+              album: 'a',
+              label: 'Second song',
+              depth: 1,
+              trackId: 'a/2.mp3',
+              trackNumber: '2',
+              artist: 'Someone',
+              format: 'FLAC',
+            ),
+          ],
+        ),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row:a/2.mp3')), findsNothing, reason: 'below the fold');
+    final key = tester.getRect(find.byKey(const ValueKey('queue-key')));
+    expect(tester.getRect(find.byKey(const ValueKey('locate-key'))).top, greaterThan(key.bottom), reason: 'under it');
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.showTrack(root: 'a', track: 'a/2.mp3', details: false)]);
+    final tree = tester.getRect(find.byKey(const ValueKey('shelf-rows')));
+    final row = tester.getRect(find.byKey(const ValueKey('row:a/2.mp3')));
+    expect(tree.contains(row.center), isTrue, reason: 'in view');
+    expect(told.toggled, 0);
+    // "Show in library" in Details: its row brought into view too.
+    model.onMenuAct!(const MenuAct.revealed(root: 'a', track: 'f0'));
+    expect(model.revealAsked, isTrue);
+    await tester.pumpAndSettle();
+    expect(model.revealAsked, isTrue, reason: 'no row of that track yet: waited for');
+    model.onMenuAct!(const MenuAct.revealed(root: 'a', track: 'a/2.mp3'));
+    await tester.pumpAndSettle();
+    expect(model.revealAsked, isFalse, reason: 'its row found');
+  }, skip: lib == null);
+
+  testWidgets('nothing playing, the locate key waits; a phone has none', (tester) async {
+    final (model, _) = await draw(
+      tester,
+      queue: QueueView(
+        index: 0,
+        repeat: Repeat.off,
+        upcoming: Uint32List(0),
+        hasNext: false,
+        hasPrevious: false,
+        asking: false,
+        sound: const Sound(transition: Transition.normal, crossfadeSeconds: 6),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pump();
+    expect(model.sent, isEmpty);
+    await draw(tester, size: const Size(400, 800));
+    expect(find.byKey(const ValueKey('locate-key')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("a song of an iPod's other library: that library shown first, the song waited for", (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const playingOn = 'iPod_Control/Music/F00/ABCD.mp3';
+    final model = Heard()
+      ..reachesIpods = true
+      ..apply([
+        // Its Rockbox library shown, the song playing is of Apple's.
+        LibraryPatch.roots(roots: [root('nano', active: true, ipod: true, rockbox: true)]),
+        LibraryPatch.tracks(root: 'nano', reset: true, put: [song('Music/a.mp3', 'A song', 1)], removed: const []),
+        const LibraryPatch.shelf(ShelfPatch(root: 'nano', rows: rows)),
+        LibraryPatch.queue(
+          QueueView(
+            queue: const PlaybackQueue(
+              items: [QueueItem(rootId: 'nano', trackId: playingOn)],
+              sourceLabel: '',
+            ),
+            index: 0,
+            repeat: Repeat.off,
+            upcoming: Uint32List(0),
+            hasNext: false,
+            hasPrevious: false,
+            asking: false,
+            sound: const Sound(transition: Transition.normal, crossfadeSeconds: 6),
+          ),
+        ),
+      ]);
+    await tester.pumpWidget(JackbirdApp(model: model, player: Told().model, onOpen: () {}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('locate-key')));
+    await tester.pump();
+    expect(model.librariesShown, [('nano', false)], reason: "Apple's library shown");
+    expect(model.sent, isEmpty, reason: 'the song waited for');
+    // Apple's library read: the song is there.
+    model.apply([
+      LibraryPatch.roots(roots: [root('nano', active: true, ipod: true)]),
+      LibraryPatch.tracks(root: 'nano', reset: true, put: [song(playingOn, 'First song', 1)], removed: const []),
+    ]);
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.showTrack(root: 'nano', track: playingOn, details: false)]);
   }, skip: lib == null);
 }

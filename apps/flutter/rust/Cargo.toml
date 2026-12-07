@@ -23,6 +23,12 @@ serde_json = "=1.0.145"
 # player instead (src/api/phone.rs: Media3, crates/player/android/core).
 [target.'cfg(not(target_os = "android"))'.dependencies]
 jackbird-audio = { path = "../../../crates/audio", features = ["device"] }
+# The iPod, on a computer (P7 step 7): the host answers its Apple library, the iPods plugged in are
+# found and written (SysInfoExtended read over USB). Not on a phone: SQLite's C and USB.
+jackbird-ui-engine-host = { path = "../../../crates/ui-engine-host", features = ["ipod"] }
+jackbird-ipod = { path = "../../../crates/ipod" }
+jackbird-ipod-sync = { path = "../../../crates/ipod-sync" }
+jackbird-ipod-usb = { path = "../../../crates/ipod-usb" }
 
 # The descriptors the plugin opens for the folders the person chose (src/tree.rs).
 [target.'cfg(target_os = "android")'.dependencies]

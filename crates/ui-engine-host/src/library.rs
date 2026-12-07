@@ -13,8 +13,8 @@
 //! in either order, and it applies them in theirs.
 
 use crate::scan::{COVERS_DIR, scan_sums, scan_tags_with};
-use crate::server_root::OnServer;
-use crate::service::{KeptToken, Sessions, served_here};
+use crate::server_root::{Downloading, OnServer};
+use crate::service::{KeptToken, Refused, Sessions, served_here};
 use jackbird_api::{CoverJson, Metadata, cover_name, cover_of, cover_ref, edit_for, metadata_of};
 use jackbird_core::Root;
 use jackbird_ui_engine::domain::playlists::decode_playlist;
@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Where a folder's library is kept.
 pub const META_FILE: &str = ".meta/mp3-manager.json";
@@ -96,6 +96,9 @@ struct State {
     may_write: bool,
     /// The roots whose music is on a server, asked here (`server_root`), by the root's id.
     servers: HashMap<String, OnServer>,
+    /// The iPods' Apple libraries, answered here (`ipod_root`), by the root's id.
+    #[cfg(feature = "ipod")]
+    ipods: HashMap<String, crate::ipod_root::OnIpod>,
 }
 
 /// One native effect, with its folder.
@@ -114,12 +117,22 @@ struct Shared {
     sessions: Sessions,
     /// Where the pictures of a server's songs are kept (the embedder's covers folder).
     covers: Mutex<Option<PathBuf>>,
+    /// Each server's media token, and when it was given (the page's `mediaToken`).
+    grants: Mutex<HashMap<String, (String, Instant)>>,
 }
 
 /// The library's engine, running.
 #[derive(Clone)]
 pub struct LibraryHost {
     shared: Arc<Shared>,
+}
+
+/// How long a media token is used: the service's lasts 12 hours (the page's renews it after 11).
+const GRANT_KEPT: Duration = Duration::from_secs(11 * 3600);
+
+/// A lock, even if a thread that held it panicked.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn fresh() -> Library {
@@ -138,11 +151,14 @@ impl LibraryHost {
                 native: HashMap::new(),
                 may_write: true,
                 servers: HashMap::new(),
+                #[cfg(feature = "ipod")]
+                ipods: HashMap::new(),
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
             sessions: Sessions::default(),
             covers: Mutex::new(None),
+            grants: Mutex::default(),
         });
         let host = LibraryHost { shared };
         for _ in 0..WORKERS {
@@ -176,12 +192,51 @@ impl LibraryHost {
         state.seq = 0;
         state.native.clear();
         state.servers.clear();
+        #[cfg(feature = "ipod")]
+        state.ipods.clear();
     }
 
     /// A root's music is on a server (one's own there, or `shelf`'s): its effects are asked there.
     /// The embedder tells the engine too (`Intent::RootOnServer`).
     pub fn on_server(&self, root_id: String, server: &str, shelf: Option<u64>) {
         self.state().servers.insert(root_id, OnServer::new(server, shelf));
+    }
+
+    /// A root is a folder of a server's machine (at `path` there): its effects are asked there.
+    pub fn on_server_folder(&self, root_id: String, server: &str, path: &str) {
+        self.state().servers.insert(root_id, OnServer::folder(server, path));
+    }
+
+    /// A root is the Apple library of the iPod mounted at `drive`: its effects are answered from
+    /// its database (`ipod_root`), its covers kept with a server's songs' pictures.
+    #[cfg(feature = "ipod")]
+    pub fn on_ipod(&self, root_id: String, drive: &Path) {
+        let mut state = self.state();
+        state.native.remove(&root_id);
+        state.ipods.insert(root_id, crate::ipod_root::OnIpod::new(drive));
+    }
+
+    /// A root is the Rockbox library of the iPod mounted at `drive` (`rockbox_root`): its drive's
+    /// music files read as a folder's, its `.meta/` kept in `iPod_Control/jackbird/`. In place of
+    /// its Apple library, when the same root showed that.
+    #[cfg(feature = "ipod")]
+    pub fn on_rockbox(&self, root_id: String, drive: &Path, name: String) -> Result<(), String> {
+        let root = crate::rockbox_root::RockboxTree::open(drive, name)
+            .map_err(|error| error.to_string())?
+            .root();
+        let mut state = self.state();
+        state.ipods.remove(&root_id);
+        state.native.insert(root_id, root);
+        Ok(())
+    }
+
+    /// What `read` makes of a root's tracks, as the engine holds them now; none for a root not open.
+    pub fn read_tracks<R>(
+        &self,
+        root: &str,
+        read: impl FnOnce(&[jackbird_ui_engine::domain::types::Track]) -> R,
+    ) -> Option<R> {
+        self.state().library.tracks(root).map(read)
     }
 
     /// Where the pictures of a server's songs are kept, by their names (`jackbird-cover:<name>`).
@@ -194,17 +249,118 @@ impl LibraryHost {
     }
 
     /// A song of a root on a server, downloaded to `to` to be played (with the session kept for
-    /// that server); none for another root.
-    pub fn server_song(&self, root_id: &str, path: &str, to: &Path) -> Option<Result<PathBuf, String>> {
+    /// that server), `heard` told how it goes; none for another root.
+    pub fn server_song(
+        &self,
+        root_id: &str,
+        path: &str,
+        to: &Path,
+        heard: &mut dyn FnMut(Downloading),
+    ) -> Option<Result<PathBuf, String>> {
         let on = self.state().servers.get(root_id).cloned()?;
         let token = self.shared.sessions.get(&on.server);
-        Some(crate::server_root::download(&on, token.as_deref(), path, to))
+        Some(crate::server_root::download(&on, token.as_deref(), path, to, heard))
+    }
+
+    /// A song of a root on a server, as a player streams it: its address with the session's
+    /// media token (asked once, and again before its 12 hours are up); none for another root.
+    pub fn server_song_url(&self, root_id: &str, path: &str) -> Option<Result<String, String>> {
+        let on = self.state().servers.get(root_id).cloned()?;
+        let Some(token) = self.shared.sessions.get(&on.server) else {
+            // No session (a server open to all): nothing to grant.
+            return Some(Ok(crate::server_root::media_url(&on, path, None)));
+        };
+        let kept = lock(&self.shared.grants)
+            .get(&on.server)
+            .filter(|(_, given)| given.elapsed() < GRANT_KEPT)
+            .map(|(grant, _)| grant.clone());
+        let grant = match kept {
+            Some(grant) => grant,
+            None => {
+                let asked = crate::service::call(&on.server, "media/token", crate::service::Send::Get, Some(&token));
+                self.heard(&on.server, &asked);
+                let answer: serde_json::Value = match asked {
+                    Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+                    Err(refused) => return Some(Err(refused.message)),
+                };
+                let Some(grant) = answer["t"].as_str().map(String::from) else {
+                    return Some(Err("the server gave no media token".into()));
+                };
+                lock(&self.shared.grants).insert(on.server.clone(), (grant.clone(), Instant::now()));
+                grant
+            }
+        };
+        Some(Ok(crate::server_root::media_url(&on, path, Some(&grant))))
+    }
+
+    /// A song of this device uploaded to one's own music on `server` as `path` (with the session
+    /// kept for it), `sent` hearing how many of its bytes have gone: the service's answer
+    /// (`{result, path?, why?}`), or its refusal (its code: `quota`). One asking to sign in first
+    /// is told to the account.
+    pub fn upload_song(
+        &self,
+        server: &str,
+        path: &str,
+        file: &Path,
+        sent: &mut dyn FnMut(u64),
+    ) -> Result<serde_json::Value, Refused> {
+        let token = self.shared.sessions.get(server);
+        let asked = format!("library/upload?path={}", crate::server_root::encode(path));
+        let answer = crate::service::upload(server, &asked, file, token.as_deref(), sent);
+        self.heard(server, &answer);
+        answer.map(|bytes| serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// A file put into the folder of a server's machine that is the root `root_id`, at `path`,
+    /// unless `keep` and one is there already: whether it was written; none for another root.
+    pub fn put_on_server(
+        &self,
+        root_id: &str,
+        path: &str,
+        bytes: Vec<u8>,
+        keep: bool,
+    ) -> Option<Result<bool, Refused>> {
+        let on = self
+            .state()
+            .servers
+            .get(root_id)
+            .filter(|on| on.folder.is_some())
+            .cloned()?;
+        let token = self.shared.sessions.get(&on.server);
+        let put = crate::server_root::put(&on, token.as_deref(), path, bytes, keep);
+        self.heard(&on.server, &put);
+        Some(put)
+    }
+
+    /// A refusal asking to sign in first (or to pick a profile), told to the account.
+    fn heard<T>(&self, server: &str, answer: &Result<T, Refused>) {
+        if let Err(refused) = answer
+            && refused.unauthorized
+        {
+            self.unauthorized(server.to_string());
+        }
+    }
+
+    /// The account told that `server` asks to sign in first, as the page's client tells it.
+    fn unauthorized(&self, server: String) {
+        let act = AccountAct::Unauthorized { server };
+        let sent = self.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
+        (self.shared.publish)(sent);
     }
 
     /// A server's API asked now (a GET, with the session kept for it): its JSON, or why not.
     pub fn ask_server(&self, server: &str, path: &str) -> Result<serde_json::Value, String> {
         let token = self.shared.sessions.get(server);
         let bytes = crate::service::call(server, path, crate::service::Send::Get, token.as_deref())
+            .map_err(|refused| refused.message)?;
+        Ok(serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// A server's API asked now with this JSON (a POST, with the session kept for it): its JSON
+    /// (none for no answer), or why not.
+    pub fn send_server(&self, server: &str, path: &str, body: serde_json::Value) -> Result<serde_json::Value, String> {
+        let token = self.shared.sessions.get(server);
+        let bytes = crate::service::call(server, path, crate::service::Send::Json(body), token.as_deref())
             .map_err(|refused| refused.message)?;
         Ok(serde_json::from_slice(&bytes).unwrap_or_default())
     }
@@ -226,10 +382,25 @@ impl LibraryHost {
                 host.give(id, outcome, Sent::default());
             }
             if answered.unauthorized {
-                let act = AccountAct::Unauthorized { server: on.server };
-                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
-                (host.shared.publish)(sent);
+                host.unauthorized(on.server);
             }
+        });
+    }
+
+    /// An effect of an iPod's Apple library, answered on a thread of its own (a scan gives its
+    /// batches as they come; its covers are kept with the server's songs' pictures).
+    #[cfg(feature = "ipod")]
+    fn ipod(&self, id: u64, on: crate::ipod_root::OnIpod, effect: Effect) {
+        let host = self.clone();
+        thread::spawn(move || {
+            let covers = lock(&host.shared.covers).clone();
+            crate::ipod_root::answer(&on, effect, covers.as_deref(), &mut |outcome, covers| {
+                let extra = Sent {
+                    covers,
+                    ..Sent::default()
+                };
+                host.give(id, outcome, extra);
+            });
         });
     }
 
@@ -241,6 +412,11 @@ impl LibraryHost {
     /// Whether `.meta/` may be written.
     pub fn may_write(&self, may: bool) {
         self.state().may_write = may;
+    }
+
+    /// Whether `.meta/` may be written now (a picture the embedder keeps asks it, as a cover does).
+    pub fn writes_meta(&self) -> bool {
+        self.state().may_write
     }
 
     /// The session's token the embedder keeps for a server (none: no session there).
@@ -270,9 +446,7 @@ impl LibraryHost {
             };
             host.give(id, asked.outcome, extra);
             if asked.unauthorized {
-                let act = AccountAct::Unauthorized { server };
-                let sent = host.take(Input::Intent(Intent::Account { act, job: None }), Sent::default());
-                (host.shared.publish)(sent);
+                host.unauthorized(server);
             }
         });
     }
@@ -300,6 +474,9 @@ impl LibraryHost {
         let mut serve = Vec::new();
         let mut lookup = Vec::new();
         let mut remote = Vec::new();
+        #[cfg(feature = "ipod")]
+        let mut ipod = Vec::new();
+        let mut closing = Vec::new();
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
@@ -318,6 +495,14 @@ impl LibraryHost {
                     remote.push((request.id, on.clone(), request.effect));
                     continue;
                 }
+                // An iPod's Apple library: answered from its database.
+                #[cfg(feature = "ipod")]
+                if !matches!(request.effect, Effect::Release { .. } | Effect::Wait { .. })
+                    && let Some(on) = root_of(&request.effect).and_then(|root| state.ipods.get(root))
+                {
+                    ipod.push((request.id, on.clone(), request.effect));
+                    continue;
+                }
                 match &request.effect {
                     Effect::Wait { ms, .. } => self.wait(request.id, *ms),
                     // A server with an address: asked here (the page's own origin is the page's).
@@ -326,7 +511,14 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
-                        state.servers.remove(root);
+                        #[cfg(feature = "ipod")]
+                        state.ipods.remove(root);
+                        // A folder of a server's machine is closed there too, as the page does.
+                        if let Some(on) = state.servers.remove(root)
+                            && on.folder.is_some()
+                        {
+                            closing.push(on);
+                        }
                         sent.requests.push(request);
                     }
                     // The page's: a file for the person, a server's listing, songs landing (their
@@ -374,6 +566,14 @@ impl LibraryHost {
         }
         for (id, on, effect) in remote {
             self.remote(id, on, effect);
+        }
+        #[cfg(feature = "ipod")]
+        for (id, on, effect) in ipod {
+            self.ipod(id, on, effect);
+        }
+        for on in closing {
+            let token = self.shared.sessions.get(&on.server);
+            thread::spawn(move || crate::server_root::close(&on, token.as_deref()));
         }
         sent
     }
@@ -856,6 +1056,60 @@ mod tests {
             .count()
     }
 
+    #[test]
+    fn a_servers_song_is_streamed_at_its_address_with_the_media_token_asked_once() {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (heard, hear) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { return };
+                let mut reader = BufReader::new(stream);
+                let mut asked = String::new();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    asked.push_str(&line);
+                }
+                let _ = heard.send(asked.to_ascii_lowercase());
+                let body = r#"{"t":"g/1"}"#;
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = reader.get_mut().write_all(reply.as_bytes());
+            }
+        });
+        let host = LibraryHost::start(|_| {});
+        host.on_server("r".into(), &address, Some(7));
+        host.on_server_folder("f".into(), &address, "/srv/music");
+        assert_eq!(host.server_song_url("other", "a.mp3"), None);
+        // No session kept (a server open to all): nothing granted, nothing asked.
+        assert_eq!(
+            host.server_song_url("r", "A/1.flac"),
+            Some(Ok(format!("{address}/api/library/media?path=A%2F1.flac&shelf=7")))
+        );
+        host.token(&address, Some("s1".into()));
+        assert_eq!(
+            host.server_song_url("r", "A/1.flac"),
+            Some(Ok(format!(
+                "{address}/api/library/media?path=A%2F1.flac&shelf=7&t=g%2F1"
+            )))
+        );
+        assert_eq!(
+            host.server_song_url("f", "B/2.mp3"),
+            Some(Ok(format!(
+                "{address}/api/media?root=%2Fsrv%2Fmusic&path=B%2F2.mp3&t=g%2F1"
+            )))
+        );
+        let asked = hear.recv().unwrap();
+        assert!(asked.starts_with("get /api/media/token ") && asked.contains("authorization: bearer s1"));
+        assert!(hear.try_recv().is_err(), "the token asked once");
+    }
+
     fn add(host: &LibraryHost) -> Sent {
         host.input(Input::Intent(Intent::AddRoot {
             id: Some("r".into()),
@@ -910,6 +1164,245 @@ mod tests {
                 return (shown, written);
             }
         }
+    }
+
+    /// The fixture iPod (`fixtures/ipod/web`: three songs, one cover), copied to a drive of its own.
+    #[cfg(feature = "ipod")]
+    pub(crate) fn ipod_drive(name: &str) -> PathBuf {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().filter_map(Result::ok) {
+                let at = to.join(entry.file_name());
+                if entry.path().is_dir() {
+                    copy(&entry.path(), &at);
+                } else {
+                    std::fs::copy(entry.path(), at).unwrap();
+                }
+            }
+        }
+        let from = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/ipod/web"));
+        let at = std::env::temp_dir().join(format!("jackbird-ipod-host-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&at);
+        copy(&from, &at);
+        at
+    }
+
+    /// Reads what the host sends until `done` says so: each track put, by its path, with its title.
+    #[cfg(feature = "ipod")]
+    fn until_loaded(
+        first: Sent,
+        sent: &Receiver<Sent>,
+        tracks: &mut std::collections::BTreeMap<String, String>,
+        done: impl Fn(&std::collections::BTreeMap<String, String>) -> bool,
+    ) {
+        let mut next = Some(first);
+        let mut loaded = false;
+        while !(loaded && done(tracks)) {
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(20))
+                    .expect("the host stopped sending")
+            });
+            for patch in one.patches {
+                match patch {
+                    Patch::Tracks {
+                        put, removed, reset, ..
+                    } => {
+                        if reset {
+                            tracks.clear();
+                        }
+                        for path in removed {
+                            tracks.remove(&path);
+                        }
+                        for track in put {
+                            tracks.insert(track.relative_path.clone(), track.metadata.title.clone());
+                        }
+                    }
+                    Patch::Roots { roots } => loaded = roots.first().is_some_and(|root| !root.loading),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "ipod")]
+    #[test]
+    fn an_ipods_rockbox_library_shows_in_its_tab_its_meta_kept_in_apples_folder() {
+        let drive = ipod_drive("rockbox");
+        std::fs::create_dir_all(drive.join(".rockbox")).unwrap();
+        let music = drive.join("Music/Someone");
+        std::fs::create_dir_all(&music).unwrap();
+        let from = folder("rockbox-songs");
+        let mut songs = 0;
+        for entry in std::fs::read_dir(&from).unwrap().filter_map(Result::ok) {
+            std::fs::copy(entry.path(), music.join(entry.file_name())).unwrap();
+            songs += 1;
+        }
+        let before = files_under(&drive);
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.may_write(true);
+        let apple = Caps {
+            bulk: true,
+            read_only: true,
+            ipod: true,
+            ipod_apple: true,
+            all_tracks: true,
+            ..Caps::default()
+        };
+        let add = |caps: Caps| {
+            host.input(Input::Intent(Intent::AddRoot {
+                id: Some("r".into()),
+                label: "IPOD".into(),
+                caps,
+                view: None,
+                expanded_albums: vec![],
+                active_row_key: None,
+                activate: true,
+            }))
+        };
+        host.on_ipod("r".into(), &drive);
+        let mut tracks = std::collections::BTreeMap::new();
+        until_loaded(add(apple), &sent, &mut tracks, |tracks| tracks.len() == 3);
+        assert!(
+            tracks.keys().all(|path| path.starts_with("iPod_Control/Music/")),
+            "{tracks:?}"
+        );
+
+        // Its Rockbox library, in the same tab: the drive's music files, not Apple's.
+        host.on_rockbox("r".into(), &drive, "IPOD".into()).unwrap();
+        let rockbox = Caps {
+            bulk: true,
+            read_only: true,
+            ipod: true,
+            ..Caps::default()
+        };
+        let first = add(rockbox);
+        assert!(first.requests.is_empty(), "its folder's effects run here");
+        until_loaded(first, &sent, &mut tracks, |tracks| {
+            tracks.len() == songs && tracks.keys().all(|path| path.starts_with("Music/"))
+        });
+        assert_eq!(host.read_tracks("r", <[_]>::len), Some(songs));
+        // Its `.meta/` written in Apple's folder, which Rockbox's library leaves out.
+        let meta = drive.join("iPod_Control/jackbird/mp3-manager.json");
+        for _ in 0..100 {
+            if meta.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(meta.exists(), "{:?}", files_under(&drive.join("iPod_Control")));
+        // Nothing else on the drive written.
+        let after: Vec<(PathBuf, u64)> = files_under(&drive)
+            .into_iter()
+            .filter(|(path, _)| !path.starts_with(drive.join("iPod_Control/jackbird")))
+            .collect();
+        assert_eq!(after, before);
+
+        // Apple's again: its database's songs.
+        host.on_ipod("r".into(), &drive);
+        until_loaded(add(apple), &sent, &mut tracks, |tracks| {
+            tracks.len() == 3 && tracks.keys().all(|path| path.starts_with("iPod_Control/Music/"))
+        });
+        let _ = std::fs::remove_dir_all(&drive);
+        let _ = std::fs::remove_dir_all(&from);
+    }
+
+    /// Every file under `at`, with its size.
+    #[cfg(feature = "ipod")]
+    fn files_under(at: &Path) -> Vec<(PathBuf, u64)> {
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(at).unwrap().filter_map(Result::ok) {
+            if entry.path().is_dir() {
+                out.extend(files_under(&entry.path()));
+            } else {
+                out.push((entry.path(), entry.metadata().unwrap().len()));
+            }
+        }
+        out.sort();
+        out
+    }
+
+    #[cfg(feature = "ipod")]
+    #[test]
+    fn an_ipods_songs_are_read_from_its_database_and_their_covers_kept_with_the_apps() {
+        let drive = ipod_drive("read");
+        let before = files_under(&drive);
+        let covers = std::env::temp_dir().join(format!("jackbird-ipod-host-covers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&covers);
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.covers_at(Some(covers.clone()));
+        host.on_ipod("r".into(), &drive);
+        let first = host.input(Input::Intent(Intent::AddRoot {
+            id: Some("r".into()),
+            label: "IPOD".into(),
+            caps: Caps {
+                bulk: true,
+                read_only: true,
+                ipod: true,
+                ipod_apple: true,
+                all_tracks: true,
+                ..Caps::default()
+            },
+            view: None,
+            expanded_albums: vec![],
+            active_row_key: None,
+            activate: true,
+        }));
+        // Nothing of the iPod is handed to the page: its effects are answered here.
+        assert!(first.requests.is_empty(), "{:?}", first.requests.len());
+        let mut tracks = std::collections::BTreeMap::new();
+        let mut titles = std::collections::BTreeMap::new();
+        let mut next = Some(first);
+        let mut loaded = false;
+        while !(loaded && tracks.values().any(|cover: &Option<String>| cover.is_some())) {
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(20))
+                    .expect("the host stopped sending")
+            });
+            for patch in one.patches {
+                match patch {
+                    Patch::Tracks { put, .. } => {
+                        for track in put {
+                            titles.insert(track.relative_path.clone(), track.metadata.title.clone());
+                            tracks.insert(track.relative_path.clone(), track.metadata.cover_data_url.clone());
+                        }
+                    }
+                    Patch::Roots { roots } => loaded |= roots.first().is_some_and(|root| !root.loading),
+                    _ => {}
+                }
+            }
+        }
+        // Its three songs, by their files on its drive, as its database names them.
+        assert_eq!(tracks.len(), 3, "{tracks:?}");
+        assert!(
+            tracks.keys().all(|path| path.starts_with("iPod_Control/Music/")),
+            "{tracks:?}"
+        );
+        assert_eq!(titles["iPod_Control/Music/F00/AAAA.mp3"], "First song");
+        // Its cover made once, among the app's, named for this iPod; held by reference.
+        let kept: Vec<String> = std::fs::read_dir(&covers)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].ends_with(".png"));
+        let reference = format!("jackbird-cover:{}", kept[0]);
+        assert!(
+            tracks
+                .values()
+                .any(|cover| cover.as_deref() == Some(reference.as_str())),
+            "{tracks:?}"
+        );
+        // Nothing written on the iPod.
+        assert_eq!(files_under(&drive), before);
+        let _ = std::fs::remove_dir_all(&drive);
+        let _ = std::fs::remove_dir_all(&covers);
     }
 
     #[test]

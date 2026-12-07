@@ -8,7 +8,9 @@ import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 
+import '../src/rust/api/ipod.dart' as ipod;
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/player.dart' as player;
 import '../src/rust/api/library_wire.dart';
 import '../src/rust/api/wire.dart';
 
@@ -35,6 +37,9 @@ class LibraryModel extends ChangeNotifier {
 
   /// Each root's playlists.
   final Map<String, List<Playlist>> playlists = {};
+
+  /// Each root's artists' pictures (a cover's reference), by artist's name as kept ([artistKey]).
+  final Map<String, Map<String, String>> artistPictures = {};
 
   /// What the library says.
   Notice notice = const Notice();
@@ -68,8 +73,85 @@ class LibraryModel extends ChangeNotifier {
   /// The album lookup, as the engine keeps it (F2 draws it).
   LookupView? lookup;
 
+  /// A root's duplicates, while their dialog asks for them (`askDuplicates`).
+  DuplicatesView? duplicates;
+
+  /// The tabs closed lately, newest first, as the bridge keeps them (`recent.json`): "Open"
+  /// offers them again.
+  List<engine.ClosedRoot> recent = const [];
+
+  /// The email given with a server's address in "Open": the server's dialog starts its sign-in
+  /// with it (its code asked at once where the server sends codes), then forgets it.
+  String? signInEmail;
+
+  /// A server connected to from "Open": once someone is in, their music opens as a tab.
+  bool openWhenIn = false;
+
   /// Which file is being written (a save's); `total` 0 when none is.
   Writing writing = const Writing(at: 0, total: 0, name: '');
+
+  /// The BPM being worked out (the edit dialog's "Calculate", P7 step 3): which file, of how many;
+  /// `total` 0 when none is.
+  Writing bpmJob = const Writing(at: 0, total: 0, name: '');
+  bool _bpmStopped = false;
+
+  /// A song's tempo, measured natively (`measure_bpm`): a whole number as text, "" when no beat
+  /// could be told; fails when the file cannot be read.
+  Future<String> measureBpm(String root, String path) => engine.measureBpm(root: root, path: path);
+
+  /// Works out the BPM of `tracks` of `root` in turn, as `src/lib/editor.ts`'s `calculateBpm`: one
+  /// track's goes into the form, several tracks' are kept, each its own, for the save (the
+  /// engine's). How many could not be told; it stops after the file it is on when asked (`stopBpm`).
+  Future<int> calculateBpm(String root, List<Track> tracks) async {
+    if (tracks.isEmpty || bpmJob.total > 0) return 0;
+    _bpmStopped = false;
+    if (tracks.length > 1) await send(const engine.LibraryIntent.clearBpms());
+    var failed = 0;
+    try {
+      for (final (index, track) in tracks.indexed) {
+        if (_bpmStopped) break;
+        bpmJob = Writing(at: index + 1, total: tracks.length, name: track.name);
+        notifyListeners();
+        try {
+          final bpm = await measureBpm(root, track.relativePath);
+          if (bpm.isEmpty) failed++;
+          if (!_bpmStopped && bpm.isNotEmpty) {
+            await send(engine.LibraryIntent.bpmFound(track: track.id, bpm: bpm));
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+    } finally {
+      bpmJob = const Writing(at: 0, total: 0, name: '');
+      notifyListeners();
+    }
+    return failed;
+  }
+
+  /// Stops the BPM being worked out, after the file it is on.
+  void stopBpm() => _bpmStopped = true;
+
+  /// Pixels the app's crop drew (RGBA) written as a JPEG, by the bridge (`jpeg_of`).
+  Future<Uint8List> jpegOf(Uint8List rgba, int width, int height) =>
+      engine.jpegOf(rgba: rgba, width: width, height: height);
+
+  /// An artist's picture in `root`, a cover's reference; none without one.
+  String? artistPicture(String? root, String artist) => artistPictures[root]?[artistKey(artist)];
+
+  /// A JPEG kept as a cover is, in `root`'s `.meta/covers/` (else the app's covers): its reference.
+  Future<String> keepPicture(String root, Uint8List jpeg) => engine.keepPicture(root: root, jpeg: jpeg);
+
+  /// Gives `artist` in `root` a picture (a JPEG: the crop's), or takes it away (none); then the
+  /// folder's `.meta/` is written, unless the root is only read. As `src/lib/artists.ts`'s
+  /// `setArtistPicture`: the engine keeps it and sends the root's pictures back (`Artists`).
+  Future<void> setArtistPicture(String root, String artist, Uint8List? jpeg) async {
+    final picture = jpeg == null ? null : await keepPicture(root, jpeg);
+    await send(engine.LibraryIntent.artistPicture(root: root, artist: artistKey(artist), picture: picture));
+    final caps = roots.where((one) => one.id == root).firstOrNull?.caps;
+    if (caps == null || caps.readOnly) return;
+    await send(engine.LibraryIntent.flushMeta(root: root));
+  }
 
   /// The items of the menu open, as the engine made them (`openMenu`; F2 draws the menus).
   List<MenuItem> menu = const [];
@@ -83,6 +165,56 @@ class LibraryModel extends ChangeNotifier {
     final at = queue?.index ?? 0;
     if (items == null || at >= items.length) return null;
     return '${items[at].rootId}:${items[at].trackId}';
+  }
+
+  /// How many times a track was shown in the library (the page's `ui.revealed`). While
+  /// `revealAsked`, the list drawn brings `revealedTrack`'s row (none: the current row) into view
+  /// once it lists it, and lets the ask go.
+  int revealed = 0;
+  bool revealAsked = false;
+  String? revealedTrack;
+
+  /// The list drawn is to bring `track`'s row (none: the current row) into view.
+  void reveal([String? track]) {
+    revealed++;
+    revealAsked = true;
+    revealedTrack = track;
+    notifyListeners();
+  }
+
+  /// Shows the song playing in the library (the faceplate's locate key, the page's `locatePlaying`):
+  /// one of an iPod's other library first has that library shown, and is waited for as it is read.
+  Future<void> locatePlaying() async {
+    final items = queue?.queue?.items;
+    final at = queue?.index ?? 0;
+    if (items == null || at >= items.length) return;
+    final (rootId, track) = (items[at].rootId, items[at].trackId);
+    final root = roots.where((one) => one.id == rootId).firstOrNull;
+    if (root != null && root.caps.ipod && !(tracks[rootId]?.containsKey(track) ?? false)) {
+      await showIpodLibrary(rootId, rockbox: root.caps.ipodApple);
+      // Read for the first time, its tracks come in as it is read: the song waited for.
+      bool read() {
+        final shown = roots.where((one) => one.id == rootId).firstOrNull;
+        if (shown == null || (tracks[rootId]?.containsKey(track) ?? false)) return true;
+        return shown.caps.ipodApple != root.caps.ipodApple && !shown.loading;
+      }
+
+      if (!read()) {
+        final done = Completer<void>();
+        void heard() {
+          if (read() && !done.isCompleted) done.complete();
+        }
+
+        addListener(heard);
+        try {
+          await done.future.timeout(const Duration(seconds: 30), onTimeout: () {});
+        } finally {
+          removeListener(heard);
+        }
+      }
+    }
+    await send(engine.LibraryIntent.showTrack(root: rootId, track: track, details: false));
+    reveal(track);
   }
 
   /// A queue row's part, as the queue's dialog shows it: played, playing, queued on purpose, or suggested.
@@ -184,11 +316,207 @@ class LibraryModel extends ChangeNotifier {
     return engine.openServerLibrary(server: at, shelf: shelf, label: label);
   }
 
+  /// Once someone is in from "Open": their music as a tab in front, then the folders the server
+  /// has open (its owners opened them for everyone) behind it, as the page's `addServer`.
+  Future<void> openServerTabs(String label) async {
+    await openServerMusic(label: label);
+    final List<engine.ServerFolder> open;
+    try {
+      open = await serverFolders();
+    } catch (_) {
+      return;
+    }
+    for (final folder in open) {
+      await showServerFolder(folder);
+    }
+  }
+
+  /// A folder of the server's machine opened there (its owners') and as a tab in front: its
+  /// root's id.
+  Future<String?> openServerFolder(String path) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.openServerFolder(server: at, path: path);
+  }
+
+  /// A folder the server has open, as a tab (behind the one in front unless `activate`).
+  Future<String?> showServerFolder(engine.ServerFolder folder, {bool activate = false}) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.showServerFolder(server: at, path: folder.path, label: folder.name, activate: activate);
+  }
+
+  /// The folders the server has open.
+  Future<List<engine.ServerFolder>> serverFolders() async {
+    final at = home;
+    if (at == null) return const [];
+    return engine.serverFolders(server: at);
+  }
+
+  /// The folders in a folder of the server's machine (its owners'); its home there with none.
+  Future<engine.MachineFolder> machineFolder(String? path) async {
+    final at = home;
+    if (at == null) throw StateError('no server');
+    return engine.machineFolder(server: at, path: path);
+  }
+
+  /// Whether this device reaches an iPod: a computer (`src/lib/ipod.ts`'s `ipodsHere`).
+  bool get ipodsHere => ipod.ipodsHere();
+
+  /// The iPods plugged in, as last looked for (P7 step 7).
+  List<ipod.IpodFound> ipods = const [];
+
+  /// Looks for the iPods plugged in; the tabs of those unplugged close.
+  Future<void> lookForIpods() async {
+    if (!ipodsHere) return;
+    try {
+      ipods = await ipod.ipods();
+    } catch (_) {
+      ipods = const [];
+    }
+    notifyListeners();
+  }
+
+  /// The mount points that hold an iPod: cheap, for watching what is plugged in.
+  Future<List<String>> ipodMounts() => ipod.ipodMounts();
+
+  /// Opens a plugged-in iPod as a tab (shows its tab if it is open), its songs as its database
+  /// lists them; its SysInfoExtended read over USB first when that is all it lacks. Said once open;
+  /// why not, thrown.
+  Future<void> openIpod(ipod.IpodFound found) async {
+    await ipod.openIpod(path: found.path);
+    if (found.needsSysinfo) await lookForIpods();
+    onToast?.call(const Text(key: 'ipod.opened', params: {}, texts: {}));
+  }
+
+  /// What each iPod's tab shows of it at its foot and in its sheet, as last asked (`watchIpod`);
+  /// none until it answers.
+  final Map<String, ipod.IpodShown> ipodsShown = {};
+  final Map<String, String> _ipodAsked = {};
+
+  /// Whether an iPod is being ejected (its keys wait).
+  bool ejecting = false;
+
+  /// What the iPod of the tab `root` shows: what it said of itself, asked once (`again`: its drive
+  /// read again, after songs were sent to it or taken off), and its songs as the tab holds them.
+  Future<ipod.IpodShown> ipodShown(String root, {bool again = false}) => ipod.ipodShown(root: root, again: again);
+
+  /// Asks what the iPod of `root` shows when its songs changed since last asked (as they are read,
+  /// once read), or `again`; its foot and its sheet draw the answer.
+  void watchIpod(String root, {bool again = false}) {
+    final view = roots.where((one) => one.id == root).firstOrNull;
+    if (view == null) return;
+    final asked = '${view.loading}:${view.loaded}:${tracks[root]?.length}';
+    if (!again && _ipodAsked[root] == asked) return;
+    _ipodAsked[root] = asked;
+    unawaited(_askIpod(root, again));
+  }
+
+  Future<void> _askIpod(String root, bool again) async {
+    try {
+      final shown = await ipodShown(root, again: again);
+      if (!roots.any((one) => one.id == root)) return;
+      ipodsShown[root] = shown;
+    } catch (_) {
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Shows the Rockbox library of the iPod of the tab `root` (`rockbox`), or its Apple one, read
+  /// again in the same tab; the library shown kept for the next time it opens.
+  Future<void> showIpodLibrary(String root, {required bool rockbox}) =>
+      ipod.showIpodLibrary(root: root, rockbox: rockbox);
+
+  /// Asks the bridge to eject the iPod of the tab `root`: its tabs closed, then its drive let go.
+  Future<void> ejectDrive(String root) => ipod.ejectIpod(root: root);
+
+  /// Whether songs of the tab `root` can be sent to an iPod from: a folder of this computer.
+  bool ipodCanSendFrom(String root) => ipodsHere && ipod.ipodCanSendFrom(root: root);
+
+  /// The iPods songs can be sent to, as last looked for: those with a library jackbird writes.
+  List<ipod.IpodFound> get ipodTargets => [
+    for (final one in ipods)
+      if (one.sendsTo.isNotEmpty) one,
+  ];
+
+  /// Where songs sent to Rockbox's library go, as kept from last time.
+  Future<ipod.IpodLayout> rockboxLayout() => ipod.rockboxLayout();
+
+  /// The devices an output can use (Preferences' Sound, P7 step 8d): those that take its mode.
+  Future<List<player.OutputDevice>> outputDevices(OutputKind kind) => player.outputDevices(kind: kind);
+
+  /// How the song sounding reaches its device; null before it sounds there.
+  player.OutputNow? outputNow() => player.playerSounding();
+
+  /// A send of `tracks` of the tab `root` to the iPod at `target`, as its dialog shows it.
+  Future<ipod.IpodSendPlan> ipodSendPlan(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>
+      ipod.ipodSendPlan(root: root, tracks: tracks, target: target, layout: layout);
+
+  /// Sends `tracks` of the tab `root` to the iPod at `target` (Rockbox's layout kept when it goes
+  /// there).
+  Future<ipod.IpodSent> sendToIpod(String root, List<String> tracks, String target, ipod.IpodLayout layout) =>
+      ipod.sendToIpod(root: root, tracks: tracks, target: target, layout: layout);
+
+  /// Takes `tracks` of an iPod's tab off it: how many.
+  Future<int> removeFromIpod(String root, List<String> tracks) => ipod.removeFromIpod(root: root, tracks: tracks);
+
+  /// Songs were sent to the iPod at `drive`: said, and what its open tabs show of it asked again.
+  void ipodSent(String drive, ipod.IpodSent sent) {
+    onToast?.call(
+      sent.rockbox
+          ? Text(key: 'ipod.sentRockbox', n: sent.count, params: {'count': '${sent.count}'}, texts: const {})
+          : Text(
+              key: 'ipod.sent',
+              n: sent.count,
+              params: {'count': '${sent.count}', 'covers': '${sent.covers}'},
+              texts: const {},
+            ),
+    );
+    for (final MapEntry(key: root, value: shown) in [...ipodsShown.entries]) {
+      if (shown.drive == drive) watchIpod(root, again: true);
+    }
+  }
+
+  /// Songs of the tab `root` were taken off its iPod: said, and what it shows of it asked again.
+  void ipodRemoved(String root, int count) {
+    onToast?.call(Text(key: 'ipod.removed', n: count, params: {'count': '$count'}, texts: const {}));
+    watchIpod(root, again: true);
+  }
+
+  /// Ejects the iPod of the tab `root`, named `name` (the page's W6): its tabs closed, then the
+  /// system asked to let its drive go; said either way.
+  Future<void> ejectIpod(String root, String name) async {
+    if (ejecting) return;
+    ejecting = true;
+    notifyListeners();
+    try {
+      await ejectDrive(root);
+      onToast?.call(Text(key: 'ipod.ejected', params: {'name': name}, texts: const {}));
+    } catch (error) {
+      onToast?.call(Text(key: 'ipod.ejectFailed', params: {'name': name, 'reason': '$error'}, texts: const {}));
+    } finally {
+      ejecting = false;
+      ipodsShown.remove(root);
+      _ipodAsked.remove(root);
+      await lookForIpods();
+      notifyListeners();
+    }
+  }
+
   /// Whose music is shared with one on the server.
   Future<List<engine.SharedShelf>> shelves() async {
     final at = home;
     if (at == null) return const [];
     return engine.libraryShelves(server: at);
+  }
+
+  /// The server machine's load and temperatures, written in `language` (its owners; none when
+  /// it does not tell them).
+  Future<engine.MachineShown?> machine(String language) async {
+    final at = home;
+    if (at == null) return null;
+    return engine.serverMachine(server: at, language: language);
   }
 
   /// The account's act, the people's, the server's parts' or one's own, waited for.
@@ -278,15 +606,28 @@ class LibraryModel extends ChangeNotifier {
 
     addListener(heard);
     try {
-      await send(engine.LibraryIntent.openMenu(target: target, facts: const MenuFacts(sendToIpod: false)));
+      // "Send to iPod…" where the tab in front is a folder of this computer and an iPod plugged in
+      // takes songs (as last looked for).
+      final from = active?.id;
+      final sendToIpod = from != null && ipodTargets.isNotEmpty && ipodCanSendFrom(from);
+      await send(
+        engine.LibraryIntent.openMenu(
+          target: target,
+          facts: MenuFacts(sendToIpod: sendToIpod),
+        ),
+      );
       return await made.future.timeout(const Duration(seconds: 2), onTimeout: () => const []);
     } finally {
       removeListener(heard);
     }
   }
 
-  /// Files or folders dropped from the system on the tab in front: the drop's dialog opens.
-  Future<void> dropFiles(List<String> paths) => engine.libraryDrop(paths: paths);
+  /// Files or folders dropped from the system on the tab in front: the drop's dialog opens. On an
+  /// iPod's tab, the iPods looked for first: whether it can be written is told then.
+  Future<void> dropFiles(List<String> paths) async {
+    if (active?.caps.ipod ?? false) await lookForIpods();
+    await engine.libraryDrop(paths: paths);
+  }
 
   /// The root in front.
   RootView? get active {
@@ -319,6 +660,45 @@ class LibraryModel extends ChangeNotifier {
   /// Something the person did.
   Future<void> send(engine.LibraryIntent intent) => engine.libraryIntent(intent: intent);
 
+  /// A tab closed lately opened again, as a restart would; one that cannot be (moved, its
+  /// permission gone) is said and no longer offered.
+  Future<void> reopenRecent(engine.ClosedRoot closed) async {
+    try {
+      await engine.reopenRecent(saved: closed.saved, label: closed.label);
+    } catch (_) {
+      onToast?.call(Text(key: 'sources.recentGone', params: {'name': closed.label}, texts: const {}));
+    }
+  }
+
+  /// "Add music" to the tab `root`: the songs among the files and folders picked (`paths`) copied
+  /// into its folder, or uploaded to one's music on a server, where they were in what was picked;
+  /// how far it is, then what became of them.
+  Stream<engine.AddProgress> addMusic(String root, List<String> paths) => engine.addMusic(root: root, paths: paths);
+
+  /// A folder of the server's machine (`path` there) imported into one's music there, the tab
+  /// `root` (its owners): how far it is as it goes, its report or why it stopped last.
+  Stream<engine.AddProgress> importServerFolder(String root, String path) =>
+      engine.importServerFolder(root: root, path: path);
+
+  /// A server connected to from "Open", with the email to sign in with: the server's dialog
+  /// shows its sign-in, and once someone is in their music opens as a tab (`openWhenIn`).
+  Future<void> connectFrom(String address, String email) async {
+    signInEmail = email.trim().isEmpty ? null : email.trim();
+    openWhenIn = true;
+    await connect(address);
+    openServer();
+  }
+
+  /// A root's duplicates asked for (their dialog open), worked out again as its tracks change; or no
+  /// longer (none: the dialog closed). Those last said are dropped either way.
+  Future<void> askDuplicates(String? root) {
+    if (duplicates != null) {
+      duplicates = null;
+      notifyListeners();
+    }
+    return send(engine.LibraryIntent.duplicates(root: root));
+  }
+
   /// The account speaks to the server at `home` (`https://music.example.org`), with the sessions
   /// the app kept: who is in there, or what signing in asks.
   Future<void> startAccount(String home, {Map<String, String> kept = const {}}) async {
@@ -338,6 +718,7 @@ class LibraryModel extends ChangeNotifier {
           final open = roots.map((root) => root.id).toSet();
           tracks.removeWhere((id, _) => !open.contains(id));
           playlists.removeWhere((id, _) => !open.contains(id));
+          artistPictures.removeWhere((id, _) => !open.contains(id));
         case engine.LibraryPatch_Tracks(:final root, :final reset, :final put, :final removed):
           final held = reset ? <String, Track>{} : (tracks[root] ?? <String, Track>{});
           for (final id in removed) {
@@ -369,6 +750,8 @@ class LibraryModel extends ChangeNotifier {
           onPlayed?.call(root, path);
         case engine.LibraryPatch_KeepPlayback(:final saved):
           onKeepPlayback?.call(saved);
+        case engine.LibraryPatch_Recent(:final closed):
+          recent = closed;
         case engine.LibraryPatch_Export(:final name, :final text):
           onExport?.call(name, text);
         case engine.LibraryPatch_Preferences(:final preferences, :final saved):
@@ -394,6 +777,8 @@ class LibraryModel extends ChangeNotifier {
           drop = field0;
         case engine.LibraryPatch_Copy(:final field0):
           copy = field0;
+        case engine.LibraryPatch_Duplicates(:final field0):
+          duplicates = field0;
         case engine.LibraryPatch_Lookup(:final field0):
           lookup = field0;
         case engine.LibraryPatch_Menu(:final items):
@@ -404,9 +789,9 @@ class LibraryModel extends ChangeNotifier {
           onMenuAct?.call(field0);
         case engine.LibraryPatch_JobDone(:final job, :final ok, :final stale):
           _jobs.remove(job.toInt())?.complete(JobEnd(ok: ok, stale: stale));
+        case engine.LibraryPatch_Artists(:final root, :final artists):
+          artistPictures[root] = {...?artists};
         // The queue and the playlists follow a rename or a deletion in the engine.
-        // No artist's picture is drawn here yet (F1).
-        case engine.LibraryPatch_Artists():
         case engine.LibraryPatch_Renamed():
         case engine.LibraryPatch_Removed():
           break;
@@ -468,3 +853,10 @@ class JobEnd {
 
 /// A queue row's part (`LibraryModel.partOf`).
 enum QueuePart { played, current, queued, suggested }
+
+/// An artist's name as their picture is kept by: without case or spaces round it (the engine's
+/// `domain::views::artist_name`, the web's `artistName`).
+String artistKey(String name) => name.trim().toLowerCase();
+
+/// The artist an artist's group key names (`@artist:…`); none for another key.
+String? artistOfKey(String key) => key.startsWith('@artist:') ? key.substring('@artist:'.length) : null;

@@ -80,6 +80,29 @@ pub fn list_apple_devices() -> Result<Vec<UsbIpod>, UsbError> {
 const MAX_PAGES: u16 = 64;
 const PAGE: u16 = 0x1000;
 
+/// Reads the `SysInfoExtended` of the iPod mounted at `root` over USB and keeps it on its disk
+/// (`iPod_Control/Device/SysInfoExtended`), for an iPod that has none there yet: the one plugged
+/// in, when only one is. Nothing is done when it is there already. Why not, in English.
+pub fn keep_sysinfo_extended(root: &std::path::Path) -> Result<(), String> {
+    let target = root.join("iPod_Control").join("Device").join("SysInfoExtended");
+    if target.exists() {
+        return Ok(());
+    }
+    let devices = list_apple_devices().map_err(|e| e.to_string())?;
+    let ipods: Vec<_> = devices.iter().filter(|d| d.generation.is_some()).collect();
+    let [device] = ipods.as_slice() else {
+        return Err("plug in only this iPod to read its SysInfoExtended".into());
+    };
+    let xml = read_sysinfo_extended(device).map_err(|e| e.to_string())?;
+    if xml.trim().is_empty() {
+        return Err("the iPod sent an empty SysInfoExtended".into());
+    }
+    std::fs::write(&target, xml).map_err(|e| e.to_string())?;
+    // On a FAT32 drive, the AppleDouble file macOS leaves beside it.
+    jackbird_ipod::appledouble::remove_beside(&target);
+    Ok(())
+}
+
 /// Reads `SysInfoExtended` from the device, as the iPod's firmware sends it.
 pub fn read_sysinfo_extended(device: &UsbIpod) -> Result<String, UsbError> {
     let bytes = read_pages(device)?;

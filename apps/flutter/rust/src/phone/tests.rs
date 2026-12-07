@@ -117,3 +117,16 @@ fn paused_it_stays_where_it_is() {
     let calls = calls.lock().unwrap();
     assert_eq!(calls[1..], [PhoneCall::Seek { seconds: 5.0 }, PhoneCall::Stop]);
 }
+
+#[test]
+fn a_servers_song_played_at_its_address_is_named_by_its_path() {
+    let (phone, calls, _) = phone();
+    let url = "https://music.example.org/api/library/media?path=A%2F01%20One.flac&t=g1";
+    phone.load(Path::new(url), "r1:A/01 One.flac", 0.0, true);
+    let calls = calls.lock().unwrap().clone();
+    let PhoneCall::SetQueue { songs, .. } = &calls[0] else {
+        panic!("{calls:?}")
+    };
+    assert_eq!(songs[0].url, url);
+    assert_eq!(songs[0].title, "01 One");
+}

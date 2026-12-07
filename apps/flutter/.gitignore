@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# What a golden test that failed drew, beside the golden (flutter_test)
+test/failures/

@@ -805,6 +805,35 @@ fn functions() -> BTreeMap<&'static str, Call> {
         out(output::devices_for(arg(a, 0), &arg::<Vec<output::DeviceInfo>>(a, 1)))
     });
     map.insert("output.formatRate", |a| out(output::format_rate(arg(a, 0))));
+    map.insert("spectrum.spectrumBands", |a| {
+        // The bins as bytes (a `Uint8Array`), or as a plain list.
+        let bins = if a[0].get("$bytes").is_some() {
+            bytes(a, 0)
+        } else {
+            arg(a, 0)
+        };
+        out(spectrum::spectrum_bands(
+            &bins,
+            arg::<i64>(a, 1).max(0) as usize,
+            arg(a, 2),
+            arg::<Option<spectrum::Range>>(a, 3).unwrap_or(spectrum::SPECTRUM_RANGE),
+            arg::<Option<f64>>(a, 4).unwrap_or(0.0),
+            arg::<Option<spectrum::Decibels>>(a, 5).unwrap_or(spectrum::SPECTRUM_DECIBELS),
+        ))
+    });
+    map.insert("spectrum.foldBands", |a| {
+        out(spectrum::fold_bands(
+            &arg::<Vec<f64>>(a, 0),
+            arg::<i64>(a, 1).max(0) as usize,
+        ))
+    });
+    map.insert("spectrum.spectrumLookOf", |a| {
+        out(spectrum::spectrum_look_of(&arg(a, 0)))
+    });
+    map.insert("spectrum.peakFallOf", |a| out(spectrum::peak_fall_of(&arg(a, 0))));
+    map.insert("spectrum.peakMotion", |a| {
+        out(spectrum::peak_motion(spectrum::peak_fall_of(&arg(a, 0))))
+    });
     map.insert("output.describeFormat", |a| {
         out(output::describe_format(&arg::<String>(a, 0), arg(a, 1)))
     });

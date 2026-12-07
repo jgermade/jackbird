@@ -43,11 +43,17 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// A song for the player: its file's name as its title (until the queue carries its tags).
+/// A song for the player: its file's name as its title (until the queue carries its tags); a
+/// server's song, played at its address, by its path's.
 fn song(file: &Path, key: &str) -> PhoneSong {
-    let title = file
-        .file_stem()
-        .map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned());
+    let url = file.to_string_lossy();
+    let named = if url.starts_with("http://") || url.starts_with("https://") {
+        let track = key.split_once(':').map_or(key, |(_, track)| track);
+        Path::new(track.rsplit('/').next().unwrap_or(track)).file_stem()
+    } else {
+        file.file_stem()
+    };
+    let title = named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned());
     PhoneSong {
         key: key.to_string(),
         url: file.to_string_lossy().into_owned(),

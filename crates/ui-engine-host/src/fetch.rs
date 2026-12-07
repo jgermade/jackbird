@@ -129,6 +129,21 @@ pub fn scaled(bytes: &[u8], max: u32) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Pixels an interface drew (RGBA, its alpha left out: a picture cropped by the Flutter app, P7
+/// step 3), written as a JPEG at the page canvas's quality. `None` when they are not `width` by
+/// `height` or too large for a JPEG.
+pub fn jpeg_of_rgba(rgba: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
+    let (width, height) = (u16::try_from(width).ok()?, u16::try_from(height).ok()?);
+    if width == 0 || height == 0 || rgba.len() != usize::from(width) * usize::from(height) * 4 {
+        return None;
+    }
+    let mut out = Vec::new();
+    jpeg_encoder::Encoder::new(&mut out, QUALITY)
+        .encode(rgba, width, height, jpeg_encoder::ColorType::Rgba)
+        .ok()?;
+    Some(out)
+}
+
 fn decode_jpeg(bytes: &[u8]) -> Option<Pixels> {
     let options = DecoderOptions::default()
         .jpeg_set_out_colorspace(ColorSpace::RGB)
@@ -278,6 +293,25 @@ mod tests {
         assert!(back.rgb.iter().all(|&value| value < 10), "{:?}", back.rgb);
         let grey = scaled(&png_of(png::ColorType::Grayscale, 2, 1, &[10, 200]), 100).unwrap();
         assert_eq!(decode_jpeg(&grey).unwrap().width, 2);
+    }
+
+    #[test]
+    fn pixels_drawn_by_an_interface_are_written_as_a_jpeg() {
+        // 4 × 2, the top row green, the bottom row white; its alpha left out.
+        let rgba: Vec<u8> = (0..8)
+            .flat_map(|at| if at < 4 { [0, 255, 0, 255] } else { [255, 255, 255, 0] })
+            .collect();
+        let back = decode_jpeg(&jpeg_of_rgba(&rgba, 4, 2).unwrap()).unwrap();
+        assert_eq!((back.width, back.height), (4, 2));
+        assert!(
+            back.rgb[1] > 200 && back.rgb[0] < 60,
+            "green on top: {:?}",
+            &back.rgb[..3]
+        );
+        assert!(back.rgb[back.rgb.len() - 3..].iter().all(|&value| value > 200));
+        // Pixels that are not the size given, or none.
+        assert_eq!(jpeg_of_rgba(&rgba, 3, 2), None);
+        assert_eq!(jpeg_of_rgba(&[], 0, 0), None);
     }
 
     /// A server of one answer per request on this machine: `status` and `body` for every request,

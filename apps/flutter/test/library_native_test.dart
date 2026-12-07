@@ -6,10 +6,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
+import 'package:jackbird/src/rust/api/ipod.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
 import 'package:jackbird/src/rust/api/player.dart';
@@ -238,4 +240,443 @@ void main() {
     expect(reopened.view, LibraryView.albums);
     data.deleteSync(recursive: true);
   }, skip: lib == null || folder == null ? 'JACKBIRD_RUST_LIB and JACKBIRD_LIBRARY_FOLDER not set' : false);
+
+  // P7 step 3: a song's tempo measured natively, as the page measures it in a browser: one of
+  // jackbird's samples (120 BPM on the page), in a folder of its own opened for it.
+  test("a song's BPM is measured natively, as the page measures it", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-bpm');
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${data.path}/$name');
+    final id = await model.open(data.path);
+    expect(await model.measureBpm(id, name), '120');
+    await expectLater(model.measureBpm(id, 'missing.mp3'), throwsA(anything), reason: 'no such file');
+    await expectLater(model.measureBpm('nowhere', name), throwsA(anything), reason: 'a root not open');
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 3: a crop's pixels written as a JPEG by the bridge, as the page's canvas writes one, and
+  // read back by Flutter at their size.
+  test('pixels drawn by the app are written as a JPEG natively', () async {
+    await load();
+    final model = library();
+    // 3 × 2, every pixel a blue.
+    final rgba = Uint8List.fromList([for (var i = 0; i < 6; i++) ...[0x33, 0x66, 0x99, 0xFF]]);
+    final jpeg = await model.jpegOf(rgba, 3, 2);
+    expect(jpeg.sublist(0, 2), [0xFF, 0xD8], reason: "a JPEG's mark");
+    final codec = await ui.instantiateImageCodec(jpeg);
+    final image = (await codec.getNextFrame()).image;
+    expect((image.width, image.height), (3, 2));
+    image.dispose();
+    await expectLater(model.jpegOf(Uint8List(5), 3, 2), throwsA(anything), reason: 'too few pixels');
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 3: an artist's picture kept by the bridge in the folder's `.meta/covers/`, given to the
+  // artist (the engine sends the root's pictures back) and written into `.meta/`; taken away again.
+  // Not written into the folder while `.meta/` may not be.
+  test("an artist's picture is kept in the folder's .meta/ natively", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-artist');
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${data.path}/$name');
+    final id = await model.open(data.path);
+    final jpeg = await model.jpegOf(Uint8List.fromList([for (var i = 0; i < 4; i++) ...[0x99, 0x66, 0x33, 0xFF]]), 2, 2);
+    final ref = await model.keepPicture(id, jpeg);
+    expect(ref, startsWith('jackbird-cover:'));
+    final file = coverFile(root: id, cover: ref);
+    expect(file, '${data.path}/.meta/covers/${ref.substring('jackbird-cover:'.length)}');
+    expect(File(file!).readAsBytesSync(), jpeg);
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 100 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.setArtistPicture(id, 'Someone ', jpeg);
+    await until(() => model.artistPicture(id, 'someone') == ref);
+    final meta = File('${data.path}/.meta/mp3-manager.json');
+    await until(() => meta.existsSync() && meta.readAsStringSync().contains(ref));
+    await model.setArtistPicture(id, 'Someone', null);
+    await until(() => model.artistPicture(id, 'Someone') == null);
+    await until(() => !meta.readAsStringSync().contains(ref));
+    // `.meta/` may not be written: another picture is not written into the folder.
+    await libraryMayWrite(may: false);
+    final other = await model.jpegOf(Uint8List.fromList([for (var i = 0; i < 4; i++) ...[0x11, 0x22, 0x33, 0xFF]]), 2, 2);
+    final otherRef = await model.keepPicture(id, other).catchError((_) => '');
+    expect(File('${data.path}/.meta/covers/${otherRef.replaceFirst('jackbird-cover:', '')}').existsSync(), isFalse);
+    await libraryMayWrite(may: true);
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 4: a song copied twice in a folder, found as exact copies by the engine while they are
+  // asked for, the one kept said; worked out again when the folder is scanned again and a third
+  // copy is there; not said once no longer asked for.
+  test("a folder's duplicates are found natively while asked for", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-duplicates');
+    const name = 'The Bench at the Fountain.mp3';
+    for (final (to, from) in [('A/$name', name), ('B/copy.mp3', name), ('other.mp3', 'Kuroi Shin Kikan.mp3')]) {
+      File('${data.path}/$to').parent.createSync();
+      File('../../samples/$from').copySync('${data.path}/$to');
+    }
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    final id = await model.open(data.path);
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 3);
+    await model.askDuplicates(id);
+    await until(() => model.duplicates?.root == id);
+    // Read first, then summed by the verifier: the copies are found once their audio is.
+    await until(() => model.duplicates!.unchecked == 0);
+    final found = model.duplicates!;
+    final copies = found.exact.single.copies;
+    expect(copies.map((copy) => copy.path), ['A/$name', 'B/copy.mp3']);
+    expect(copies.map((copy) => copy.id), contains(found.exact.single.chosen));
+    expect(copies.first.facts, startsWith('MP3 · '));
+    expect(found.probable, isEmpty);
+
+    File('../../samples/$name').copySync('${data.path}/C.mp3');
+    await model.send(LibraryIntent.rescanRoot(root: id));
+    await until(() => model.duplicates?.exact.single.copies.length == 3);
+    await model.askDuplicates(null);
+    expect(model.duplicates, isNull);
+    await model.send(LibraryIntent.closeRoot(root: id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 5: songs and a folder added to a folder tab, copied in where they were, the one already
+  // there left as it is, and the folder read again; then the tab closed, remembered beside the
+  // session (`recent.json`) under its name, and opened again from there, no longer offered.
+  test('music added to a folder is copied in; the folder closed is offered again and reopened', () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-sources');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final into = Directory('${data.path}/into')..createSync();
+    final from = Directory('${data.path}/from')..createSync();
+    const name = 'The Bench at the Fountain.mp3';
+    File('../../samples/$name').copySync('${into.path}/$name');
+    File('../../samples/$name').copySync('${from.path}/$name');
+    Directory('${from.path}/Album').createSync();
+    File('../../samples/Kuroi Shin Kikan.mp3').copySync('${from.path}/Album/Kuroi.mp3');
+    File('${from.path}/notes.txt').writeAsStringSync('not a song');
+    final id = await model.open(into.path);
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 1);
+
+    final told = await model.addMusic(id, [
+      '${from.path}/$name',
+      '${from.path}/Album',
+      '${from.path}/notes.txt',
+    ]).toList();
+    final last = told.last;
+    expect(last.done, 2, reason: 'songs only');
+    expect(last.total, 2);
+    expect(last.bytesDone, last.bytesTotal);
+    expect(last.report?.added, 1);
+    expect(last.report?.existing, 1);
+    expect(last.report?.leftOut, isEmpty);
+    expect(File('${into.path}/Album/Kuroi.mp3').lengthSync(), File('${from.path}/Album/Kuroi.mp3').lengthSync());
+    expect(File('${into.path}/notes.txt').existsSync(), isFalse);
+    // Read again: the song added is in the tab.
+    await until(() => model.tracks[id]?.containsKey('Album/Kuroi.mp3') ?? false);
+
+    final label = model.active!.label;
+    await model.send(LibraryIntent.closeRoot(root: id));
+    await until(() => model.recent.any((closed) => closed.saved == into.path));
+    final closed = model.recent.firstWhere((closed) => closed.saved == into.path);
+    expect(closed.label, label);
+    expect(model.recent.first, closed, reason: 'newest first');
+    expect(File('${data.path}/recent.json').readAsStringSync(), contains(label));
+    await model.reopenRecent(closed);
+    await until(() => model.roots.any((root) => root.label == label));
+    await until(() => model.recent.every((one) => one.saved != into.path));
+    await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 7a: an iPod opened as a tab, its songs as its database lists them, their covers made
+  // once among the app's; nothing written on the iPod; closed, it is not offered among the folders
+  // closed lately. The fixture iPod (three songs, one cover) copied to a drive of its own.
+  test("an iPod opens as a tab of its database's songs, their covers kept with the app's", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-ipod');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final drive = Directory('${data.path}/NANO');
+    void copy(Directory from, Directory to) {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final name = entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+        if (entry is Directory) {
+          copy(entry, Directory('${to.path}/$name'));
+        } else if (entry is File) {
+          entry.copySync('${to.path}/$name');
+        }
+      }
+    }
+
+    copy(Directory('../../fixtures/ipod/web'), drive);
+    String listing() =>
+        (drive.listSync(recursive: true).whereType<File>().map((file) => '${file.path} ${file.lengthSync()}').toList()
+              ..sort())
+            .join('\n');
+    final before = listing();
+    expect(ipodsHere(), isTrue, reason: 'a computer');
+    final id = await openIpod(path: drive.path);
+    bool covered() => model.tracks[id]?.values.any((track) => track.metadata.coverDataUrl != null) ?? false;
+    await until(() => model.active?.id == id && !model.active!.loading && (model.tracks[id]?.length ?? 0) == 3);
+    await until(covered);
+    final root = model.active!;
+    expect(root.caps.ipod && root.caps.ipodApple && root.caps.readOnly && root.caps.allTracks, isTrue);
+    final tracks = model.tracks[id]!.values;
+    expect(tracks.map((track) => track.metadata.title), contains('First song'));
+    expect(tracks.every((track) => track.relativePath.startsWith('iPod_Control/Music/')), isTrue);
+    final cover = tracks.firstWhere((track) => track.metadata.coverDataUrl != null).metadata.coverDataUrl!;
+    expect(coverFile(root: id, cover: cover), startsWith('${data.path}/covers/'));
+    // Opened again: its tab shown, not a second one.
+    expect(await openIpod(path: drive.path), id);
+    expect(model.roots.where((one) => one.id == id), hasLength(1));
+    // Nothing written on the iPod.
+    expect(listing(), before);
+
+    // What its foot and its sheet show: its songs counted as the tab holds them, its drive's space,
+    // and why songs cannot be sent to it yet (no SysInfoExtended).
+    final shown = await ipodShown(root: id, again: false);
+    expect(shown.drive, drive.path);
+    expect(shown.songs, 3);
+    expect(shown.albums, greaterThan(0));
+    expect(shown.artists, greaterThan(0));
+    expect(shown.music, tracks.fold<double>(0, (sum, track) => sum + track.size));
+    expect(shown.space?.total, greaterThan(0));
+    expect(shown.space!.parts.first.kind, 'music');
+    expect(shown.rockbox, isNull);
+    expect(shown.writing, 'ipod.sheet.needsSysinfo');
+    await expectLater(ipodShown(root: 'nothing', again: false), throwsA(anything));
+
+    // Ejected: its tab closed first; a folder that is no mount point is not let go.
+    await expectLater(ejectIpod(root: id), throwsA(anything));
+    await until(() => model.roots.every((one) => one.id != id));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(model.recent.where((closed) => closed.saved.contains('NANO')), isEmpty);
+    // Not an iPod: refused.
+    await expectLater(openIpod(path: data.path), throwsA(anything));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  test("an iPod's Rockbox library shows in its tab, and it opens again on the library last shown", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-rockbox');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final drive = Directory('${data.path}/NANO');
+    void copy(Directory from, Directory to) {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final name = entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+        if (entry is Directory) {
+          copy(entry, Directory('${to.path}/$name'));
+        } else if (entry is File) {
+          entry.copySync('${to.path}/$name');
+        }
+      }
+    }
+
+    copy(Directory('../../fixtures/ipod/web'), drive);
+    Directory('${drive.path}/.rockbox').createSync();
+    final music = Directory('${drive.path}/Music/Someone')..createSync(recursive: true);
+    var songs = 0;
+    for (final file in Directory('../../fixtures/tags').listSync().whereType<File>()) {
+      if (['.mp3', '.flac', '.m4a'].any(file.path.endsWith)) {
+        file.copySync('${music.path}/${file.uri.pathSegments.last}');
+        songs++;
+      }
+    }
+    bool shows(String id, {required bool rockbox}) {
+      final root = model.roots.where((one) => one.id == id).firstOrNull;
+      final tracks = model.tracks[id]?.values ?? const <Track>[];
+      return root != null &&
+          !root.loading &&
+          root.caps.ipodApple == !rockbox &&
+          tracks.length == (rockbox ? songs : 3) &&
+          tracks.every((track) => track.relativePath.startsWith(rockbox ? 'Music/' : 'iPod_Control/Music/'));
+    }
+
+    final kept = File('${data.path}/ipod-libraries.json');
+    final id = await openIpod(path: drive.path);
+    await until(() => shows(id, rockbox: false));
+    expect((await ipodShown(root: id, again: false)).rockbox, '', reason: 'installed, naming no version');
+
+    // Its Rockbox library, in the same tab: the drive's music files; kept as the one shown.
+    await showIpodLibrary(root: id, rockbox: true);
+    await until(() => shows(id, rockbox: true));
+    expect(model.roots.where((one) => one.id == id), hasLength(1));
+    expect((await ipodShown(root: id, again: false)).songs, songs);
+    expect(jsonDecode(kept.readAsStringSync()), {'NANO': 'rockbox'});
+    await until(() => File('${drive.path}/iPod_Control/jackbird/mp3-manager.json').existsSync());
+
+    // Closed and opened again: on its Rockbox library.
+    await model.send(LibraryIntent.closeRoot(root: id));
+    await until(() => model.roots.every((one) => one.id != id));
+    final again = await openIpod(path: drive.path);
+    await until(() => shows(again, rockbox: true));
+
+    // Apple's again, kept so; and Rockbox's refused once Rockbox is gone from the drive.
+    await showIpodLibrary(root: again, rockbox: false);
+    await until(() => shows(again, rockbox: false));
+    expect(jsonDecode(kept.readAsStringSync()), {'NANO': 'apple'});
+    Directory('${drive.path}/.rockbox').deleteSync();
+    await expectLater(showIpodLibrary(root: again, rockbox: true), throwsA(anything));
+    await model.send(LibraryIntent.closeRoot(root: again));
+    await until(() => model.roots.every((one) => one.id != again));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
+
+  // P7 step 7d: songs of a folder of this computer sent to an iPod. Its Rockbox library takes them
+  // (copied where its layout says, the layout kept, its tab read again); the one it seems to have
+  // already is left out unless kept. Its Apple library refuses them (the fixture lacks its
+  // SysInfoExtended), and refuses to have songs taken off.
+  test("songs are sent to an iPod's Rockbox library; its Apple library refuses without SysInfoExtended", () async {
+    await load();
+    final model = library();
+    await model.started;
+    final data = Directory.systemTemp.createTempSync('jackbird-send');
+    Future<void> until(bool Function() done) async {
+      for (var wait = 0; wait < 200 && !done(); wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await model.restore('${data.path}/session.json');
+    final drive = Directory('${data.path}/NANO');
+    void copy(Directory from, Directory to) {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final name = entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+        if (entry is Directory) {
+          copy(entry, Directory('${to.path}/$name'));
+        } else if (entry is File) {
+          entry.copySync('${to.path}/$name');
+        }
+      }
+    }
+
+    copy(Directory('../../fixtures/ipod/web'), drive);
+    Directory('${drive.path}/.rockbox').createSync();
+    const bench = 'The Bench at the Fountain.mp3';
+    Directory('${drive.path}/Music/Someone').createSync(recursive: true);
+    File('../../samples/$bench').copySync('${drive.path}/Music/Someone/$bench');
+    final from = Directory('${data.path}/from')..createSync();
+    File('../../samples/$bench').copySync('${from.path}/$bench');
+    File('../../samples/Kuroi Shin Kikan.mp3').copySync('${from.path}/Kuroi.mp3');
+    File('../../fixtures/tags/flac-full.flac').copySync('${from.path}/full.flac');
+
+    final folderId = await model.open(from.path);
+    await until(() => !model.roots.firstWhere((one) => one.id == folderId).loading);
+    await until(() => (model.tracks[folderId]?.length ?? 0) == 3);
+    final tracks = model.tracks[folderId]!.keys.toList()..sort();
+    expect(ipodCanSendFrom(root: folderId), isTrue);
+    final layout = await rockboxLayout();
+    expect(layout.root, 'Music/%format%', reason: 'its default, none kept yet');
+
+    // Its Apple library: jackbird cannot write it without its SysInfoExtended.
+    final ipodId = await openIpod(path: drive.path);
+    await until(() => !model.roots.firstWhere((one) => one.id == ipodId).loading);
+    expect(ipodCanSendFrom(root: ipodId), isFalse, reason: "an iPod's songs are sent from no tab of it");
+    await expectLater(
+      ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout),
+      throwsA(anything),
+    );
+    final appleSong = model.tracks[ipodId]!.keys.first;
+    await expectLater(removeFromIpod(root: ipodId, tracks: [appleSong]), throwsA(anything));
+    expect(model.tracks[ipodId], contains(appleSong), reason: 'nothing taken off');
+
+    // Its Rockbox library shown: songs go there.
+    await showIpodLibrary(root: ipodId, rockbox: true);
+    await until(() {
+      final root = model.roots.firstWhere((one) => one.id == ipodId);
+      return !root.caps.ipodApple && !root.loading && (model.tracks[ipodId]?.length ?? 0) == 1;
+    });
+    final plan = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout);
+    expect(plan.rockbox, isTrue);
+    expect(plan.skipped, 0, reason: 'MP3, FLAC and M4A all go to Rockbox');
+    expect(plan.songs, hasLength(3));
+    final duplicate = plan.songs.singleWhere((song) => song.duplicate);
+    expect(duplicate.path, bench, reason: 'its tab lists one by its title and artist');
+    expect(plan.songs.every((song) => !song.refused), isTrue);
+    final mp3 = plan.songs.singleWhere((song) => song.path == 'Kuroi.mp3');
+    expect(mp3.place, startsWith('Music/mp3/'));
+    expect(plan.songs.singleWhere((song) => song.path == 'full.flac').place, startsWith('Music/flac/'));
+
+    // A root folder none of Rockbox's: refused, nothing sent.
+    final hidden = IpodLayout(
+      root: 'iPod_Control',
+      pattern: layout.pattern,
+      compilationRoot: layout.compilationRoot,
+      compilationPattern: layout.compilationPattern,
+    );
+    final refused = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: hidden);
+    expect(refused.songs.every((song) => song.refused), isTrue);
+    await expectLater(
+      sendToIpod(root: folderId, tracks: [mp3.track], target: drive.path, layout: hidden),
+      throwsA(anything),
+    );
+
+    // Sent, the duplicate left out: copied where they go, the layout kept, its tab read again.
+    final sending = [
+      for (final song in plan.songs)
+        if (!song.duplicate) song.track,
+    ];
+    final sent = await sendToIpod(root: folderId, tracks: sending, target: drive.path, layout: layout);
+    expect(sent.count, 2);
+    expect(sent.rockbox, isTrue);
+    expect(File('${drive.path}/${mp3.place}').existsSync(), isTrue);
+    expect(jsonDecode(File('${data.path}/rockbox-layout.json').readAsStringSync())['root'], 'Music/%format%');
+    await until(() => (model.tracks[ipodId]?.length ?? 0) == 3);
+    // Asked again: all three look like songs it has now.
+    final again = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout);
+    expect(again.songs.where((song) => song.duplicate), hasLength(3));
+
+    await model.send(LibraryIntent.closeRoot(root: ipodId));
+    await model.send(LibraryIntent.closeRoot(root: folderId));
+    await until(() => model.roots.every((one) => one.id != ipodId && one.id != folderId));
+    data.deleteSync(recursive: true);
+  }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

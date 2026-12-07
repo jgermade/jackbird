@@ -350,9 +350,19 @@ abstract final class DeckRem {
   static const double controlSm = 1.5;
   static const double controlMd = 1.875;
   static const double controlLg = 2.25;
-  static const double row = 2.25;
-  static const double rowTwo = 2.75;
-  static const double rowQueue = 3.5;
+}
+
+/// How tall the lists' rows are, in rem, at a density (Preferences' rows): a tree row (one line),
+/// a songs view row (a line under its title) and a queue row (its cover beside two lines).
+class DeckRows {
+  const DeckRows({required this.row, required this.rowTwo, required this.rowQueue});
+  final double row;
+  final double rowTwo;
+  final double rowQueue;
+
+  static const comfortable = DeckRows(row: 2.25, rowTwo: 2.75, rowQueue: 3.5);
+  static const compact = DeckRows(row: 1.75, rowTwo: 2.25, rowQueue: 3.5);
+  static const spacious = DeckRows(row: 2.75, rowTwo: 3.25, rowQueue: 4);
 }
 
 /// Sizes that stay in logical pixels (hairlines).

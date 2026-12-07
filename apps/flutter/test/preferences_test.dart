@@ -12,34 +12,10 @@ import 'package:jackbird/engine/library.dart' show chosenLanguage;
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
 import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/player.dart' show OutputDevice, OutputNow;
 import 'package:jackbird/src/rust/frb_generated.dart';
 
 import 'library_fixtures.dart';
-
-/// The preferences as the engine sends them by default, with `tone`, `language` and the songs in
-/// Files as given.
-Preferences preferences({Tone tone = Tone.auto, String language = '', bool songsInFolders = false}) => Preferences(
-  tone: tone,
-  language: language,
-  density: Density.comfortable,
-  shownViews: const [LibraryView.files, LibraryView.albums],
-  songsInFolders: songsInFolders,
-  songsInViews: false,
-  spectrumLook: SpectrumLook.segments,
-  peakFall: PeakFall.fast,
-  autoMini: true,
-  transition: Transition.gapless,
-  crossfadeSeconds: 6,
-  output: OutputKind.shared,
-  outputDevice: '',
-  bitPerfect: false,
-  renamePattern: '%track% - %title%',
-  renameDirection: Direction.toName,
-  dropPattern: '%artist%/%year% - %album%/%track% %title%',
-  dropReadPattern: '%artist% - %album%/%track% %title%',
-  dropCompilationPattern: '_compilations/%album%/%track% %title%',
-  lookupSources: const [LookupSource.musicbrainz, LookupSource.discogs],
-);
 
 void main() {
   final lib = Platform.environment['JACKBIRD_RUST_LIB'];
@@ -97,5 +73,121 @@ void main() {
     expect(find.byKey(const ValueKey('crossfade-seconds')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('transition:crossfade')));
     expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.transition, Transition.crossfade);
+  }, skip: lib == null);
+
+  testWidgets("The display spectrum's look and its peaks' fall, each chosen sent", (tester) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('open-preferences')));
+    await tester.pumpAndSettle();
+    expect(find.text('DISPLAY SPECTRUM'), findsOneWidget, reason: 'its legend, as a label prints it');
+    expect(find.text('Fine lines'), findsOneWidget);
+    expect(find.text('Very slow'), findsOneWidget, reason: "the page's words for each fall");
+
+    await tester.ensureVisible(find.byKey(const ValueKey('spectrum-look:lines')));
+    await tester.tap(find.byKey(const ValueKey('spectrum-look:lines')));
+    expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.spectrumLook, SpectrumLook.lines);
+    await tester.ensureVisible(find.byKey(const ValueKey('peak-fall:verySlow')));
+    await tester.tap(find.byKey(const ValueKey('peak-fall:verySlow')));
+    final sent = model.sent.whereType<LibraryIntent_Prefer>().last.field0;
+    expect((sent.peakFall, sent.spectrumLook), (PeakFall.verySlow, null), reason: 'only the field changed');
+  }, skip: lib == null);
+
+  testWidgets("The output, on a computer: its kind and device sent, the devices each can use, what sounds now", (
+    tester,
+  ) async {
+    const usb = OutputDevice(id: 'usb', name: 'USB DAC', default_: false);
+    const speakers = OutputDevice(id: 'speakers', name: 'Speakers', default_: true);
+    final model = Heard()
+      ..devices = const {
+        OutputKind.shared: [speakers, usb],
+        OutputKind.exclusive: [usb],
+      }
+      ..sounding = const OutputNow(
+        format: 'FLAC 24 bit · 96 kHz',
+        device: 'USB DAC',
+        rate: '96 kHz',
+        fidelity: 'bit-perfect',
+        dac: false,
+      )
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('open-preferences')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preferences-section:sound')));
+    await tester.pumpAndSettle();
+
+    // Gapless: the native player's limits said; what sounds now, and how it reaches the device.
+    expect(find.byKey(const ValueKey('transition-native-limits')), findsOneWidget);
+    expect(find.text('Now: FLAC 24 bit · 96 kHz → USB DAC · 96 kHz · bit-perfect'), findsOneWidget);
+    // Shared or exclusive (no embedded output here); the system's default and the devices shared can use.
+    expect(find.byKey(const ValueKey('output-kind:embedded')), findsNothing);
+    expect(model.devicesAsked, [OutputKind.shared]);
+    for (final key in ['output-device:', 'output-device:speakers', 'output-device:usb']) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+
+    await tester.ensureVisible(find.byKey(const ValueKey('output-kind:exclusive')));
+    await tester.tap(find.byKey(const ValueKey('output-kind:exclusive')));
+    expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.output, OutputKind.exclusive);
+    // The engine's answer: the devices exclusive can use, asked for.
+    model.apply([
+      LibraryPatch.preferences(
+        preferences: preferences(output: OutputKind.exclusive),
+        saved: '{}',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(model.devicesAsked, [OutputKind.shared, OutputKind.exclusive]);
+    expect(find.byKey(const ValueKey('output-device:speakers')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('output-device:usb')));
+    await tester.tap(find.byKey(const ValueKey('output-device:usb')));
+    final sent = model.sent.whereType<LibraryIntent_Prefer>().last.field0;
+    expect((sent.outputDevice, sent.output), ('usb', null), reason: 'only the field changed');
+  }, skip: lib == null);
+
+  testWidgets('The rows as tall as the density chosen (helpers/density.ts)', (tester) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.tracks(root: 'a', reset: true, put: [song('a/1.mp3', 'First song', 1)], removed: const []),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    // At 18px a rem: a tree row (two lines here) 2.75rem comfortable, 2.25rem compact, 3.25rem spacious.
+    double tall() => tester.getSize(find.byKey(const ValueKey('row:a/1.mp3'))).height;
+    expect(tall(), 2.75 * 18);
+
+    for (final (density, rem) in [(Density.compact, 2.25), (Density.spacious, 3.25)]) {
+      model.apply([
+        LibraryPatch.preferences(
+          preferences: preferences(density: density),
+          saved: '{}',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tall(), rem * 18, reason: density.name);
+      expect(tester.widget<Deck>(find.byType(Deck).first).rows.rowTwo, rem);
+    }
   }, skip: lib == null);
 }

@@ -6,14 +6,24 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-06 11:15 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-07 06:26 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
-  lacks, common to both platforms) is under way on `claude/flutter-parity-1796552758`, not yet in a
-  pull request: step 1 (the preferences in the engine, for the page and Flutter) and step 2
-  (playlists, likes and the queue in Flutter) done. Next, in a new session and branch: step 3
-  (editing, the rest), then duplicates, sources, the account's rest, and the iPod last. The record's
-  entry of 2026-12-06 11:15 UTC says where to start. The dates from P7 step 3 on are an estimate.
+  lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
+  playlists, likes and the queue in Flutter) merged into `main`
+  (https://github.com/jgermade/jackbird/pull/72); step 3 (editing, the rest: a cover chosen by
+  hand with a crop, the BPM measured natively, the scope's choice, an artist's picture, and the
+  tree's pictures), step 4 (duplicates: the engine works them out, Flutter draws the page's
+  dialog), step 5 (sources: "Open" with the folders closed lately, the welcome, "Add music"
+  into a folder; no samples, as the desktop app) and step 6 (one's account and the server's
+  details, the people panels, a server's folders, uploads and imports, a server's song played as
+  it comes), step 7 (the iPod, a computer's: opened as a tab, its foot, its sheet and its eject,
+  its Rockbox library, songs sent to it and taken off) and step 8 (what was left: the faceplate's
+  locate key, the rows' density, the display's spectrum, the output's kind and device) done on
+  `claude/determined-davinci-zj57qs`, not yet in a pull request. Left for later: the display's DAC
+  view, the mini player and the desktop's own (its title bar, mini mode, shortcuts); an Android
+  phone's bit-perfect output to a USB DAC. The record's entry of 2026-12-07 06:26 UTC says where
+  things are. F4 (iOS) is an estimate.
 
 ```mermaid
 gantt
@@ -33,10 +43,11 @@ gantt
     P6 Library, playing, dialogs, account, Android     :done, p6, 2026-12-05, 1d
     P7.1 Preferences in the engine (page and Flutter)  :done, p71, 2026-12-06, 1d
     P7.2 Playlists, likes, the queue dragged           :done, p72, 2026-12-06, 1d
-    P7.3 Editing, the rest (cover, BPM, scope, artist) :p73, 2026-12-07, 2d
-    P7.4 Duplicates                                    :p74, after p73, 1d
-    P7.5 Sources (panel, samples, import)              :p75, after p74, 2d
-    P7.6 The account, the rest                         :p76, after p75, 2d
-    P7.7 The iPod                                      :p77, after p76, 3d
-    F4 iOS                                             :f4, after p77, 14d
+    P7.3 Editing, the rest (cover, BPM, scope, artist) :done, p73, 2026-12-06, 1d
+    P7.4 Duplicates                                    :done, p74, 2026-12-06, 1d
+    P7.5 Sources (Open, the welcome, Add music)        :done, p75, 2026-12-06, 1d
+    P7.6 The account, the rest; a server's folders     :done, p76, 2026-12-06, 1d
+    P7.7 The iPod                                      :done, p77, 2026-12-06, 1d
+    P7.8 What was left (locate, rows, spectrum, output):done, p78, 2026-12-07, 1d
+    F4 iOS                                             :f4, after p78, 14d
 ```

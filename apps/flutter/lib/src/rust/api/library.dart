@@ -12,9 +12,9 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_server`, `answer`, `bridge`, `deliver`, `drop_files`, `file_of`, `held`, `keep_covers`, `keep_playback`, `land`, `made_id`, `server_mark`, `server_of_mark`, `song_file`, `tell`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_ipod`, `add_served`, `answer`, `bridge`, `deliver`, `download`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `ipod_library`, `keep_covers`, `keep_playback`, `label_of`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `send_staged`, `server_file`, `song_file`, `songs_folder`, `staging_of`, `tell`, `uploaded_landing`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
 /// Starts the library (once): every change to its view models goes to `patches`. Its first batch
 /// is empty and says the library answers from now on: each call runs on a thread of the bridge's
@@ -39,9 +39,87 @@ Future<String> openServerLibrary({
   label: label,
 );
 
+/// A folder of a server's machine (by its path there), opened there (an owner's choice: the
+/// service keeps it open for everyone) and as a tab in front, named as the server names it: its
+/// root's id.
+Future<String> openServerFolder({
+  required String server,
+  required String path,
+}) => RustLib.instance.api.crateApiLibraryOpenServerFolder(
+  server: server,
+  path: path,
+);
+
+/// A folder a server has open already, as a tab named `label` (in front when `activate`): its
+/// root's id.
+Future<String> showServerFolder({
+  required String server,
+  required String path,
+  required String label,
+  required bool activate,
+}) => RustLib.instance.api.crateApiLibraryShowServerFolder(
+  server: server,
+  path: path,
+  label: label,
+  activate: activate,
+);
+
+/// The folders a server has open (its owners opened them for everyone), with the session kept
+/// for it.
+Future<List<ServerFolder>> serverFolders({required String server}) =>
+    RustLib.instance.api.crateApiLibraryServerFolders(server: server);
+
+/// The folders in a folder of a server's machine (its owners'), the person's home there when no
+/// path is given (`folders`).
+Future<MachineFolder> machineFolder({required String server, String? path}) =>
+    RustLib.instance.api.crateApiLibraryMachineFolder(
+      server: server,
+      path: path,
+    );
+
+/// A tab closed lately opened again, as a restart would (`saved` as `Recent` gave it), named
+/// `label`: its root's id. One that cannot be (moved, its permission gone) is no longer offered.
+Future<String> reopenRecent({required String saved, required String label}) =>
+    RustLib.instance.api.crateApiLibraryReopenRecent(
+      saved: saved,
+      label: label,
+    );
+
+/// "Add music" (P7 steps 5 and 6d): the songs among the files and folders picked (`paths`) added
+/// to the tab `root`, each where it was in what was picked: copied into a folder of this device or
+/// of a server's machine (a file of that name there left as it is), or uploaded to one's own music
+/// on a server. How far it is told to `progress` as it goes, its report last; the tab is read
+/// again after.
+Stream<AddProgress> addMusic({
+  required String root,
+  required List<String> paths,
+}) => RustLib.instance.api.crateApiLibraryAddMusic(root: root, paths: paths);
+
+/// A folder of the server's machine (`path` there) imported into one's own music, the tab `root`
+/// (its owners, as the page's `importMachineFolder`): started, then asked how far it is every 400
+/// ms until it ends, each told to `progress`; last its report, or why it stopped. The tab is read
+/// again after.
+Stream<AddProgress> importServerFolder({
+  required String root,
+  required String path,
+}) => RustLib.instance.api.crateApiLibraryImportServerFolder(
+  root: root,
+  path: path,
+);
+
 /// The music shared with one on a server (with the session kept for it).
 Future<List<SharedShelf>> libraryShelves({required String server}) =>
     RustLib.instance.api.crateApiLibraryLibraryShelves(server: server);
+
+/// The server machine's reading (`GET /api/machine`, owners), in `language`; none when the answer
+/// is not one (an older service's).
+Future<MachineShown?> serverMachine({
+  required String server,
+  required String language,
+}) => RustLib.instance.api.crateApiLibraryServerMachine(
+  server: server,
+  language: language,
+);
 
 /// The session is kept in `file` from now on; what it holds is reopened first (each folder still
 /// there, behind the others) and the one kept in front put back there: the ids reopened.
@@ -51,6 +129,34 @@ Future<List<String>> restoreLibrary({required String file}) =>
 /// Something the person did.
 Future<void> libraryIntent({required LibraryIntent intent}) =>
     RustLib.instance.api.crateApiLibraryLibraryIntent(intent: intent);
+
+/// The tempo of the song at `path` in the root `root` (P7 step 3: the edit dialog's "Calculate"),
+/// worked out natively as the page works it out in the browser (`crate::bpm`): a whole number as
+/// text, "" when no beat could be told. A folder's song is read where it is (a phone's through its
+/// document provider); a server's is downloaded first, where the player would put it. Fails when
+/// the file cannot be read or decoded. Runs on a thread of the bridge's, one song a call: the app
+/// goes through them in turn, says how far it is, and can stop between two.
+Future<String> measureBpm({required String root, required String path}) =>
+    RustLib.instance.api.crateApiLibraryMeasureBpm(root: root, path: path);
+
+/// A picture the app's crop drew (P7 step 3: a cover, an artist's picture), its pixels as RGBA
+/// (the alpha left out), written as a JPEG at the quality of the page canvas's.
+Future<Uint8List> jpegOf({
+  required List<int> rgba,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiLibraryJpegOf(
+  rgba: rgba,
+  width: width,
+  height: height,
+);
+
+/// An artist's picture (a JPEG: `jpeg_of`) kept as a cover is (P7 step 3), under the name the
+/// library gives a cover: in the folder's `.meta/covers/` where it can be written there (and
+/// `.meta/` may be: `library_may_write`), else among the app's own covers (a server's music, a
+/// folder only read). Its reference (`jackbird-cover:<name>`), for `ArtistPicture`.
+Future<String> keepPicture({required String root, required List<int> jpeg}) =>
+    RustLib.instance.api.crateApiLibraryKeepPicture(root: root, jpeg: jpeg);
 
 /// Files (or folders) dropped on the app from the system, by their paths: the drop's dialog opens
 /// on the tab in front, and their songs' tags are read for it.
@@ -72,6 +178,192 @@ Future<void> libraryToken({required String server, String? token}) => RustLib
 /// `.meta/covers/`, else among those the app keeps; none for another (a data URL is drawn as it is).
 String? coverFile({required String root, required String cover}) =>
     RustLib.instance.api.crateApiLibraryCoverFile(root: root, cover: cover);
+
+/// A song "Add music" left out, and why.
+class AddLeftOut {
+  /// Its name.
+  final String name;
+
+  /// What went wrong.
+  final String why;
+
+  /// The server refused it: over the person's quota there (said in their language).
+  final bool overQuota;
+
+  const AddLeftOut({
+    required this.name,
+    required this.why,
+    required this.overQuota,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ why.hashCode ^ overQuota.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddLeftOut &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          why == other.why &&
+          overQuota == other.overQuota;
+}
+
+/// How far "Add music" is: songs and bytes done, the one going; at the end, its report.
+class AddProgress {
+  /// Songs done.
+  final int done;
+
+  /// Songs in all.
+  final int total;
+
+  /// Their bytes done.
+  final BigInt bytesDone;
+
+  /// Their bytes in all (0: not known).
+  final BigInt bytesTotal;
+
+  /// The song going.
+  final String current;
+
+  /// At the end, what became of them.
+  final AddReport? report;
+
+  /// A folder of the server's machine imported: why it stopped, if it failed.
+  final String? error;
+
+  const AddProgress({
+    required this.done,
+    required this.total,
+    required this.bytesDone,
+    required this.bytesTotal,
+    required this.current,
+    this.report,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      done.hashCode ^
+      total.hashCode ^
+      bytesDone.hashCode ^
+      bytesTotal.hashCode ^
+      current.hashCode ^
+      report.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddProgress &&
+          runtimeType == other.runtimeType &&
+          done == other.done &&
+          total == other.total &&
+          bytesDone == other.bytesDone &&
+          bytesTotal == other.bytesTotal &&
+          current == other.current &&
+          report == other.report &&
+          error == other.error;
+}
+
+/// What became of the songs "Add music" added.
+class AddReport {
+  /// Copied in (uploaded, imported).
+  final int added;
+
+  /// A file of that name was there: left as it was (on a server: the same song).
+  final int existing;
+
+  /// On a server: the same song with other tags, kept as a suggestion beside it.
+  final int suggested;
+
+  /// Not copied.
+  final List<AddLeftOut> leftOut;
+
+  const AddReport({
+    required this.added,
+    required this.existing,
+    required this.suggested,
+    required this.leftOut,
+  });
+
+  @override
+  int get hashCode =>
+      added.hashCode ^
+      existing.hashCode ^
+      suggested.hashCode ^
+      leftOut.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddReport &&
+          runtimeType == other.runtimeType &&
+          added == other.added &&
+          existing == other.existing &&
+          suggested == other.suggested &&
+          leftOut == other.leftOut;
+}
+
+/// A tab closed lately: its name, and where it was (as the session keeps it).
+class ClosedRoot {
+  /// Its tab's name.
+  final String label;
+
+  /// Where it was: a folder's path (a phone's `content://` tree), or a server's music by its mark.
+  final String saved;
+
+  const ClosedRoot({required this.label, required this.saved});
+
+  @override
+  int get hashCode => label.hashCode ^ saved.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ClosedRoot &&
+          runtimeType == other.runtimeType &&
+          label == other.label &&
+          saved == other.saved;
+}
+
+/// A GPU: its load (none when not told) and temperature, written.
+class GpuShown {
+  final String name;
+  final double? percent;
+  final String percentText;
+  final String celsiusText;
+
+  /// Busy or hot.
+  final bool hot;
+
+  const GpuShown({
+    required this.name,
+    this.percent,
+    required this.percentText,
+    required this.celsiusText,
+    required this.hot,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      percent.hashCode ^
+      percentText.hashCode ^
+      celsiusText.hashCode ^
+      hot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GpuShown &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          percent == other.percent &&
+          percentText == other.percentText &&
+          celsiusText == other.celsiusText &&
+          hot == other.hot;
+}
 
 @freezed
 sealed class LibraryIntent with _$LibraryIntent {
@@ -106,6 +398,19 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// The root.
     required String root,
   }) = LibraryIntent_FlushMeta;
+
+  /// An artist's picture set (a cover's reference: `keep_picture`) or taken away; `FlushMeta`
+  /// after it keeps it in the folder.
+  const factory LibraryIntent.artistPicture({
+    /// The root.
+    required String root,
+
+    /// The artist, as named.
+    required String artist,
+
+    /// The picture, or none.
+    String? picture,
+  }) = LibraryIntent_ArtistPicture;
 
   /// A track shown in the tree (and in Details, with `details`).
   const factory LibraryIntent.showTrack({
@@ -194,6 +499,12 @@ sealed class LibraryIntent with _$LibraryIntent {
     /// The query.
     required String query,
   }) = LibraryIntent_Search;
+
+  /// A root's duplicates asked for (the dialog open), or no longer (none).
+  const factory LibraryIntent.duplicates({
+    /// The root.
+    String? root,
+  }) = LibraryIntent_Duplicates;
 
   /// A key in the tree.
   const factory LibraryIntent.treeKey({
@@ -483,6 +794,25 @@ sealed class LibraryIntent with _$LibraryIntent {
     String? cover,
   }) = LibraryIntent_SetCover;
 
+  /// Whose tags a save changes, in the family library: one's own version, or everyone's.
+  const factory LibraryIntent.setScope({
+    /// Whose.
+    required Scope scope,
+  }) = LibraryIntent_SetScope;
+
+  /// The BPMs of several tracks to be worked out afresh (before "Calculate" measures them).
+  const factory LibraryIntent.clearBpms() = LibraryIntent_ClearBpms;
+
+  /// A track's BPM, measured (`measure_bpm`): one track's goes into the form, several tracks'
+  /// are kept, each its own, for the save.
+  const factory LibraryIntent.bpmFound({
+    /// The track.
+    required String track,
+
+    /// Its BPM.
+    required String bpm,
+  }) = LibraryIntent_BpmFound;
+
   /// The form saved.
   const factory LibraryIntent.saveDialog({
     /// The job.
@@ -738,6 +1068,10 @@ sealed class LibraryPatch with _$LibraryPatch {
   /// What the search finds in the active root.
   const factory LibraryPatch.search(SearchView field0) = LibraryPatch_Search;
 
+  /// A root's duplicates, while they are asked for (`Duplicates`).
+  const factory LibraryPatch.duplicates(DuplicatesView field0) =
+      LibraryPatch_Duplicates;
+
   /// The active root as the tree and Details show it: what changed.
   const factory LibraryPatch.shelf(ShelfPatch field0) = LibraryPatch_Shelf;
 
@@ -936,6 +1270,12 @@ sealed class LibraryPatch with _$LibraryPatch {
     /// What it holds.
     required String text,
   }) = LibraryPatch_Export;
+
+  /// The tabs closed lately, newest first (P7 step 5): "Open" offers them again.
+  const factory LibraryPatch.recent({
+    /// Each one.
+    required List<ClosedRoot> closed,
+  }) = LibraryPatch_Recent;
 }
 
 /// What reading a track's name would set (the engine's `ReadPlan`, its tags by field name).
@@ -974,6 +1314,80 @@ class LibraryRead {
           status == other.status;
 }
 
+/// A folder of a server's machine, as its dialog shows it: its path, its parent (none at the
+/// top), its folders.
+class MachineFolder {
+  final String path;
+  final String? parent;
+  final List<ServerFolder> folders;
+
+  const MachineFolder({required this.path, this.parent, required this.folders});
+
+  @override
+  int get hashCode => path.hashCode ^ parent.hashCode ^ folders.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MachineFolder &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          parent == other.parent &&
+          folders == other.folders;
+}
+
+/// The server machine's load and temperatures as the page shows them to its owners
+/// (`server-details.html`): the CPU's, each GPU's, the sensors worth showing.
+class MachineShown {
+  /// The CPU's load, 0 to 100.
+  final double cpuPercent;
+
+  /// It, written in the person's language ("23 %").
+  final String cpuText;
+  final int cpuCores;
+
+  /// Its name (empty when not told).
+  final String cpuName;
+
+  /// Busy: its bar in the accent.
+  final bool cpuHot;
+  final List<GpuShown> gpus;
+  final List<SensorShown> sensors;
+
+  const MachineShown({
+    required this.cpuPercent,
+    required this.cpuText,
+    required this.cpuCores,
+    required this.cpuName,
+    required this.cpuHot,
+    required this.gpus,
+    required this.sensors,
+  });
+
+  @override
+  int get hashCode =>
+      cpuPercent.hashCode ^
+      cpuText.hashCode ^
+      cpuCores.hashCode ^
+      cpuName.hashCode ^
+      cpuHot.hashCode ^
+      gpus.hashCode ^
+      sensors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MachineShown &&
+          runtimeType == other.runtimeType &&
+          cpuPercent == other.cpuPercent &&
+          cpuText == other.cpuText &&
+          cpuCores == other.cpuCores &&
+          cpuName == other.cpuName &&
+          cpuHot == other.cpuHot &&
+          gpus == other.gpus &&
+          sensors == other.sensors;
+}
+
 @freezed
 sealed class PeopleIntent with _$PeopleIntent {
   const PeopleIntent._();
@@ -987,6 +1401,15 @@ sealed class PeopleIntent with _$PeopleIntent {
   /// The people read again.
   const factory PeopleIntent.loadPeople() = PeopleIntent_LoadPeople;
 
+  /// The log read.
+  const factory PeopleIntent.loadLog() = PeopleIntent_LoadLog;
+
+  /// The trash read.
+  const factory PeopleIntent.loadTrash() = PeopleIntent_LoadTrash;
+
+  /// The backups read.
+  const factory PeopleIntent.loadBackups() = PeopleIntent_LoadBackups;
+
   /// Someone added: a profile with sign-in off, an invitation by email (in `lang`) with it on.
   const factory PeopleIntent.addPerson({
     required String name,
@@ -995,16 +1418,120 @@ sealed class PeopleIntent with _$PeopleIntent {
     required String lang,
   }) = PeopleIntent_AddPerson;
 
-  /// Someone's role changed.
-  const factory PeopleIntent.setRole({
+  /// Someone changed: only what is given. Their quota (bytes) when `set_quota`, none for no
+  /// limit.
+  const factory PeopleIntent.updatePerson({
     required BigInt id,
-    required Role role,
+    String? name,
+    String? email,
+    Role? role,
+    required bool setQuota,
+    double? quota,
     required String lang,
-  }) = PeopleIntent_SetRole;
+  }) = PeopleIntent_UpdatePerson;
 
   /// Someone removed.
   const factory PeopleIntent.removePerson({required BigInt id}) =
       PeopleIntent_RemovePerson;
+
+  /// Email saved (an empty password keeps the one there is).
+  const factory PeopleIntent.saveSmtp({
+    required String host,
+    required int port,
+    required String security,
+    required String username,
+    required String password,
+    required String from,
+  }) = PeopleIntent_SaveSmtp;
+
+  /// A test mail sent.
+  const factory PeopleIntent.testSmtp({required String to}) =
+      PeopleIntent_TestSmtp;
+
+  /// The instance's address, or whether the home network reaches it, saved.
+  const factory PeopleIntent.saveSettings({String? address, bool? network}) =
+      PeopleIntent_SaveSettings;
+
+  /// Turning sign-in on, first: a code to the owner's own address.
+  const factory PeopleIntent.sendSetupCode({
+    required String email,
+    required String lang,
+  }) = PeopleIntent_SendSetupCode;
+
+  /// Then the code typed back (sessions end: the app starts again).
+  const factory PeopleIntent.confirmSetupCode({
+    required String code,
+    required String lang,
+  }) = PeopleIntent_ConfirmSetupCode;
+
+  /// Turning sign-in on given up.
+  const factory PeopleIntent.cancelSetup() = PeopleIntent_CancelSetup;
+
+  /// Sign-in off: people are profiles again (the app starts again).
+  const factory PeopleIntent.signinOff() = PeopleIntent_SigninOff;
+
+  /// A song put back from the trash.
+  const factory PeopleIntent.restoreSong({required BigInt id}) =
+      PeopleIntent_RestoreSong;
+
+  /// The trash emptied.
+  const factory PeopleIntent.emptyTrash() = PeopleIntent_EmptyTrash;
+
+  /// A snapshot taken now.
+  const factory PeopleIntent.takeSnapshot() = PeopleIntent_TakeSnapshot;
+
+  /// The library checked for damage.
+  const factory PeopleIntent.startScrub() = PeopleIntent_StartScrub;
+
+  /// The library written to a folder of the server's machine (`path`), with the family's tags.
+  const factory PeopleIntent.exportLibrary({required String path}) =
+      PeopleIntent_ExportLibrary;
+}
+
+/// A temperature sensor, written.
+class SensorShown {
+  final String label;
+  final String celsiusText;
+
+  /// Hot.
+  final bool hot;
+
+  const SensorShown({
+    required this.label,
+    required this.celsiusText,
+    required this.hot,
+  });
+
+  @override
+  int get hashCode => label.hashCode ^ celsiusText.hashCode ^ hot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SensorShown &&
+          runtimeType == other.runtimeType &&
+          label == other.label &&
+          celsiusText == other.celsiusText &&
+          hot == other.hot;
+}
+
+/// A folder of a server's machine, by its path there, and its name.
+class ServerFolder {
+  final String path;
+  final String name;
+
+  const ServerFolder({required this.path, required this.name});
+
+  @override
+  int get hashCode => path.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServerFolder &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          name == other.name;
 }
 
 /// Someone's music shared with one on a server: whose (their id, the shelf) and their name.

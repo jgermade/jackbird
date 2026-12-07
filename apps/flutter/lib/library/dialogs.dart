@@ -17,8 +17,10 @@ import '../src/rust/api/library_wire.dart' hide DropTarget, TextField;
 import '../src/rust/api/library_wire.dart' as wire show TextField;
 import '../src/rust/api/wire.dart' as text;
 import 'account.dart';
+import 'artists.dart';
 import 'form.dart';
 import 'frame.dart' show counted, say, words;
+import 'ipod_dialog.dart';
 import 'selection.dart';
 
 /// Opens the engine's menu for `target` at `at` (a point on the screen), and does the item chosen.
@@ -107,10 +109,22 @@ class _DialogHostState extends State<DialogHost> {
       switch (act) {
         case MenuAct_Pane(:final pane):
           widget.onPane?.call(pane);
-        case MenuAct_Revealed():
+        case MenuAct_Revealed(:final track):
           widget.onPane?.call(Pane.library_);
-        default:
-          break;
+          model.reveal(track);
+        case MenuAct_CopyAsked():
+          // Whether an iPod's tab can take songs is known once the iPods are looked for.
+          unawaited(model.lookForIpods());
+        case MenuAct_SendToIpod(:final root, :final tracks):
+          unawaited(showIpodSend(context, model, root, tracks));
+        case MenuAct_RemoveFromIpod(:final root, :final tracks):
+          unawaited(showIpodRemove(context, model, root, tracks));
+        case MenuAct_ArtistPicture(:final artist):
+          editArtistPicture(context, model, artist).then((kept) {
+            if (!kept && mounted) {
+              showToast(const text.Text(key: 'artist.pictureNotKept', params: {}, texts: {}));
+            }
+          });
       }
     };
   }
@@ -156,6 +170,16 @@ class _DialogHostState extends State<DialogHost> {
       copyShown = false;
       Navigator.of(context).pop();
     }
+    // Connected from "Open": once someone is in, their music and the folders the server has open
+    // open as tabs, and the dialog closes.
+    if (model.openWhenIn && model.account?.me != null) {
+      model.openWhenIn = false;
+      model.signInEmail = null;
+      Future.microtask(() {
+        model.openServerTabs(words('roots.myMusic'));
+        model.closeServer();
+      });
+    }
     final server = model.serverOpen;
     if (server && !serverShown) {
       serverShown = true;
@@ -191,6 +215,7 @@ class _DialogHostState extends State<DialogHost> {
           child: Deck(
             tone: deck.tone,
             root: deck.root,
+            rows: deck.rows,
             child: ListenableBuilder(listenable: model, builder: (context, _) => dialog()),
           ),
         ),
@@ -204,11 +229,14 @@ class _DialogHostState extends State<DialogHost> {
     final here = model.drop?.here;
     final refusal = model.drop?.refusal;
     return DropTarget(
-      onDragEntered: (_) => setState(() => over = true),
+      // While a dialog is over the library (the crop takes a picture dropped), files are not its.
+      onDragEntered: (_) {
+        if (ModalRoute.isCurrentOf(context) ?? true) setState(() => over = true);
+      },
       onDragExited: (_) => setState(() => over = false),
       onDragDone: (details) {
         setState(() => over = false);
-        if (here == null) return;
+        if (here == null || !(ModalRoute.isCurrentOf(context) ?? true)) return;
         model.dropFiles([for (final file in details.files) file.path]);
       },
       child: Stack(

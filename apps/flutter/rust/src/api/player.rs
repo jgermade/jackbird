@@ -3,14 +3,27 @@
 //! the app asks where it is, to draw the display, and sends the keys the engine does not decide:
 //! play or pause, and the meter's seconds.
 //!
+//! The output is Preferences' (P7 step 8d): shared or exclusive, on a device or the system's
+//! default; the bridge tells the player as the engine sends the preferences
+//! (`Playing::configure`), and the app lists the devices each can use and says how the song
+//! sounding reaches its device.
+//!
+//! While it plays, the display draws its spectrum: the player's bins made into the display's bands
+//! as the page makes them (`domain/spectrum.rs`, P7 step 8c); the phone's player gives none.
+//!
 //! It plays to the system's default output, shared (the `device` feature, as the desktop app);
 //! `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines
 //! without sound). On Android it plays in the phone's own player (`crate::api::phone`).
 
 use crate::api::library::bridge;
+use crate::api::library_wire::{OutputKind, PeakFall};
 use flutter_rust_bridge::frb;
 #[cfg(not(target_os = "android"))]
 use jackbird_audio::{Capture, CaptureOutput, DeviceOutput, Output, Outputs, Settings};
+use jackbird_ui_engine::domain::output::{PcmFormat, describe_format, format_rate};
+use jackbird_ui_engine::domain::spectrum::{
+    SPECTRUM_DECIBELS, SPECTRUM_RANGE, SPECTRUM_TILT, peak_motion, spectrum_bands,
+};
 #[cfg(not(target_os = "android"))]
 use std::sync::{Arc, Mutex};
 
@@ -76,4 +89,125 @@ pub fn player_toggle() -> Result<(), String> {
 pub fn player_seek(seconds: f64) -> Result<(), String> {
     bridge()?.playing.seek(seconds);
     Ok(())
+}
+
+/// The display's spectrum: `bands` levels from 0 to 1, low first, as the page draws them (40 Hz to
+/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds, or where the
+/// player gives no spectrum (the phone's).
+#[frb(sync)]
+pub fn player_spectrum(bands: u32) -> Option<Vec<f64>> {
+    let (bins, rate) = bridge().ok()?.playing.spectrum()?;
+    Some(spectrum_bands(
+        &bins,
+        bands as usize,
+        f64::from(rate),
+        SPECTRUM_RANGE,
+        SPECTRUM_TILT,
+        SPECTRUM_DECIBELS,
+    ))
+}
+
+/// Whether this player gives a spectrum: not the phone's (it shows the song's format instead).
+#[frb(sync)]
+pub fn player_has_spectrum() -> bool {
+    cfg!(not(target_os = "android"))
+}
+
+/// How the display spectrum's peaks move: held `hold_ms` at the highest their column reached,
+/// then falling `speed` of the height a second.
+pub struct PeakMotion {
+    pub hold_ms: f64,
+    pub speed: f64,
+}
+
+/// How a fall (Preferences' "Peaks' fall") moves the peaks; none for none (no peaks drawn).
+#[frb(sync)]
+pub fn peak_motion_of(fall: PeakFall) -> Option<PeakMotion> {
+    peak_motion(fall).map(|motion| PeakMotion {
+        hold_ms: motion.hold,
+        speed: motion.speed,
+    })
+}
+
+/// A device the output chosen can use.
+pub struct OutputDevice {
+    /// What the preferences keep of it (`outputDevice`).
+    pub id: String,
+    /// Its name, as the system gives it.
+    pub name: String,
+    /// Whether it is the system's default.
+    pub default: bool,
+}
+
+/// The devices `kind` can use (`domain/output.rs`'s `devices_for`): those that take its mode. None
+/// on Android, whose player has one way only.
+pub fn output_devices(kind: OutputKind) -> Vec<OutputDevice> {
+    #[cfg(not(target_os = "android"))]
+    {
+        use jackbird_ui_engine::domain::output::{DeviceInfo, OutputMode, devices_for};
+        let found: Vec<DeviceInfo> = jackbird_audio::devices()
+            .into_iter()
+            .map(|device| DeviceInfo {
+                id: device.id,
+                name: device.name,
+                default: device.default,
+                modes: device
+                    .modes
+                    .into_iter()
+                    .map(|mode| match mode {
+                        jackbird_audio::Mode::Shared => OutputMode::Shared,
+                        jackbird_audio::Mode::Exclusive => OutputMode::Exclusive,
+                    })
+                    .collect(),
+            })
+            .collect();
+        devices_for(kind, &found)
+            .into_iter()
+            .map(|device| OutputDevice {
+                id: device.id,
+                name: device.name,
+                default: device.default,
+            })
+            .collect()
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = kind;
+        Vec::new()
+    }
+}
+
+/// How the song sounding reaches its device, in the words' parts (`output.now`: "Now: {format} →
+/// {device} · {rate} · {fidelity}").
+pub struct OutputNow {
+    /// The song's format: "FLAC 24 bit · 96 kHz".
+    pub format: String,
+    /// The device's name.
+    pub device: String,
+    /// The rate the device runs at: "96 kHz".
+    pub rate: String,
+    /// How faithful the way is: "bit-perfect", "mixer" or "converted" (`output.fidelity.*`).
+    pub fidelity: String,
+    /// Whether the system says the device is a DAC of one's own.
+    pub dac: bool,
+}
+
+/// How the song sounding reaches its device; none before it sounds there (or on the phone's
+/// player, which does not say).
+#[frb(sync)]
+pub fn player_sounding() -> Option<OutputNow> {
+    let now = bridge().ok()?.playing.now();
+    let route = now.route?;
+    let format = PcmFormat {
+        rate: f64::from(now.rate),
+        channels: 0,
+        bits: i32::try_from(now.bits).unwrap_or(0),
+    };
+    Some(OutputNow {
+        format: describe_format(now.codec.as_deref()?, format),
+        device: route.device,
+        rate: format_rate(f64::from(route.rate)),
+        fidelity: route.fidelity.to_string(),
+        dac: route.dac,
+    })
 }

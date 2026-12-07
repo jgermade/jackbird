@@ -1,7 +1,7 @@
 // Preferences (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 1): the engine's
 // (crates/ui-engine's library/preferences.rs), as the web's dialog shows them, in its sections:
-// General (the tone, the rows, the language), Library (the views shown, the songs in the tree,
-// where the lookup looks) and Sound (between songs). Each change is the engine's `prefer`; what it
+// General (the tone, the rows, the spectrum, the language), Library (the views shown, the songs in
+// the tree, where the lookup looks) and Sound (between songs; on a computer, the output). Each change is the engine's `prefer`; what it
 // sends back is drawn, and kept in `preferences.json` (main.dart).
 
 import 'dart:io' show Platform;
@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library_wire.dart';
+import '../src/rust/api/player.dart' show OutputDevice;
 import 'form.dart';
 import 'frame.dart';
 import 'lookup.dart' show sourceName;
@@ -31,6 +32,14 @@ bool darkFor(LibraryModel model, BuildContext context) => switch (Platform.envir
 DeckTone toneFor(LibraryModel model, BuildContext context) =>
     darkFor(model, context) ? DeckTone.graphite : DeckTone.silver;
 
+/// How tall the lists' rows are: the density chosen in Preferences (helpers/density.ts), else
+/// comfortable.
+DeckRows rowsFor(LibraryModel model) => switch (model.preferences?.density) {
+  Density.compact => DeckRows.compact,
+  Density.spacious => DeckRows.spacious,
+  _ => DeckRows.comfortable,
+};
+
 /// The views in their order, as the library's head has them.
 const views = [
   LibraryView.files,
@@ -50,6 +59,7 @@ Future<void> showPreferences(BuildContext context, {required LibraryModel model,
     builder: (context, _) => Deck(
       tone: toneFor(model, context),
       root: root,
+      rows: rowsFor(model),
       child: PreferencesPanel(model: model, onClose: () => Navigator.of(context).pop()),
     ),
   );
@@ -90,6 +100,18 @@ class PreferencesPanel extends StatefulWidget {
 class _PreferencesPanelState extends State<PreferencesPanel> {
   Section section = Section.general;
 
+  /// The devices the output chosen can use, asked once for each kind shown (the page's
+  /// `loadDevices` as its dialog opens).
+  (OutputKind, Future<List<OutputDevice>>)? devices;
+
+  Future<List<OutputDevice>> devicesFor(OutputKind kind) {
+    final asked = devices;
+    if (asked != null && asked.$1 == kind) return asked.$2;
+    final future = widget.model.outputDevices(kind);
+    devices = (kind, future);
+    return future;
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
@@ -115,8 +137,14 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
     );
   }
 
-  /// A setting: its legend, its control, and what it does.
-  Widget setting(BuildContext context, String legend, Widget control, {String hint = ''}) => Padding(
+  /// A setting: its legend, its control, and what it does (and what else is to be said of it).
+  Widget setting(
+    BuildContext context,
+    String legend,
+    Widget control, {
+    String hint = '',
+    List<Widget> more = const [],
+  }) => Padding(
     padding: EdgeInsets.only(bottom: context.rem(DeckRem.space4)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,11 +153,21 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         SizedBox(height: context.rem(DeckRem.space1)),
         control,
         if (hint.isNotEmpty) note(context, hint),
+        ...more,
       ],
     ),
   );
 
   void prefer(PreferencesChange change) => widget.model.prefer(change);
+
+  /// A choice's caption, over it (the page's `.caption`).
+  Widget caption(BuildContext context, String text) => Text(
+    text,
+    style: DeckText.sans(context, size: DeckRem.textXs, color: context.tone.fgMuted),
+  );
+
+  /// A fall as the page names it (`very-slow`).
+  static String fallName(PeakFall fall) => fall == PeakFall.verySlow ? 'very-slow' : fall.name;
 
   Widget general(BuildContext context, Preferences now) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,6 +193,36 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         ),
         hint: words('preferences.densityHint'),
       ),
+      // The display spectrum's look and how its peaks fall (`helpers/spectrum.ts`): not on Android,
+      // whose player gives no spectrum yet.
+      if (!Platform.isAndroid)
+        setting(
+          context,
+          words('preferences.spectrum'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: context.rem(DeckRem.space2),
+            children: [
+              caption(context, words('preferences.spectrumLook')),
+              DeckChoice<SpectrumLook>(
+                id: 'spectrum-look',
+                options: [
+                  for (final look in SpectrumLook.values) (look, words('preferences.spectrumLook.${look.name}')),
+                ],
+                value: now.spectrumLook,
+                onChanged: (look) => prefer(PreferencesChange(spectrumLook: look)),
+              ),
+              caption(context, words('preferences.peakFall')),
+              DeckChoice<PeakFall>(
+                id: 'peak-fall',
+                options: [for (final fall in PeakFall.values) (fall, words('preferences.peakFall.${fallName(fall)}'))],
+                value: now.peakFall,
+                onChanged: (fall) => prefer(PreferencesChange(peakFall: fall)),
+              ),
+            ],
+          ),
+          hint: words('preferences.spectrumHint'),
+        ),
       setting(
         context,
         words('preferences.language'),
@@ -260,6 +328,11 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
           onChanged: (way) => prefer(PreferencesChange(transition: way)),
         ),
         hint: words('transition.${now.transition.name}Hint'),
+        more: [
+          // The native player's limits, on a computer (its player is always native).
+          if (!Platform.isAndroid && now.transition != Transition.normal)
+            note(context, words('transition.nativeLimits'), id: 'transition-native-limits'),
+        ],
       ),
       if (now.transition == Transition.crossfade)
         setting(
@@ -285,6 +358,60 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
             ],
           ),
         ),
+      if (!Platform.isAndroid) output(context, now),
     ],
   );
+
+  /// The output, on a computer (the desktop app's): native shared or exclusive (Flutter has no
+  /// embedded one: a choice of it plays shared), the device (the system's default, or one the
+  /// kind can use), and how the song sounding reaches its device.
+  Widget output(BuildContext context, Preferences now) {
+    final kind = now.output == OutputKind.exclusive ? OutputKind.exclusive : OutputKind.shared;
+    final sounding = widget.model.outputNow();
+    return setting(
+      context,
+      words('output.title'),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: context.rem(DeckRem.space2),
+        children: [
+          note(context, words('output.about')),
+          if (sounding != null)
+            Text(
+              words('output.now', {
+                'format': sounding.format,
+                'device': sounding.device,
+                'rate': sounding.rate,
+                'fidelity': words('output.fidelity.${sounding.fidelity}'),
+              }),
+              key: const ValueKey('output-now'),
+              style: DeckText.sans(context, color: context.tone.fg),
+            ),
+          caption(context, words('output.kind')),
+          DeckChoice<OutputKind>(
+            id: 'output-kind',
+            options: [
+              for (final one in [OutputKind.shared, OutputKind.exclusive]) (one, words('output.${one.name}')),
+            ],
+            value: kind,
+            onChanged: (one) => prefer(PreferencesChange(output: one)),
+          ),
+          caption(context, words('output.device')),
+          FutureBuilder<List<OutputDevice>>(
+            future: devicesFor(kind),
+            builder: (context, found) => DeckChoice<String>(
+              id: 'output-device',
+              options: [
+                ('', words('output.defaultDevice')),
+                for (final device in found.data ?? const <OutputDevice>[]) (device.id, device.name),
+              ],
+              value: now.outputDevice,
+              onChanged: (id) => prefer(PreferencesChange(outputDevice: id)),
+            ),
+          ),
+        ],
+      ),
+      hint: words('output.kindHintNative'),
+    );
+  }
 }
