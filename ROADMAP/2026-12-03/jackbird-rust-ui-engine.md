@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-07 13:20 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-07 13:32 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -23,7 +23,8 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   `main` (https://github.com/jgermade/jackbird/pull/73). Step 9 (the Flutter app as the Android
   APK, in place of Tauri's) under way on `claude/flutter-apk-179664717024995`, from `main`: 9a (its
   id, name, version, icons and release key) done; 9b (the app's check, run in Android's emulator
-  by CI) made, its first run next; then the phone's player's rest, what Tauri's app kept, and the
+  by CI) made; its first run stopped at the build (the Android plugin's lint needs Java 21; the
+  job takes it now), its second run next; then the phone's player's rest, what Tauri's app kept, and the
   release. Left for later: the display's DAC view, the mini player
   and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.

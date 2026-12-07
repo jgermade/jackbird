@@ -159,10 +159,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      # 21, not the Tauri app's 17: the Android Gradle plugin the Flutter app builds with (9.3)
+      # lints a release build, and its lint calls Java 21's `List.removeLast()`; on 17 it fails.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - uses: dtolnay/rust-toolchain@stable
         with:
