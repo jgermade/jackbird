@@ -162,26 +162,21 @@ class FooterKeys extends StatelessWidget {
       ),
       border: Border(top: BorderSide(color: tone.chassisLo)),
       padding: EdgeInsets.symmetric(vertical: context.rem(DeckRem.space2), horizontal: context.rem(DeckRem.space3)),
+      // As the page's footer (`deck-keys.html`, `place="footer"`): Preferences at the left, the
+      // transport in its recess in the middle, the queue's key at the right.
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          if (onPreferences case final onPreferences?)
+            DeckKey(
+              key: const ValueKey('open-preferences'),
+              label: words('preferences.open'),
+              square: true,
+              onPressed: onPreferences,
+              child: const Glyph(Glyphs.preferences),
+            ),
           Transport(model: model, player: player),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onPreferences case final onPreferences?) ...[
-                DeckKey(
-                  key: const ValueKey('open-preferences'),
-                  label: words('preferences.open'),
-                  square: true,
-                  onPressed: onPreferences,
-                  child: const Glyph(Glyphs.preferences),
-                ),
-                SizedBox(width: context.rem(DeckRem.space1)),
-              ],
-              QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.md),
-            ],
-          ),
+          QueueKey(model: model, open: queueOpen, onPressed: onQueue, size: KeySize.md),
         ],
       ),
     );
@@ -201,9 +196,9 @@ class Transport extends StatelessWidget {
     final current = model.currentKey != null;
     final queue = model.queue;
     final playing = player.playing;
-    final gap = SizedBox(width: context.rem(DeckRem.space1));
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // In one recess, as the page's (`key-bank.html`).
+    return KeyBank(
+      label: words('faceplate.transport'),
       children: [
         DeckKey(
           key: const ValueKey('previous'),
@@ -214,7 +209,6 @@ class Transport extends StatelessWidget {
               : null,
           child: const Glyph(Glyphs.previous),
         ),
-        gap,
         // Lit while the music plays; paused with a song loaded, its edge stays orange.
         DeckKey(
           key: const ValueKey('play'),
@@ -227,7 +221,6 @@ class Transport extends StatelessWidget {
           onPressed: current ? player.toggle : null,
           child: Glyph(playing ? Glyphs.pause : Glyphs.play, size: 1),
         ),
-        gap,
         DeckKey(
           key: const ValueKey('next'),
           label: words('playback.next'),
@@ -313,41 +306,53 @@ class DisplayUnit extends StatelessWidget {
           Expanded(
             child: Display(
               joined: true,
+              // Two columns, as the page's (`deck-display.html`, `.lcd`): the mark at the left, as
+              // tall as the display (the spectrum, playing), and beside it the two lines with the
+              // meter under them.
               children: [
-                Row(
-                  children: [
-                    _Mark(model: model, player: player, now: now),
-                    SizedBox(width: context.rem(DeckRem.space3)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          DisplayTitle(title, key: const ValueKey('display-title')),
-                          SizedBox(height: context.rem(DeckRem.space1)),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  artist.isEmpty ? ' ' : artist,
-                                  key: const ValueKey('display-artist'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: small,
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Mark(model: model, player: player, now: now),
+                      SizedBox(width: context.rem(DeckRem.space3)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DisplayTitle(title, key: const ValueKey('display-title')),
+                            SizedBox(height: context.rem(DeckRem.space1)),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    artist.isEmpty ? ' ' : artist,
+                                    key: const ValueKey('display-artist'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: small,
+                                  ),
                                 ),
-                              ),
-                              if (now != null) ...[
-                                LikeKey(model: model, now: now),
-                                SizedBox(width: context.rem(DeckRem.space2)),
-                                Text(clock(position), key: const ValueKey('display-clock'), style: small),
+                                if (now != null) ...[
+                                  LikeKey(model: model, now: now),
+                                  SizedBox(width: context.rem(DeckRem.space2)),
+                                  Text(clock(position), key: const ValueKey('display-clock'), style: small),
+                                ],
                               ],
-                            ],
-                          ),
-                        ],
+                            ),
+                            SizedBox(height: context.rem(DeckRem.space1)),
+                            Meter(
+                              position: position,
+                              length: length,
+                              onSeek: sounding && length > 0 ? player.seek : null,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                Meter(position: position, length: length, onSeek: sounding && length > 0 ? player.seek : null),
               ],
             ),
           ),
@@ -477,12 +482,19 @@ class _MarkState extends State<_Mark> {
     final side = context.rem(2.5);
     final spectral = player.spectral;
     final shown = player.playing || falling;
+    // One column whatever it shows, so the lines beside it stay put as the music plays or stops.
+    final column = side * 1.4;
     if (!shown || (!spectral && !hasCodec)) {
-      return SvgPicture.asset(
-        'assets/brand/jackbird.svg',
-        width: side,
-        height: side,
-        colorFilter: ColorFilter.mode(tone.displayFg, BlendMode.srcIn),
+      return SizedBox(
+        width: column,
+        child: Center(
+          child: SvgPicture.asset(
+            'assets/brand/jackbird.svg',
+            width: side,
+            height: side,
+            colorFilter: ColorFilter.mode(tone.displayFg, BlendMode.srcIn),
+          ),
+        ),
       );
     }
     final Widget drawn;
@@ -517,7 +529,8 @@ class _MarkState extends State<_Mark> {
         ],
       );
     }
-    final box = SizedBox(width: side * 1.4, height: side, child: drawn);
+    // As tall as the display's lines and meter (the row it is in stretches it).
+    final box = SizedBox(width: column, child: drawn);
     // Only a player with a spectrum has two things to show here.
     if (!spectral) return box;
     final next = view == MarkView.format ? 'faceplate.showSpectrum' : 'faceplate.showFormat';
