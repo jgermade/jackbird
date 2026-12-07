@@ -11,12 +11,15 @@
 //! (`Advance`). Where it is, it says when it changes (`State`); in between, the position is
 //! worked out from the time gone by while it plays.
 //!
+//! Bit-perfect to a USB DAC is the preferences' (P7 step 9c): the player is told when it changes,
+//! and says how each song reaches the device (`Sounding`'s route), kept for the status.
+//!
 //! Its spectrum (P7 step 9c) is the plugin's (`Spectrum.kt`'s bins), asked by Dart as the display
 //! draws (`lib/engine/phone.dart`'s `PhoneSpectrum`) and handed here: the last one given is the
 //! player's, until it stops.
 
-use crate::api::phone::{PhoneCall, PhoneEvent, PhoneSong};
-use crate::playing::{Hear, Heard, Sound, Sounding};
+use crate::api::phone::{PhoneCall, PhoneEvent, PhoneRoute, PhoneSong};
+use crate::playing::{Hear, Heard, Reaching, Sound, Sounding};
 use jackbird_audio::Transition as Way;
 use std::path::Path;
 use std::sync::Mutex;
@@ -51,6 +54,8 @@ struct Kept {
     /// The spectrum last given (bins 0–255, low first) and the rate it was worked out at.
     bins: Option<Vec<u8>>,
     bins_rate: u32,
+    /// The formats the USB DAC takes bit-perfect, as the player said last.
+    offered: String,
 }
 
 /// The phone's player, driven by calls.
@@ -76,6 +81,21 @@ fn file_name(file: &Path, key: &str) -> String {
         file.file_stem()
     };
     named.map_or_else(|| key.to_string(), |stem| stem.to_string_lossy().into_owned())
+}
+
+/// How a song reaches the device, as the interface says it: the phone's own output is not a DAC
+/// (the page's `soundingDac`); an unknown way, Android's mixer.
+fn reaching(route: PhoneRoute) -> Reaching {
+    Reaching {
+        dac: route.device != "Android",
+        device: route.device,
+        rate: route.rate,
+        fidelity: match route.fidelity.as_str() {
+            "bit-perfect" => "bit-perfect",
+            "volume" => "volume",
+            _ => "mixer",
+        },
+    }
 }
 
 impl Phone {
@@ -120,10 +140,11 @@ impl Phone {
                     duration,
                 } => {
                     if key.is_some() && key != kept.sounding.key {
-                        // Another song: what it sounds as is told again.
+                        // Another song: what it sounds as, and how, is told again.
                         kept.sounding.codec = None;
                         kept.sounding.rate = 0;
                         kept.sounding.bits = 0;
+                        kept.sounding.route = None;
                     }
                     kept.sounding.key = key;
                     kept.sounding.playing = playing;
@@ -155,12 +176,21 @@ impl Phone {
                     key.or_else(|| kept.key.clone())
                         .map(|key| Heard::Failed { key, message })
                 }
-                PhoneEvent::Sounding { key, codec, rate, bits } => {
+                PhoneEvent::Sounding {
+                    key,
+                    codec,
+                    rate,
+                    bits,
+                    route,
+                    offered,
+                } => {
                     if kept.sounding.key.as_ref() == Some(&key) {
                         kept.sounding.codec = Some(codec);
                         kept.sounding.rate = rate;
                         kept.sounding.bits = bits;
+                        kept.sounding.route = route.map(reaching);
                     }
+                    kept.offered = offered;
                     None
                 }
             }
@@ -168,6 +198,11 @@ impl Phone {
         if let Some(heard) = tell {
             (self.hear)(heard);
         }
+    }
+
+    /// The formats the USB DAC takes bit-perfect, as the player said last ("": none said).
+    pub fn offered(&self) -> String {
+        held(&self.kept).offered.clone()
     }
 
     /// The spectrum the player gave: its bins, none while nothing is heard; the rate they were
@@ -237,6 +272,10 @@ impl Sound for Phone {
             Way::Normal | Way::Gapless => 0.0,
         };
         (self.calls)(PhoneCall::SetTransition { crossfade });
+    }
+
+    fn set_bit_perfect(&self, on: bool) {
+        (self.calls)(PhoneCall::SetOutput { bit_perfect: on });
     }
 
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {

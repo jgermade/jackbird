@@ -8,7 +8,8 @@
 // Then it plays the server's five 20 s silences through the app's queue while the script sends the
 // app away and back, and posts what it heard: each change of song the phone's player made, and
 // whether the app was hidden, and whether the display had the player's spectrum while it was
-// seen (P7 step 9c). Nothing happens in any other build.
+// seen; with how the FLAC reached the device and what the player can do for a USB DAC (P7 step
+// 9c). Nothing happens in any other build.
 
 import 'dart:async';
 import 'dart:convert';
@@ -163,9 +164,12 @@ class _Checking {
       if (played >= enough) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
+    final route = model.outputNow();
     if (player.playing) await player.toggle();
     return {
       'played': played,
+      if (route != null) 'route': {'device': route.device, 'rate': route.rate, 'fidelity': route.fidelity},
       if (played <= 0) 'error': 'it did not play (${player.status?.failed ?? 'no failure said'})',
     };
   }
@@ -202,6 +206,9 @@ class _Checking {
         report['played'] = {'path': flac.relativePath, ...await play(serverRoot, flac)};
         beacon('played', report['played']);
       }
+      // What the phone's player can do (Preferences' bit-perfect, P7 step 9c): a USB DAC, none here.
+      final output = await model.phoneOutput();
+      report['output'] = {'bitPerfectPossible': output.possible, 'usb': output.usb};
       if (config.deviceFolder case final folder?) {
         report['device'] = await _phoneFolder(folder).timeout(const Duration(minutes: 3));
         beacon('device', report['device']);

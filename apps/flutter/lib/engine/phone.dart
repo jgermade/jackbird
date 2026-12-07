@@ -42,6 +42,7 @@ import '../src/rust/api/phone.dart';
     PhoneCall_Seek(:final seconds) => ('seek', {'seconds': seconds}),
     PhoneCall_Stop() => ('stop', null),
     PhoneCall_SetTransition(:final crossfade) => ('setTransition', {'crossfade': crossfade}),
+    PhoneCall_SetOutput(:final bitPerfect) => ('setOutput', {'bitPerfect': bitPerfect}),
     PhoneCall_Folder() => throw StateError('answered above'),
   };
 }
@@ -68,6 +69,15 @@ PhoneEvent? phoneEventOf(Object? said) {
       codec: '${said['codec'] ?? ''}',
       rate: ((said['format'] as Map?)?['rate'] as num?)?.toInt() ?? 0,
       bits: ((said['format'] as Map?)?['bits'] as num?)?.toInt() ?? 0,
+      route: switch (said['route']) {
+        final Map route => PhoneRoute(
+          device: '${route['device'] ?? ''}',
+          rate: (route['rate'] as num?)?.toInt() ?? 0,
+          fidelity: '${route['fidelity'] ?? ''}',
+        ),
+        _ => null,
+      },
+      offered: '${said['offered'] ?? ''}',
     ),
     _ => null,
   };
@@ -157,6 +167,20 @@ final PhoneSpectrum? phoneSpectrumAsker = Platform.isAndroid
         give: (bins, rate) => phoneSpectrum(bins: bins, rate: rate),
       )
     : null;
+
+/// What the phone's player can do (PhonePlayer's `outputInfo`): play bit-perfect to a USB DAC
+/// (Android 14 and later), and the DAC connected, if any.
+typedef PhoneOutput = ({bool possible, String? usb});
+
+/// The plugin's answer as a `PhoneOutput` (none, or not one: it cannot).
+PhoneOutput phoneOutputOf(Object? said) =>
+    said is Map ? (possible: said['bitPerfect'] == true, usb: said['usb'] as String?) : (possible: false, usb: null);
+
+/// What the phone's player can do now (Preferences asks it as it opens, as the page does).
+Future<PhoneOutput> phoneOutputInfo() =>
+    const MethodChannel('jackbird/player')
+        .invokeMethod<Object?>('outputInfo')
+        .then(phoneOutputOf, onError: (Object _) => phoneOutputOf(null));
 
 /// Android's folder picker, opened at `initial` (a `content://` address) if given: the folder
 /// chosen (kept for good), its `content://` address; none if the person chose none.

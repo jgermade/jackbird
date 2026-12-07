@@ -11,7 +11,7 @@ part 'phone.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `calls`, `listened`, `send`, `sound`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Calls`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// The phone's player's calls, from now on (Android's app listens before the library starts).
 Stream<PhoneCall> phoneCalls() =>
@@ -31,6 +31,10 @@ Future<void> phoneHeard({required PhoneEvent event}) =>
 /// heard) and its `rate` (0: the one given before): the player's spectrum from now on.
 void phoneSpectrum({Uint8List? bins, required int rate}) =>
     RustLib.instance.api.crateApiPhonePhoneSpectrum(bins: bins, rate: rate);
+
+/// The formats the USB DAC takes bit-perfect, as the phone's player said last ("": none said, or
+/// no DAC): Preferences' "Your DAC takes …".
+String phoneOffered() => RustLib.instance.api.crateApiPhonePhoneOffered();
 
 /// A phone's folder's answer: why not (and whether nothing was there), or what it gave.
 class FolderAnswer {
@@ -190,6 +194,11 @@ sealed class PhoneCall with _$PhoneCall {
   const factory PhoneCall.setTransition({required double crossfade}) =
       PhoneCall_SetTransition;
 
+  /// Bit-perfect to a USB DAC, or Android's mixer (Preferences' "Bit-perfect to a USB DAC",
+  /// P7 step 9c): from the next song, or at once for the one playing.
+  const factory PhoneCall.setOutput({required bool bitPerfect}) =
+      PhoneCall_SetOutput;
+
   /// Something asked of a folder the person chose in Android's picker (`crate::tree`): its
   /// answer is given back with `id` ([`phone_answered`]).
   const factory PhoneCall.folder({required BigInt id, required FolderAsk ask}) =
@@ -218,13 +227,47 @@ sealed class PhoneEvent with _$PhoneEvent {
   const factory PhoneEvent.failed({String? key, required String message}) =
       PhoneEvent_Failed;
 
-  /// What a song sounds as: its codec, rate and depth.
+  /// What a song sounds as: its codec, rate and depth; how it reaches the device, when said;
+  /// and the formats the USB DAC takes bit-perfect ("": none said).
   const factory PhoneEvent.sounding({
     required String key,
     required String codec,
     required int rate,
     required int bits,
+    PhoneRoute? route,
+    required String offered,
   }) = PhoneEvent_Sounding;
+}
+
+/// How a song reaches the device on the phone (PhonePlayer's `route`).
+class PhoneRoute {
+  /// The device's name: "Android" for the phone's own output, else the USB DAC's.
+  final String device;
+
+  /// The rate the device runs at.
+  final int rate;
+
+  /// How faithful the way is: "bit-perfect", "volume" (bit-perfect but for the phone's volume,
+  /// below its top) or "mixer" (Android's).
+  final String fidelity;
+
+  const PhoneRoute({
+    required this.device,
+    required this.rate,
+    required this.fidelity,
+  });
+
+  @override
+  int get hashCode => device.hashCode ^ rate.hashCode ^ fidelity.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PhoneRoute &&
+          runtimeType == other.runtimeType &&
+          device == other.device &&
+          rate == other.rate &&
+          fidelity == other.fidelity;
 }
 
 /// A song as the phone's player takes it.

@@ -24,8 +24,9 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   APK, in place of Tauri's) under way on `claude/flutter-apk-179664717024995`, from `main`: 9a (its
   id, name, version, icons and release key) and 9b (the app's check, run in Android's emulator by
   CI, by hand: the server's folder, a folder of the phone written to, playing in the background)
-  done; next, once the owner says, the phone's player's rest, what Tauri's app kept, and the
-  release. Left for later: the display's DAC view, the mini player
+  done; 9c (the phone's player's rest: the song's tags and cover on the notification, the
+  display's spectrum, bit-perfect to a USB DAC in Preferences) done, its emulator's check run
+  again; next, once the owner says, what Tauri's app kept (9d) and the release (9e). Left for later: the display's DAC view, the mini player
   and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
 

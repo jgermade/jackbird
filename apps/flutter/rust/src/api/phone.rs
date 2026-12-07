@@ -48,6 +48,11 @@ pub enum PhoneCall {
     SetTransition {
         crossfade: f64,
     },
+    /// Bit-perfect to a USB DAC, or Android's mixer (Preferences' "Bit-perfect to a USB DAC",
+    /// P7 step 9c): from the next song, or at once for the one playing.
+    SetOutput {
+        bit_perfect: bool,
+    },
     /// Something asked of a folder the person chose in Android's picker (`crate::tree`): its
     /// answer is given back with `id` ([`phone_answered`]).
     Folder {
@@ -113,13 +118,28 @@ pub enum PhoneEvent {
     Ended { key: Option<String> },
     /// A song could not be played.
     Failed { key: Option<String>, message: String },
-    /// What a song sounds as: its codec, rate and depth.
+    /// What a song sounds as: its codec, rate and depth; how it reaches the device, when said;
+    /// and the formats the USB DAC takes bit-perfect ("": none said).
     Sounding {
         key: String,
         codec: String,
         rate: u32,
         bits: u32,
+        route: Option<PhoneRoute>,
+        offered: String,
     },
+}
+
+/// How a song reaches the device on the phone (PhonePlayer's `route`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PhoneRoute {
+    /// The device's name: "Android" for the phone's own output, else the USB DAC's.
+    pub device: String,
+    /// The rate the device runs at.
+    pub rate: u32,
+    /// How faithful the way is: "bit-perfect", "volume" (bit-perfect but for the phone's volume,
+    /// below its top) or "mixer" (Android's).
+    pub fidelity: String,
 }
 
 /// Where the calls go: Dart's listener, once it listens; until then they wait (the library may
@@ -187,6 +207,13 @@ pub fn phone_spectrum(bins: Option<Vec<u8>>, rate: u32) {
     if let Some(phone) = PHONE.get() {
         phone.spectrum_given(bins, rate);
     }
+}
+
+/// The formats the USB DAC takes bit-perfect, as the phone's player said last ("": none said, or
+/// no DAC): Preferences' "Your DAC takes …".
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_offered() -> String {
+    PHONE.get().map(|phone| phone.offered()).unwrap_or_default()
 }
 
 /// The phone's player as the library's sound, telling what it hears to `hear`; its songs

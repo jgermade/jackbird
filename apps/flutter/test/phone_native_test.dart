@@ -11,6 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/engine/library.dart';
 import 'package:jackbird/src/rust/api/library.dart';
+import 'package:jackbird/src/rust/api/library_wire.dart' show PreferencesChange;
 import 'package:jackbird/src/rust/api/phone.dart';
 import 'package:jackbird/src/rust/api/player.dart';
 import 'package:jackbird/src/rust/frb_generated.dart';
@@ -40,6 +41,10 @@ void main() {
     File('../../fixtures/tags/flac-full.flac').copySync('${folder.path}/flac-full.flac');
     final model = LibraryModel()..start();
     await model.started;
+    // As the app does at start (main.dart): the preferences kept, none here, the defaults.
+    final data = Directory.systemTemp.createTempSync('jackbird-phone-data-');
+    addTearDown(() => data.deleteSync(recursive: true));
+    await model.restorePreferences(File('${data.path}/preferences.json'));
     final id = await model.open(folder.path);
     // Its tags first, its cover after: played once it has both.
     final track = await until(
@@ -69,5 +74,32 @@ void main() {
     expect(bands.every((level) => level > 0), isTrue, reason: '$bands');
     phoneSpectrum(bins: null, rate: 0);
     expect(playerSpectrum(bands: 24), isNull);
+
+    // Bit-perfect to a USB DAC (P7 step 9c): told as the preferences came (off), then as chosen.
+    List<bool> outputs() => [for (final call in calls.whereType<PhoneCall_SetOutput>()) call.bitPerfect];
+    await until(() => outputs().isEmpty ? null : true);
+    expect(outputs(), [false]);
+    await model.prefer(const PreferencesChange(bitPerfect: true));
+    await until(() => outputs().length == 2 ? true : null);
+    expect(outputs(), [false, true]);
+    // How the song reaches the DAC, as the player says it: Preferences' "Now: …", and what the DAC
+    // takes.
+    await phoneHeard(event: PhoneEvent.state(key: song.key, playing: true, position: 0, duration: 1));
+    await phoneHeard(
+      event: PhoneEvent.sounding(
+        key: song.key,
+        codec: 'FLAC',
+        rate: 44100,
+        bits: 16,
+        route: const PhoneRoute(device: 'USB Audio DAC', rate: 44100, fidelity: 'volume'),
+        offered: '16/24 bit · 44.1–192 kHz',
+      ),
+    );
+    final now = playerSounding()!;
+    expect(
+      (now.format, now.device, now.rate, now.fidelity, now.dac),
+      ('FLAC 16 bit · 44.1 kHz', 'USB Audio DAC', '44.1 kHz', 'volume', true),
+    );
+    expect(phoneOffered(), '16/24 bit · 44.1–192 kHz');
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 }

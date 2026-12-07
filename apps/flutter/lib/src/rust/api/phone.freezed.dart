@@ -56,7 +56,7 @@ extension PhoneCallPatterns on PhoneCall {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PhoneCall_SetQueue value)?  setQueue,TResult Function( PhoneCall_SetUpcoming value)?  setUpcoming,TResult Function( PhoneCall_Play value)?  play,TResult Function( PhoneCall_Pause value)?  pause,TResult Function( PhoneCall_Seek value)?  seek,TResult Function( PhoneCall_Stop value)?  stop,TResult Function( PhoneCall_SetTransition value)?  setTransition,TResult Function( PhoneCall_Folder value)?  folder,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PhoneCall_SetQueue value)?  setQueue,TResult Function( PhoneCall_SetUpcoming value)?  setUpcoming,TResult Function( PhoneCall_Play value)?  play,TResult Function( PhoneCall_Pause value)?  pause,TResult Function( PhoneCall_Seek value)?  seek,TResult Function( PhoneCall_Stop value)?  stop,TResult Function( PhoneCall_SetTransition value)?  setTransition,TResult Function( PhoneCall_SetOutput value)?  setOutput,TResult Function( PhoneCall_Folder value)?  folder,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue() when setQueue != null:
@@ -66,7 +66,8 @@ return play(_that);case PhoneCall_Pause() when pause != null:
 return pause(_that);case PhoneCall_Seek() when seek != null:
 return seek(_that);case PhoneCall_Stop() when stop != null:
 return stop(_that);case PhoneCall_SetTransition() when setTransition != null:
-return setTransition(_that);case PhoneCall_Folder() when folder != null:
+return setTransition(_that);case PhoneCall_SetOutput() when setOutput != null:
+return setOutput(_that);case PhoneCall_Folder() when folder != null:
 return folder(_that);case _:
   return orElse();
 
@@ -85,7 +86,7 @@ return folder(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PhoneCall_SetQueue value)  setQueue,required TResult Function( PhoneCall_SetUpcoming value)  setUpcoming,required TResult Function( PhoneCall_Play value)  play,required TResult Function( PhoneCall_Pause value)  pause,required TResult Function( PhoneCall_Seek value)  seek,required TResult Function( PhoneCall_Stop value)  stop,required TResult Function( PhoneCall_SetTransition value)  setTransition,required TResult Function( PhoneCall_Folder value)  folder,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PhoneCall_SetQueue value)  setQueue,required TResult Function( PhoneCall_SetUpcoming value)  setUpcoming,required TResult Function( PhoneCall_Play value)  play,required TResult Function( PhoneCall_Pause value)  pause,required TResult Function( PhoneCall_Seek value)  seek,required TResult Function( PhoneCall_Stop value)  stop,required TResult Function( PhoneCall_SetTransition value)  setTransition,required TResult Function( PhoneCall_SetOutput value)  setOutput,required TResult Function( PhoneCall_Folder value)  folder,}){
 final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue():
@@ -95,7 +96,8 @@ return play(_that);case PhoneCall_Pause():
 return pause(_that);case PhoneCall_Seek():
 return seek(_that);case PhoneCall_Stop():
 return stop(_that);case PhoneCall_SetTransition():
-return setTransition(_that);case PhoneCall_Folder():
+return setTransition(_that);case PhoneCall_SetOutput():
+return setOutput(_that);case PhoneCall_Folder():
 return folder(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -110,7 +112,7 @@ return folder(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PhoneCall_SetQueue value)?  setQueue,TResult? Function( PhoneCall_SetUpcoming value)?  setUpcoming,TResult? Function( PhoneCall_Play value)?  play,TResult? Function( PhoneCall_Pause value)?  pause,TResult? Function( PhoneCall_Seek value)?  seek,TResult? Function( PhoneCall_Stop value)?  stop,TResult? Function( PhoneCall_SetTransition value)?  setTransition,TResult? Function( PhoneCall_Folder value)?  folder,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PhoneCall_SetQueue value)?  setQueue,TResult? Function( PhoneCall_SetUpcoming value)?  setUpcoming,TResult? Function( PhoneCall_Play value)?  play,TResult? Function( PhoneCall_Pause value)?  pause,TResult? Function( PhoneCall_Seek value)?  seek,TResult? Function( PhoneCall_Stop value)?  stop,TResult? Function( PhoneCall_SetTransition value)?  setTransition,TResult? Function( PhoneCall_SetOutput value)?  setOutput,TResult? Function( PhoneCall_Folder value)?  folder,}){
 final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue() when setQueue != null:
@@ -120,7 +122,8 @@ return play(_that);case PhoneCall_Pause() when pause != null:
 return pause(_that);case PhoneCall_Seek() when seek != null:
 return seek(_that);case PhoneCall_Stop() when stop != null:
 return stop(_that);case PhoneCall_SetTransition() when setTransition != null:
-return setTransition(_that);case PhoneCall_Folder() when folder != null:
+return setTransition(_that);case PhoneCall_SetOutput() when setOutput != null:
+return setOutput(_that);case PhoneCall_Folder() when folder != null:
 return folder(_that);case _:
   return null;
 
@@ -138,7 +141,7 @@ return folder(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<PhoneSong> songs,  double at,  bool play)?  setQueue,TResult Function( List<PhoneSong> songs)?  setUpcoming,TResult Function()?  play,TResult Function()?  pause,TResult Function( double seconds)?  seek,TResult Function()?  stop,TResult Function( double crossfade)?  setTransition,TResult Function( BigInt id,  FolderAsk ask)?  folder,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( List<PhoneSong> songs,  double at,  bool play)?  setQueue,TResult Function( List<PhoneSong> songs)?  setUpcoming,TResult Function()?  play,TResult Function()?  pause,TResult Function( double seconds)?  seek,TResult Function()?  stop,TResult Function( double crossfade)?  setTransition,TResult Function( bool bitPerfect)?  setOutput,TResult Function( BigInt id,  FolderAsk ask)?  folder,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue() when setQueue != null:
 return setQueue(_that.songs,_that.at,_that.play);case PhoneCall_SetUpcoming() when setUpcoming != null:
@@ -147,7 +150,8 @@ return play();case PhoneCall_Pause() when pause != null:
 return pause();case PhoneCall_Seek() when seek != null:
 return seek(_that.seconds);case PhoneCall_Stop() when stop != null:
 return stop();case PhoneCall_SetTransition() when setTransition != null:
-return setTransition(_that.crossfade);case PhoneCall_Folder() when folder != null:
+return setTransition(_that.crossfade);case PhoneCall_SetOutput() when setOutput != null:
+return setOutput(_that.bitPerfect);case PhoneCall_Folder() when folder != null:
 return folder(_that.id,_that.ask);case _:
   return orElse();
 
@@ -166,7 +170,7 @@ return folder(_that.id,_that.ask);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<PhoneSong> songs,  double at,  bool play)  setQueue,required TResult Function( List<PhoneSong> songs)  setUpcoming,required TResult Function()  play,required TResult Function()  pause,required TResult Function( double seconds)  seek,required TResult Function()  stop,required TResult Function( double crossfade)  setTransition,required TResult Function( BigInt id,  FolderAsk ask)  folder,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( List<PhoneSong> songs,  double at,  bool play)  setQueue,required TResult Function( List<PhoneSong> songs)  setUpcoming,required TResult Function()  play,required TResult Function()  pause,required TResult Function( double seconds)  seek,required TResult Function()  stop,required TResult Function( double crossfade)  setTransition,required TResult Function( bool bitPerfect)  setOutput,required TResult Function( BigInt id,  FolderAsk ask)  folder,}) {final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue():
 return setQueue(_that.songs,_that.at,_that.play);case PhoneCall_SetUpcoming():
@@ -175,7 +179,8 @@ return play();case PhoneCall_Pause():
 return pause();case PhoneCall_Seek():
 return seek(_that.seconds);case PhoneCall_Stop():
 return stop();case PhoneCall_SetTransition():
-return setTransition(_that.crossfade);case PhoneCall_Folder():
+return setTransition(_that.crossfade);case PhoneCall_SetOutput():
+return setOutput(_that.bitPerfect);case PhoneCall_Folder():
 return folder(_that.id,_that.ask);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -190,7 +195,7 @@ return folder(_that.id,_that.ask);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<PhoneSong> songs,  double at,  bool play)?  setQueue,TResult? Function( List<PhoneSong> songs)?  setUpcoming,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function( double seconds)?  seek,TResult? Function()?  stop,TResult? Function( double crossfade)?  setTransition,TResult? Function( BigInt id,  FolderAsk ask)?  folder,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( List<PhoneSong> songs,  double at,  bool play)?  setQueue,TResult? Function( List<PhoneSong> songs)?  setUpcoming,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function( double seconds)?  seek,TResult? Function()?  stop,TResult? Function( double crossfade)?  setTransition,TResult? Function( bool bitPerfect)?  setOutput,TResult? Function( BigInt id,  FolderAsk ask)?  folder,}) {final _that = this;
 switch (_that) {
 case PhoneCall_SetQueue() when setQueue != null:
 return setQueue(_that.songs,_that.at,_that.play);case PhoneCall_SetUpcoming() when setUpcoming != null:
@@ -199,7 +204,8 @@ return play();case PhoneCall_Pause() when pause != null:
 return pause();case PhoneCall_Seek() when seek != null:
 return seek(_that.seconds);case PhoneCall_Stop() when stop != null:
 return stop();case PhoneCall_SetTransition() when setTransition != null:
-return setTransition(_that.crossfade);case PhoneCall_Folder() when folder != null:
+return setTransition(_that.crossfade);case PhoneCall_SetOutput() when setOutput != null:
+return setOutput(_that.bitPerfect);case PhoneCall_Folder() when folder != null:
 return folder(_that.id,_that.ask);case _:
   return null;
 
@@ -595,6 +601,74 @@ as double,
 /// @nodoc
 
 
+class PhoneCall_SetOutput extends PhoneCall {
+  const PhoneCall_SetOutput({required this.bitPerfect}): super._();
+  
+
+ final  bool bitPerfect;
+
+/// Create a copy of PhoneCall
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PhoneCall_SetOutputCopyWith<PhoneCall_SetOutput> get copyWith => _$PhoneCall_SetOutputCopyWithImpl<PhoneCall_SetOutput>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PhoneCall_SetOutput&&(identical(other.bitPerfect, bitPerfect) || other.bitPerfect == bitPerfect));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,bitPerfect);
+}
+
+@override
+String toString() {
+    return 'PhoneCall.setOutput(bitPerfect: $bitPerfect)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PhoneCall_SetOutputCopyWith<$Res> implements $PhoneCallCopyWith<$Res> {
+  factory $PhoneCall_SetOutputCopyWith(PhoneCall_SetOutput value, $Res Function(PhoneCall_SetOutput) _then) = _$PhoneCall_SetOutputCopyWithImpl;
+@useResult
+$Res call({
+ bool bitPerfect
+});
+
+
+
+
+}
+/// @nodoc
+class _$PhoneCall_SetOutputCopyWithImpl<$Res>
+    implements $PhoneCall_SetOutputCopyWith<$Res> {
+  _$PhoneCall_SetOutputCopyWithImpl(this._self, this._then);
+
+  final PhoneCall_SetOutput _self;
+  final $Res Function(PhoneCall_SetOutput) _then;
+
+/// Create a copy of PhoneCall
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? bitPerfect = null,}) {
+  return _then(PhoneCall_SetOutput(
+bitPerfect: null == bitPerfect ? _self.bitPerfect : bitPerfect // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class PhoneCall_Folder extends PhoneCall {
   const PhoneCall_Folder({required this.id, required this.ask}): super._();
   
@@ -815,14 +889,14 @@ return sounding(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? key,  bool playing,  double position,  double? duration)?  state,TResult Function( String? key)?  advance,TResult Function( String? key)?  ended,TResult Function( String? key,  String message)?  failed,TResult Function( String key,  String codec,  int rate,  int bits)?  sounding,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? key,  bool playing,  double position,  double? duration)?  state,TResult Function( String? key)?  advance,TResult Function( String? key)?  ended,TResult Function( String? key,  String message)?  failed,TResult Function( String key,  String codec,  int rate,  int bits,  PhoneRoute? route,  String offered)?  sounding,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PhoneEvent_State() when state != null:
 return state(_that.key,_that.playing,_that.position,_that.duration);case PhoneEvent_Advance() when advance != null:
 return advance(_that.key);case PhoneEvent_Ended() when ended != null:
 return ended(_that.key);case PhoneEvent_Failed() when failed != null:
 return failed(_that.key,_that.message);case PhoneEvent_Sounding() when sounding != null:
-return sounding(_that.key,_that.codec,_that.rate,_that.bits);case _:
+return sounding(_that.key,_that.codec,_that.rate,_that.bits,_that.route,_that.offered);case _:
   return orElse();
 
 }
@@ -840,14 +914,14 @@ return sounding(_that.key,_that.codec,_that.rate,_that.bits);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? key,  bool playing,  double position,  double? duration)  state,required TResult Function( String? key)  advance,required TResult Function( String? key)  ended,required TResult Function( String? key,  String message)  failed,required TResult Function( String key,  String codec,  int rate,  int bits)  sounding,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? key,  bool playing,  double position,  double? duration)  state,required TResult Function( String? key)  advance,required TResult Function( String? key)  ended,required TResult Function( String? key,  String message)  failed,required TResult Function( String key,  String codec,  int rate,  int bits,  PhoneRoute? route,  String offered)  sounding,}) {final _that = this;
 switch (_that) {
 case PhoneEvent_State():
 return state(_that.key,_that.playing,_that.position,_that.duration);case PhoneEvent_Advance():
 return advance(_that.key);case PhoneEvent_Ended():
 return ended(_that.key);case PhoneEvent_Failed():
 return failed(_that.key,_that.message);case PhoneEvent_Sounding():
-return sounding(_that.key,_that.codec,_that.rate,_that.bits);}
+return sounding(_that.key,_that.codec,_that.rate,_that.bits,_that.route,_that.offered);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -861,14 +935,14 @@ return sounding(_that.key,_that.codec,_that.rate,_that.bits);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? key,  bool playing,  double position,  double? duration)?  state,TResult? Function( String? key)?  advance,TResult? Function( String? key)?  ended,TResult? Function( String? key,  String message)?  failed,TResult? Function( String key,  String codec,  int rate,  int bits)?  sounding,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? key,  bool playing,  double position,  double? duration)?  state,TResult? Function( String? key)?  advance,TResult? Function( String? key)?  ended,TResult? Function( String? key,  String message)?  failed,TResult? Function( String key,  String codec,  int rate,  int bits,  PhoneRoute? route,  String offered)?  sounding,}) {final _that = this;
 switch (_that) {
 case PhoneEvent_State() when state != null:
 return state(_that.key,_that.playing,_that.position,_that.duration);case PhoneEvent_Advance() when advance != null:
 return advance(_that.key);case PhoneEvent_Ended() when ended != null:
 return ended(_that.key);case PhoneEvent_Failed() when failed != null:
 return failed(_that.key,_that.message);case PhoneEvent_Sounding() when sounding != null:
-return sounding(_that.key,_that.codec,_that.rate,_that.bits);case _:
+return sounding(_that.key,_that.codec,_that.rate,_that.bits,_that.route,_that.offered);case _:
   return null;
 
 }
@@ -1160,13 +1234,15 @@ as String,
 
 
 class PhoneEvent_Sounding extends PhoneEvent {
-  const PhoneEvent_Sounding({required this.key, required this.codec, required this.rate, required this.bits}): super._();
+  const PhoneEvent_Sounding({required this.key, required this.codec, required this.rate, required this.bits, this.route, required this.offered}): super._();
   
 
 @override final  String key;
  final  String codec;
  final  int rate;
  final  int bits;
+ final  PhoneRoute? route;
+ final  String offered;
 
 /// Create a copy of PhoneEvent
 /// with the given fields replaced by the non-null parameter values.
@@ -1178,18 +1254,18 @@ $PhoneEvent_SoundingCopyWith<PhoneEvent_Sounding> get copyWith => _$PhoneEvent_S
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PhoneEvent_Sounding&&(identical(other.key, key) || other.key == key)&&(identical(other.codec, codec) || other.codec == codec)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.bits, bits) || other.bits == bits));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PhoneEvent_Sounding&&(identical(other.key, key) || other.key == key)&&(identical(other.codec, codec) || other.codec == codec)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.bits, bits) || other.bits == bits)&&(identical(other.route, route) || other.route == route)&&(identical(other.offered, offered) || other.offered == offered));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,key,codec,rate,bits);
+    return Object.hash(runtimeType,key,codec,rate,bits,route,offered);
 }
 
 @override
 String toString() {
-    return 'PhoneEvent.sounding(key: $key, codec: $codec, rate: $rate, bits: $bits)';
+    return 'PhoneEvent.sounding(key: $key, codec: $codec, rate: $rate, bits: $bits, route: $route, offered: $offered)';
 }
 
 
@@ -1200,7 +1276,7 @@ abstract mixin class $PhoneEvent_SoundingCopyWith<$Res> implements $PhoneEventCo
   factory $PhoneEvent_SoundingCopyWith(PhoneEvent_Sounding value, $Res Function(PhoneEvent_Sounding) _then) = _$PhoneEvent_SoundingCopyWithImpl;
 @override @useResult
 $Res call({
- String key, String codec, int rate, int bits
+ String key, String codec, int rate, int bits, PhoneRoute? route, String offered
 });
 
 
@@ -1217,13 +1293,15 @@ class _$PhoneEvent_SoundingCopyWithImpl<$Res>
 
 /// Create a copy of PhoneEvent
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? key = null,Object? codec = null,Object? rate = null,Object? bits = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? key = null,Object? codec = null,Object? rate = null,Object? bits = null,Object? route = freezed,Object? offered = null,}) {
   return _then(PhoneEvent_Sounding(
 key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
 as String,codec: null == codec ? _self.codec : codec // ignore: cast_nullable_to_non_nullable
 as String,rate: null == rate ? _self.rate : rate // ignore: cast_nullable_to_non_nullable
 as int,bits: null == bits ? _self.bits : bits // ignore: cast_nullable_to_non_nullable
-as int,
+as int,route: freezed == route ? _self.route : route // ignore: cast_nullable_to_non_nullable
+as PhoneRoute?,offered: null == offered ? _self.offered : offered // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

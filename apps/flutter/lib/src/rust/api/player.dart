@@ -42,8 +42,8 @@ PeakMotion? peakMotionOf({required PeakFall fall}) =>
 Future<List<OutputDevice>> outputDevices({required OutputKind kind}) =>
     RustLib.instance.api.crateApiPlayerOutputDevices(kind: kind);
 
-/// How the song sounding reaches its device; none before it sounds there (or on the phone's
-/// player, which does not say).
+/// How the song sounding reaches its device; none before it sounds there (the phone's player says
+/// it with what the song sounds as: its own output or a USB DAC, P7 step 9c).
 OutputNow? playerSounding() =>
     RustLib.instance.api.crateApiPlayerPlayerSounding();
 

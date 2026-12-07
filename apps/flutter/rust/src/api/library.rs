@@ -1310,9 +1310,11 @@ impl Bridge {
                 for patch in &one.patches {
                     match patch {
                         Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
-                        // The output Preferences chose, the player told (P7 step 8d).
+                        // The output Preferences chose, the player told (P7 step 8d), and on the
+                        // phone whether bit-perfect to a USB DAC (P7 step 9c).
                         Patch::Preferences(preferences) => {
-                            self.playing.configure(preferences.output, &preferences.output_device)
+                            self.playing.configure(preferences.output, &preferences.output_device);
+                            self.playing.bit_perfect(preferences.bit_perfect);
                         }
                         Patch::Player { act } => told.extend(self.playing.act(*act)),
                         Patch::KeepPlayback { saved } => self.keep_playback(saved),

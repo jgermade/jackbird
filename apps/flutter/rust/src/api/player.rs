@@ -193,8 +193,8 @@ pub struct OutputNow {
     pub dac: bool,
 }
 
-/// How the song sounding reaches its device; none before it sounds there (or on the phone's
-/// player, which does not say).
+/// How the song sounding reaches its device; none before it sounds there (the phone's player says
+/// it with what the song sounds as: its own output or a USB DAC, P7 step 9c).
 #[frb(sync)]
 pub fn player_sounding() -> Option<OutputNow> {
     let now = bridge().ok()?.playing.now();

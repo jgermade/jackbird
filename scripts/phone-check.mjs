@@ -344,6 +344,9 @@ if (platform === "android") {
     if (!background.sessionPlaying) problems.push("no media session of the app's seen playing while it was away");
     if (background.spectrum === 0) problems.push("no spectrum from the native player while the app was seen");
   }
+  // The Flutter app's (P7 step 9c): what its player can do for a USB DAC, and how the FLAC reached the
+  // device; said, not judged (an emulator has no DAC).
+  if (report.output) console.log(`phone-check: output ${JSON.stringify(report.output)}, the FLAC's way ${JSON.stringify(report.played?.route ?? null)}`);
 }
 if (problems.length > 0) {
   showLog();

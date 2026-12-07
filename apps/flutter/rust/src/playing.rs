@@ -79,7 +79,8 @@ pub struct Reaching {
     pub device: String,
     /// The rate the device runs at.
     pub rate: u32,
-    /// How faithful the way is: "bit-perfect", "mixer" or "converted".
+    /// How faithful the way is: "bit-perfect", "mixer" or "converted"; on the phone, "volume" too
+    /// (bit-perfect but for its volume).
     pub fidelity: &'static str,
     /// Whether the system says the device is a DAC of one's own.
     pub dac: bool,
@@ -104,6 +105,8 @@ pub trait Sound: Send + Sync {
     /// The output chosen (shared or exclusive, a device or the system's default); nothing for a
     /// sound that has one way only (the phone's player).
     fn configure(&self, _settings: &OutputSettings) {}
+    /// Bit-perfect to a USB DAC or not (the phone's player); nothing for the desktop's.
+    fn set_bit_perfect(&self, _on: bool) {}
 }
 
 /// A sound shared (the phone's: also told what its player says).
@@ -137,6 +140,9 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
     }
     fn configure(&self, settings: &OutputSettings) {
         (**self).configure(settings);
+    }
+    fn set_bit_perfect(&self, on: bool) {
+        (**self).set_bit_perfect(on);
     }
 }
 
@@ -227,6 +233,8 @@ struct State {
     /// The output the player was told of last (none: as it started, shared on the system's
     /// default).
     output: Option<OutputSettings>,
+    /// Bit-perfect to a USB DAC, as the player was told last (none: not told yet).
+    bit_perfect: Option<bool>,
 }
 
 /// Where the player is, as the app draws it.
@@ -550,6 +558,15 @@ impl Playing {
         drop(state);
         if settings != was {
             self.player.configure(&settings);
+        }
+    }
+
+    /// Preferences' "Bit-perfect to a USB DAC" (P7 step 9c), as the page's `applyPhoneOutput`: the
+    /// player told once the preferences first come, then when it changes.
+    pub fn bit_perfect(&self, on: bool) {
+        let was = held(&self.state).bit_perfect.replace(on);
+        if was != Some(on) {
+            self.player.set_bit_perfect(on);
         }
     }
 

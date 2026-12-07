@@ -78,6 +78,8 @@ fn what_the_player_says_is_heard_once() {
         codec: "FLAC".into(),
         rate: 96_000,
         bits: 24,
+        route: None,
+        offered: String::new(),
     });
     let now = phone.status();
     assert!(now.playing && now.position >= 1.0 && now.position < 2.0);
@@ -212,4 +214,63 @@ fn a_spectrum_without_a_rate_yet_is_none() {
     let (phone, _, _) = phone();
     phone.spectrum_given(Some(vec![1]), 0);
     assert_eq!(phone.spectrum(), None);
+}
+
+#[test]
+fn bit_perfect_is_sent_as_the_output() {
+    let (phone, calls, _) = phone();
+    phone.set_bit_perfect(true);
+    phone.set_bit_perfect(false);
+    assert_eq!(
+        calls.lock().unwrap().clone(),
+        vec![
+            PhoneCall::SetOutput { bit_perfect: true },
+            PhoneCall::SetOutput { bit_perfect: false },
+        ]
+    );
+}
+
+#[test]
+fn how_a_song_reaches_the_device_is_kept_until_another_sounds() {
+    let (phone, _, _) = phone();
+    phone.load(Path::new("/s/One.flac"), "r:One", 0.0, true);
+    let sounding = |key: &str, device: &str, fidelity: &str, offered: &str| PhoneEvent::Sounding {
+        key: key.into(),
+        codec: "FLAC".into(),
+        rate: 96_000,
+        bits: 24,
+        route: Some(PhoneRoute {
+            device: device.into(),
+            rate: 96_000,
+            fidelity: fidelity.into(),
+        }),
+        offered: offered.into(),
+    };
+    phone.heard(sounding("r:One", "USB Audio DAC", "volume", "16/24 bit · 44.1–192 kHz"));
+    assert_eq!(
+        phone.status().route,
+        Some(Reaching {
+            device: "USB Audio DAC".into(),
+            rate: 96_000,
+            fidelity: "volume",
+            dac: true,
+        })
+    );
+    assert_eq!(phone.offered(), "16/24 bit · 44.1–192 kHz");
+    // The phone's own output, through Android's mixer: not a DAC; an unknown way, the mixer's.
+    phone.heard(sounding("r:One", "Android", "?", ""));
+    let route = phone.status().route.unwrap();
+    assert_eq!((route.dac, route.fidelity), (false, "mixer"));
+    assert_eq!(phone.offered(), "");
+    // Another song's: not this one's route.
+    phone.heard(sounding("r:Two", "USB Audio DAC", "bit-perfect", ""));
+    assert_eq!(phone.status().route.unwrap().device, "Android");
+    // Another song playing: its way told anew.
+    phone.heard(PhoneEvent::State {
+        key: Some("r:Two".into()),
+        playing: true,
+        position: 0.0,
+        duration: None,
+    });
+    assert_eq!(phone.status().route, None);
 }

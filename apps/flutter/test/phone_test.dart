@@ -53,6 +53,8 @@ void main() {
     sent(const PhoneCall.seek(seconds: 5), 'seek', {'seconds': 5.0});
     sent(const PhoneCall.stop(), 'stop', null);
     sent(const PhoneCall.setTransition(crossfade: 4), 'setTransition', {'crossfade': 4.0});
+    // Bit-perfect to a USB DAC, as Preferences chose (P7 step 9c).
+    sent(const PhoneCall.setOutput(bitPerfect: true), 'setOutput', {'bitPerfect': true});
   });
 
   test("the player's events, as PhonePlayer says them", () {
@@ -87,10 +89,40 @@ void main() {
         'key': 'r:Two',
         'codec': 'FLAC',
         'format': {'rate': 96000, 'channels': 2, 'bits': 24},
-        'route': {'device': 'Android', 'mode': 'shared'},
+        'route': {'device': 'Android', 'mode': 'shared', 'rate': 48000, 'sample': '', 'fidelity': 'mixer'},
         'offered': '',
       }),
-      const PhoneEvent.sounding(key: 'r:Two', codec: 'FLAC', rate: 96000, bits: 24),
+      const PhoneEvent.sounding(
+        key: 'r:Two',
+        codec: 'FLAC',
+        rate: 96000,
+        bits: 24,
+        route: PhoneRoute(device: 'Android', rate: 48000, fidelity: 'mixer'),
+        offered: '',
+      ),
+    );
+    // To a USB DAC, bit-perfect but for the phone's volume, and what the DAC takes; a way unsaid.
+    expect(
+      phoneEventOf({
+        'event': 'sounding',
+        'key': 'r:Two',
+        'codec': 'FLAC',
+        'format': {'rate': 96000, 'channels': 2, 'bits': 24},
+        'route': {'device': 'USB DAC', 'mode': 'exclusive', 'rate': 96000, 'sample': 's24', 'fidelity': 'volume'},
+        'offered': '16/24 bit · 44.1–192 kHz',
+      }),
+      const PhoneEvent.sounding(
+        key: 'r:Two',
+        codec: 'FLAC',
+        rate: 96000,
+        bits: 24,
+        route: PhoneRoute(device: 'USB DAC', rate: 96000, fidelity: 'volume'),
+        offered: '16/24 bit · 44.1–192 kHz',
+      ),
+    );
+    expect(
+      phoneEventOf({'event': 'sounding', 'key': 'r:Two', 'codec': 'MP3'}),
+      const PhoneEvent.sounding(key: 'r:Two', codec: 'MP3', rate: 0, bits: 0, offered: ''),
     );
     expect(phoneEventOf({'event': 'insets'}), isNull);
     expect(phoneEventOf('nonsense'), isNull);
@@ -131,6 +163,13 @@ void main() {
     final missing = folderAnswerOf({'error': 'A/Two.flac', 'missing': true});
     expect((missing.error, missing.missing), ('A/Two.flac', true));
     expect(folderAnswerOf(null).error, 'no answer');
+  });
+
+  test("what the phone's player can do, as the plugin says it", () {
+    expect(phoneOutputOf({'bitPerfect': true, 'usb': 'USB DAC'}), (possible: true, usb: 'USB DAC'));
+    expect(phoneOutputOf({'bitPerfect': true, 'usb': null}), (possible: true, usb: null));
+    expect(phoneOutputOf({'bitPerfect': false}), (possible: false, usb: null));
+    expect(phoneOutputOf(null), (possible: false, usb: null), reason: 'no answer: it cannot');
   });
 
   test("the player's spectrum: asked at most every 25 ms, one call at a time, each answer given", () async {
