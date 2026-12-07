@@ -196,6 +196,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeakFall dco_decode_box_autoadd_peak_fall(dynamic raw);
 
   @protected
+  PeakMotion dco_decode_box_autoadd_peak_motion(dynamic raw);
+
+  @protected
   PeopleIntent dco_decode_box_autoadd_people_intent(dynamic raw);
 
   @protected
@@ -562,6 +565,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw);
 
   @protected
+  Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
+
+  @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
@@ -760,6 +766,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeakFall? dco_decode_opt_box_autoadd_peak_fall(dynamic raw);
 
   @protected
+  PeakMotion? dco_decode_opt_box_autoadd_peak_motion(dynamic raw);
+
+  @protected
   PlaybackQueue? dco_decode_opt_box_autoadd_playback_queue(dynamic raw);
 
   @protected
@@ -835,6 +844,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LookupSource>? dco_decode_opt_list_lookup_source(dynamic raw);
 
   @protected
+  Float64List? dco_decode_opt_list_prim_f_64_strict(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -851,6 +863,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeakFall dco_decode_peak_fall(dynamic raw);
+
+  @protected
+  PeakMotion dco_decode_peak_motion(dynamic raw);
 
   @protected
   PeopleIntent dco_decode_people_intent(dynamic raw);
@@ -1248,6 +1263,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeakFall sse_decode_box_autoadd_peak_fall(SseDeserializer deserializer);
+
+  @protected
+  PeakMotion sse_decode_box_autoadd_peak_motion(SseDeserializer deserializer);
 
   @protected
   PeopleIntent sse_decode_box_autoadd_people_intent(
@@ -1652,6 +1670,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
@@ -1890,6 +1911,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PeakFall? sse_decode_opt_box_autoadd_peak_fall(SseDeserializer deserializer);
 
   @protected
+  PeakMotion? sse_decode_opt_box_autoadd_peak_motion(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlaybackQueue? sse_decode_opt_box_autoadd_playback_queue(
     SseDeserializer deserializer,
   );
@@ -1991,6 +2017,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Float64List? sse_decode_opt_list_prim_f_64_strict(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -2007,6 +2038,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PeakFall sse_decode_peak_fall(SseDeserializer deserializer);
+
+  @protected
+  PeakMotion sse_decode_peak_motion(SseDeserializer deserializer);
 
   @protected
   PeopleIntent sse_decode_people_intent(SseDeserializer deserializer);
@@ -2489,6 +2523,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_peak_fall(
     PeakFall self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_peak_motion(
+    PeakMotion self,
     SseSerializer serializer,
   );
 
@@ -3003,6 +3043,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_f_64_strict(
+    Float64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_32_strict(
     Uint32List self,
     SseSerializer serializer,
@@ -3312,6 +3358,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_peak_motion(
+    PeakMotion? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_playback_queue(
     PlaybackQueue? self,
     SseSerializer serializer,
@@ -3441,6 +3493,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_list_prim_f_64_strict(
+    Float64List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -3466,6 +3524,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_peak_fall(PeakFall self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_peak_motion(PeakMotion self, SseSerializer serializer);
 
   @protected
   void sse_encode_people_intent(PeopleIntent self, SseSerializer serializer);

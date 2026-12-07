@@ -3,14 +3,21 @@
 //! the app asks where it is, to draw the display, and sends the keys the engine does not decide:
 //! play or pause, and the meter's seconds.
 //!
+//! While it plays, the display draws its spectrum: the player's bins made into the display's bands
+//! as the page makes them (`domain/spectrum.rs`, P7 step 8c); the phone's player gives none.
+//!
 //! It plays to the system's default output, shared (the `device` feature, as the desktop app);
 //! `JACKBIRD_AUDIO=capture` plays to no device, at a device's pace (the checks, on machines
 //! without sound). On Android it plays in the phone's own player (`crate::api::phone`).
 
 use crate::api::library::bridge;
+use crate::api::library_wire::PeakFall;
 use flutter_rust_bridge::frb;
 #[cfg(not(target_os = "android"))]
 use jackbird_audio::{Capture, CaptureOutput, DeviceOutput, Output, Outputs, Settings};
+use jackbird_ui_engine::domain::spectrum::{
+    SPECTRUM_DECIBELS, SPECTRUM_RANGE, SPECTRUM_TILT, peak_motion, spectrum_bands,
+};
 #[cfg(not(target_os = "android"))]
 use std::sync::{Arc, Mutex};
 
@@ -76,4 +83,42 @@ pub fn player_toggle() -> Result<(), String> {
 pub fn player_seek(seconds: f64) -> Result<(), String> {
     bridge()?.playing.seek(seconds);
     Ok(())
+}
+
+/// The display's spectrum: `bands` levels from 0 to 1, low first, as the page draws them (40 Hz to
+/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds, or where the
+/// player gives no spectrum (the phone's).
+#[frb(sync)]
+pub fn player_spectrum(bands: u32) -> Option<Vec<f64>> {
+    let (bins, rate) = bridge().ok()?.playing.spectrum()?;
+    Some(spectrum_bands(
+        &bins,
+        bands as usize,
+        f64::from(rate),
+        SPECTRUM_RANGE,
+        SPECTRUM_TILT,
+        SPECTRUM_DECIBELS,
+    ))
+}
+
+/// Whether this player gives a spectrum: not the phone's (it shows the song's format instead).
+#[frb(sync)]
+pub fn player_has_spectrum() -> bool {
+    cfg!(not(target_os = "android"))
+}
+
+/// How the display spectrum's peaks move: held `hold_ms` at the highest their column reached,
+/// then falling `speed` of the height a second.
+pub struct PeakMotion {
+    pub hold_ms: f64,
+    pub speed: f64,
+}
+
+/// How a fall (Preferences' "Peaks' fall") moves the peaks; none for none (no peaks drawn).
+#[frb(sync)]
+pub fn peak_motion_of(fall: PeakFall) -> Option<PeakMotion> {
+    peak_motion(fall).map(|motion| PeakMotion {
+        hold_ms: motion.hold,
+        speed: motion.speed,
+    })
 }

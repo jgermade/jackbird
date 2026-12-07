@@ -140,6 +140,15 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
 
   void prefer(PreferencesChange change) => widget.model.prefer(change);
 
+  /// A choice's caption, over it (the page's `.caption`).
+  Widget caption(BuildContext context, String text) => Text(
+    text,
+    style: DeckText.sans(context, size: DeckRem.textXs, color: context.tone.fgMuted),
+  );
+
+  /// A fall as the page names it (`very-slow`).
+  static String fallName(PeakFall fall) => fall == PeakFall.verySlow ? 'very-slow' : fall.name;
+
   Widget general(BuildContext context, Preferences now) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -164,6 +173,36 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         ),
         hint: words('preferences.densityHint'),
       ),
+      // The display spectrum's look and how its peaks fall (`helpers/spectrum.ts`): not on Android,
+      // whose player gives no spectrum yet.
+      if (!Platform.isAndroid)
+        setting(
+          context,
+          words('preferences.spectrum'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: context.rem(DeckRem.space2),
+            children: [
+              caption(context, words('preferences.spectrumLook')),
+              DeckChoice<SpectrumLook>(
+                id: 'spectrum-look',
+                options: [
+                  for (final look in SpectrumLook.values) (look, words('preferences.spectrumLook.${look.name}')),
+                ],
+                value: now.spectrumLook,
+                onChanged: (look) => prefer(PreferencesChange(spectrumLook: look)),
+              ),
+              caption(context, words('preferences.peakFall')),
+              DeckChoice<PeakFall>(
+                id: 'peak-fall',
+                options: [for (final fall in PeakFall.values) (fall, words('preferences.peakFall.${fallName(fall)}'))],
+                value: now.peakFall,
+                onChanged: (fall) => prefer(PreferencesChange(peakFall: fall)),
+              ),
+            ],
+          ),
+          hint: words('preferences.spectrumHint'),
+        ),
       setting(
         context,
         words('preferences.language'),

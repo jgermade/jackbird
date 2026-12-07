@@ -277,3 +277,49 @@ fn a_servers_song_plays_from_its_file_as_it_comes() {
     assert_eq!(taken, 24000 * 2 * 4, "every frame of it, as it came");
     let _ = std::fs::remove_file(&part);
 }
+
+#[test]
+fn the_spectrum_is_the_players_once_a_track_sounds() {
+    let (playing, _, _told) = playing(1);
+    assert_eq!(playing.spectrum(), None, "nothing sounds yet");
+    playing.follow(queue(&["silence-20s.flac"], 0));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let heard = loop {
+        if let Some(heard) = playing.spectrum() {
+            break heard;
+        }
+        assert!(Instant::now() < deadline, "no spectrum while it plays");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    // The analyser's bins (Web Audio's 8192 points, halved) at the rate it plays (the silence's 8 kHz).
+    let (bins, rate) = heard;
+    assert_eq!((bins.len(), rate), (4096, 8000));
+    // Silence lights nothing: what the display shows is made from these (`player_spectrum`).
+    assert!(bins.iter().all(|&bin| bin == 0));
+}
+
+/// A sound that gives no spectrum (the phone's player): only what every sound does.
+struct Mute;
+
+impl Sound for Mute {
+    fn load(&self, _: &Path, _: &str, _: f64, _: bool) {}
+    fn set_next(&self, _: Option<(&Path, &str)>) {}
+    fn play(&self) {}
+    fn pause(&self) {}
+    fn stop(&self) {}
+    fn seek(&self, _: f64) {}
+    fn set_transition(&self, _: Way) {}
+    fn status(&self) -> Sounding {
+        Sounding::default()
+    }
+}
+
+#[test]
+fn a_sound_without_a_spectrum_gives_none() {
+    let playing = Playing::with(
+        |_| Box::new(Arc::new(Mute)),
+        Box::new(|_, _| File::Missing),
+        Box::new(|_| {}),
+    );
+    assert_eq!(playing.spectrum(), None);
+}

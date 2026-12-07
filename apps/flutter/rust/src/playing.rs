@@ -80,6 +80,11 @@ pub trait Sound: Send + Sync {
     fn seek(&self, seconds: f64);
     fn set_transition(&self, way: Way);
     fn status(&self) -> Sounding;
+    /// The spectrum of what it sounds last (bins 0–255, low first) and the rate it plays at;
+    /// none from a sound that gives none (the phone's player).
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        None
+    }
 }
 
 /// A sound shared (the phone's: also told what its player says).
@@ -107,6 +112,9 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
     }
     fn status(&self) -> Sounding {
         (**self).status()
+    }
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        (**self).spectrum()
     }
 }
 
@@ -148,6 +156,9 @@ impl Sound for Device {
             rate: status.format.map_or(0, |format| format.rate),
             bits: status.format.map_or(0, |format| format.bits),
         }
+    }
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        self.0.spectrum()
     }
 }
 
@@ -466,6 +477,12 @@ impl Playing {
         if held(&self.state).loaded.is_some() {
             self.player.seek(seconds.max(0.0));
         }
+    }
+
+    /// The spectrum of what sounds last (bins 0–255, low first) and the rate it plays at; none
+    /// before anything sounds, or from a sound that gives none.
+    pub fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        self.player.spectrum()
     }
 
     /// Where it is.

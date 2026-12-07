@@ -74,6 +74,32 @@ void main() {
     expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.transition, Transition.crossfade);
   }, skip: lib == null);
 
+  testWidgets("The display spectrum's look and its peaks' fall, each chosen sent", (tester) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.preferences(preferences: preferences(), saved: '{}'),
+      ]);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('open-preferences')));
+    await tester.pumpAndSettle();
+    expect(find.text('DISPLAY SPECTRUM'), findsOneWidget, reason: 'its legend, as a label prints it');
+    expect(find.text('Fine lines'), findsOneWidget);
+    expect(find.text('Very slow'), findsOneWidget, reason: "the page's words for each fall");
+
+    await tester.ensureVisible(find.byKey(const ValueKey('spectrum-look:lines')));
+    await tester.tap(find.byKey(const ValueKey('spectrum-look:lines')));
+    expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.spectrumLook, SpectrumLook.lines);
+    await tester.ensureVisible(find.byKey(const ValueKey('peak-fall:verySlow')));
+    await tester.tap(find.byKey(const ValueKey('peak-fall:verySlow')));
+    final sent = model.sent.whereType<LibraryIntent_Prefer>().last.field0;
+    expect((sent.peakFall, sent.spectrumLook), (PeakFall.verySlow, null), reason: 'only the field changed');
+  }, skip: lib == null);
+
   testWidgets('The rows as tall as the density chosen (helpers/density.ts)', (tester) async {
     final model = Heard()
       ..apply([

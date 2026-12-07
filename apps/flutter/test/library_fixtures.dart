@@ -293,12 +293,14 @@ const rows = [
   ),
 ];
 
-/// The preferences as the engine sends them by default, with `tone`, `language`, the rows' density
-/// and the songs in Files as given.
+/// The preferences as the engine sends them by default, with `tone`, `language`, the rows' density,
+/// the spectrum's look and peaks and the songs in Files as given.
 Preferences preferences({
   Tone tone = Tone.auto,
   String language = '',
   Density density = Density.comfortable,
+  SpectrumLook spectrumLook = SpectrumLook.segments,
+  PeakFall peakFall = PeakFall.fast,
   bool songsInFolders = false,
 }) => Preferences(
   tone: tone,
@@ -307,8 +309,8 @@ Preferences preferences({
   shownViews: const [LibraryView.files, LibraryView.albums],
   songsInFolders: songsInFolders,
   songsInViews: false,
-  spectrumLook: SpectrumLook.segments,
-  peakFall: PeakFall.fast,
+  spectrumLook: spectrumLook,
+  peakFall: peakFall,
   autoMini: true,
   transition: Transition.gapless,
   crossfadeSeconds: 6,

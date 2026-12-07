@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -17504564;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1763494473;
 
 // Section: executor
 
@@ -760,6 +760,31 @@ fn wire__crate__api__library__open_server_library_impl(
         },
     )
 }
+fn wire__crate__api__player__peak_motion_of_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "peak_motion_of",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_fall = <crate::api::library_wire::PeakFall>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::peak_motion_of(api_fall))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__phone__phone_answered_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -854,6 +879,30 @@ fn wire__crate__api__phone__phone_heard_impl(
         },
     )
 }
+fn wire__crate__api__player__player_has_spectrum_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_has_spectrum",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_has_spectrum())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__player_seek_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -879,6 +928,31 @@ fn wire__crate__api__player__player_seek_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__player__player_spectrum_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "player_spectrum",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_bands = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::player_spectrum(api_bands))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -4454,6 +4528,18 @@ impl SseDecode for Vec<crate::api::library_wire::PlaylistEntry> {
     }
 }
 
+impl SseDecode for Vec<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<f64>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5384,6 +5470,17 @@ impl SseDecode for Option<crate::api::library_wire::PeakFall> {
     }
 }
 
+impl SseDecode for Option<crate::api::player::PeakMotion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::player::PeakMotion>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::PlaybackQueue> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5659,6 +5756,17 @@ impl SseDecode for Option<Vec<crate::api::library_wire::LookupSource>> {
     }
 }
 
+impl SseDecode for Option<Vec<f64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<f64>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5727,6 +5835,18 @@ impl SseDecode for crate::api::library_wire::PeakFall {
             2 => crate::api::library_wire::PeakFall::Slow,
             3 => crate::api::library_wire::PeakFall::VerySlow,
             _ => unreachable!("Invalid variant for PeakFall: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::PeakMotion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_holdMs = <f64>::sse_decode(deserializer);
+        let mut var_speed = <f64>::sse_decode(deserializer);
+        return crate::api::player::PeakMotion {
+            hold_ms: var_holdMs,
+            speed: var_speed,
         };
     }
 }
@@ -7281,21 +7401,21 @@ fn pde_ffi_dispatcher_primary_impl(
         23 => wire__crate__api__library__open_library_folder_impl(port, ptr, rust_vec_len, data_len),
         24 => wire__crate__api__library__open_server_folder_impl(port, ptr, rust_vec_len, data_len),
         25 => wire__crate__api__library__open_server_library_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__ipod__remove_from_ipod_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__ipod__rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__ipod__send_to_ipod_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__ipod__show_ipod_library_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__phone__phone_answered_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__phone__phone_calls_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__phone__phone_heard_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__player__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__player__player_toggle_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__ipod__remove_from_ipod_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__library__reopen_recent_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__library__restore_library_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__ipod__rockbox_layout_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__ipod__send_to_ipod_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__library__server_folders_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__library__server_machine_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__ipod__show_ipod_library_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__library__show_server_folder_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__library__start_library_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7311,8 +7431,11 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__library__cover_file_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__ipod__ipod_can_send_from_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__ipod__ipods_here_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__player__peak_motion_of_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__player__player_has_spectrum_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__player__player_spectrum_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__player__player_status_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__texts__say_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9601,6 +9724,22 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Peak
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::PeakFall> {
         self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::PeakMotion {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.hold_ms.into_into_dart().into_dart(),
+            self.speed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::player::PeakMotion {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::PeakMotion> for crate::api::player::PeakMotion {
+    fn into_into_dart(self) -> crate::api::player::PeakMotion {
+        self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -13037,6 +13176,16 @@ impl SseEncode for Vec<crate::api::library_wire::PlaylistEntry> {
     }
 }
 
+impl SseEncode for Vec<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <f64>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13812,6 +13961,16 @@ impl SseEncode for Option<crate::api::library_wire::PeakFall> {
     }
 }
 
+impl SseEncode for Option<crate::api::player::PeakMotion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::player::PeakMotion>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::PlaybackQueue> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14062,6 +14221,16 @@ impl SseEncode for Option<Vec<crate::api::library_wire::LookupSource>> {
     }
 }
 
+impl SseEncode for Option<Vec<f64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<f64>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14140,6 +14309,14 @@ impl SseEncode for crate::api::library_wire::PeakFall {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::player::PeakMotion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.hold_ms, serializer);
+        <f64>::sse_encode(self.speed, serializer);
     }
 }
 

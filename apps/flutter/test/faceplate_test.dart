@@ -58,10 +58,14 @@ class Told {
   var toggled = 0;
   final sought = <double>[];
 
+  /// Its spectrum, if it gives one (set before `model` is first read).
+  List<double>? Function(int bands)? spectrum;
+
   late final model = PlayerModel(
     read: () => status,
     toggle: () async => toggled++,
     seek: (seconds) async => sought.add(seconds),
+    spectrum: spectrum,
   );
 }
 
@@ -71,12 +75,18 @@ void main() {
     if (lib != null) await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
   });
 
-  Future<(Heard, Told)> draw(WidgetTester tester, {Size size = const Size(1280, 800), QueueView? queue}) async {
+  Future<(Heard, Told)> draw(
+    WidgetTester tester, {
+    Size size = const Size(1280, 800),
+    QueueView? queue,
+    List<double>? Function(int bands)? spectrum,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final model = Heard()..apply(playing(queue: queue));
     final told = Told()
+      ..spectrum = spectrum
       ..status = const PlayerStatus(
         key: 'a:a/2.mp3',
         playing: true,
@@ -125,6 +135,74 @@ void main() {
     await tester.pump();
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
     expect(find.byKey(const ValueKey('display-format')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("the display's spectrum: each song starts on it, a tap turns it, it falls on a pause", (tester) async {
+    final asked = <int>[];
+    final (model, told) = await draw(
+      tester,
+      spectrum: (bands) {
+        asked.add(bands);
+        return [for (var band = 0; band < bands; band++) 1 - band / bands];
+      },
+    );
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget, reason: 'a song starts on the spectrum');
+    expect(find.byKey(const ValueKey('display-format')), findsNothing);
+    expect(asked.toSet(), {12}, reason: "the display's twelve bands, read while it plays");
+    expect(find.bySemanticsLabel("Show the song's format"), findsOneWidget);
+
+    // A tap: the song's format; another, the spectrum again.
+    await tester.tap(find.byKey(const ValueKey('display-mark')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-format')), findsOneWidget);
+    expect(find.text('24 bit'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show the spectrum'), findsOneWidget);
+    // The next song starts on the spectrum, wherever it was turned.
+    model.apply([LibraryPatch.queue(queueOf(index: 2))]);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget);
+
+    // Paused: the spectrum stays while its columns and peaks fall, unread; then the logo.
+    PlayerStatus paused(bool playing) => PlayerStatus(
+      key: 'a:a/3.mp3',
+      playing: playing,
+      position: 3,
+      duration: 205,
+      codec: 'FLAC',
+      rate: 96000,
+      bits: 24,
+    );
+    told.status = paused(false);
+    told.model.refresh();
+    await tester.pump();
+    final read = asked.length;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('display-spectrum')), findsOneWidget, reason: 'still falling');
+    for (var frame = 0; frame < 50; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asked.length, read, reason: 'not read while paused');
+    expect(find.byKey(const ValueKey('display-spectrum')), findsNothing, reason: 'the logo once it fell');
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
+
+    // Played again, turned to the format, paused: the logo at once.
+    told.status = paused(true);
+    told.model.refresh();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('display-mark')));
+    await tester.pump();
+    told.status = paused(false);
+    told.model.refresh();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('display-format')), findsNothing);
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets('a player with no spectrum (the phone\'s) shows the format, with nothing to turn', (tester) async {
+    await draw(tester);
+    expect(find.byKey(const ValueKey('display-format')), findsOneWidget);
+    expect(find.byKey(const ValueKey('display-spectrum')), findsNothing);
+    expect(find.byKey(const ValueKey('display-mark')), findsNothing);
   }, skip: lib == null);
 
   testWidgets('repeat says which, and the last track has no next', (tester) async {

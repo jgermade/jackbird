@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'library_wire.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -21,6 +22,40 @@ Future<void> playerToggle() =>
 /// The meter: the track loaded moved to `seconds`.
 Future<void> playerSeek({required double seconds}) =>
     RustLib.instance.api.crateApiPlayerPlayerSeek(seconds: seconds);
+
+/// The display's spectrum: `bands` levels from 0 to 1, low first, as the page draws them (40 Hz to
+/// 16 kHz, spaced as hearing is, lifted 3 dB an octave); none while nothing sounds, or where the
+/// player gives no spectrum (the phone's).
+Float64List? playerSpectrum({required int bands}) =>
+    RustLib.instance.api.crateApiPlayerPlayerSpectrum(bands: bands);
+
+/// Whether this player gives a spectrum: not the phone's (it shows the song's format instead).
+bool playerHasSpectrum() =>
+    RustLib.instance.api.crateApiPlayerPlayerHasSpectrum();
+
+/// How a fall (Preferences' "Peaks' fall") moves the peaks; none for none (no peaks drawn).
+PeakMotion? peakMotionOf({required PeakFall fall}) =>
+    RustLib.instance.api.crateApiPlayerPeakMotionOf(fall: fall);
+
+/// How the display spectrum's peaks move: held `hold_ms` at the highest their column reached,
+/// then falling `speed` of the height a second.
+class PeakMotion {
+  final double holdMs;
+  final double speed;
+
+  const PeakMotion({required this.holdMs, required this.speed});
+
+  @override
+  int get hashCode => holdMs.hashCode ^ speed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PeakMotion &&
+          runtimeType == other.runtimeType &&
+          holdMs == other.holdMs &&
+          speed == other.speed;
+}
 
 /// Where the player is.
 class PlayerStatus {

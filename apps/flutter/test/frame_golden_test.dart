@@ -178,6 +178,55 @@ void main() {
       }, skip: lib == null);
     }
   }
+  // The display's spectrum (P7 step 8c), a song starting on it: in segments, the peaks falling
+  // fast, at 1280×800 in Silver; in fine lines, the peaks falling very slowly, on a phone in
+  // Graphite, the music a little lower than it was a moment ago (the peaks still held over it).
+  PlayerModel spectral({required bool dropped}) {
+    var reads = 0;
+    return PlayerModel(
+      read: () => const PlayerStatus(
+        key: 'a:a/2.mp3',
+        playing: true,
+        position: 65,
+        duration: 205,
+        codec: 'FLAC',
+        rate: 96000,
+        bits: 24,
+      ),
+      toggle: () async {},
+      seek: (_) async {},
+      spectrum: (bands) {
+        reads++;
+        // Music's shape: the bass and the low mids up, the treble lower, a little uneven.
+        final lower = dropped && reads > 1 ? .25 : 0.0;
+        return [
+          for (var band = 0; band < bands; band++)
+            (.9 - .45 * band / bands + .08 * (band.isEven ? 1 : -1) - lower).clamp(0.0, 1.0),
+        ];
+      },
+    )..refresh();
+  }
+
+  testWidgets('playing, the spectrum in segments', (tester) async {
+    await shot(
+      tester,
+      'playing-spectrum-1280x800-silver',
+      const Size(1280, 800),
+      Brightness.light,
+      queued,
+      player: spectral(dropped: false),
+    );
+  }, skip: lib == null);
+  testWidgets('playing on a phone, the spectrum in fine lines, its peaks held', (tester) async {
+    await shot(tester, 'playing-spectrum-lines-400x800-graphite', const Size(400, 800), Brightness.dark, [
+      ...queued,
+      LibraryPatch.preferences(
+        preferences: preferences(spectrumLook: SpectrumLook.lines, peakFall: PeakFall.verySlow),
+        saved: '{}',
+      ),
+    ], player: spectral(dropped: true));
+  }, skip: lib == null);
+
   // The rows' density (P7 step 8b): the tree's and the queue's rows as tall as Preferences say.
   for (final (density, name, tone) in [
     (Density.compact, 'silver', Brightness.light),
