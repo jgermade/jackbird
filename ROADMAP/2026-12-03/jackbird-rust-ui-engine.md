@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-07 12:23 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-07 13:20 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -19,11 +19,12 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   details, the people panels, a server's folders, uploads and imports, a server's song played as
   it comes), step 7 (the iPod, a computer's: opened as a tab, its foot, its sheet and its eject,
   its Rockbox library, songs sent to it and taken off) and step 8 (what was left: the faceplate's
-  locate key, the rows' density, the display's spectrum, the output's kind and device) done on
-  `claude/determined-davinci-zj57qs`, in https://github.com/jgermade/jackbird/pull/73. Step 9 (the
-  Flutter app as the Android APK, in place of Tauri's) under way: 9a (its id, name, version, icons
-  and release key) done; next, 9b (run in Android's emulator by CI), then the phone's player's rest,
-  what Tauri's app kept, and the release. Left for later: the display's DAC view, the mini player
+  locate key, the rows' density, the display's spectrum, the output's kind and device) merged into
+  `main` (https://github.com/jgermade/jackbird/pull/73). Step 9 (the Flutter app as the Android
+  APK, in place of Tauri's) under way on `claude/flutter-apk-179664717024995`, from `main`: 9a (its
+  id, name, version, icons and release key) done; 9b (the app's check, run in Android's emulator
+  by CI) made, its first run next; then the phone's player's rest, what Tauri's app kept, and the
+  release. Left for later: the display's DAC view, the mini player
   and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
 
