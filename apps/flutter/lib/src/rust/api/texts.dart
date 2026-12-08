@@ -14,3 +14,27 @@ import 'wire.dart';
 /// A text the engine sent, in `language` ("en", "es"; another is English).
 String say({required Text text, required String language}) =>
     RustLib.instance.api.crateApiTextsSay(text: text, language: language);
+
+/// `text` in pieces, those where a word of `query` is found lit, as the engine's search finds it
+/// (without capitals, accents or marks): `src/helpers/search.ts`'s `highlightParts`.
+List<Lit> lit({required String text, required String query}) =>
+    RustLib.instance.api.crateApiTextsLit(text: text, query: query);
+
+/// A piece of a text, and whether a word of a search is found in it.
+class Lit {
+  final String text;
+  final bool hit;
+
+  const Lit({required this.text, required this.hit});
+
+  @override
+  int get hashCode => text.hashCode ^ hit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Lit &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          hit == other.hit;
+}

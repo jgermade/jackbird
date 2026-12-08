@@ -1,10 +1,12 @@
 // The library's frame (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 steps 1 to 3): the
 // faceplate (`faceplate.dart`: the display, the transport, the queue's key), the roots as tabs,
-// "Open" (`sources.dart`), what the library says, and under them the library's pane (`shelf.dart`)
+// "Open" (`sources.dart`), at the bar's right end "Add music", the search's key and, while songs are
+// chosen, the selection's; what the library says, and under them the library's pane (`shelf.dart`)
 // beside Details (`sheet.dart`); while nothing is open, the welcome (P7 step 5), "Open"'s two tabs
 // in the roots' place; on a phone the keys in a footer. Everything drawn is the engine's (`LibraryModel`);
 // what the person does goes back as intents. On a phone (720px and less) the tabs are one, with a
-// drop-down, and the library and Details two panes a swipe apart.
+// drop-down, the library and Details two panes a swipe apart, and the search a layer over them
+// (`search.dart`; on a computer, a dialog).
 
 import 'package:material_ui/material_ui.dart';
 
@@ -12,13 +14,16 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../engine/player.dart';
 import '../src/rust/api/library.dart' as engine;
+import '../src/rust/api/library_wire.dart' show DialogTab;
 import '../src/rust/api/library_wire.dart' as wire_lib show Pane;
 import '../src/rust/api/texts.dart' as texts;
 import '../src/rust/api/wire.dart' as wire;
 import 'dialogs.dart';
+import 'add_music.dart';
 import 'faceplate.dart';
 import 'preferences.dart';
 import 'queue.dart';
+import 'search.dart';
 import 'sheet.dart';
 import 'shelf.dart';
 import 'sources.dart';
@@ -74,6 +79,28 @@ class _LibraryFrameState extends State<LibraryFrame> {
   /// The welcome's tab (nothing open): a folder, or a server.
   SourceTab welcome = SourceTab.folder;
 
+  /// The search is open: on a phone over the panes, on a computer in its dialog.
+  bool searchOpen = false;
+
+  /// The search's key: it opens the search, as it was left, and closes it while open (a phone's
+  /// layer; a computer's dialog closes by its own means).
+  Future<void> toggleSearch(BuildContext context, bool phone) async {
+    if (searchOpen) {
+      if (phone) setState(() => searchOpen = false);
+      return;
+    }
+    setState(() => searchOpen = true);
+    if (phone) return;
+    await showSearchDialog(context, widget.model);
+    if (mounted) setState(() => searchOpen = false);
+  }
+
+  /// Something chosen in a phone's search: it closes, Details comes.
+  void searchChosen() {
+    setState(() => searchOpen = false);
+    showDetails();
+  }
+
   /// The queue's key: opens the queue (closed by its own means).
   Future<void> openQueue(BuildContext context, bool phone) async {
     if (queueOpen) return;
@@ -126,6 +153,9 @@ class _LibraryFrameState extends State<LibraryFrame> {
     final tone = context.tone;
     final phone = MediaQuery.sizeOf(context).width <= 720;
     final notice = model.notice.error ?? model.notice.info;
+    final selected = model.active?.selected.length ?? 0;
+    // Nothing open: no search.
+    if (model.roots.isEmpty && searchOpen) searchOpen = false;
     // On a phone, in the footer.
     final preferences = Builder(
       builder: (context) => OpenKey(
@@ -167,87 +197,160 @@ class _LibraryFrameState extends State<LibraryFrame> {
                 ),
                 if (!phone) ...[SizedBox(width: context.rem(DeckRem.space1)), preferences],
               ],
+              aside: [
+                // Adding music to the tab in front, beside the search, where it can add.
+                if (addTarget(model) != null) AddMusicKey(model: model),
+                DeckKey(
+                  key: const ValueKey('search-key'),
+                  label: words('search.open'),
+                  size: KeySize.sm,
+                  square: true,
+                  pressed: searchOpen,
+                  onPressed: () => toggleSearch(context, phone),
+                  child: const Glyph(Glyphs.search),
+                ),
+                if (selected > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: context.rem(DeckRem.space1),
+                    children: [
+                      // The selection's dialog, on Edit: on a phone its count alone.
+                      DeckKey(
+                        key: const ValueKey('selection-key'),
+                        label: counted('selection.open', selected),
+                        size: KeySize.sm,
+                        variant: KeyVariant.primary,
+                        onPressed: () => model.send(const engine.LibraryIntent.openDialog(tab: DialogTab.edit)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: context.rem(DeckRem.space2),
+                          children: [
+                            const Glyph(Glyphs.edit),
+                            // A small key's words, as the page's: upper case, bold, spaced.
+                            Text(
+                              phone ? '$selected' : counted('selection.count', selected).toUpperCase(),
+                              style: DeckText.label(
+                                context,
+                                size: DeckRem.textLabelSm,
+                                weight: 700,
+                                tracking: .12,
+                                color: tone.onAccentKey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      DeckKey(
+                        key: const ValueKey('selection-clear'),
+                        label: words('actions.clearSelection'),
+                        size: KeySize.sm,
+                        variant: KeyVariant.ghost,
+                        square: true,
+                        onPressed: () => model.send(const engine.LibraryIntent.clearSelection()),
+                        child: const Glyph(Glyphs.clear),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           );
     final player = widget.player;
-    return DialogHost(
-      model: model,
-      onPane: (pane) {
-        if (phone && panes.hasClients) {
-          panes.animateToPage(
-            pane == wire_lib.Pane.details ? 1 : 0,
-            duration: DeckMotion.durationSlow,
-            curve: DeckMotion.ease,
-          );
-        }
-      },
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Faceplate(
-              model: model,
-              player: player,
-              phone: phone,
-              queueOpen: queueOpen,
-              onQueue: () => openQueue(context, phone),
-            ),
-            tabs,
-            if (notice != null)
-              Padding(
-                padding: EdgeInsets.all(context.rem(DeckRem.space2)),
-                child: Text(
-                  say(notice),
-                  key: const ValueKey('notice'),
-                  style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
-                ),
-              ),
-            Expanded(
-              child: ColoredBox(
-                color: tone.surface,
-                child: model.roots.isEmpty
-                    ? Welcome(model: model, tab: welcome, onFolder: widget.onOpen)
-                    : phone
-                    ? PageView(
-                        key: const ValueKey('panes'),
-                        controller: panes,
-                        children: [
-                          LibraryPane(model: model, phone: true, onShown: showDetails),
-                          Sheet(model: model, phone: true),
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: context.rem(22),
-                            child: LibraryPane(model: model, phone: false),
-                          ),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border(left: BorderSide(color: tone.border)),
-                            ),
-                            child: const SizedBox(height: double.infinity),
-                          ),
-                          Expanded(
-                            child: ColoredBox(
-                              color: tone.bg,
-                              child: Sheet(model: model, phone: false),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            if (phone)
-              FooterKeys(
+    // Out of the keyboard's way.
+    return KeyboardRoom(
+      child: DialogHost(
+        model: model,
+        onPane: (pane) {
+          if (phone && panes.hasClients) {
+            panes.animateToPage(
+              pane == wire_lib.Pane.details ? 1 : 0,
+              duration: DeckMotion.durationSlow,
+              curve: DeckMotion.ease,
+            );
+          }
+        },
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Faceplate(
                 model: model,
                 player: player,
+                phone: phone,
                 queueOpen: queueOpen,
                 onQueue: () => openQueue(context, phone),
-                onPreferences: () => showPreferences(context, model: model, phone: phone),
               ),
-          ],
+              tabs,
+              if (notice != null)
+                Padding(
+                  padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                  child: Text(
+                    say(notice),
+                    key: const ValueKey('notice'),
+                    style: DeckText.sans(context, color: model.notice.error != null ? tone.bad : tone.fgMuted),
+                  ),
+                ),
+              Expanded(
+                child: ColoredBox(
+                  color: tone.surface,
+                  child: model.roots.isEmpty
+                      ? Welcome(model: model, tab: welcome, onFolder: widget.onOpen)
+                      : phone
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            PageView(
+                              key: const ValueKey('panes'),
+                              controller: panes,
+                              children: [
+                                LibraryPane(model: model, phone: true, onShown: showDetails),
+                                Sheet(model: model, phone: true),
+                              ],
+                            ),
+                            if (searchOpen)
+                              PopScope(
+                                canPop: false,
+                                onPopInvokedWithResult: (_, _) => setState(() => searchOpen = false),
+                                child: SearchLayer(
+                                  model: model,
+                                  onChosen: searchChosen,
+                                  onClose: () => setState(() => searchOpen = false),
+                                ),
+                              ),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: context.rem(22),
+                              child: LibraryPane(model: model, phone: false),
+                            ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(left: BorderSide(color: tone.border)),
+                              ),
+                              child: const SizedBox(height: double.infinity),
+                            ),
+                            Expanded(
+                              child: ColoredBox(
+                                color: tone.bg,
+                                child: Sheet(model: model, phone: false),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              if (phone)
+                FooterKeys(
+                  model: model,
+                  player: player,
+                  queueOpen: queueOpen,
+                  onQueue: () => openQueue(context, phone),
+                  onPreferences: () => showPreferences(context, model: model, phone: phone),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -289,4 +392,17 @@ class OpenKey extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the keyboard leaves (there is no Scaffold to keep out of its way): what it holds laid out
+/// over the rest of the window, so a field in focus is scrolled into view above the keyboard.
+class KeyboardRoom extends StatelessWidget {
+  const KeyboardRoom({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: MediaQuery.removeViewInsets(context: context, removeBottom: true, child: child),
+  );
 }

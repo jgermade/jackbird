@@ -830,6 +830,17 @@ class LibraryModel extends ChangeNotifier {
           mine = field0;
       }
     }
+    // Only what the host does with them (where the music is, kept every second while it plays; a
+    // play counted; a file to save): nothing drawn changed, so nothing is drawn again for them.
+    if (patches.isNotEmpty &&
+        patches.every(
+          (patch) =>
+              patch is engine.LibraryPatch_KeepPlayback ||
+              patch is engine.LibraryPatch_Played ||
+              patch is engine.LibraryPatch_Export,
+        )) {
+      return;
+    }
     notifyListeners();
   }
 }

@@ -98,7 +98,12 @@ void main() {
       );
     told.model.refresh();
     await tester.pumpWidget(JackbirdApp(model: model, player: told.model, onOpen: () {}));
-    await tester.pumpAndSettle();
+    // A spectrum playing draws on every frame, as the page's: it never settles.
+    if (spectrum != null) {
+      await tester.pump(const Duration(milliseconds: 500));
+    } else {
+      await tester.pumpAndSettle();
+    }
     return (model, told);
   }
 

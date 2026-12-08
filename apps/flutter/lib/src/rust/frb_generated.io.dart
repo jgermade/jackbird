@@ -542,6 +542,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ListEntry> dco_decode_list_list_entry(dynamic raw);
 
   @protected
+  List<Lit> dco_decode_list_lit(dynamic raw);
+
+  @protected
   List<LookupChange> dco_decode_list_lookup_change(dynamic raw);
 
   @protected
@@ -648,6 +651,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeRow> dco_decode_list_tree_row(dynamic raw);
+
+  @protected
+  Lit dco_decode_lit(dynamic raw);
 
   @protected
   LookupBusy dco_decode_lookup_busy(dynamic raw);
@@ -1672,6 +1678,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ListEntry> sse_decode_list_list_entry(SseDeserializer deserializer);
 
   @protected
+  List<Lit> sse_decode_list_lit(SseDeserializer deserializer);
+
+  @protected
   List<LookupChange> sse_decode_list_lookup_change(
     SseDeserializer deserializer,
   );
@@ -1800,6 +1809,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeRow> sse_decode_list_tree_row(SseDeserializer deserializer);
+
+  @protected
+  Lit sse_decode_lit(SseDeserializer deserializer);
 
   @protected
   LookupBusy sse_decode_lookup_busy(SseDeserializer deserializer);
@@ -3083,6 +3095,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_lit(List<Lit> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_lookup_change(
     List<LookupChange> self,
     SseSerializer serializer,
@@ -3264,6 +3279,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_tree_row(List<TreeRow> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lit(Lit self, SseSerializer serializer);
 
   @protected
   void sse_encode_lookup_busy(LookupBusy self, SseSerializer serializer);
