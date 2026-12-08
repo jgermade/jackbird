@@ -9,9 +9,10 @@
 // given), or null for none drawn.
 //
 // `source(bands)` gives the levels, from 0 to 1, low frequencies first (or null when there are
-// none yet). While `active` it is read and drawn on every frame (four times a second under reduced
-// motion, and while nothing it gives changes); when not, the columns fall slowly to nothing (half
-// the height a second) and the drawing stops. It fills the box it is put in. `onSettled`, if
+// none yet). While `active` it is read on every frame, as the page's is (four times a second under
+// reduced motion), and drawn when what it gives changes: a source that gives new levels less often
+// than the frames come (the phone's, from Android) is not read less for it. When not active, the
+// columns fall slowly to nothing (half the height a second) and the drawing stops. It fills the box it is put in. `onSettled`, if
 // given, is called once the columns and their peaks are down after it stops being active, so the
 // place that shows it can wait for them before putting something else in its place.
 
@@ -84,7 +85,7 @@ class _SpectrumState extends State<Spectrum> with SingleTickerProviderStateMixin
   static const _fall = .06;
   // Once not active, slowly, by the clock: this much of the height a second.
   static const _restFall = .5;
-  // The pace under reduced motion, and while nothing changes.
+  // The pace under reduced motion.
   static const _still = Duration(milliseconds: 250);
 
   late final Ticker _ticker = createTicker(_tick);
@@ -146,15 +147,15 @@ class _SpectrumState extends State<Spectrum> with SingleTickerProviderStateMixin
     _beat(last == null ? 16 : math.min(250, (elapsed - last).inMicroseconds / 1000));
   }
 
-  /// One step `elapsed` ms on, then how it goes on: by frames while something moves, at the
-  /// still pace while nothing does (or under reduced motion), not at all once it is down and not
-  /// active.
+  /// One step `elapsed` ms on, then how it goes on: by frames while active, or while something
+  /// still falls after; at the still pace under reduced motion; not at all once it is down and
+  /// not active.
   void _beat(double elapsed) {
     final changed = _step(elapsed);
     if (!widget.active && !_drawn.up) {
       _halt();
       _settle();
-    } else if (changed && !_reduced) {
+    } else if ((widget.active || changed) && !_reduced) {
       _timer?.cancel();
       _timer = null;
       if (!_ticker.isActive) {

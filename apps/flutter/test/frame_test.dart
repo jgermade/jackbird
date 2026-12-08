@@ -5,12 +5,14 @@
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:flutter/widgets.dart' show Image, Size, ValueKey;
+import 'package:flutter/widgets.dart' show Image, Offset, Size, ValueKey;
+import 'package:jackbird/deck/key.dart' show DeckKey;
+import 'package:material_ui/material_ui.dart' show EditableText, TextField;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jackbird/deck/list_row.dart' show SelectBox;
+import 'package:jackbird/deck/list_row.dart' show ListRow, SelectBox;
 import 'package:jackbird/main.dart';
 import 'package:jackbird/src/rust/api/library.dart';
-import 'package:jackbird/src/rust/api/library_wire.dart';
+import 'package:jackbird/src/rust/api/library_wire.dart' hide TextField;
 import 'package:jackbird/src/rust/api/wire.dart' as wire;
 import 'package:jackbird/src/rust/frb_generated.dart';
 
@@ -49,6 +51,23 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('field:server-address')), findsOneWidget);
     expect(find.byKey(const ValueKey('open-folder')), findsNothing);
+  }, skip: lib == null);
+
+  testWidgets("a phone's keyboard: the frame laid out over what it leaves, the field in focus in view", (tester) async {
+    final model = Heard();
+    size(tester, const Size(400, 800));
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.tap(find.text('Server'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('field:server-email'));
+    await tester.tap(find.descendant(of: field, matching: find.byType(EditableText)));
+    await tester.pumpAndSettle();
+    // The keyboard comes up, half the window tall.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(400));
+    expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
   }, skip: lib == null);
 
   testWidgets('the roots as tabs, the notice, the tree; what the person does is sent', (tester) async {
@@ -147,19 +166,35 @@ void main() {
     expect(model.sent.whereType<LibraryIntent_Pick>().single.track, 'a/2.mp3');
   }, skip: lib == null);
 
-  testWidgets('the view chosen from its menu', (tester) async {
+  testWidgets("the views as keys in the head: those shown in Preferences, the one in use down", (tester) async {
     final model = await draw(
       tester,
       patches: [
-        LibraryPatch.roots(roots: [root('a', active: true)]),
+        LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.albums)]),
         const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
       ],
     );
-    await tester.tap(find.byKey(const ValueKey('view-picker')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Albums by artist').last);
-    await tester.pumpAndSettle();
+    DeckKey key(String view) => tester.widget<DeckKey>(find.byKey(ValueKey('head-view:$view')));
+    // Before the preferences come, all but Artists, as the engine's default.
+    expect(find.byKey(const ValueKey('head-view:artists')), findsNothing);
+    expect(key('albums').pressed, isTrue);
+    expect(key('files').pressed, isFalse);
+    await tester.tap(find.byKey(const ValueKey('head-view:albumsByArtist')));
     expect(model.sent, [const LibraryIntent.setView(view: LibraryView.albumsByArtist)]);
+    // Files and Albums shown: the others go.
+    model.sent.clear();
+    model.apply([LibraryPatch.preferences(preferences: preferences(), saved: '{}')]);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('head-view:albumsByArtist')), findsNothing);
+    expect(find.byKey(const ValueKey('head-view:files')), findsOneWidget);
+    expect(model.sent, isEmpty);
+    // The view in use hidden: the root goes to the first one shown.
+    model.apply([
+      LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.compilations)]),
+    ]);
+    await tester.pump();
+    await tester.pump();
+    expect(model.sent, [const LibraryIntent.setView(view: LibraryView.files)]);
   }, skip: lib == null);
 
   testWidgets("Details: the scope's breadcrumb, its albums and their songs, played", (tester) async {
@@ -312,53 +347,117 @@ void main() {
     expect(exported, [('Road.m3u8', '#EXTM3U\n')]);
   }, skip: lib == null);
 
-  testWidgets('what the search finds takes Details; a choice goes to it and ends the search', (tester) async {
+  /// What the search finds for "so": an artist and a song.
+  const found = LibraryPatch.search(
+    SearchView(
+      query: 'so',
+      artists: [
+        SearchGroup(key: 'someone', kind: GroupKind.artist, title: 'Someone', sub: '', trackId: 'a/1.mp3', count: 2),
+      ],
+      albums: [],
+      results: [
+        SearchResult(
+          id: 'a/1.mp3',
+          title: 'First song',
+          artist: 'Someone',
+          album: 'Album A',
+          duration: '1:40',
+          codec: 'MP3',
+        ),
+      ],
+      total: 1,
+    ),
+  );
+
+  testWidgets("the search's dialog: a choice goes to it and closes it, its query kept", (tester) async {
     final model = await draw(
       tester,
       patches: [
         LibraryPatch.roots(roots: [root('a', active: true)]),
         const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
-        const LibraryPatch.search(
-          SearchView(
-            query: 'so',
-            artists: [
-              SearchGroup(
-                key: 'someone',
-                kind: GroupKind.artist,
-                title: 'Someone',
-                sub: '',
-                trackId: 'a/1.mp3',
-                count: 2,
-              ),
-            ],
-            albums: [],
-            results: [
-              SearchResult(
-                id: 'a/1.mp3',
-                title: 'First song',
-                artist: 'Someone',
-                album: 'Album A',
-                duration: '1:40',
-                codec: 'MP3',
-              ),
-            ],
-            total: 1,
-          ),
-        ),
+        found,
       ],
     );
+    // Not in Details: behind its key.
+    expect(find.byKey(const ValueKey('found')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-dialog')), findsOneWidget);
+    expect(tester.widget<DeckKey>(find.byKey(const ValueKey('search-key'))).pressed, isTrue);
     expect(find.text('ARTISTS'), findsOneWidget);
-    expect(find.text('SONGS'), findsOneWidget);
     expect(find.text('Someone - Album A'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('found:song:a/1.mp3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-dialog')), findsNothing);
+    expect(tester.widget<DeckKey>(find.byKey(const ValueKey('search-key'))).pressed, isFalse);
+    // Open again: its query kept, a group chosen.
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('search'))).controller!.text, 'so');
     await tester.tap(find.byKey(const ValueKey('found:artist:someone')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    // Typed: the engine asked.
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('search')), 'som');
     expect(model.sent, [
       const LibraryIntent.showTrack(root: 'a', track: 'a/1.mp3', details: true),
-      const LibraryIntent.search(query: ''),
       const LibraryIntent.goToGroup(track: 'a/1.mp3', group: Group.artist),
-      const LibraryIntent.search(query: ''),
+      const LibraryIntent.search(query: 'som'),
     ]);
+  }, skip: lib == null);
+
+  testWidgets("on a phone the search over the panes: a choice closes it and brings Details", (tester) async {
+    final model = Heard()
+      ..apply([
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+        found,
+      ]);
+    size(tester, const Size(400, 800));
+    await tester.pumpWidget(JackbirdApp(model: model, onOpen: () {}));
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-layer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-dialog')), findsNothing);
+    // Its key closes it.
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-layer')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('search-key')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('found:song:a/1.mp3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-layer')), findsNothing);
+    expect(model.sent, [const LibraryIntent.showTrack(root: 'a', track: 'a/1.mp3', details: true)]);
+    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in');
+  }, skip: lib == null);
+
+  testWidgets("songs chosen: the selection's key, its dialog on Edit, its × clearing them", (tester) async {
+    final model = await draw(
+      tester,
+      patches: [
+        LibraryPatch.roots(roots: [root('a', active: true)]),
+        const LibraryPatch.shelf(ShelfPatch(root: 'a', rows: rows)),
+      ],
+    );
+    expect(find.byKey(const ValueKey('selection-key')), findsNothing);
+    model.apply([
+      LibraryPatch.roots(
+        roots: [
+          root('a', active: true, selected: const ['a/1.mp3', 'a/2.mp3']),
+        ],
+      ),
+    ]);
+    await tester.pump();
+    expect(find.text('2 TRACKS SELECTED'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('selection-key')));
+    await tester.tap(find.byKey(const ValueKey('selection-clear')));
+    expect(model.sent, [const LibraryIntent.openDialog(tab: DialogTab.edit), const LibraryIntent.clearSelection()]);
+    // On a phone, its count alone.
+    size(tester, const Size(400, 800));
+    await tester.pump();
+    expect(find.descendant(of: find.byKey(const ValueKey('selection-key')), matching: find.text('2')), findsOneWidget);
   }, skip: lib == null);
 
   testWidgets("on a phone: the tabs' drop-down, the levels, and Details a swipe away", (tester) async {
@@ -381,7 +480,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('B').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Album A'));
+    // The open level: its ‹ leaves it, the rest of it shows it in Details; under it, not indented.
+    expect(find.byKey(const ValueKey('levels')), findsOneWidget);
+    expect(tester.widget<ListRow>(find.byKey(const ValueKey('row:a/1.mp3'))).depth, 0);
+    await tester.tap(find.byKey(const ValueKey('leave:a')));
     await tester.tap(find.text('First song'));
     await tester.pumpAndSettle();
     expect(model.sent, [
@@ -390,5 +492,12 @@ void main() {
       const LibraryIntent.currentRow(row: 'a/1.mp3'),
     ]);
     expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in');
+    await tester.fling(find.byKey(const ValueKey('panes')), const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+    model.sent.clear();
+    await tester.tap(find.text('Album A'));
+    await tester.pumpAndSettle();
+    expect(model.sent, [const LibraryIntent.currentRow(row: 'a')]);
+    expect(find.text('Select an album or a track'), findsOneWidget, reason: 'Details slid in again');
   }, skip: lib == null);
 }

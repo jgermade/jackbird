@@ -1,7 +1,8 @@
 //! The engine's texts in a language, for Flutter (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 //! D6): the catalogues the web app reads (`locales/*.json`), built in, filled as
 //! `src/helpers/i18n.ts` fills them. English is the fallback for a text a translation lacks, and a
-//! key in neither is shown as it is.
+//! key in neither is shown as it is. Also a search's words lit in a text (`lit`), as the page lights
+//! them in what it finds.
 
 use flutter_rust_bridge::frb;
 use jackbird_ui_engine::Text;
@@ -72,6 +73,25 @@ pub fn say(text: Text, language: String) -> String {
         }
     };
     fill(message.unwrap_or(&text.key), &params)
+}
+
+/// A piece of a text, and whether a word of a search is found in it.
+pub struct Lit {
+    pub text: String,
+    pub hit: bool,
+}
+
+/// `text` in pieces, those where a word of `query` is found lit, as the engine's search finds it
+/// (without capitals, accents or marks): `src/helpers/search.ts`'s `highlightParts`.
+#[frb(sync)]
+pub fn lit(text: String, query: String) -> Vec<Lit> {
+    jackbird_ui_engine::domain::search::highlight_parts(&text, &query)
+        .into_iter()
+        .map(|part| Lit {
+            text: part.text,
+            hit: part.hit,
+        })
+        .collect()
 }
 
 #[cfg(test)]

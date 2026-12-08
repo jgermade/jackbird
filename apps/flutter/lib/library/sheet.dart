@@ -1,7 +1,6 @@
 // Details (P6 step 2): what the shelf's scope holds, as `src/views/album-sheet.html` shows it: its
 // breadcrumb, then its albums (a cover, who and when, its discs and songs) or, in the Playlists
-// view, a card per list. While a search has words, what it finds takes the place: artists and
-// albums go to their group, a song shows in Details.
+// view, a card per list.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -30,18 +29,14 @@ String codecOf(Track track) {
   return dot < 0 ? '' : track.relativePath.substring(dot + 1).toUpperCase();
 }
 
-/// Details, or what the search finds.
+/// Details.
 class Sheet extends StatelessWidget {
-  const Sheet({super.key, required this.model, required this.phone, this.onShown});
+  const Sheet({super.key, required this.model, required this.phone});
   final LibraryModel model;
   final bool phone;
 
-  /// A search's choice is to be seen in Details (a phone stays on it).
-  final VoidCallback? onShown;
-
   @override
   Widget build(BuildContext context) {
-    if (model.found.query.isNotEmpty) return Found(model: model, onShown: onShown);
     final root = model.active;
     // An iPod's sheet, shown from its foot (P7 step 7).
     if (root != null && showsIpodSheet(model)) return IpodSheet(model: model, root: root);
@@ -529,108 +524,6 @@ class ListCardView extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// What the search finds: a few artists and albums, then the songs, best first.
-class Found extends StatelessWidget {
-  const Found({super.key, required this.model, this.onShown});
-  final LibraryModel model;
-  final VoidCallback? onShown;
-
-  void chosen() {
-    model.send(const engine.LibraryIntent.search(query: ''));
-    onShown?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final found = model.found;
-    final root = model.active?.id;
-    final tone = context.tone;
-    Widget head(String key) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        context.rem(DeckRem.space3),
-        context.rem(DeckRem.space3),
-        context.rem(DeckRem.space3),
-        context.rem(DeckRem.space1),
-      ),
-      child: DeckText.legend(context, words(key)),
-    );
-    Widget group(SearchGroup group) => GestureDetector(
-      key: ValueKey('found:${group.kind.name}:${group.key}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        model.send(
-          engine.LibraryIntent.goToGroup(
-            track: group.trackId,
-            group: group.kind == GroupKind.artist ? Group.artist : Group.album,
-          ),
-        );
-        chosen();
-      },
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3), vertical: context.rem(DeckRem.space1)),
-        child: Row(
-          children: [
-            Cover(root: root, cover: group.cover, size: 2),
-            SizedBox(width: context.rem(DeckRem.space2)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(group.title, style: DeckText.sans(context, weight: DeckType.weightMedium)),
-                  Text(
-                    group.kind == GroupKind.artist
-                        ? counted('tracks.count', group.count)
-                        : (group.sub.isEmpty ? words('album.unknownArtist') : group.sub),
-                    style: DeckText.sans(context, color: tone.fgMuted),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    // Built as they come into view, as the songs found can be thousands.
-    final lines = <Widget Function()>[
-      if (found.total == 0 && found.artists.isEmpty && found.albums.isEmpty)
-        () => Padding(
-          padding: EdgeInsets.all(context.rem(DeckRem.space4)),
-          child: Text(words('search.none'), style: DeckText.sans(context, color: tone.fgMuted)),
-        ),
-      if (found.artists.isNotEmpty) ...[
-        () => head('search.artists'),
-        for (final one in found.artists) () => group(one),
-      ],
-      if (found.albums.isNotEmpty) ...[() => head('search.albums'), for (final one in found.albums) () => group(one)],
-      if (found.results.isNotEmpty) ...[
-        () => head('search.songs'),
-        for (final result in found.results)
-          () => ListRow(
-            key: ValueKey('found:song:${result.id}'),
-            label: result.title,
-            sub: [
-              result.artist.isEmpty ? words('album.unknownArtist') : result.artist,
-              result.album,
-            ].where((part) => part.isNotEmpty).join(' - '),
-            meta: result.duration,
-            format: result.codec,
-            onSelect: () {
-              if (root != null) {
-                model.send(engine.LibraryIntent.showTrack(root: root, track: result.id, details: true));
-              }
-              chosen();
-            },
-          ),
-      ],
-    ];
-    return ListView.builder(
-      key: const ValueKey('found'),
-      itemCount: lines.length,
-      itemBuilder: (context, at) => lines[at](),
     );
   }
 }

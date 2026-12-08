@@ -4,7 +4,9 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jackbird/deck/list_row.dart';
 import 'package:jackbird/deck/specimen.dart';
+import 'package:jackbird/deck/theme.dart';
 import 'package:jackbird/deck/tokens.dart';
 
 import 'faces.dart';
@@ -45,4 +47,52 @@ void main() {
       });
     }
   }
+
+  test("a track's number as its box holds it", () {
+    expect(boxNumber('03/12'), '3');
+    expect(boxNumber(' 7 '), '7');
+    expect(boxNumber('A2/B'), 'A2');
+    expect(boxNumber(''), '');
+  });
+
+  testWidgets("a selectable track's number in its box, not beside its title", (
+    tester,
+  ) async {
+    var picked = 0;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Deck(
+          tone: DeckTone.silver,
+          root: 16,
+          child: Column(
+            children: [
+              ListRow(
+                key: const ValueKey('numbered'),
+                label: 'First song',
+                lead: '1/5',
+                selectable: true,
+                onPick: () => picked++,
+              ),
+              // With a picture's room, the number stays beside the title.
+              const ListRow(
+                key: ValueKey('framed'),
+                label: 'Second song',
+                lead: '2/5',
+                selectable: true,
+                framed: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final numbered = find.byKey(const ValueKey('numbered'));
+    final box = find.descendant(of: numbered, matching: find.byType(SelectBox));
+    expect(find.descendant(of: box, matching: find.text('1')), findsOneWidget);
+    expect(find.text('1/5'), findsNothing);
+    expect(find.text('2/5'), findsOneWidget);
+    await tester.tap(box);
+    expect(picked, 1);
+  });
 }

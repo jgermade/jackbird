@@ -121,7 +121,15 @@ void main() {
     }
     // The marks' pictures load from the bundle.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pumpAndSettle();
+    // A spectrum playing draws on every frame, as the page's: it never settles. Its frames for a
+    // second, then.
+    if (player != null && player.spectral && player.playing) {
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    } else {
+      await tester.pumpAndSettle();
+    }
     await expectLater(find.byType(JackbirdApp), matchesGoldenFile('goldens/$name.png'));
   }
 
@@ -893,28 +901,60 @@ void main() {
     }, skip: lib == null);
   }
 
+  // What the search finds: in its dialog on a computer, over the panes on a phone.
+  const found = SearchView(
+    query: 'so',
+    artists: [
+      SearchGroup(key: 'someone', kind: GroupKind.artist, title: 'Someone', sub: '', trackId: 'a/1.mp3', count: 2),
+    ],
+    albums: [
+      SearchGroup(
+        key: 'album a',
+        kind: GroupKind.album,
+        title: 'Album A',
+        sub: 'Someone',
+        trackId: 'a/1.mp3',
+        count: 2,
+      ),
+    ],
+    results: [
+      SearchResult(
+        id: 'a/1.mp3',
+        title: 'First song',
+        artist: 'Someone',
+        album: 'Album A',
+        duration: '3:25',
+        codec: 'MP3',
+      ),
+      SearchResult(
+        id: 'a/2.mp3',
+        title: 'Second song',
+        artist: 'Someone',
+        album: 'Album A',
+        duration: '3:25',
+        codec: 'FLAC',
+      ),
+    ],
+    total: 2,
+  );
   testWidgets('what the search finds, at 1280x800, silver', (tester) async {
     await shot(
       tester,
       'library-search-1280x800-silver',
       const Size(1280, 800),
       Brightness.light,
-      library(
-        found: const SearchView(
-          query: 'so',
-          artists: [
-            SearchGroup(key: 'someone', kind: GroupKind.artist, title: 'Someone', sub: '', trackId: 'a/1.mp3', count: 2),
-          ],
-          albums: [
-            SearchGroup(key: 'album a', kind: GroupKind.album, title: 'Album A', sub: 'Someone', trackId: 'a/1.mp3', count: 2),
-          ],
-          results: [
-            SearchResult(id: 'a/1.mp3', title: 'First song', artist: 'Someone', album: 'Album A', duration: '3:25', codec: 'MP3'),
-            SearchResult(id: 'a/2.mp3', title: 'Second song', artist: 'Someone', album: 'Album A', duration: '3:25', codec: 'FLAC'),
-          ],
-          total: 2,
-        ),
-      ),
+      library(found: found),
+      press: 'search-key',
+    );
+  }, skip: lib == null);
+  testWidgets('what the search finds, at 400x800, graphite', (tester) async {
+    await shot(
+      tester,
+      'library-search-400x800-graphite',
+      const Size(400, 800),
+      Brightness.dark,
+      library(found: found),
+      press: 'search-key',
     );
   }, skip: lib == null);
 }

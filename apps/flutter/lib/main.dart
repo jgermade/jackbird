@@ -141,14 +141,12 @@ class JackbirdApp extends StatelessWidget {
               color: tone.bg,
               child: DefaultTextStyle(
                 style: TextStyle(fontFamily: DeckType.fontSans, color: tone.fg),
+                // Drawn again as the library changes (this builder's); what shows the player's
+                // state listens to it alone (the display, the transport, the queue).
                 child: MediaKeys(
                   model: model,
                   player: player,
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([model, player]),
-                    builder: (context, _) =>
-                        LibraryFrame(model: model, player: player, onOpen: onOpen ?? () => openFolder(model)),
-                  ),
+                  child: LibraryFrame(model: model, player: player, onOpen: onOpen ?? () => openFolder(model)),
                 ),
               ),
             ),
