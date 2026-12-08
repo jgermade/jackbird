@@ -242,12 +242,20 @@ void startPhone() {
     }
     if (call case PhoneCall_Mixer(:final id)) {
       // At once too: the own player's thread waits for it (past a few seconds, it goes on through
-      // Android's mixer).
+      // Android's mixer). Asked and answered in the log, with how long it took.
+      final asked = Stopwatch()..start();
+      debugPrint('jackbird/player mixer $id asked: $arguments');
       unawaited(
         channel
             .invokeMethod<Object?>(method, arguments)
             .then(phoneMixerOf, onError: (Object _) => phoneMixerOf(null))
-            .then((answer) => phoneMixerAnswered(id: id, answer: answer)),
+            .then((answer) {
+              debugPrint(
+                'jackbird/player mixer $id answered in ${asked.elapsedMilliseconds} ms: '
+                '${answer.taken ?? 'through the mixer'} on ${answer.device}',
+              );
+              return phoneMixerAnswered(id: id, answer: answer);
+            }),
       );
       return;
     }

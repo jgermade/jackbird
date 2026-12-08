@@ -160,21 +160,34 @@ class _Checking {
       engine.LibraryIntent.playTracks(root: root, tracks: [track.id], at: 0, label: '', toggle: false, shuffle: false),
     );
     final key = '$root:${track.id}';
+    final asked = Stopwatch()..start();
     final end = DateTime.now().add(within);
     var played = 0.0;
+    int? heard;
     while (DateTime.now().isBefore(end)) {
       player.refresh();
       if (player.status?.key == key) played = player.position;
+      if (played > 0) heard ??= asked.elapsedMilliseconds;
       if (played >= enough) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
     final route = model.outputNow();
+    final now = player.status;
     if (player.playing) await player.toggle();
     return {
       'played': played,
       if (route != null) 'route': {'device': route.device, 'rate': route.rate, 'fidelity': route.fidelity},
-      if (played <= 0) 'error': 'it did not play (${player.status?.failed ?? 'no failure said'})',
+      // When it was first heard (ms after it was asked for), and where the player was at the end.
+      'heardAfter': heard,
+      'now': {
+        'key': now?.key,
+        'playing': now?.playing,
+        'position': now?.position,
+        'duration': now?.duration,
+        'failed': now?.failed,
+      },
+      if (played <= 0) 'error': 'it did not play (${now?.failed ?? 'no failure said'})',
     };
   }
 
@@ -225,7 +238,7 @@ class _Checking {
         beacon('device', report['device']);
       }
       if (flac != null) {
-        report['own'] = await _own(serverRoot, flac).timeout(const Duration(minutes: 1));
+        report['own'] = await _own(serverRoot, flac).timeout(const Duration(minutes: 2));
         beacon('own', report['own']);
       }
     } catch (error) {
@@ -287,7 +300,8 @@ class _Checking {
     await model.prefer(const PreferencesChange(ownPlayer: true));
     try {
       return {
-        ...await play(root, flac),
+        // Long enough to see one that comes late (a file read as it is downloaded gives up after 20 s).
+        ...await play(root, flac, within: const Duration(seconds: 40)),
         if (_device case (final root, final flac))
           'device': await play(root, flac, enough: .2, within: const Duration(seconds: 10)),
       };
