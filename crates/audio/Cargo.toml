@@ -17,7 +17,9 @@ aaudio = ["dep:jackbird-aaudio"]
 [dependencies]
 jackbird-mp4 = { path = "../mp4" }
 serde = { version = "1", features = ["derive"] }
-symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3", "isomp4", "aac", "alac"] }
+# ID3v2: a tag ahead of a song is read past, however big its cover; without it the probe looks
+# through a megabyte for the song and gives up (2026-12-08, the owner's phone).
+symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3", "isomp4", "aac", "alac", "id3v2"] }
 cpal = { version = "=0.18.2", optional = true }
 rubato = "=5.1.0"
 

@@ -45,19 +45,23 @@ pub struct MixerAnswer {
     pub usb: bool,
 }
 
-/// The formats a song of `bits` reaches a DAC in unchanged, best first: its own depth, then wider
-/// integers, then float (exact for up to 24 bits). A song of more than 24 bits goes in 32-bit
-/// integers alone.
+/// The formats a song of `bits` reaches a DAC in unchanged, best first: 16-bit integers for a song
+/// of up to 16 bits, then 32-bit integers, then 24-bit packed (for a DAC that offers no 32), then
+/// float (exact for up to 24 bits). A song of more than 24 bits goes in 32-bit integers alone.
+///
+/// 32-bit before 24-bit packed, as Media3's way writes a 24-bit song (2026-12-08, the owner's
+/// phone): the HiBy FC3 took 24-bit packed and was silent, or noisy and stopping, where the FiiO
+/// KA11, the Shanling UA1 II and the SNOWSKY MAGE played it; all four offer 32 bits.
 pub fn bit_perfect_samples(bits: u32) -> Vec<DeviceSample> {
     if bits <= 16 {
         vec![
             DeviceSample::I16,
-            DeviceSample::I24Packed,
             DeviceSample::I32,
+            DeviceSample::I24Packed,
             DeviceSample::F32,
         ]
     } else if bits <= 24 {
-        vec![DeviceSample::I24Packed, DeviceSample::I32, DeviceSample::F32]
+        vec![DeviceSample::I32, DeviceSample::I24Packed, DeviceSample::F32]
     } else {
         vec![DeviceSample::I32]
     }
@@ -379,14 +383,14 @@ mod tests {
             bit_perfect_samples(16),
             [
                 DeviceSample::I16,
-                DeviceSample::I24Packed,
                 DeviceSample::I32,
+                DeviceSample::I24Packed,
                 DeviceSample::F32
             ]
         );
         assert_eq!(
             bit_perfect_samples(24),
-            [DeviceSample::I24Packed, DeviceSample::I32, DeviceSample::F32]
+            [DeviceSample::I32, DeviceSample::I24Packed, DeviceSample::F32]
         );
         assert_eq!(bit_perfect_samples(32), [DeviceSample::I32]);
         for bits in [8, 16, 24, 32] {

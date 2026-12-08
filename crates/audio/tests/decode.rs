@@ -328,3 +328,56 @@ fn a_file_whose_download_fails_fails_its_song() {
     assert!(failed.is_some_and(|why| why.contains("the server went away")));
     let _ = std::fs::remove_file(&path);
 }
+
+/// `name` with an ID3v2.3 tag before it, as some taggers write one even before a FLAC: a cover of
+/// `cover` bytes (made-up, as a JPEG's are to the eye: no run of zeros).
+fn tagged_ahead(name: &str, cover: usize) -> std::path::PathBuf {
+    let mut picture = vec![0u8];
+    picture.extend_from_slice(b"image/jpeg\0");
+    picture.extend_from_slice(&[3, 0]);
+    let mut seed = 0x2545_f491_u32;
+    picture.extend((0..cover).map(|_| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        // Never 0xff: a cover's bytes are not taken for an MPEG frame's start here.
+        (seed % 255) as u8
+    }));
+    let mut frame = b"APIC".to_vec();
+    frame.extend_from_slice(&u32::try_from(picture.len()).unwrap().to_be_bytes());
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&picture);
+    let size = u32::try_from(frame.len()).unwrap();
+    let syncsafe = [
+        (size >> 21) & 0x7f,
+        (size >> 14) & 0x7f,
+        (size >> 7) & 0x7f,
+        size & 0x7f,
+    ]
+    .map(|part| part as u8);
+    let mut file = b"ID3\x03\x00\x00".to_vec();
+    file.extend_from_slice(&syncsafe);
+    file.extend_from_slice(&frame);
+    file.extend_from_slice(&std::fs::read(common::fixture(name)).expect("the fixture"));
+    let path = std::env::temp_dir().join(format!("jackbird-tagged-ahead-{}-{name}", std::process::id()));
+    std::fs::write(&path, file).expect("written");
+    path
+}
+
+#[test]
+fn a_song_after_an_id3_tag_bigger_than_the_probe_looks_through_opens() {
+    // 2026-12-08, the owner's phone: "unsupported feature: core (…" for a song the phone's other
+    // player plays. A tag with a cover of 1.5 MB is past the megabyte the probe looks through.
+    for name in ["flac-16-44.flac", "mp3-44.mp3"] {
+        let path = tagged_ahead(name, 1_500_000);
+        let opened = jackbird_audio::Source::open(&path);
+        let _ = std::fs::remove_file(&path);
+        let mut source = opened.unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut samples = Vec::new();
+        while let Some(block) = source.next_block().expect("it decodes") {
+            samples.extend_from_slice(block);
+        }
+        let (_, untagged) = decode_all(name);
+        assert_eq!(samples, untagged, "{name}: the same song");
+    }
+}
