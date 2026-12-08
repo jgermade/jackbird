@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-07 22:36 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-08 18:47 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -37,6 +37,15 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   a phone's tabs, the heart and the clock) waits on the owner. Left for later: the display's DAC view, the mini player
   and the desktop's own (its title bar, mini mode, shortcuts). The record's entry of 2026-12-07
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
+- **The phones' audio, then Makepad (approved 2026-12-07 22:40 UTC).** M0, the USB DAC through
+  `crates/audio` over AAudio (`crates/aaudio`, the one unsafe block) as the Flutter app's own
+  player behind a switch in Preferences, is done on `claude/practical-clarke-ch1rqg` (with `main`
+  merged in, not yet in `main`). It plays bit-perfect at 24 bits and 192 kHz to four DACs on the
+  owner's Pixel 10 (FiiO KA11, Shanling UA1 II, SNOWSKY MAGE, HiBy FC3), so way A holds. Left of
+  its checks: a 16-bit and a 24-bit song in a row, the volume keys, gapless and crossfade across
+  formats, the FC3's glitches. Then M1 (Makepad's patch) and M2 (an Android spike in
+  `apps/makepad/`, measured against the Flutter APK), after which the owner decides on Makepad.
+  M1 and M2 are estimates. The record's entry of 2026-12-08 18:47 UTC is the handover.
 
 ```mermaid
 gantt
@@ -65,4 +74,8 @@ gantt
     P7.9 The Flutter app as the Android APK            :done, p79, 2026-12-07, 1d
     P7.10 The phone beside the page (owner's points)   :active, p710, 2026-12-07, 2d
     F4 iOS                                             :f4, after p710, 14d
+  section Phones' audio and Makepad
+    M0 The USB DAC through crates/audio (AAudio)       :active, m0, 2026-12-07, 3d
+    M1 Makepad's patch (a fork, offered upstream)      :m1, after m0, 3d
+    M2 Android's spike in apps/makepad/                :m2, after m1, 5d
 ```
