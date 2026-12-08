@@ -282,6 +282,10 @@ impl Sound for Phone {
         self.offered()
     }
 
+    fn streams(&self) -> bool {
+        true
+    }
+
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         let kept = held(&self.kept);
         let bins = kept.bins.clone()?;

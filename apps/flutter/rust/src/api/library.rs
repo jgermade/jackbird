@@ -1586,16 +1586,19 @@ impl Bridge {
         if to.is_file() {
             return File::Here(to);
         }
+        // Media3, on Android, streams it from its address; else (the desktop's player, and
+        // jackbird's own on Android, M0) it is downloaded and played from its file as it comes.
+        let streams = cfg!(target_os = "android") && self.playing.streams();
         let key = format!("{root}:{track}");
         let ready = held(&self.ready)
             .get(&key)
-            .filter(|(_, since)| since.elapsed() < READY_KEPT)
+            .filter(|(at, since)| since.elapsed() < READY_KEPT && (streams || !is_address(at)))
             .map(|(at, _)| at.clone());
         if let Some(at) = ready {
             return File::Here(at);
         }
         let (root, track) = (root.to_string(), track.to_string());
-        if cfg!(target_os = "android") {
+        if streams {
             if held(&self.fetching).insert(key.clone()) {
                 std::thread::spawn(move || {
                     let Ok(bridge) = bridge() else { return };
@@ -1933,6 +1936,12 @@ fn made_id() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_millis());
     format!("flutter-{now}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Whether a song's place is an address (a server's, for Media3 to stream), not a file.
+fn is_address(at: &Path) -> bool {
+    at.to_str()
+        .is_some_and(|at| at.starts_with("http://") || at.starts_with("https://"))
 }
 
 pub(crate) fn bridge() -> Result<&'static Arc<Bridge>, String> {

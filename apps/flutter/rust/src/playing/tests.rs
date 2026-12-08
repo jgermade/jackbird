@@ -472,6 +472,9 @@ impl Sound for Logged {
     fn dac_offers(&self) -> String {
         format!("{}'s", self.name)
     }
+    fn streams(&self) -> bool {
+        self.name == "phone"
+    }
 }
 
 /// The phone's sound and the own one, switched, what each was told written down, and what the
@@ -539,6 +542,7 @@ fn the_phone_sounds_until_the_own_player_is_on_which_goes_on_where_it_was() {
         ["phone load /m/a.flac r:a 0 true", "phone next Some(\"r:b\")"]
     );
     assert_eq!(sound.dac_offers(), "phone's");
+    assert!(sound.streams(), "a server's song streamed, as Media3 plays it");
     *held(&switching.phone.sounding) = Sounding {
         key: Some("r:a".into()),
         playing: true,
@@ -559,6 +563,10 @@ fn the_phone_sounds_until_the_own_player_is_on_which_goes_on_where_it_was() {
     sound.set_own_player(true);
     assert_eq!(switching.told(), Vec::<String>::new(), "on already");
     assert_eq!(sound.dac_offers(), "own's");
+    assert!(
+        !sound.streams(),
+        "a server's song downloaded, for the own player to read"
+    );
 
     // What the phone says now is not heard; the own player's is.
     (switching.phone.hear)(started("r:a"));

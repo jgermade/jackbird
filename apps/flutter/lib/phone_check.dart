@@ -191,7 +191,14 @@ class _Checking {
     };
     String? serverRoot;
     try {
-      beacon('info', await _status('${config.address}/api/info'));
+      // The emulator's network may come up after the app starts (2026-12-08: "not connected" at
+      // launch, and the server's sign-in lost): the server asked each second until it answers.
+      var info = await _status('${config.address}/api/info');
+      for (var tries = 0; info != 200 && tries < 30; tries++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        info = await _status('${config.address}/api/info');
+      }
+      beacon('info', info);
       // The server connected to as "Open" does; the service is open, so its owner is in.
       await model.connect(config.address);
       beacon('server', model.home ?? 'not connected');

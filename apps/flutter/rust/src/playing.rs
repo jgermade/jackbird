@@ -118,6 +118,11 @@ pub trait Sound: Send + Sync {
     fn dac_offers(&self) -> String {
         String::new()
     }
+    /// Whether it plays a server's song from its address (the phone's player: Media3 streams it),
+    /// rather than from a file (`jackbird-audio`'s, which reads it as it is downloaded).
+    fn streams(&self) -> bool {
+        false
+    }
 }
 
 /// A sound shared (the phone's: also told what its player says).
@@ -160,6 +165,9 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
     }
     fn dac_offers(&self) -> String {
         (**self).dac_offers()
+    }
+    fn streams(&self) -> bool {
+        (**self).streams()
     }
 }
 
@@ -344,6 +352,9 @@ impl Sound for Switched {
     }
     fn dac_offers(&self) -> String {
         self.sounding().dac_offers()
+    }
+    fn streams(&self) -> bool {
+        self.sounding().streams()
     }
 }
 
@@ -762,6 +773,11 @@ impl Playing {
     /// The formats the USB DAC takes bit-perfect, as the player was told last ("": none).
     pub fn dac_offers(&self) -> String {
         self.player.dac_offers()
+    }
+
+    /// Whether the player sounding plays a server's song from its address, not from a file.
+    pub fn streams(&self) -> bool {
+        self.player.streams()
     }
 
     /// Where it is.
