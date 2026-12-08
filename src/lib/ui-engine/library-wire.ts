@@ -319,6 +319,8 @@ export type Preferences = {
   output: OutputKind;
   outputDevice: string;
   bitPerfect: boolean;
+  /** The Flutter app's own player on an Android phone (M0); this page neither shows nor keeps it. */
+  ownPlayer: boolean;
   renamePattern: string;
   renameDirection: Direction;
   dropPattern: string;

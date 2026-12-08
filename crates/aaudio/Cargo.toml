@@ -1,0 +1,21 @@
+[package]
+name = "jackbird-aaudio"
+description = "Android's AAudio output for jackbird's own player (M0): a stream at a song's rate, channels and sample format, filled from Rust; the one place it takes AAudio's buffer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Android only: elsewhere the crate is empty.
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "=0.9.0", default-features = false, features = ["audio", "api-level-28"] }
+
+# The workspace's lints, but `unsafe_code` is "deny", not "forbid": the data callback's buffer made a
+# slice allows it alone (approved by the owner on 2026-12-07,
+# RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 23:05).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

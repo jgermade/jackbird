@@ -3,6 +3,10 @@
 //! call to the app's plugin (`android/app/src/main/kotlin/…/PlayerChannel.kt`, over
 //! `crates/player/android/core`'s `PhonePlayer`), and gives back what the plugin says
 //! ([`phone_heard`]). Elsewhere nothing listens, and the desktop's player plays (`crate::playing`).
+//!
+//! jackbird's own player (`crate::own`, M0) asks the plugin too: for the USB DAC's mixer, set to
+//! a song's format ([`PhoneCall::Mixer`], answered with [`phone_mixer_answered`]); the phone's
+//! volume comes back as [`phone_gain`].
 
 use crate::frb_generated::StreamSink;
 use crate::phone::Phone;
@@ -59,6 +63,31 @@ pub enum PhoneCall {
         id: u64,
         ask: FolderAsk,
     },
+    /// jackbird's own player's (`crate::own`, M0): the USB DAC's mixer set for a song of `rate`
+    /// and `channels` to the first of `samples` it takes bit-perfect (by name, best first:
+    /// "16-bit", "24-bit", "32-bit", "float"), or Android's own mixer again (`samples` empty, or
+    /// none taken). Its answer is given back with `id` ([`phone_mixer_answered`]).
+    Mixer {
+        id: u64,
+        rate: u32,
+        channels: u16,
+        samples: Vec<String>,
+    },
+}
+
+/// What the USB DAC's mixer took for jackbird's own player (`BitPerfect.mixerFor`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PhoneMixer {
+    /// The sample it takes the song in bit-perfect, by name; none: through Android's mixer.
+    pub taken: Option<String>,
+    /// The device's name: the USB DAC's, else "Android" (the phone's own output).
+    pub device: String,
+    /// The USB DAC's id (-1: none).
+    pub device_id: i32,
+    /// Whether a USB DAC is connected.
+    pub usb: bool,
+    /// The formats it takes bit-perfect ("": none said).
+    pub offered: String,
 }
 
 /// What a phone's folder is asked: one of `Folders.kt`'s calls, on `tree` (its `content://`
@@ -182,6 +211,24 @@ pub fn phone_answered(id: u64, answer: FolderAnswer) {
     crate::tree::answered(id, answer);
 }
 
+/// The mixer's answer to jackbird's own player's call `id`.
+pub fn phone_mixer_answered(id: u64, answer: PhoneMixer) {
+    #[cfg(target_os = "android")]
+    crate::own::answered(id, answer);
+    #[cfg(not(target_os = "android"))]
+    let _ = (id, answer);
+}
+
+/// The gain the phone's volume asks for while a song goes bit-perfect (0–1; 1 at its top), for
+/// jackbird's own player to apply (Android leaves the volume to the DAC then).
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_gain(gain: f64) {
+    #[cfg(target_os = "android")]
+    crate::own::gain_given(gain);
+    #[cfg(not(target_os = "android"))]
+    let _ = gain;
+}
+
 /// Sends a call to the phone (waiting until Dart listens).
 pub(crate) fn send(call: PhoneCall) {
     let mut calls = calls();
@@ -209,11 +256,11 @@ pub fn phone_spectrum(bins: Option<Vec<u8>>, rate: u32) {
     }
 }
 
-/// The formats the USB DAC takes bit-perfect, as the phone's player said last ("": none said, or
-/// no DAC): Preferences' "Your DAC takes …".
+/// The formats the USB DAC takes bit-perfect, as the player sounding was told last ("": none
+/// said, or no DAC): Preferences' "Your DAC takes …".
 #[flutter_rust_bridge::frb(sync)]
 pub fn phone_offered() -> String {
-    PHONE.get().map(|phone| phone.offered()).unwrap_or_default()
+    crate::api::library::dac_offers()
 }
 
 /// The phone's player as the library's sound, telling what it hears to `hear`; its songs
@@ -226,4 +273,11 @@ pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
     ));
     let _ = PHONE.set(Arc::clone(&phone));
     Box::new(phone)
+}
+
+/// The phone's player, and jackbird's own beside it (`crate::own`, M0), as the library's sound:
+/// the phone's sounds until Preferences' "jackbird's own player" is on.
+#[cfg(target_os = "android")]
+pub(crate) fn switched(hear: Hear) -> Box<dyn Sound> {
+    Box::new(crate::playing::Switched::new(sound, crate::own::sound, hear))
 }

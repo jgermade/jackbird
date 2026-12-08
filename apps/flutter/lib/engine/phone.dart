@@ -5,6 +5,8 @@
 // plugin drives too). The player's calls are handed to the plugin's channel here, in order, and
 // what the plugin says goes back; a folder's calls go at once, each answer given back to the
 // thread waiting for it. The player's spectrum is asked as the display draws it (P7 step 9c).
+// jackbird's own player (rust/src/own.rs, M0) asks the plugin for the USB DAC's mixer as a folder's
+// calls go, and hears the phone's volume (the `gain` event).
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -21,6 +23,9 @@ import '../src/rust/api/phone.dart';
       'folder',
       {'method': ask.method, 'tree': ask.tree, 'path': ask.path, 'to': ask.to, 'data': ask.data, 'write': ask.write},
     );
+  }
+  if (call case PhoneCall_Mixer(:final rate, :final channels, :final samples)) {
+    return ('mixer', {'rate': rate, 'channels': channels, 'samples': samples});
   }
   // What the notification and the lock screen show, as the page sends it (PhonePlayer's Song).
   Map<String, Object?> song(PhoneSong song) => {
@@ -43,7 +48,7 @@ import '../src/rust/api/phone.dart';
     PhoneCall_Stop() => ('stop', null),
     PhoneCall_SetTransition(:final crossfade) => ('setTransition', {'crossfade': crossfade}),
     PhoneCall_SetOutput(:final bitPerfect) => ('setOutput', {'bitPerfect': bitPerfect}),
-    PhoneCall_Folder() => throw StateError('answered above'),
+    PhoneCall_Folder() || PhoneCall_Mixer() => throw StateError('answered above'),
   };
 }
 
@@ -108,6 +113,24 @@ FolderAnswer folderAnswerOf(Object? said) {
     fd: (said['fd'] as num?)?.toInt() ?? -1,
   );
 }
+
+/// The mixer's answer for jackbird's own player, as the plugin gives it (`{ taken, device,
+/// deviceId, usb, offered }`); none, or not one: through Android's mixer.
+PhoneMixer phoneMixerOf(Object? said) {
+  if (said is! Map) return const PhoneMixer(device: 'Android', deviceId: -1, usb: false, offered: '');
+  final device = '${said['device'] ?? ''}';
+  return PhoneMixer(
+    taken: said['taken'] as String?,
+    device: device.isEmpty ? 'Android' : device,
+    deviceId: (said['deviceId'] as num?)?.toInt() ?? -1,
+    usb: said['usb'] == true,
+    offered: '${said['offered'] ?? ''}',
+  );
+}
+
+/// The gain the phone's volume asks for, from the plugin's `gain` event (0–1); none for another.
+double? phoneGainOf(Object? said) =>
+    said is Map && said['event'] == 'gain' && said['gain'] is num ? (said['gain'] as num).toDouble() : null;
 
 /// What the phone's player says, as the engine hears it, for whoever else listens (the phone's
 /// check, lib/phone_check.dart): the channel's stream has one listener, the engine's.
@@ -195,6 +218,10 @@ void startPhone() {
   const channel = MethodChannel('jackbird/player');
   const events = EventChannel('jackbird/player/events');
   events.receiveBroadcastStream().listen((said) {
+    if (phoneGainOf(said) case final gain?) {
+      phoneGain(gain: gain);
+      return;
+    }
     final event = phoneEventOf(said);
     if (event == null) return;
     unawaited(phoneHeard(event: event));
@@ -210,6 +237,25 @@ void startPhone() {
             .invokeMethod<Object?>(method, arguments)
             .then(folderAnswerOf, onError: (Object error) => folderAnswerOf({'error': '$error'}))
             .then((answer) => phoneAnswered(id: id, answer: answer)),
+      );
+      return;
+    }
+    if (call case PhoneCall_Mixer(:final id)) {
+      // At once too: the own player's thread waits for it (past a few seconds, it goes on through
+      // Android's mixer). Asked and answered in the log, with how long it took.
+      final asked = Stopwatch()..start();
+      debugPrint('jackbird/player mixer $id asked: $arguments');
+      unawaited(
+        channel
+            .invokeMethod<Object?>(method, arguments)
+            .then(phoneMixerOf, onError: (Object _) => phoneMixerOf(null))
+            .then((answer) {
+              debugPrint(
+                'jackbird/player mixer $id answered in ${asked.elapsedMilliseconds} ms: '
+                '${answer.taken ?? 'through the mixer'} on ${answer.device}',
+              );
+              return phoneMixerAnswered(id: id, answer: answer);
+            }),
       );
       return;
     }

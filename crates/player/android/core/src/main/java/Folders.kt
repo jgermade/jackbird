@@ -181,6 +181,13 @@ class Folders(private val resolver: ContentResolver) {
   fun address(tree: Uri, path: String): String = need(tree, path).toString()
 
   /**
+   * The file at a `content://` address (a song's, as `address` gives it), opened for Rust to read
+   * (jackbird's own player decodes it, M0) and its descriptor given up.
+   */
+  fun detachAddress(address: String): Int =
+    (resolver.openFileDescriptor(Uri.parse(address), "r") ?: throw FileNotFoundException(address)).detachFd()
+
+  /**
    * A new, empty file beside `path`, in its folder, for a save whose new tags no longer fit in the
    * old ones' room (E6b-D9's second part): named after it, hidden (".<name>.jackbird-save", or as
    * the provider makes it unique), opened for Rust ("rw") and its descriptor given up. Its path and

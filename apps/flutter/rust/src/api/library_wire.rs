@@ -2037,6 +2037,8 @@ pub struct _Preferences {
     pub output_device: String,
     /// An Android phone's "Bit-perfect to a USB DAC".
     pub bit_perfect: bool,
+    /// An Android phone's player: jackbird's own in place of Media3's (M0).
+    pub own_player: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -2069,6 +2071,7 @@ pub struct _PreferencesChange {
     pub output: Option<OutputKind>,
     pub output_device: Option<String>,
     pub bit_perfect: Option<bool>,
+    pub own_player: Option<bool>,
     pub rename_pattern: Option<String>,
     pub rename_direction: Option<Direction>,
     pub drop_pattern: Option<String>,

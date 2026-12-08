@@ -87,6 +87,10 @@ pub struct Preferences {
     pub output_device: String,
     /// An Android phone's "Bit-perfect to a USB DAC".
     pub bit_perfect: bool,
+    /// An Android phone's player: jackbird's own (`crates/audio` through AAudio) in place of
+    /// Media3's, a test of a USB DAC's bit-perfect output (M0,
+    /// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-07 22:40). Off until turned on.
+    pub own_player: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -118,6 +122,7 @@ impl Default for Preferences {
             output: OutputKind::default(),
             output_device: String::new(),
             bit_perfect: false,
+            own_player: false,
             rename_pattern: RENAME_PRESETS[0].into(),
             rename_direction: Direction::default(),
             drop_pattern: DEFAULT_DROP_PATTERN.into(),
@@ -173,6 +178,8 @@ pub struct PreferencesChange {
     pub output_device: Option<String>,
     /// Bit-perfect to a USB DAC.
     pub bit_perfect: Option<bool>,
+    /// jackbird's own player on an Android phone.
+    pub own_player: Option<bool>,
     /// The rename tab's pattern.
     pub rename_pattern: Option<String>,
     /// The rename tab's way.
@@ -242,6 +249,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         output: field(saved, "output").unwrap_or(default.output),
         output_device: field::<String>(saved, "outputDevice").unwrap_or(default.output_device),
         bit_perfect: field(saved, "bitPerfect").unwrap_or(default.bit_perfect),
+        own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
         drop_pattern: text(saved, "dropPattern").unwrap_or(default.drop_pattern),
@@ -271,6 +279,7 @@ impl Preferences {
             output,
             output_device,
             bit_perfect,
+            own_player,
             rename_pattern,
             rename_direction,
             drop_pattern,
@@ -330,6 +339,9 @@ impl Preferences {
         }
         if let Some(on) = bit_perfect {
             self.bit_perfect = on;
+        }
+        if let Some(on) = own_player {
+            self.own_player = on;
         }
         pattern(rename_pattern, &mut self.rename_pattern);
         if let Some(direction) = rename_direction {

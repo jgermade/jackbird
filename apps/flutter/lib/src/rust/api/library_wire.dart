@@ -2524,6 +2524,9 @@ class Preferences {
   /// An Android phone's "Bit-perfect to a USB DAC".
   final bool bitPerfect;
 
+  /// An Android phone's player: jackbird's own in place of Media3's (M0).
+  final bool ownPlayer;
+
   /// The rename tab's pattern.
   final String renamePattern;
 
@@ -2557,6 +2560,7 @@ class Preferences {
     required this.output,
     required this.outputDevice,
     required this.bitPerfect,
+    required this.ownPlayer,
     required this.renamePattern,
     required this.renameDirection,
     required this.dropPattern,
@@ -2581,6 +2585,7 @@ class Preferences {
       output.hashCode ^
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
+      ownPlayer.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2607,6 +2612,7 @@ class Preferences {
           output == other.output &&
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
+          ownPlayer == other.ownPlayer &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2632,6 +2638,7 @@ class PreferencesChange {
   final OutputKind? output;
   final String? outputDevice;
   final bool? bitPerfect;
+  final bool? ownPlayer;
   final String? renamePattern;
   final Direction? renameDirection;
   final String? dropPattern;
@@ -2655,6 +2662,7 @@ class PreferencesChange {
     this.output,
     this.outputDevice,
     this.bitPerfect,
+    this.ownPlayer,
     this.renamePattern,
     this.renameDirection,
     this.dropPattern,
@@ -2680,6 +2688,7 @@ class PreferencesChange {
       output.hashCode ^
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
+      ownPlayer.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2707,6 +2716,7 @@ class PreferencesChange {
           output == other.output &&
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
+          ownPlayer == other.ownPlayer &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&

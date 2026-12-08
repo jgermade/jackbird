@@ -11,7 +11,7 @@ part 'phone.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `calls`, `listened`, `send`, `sound`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Calls`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// The phone's player's calls, from now on (Android's app listens before the library starts).
 Stream<PhoneCall> phoneCalls() =>
@@ -23,6 +23,20 @@ Future<void> phoneAnswered({
   required FolderAnswer answer,
 }) => RustLib.instance.api.crateApiPhonePhoneAnswered(id: id, answer: answer);
 
+/// The mixer's answer to jackbird's own player's call `id`.
+Future<void> phoneMixerAnswered({
+  required BigInt id,
+  required PhoneMixer answer,
+}) => RustLib.instance.api.crateApiPhonePhoneMixerAnswered(
+  id: id,
+  answer: answer,
+);
+
+/// The gain the phone's volume asks for while a song goes bit-perfect (0–1; 1 at its top), for
+/// jackbird's own player to apply (Android leaves the volume to the DAC then).
+void phoneGain({required double gain}) =>
+    RustLib.instance.api.crateApiPhonePhoneGain(gain: gain);
+
 /// What the phone's player said.
 Future<void> phoneHeard({required PhoneEvent event}) =>
     RustLib.instance.api.crateApiPhonePhoneHeard(event: event);
@@ -32,8 +46,8 @@ Future<void> phoneHeard({required PhoneEvent event}) =>
 void phoneSpectrum({Uint8List? bins, required int rate}) =>
     RustLib.instance.api.crateApiPhonePhoneSpectrum(bins: bins, rate: rate);
 
-/// The formats the USB DAC takes bit-perfect, as the phone's player said last ("": none said, or
-/// no DAC): Preferences' "Your DAC takes …".
+/// The formats the USB DAC takes bit-perfect, as the player sounding was told last ("": none
+/// said, or no DAC): Preferences' "Your DAC takes …".
 String phoneOffered() => RustLib.instance.api.crateApiPhonePhoneOffered();
 
 /// A phone's folder's answer: why not (and whether nothing was there), or what it gave.
@@ -203,6 +217,17 @@ sealed class PhoneCall with _$PhoneCall {
   /// answer is given back with `id` ([`phone_answered`]).
   const factory PhoneCall.folder({required BigInt id, required FolderAsk ask}) =
       PhoneCall_Folder;
+
+  /// jackbird's own player's (`crate::own`, M0): the USB DAC's mixer set for a song of `rate`
+  /// and `channels` to the first of `samples` it takes bit-perfect (by name, best first:
+  /// "16-bit", "24-bit", "32-bit", "float"), or Android's own mixer again (`samples` empty, or
+  /// none taken). Its answer is given back with `id` ([`phone_mixer_answered`]).
+  const factory PhoneCall.mixer({
+    required BigInt id,
+    required int rate,
+    required int channels,
+    required List<String> samples,
+  }) = PhoneCall_Mixer;
 }
 
 @freezed
@@ -237,6 +262,51 @@ sealed class PhoneEvent with _$PhoneEvent {
     PhoneRoute? route,
     required String offered,
   }) = PhoneEvent_Sounding;
+}
+
+/// What the USB DAC's mixer took for jackbird's own player (`BitPerfect.mixerFor`).
+class PhoneMixer {
+  /// The sample it takes the song in bit-perfect, by name; none: through Android's mixer.
+  final String? taken;
+
+  /// The device's name: the USB DAC's, else "Android" (the phone's own output).
+  final String device;
+
+  /// The USB DAC's id (-1: none).
+  final int deviceId;
+
+  /// Whether a USB DAC is connected.
+  final bool usb;
+
+  /// The formats it takes bit-perfect ("": none said).
+  final String offered;
+
+  const PhoneMixer({
+    this.taken,
+    required this.device,
+    required this.deviceId,
+    required this.usb,
+    required this.offered,
+  });
+
+  @override
+  int get hashCode =>
+      taken.hashCode ^
+      device.hashCode ^
+      deviceId.hashCode ^
+      usb.hashCode ^
+      offered.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PhoneMixer &&
+          runtimeType == other.runtimeType &&
+          taken == other.taken &&
+          device == other.device &&
+          deviceId == other.deviceId &&
+          usb == other.usb &&
+          offered == other.offered;
 }
 
 /// How a song reaches the device on the phone (PhonePlayer's `route`).

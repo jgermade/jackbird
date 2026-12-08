@@ -10,16 +10,24 @@ publish.workspace = true
 # The devices themselves (cpal, and each system's exclusive path). Off, the crate decodes, plays
 # to its capture output and builds without any system audio library (for CI's crate checks).
 device = ["dep:cpal", "dep:coreaudio-rs", "dep:wasapi"]
+# An Android phone's output through AAudio (src/phone.rs, M0): jackbird's own player on the phone,
+# bit-perfect to a USB DAC. Android only; elsewhere it adds nothing.
+aaudio = ["dep:jackbird-aaudio"]
 
 [dependencies]
 jackbird-mp4 = { path = "../mp4" }
 serde = { version = "1", features = ["derive"] }
-symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3", "isomp4", "aac", "alac"] }
+# ID3v2: a tag ahead of a song is read past, however big its cover; without it the probe looks
+# through a megabyte for the song and gives up (2026-12-08, the owner's phone).
+symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "mp3", "isomp4", "aac", "alac", "id3v2"] }
 cpal = { version = "=0.18.2", optional = true }
 rubato = "=5.1.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 coreaudio-rs = { version = "=0.14.2", optional = true, default-features = false, features = ["audio_unit", "core_audio"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jackbird-aaudio = { path = "../aaudio", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 wasapi = { version = "=0.27.0", optional = true }

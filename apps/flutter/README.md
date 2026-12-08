@@ -50,6 +50,15 @@ the folder chosen is kept (across restarts) and read through the plugin's `Folde
 Dart), its files' tags and checksums read from the descriptors Android opens
 (`crates/phone-fd`), and its songs played at their `content://` addresses.
 
+Preferences' "jackbird's own player" (M0, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+2026-12-07 22:40; off until turned on, Android 8 and later) plays through `crates/audio` instead of
+Media3, as the desktop does: its phone output writes to AAudio (`crates/aaudio`), bit-perfect to a
+USB DAC when "Bit-perfect to a USB DAC" is on and Android's mixer takes the song's format
+(`BitPerfect.mixerFor`, asked through Dart as a folder is: `rust/src/own.rs`), with the phone's
+volume applied in Rust then. `rust/src/playing.rs`'s `Switched` moves the song between the two
+players where it was. It is a test of the way to a DAC: while it plays there are no controls in the
+notification, and with the app out of sight Android may stop it.
+
 A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the
 selection's Info, Edit, Rename and Delete, the album lookup, playlists, "Copy to…") are the
 engine's, shown while it holds them open. Files dropped on the window from the system land in the

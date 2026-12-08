@@ -9,7 +9,8 @@
 // app away and back, and posts what it heard: each change of song the phone's player made, and
 // whether the app was hidden, and whether the display had the player's spectrum while it was
 // seen; with how the FLAC reached the device and what the player can do for a USB DAC (P7 step
-// 9c). Nothing happens in any other build.
+// 9c). Before the background's part, both FLACs are played again through jackbird's own player
+// (M0: crates/audio over AAudio, rust/src/own.rs). Nothing happens in any other build.
 
 import 'dart:async';
 import 'dart:convert';
@@ -23,8 +24,9 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'src/rust/api/check.dart' as check;
 import 'src/rust/api/library.dart' as engine;
-import 'src/rust/api/library_wire.dart' show Track;
+import 'src/rust/api/library_wire.dart' show PreferencesChange, Track;
 import 'src/rust/api/phone.dart';
+import 'src/rust/api/player.dart' show OutputNow;
 
 /// What the build was made to check (`VITE_JACKBIRD_PHONE_CHECK`'s JSON, mobile.yml).
 class PhoneCheck {
@@ -97,6 +99,9 @@ class _Checking {
   final PlayerModel player;
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
+  /// The phone's folder's root and its FLAC, once played.
+  (String, Track)? _device;
+
   /// Posts `body` to the receiver (`phase` none: the report); never fails the check.
   Future<void> post(String? phase, Object? body) async {
     try {
@@ -145,7 +150,10 @@ class _Checking {
   }
 
   /// `track` of `root` played by the app's queue until it has played `enough` seconds (at most
-  /// `within` from the start), then paused: how far it got, and why it did not start.
+  /// `within` from the start), then paused: how far it got, and why it did not start. How far is
+  /// the furthest seen, and its way the one said while it was heard: a song shorter than `enough`
+  /// ends, and jackbird's own player (M0), as the desktop's, says neither once it has (Media3 kept
+  /// both: the check saw only the last).
   Future<Map<String, Object?>> play(
     String root,
     Track track, {
@@ -156,21 +164,38 @@ class _Checking {
       engine.LibraryIntent.playTracks(root: root, tracks: [track.id], at: 0, label: '', toggle: false, shuffle: false),
     );
     final key = '$root:${track.id}';
+    final asked = Stopwatch()..start();
     final end = DateTime.now().add(within);
     var played = 0.0;
+    int? heard;
+    // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
+    OutputNow? route;
     while (DateTime.now().isBefore(end)) {
       player.refresh();
-      if (player.status?.key == key) played = player.position;
+      if (player.status?.key == key && player.position > played) {
+        played = player.position;
+        route = model.outputNow() ?? route;
+      }
+      if (played > 0) heard ??= asked.elapsedMilliseconds;
       if (played >= enough) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
-    final route = model.outputNow();
+    route ??= model.outputNow();
+    final now = player.status;
     if (player.playing) await player.toggle();
     return {
       'played': played,
       if (route != null) 'route': {'device': route.device, 'rate': route.rate, 'fidelity': route.fidelity},
-      if (played <= 0) 'error': 'it did not play (${player.status?.failed ?? 'no failure said'})',
+      // When it was first heard (ms after it was asked for), and where the player was at the end.
+      'heardAfter': heard,
+      'now': {
+        'key': now?.key,
+        'playing': now?.playing,
+        'position': now?.position,
+        'duration': now?.duration,
+        'failed': now?.failed,
+      },
+      if (played <= 0) 'error': 'it did not play (${now?.failed ?? 'no failure said'})',
     };
   }
 
@@ -187,7 +212,14 @@ class _Checking {
     };
     String? serverRoot;
     try {
-      beacon('info', await _status('${config.address}/api/info'));
+      // The emulator's network may come up after the app starts (2026-12-08: "not connected" at
+      // launch, and the server's sign-in lost): the server asked each second until it answers.
+      var info = await _status('${config.address}/api/info');
+      for (var tries = 0; info != 200 && tries < 30; tries++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        info = await _status('${config.address}/api/info');
+      }
+      beacon('info', info);
       // The server connected to as "Open" does; the service is open, so its owner is in.
       await model.connect(config.address);
       beacon('server', model.home ?? 'not connected');
@@ -212,6 +244,10 @@ class _Checking {
       if (config.deviceFolder case final folder?) {
         report['device'] = await _phoneFolder(folder).timeout(const Duration(minutes: 3));
         beacon('device', report['device']);
+      }
+      if (flac != null) {
+        report['own'] = await _own(serverRoot, flac).timeout(const Duration(minutes: 2));
+        beacon('own', report['own']);
       }
     } catch (error) {
       report['error'] = '$error';
@@ -256,10 +292,31 @@ class _Checking {
       if (event case PhoneEvent_Failed(:final key, :final message)) failures.add({'key': key, 'message': message});
     });
     final flac = flacOf(tracks);
+    if (flac != null) _device = (root, flac);
     final played = flac == null ? null : await play(root, flac, enough: .2, within: const Duration(seconds: 10));
     await listening.cancel();
     final checked = jsonDecode(await check.checkPhoneFolder(root: root)) as Map<String, dynamic>;
     return {...checked, 'picked': true, 'played': played?['played'] ?? 0, 'failures': failures};
+  }
+
+  /// The FLACs played again through jackbird's own player (M0): the server's, and the phone's
+  /// folder's from its `content://` address (the plugin opens it, Rust decodes it); through
+  /// Android's mixer, no USB DAC being connected. From the queue emptied, which is left empty with
+  /// Media3's player back, for the background's part.
+  Future<Map<String, Object?>> _own(String root, Track flac) async {
+    await model.send(const engine.LibraryIntent.clearQueue());
+    await model.prefer(const PreferencesChange(ownPlayer: true));
+    try {
+      return {
+        // Long enough to see one that comes late (a file read as it is downloaded gives up after 20 s).
+        ...await play(root, flac, enough: .2, within: const Duration(seconds: 40)),
+        if (_device case (final root, final flac))
+          'device': await play(root, flac, enough: .2, within: const Duration(seconds: 10)),
+      };
+    } finally {
+      await model.send(const engine.LibraryIntent.clearQueue());
+      await model.prefer(const PreferencesChange(ownPlayer: false));
+    }
   }
 
   /// Background playback through the phone's player (E6b-D7), through the app's own queue: the

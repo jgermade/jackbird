@@ -11,8 +11,10 @@
 //!   the format it has (a shared device that takes neither song's rate): then it is converted to
 //!   the open output's format ([`Converter`], `rubato`'s resampler) and follows in the same opening.
 //! - **Outputs** ([`Output`]): a device, shared (the system's mixer) or exclusive (macOS's hog
-//!   mode, WASAPI's exclusive mode, ALSA's `hw:` devices), behind the `device` feature; and a
-//!   capture output, which records what a device would have been given (the tests).
+//!   mode, WASAPI's exclusive mode, ALSA's `hw:` devices), behind the `device` feature; an Android
+//!   phone's, through AAudio, bit-perfect to a USB DAC when Android's mixer takes the song's
+//!   format ([`phone`], behind the `aaudio` feature); and a capture output, which records what a
+//!   device would have been given (the tests).
 //! - **The spectrum** ([`Spectrum`]): from what the output took, on the same scale as Web Audio's
 //!   analyser, so the interface draws it the same way in both outputs.
 //! - **One channel at a low rate** ([`mono`]): a song for what is told from its sound (its tempo,
@@ -28,6 +30,7 @@ mod decode;
 mod device;
 mod engine;
 mod mono;
+pub mod phone;
 mod pipe;
 mod spectrum;
 
@@ -110,6 +113,10 @@ pub enum DeviceSample {
     F32,
     /// 24-bit integers in 32-bit words, in the high bits (WASAPI's 24-in-32).
     I24High,
+    /// 24-bit integers in three bytes, the lowest first (Android's `ENCODING_PCM_24BIT_PACKED`),
+    /// named as Android's player names it ("24-bit").
+    #[serde(rename = "24-bit")]
+    I24Packed,
 }
 
 impl DeviceSample {
@@ -117,6 +124,7 @@ impl DeviceSample {
     pub fn bytes(self) -> usize {
         match self {
             DeviceSample::I16 => 2,
+            DeviceSample::I24Packed => 3,
             _ => 4,
         }
     }
@@ -125,7 +133,7 @@ impl DeviceSample {
     pub fn carries(self, bits: u32) -> bool {
         match self {
             DeviceSample::I16 => bits <= 16,
-            DeviceSample::I24 | DeviceSample::I24High | DeviceSample::F32 => bits <= 24,
+            DeviceSample::I24 | DeviceSample::I24High | DeviceSample::I24Packed | DeviceSample::F32 => bits <= 24,
             DeviceSample::I32 => bits <= 32,
         }
     }
@@ -198,3 +206,6 @@ pub trait Output: Send {
 
 /// Makes the output for some settings (a device's, or the tests' capture).
 pub type Outputs = Box<dyn Fn(&Settings) -> Box<dyn Output> + Send>;
+
+/// Opens a song's file to decode it (by its path: [`Source::open`]).
+pub type Open = Box<dyn Fn(&std::path::Path) -> Result<Source, String> + Send>;

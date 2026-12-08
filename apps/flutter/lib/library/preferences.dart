@@ -366,7 +366,8 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
 
   /// The output on the phone (the page's, E6b-D10): what sounds now and how it reaches the device,
   /// and "Bit-perfect to a USB DAC" (greyed below Android 14), with the DAC connected or none and,
-  /// once on, the formats the DAC takes.
+  /// once on, the formats the DAC takes; and "jackbird's own player" (M0: crates/audio through
+  /// AAudio in place of Media3, a test of the way to the DAC; the Flutter app's alone).
   Widget phoneOutput(BuildContext context, Preferences now) {
     final sounding = widget.model.outputNow();
     final offered = widget.model.phoneOffered();
@@ -390,12 +391,19 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
                 on: now.bitPerfect,
                 onChanged: possible ? (on) => prefer(PreferencesChange(bitPerfect: on)) : null,
               ),
+              DeckCheck(
+                key: const ValueKey('own-player'),
+                label: words('output.ownPlayer'),
+                on: now.ownPlayer,
+                onChanged: (on) => prefer(PreferencesChange(ownPlayer: on)),
+              ),
             ],
           ),
           hint: words(possible ? 'output.bitPerfectHint' : 'output.bitPerfectOld'),
           more: [
             if (possible) note(context, usb != null ? words('output.usb', {'device': usb}) : words('output.noUsb')),
             if (now.bitPerfect && offered.isNotEmpty) note(context, words('output.offered', {'formats': offered})),
+            note(context, words('output.ownPlayerHint')),
           ],
         );
       },

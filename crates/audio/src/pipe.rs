@@ -263,6 +263,14 @@ pub fn to_device(samples: &[i32], bits: u32, sample: DeviceSample, bytes: &mut [
                 };
                 out.copy_from_slice(&(narrow << 8).to_ne_bytes());
             }
+            DeviceSample::I24Packed => {
+                let narrow = if bits > 24 {
+                    value >> (bits - 24)
+                } else {
+                    value << (24 - bits)
+                };
+                out.copy_from_slice(&narrow.to_le_bytes()[..3]);
+            }
             DeviceSample::I32 => {
                 out.copy_from_slice(&(value << (32 - bits)).to_ne_bytes());
             }

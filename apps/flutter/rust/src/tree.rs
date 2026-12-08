@@ -80,6 +80,21 @@ fn take(_fd: i32) -> Result<File, Error> {
     Err(Error::Io("only Android hands a file over".into()))
 }
 
+/// A song's file by its `content://` address (as a folder's `media` gives it), opened by the
+/// plugin for jackbird's own player to decode (`crate::own`, M0).
+#[cfg(target_os = "android")]
+pub(crate) fn open_address(address: &str) -> Result<File, Error> {
+    let ask = FolderAsk {
+        method: "media".into(),
+        tree: String::new(),
+        path: address.into(),
+        to: String::new(),
+        data: None,
+        write: false,
+    };
+    take(ask_with(send, ask)?.fd)
+}
+
 /// A folder from Android's picker.
 pub struct PhoneTree {
     tree: String,

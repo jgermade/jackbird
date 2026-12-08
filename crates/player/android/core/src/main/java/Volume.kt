@@ -23,6 +23,9 @@ object Volume {
   /** Whether the samples go untouched (the volume at its top). */
   val atTop: Boolean get() = gain == 1f
 
+  /** Told the gain each time it changes (jackbird's own player applies it in Rust, M0). */
+  @Volatile var onGain: ((Float) -> Unit)? = null
+
   /** How often the volume is read while a song goes bit-perfect, in milliseconds. */
   private const val EVERY = 200L
 
@@ -68,6 +71,7 @@ object Volume {
       index = -1
       gain = 1f
     }
+    onGain?.invoke(gain)
   }
 
   /** Reads the media volume; a change of the step sets the gain, and crossing the top is reported. */
@@ -89,6 +93,7 @@ object Volume {
       }
       Log.i(TAG, "bit-perfect: the phone's volume at $step of $top${if (silent) ", muted" else ""}: gain $gain")
     }
+    onGain?.invoke(gain)
     if (wasTop != atTop) BitPerfect.way?.let { way -> BitPerfect.listener?.invoke(way) }
   }
 

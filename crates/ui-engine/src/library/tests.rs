@@ -4219,6 +4219,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
             "peakFall": "very-slow",
             "autoMini": false,
             "output": "exclusive",
+            "ownPlayer": true,
             "renamePattern": "%title%",
             "renameDirection": "fromName",
             "dropPattern": "",
@@ -4243,6 +4244,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     assert_eq!(sent.peak_fall, PeakFall::VerySlow);
     assert!(!sent.auto_mini);
     assert_eq!(sent.output, crate::domain::output::OutputKind::Exclusive);
+    assert!(sent.own_player && !sent.bit_perfect, "the phone's own player, as kept");
     assert_eq!(sent.rename_pattern, "%title%");
     assert_eq!(sent.rename_direction, Direction::FromName);
     assert_eq!(
@@ -4258,6 +4260,13 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     // Nothing changed: nothing sent.
     let output = library.input(intent(Intent::Prefer(PreferencesChange::default())));
     assert!(preferences_sent(&output).is_none());
+
+    // The phone's own player, turned off.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        own_player: Some(false),
+        ..PreferencesChange::default()
+    })));
+    assert!(!preferences_sent(&output).expect("changed").own_player);
 
     // The old ways change them too; one view and one source stay.
     let output = library.input(intent(Intent::RenamePattern { pattern: String::new() }));
