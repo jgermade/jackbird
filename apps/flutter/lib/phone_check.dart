@@ -26,6 +26,7 @@ import 'src/rust/api/check.dart' as check;
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/api/library_wire.dart' show PreferencesChange, Track;
 import 'src/rust/api/phone.dart';
+import 'src/rust/api/player.dart' show OutputNow;
 
 /// What the build was made to check (`VITE_JACKBIRD_PHONE_CHECK`'s JSON, mobile.yml).
 class PhoneCheck {
@@ -149,7 +150,10 @@ class _Checking {
   }
 
   /// `track` of `root` played by the app's queue until it has played `enough` seconds (at most
-  /// `within` from the start), then paused: how far it got, and why it did not start.
+  /// `within` from the start), then paused: how far it got, and why it did not start. How far is
+  /// the furthest seen, and its way the one said while it was heard: a song shorter than `enough`
+  /// ends, and jackbird's own player (M0), as the desktop's, says neither once it has (Media3 kept
+  /// both: the check saw only the last).
   Future<Map<String, Object?>> play(
     String root,
     Track track, {
@@ -164,15 +168,19 @@ class _Checking {
     final end = DateTime.now().add(within);
     var played = 0.0;
     int? heard;
+    // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
+    OutputNow? route;
     while (DateTime.now().isBefore(end)) {
       player.refresh();
-      if (player.status?.key == key) played = player.position;
+      if (player.status?.key == key && player.position > played) {
+        played = player.position;
+        route = model.outputNow() ?? route;
+      }
       if (played > 0) heard ??= asked.elapsedMilliseconds;
       if (played >= enough) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    // How it reached the device, as the player said it (P7 step 9c): the phone's own output here.
-    final route = model.outputNow();
+    route ??= model.outputNow();
     final now = player.status;
     if (player.playing) await player.toggle();
     return {
@@ -301,7 +309,7 @@ class _Checking {
     try {
       return {
         // Long enough to see one that comes late (a file read as it is downloaded gives up after 20 s).
-        ...await play(root, flac, within: const Duration(seconds: 40)),
+        ...await play(root, flac, enough: .2, within: const Duration(seconds: 40)),
         if (_device case (final root, final flac))
           'device': await play(root, flac, enough: .2, within: const Duration(seconds: 10)),
       };
