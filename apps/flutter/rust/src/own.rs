@@ -172,8 +172,10 @@ impl Sound for Own {
 }
 
 /// jackbird's own player as a sound, telling what it hears to `hear`: shared (through Android's
-/// mixer) until told bit-perfect.
+/// mixer) until told bit-perfect. What its stream opens, and its underruns, go to logcat from
+/// here on (`crates/audio`'s phone output says them through the `log` crate).
 pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
+    flutter_rust_bridge::setup_log_to_console(log::LevelFilter::Info);
     let mixer = Arc::new(Asked {
         send,
         wait: ANSWER,

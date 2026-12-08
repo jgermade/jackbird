@@ -59,6 +59,15 @@ volume applied in Rust then. `rust/src/playing.rs`'s `Switched` moves the song b
 players where it was. It is a test of the way to a DAC: while it plays there are no controls in the
 notification, and with the app out of sight Android may stop it.
 
+Its checks with a real DAC run from a computer: `node scripts/dac-check.mjs` (RECORD, 2026-12-08
+18:57) installs the newest `phone-release` APK on a phone reached by `adb` over wireless debugging
+(the DAC takes its USB port), serves it tones in several formats from `jackbird-service` through
+`adb reverse`, and starts the app with the check in its launch intent (taken only while the phone's
+debugging is on). The app plays them through its own player, bit-perfect asked, while the script
+reads what Android opened for each (`dumpsys media.audio_flinger`), the stream's openings and
+underruns from logcat (`jackbird-audio: …`, `crates/audio`'s phone output), and works the volume;
+then it says what did not reach the DAC as it should.
+
 A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the
 selection's Info, Edit, Rename and Delete, the album lookup, playlists, "Copy to…") are the
 engine's, shown while it holds them open. Files dropped on the window from the system land in the

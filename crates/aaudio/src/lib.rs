@@ -138,6 +138,24 @@ impl Stream {
     pub fn device(&self) -> i32 {
         self.inner.device_id()
     }
+
+    /// How many times AAudio found the buffer empty (an underrun) since the stream opened.
+    pub fn xruns(&self) -> i32 {
+        self.inner.x_run_count()
+    }
+
+    /// Frames AAudio moves at a time (its burst).
+    pub fn burst(&self) -> i32 {
+        self.inner.frames_per_burst()
+    }
+
+    /// Frames the buffer holds now, and at most.
+    pub fn buffer(&self) -> (i32, i32) {
+        (
+            self.inner.buffer_size_in_frames(),
+            self.inner.buffer_capacity_in_frames(),
+        )
+    }
 }
 
 impl Drop for Stream {

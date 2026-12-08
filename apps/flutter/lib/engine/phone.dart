@@ -210,6 +210,17 @@ Future<PhoneOutput> phoneOutputInfo() =>
 Future<String?> pickPhoneFolder({String? initial}) =>
     const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder', {'initial': initial});
 
+/// The check the app was started with (scripts/dac-check.mjs: the launch intent's `jackbird.check`,
+/// base64 JSON), once; none elsewhere than Android, or unless the phone's debugging is on.
+Future<String?> phoneCheckAsked() async {
+  if (!Platform.isAndroid) return null;
+  try {
+    return await const MethodChannel('jackbird/player').invokeMethod<String>('checkAsked');
+  } catch (_) {
+    return null;
+  }
+}
+
 /// On Android, the engine's player's calls handed to the plugin, one after the other, and what the
 /// plugin says handed back; elsewhere, nothing (the desktop's player plays). Before the library
 /// starts, so its first call is heard.

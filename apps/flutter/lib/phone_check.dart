@@ -11,6 +11,12 @@
 // seen; with how the FLAC reached the device and what the player can do for a USB DAC (P7 step
 // 9c). Before the background's part, both FLACs are played again through jackbird's own player
 // (M0: crates/audio over AAudio, rust/src/own.rs). Nothing happens in any other build.
+//
+// The same check may come from the launch intent instead (`--es jackbird.check`, base64 JSON, only
+// while the phone's debugging is on: PlayerChannel.checkAsked), as scripts/dac-check.mjs starts it
+// on a real phone with a USB DAC. One with `dac` runs the DAC's parts (`_Checking.runDac`): songs of
+// several formats through jackbird's own player, bit-perfect asked, one by one, while the script
+// works the phone's volume, then gapless, crossfaded and for minutes; the route each was heard by.
 
 import 'dart:async';
 import 'dart:convert';
@@ -24,13 +30,13 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'src/rust/api/check.dart' as check;
 import 'src/rust/api/library.dart' as engine;
-import 'src/rust/api/library_wire.dart' show PreferencesChange, Track;
+import 'src/rust/api/library_wire.dart' show PreferencesChange, Track, Transition;
 import 'src/rust/api/phone.dart';
 import 'src/rust/api/player.dart' show OutputNow;
 
 /// What the build was made to check (`VITE_JACKBIRD_PHONE_CHECK`'s JSON, mobile.yml).
 class PhoneCheck {
-  const PhoneCheck({required this.address, required this.folder, required this.report, this.deviceFolder});
+  const PhoneCheck({required this.address, required this.folder, required this.report, this.deviceFolder, this.dac});
 
   /// The server.
   final String address;
@@ -44,6 +50,10 @@ class PhoneCheck {
   /// A folder of the phone (its `content://` address), chosen in Android's picker.
   final String? deviceFolder;
 
+  /// The DAC's check (scripts/dac-check.mjs): the songs of the server's folder to play, by their
+  /// paths, and for how long; none: the emulator's check.
+  final Map<String, dynamic>? dac;
+
   /// The check `text` says, or none: empty, or not one.
   static PhoneCheck? parse(String text) {
     if (text.isEmpty) return null;
@@ -54,7 +64,18 @@ class PhoneCheck {
         folder: said['folder'] as String,
         report: said['report'] as String,
         deviceFolder: said['deviceFolder'] as String?,
+        dac: said['dac'] as Map<String, dynamic>?,
       );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The check the launch intent asked for (its JSON in base64), or none.
+  static PhoneCheck? asked(String? base64) {
+    if (base64 == null || base64.isEmpty) return null;
+    try {
+      return parse(utf8.decode(base64Decode(base64)));
     } catch (_) {
       return null;
     }
@@ -64,11 +85,17 @@ class PhoneCheck {
 /// The check this build was made for, if any.
 final PhoneCheck? phoneCheck = PhoneCheck.parse(const String.fromEnvironment('JACKBIRD_PHONE_CHECK'));
 
-/// Runs the check, once the library has started and the app is drawn, if the build was made for one.
+/// Runs the check, once the library has started and the app is drawn, if the build was made for one
+/// or the app was started with one (scripts/dac-check.mjs).
 Future<void> runPhoneCheckIfBuilt(LibraryModel model, PlayerModel player) async {
-  final config = phoneCheck;
+  final config = phoneCheck ?? PhoneCheck.asked(await phoneCheckAsked());
   if (config == null) return;
-  await _Checking(config, model, player).run();
+  final checking = _Checking(config, model, player);
+  if (config.dac case final dac?) {
+    await checking.runDac(dac);
+  } else {
+    await checking.run();
+  }
 }
 
 /// The server's silences, in order: `silence-20s.flac` and its copies (`silence-20s-2.flac`…),
@@ -392,5 +419,200 @@ class _Checking {
       'failures': failures,
       'spectrum': spectral,
     });
+  }
+
+
+  /// The DAC's check (scripts/dac-check.mjs), on a real phone with a USB DAC: the server's songs
+  /// through jackbird's own player with bit-perfect asked, each alone (`each`), while the script
+  /// works the phone's volume (`volume`), as a gapless queue and a crossfaded one (`queue`), and
+  /// for minutes (`long`). Each song's route is noted, and the script told when one sounds (to read
+  /// what Android opened then). The preferences it changes are put back.
+  Future<void> runDac(Map<String, dynamic> dac) async {
+    beacon('started', {'os': Platform.operatingSystemVersion, 'dac': true});
+    final started = DateTime.now();
+    final heartbeat = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => beacon('alive', DateTime.now().difference(started).inSeconds),
+    );
+    final report = <String, Object?>{
+      'userAgent': 'jackbird (Flutter) on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    };
+    final kept = model.preferences;
+    final home = model.home;
+    String? root;
+    List<String> names(String part) => [for (final name in (dac[part] as List<dynamic>? ?? const [])) '$name'];
+    final seconds = (dac['seconds'] as num?)?.toDouble() ?? 5;
+    try {
+      await model.connect(config.address);
+      final me = await until(() => model.account?.me, const Duration(seconds: 20));
+      report['me'] = me == null ? null : {'name': me.name, 'role': me.role.name};
+      final opened = root = await model.openServerFolder(config.folder).timeout(const Duration(seconds: 30));
+      if (opened == null) throw StateError('the server folder did not open');
+      final tracks = {for (final track in await songsOf(opened)) track.relativePath: track};
+      report['tracks'] = tracks.length;
+      Track named(String name) => tracks[name] ?? (throw StateError('no $name in the server folder'));
+      final output = await model.phoneOutput();
+      report['output'] = {'bitPerfectPossible': output.possible, 'usb': output.usb};
+      beacon('output', report['output']);
+      await model.send(const engine.LibraryIntent.clearQueue());
+      await model.prefer(const PreferencesChange(ownPlayer: true, bitPerfect: true, transition: Transition.normal));
+
+      final each = <Object?>[];
+      report['each'] = each;
+      for (final name in names('each')) {
+        each.add(await _observe(opened, [named(name)], part: 'each', seconds: seconds));
+      }
+      // The rest is about the DAC: without one, the songs above went through Android's mixer.
+      if (output.usb == null) throw StateError('no USB DAC connected');
+
+      if (dac['volume'] case final String volume) {
+        report['volume'] = await _volume(opened, named(volume), (dac['volumeSeconds'] as num?)?.toDouble() ?? 30);
+      }
+      final queue = [for (final name in names('queue')) named(name)];
+      if (queue.isNotEmpty) {
+        await model.prefer(const PreferencesChange(transition: Transition.gapless));
+        report['gapless'] = await _observe(opened, queue, part: 'gapless', seconds: seconds);
+        final crossfade = (dac['crossfade'] as num?)?.toDouble() ?? 2;
+        await model.prefer(PreferencesChange(transition: Transition.crossfade, crossfadeSeconds: crossfade));
+        report['crossfade'] = await _observe(opened, queue, part: 'crossfade', seconds: seconds);
+      }
+      final long = [for (final name in names('long')) named(name)];
+      if (long.isNotEmpty) {
+        await model.prefer(const PreferencesChange(transition: Transition.gapless));
+        // Each minute played through, the last too: the underruns are counted over all of them.
+        report['long'] = await _observe(opened, long, part: 'long', seconds: 58);
+      }
+    } catch (error) {
+      report['error'] = '$error';
+    } finally {
+      if (player.playing) await player.toggle();
+      await model.send(const engine.LibraryIntent.clearQueue());
+      // The check's server left: its folder's tab closed, and the server the app had put back.
+      if (root case final root?) await model.send(engine.LibraryIntent.closeRoot(root: root));
+      if (home == null) {
+        model.forgetServer();
+      } else if (home != model.home) {
+        await model.connect(home);
+      }
+      if (kept != null) {
+        await model.prefer(
+          PreferencesChange(
+            ownPlayer: kept.ownPlayer,
+            bitPerfect: kept.bitPerfect,
+            transition: kept.transition,
+            crossfadeSeconds: kept.crossfadeSeconds,
+          ),
+        );
+      }
+    }
+    heartbeat.cancel();
+    debugPrint('JACKBIRD-CHECK ${jsonEncode(report)}');
+    await post(null, report);
+  }
+
+  /// `songs` of `root` played as the app's queue, each followed as it sounds: when it was first
+  /// heard, how far it played, the routes the player said for it (the first once it has played
+  /// half a second, when the script is told), and any failure. Until the last has played `seconds`
+  /// (or stopped), at most each song's 20 s and a minute more; then paused.
+  Future<Map<String, Object?>> _observe(
+    String root,
+    List<Track> songs, {
+    required String part,
+    required double seconds,
+  }) async {
+    await model.send(
+      engine.LibraryIntent.playTracks(
+        root: root,
+        tracks: [for (final song in songs) song.id],
+        at: 0,
+        label: '',
+        toggle: false,
+        shuffle: false,
+      ),
+    );
+    final names = {for (final song in songs) '$root:${song.id}': song.relativePath};
+    final last = '$root:${songs.last.id}';
+    final heard = <String, Map<String, Object?>>{};
+    final failures = <String>{};
+    final clock = Stopwatch()..start();
+    final within = Duration(seconds: 60 + 20 * songs.length + (part == 'long' ? 90 * songs.length : 0));
+    while (clock.elapsed < within) {
+      player.refresh();
+      final now = player.status;
+      if (now?.failed case final failed?) failures.add(failed);
+      final key = now?.key;
+      final name = names[key];
+      if (key != null && name != null) {
+        final song = heard.putIfAbsent(
+          key,
+          () => {'name': name, 'played': 0.0, 'heardAfter': clock.elapsedMilliseconds, 'routes': <String>[]},
+        );
+        if (player.position > (song['played'] as double)) song['played'] = player.position;
+        final route = model.outputNow();
+        if (route != null && player.position > 0) {
+          final said = '${route.format} → ${route.device} · ${route.rate} · ${route.fidelity}';
+          final routes = song['routes'] as List<String>;
+          if (!routes.contains(said)) routes.add(said);
+          if (player.position >= .5 && !song.containsKey('route')) {
+            song['route'] = {
+              'format': route.format,
+              'device': route.device,
+              'rate': route.rate,
+              'fidelity': route.fidelity,
+              'dac': route.dac,
+            };
+            await post('sounding', {'part': part, 'name': name, 'route': song['route']});
+          }
+        }
+      }
+      final end = heard[last];
+      if (end != null && ((end['played'] as double) >= seconds || (!player.playing && (end['played'] as double) > 0))) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (player.playing) await player.toggle();
+    return {
+      'part': part,
+      'songs': [
+        for (final MapEntry(:key, :value) in names.entries) heard[key] ?? {'name': value, 'error': 'not heard'},
+      ],
+      'failures': failures.toList(),
+      'seconds': clock.elapsedMilliseconds / 1000,
+    };
+  }
+
+  /// `song` played while the script works the phone's volume: once it sounds the script is told
+  /// (`volume`), and each fidelity the player says after (`fidelity`: "bit-perfect" at the top of
+  /// the volume, "volume" below it), for `seconds`; then paused.
+  Future<Map<String, Object?>> _volume(String root, Track song, double seconds) async {
+    await model.send(
+      engine.LibraryIntent.playTracks(root: root, tracks: [song.id], at: 0, label: '', toggle: false, shuffle: false),
+    );
+    final key = '$root:${song.id}';
+    final route = await until(() {
+      player.refresh();
+      return player.status?.key == key && player.position > .5 ? model.outputNow() : null;
+    }, const Duration(seconds: 20));
+    if (route == null) {
+      if (player.playing) await player.toggle();
+      return {'error': 'not heard (${player.status?.failed ?? 'no failure said'})'};
+    }
+    await post('volume', {'fidelity': route.fidelity});
+    final said = <Map<String, Object?>>[];
+    String? last;
+    final clock = Stopwatch()..start();
+    while (clock.elapsedMilliseconds < seconds * 1000) {
+      player.refresh();
+      final fidelity = model.outputNow()?.fidelity;
+      if (fidelity != null && fidelity != last) {
+        last = fidelity;
+        said.add({'at': clock.elapsedMilliseconds, 'fidelity': fidelity});
+        await post('fidelity', {'fidelity': fidelity});
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (player.playing) await player.toggle();
+    return {'fidelities': said};
   }
 }

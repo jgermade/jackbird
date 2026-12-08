@@ -6,7 +6,9 @@
 // `pickFolder` is Android's folder picker: the folder chosen is kept (its permission taken for
 // good), and its `content://` address given. `mixer` is jackbird's own player's (M0: crates/audio
 // through AAudio, rust/src/own.rs): the USB DAC's mixer asked for a song's format, without Media3;
-// the phone's volume goes back as the `gain` event while a song goes bit-perfect.
+// the phone's volume goes back as the `gain` event while a song goes bit-perfect. `checkAsked` is
+// the check scripts/dac-check.mjs starts the app with (`--es jackbird.check`), given once, and only
+// while the phone's developer options and debugging are on.
 
 package es.germade.jackbird.flutter
 
@@ -15,6 +17,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import es.germade.jackbird.player.BitPerfect
@@ -269,11 +272,34 @@ class PlayerChannel :
       "folder" -> folder(call, result)
       "mixer" -> mixer(call, result)
       "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
+      "checkAsked" -> result.success(checkAsked())
       else -> result.notImplemented()
     }
   }
 
+  /**
+   * The check the app was started with (`jackbird.check`, scripts/dac-check.mjs), given once; none
+   * unless the phone's developer options and debugging (USB or wireless) are on: otherwise any app
+   * could start jackbird with a check that connects it to a server of its choosing.
+   */
+  private fun checkAsked(): String? {
+    val intent = activity?.activity?.intent ?: return null
+    val asked = intent.getStringExtra(CHECK) ?: return null
+    intent.removeExtra(CHECK)
+    val resolver = context?.contentResolver ?: return null
+    val on = { name: String -> Settings.Global.getInt(resolver, name, 0) == 1 }
+    val debugging = on(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) && (on(Settings.Global.ADB_ENABLED) || on("adb_wifi_enabled"))
+    if (!debugging) {
+      android.util.Log.w("jackbird", "check: asked for, but debugging is off; not run")
+      return null
+    }
+    return asked
+  }
+
   private companion object {
+    /** The launch intent's extra with the check to run (base64 JSON). */
+    const val CHECK = "jackbird.check"
+
     /** The folder picker's request. */
     const val PICK = 0x6a62
 

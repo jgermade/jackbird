@@ -20,7 +20,7 @@
 //! feature ([`PhoneOutput`]).
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use crate::{DeviceSample, Fidelity, Mode, PcmFormat, Route};
 
@@ -171,6 +171,58 @@ impl Ramp {
     }
 }
 
+/// The gaps in the music while a stream plays: the times the pipe ran dry in the middle of it (the
+/// decoder or the download late), and the frames of silence given for them. Shared between the
+/// stream's thread, which counts them ([`Dry`]), and the one that logs them.
+#[derive(Debug, Default)]
+pub struct Gaps {
+    count: AtomicU64,
+    frames: AtomicU64,
+}
+
+impl Gaps {
+    /// How many there were.
+    pub fn count(&self) -> u64 {
+        self.count.load(Ordering::Relaxed)
+    }
+
+    /// The frames of silence given for them.
+    pub fn frames(&self) -> u64 {
+        self.frames.load(Ordering::Relaxed)
+    }
+}
+
+/// Counts the gaps as a stream's buffers are filled. A song's end with nothing after it is not
+/// one (no music comes back), nor is a pause.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Dry {
+    /// Whether music was given since the stream opened.
+    heard: bool,
+    /// Frames of silence given since the music stopped.
+    silent: u64,
+}
+
+impl Dry {
+    /// A buffer of `frames` filled with `taken` frames of music; `paused`: none was asked for.
+    pub fn filled(&mut self, frames: usize, taken: usize, paused: bool, gaps: &Gaps) {
+        if paused {
+            self.silent = 0;
+            return;
+        }
+        if taken > 0 {
+            if self.heard && self.silent > 0 {
+                gaps.count.fetch_add(1, Ordering::Relaxed);
+                gaps.frames.fetch_add(self.silent, Ordering::Relaxed);
+            }
+            self.heard = true;
+            self.silent = 0;
+        }
+        if self.heard && taken < frames {
+            self.silent += (frames - taken) as u64;
+        }
+    }
+}
+
 #[cfg(all(feature = "aaudio", target_os = "android"))]
 pub use android::PhoneOutput;
 
@@ -180,12 +232,13 @@ mod android {
 
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::{Receiver, Sender, channel};
+    use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
     use std::thread::JoinHandle;
+    use std::time::{Duration, Instant};
 
     use jackbird_aaudio::{Config, Sample, Stream};
 
-    use super::{Gain, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of};
+    use super::{Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of};
     use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
 
     /// AAudio's name for a sample the output writes (the phone's output writes no other).
@@ -245,7 +298,7 @@ mod android {
             match opened {
                 Err(message) if taken.is_some() => {
                     // The DAC's format would not open: Android's mixer again, and through it.
-                    eprintln!("jackbird-audio: bit-perfect stream refused ({message}); through Android's mixer");
+                    log::warn!("jackbird-audio: bit-perfect stream refused ({message}); through Android's mixer");
                     let answer = self.mixer.prepare(format.rate, format.channels, &[]);
                     self.start(format, &pipe, &answer, mixed_sample(format.bits))
                 }
@@ -322,7 +375,8 @@ mod android {
     }
 
     /// The stream, kept until told to stop: the pipe's samples written as `sample`, with the
-    /// phone's volume applied while bit-perfect.
+    /// phone's volume applied while bit-perfect. What it opened is logged, then each second its
+    /// underruns and gaps grew, and their totals when it closes (`adb logcat | grep jackbird`).
     #[allow(clippy::too_many_arguments)]
     fn run(
         config: Config,
@@ -337,30 +391,64 @@ mod android {
     ) {
         let mut scratch: Vec<i32> = Vec::new();
         let mut ramp = Ramp::default();
+        let mut dry = Dry::default();
+        let gaps = Arc::new(Gaps::default());
+        let counted = Arc::clone(&gaps);
+        let channels = usize::from(format.channels.max(1));
         let fill = move |bytes: &mut [u8]| {
             let count = bytes.len() / sample.bytes();
             if scratch.len() != count {
                 scratch.resize(count, 0);
             }
-            pipe.pull(&mut scratch);
+            let taken = pipe.pull(&mut scratch);
+            dry.filled(count / channels, taken, pipe.paused(), &counted);
             if exclusive {
                 ramp.apply(&mut scratch, format.channels, gain.get());
             }
             to_device(&scratch, format.bits, sample, bytes);
         };
         let broke = move |message: String| {
-            eprintln!("jackbird-audio: {message}");
+            log::warn!("jackbird-audio: {message}");
             failed.store(true, Ordering::SeqCst);
         };
         let stream = match Stream::open(config, fill, broke).and_then(|stream| stream.start().map(|()| stream)) {
             Ok(stream) => stream,
             Err(message) => {
+                log::warn!("jackbird-audio: the stream did not open: {message}");
                 let _ = ready.send(Err(message));
                 return;
             }
         };
         let _ = ready.send(Ok(()));
-        let _ = stopped.recv();
+        let (size, capacity) = stream.buffer();
+        log::info!(
+            "jackbird-audio: opened rate={} channels={} bits={} sample={sample:?} way={} device={} burst={} buffer={size}/{capacity}",
+            format.rate,
+            format.channels,
+            format.bits,
+            if exclusive { "bit-perfect" } else { "mixer" },
+            stream.device(),
+            stream.burst(),
+        );
+        let opened = Instant::now();
+        let said = |what: &str, stream: &Stream| {
+            format!(
+                "jackbird-audio: {what} seconds={:.1} underruns={} gaps={} gap_frames={}",
+                opened.elapsed().as_secs_f64(),
+                stream.xruns(),
+                gaps.count(),
+                gaps.frames(),
+            )
+        };
+        let mut seen = (0, 0);
+        while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_secs(1)) {
+            let now = (stream.xruns(), gaps.count());
+            if now != seen {
+                seen = now;
+                log::warn!("{}", said("playing", &stream));
+            }
+        }
+        log::info!("{}", said("closed", &stream));
         drop(stream);
     }
 }
@@ -516,5 +604,34 @@ mod tests {
     #[test]
     fn packed_24_bit_samples_are_named_as_androids() {
         assert_eq!(serde_json::to_string(&DeviceSample::I24Packed).unwrap(), "\"24-bit\"");
+    }
+
+    #[test]
+    fn the_music_running_dry_in_the_middle_is_a_gap() {
+        let gaps = Gaps::default();
+        let mut dry = Dry::default();
+        dry.filled(256, 256, false, &gaps);
+        dry.filled(256, 100, false, &gaps);
+        dry.filled(256, 0, false, &gaps);
+        assert_eq!(
+            (gaps.count(), gaps.frames()),
+            (0, 0),
+            "not yet: the music may not come back"
+        );
+        dry.filled(256, 256, false, &gaps);
+        assert_eq!((gaps.count(), gaps.frames()), (1, 156 + 256));
+    }
+
+    #[test]
+    fn silence_before_the_music_a_pause_and_the_end_are_no_gaps() {
+        let gaps = Gaps::default();
+        let mut dry = Dry::default();
+        dry.filled(256, 0, false, &gaps);
+        dry.filled(256, 256, false, &gaps);
+        dry.filled(256, 0, true, &gaps);
+        dry.filled(256, 256, false, &gaps);
+        dry.filled(256, 40, false, &gaps);
+        dry.filled(256, 0, false, &gaps);
+        assert_eq!((gaps.count(), gaps.frames()), (0, 0));
     }
 }
