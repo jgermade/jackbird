@@ -546,6 +546,8 @@
   "output.usb": "USB DAC: {device}",
   "output.noUsb": "No USB DAC connected.",
   "output.offered": "The DAC takes bit-perfect: {formats}",
+  "output.ownPlayer": "jackbird's own player (a test)",
+  "output.ownPlayerHint": "Plays through jackbird's own player, as on a computer, in place of Android's: a test of the way to a USB DAC. It follows \"Bit-perfect to a USB DAC\" above. Meanwhile there are no controls in the notification, and with the app out of sight Android may stop it.",
   "output.fallback": "The last song played embedded: {reason}",
   "service.title": "Service",
   "service.about": "jackbird's service serves your library from this computer, in the background, to the web and to this app.",

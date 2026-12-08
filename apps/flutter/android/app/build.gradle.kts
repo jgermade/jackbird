@@ -38,7 +38,9 @@ android {
 
     defaultConfig {
         applicationId = "es.germade.jackbird"
-        minSdk = flutter.minSdkVersion
+        // Android 8 (API 26), not Flutter's 24: jackbird's own player (rust/src/own.rs, M0) plays
+        // through AAudio, which Android has from 8 on (`libaaudio.so` is linked).
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = appVersionCode
         versionName = appVersion

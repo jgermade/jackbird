@@ -2332,6 +2332,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jackbird-aaudio"
+version = "0.1.0"
+dependencies = [
+ "ndk",
+]
+
+[[package]]
 name = "jackbird-api"
 version = "0.1.0"
 dependencies = [
@@ -2346,6 +2353,7 @@ version = "0.1.0"
 dependencies = [
  "coreaudio-rs",
  "cpal",
+ "jackbird-aaudio",
  "jackbird-mp4",
  "md-5",
  "rubato",

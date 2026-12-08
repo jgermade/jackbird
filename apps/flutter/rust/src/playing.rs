@@ -11,13 +11,16 @@
 //! bridge to send once it has delivered them; what the player's thread hears is told at once.
 //!
 //! What sounds is a [`Sound`]: `jackbird-audio`'s `Player` on the desktop, and on Android the
-//! phone's own player (Media3, `crate::phone`; P6 step 6), driven the same way.
+//! phone's own player (Media3, `crate::phone`; P6 step 6), driven the same way; or there, with
+//! Preferences' "jackbird's own player" on, `jackbird-audio`'s through AAudio (`crate::own`, M0),
+//! the two behind a [`Switched`].
 
 use jackbird_audio::Transition as Way;
 use jackbird_ui_engine::domain::output::{OutputKind, OutputMode, OutputSettings, settings_for};
 use jackbird_ui_engine::domain::transition::Transition;
 use jackbird_ui_engine::library::{Intent, PlayerAct, QueueView, key_of};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
@@ -107,6 +110,14 @@ pub trait Sound: Send + Sync {
     fn configure(&self, _settings: &OutputSettings) {}
     /// Bit-perfect to a USB DAC or not (the phone's player); nothing for the desktop's.
     fn set_bit_perfect(&self, _on: bool) {}
+    /// jackbird's own player in place of the phone's ([`Switched`]); nothing for a sound that has
+    /// one player only.
+    fn set_own_player(&self, _on: bool) {}
+    /// The formats the USB DAC takes bit-perfect, as the sound was told last ("": none told, or
+    /// a sound that is not told).
+    fn dac_offers(&self) -> String {
+        String::new()
+    }
 }
 
 /// A sound shared (the phone's: also told what its player says).
@@ -144,6 +155,196 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
     fn set_bit_perfect(&self, on: bool) {
         (**self).set_bit_perfect(on);
     }
+    fn set_own_player(&self, on: bool) {
+        (**self).set_own_player(on);
+    }
+    fn dac_offers(&self) -> String {
+        (**self).dac_offers()
+    }
+}
+
+/// What `jackbird-audio`'s player says, as a sound says it.
+pub(crate) fn heard_of(event: jackbird_audio::Event) -> Heard {
+    match event {
+        jackbird_audio::Event::Started { key, .. } => Heard::Started { key },
+        jackbird_audio::Event::Ended { key } => Heard::Ended { key },
+        jackbird_audio::Event::Failed { key, message } => Heard::Failed { key, message },
+    }
+}
+
+/// Where `jackbird-audio`'s player is, as a sound says it.
+pub(crate) fn sounding_of(status: jackbird_audio::Status) -> Sounding {
+    Sounding {
+        key: status.key,
+        playing: status.playing,
+        position: status.position,
+        duration: status.duration,
+        codec: status.codec,
+        rate: status.format.map_or(0, |format| format.rate),
+        bits: status.format.map_or(0, |format| format.bits),
+        route: status.route.map(|route| Reaching {
+            device: route.device,
+            rate: route.rate,
+            fidelity: match route.fidelity {
+                jackbird_audio::Fidelity::BitPerfect => "bit-perfect",
+                jackbird_audio::Fidelity::Mixer => "mixer",
+                jackbird_audio::Fidelity::Converted => "converted",
+            },
+            dac: route.dac,
+        }),
+    }
+}
+
+/// What [`Switched`] keeps of what its sounds were told, for the one switched to.
+#[derive(Default)]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+struct Given {
+    /// The song loaded (its file and key).
+    loaded: Option<(PathBuf, String)>,
+    /// The one handed to follow it.
+    next: Option<(PathBuf, String)>,
+    /// Whether it was to play (not paused, not ended, not failed).
+    playing: bool,
+}
+
+/// Two sounds, one of them sounding: on Android, the phone's player (Media3) and jackbird's own
+/// (`crate::own`, M0), switched by Preferences' "jackbird's own player". What they are told goes
+/// to the one sounding; how songs follow, and bit-perfect or not, to both. The song loaded and
+/// the one after it are kept: switched, the other sound loads them where the first was (the
+/// second it said, playing if it was to), and the first stops. What the one not sounding says
+/// is not heard.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub struct Switched {
+    /// The phone's and the own player's, in that order.
+    sounds: [Box<dyn Sound>; 2],
+    /// Whether the own player sounds.
+    own: Arc<AtomicBool>,
+    told: Arc<Mutex<Given>>,
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+impl Switched {
+    /// The phone's sound and the own one, as `phone` and `own` make them (given what to tell
+    /// they hear), telling `hear` what the one sounding hears; the phone's sounds first.
+    pub fn new(
+        phone: impl FnOnce(Hear) -> Box<dyn Sound>,
+        own: impl FnOnce(Hear) -> Box<dyn Sound>,
+        hear: Hear,
+    ) -> Switched {
+        let hear: Arc<Hear> = Arc::new(hear);
+        let on = Arc::new(AtomicBool::new(false));
+        let told = Arc::new(Mutex::new(Given::default()));
+        let heard = |mine: bool| -> Hear {
+            let (hear, on, told) = (Arc::clone(&hear), Arc::clone(&on), Arc::clone(&told));
+            Box::new(move |event| {
+                if on.load(Ordering::SeqCst) != mine {
+                    return;
+                }
+                {
+                    let mut told = held(&told);
+                    let is = |song: &Option<(PathBuf, String)>, key: &String| {
+                        song.as_ref().is_some_and(|(_, song)| song == key)
+                    };
+                    match &event {
+                        // The next song began by itself: it is the one loaded now.
+                        Heard::Started { key } if is(&told.next, key) => told.loaded = told.next.take(),
+                        Heard::Ended { key } | Heard::Failed { key, .. } if is(&told.loaded, key) => {
+                            told.playing = false;
+                        }
+                        _ => {}
+                    }
+                }
+                hear(event);
+            })
+        };
+        let sounds = [phone(heard(false)), own(heard(true))];
+        Switched { sounds, own: on, told }
+    }
+
+    /// The sound sounding.
+    fn sounding(&self) -> &dyn Sound {
+        &*self.sounds[usize::from(self.own.load(Ordering::SeqCst))]
+    }
+}
+
+impl Sound for Switched {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool) {
+        {
+            let mut told = held(&self.told);
+            told.loaded = Some((file.to_path_buf(), key.to_string()));
+            told.next = None;
+            told.playing = play;
+        }
+        self.sounding().load(file, key, at, play);
+    }
+    fn set_next(&self, next: Option<(&Path, &str)>) {
+        held(&self.told).next = next.map(|(file, key)| (file.to_path_buf(), key.to_string()));
+        self.sounding().set_next(next);
+    }
+    fn play(&self) {
+        held(&self.told).playing = true;
+        self.sounding().play();
+    }
+    fn pause(&self) {
+        held(&self.told).playing = false;
+        self.sounding().pause();
+    }
+    fn stop(&self) {
+        *held(&self.told) = Given::default();
+        self.sounding().stop();
+    }
+    fn seek(&self, seconds: f64) {
+        self.sounding().seek(seconds);
+    }
+    fn set_transition(&self, way: Way) {
+        for sound in &self.sounds {
+            sound.set_transition(way);
+        }
+    }
+    fn status(&self) -> Sounding {
+        self.sounding().status()
+    }
+    fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
+        self.sounding().spectrum()
+    }
+    fn configure(&self, settings: &OutputSettings) {
+        for sound in &self.sounds {
+            sound.configure(settings);
+        }
+    }
+    fn set_bit_perfect(&self, on: bool) {
+        for sound in &self.sounds {
+            sound.set_bit_perfect(on);
+        }
+    }
+    fn set_own_player(&self, on: bool) {
+        let was = self.sounding();
+        if self.own.load(Ordering::SeqCst) == on {
+            return;
+        }
+        let now = was.status();
+        // From now on what the first says is not heard; it stops.
+        self.own.store(on, Ordering::SeqCst);
+        was.stop();
+        let (loaded, next, playing) = {
+            let told = held(&self.told);
+            (told.loaded.clone(), told.next.clone(), told.playing)
+        };
+        let Some((file, key)) = loaded else { return };
+        let at = if now.key.as_ref() == Some(&key) {
+            now.position
+        } else {
+            0.0
+        };
+        let sound = self.sounding();
+        sound.load(&file, &key, at, playing);
+        if let Some((file, key)) = &next {
+            sound.set_next(Some((file, key)));
+        }
+    }
+    fn dac_offers(&self) -> String {
+        self.sounding().dac_offers()
+    }
 }
 
 /// `jackbird-audio`'s player, as the desktop plays.
@@ -174,26 +375,7 @@ impl Sound for Device {
         self.0.set_transition(way);
     }
     fn status(&self) -> Sounding {
-        let status = self.0.status();
-        Sounding {
-            key: status.key,
-            playing: status.playing,
-            position: status.position,
-            duration: status.duration,
-            codec: status.codec,
-            rate: status.format.map_or(0, |format| format.rate),
-            bits: status.format.map_or(0, |format| format.bits),
-            route: status.route.map(|route| Reaching {
-                device: route.device,
-                rate: route.rate,
-                fidelity: match route.fidelity {
-                    jackbird_audio::Fidelity::BitPerfect => "bit-perfect",
-                    jackbird_audio::Fidelity::Mixer => "mixer",
-                    jackbird_audio::Fidelity::Converted => "converted",
-                },
-                dac: route.dac,
-            }),
-        }
+        sounding_of(self.0.status())
     }
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         self.0.spectrum()
@@ -235,6 +417,8 @@ struct State {
     output: Option<OutputSettings>,
     /// Bit-perfect to a USB DAC, as the player was told last (none: not told yet).
     bit_perfect: Option<bool>,
+    /// jackbird's own player, as the player was told last (none: not told yet).
+    own_player: Option<bool>,
 }
 
 /// Where the player is, as the app draws it.
@@ -287,15 +471,11 @@ impl Playing {
     /// [`Playing::with`] does.
     #[cfg(not(target_os = "android"))]
     pub fn start(outputs: jackbird_audio::Outputs, files: Files, tell: Tell) -> Arc<Playing> {
-        use jackbird_audio::{Event, Player, Settings};
+        use jackbird_audio::{Player, Settings};
         Playing::with(
             |hear| {
                 Box::new(Device(Player::new(outputs, Settings::default(), move |event| {
-                    hear(match event {
-                        Event::Started { key, .. } => Heard::Started { key },
-                        Event::Ended { key } => Heard::Ended { key },
-                        Event::Failed { key, message } => Heard::Failed { key, message },
-                    });
+                    hear(heard_of(event));
                 })))
             },
             files,
@@ -568,6 +748,20 @@ impl Playing {
         if was != Some(on) {
             self.player.set_bit_perfect(on);
         }
+    }
+
+    /// Preferences' "jackbird's own player" (M0), as [`Playing::bit_perfect`]: the player told
+    /// once the preferences first come, then when it changes.
+    pub fn own_player(&self, on: bool) {
+        let was = held(&self.state).own_player.replace(on);
+        if was != Some(on) {
+            self.player.set_own_player(on);
+        }
+    }
+
+    /// The formats the USB DAC takes bit-perfect, as the player was told last ("": none).
+    pub fn dac_offers(&self) -> String {
+        self.player.dac_offers()
     }
 
     /// Where it is.

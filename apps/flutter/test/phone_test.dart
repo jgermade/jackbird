@@ -57,6 +57,30 @@ void main() {
     sent(const PhoneCall.setOutput(bitPerfect: true), 'setOutput', {'bitPerfect': true});
   });
 
+  test("jackbird's own player's mixer and the phone's volume, as the plugin takes and gives them", () {
+    sent(
+      PhoneCall.mixer(id: BigInt.from(7), rate: 96000, channels: 2, samples: const ['24-bit', '32-bit', 'float']),
+      'mixer',
+      {
+        'rate': 96000,
+        'channels': 2,
+        'samples': ['24-bit', '32-bit', 'float'],
+      },
+    );
+    expect(
+      phoneMixerOf({'taken': '24-bit', 'device': 'KA11', 'deviceId': 12, 'usb': true, 'offered': '24-bit/96.0'}),
+      const PhoneMixer(taken: '24-bit', device: 'KA11', deviceId: 12, usb: true, offered: '24-bit/96.0'),
+    );
+    // No answer, or a failed one: through Android's mixer.
+    const mixer = PhoneMixer(device: 'Android', deviceId: -1, usb: false, offered: '');
+    expect(phoneMixerOf(null), mixer);
+    expect(phoneMixerOf({'device': ''}), mixer);
+    expect(phoneGainOf({'event': 'gain', 'gain': 0.25}), 0.25);
+    expect(phoneGainOf({'event': 'gain', 'gain': 1}), 1.0);
+    expect(phoneGainOf({'event': 'state', 'gain': 1}), isNull);
+    expect(phoneGainOf('gain'), isNull);
+  });
+
   test("the player's events, as PhonePlayer says them", () {
     expect(
       phoneEventOf({

@@ -347,6 +347,14 @@ if (platform === "android") {
   // The Flutter app's (P7 step 9c): what its player can do for a USB DAC, and how the FLAC reached the
   // device; said, not judged (an emulator has no DAC).
   if (report.output) console.log(`phone-check: output ${JSON.stringify(report.output)}, the FLAC's way ${JSON.stringify(report.played?.route ?? null)}`);
+  // The Flutter app's own player (M0: crates/audio over AAudio): both FLACs played through it, the phone
+  // folder's from its content:// address, through Android's mixer (no DAC here).
+  if (report.own !== undefined) {
+    const own = report.own;
+    const through = (one) => one && !one.error && one.played > 0 && one.route?.device === "Android" && one.route?.fidelity !== "bit-perfect";
+    if (!through(own) || (report.device?.picked && !through(own.device))) problems.push(`jackbird's own player: ${JSON.stringify(own)}`);
+    else console.log(`phone-check: jackbird's own player played both FLACs, ${JSON.stringify(own.route)}`);
+  }
 }
 if (problems.length > 0) {
   showLog();

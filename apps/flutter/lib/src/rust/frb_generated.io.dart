@@ -212,6 +212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PhoneEvent dco_decode_box_autoadd_phone_event(dynamic raw);
 
   @protected
+  PhoneMixer dco_decode_box_autoadd_phone_mixer(dynamic raw);
+
+  @protected
   PhoneRoute dco_decode_box_autoadd_phone_route(dynamic raw);
 
   @protected
@@ -902,6 +905,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PhoneEvent dco_decode_phone_event(dynamic raw);
 
   @protected
+  PhoneMixer dco_decode_phone_mixer(dynamic raw);
+
+  @protected
   PhoneRoute dco_decode_phone_route(dynamic raw);
 
   @protected
@@ -1077,6 +1083,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TreeRowKind dco_decode_tree_row_kind(dynamic raw);
+
+  @protected
+  int dco_decode_u_16(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -1305,6 +1314,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneEvent sse_decode_box_autoadd_phone_event(SseDeserializer deserializer);
+
+  @protected
+  PhoneMixer sse_decode_box_autoadd_phone_mixer(SseDeserializer deserializer);
 
   @protected
   PhoneRoute sse_decode_box_autoadd_phone_route(SseDeserializer deserializer);
@@ -2107,6 +2119,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PhoneEvent sse_decode_phone_event(SseDeserializer deserializer);
 
   @protected
+  PhoneMixer sse_decode_phone_mixer(SseDeserializer deserializer);
+
+  @protected
   PhoneRoute sse_decode_phone_route(SseDeserializer deserializer);
 
   @protected
@@ -2286,6 +2301,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TreeRowKind sse_decode_tree_row_kind(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -2608,6 +2626,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_phone_event(
     PhoneEvent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_phone_mixer(
+    PhoneMixer self,
     SseSerializer serializer,
   );
 
@@ -3632,6 +3656,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_phone_event(PhoneEvent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_phone_mixer(PhoneMixer self, SseSerializer serializer);
+
+  @protected
   void sse_encode_phone_route(PhoneRoute self, SseSerializer serializer);
 
   @protected
@@ -3825,6 +3852,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_tree_row_kind(TreeRowKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

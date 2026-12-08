@@ -346,6 +346,7 @@ Preferences preferences({
   OutputKind output = OutputKind.shared,
   String outputDevice = '',
   bool bitPerfect = false,
+  bool ownPlayer = false,
 }) => Preferences(
   tone: tone,
   language: language,
@@ -361,6 +362,7 @@ Preferences preferences({
   output: output,
   outputDevice: outputDevice,
   bitPerfect: bitPerfect,
+  ownPlayer: ownPlayer,
   renamePattern: '%track% - %title%',
   renameDirection: Direction.toName,
   dropPattern: '%artist%/%year% - %album%/%track% %title%',

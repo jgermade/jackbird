@@ -36,6 +36,14 @@ import java.nio.ByteOrder
 /** How a song goes to the device: its name, bit-perfect or not, at what rate and sample, and what the device offers. */
 data class Way(val device: String, val bitPerfect: Boolean, val rate: Int, val sample: String, val offered: String)
 
+/**
+ * What Android's mixer took for jackbird's own player (`BitPerfect.mixerFor`): the sample it takes
+ * bit-perfect (by name: "16-bit", "24-bit", "32-bit", "float"; none: through Android's mixer), the
+ * device's name ("Android" for the phone's own), the USB DAC's id (-1: none), whether one is
+ * connected, and what it offers bit-perfect.
+ */
+data class Mixed(val taken: String?, val device: String, val deviceId: Int, val usb: Boolean, val offered: String)
+
 /** What the sink writes to the AudioTrack: the decoder's float, or integers for a DAC that takes only those. */
 enum class Output { FLOAT, INT16, INT32 }
 
@@ -158,6 +166,58 @@ object BitPerfect {
       manager.clearPreferredMixerAttributes(attributes, usb)
       report(Way(device, false, format.sampleRate, sample, described))
     }
+  }
+
+  /** Android's encoding for a sample's name, as `sampleName` writes it; none for another. */
+  fun encodingOf(name: String): Int? = when (name) {
+    "16-bit" -> AudioFormat.ENCODING_PCM_16BIT
+    "24-bit" -> AudioFormat.ENCODING_PCM_24BIT_PACKED
+    "32-bit" -> AudioFormat.ENCODING_PCM_32BIT
+    "float" -> AudioFormat.ENCODING_PCM_FLOAT
+    else -> null
+  }
+
+  /**
+   * The first of `samples` (by name, best first) offered bit-perfect at `rate` and `channels`, and
+   * its place among the offered: none when the DAC offers none of them.
+   */
+  fun first(offered: List<Triple<Int, Int, Int>>, rate: Int, channels: Int, samples: List<String>): Pair<String, Int>? =
+    samples.firstNotNullOfOrNull { name ->
+      encodingOf(name)?.let { encoding -> choose(offered, rate, channels, encoding)?.let { name to it } }
+    }
+
+  /**
+   * The mixer for jackbird's own player (crates/audio's phone output, M0;
+   * RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-07 22:40), without Media3: the USB
+   * DAC's mixer set to the first of `samples` it offers bit-perfect at `rate` and `channels`, else
+   * Android's own mixer again (with `samples` empty, always). The phone's volume is followed while
+   * it goes bit-perfect (Volume.kt). The state Media3's sink keeps (`output`, `exclusive`, `way`)
+   * is not touched.
+   */
+  fun mixerFor(context: Context, rate: Int, channels: Int, samples: List<String>): Mixed {
+    Volume.stop()
+    val manager = context.getSystemService(AudioManager::class.java) ?: return Mixed(null, "Android", -1, false, "")
+    val usb = usbDevice(context)
+    val device = usb?.productName?.toString() ?: "Android"
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || usb == null) {
+      return Mixed(null, device, -1, usb != null, "")
+    }
+    val all = manager.getSupportedMixerAttributes(usb).filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
+    val offered = all.map { Triple(it.format.sampleRate, it.format.channelCount, it.format.encoding) }
+    val described = offered.map { (offeredRate, _, enc) -> "${sampleName(enc)}/${offeredRate / 1000.0}" }.distinct().joinToString(", ")
+    val found = first(offered, rate, channels, samples)
+    if (found != null && manager.setPreferredMixerAttributes(attributes, usb, all[found.second])) {
+      Volume.follow(context, usb)
+      Log.i(TAG, "bit-perfect (own player): ${found.first} at $rate/${channels}ch to $device")
+      return Mixed(found.first, device, usb.id, true, described)
+    }
+    if (found != null) {
+      Log.w(TAG, "bit-perfect (own player): Android refused the mixer's format ${all[found.second]}")
+    } else if (samples.isNotEmpty()) {
+      Log.i(TAG, "bit-perfect (own player): the DAC offers none of $samples at $rate/${channels}ch (it offers $described)")
+    }
+    manager.clearPreferredMixerAttributes(attributes, usb)
+    return Mixed(null, device, usb.id, true, described)
   }
 
   private const val TAG = "jackbird"

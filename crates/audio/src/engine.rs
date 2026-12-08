@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::convert::Converter;
 use crate::spectrum::{SIZE, Spectrum};
-use crate::{Fidelity, Mode, Output, Outputs, PcmFormat, Pipe, Route, Settings, Source, Transition};
+use crate::{Fidelity, Mode, Open, Output, Outputs, PcmFormat, Pipe, Route, Settings, Source, Transition};
 
 /// What the player tells the interface.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -120,6 +120,8 @@ struct Info {
 
 struct Engine {
     outputs: Outputs,
+    /// How a song's file is opened (its path, or what an embedder makes of it).
+    open: Open,
     settings: Settings,
     output: Option<Box<dyn Output>>,
     pipe: Arc<Mutex<Option<Arc<Pipe>>>>,
@@ -181,7 +183,7 @@ impl Engine {
         if song.source.is_some() {
             return true;
         }
-        match Source::open(&song.path) {
+        match (self.open)(&song.path) {
             Ok(source) => {
                 self.infos.push_back(Info {
                     serial: song.serial,
@@ -738,11 +740,23 @@ pub struct Player {
 impl Player {
     /// A player that opens its outputs with `outputs` and tells `events` what happens.
     pub fn new(outputs: Outputs, settings: Settings, events: impl Fn(Event) + Send + 'static) -> Player {
+        Player::opening(outputs, settings, events, Box::new(Source::open))
+    }
+
+    /// A player as [`Player::new`]'s, whose songs' files `open` opens: on Android, a phone's
+    /// folder's song has only its `content://` address, and its file is opened by the system.
+    pub fn opening(
+        outputs: Outputs,
+        settings: Settings,
+        events: impl Fn(Event) + Send + 'static,
+        open: Open,
+    ) -> Player {
         let (commands, receiver) = channel();
         let status = Arc::new(Mutex::new(Status::default()));
         let pipe = Arc::new(Mutex::new(None));
         let engine = Engine {
             outputs,
+            open,
             settings,
             output: None,
             pipe: Arc::clone(&pipe),

@@ -4,20 +4,25 @@
 // (rust/src/tree.rs) send their calls through Dart (lib/engine/phone.dart) on the `jackbird/player`
 // channel; what the player says goes back on `jackbird/player/events` as `{ event, …fields }`.
 // `pickFolder` is Android's folder picker: the folder chosen is kept (its permission taken for
-// good), and its `content://` address given.
+// good), and its `content://` address given. `mixer` is jackbird's own player's (M0: crates/audio
+// through AAudio, rust/src/own.rs): the USB DAC's mixer asked for a song's format, without Media3;
+// the phone's volume goes back as the `gain` event while a song goes bit-perfect.
 
 package es.germade.jackbird.flutter
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.os.Handler
 import android.os.Looper
+import es.germade.jackbird.player.BitPerfect
 import es.germade.jackbird.player.Folders
 import es.germade.jackbird.player.Found
 import es.germade.jackbird.player.PhonePlayer
 import es.germade.jackbird.player.Song
+import es.germade.jackbird.player.Volume
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -38,6 +43,9 @@ class PlayerChannel :
   /** The phone's folders, worked on one call at a time off the main thread. */
   private var folders: Folders? = null
   private val worker = Executors.newSingleThreadExecutor()
+  /** The own player's mixer requests, apart from the folders' (a long walk does not hold them). */
+  private val mixing = Executors.newSingleThreadExecutor()
+  private var context: Context? = null
   private var activity: ActivityPluginBinding? = null
   /** The picker's call, answered when the person has chosen (or not). */
   private var picking: MethodChannel.Result? = null
@@ -47,7 +55,9 @@ class PlayerChannel :
   private var player: PhonePlayer? = null
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    context = binding.applicationContext
     folders = Folders(binding.applicationContext.contentResolver)
+    Volume.onGain = { gain -> main.post { sink?.success(mapOf("event" to "gain", "gain" to gain.toDouble())) } }
     player = PhonePlayer(binding.applicationContext) { event, fields ->
       // Told on whatever thread the player says it; the channel is the main thread's.
       main.post { sink?.success(fields + ("event" to event)) }
@@ -57,6 +67,7 @@ class PlayerChannel :
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    Volume.onGain = null
     calls?.setMethodCallHandler(null)
     events?.setStreamHandler(null)
     calls = null
@@ -167,10 +178,40 @@ class PlayerChannel :
             emptyMap()
           }
           "address" -> mapOf("text" to folders.address(tree, path))
+          // A song's file by its `content://` address (`path`), for jackbird's own player.
+          "media" -> mapOf("fd" to folders.detachAddress(path))
           else -> mapOf("error" to "$method is not a folder's call")
         }
       } catch (error: Exception) {
         mapOf("error" to (error.message ?: error.toString()), "missing" to (error is FileNotFoundException))
+      }
+      main.post { result.success(answer) }
+    }
+  }
+
+  /**
+   * jackbird's own player's mixer (rust/src/own.rs): `{ rate, channels, samples }` (the samples by
+   * name, best first; none: Android's own mixer), answered `{ taken, device, deviceId, usb, offered }`.
+   */
+  private fun mixer(call: MethodCall, result: MethodChannel.Result) {
+    val context = context ?: return result.error("gone", "the plugin is not attached", null)
+    val rate = call.argument<Int>("rate") ?: 0
+    val channels = call.argument<Int>("channels") ?: 0
+    val samples = call.argument<List<String>>("samples").orEmpty()
+    mixing.execute {
+      val answer: Map<String, Any?> = try {
+        val mixed = BitPerfect.mixerFor(context, rate, channels, samples)
+        mapOf(
+          "taken" to mixed.taken,
+          "device" to mixed.device,
+          "deviceId" to mixed.deviceId,
+          "usb" to mixed.usb,
+          "offered" to mixed.offered,
+        )
+      } catch (error: Exception) {
+        // The mixer's preference is a nicety: the song goes through Android's mixer.
+        android.util.Log.w("jackbird", "bit-perfect (own player): could not set the mixer's format", error)
+        mapOf("device" to "Android", "deviceId" to -1, "usb" to false, "offered" to "")
       }
       main.post { result.success(answer) }
     }
@@ -226,6 +267,7 @@ class PlayerChannel :
       "spectrum" -> player.spectrum { answer -> done(answer.map { fields -> fields?.let { binsAsBytes(it) } }) }
       "outputInfo" -> result.success(player.outputInfo())
       "folder" -> folder(call, result)
+      "mixer" -> mixer(call, result)
       "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
       else -> result.notImplemented()
     }

@@ -546,6 +546,8 @@
   "output.usb": "DAC USB: {device}",
   "output.noUsb": "No hay ningún DAC USB conectado.",
   "output.offered": "El DAC admite bit-perfect: {formats}",
+  "output.ownPlayer": "Reproductor propio de jackbird (una prueba)",
+  "output.ownPlayerHint": "Reproduce con el reproductor propio de jackbird, como en un ordenador, en lugar del de Android: una prueba del camino hasta un DAC USB. Sigue a «Bit-perfect a un DAC USB», arriba. Mientras tanto no hay controles en la notificación, y con la app fuera de la vista Android puede pararlo.",
   "output.fallback": "La última canción sonó por la salida embebida: {reason}",
   "service.title": "Servicio",
   "service.about": "El servicio de jackbird sirve tu biblioteca desde este ordenador, en segundo plano, a la web y a esta app.",

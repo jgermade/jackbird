@@ -278,6 +278,10 @@ impl Sound for Phone {
         (self.calls)(PhoneCall::SetOutput { bit_perfect: on });
     }
 
+    fn dac_offers(&self) -> String {
+        self.offered()
+    }
+
     fn spectrum(&self) -> Option<(Vec<u8>, u32)> {
         let kept = held(&self.kept);
         let bins = kept.bins.clone()?;

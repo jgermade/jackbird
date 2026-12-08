@@ -1,0 +1,516 @@
+//! An Android phone's output (M0, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-07
+//! 22:40): jackbird's own player to the phone through AAudio (`jackbird-aaudio`), bit-perfect to a
+//! USB DAC when Android's mixer takes the song's format.
+//!
+//! - **Before each opening** the output asks its embedder (the app, which asks Android in Kotlin:
+//!   `AudioManager.setPreferredMixerAttributes`) for the USB DAC's mixer in one of the formats that
+//!   carry the song as it is, best first ([`bit_perfect_samples`]). Android answers with the one it
+//!   took, or none ([`MixerAnswer`]).
+//! - **Taken**: the stream opens in that format at the song's rate and channels, on the DAC:
+//!   bit-perfect.
+//! - **Not taken** (no DAC, Android before 14, the setting off, a format the DAC does not offer):
+//!   it opens through Android's mixer, in a format that carries the song's depth
+//!   ([`mixed_sample`]). Android converts the rate itself, so the song is never converted here.
+//! - **The volume**: while bit-perfect, Android applies none, so the output applies the phone's as
+//!   its embedder tells it ([`Gain`]), ramped across a buffer when it changes ([`Ramp`]). At the
+//!   top step the gain is 1, and the samples go untouched.
+//!
+//! What is pure (the formats asked for, the sample through the mixer, the route said, the gain
+//! applied) is built everywhere and tested; the stream is Android's alone, behind the `aaudio`
+//! feature ([`PhoneOutput`]).
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use crate::{DeviceSample, Fidelity, Mode, PcmFormat, Route};
+
+/// What Android's mixer is asked for, and answers (the app's side, in Kotlin).
+pub trait Mixer: Send + Sync {
+    /// Asks for a USB DAC's mixer in the first of `samples` it offers bit-perfect at `rate` and
+    /// `channels`; with none (empty), Android's own mixer again.
+    fn prepare(&self, rate: u32, channels: u16, samples: &[DeviceSample]) -> MixerAnswer;
+}
+
+/// Android's answer to [`Mixer::prepare`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MixerAnswer {
+    /// The format the DAC's mixer took, bit-perfect; none: through Android's mixer.
+    pub taken: Option<DeviceSample>,
+    /// The device's name: the USB DAC's, or "Android" for the phone's own output.
+    pub device: String,
+    /// The DAC's id, to open the stream on (`AudioDeviceInfo.getId()`); none: where Android
+    /// routes media.
+    pub device_id: Option<i32>,
+    /// Whether a USB DAC is connected.
+    pub usb: bool,
+}
+
+/// The formats a song of `bits` reaches a DAC in unchanged, best first: its own depth, then wider
+/// integers, then float (exact for up to 24 bits). A song of more than 24 bits goes in 32-bit
+/// integers alone.
+pub fn bit_perfect_samples(bits: u32) -> Vec<DeviceSample> {
+    if bits <= 16 {
+        vec![
+            DeviceSample::I16,
+            DeviceSample::I24Packed,
+            DeviceSample::I32,
+            DeviceSample::F32,
+        ]
+    } else if bits <= 24 {
+        vec![DeviceSample::I24Packed, DeviceSample::I32, DeviceSample::F32]
+    } else {
+        vec![DeviceSample::I32]
+    }
+}
+
+/// The format a song of `bits` goes to Android's mixer in: 16-bit integers for a song of up to 16,
+/// float (which carries up to 24) for the others. Both are AAudio's on every Android it runs on.
+pub fn mixed_sample(bits: u32) -> DeviceSample {
+    if bits <= 16 {
+        DeviceSample::I16
+    } else {
+        DeviceSample::F32
+    }
+}
+
+/// How a song of `format` reaches the device, written in `sample`, after Android's `answer`.
+pub fn route_of(format: PcmFormat, answer: &MixerAnswer, sample: DeviceSample) -> Route {
+    let device = if answer.device.is_empty() {
+        "Android".to_string()
+    } else {
+        answer.device.clone()
+    };
+    if answer.taken == Some(sample) {
+        return Route {
+            device,
+            mode: Mode::Exclusive,
+            rate: format.rate,
+            sample,
+            fidelity: Fidelity::BitPerfect,
+            dac: answer.usb,
+        };
+    }
+    Route {
+        device,
+        mode: Mode::Shared,
+        rate: format.rate,
+        sample,
+        fidelity: if sample.carries(format.bits) {
+            Fidelity::Mixer
+        } else {
+            Fidelity::Converted
+        },
+        dac: answer.usb,
+    }
+}
+
+/// The phone's media volume as a gain from 0 to 1, shared between the app, which sets it as it
+/// changes, and the output's stream, which applies it while bit-perfect.
+#[derive(Clone, Debug)]
+pub struct Gain(Arc<AtomicU32>);
+
+impl Default for Gain {
+    fn default() -> Self {
+        Gain(Arc::new(AtomicU32::new(1f32.to_bits())))
+    }
+}
+
+impl Gain {
+    /// At its top: 1, the samples untouched.
+    pub fn new() -> Gain {
+        Gain::default()
+    }
+
+    /// Sets it, kept within 0 and 1 (a value that is not a number is silence).
+    pub fn set(&self, gain: f32) {
+        let gain = if gain.is_nan() { 0.0 } else { gain.clamp(0.0, 1.0) };
+        self.0.store(gain.to_bits(), Ordering::Relaxed);
+    }
+
+    /// What it is now.
+    pub fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+}
+
+/// The gain applied to a stream's samples, buffer after buffer: a change is ramped across the
+/// next buffer from the last one's, so a step of the volume does not click.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ramp {
+    /// The gain the last buffer ended at; none before the first.
+    applied: Option<f32>,
+}
+
+impl Ramp {
+    /// `samples` (interleaved over `channels`) times `gain`, ramped from the last buffer's. At a
+    /// gain of 1 held through the buffer, nothing is touched.
+    pub fn apply(&mut self, samples: &mut [i32], channels: u16, gain: f32) {
+        let from = self.applied.unwrap_or(gain);
+        self.applied = Some(gain);
+        if from == 1.0 && gain == 1.0 {
+            return;
+        }
+        let channels = usize::from(channels.max(1));
+        let frames = samples.len() / channels;
+        let last = frames.saturating_sub(1).max(1) as f64;
+        let (from, to) = (f64::from(from), f64::from(gain));
+        for (frame, values) in samples.chunks_mut(channels).enumerate() {
+            let at = if from == to {
+                to
+            } else {
+                from + (to - from) * (frame as f64 / last).min(1.0)
+            };
+            for value in values {
+                *value = (f64::from(*value) * at).round() as i32;
+            }
+        }
+    }
+}
+
+#[cfg(all(feature = "aaudio", target_os = "android"))]
+pub use android::PhoneOutput;
+
+#[cfg(all(feature = "aaudio", target_os = "android"))]
+mod android {
+    //! The stream: AAudio's, opened on a thread of its own, which keeps it until told to stop.
+
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::{Receiver, Sender, channel};
+    use std::thread::JoinHandle;
+
+    use jackbird_aaudio::{Config, Sample, Stream};
+
+    use super::{Gain, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of};
+    use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
+
+    /// AAudio's name for a sample the output writes (the phone's output writes no other).
+    fn aaudio(sample: DeviceSample) -> Option<Sample> {
+        match sample {
+            DeviceSample::I16 => Some(Sample::I16),
+            DeviceSample::I24Packed => Some(Sample::I24Packed),
+            DeviceSample::I32 => Some(Sample::I32),
+            DeviceSample::F32 => Some(Sample::F32),
+            DeviceSample::I24 | DeviceSample::I24High => None,
+        }
+    }
+
+    /// The phone's output: AAudio, bit-perfect to a USB DAC when asked and Android's mixer takes
+    /// the song's format, else through that mixer.
+    pub struct PhoneOutput {
+        mixer: Arc<dyn Mixer>,
+        gain: Gain,
+        /// Whether bit-perfect is wanted (Preferences' "Bit-perfect to a USB DAC").
+        bit_perfect: bool,
+        stop: Option<Sender<()>>,
+        thread: Option<JoinHandle<()>>,
+        /// Set when the stream says it failed (the DAC went away).
+        failed: Arc<AtomicBool>,
+    }
+
+    impl PhoneOutput {
+        /// The output; nothing is opened until a song plays.
+        pub fn new(mixer: Arc<dyn Mixer>, gain: Gain, bit_perfect: bool) -> PhoneOutput {
+            PhoneOutput {
+                mixer,
+                gain,
+                bit_perfect,
+                stop: None,
+                thread: None,
+                failed: Arc::new(AtomicBool::new(false)),
+            }
+        }
+    }
+
+    impl Output for PhoneOutput {
+        fn open(&mut self, format: PcmFormat, pipe: Arc<Pipe>) -> Result<Route, String> {
+            self.close();
+            let asked = if self.bit_perfect {
+                bit_perfect_samples(format.bits)
+            } else {
+                Vec::new()
+            };
+            let answer = self.mixer.prepare(format.rate, format.channels, &asked);
+            let taken = answer.taken.filter(|sample| asked.contains(sample));
+            let opened = self.start(
+                format,
+                &pipe,
+                &answer,
+                taken.unwrap_or_else(|| mixed_sample(format.bits)),
+            );
+            match opened {
+                Err(message) if taken.is_some() => {
+                    // The DAC's format would not open: Android's mixer again, and through it.
+                    eprintln!("jackbird-audio: bit-perfect stream refused ({message}); through Android's mixer");
+                    let answer = self.mixer.prepare(format.rate, format.channels, &[]);
+                    self.start(format, &pipe, &answer, mixed_sample(format.bits))
+                }
+                opened => opened,
+            }
+        }
+
+        fn close(&mut self) {
+            if let Some(stop) = self.stop.take() {
+                let _ = stop.send(());
+            }
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
+            }
+        }
+
+        fn healthy(&self) -> bool {
+            !self.failed.load(Ordering::SeqCst)
+        }
+    }
+
+    impl PhoneOutput {
+        /// Opens the stream in `sample` on a thread of its own, and says how the song goes.
+        fn start(
+            &mut self,
+            format: PcmFormat,
+            pipe: &Arc<Pipe>,
+            answer: &MixerAnswer,
+            sample: DeviceSample,
+        ) -> Result<Route, String> {
+            let Some(written) = aaudio(sample) else {
+                return Err(format!("the phone's output does not write {sample:?}"));
+            };
+            let route = route_of(format, answer, sample);
+            let exclusive = answer.taken == Some(sample);
+            let config = Config {
+                rate: format.rate,
+                channels: format.channels,
+                sample: written,
+                device: if exclusive { answer.device_id } else { None },
+            };
+            self.failed = Arc::new(AtomicBool::new(false));
+            let failed = Arc::clone(&self.failed);
+            let gain = self.gain.clone();
+            let feed = Arc::clone(pipe);
+            let (ready, answered) = channel();
+            let (stop, stopped) = channel::<()>();
+            let thread = std::thread::Builder::new()
+                .name("jackbird-audio-phone".into())
+                .spawn(move || run(config, format, sample, exclusive, feed, gain, failed, ready, stopped))
+                .map_err(|error| error.to_string())?;
+            match answered.recv() {
+                Ok(Ok(())) => {
+                    self.stop = Some(stop);
+                    self.thread = Some(thread);
+                    Ok(route)
+                }
+                Ok(Err(message)) => {
+                    let _ = thread.join();
+                    Err(message)
+                }
+                Err(_) => {
+                    let _ = thread.join();
+                    Err("the phone's output thread ended".to_string())
+                }
+            }
+        }
+    }
+
+    impl Drop for PhoneOutput {
+        fn drop(&mut self) {
+            self.close();
+        }
+    }
+
+    /// The stream, kept until told to stop: the pipe's samples written as `sample`, with the
+    /// phone's volume applied while bit-perfect.
+    #[allow(clippy::too_many_arguments)]
+    fn run(
+        config: Config,
+        format: PcmFormat,
+        sample: DeviceSample,
+        exclusive: bool,
+        pipe: Arc<Pipe>,
+        gain: Gain,
+        failed: Arc<AtomicBool>,
+        ready: Sender<Result<(), String>>,
+        stopped: Receiver<()>,
+    ) {
+        let mut scratch: Vec<i32> = Vec::new();
+        let mut ramp = Ramp::default();
+        let fill = move |bytes: &mut [u8]| {
+            let count = bytes.len() / sample.bytes();
+            if scratch.len() != count {
+                scratch.resize(count, 0);
+            }
+            pipe.pull(&mut scratch);
+            if exclusive {
+                ramp.apply(&mut scratch, format.channels, gain.get());
+            }
+            to_device(&scratch, format.bits, sample, bytes);
+        };
+        let broke = move |message: String| {
+            eprintln!("jackbird-audio: {message}");
+            failed.store(true, Ordering::SeqCst);
+        };
+        let stream = match Stream::open(config, fill, broke).and_then(|stream| stream.start().map(|()| stream)) {
+            Ok(stream) => stream,
+            Err(message) => {
+                let _ = ready.send(Err(message));
+                return;
+            }
+        };
+        let _ = ready.send(Ok(()));
+        let _ = stopped.recv();
+        drop(stream);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn format(rate: u32, bits: u32) -> PcmFormat {
+        PcmFormat {
+            rate,
+            channels: 2,
+            bits,
+        }
+    }
+
+    #[test]
+    fn a_song_is_asked_for_in_formats_that_carry_it_best_first() {
+        assert_eq!(
+            bit_perfect_samples(16),
+            [
+                DeviceSample::I16,
+                DeviceSample::I24Packed,
+                DeviceSample::I32,
+                DeviceSample::F32
+            ]
+        );
+        assert_eq!(
+            bit_perfect_samples(24),
+            [DeviceSample::I24Packed, DeviceSample::I32, DeviceSample::F32]
+        );
+        assert_eq!(bit_perfect_samples(32), [DeviceSample::I32]);
+        for bits in [8, 16, 24, 32] {
+            assert!(bit_perfect_samples(bits).iter().all(|sample| sample.carries(bits)));
+        }
+    }
+
+    #[test]
+    fn through_the_mixer_a_song_goes_in_16_bits_or_float() {
+        assert_eq!(mixed_sample(16), DeviceSample::I16);
+        assert_eq!(mixed_sample(24), DeviceSample::F32);
+        assert_eq!(mixed_sample(32), DeviceSample::F32);
+    }
+
+    #[test]
+    fn the_route_is_bit_perfect_only_in_the_format_the_mixer_took() {
+        let dac = MixerAnswer {
+            taken: Some(DeviceSample::I32),
+            device: "FiiO KA11".into(),
+            device_id: Some(7),
+            usb: true,
+        };
+        let route = route_of(format(96_000, 24), &dac, DeviceSample::I32);
+        assert_eq!(route.fidelity, Fidelity::BitPerfect);
+        assert_eq!(route.mode, Mode::Exclusive);
+        assert_eq!(route.device, "FiiO KA11");
+        assert_eq!(route.rate, 96_000);
+        assert!(route.dac);
+
+        // The same DAC, the song through Android's mixer (its format would not open).
+        let route = route_of(format(96_000, 24), &dac, DeviceSample::F32);
+        assert_eq!(route.fidelity, Fidelity::Mixer);
+        assert_eq!(route.mode, Mode::Shared);
+        assert!(route.dac);
+
+        // No DAC: the phone's own output, named "Android" when Android gave no name.
+        let none = MixerAnswer::default();
+        let route = route_of(format(44_100, 16), &none, DeviceSample::I16);
+        assert_eq!(route.device, "Android");
+        assert_eq!(route.fidelity, Fidelity::Mixer);
+        assert!(!route.dac);
+
+        // A 32-bit song in float through the mixer is reduced on the way.
+        assert_eq!(
+            route_of(format(44_100, 32), &none, DeviceSample::F32).fidelity,
+            Fidelity::Converted
+        );
+    }
+
+    #[test]
+    fn the_gain_is_kept_within_0_and_1() {
+        let gain = Gain::new();
+        assert_eq!(gain.get(), 1.0);
+        let shared = gain.clone();
+        shared.set(0.5);
+        assert_eq!(gain.get(), 0.5);
+        gain.set(2.0);
+        assert_eq!(gain.get(), 1.0);
+        gain.set(-1.0);
+        assert_eq!(gain.get(), 0.0);
+        gain.set(f32::NAN);
+        assert_eq!(gain.get(), 0.0);
+    }
+
+    #[test]
+    fn at_the_top_of_the_volume_the_samples_go_untouched() {
+        let mut ramp = Ramp::default();
+        let samples = vec![8_388_607, -8_388_608, 1, -1, 12_345, -54_321];
+        let mut written = samples.clone();
+        ramp.apply(&mut written, 2, 1.0);
+        assert_eq!(written, samples);
+        ramp.apply(&mut written, 2, 1.0);
+        assert_eq!(written, samples);
+    }
+
+    #[test]
+    fn a_gain_held_scales_every_sample() {
+        let mut ramp = Ramp::default();
+        let mut written = vec![1000, -1000, 3, -3];
+        ramp.apply(&mut written, 2, 0.5);
+        assert_eq!(written, [500, -500, 2, -2]);
+        let mut silent = vec![1000, -1000];
+        ramp.apply(&mut silent, 2, 0.0);
+        // From 0.5 at the buffer's first frame (its only one) to 0: the frame is the ramp's start.
+        assert_eq!(silent, [500, -500]);
+        let mut silent = vec![1000, -1000];
+        ramp.apply(&mut silent, 2, 0.0);
+        assert_eq!(silent, [0, 0]);
+    }
+
+    #[test]
+    fn a_change_of_the_volume_is_ramped_across_the_next_buffer() {
+        let mut ramp = Ramp::default();
+        let mut first = vec![1000; 4];
+        ramp.apply(&mut first, 1, 1.0);
+        assert_eq!(first, [1000; 4]);
+        let mut next = vec![1000; 5];
+        ramp.apply(&mut next, 1, 0.0);
+        assert_eq!(next, [1000, 750, 500, 250, 0]);
+        // Back to the top: ramped up, then untouched once held there.
+        let mut up = vec![1000; 3];
+        ramp.apply(&mut up, 1, 1.0);
+        assert_eq!(up, [0, 500, 1000]);
+        let mut held = vec![1234; 3];
+        ramp.apply(&mut held, 1, 1.0);
+        assert_eq!(held, [1234; 3]);
+    }
+
+    #[test]
+    fn packed_24_bit_samples_are_three_bytes_the_lowest_first() {
+        let mut bytes = vec![0u8; 9];
+        crate::to_device(&[0x12_3456, -1, -8_388_608], 24, DeviceSample::I24Packed, &mut bytes);
+        assert_eq!(bytes, [0x56, 0x34, 0x12, 0xff, 0xff, 0xff, 0x00, 0x00, 0x80]);
+        // A 16-bit song's samples take the high bytes, unchanged.
+        let mut bytes = vec![0u8; 3];
+        crate::to_device(&[0x1234], 16, DeviceSample::I24Packed, &mut bytes);
+        assert_eq!(bytes, [0x00, 0x34, 0x12]);
+        assert_eq!(DeviceSample::I24Packed.bytes(), 3);
+        assert!(DeviceSample::I24Packed.carries(24));
+        assert!(!DeviceSample::I24Packed.carries(32));
+    }
+
+    #[test]
+    fn packed_24_bit_samples_are_named_as_androids() {
+        assert_eq!(serde_json::to_string(&DeviceSample::I24Packed).unwrap(), "\"24-bit\"");
+    }
+}

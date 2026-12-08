@@ -324,9 +324,9 @@ fn a_sound_without_a_spectrum_gives_none() {
     assert_eq!(playing.spectrum(), None);
 }
 
-/// A sound that keeps the outputs it was told of, and whether bit-perfect.
+/// A sound that keeps the outputs it was told of, whether bit-perfect, and whether its own player.
 #[derive(Default)]
-struct Told(Mutex<Vec<OutputSettings>>, Mutex<Vec<bool>>);
+struct Told(Mutex<Vec<OutputSettings>>, Mutex<Vec<bool>>, Mutex<Vec<bool>>);
 
 impl Sound for Told {
     fn load(&self, _: &Path, _: &str, _: f64, _: bool) {}
@@ -344,6 +344,9 @@ impl Sound for Told {
     }
     fn set_bit_perfect(&self, on: bool) {
         held(&self.1).push(on);
+    }
+    fn set_own_player(&self, on: bool) {
+        held(&self.2).push(on);
     }
 }
 
@@ -402,4 +405,229 @@ fn bit_perfect_is_told_once_the_preferences_come_then_when_it_changes() {
     playing.bit_perfect(true);
     playing.bit_perfect(false);
     assert_eq!(told(), vec![false, true, false]);
+}
+
+#[test]
+fn the_own_player_is_told_once_the_preferences_come_then_when_it_changes() {
+    let sound = Arc::new(Told::default());
+    let playing = {
+        let sound = Arc::clone(&sound);
+        Playing::with(
+            move |_| Box::new(sound),
+            Box::new(|_, _| File::Missing),
+            Box::new(|_| {}),
+        )
+    };
+    let told = || held(&sound.2).clone();
+    playing.own_player(false);
+    playing.own_player(false);
+    playing.own_player(true);
+    playing.own_player(true);
+    assert_eq!(told(), vec![false, true]);
+}
+
+/// A sound that writes down what it is told, says where it is as it is set, and hears what the
+/// test says it heard.
+struct Logged {
+    name: &'static str,
+    log: Arc<Mutex<Vec<String>>>,
+    sounding: Mutex<Sounding>,
+    hear: Hear,
+}
+
+impl Logged {
+    fn note(&self, what: String) {
+        held(&self.log).push(format!("{} {what}", self.name));
+    }
+}
+
+impl Sound for Logged {
+    fn load(&self, file: &Path, key: &str, at: f64, play: bool) {
+        self.note(format!("load {} {key} {at} {play}", file.display()));
+    }
+    fn set_next(&self, next: Option<(&Path, &str)>) {
+        self.note(format!("next {:?}", next.map(|(_, key)| key)));
+    }
+    fn play(&self) {
+        self.note("play".into());
+    }
+    fn pause(&self) {
+        self.note("pause".into());
+    }
+    fn stop(&self) {
+        self.note("stop".into());
+    }
+    fn seek(&self, seconds: f64) {
+        self.note(format!("seek {seconds}"));
+    }
+    fn set_transition(&self, way: Way) {
+        self.note(format!("transition {way:?}"));
+    }
+    fn status(&self) -> Sounding {
+        held(&self.sounding).clone()
+    }
+    fn set_bit_perfect(&self, on: bool) {
+        self.note(format!("bit-perfect {on}"));
+    }
+    fn dac_offers(&self) -> String {
+        format!("{}'s", self.name)
+    }
+}
+
+/// The phone's sound and the own one, switched, what each was told written down, and what the
+/// switched one heard.
+struct Switching {
+    switched: Switched,
+    log: Arc<Mutex<Vec<String>>>,
+    heard: Arc<Mutex<Vec<Heard>>>,
+    phone: Arc<Logged>,
+    own: Arc<Logged>,
+}
+
+fn switching() -> Switching {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (phone, own) = (Arc::new(OnceLock::new()), Arc::new(OnceLock::new()));
+    let made = |name: &'static str, slot: Arc<OnceLock<Arc<Logged>>>, log: Arc<Mutex<Vec<String>>>| {
+        move |hear: Hear| -> Box<dyn Sound> {
+            let sound = Arc::new(Logged {
+                name,
+                log,
+                sounding: Mutex::new(Sounding::default()),
+                hear,
+            });
+            let _ = slot.set(Arc::clone(&sound));
+            Box::new(sound)
+        }
+    };
+    let switched = {
+        let heard = Arc::clone(&heard);
+        Switched::new(
+            made("phone", Arc::clone(&phone), Arc::clone(&log)),
+            made("own", Arc::clone(&own), Arc::clone(&log)),
+            Box::new(move |event| held(&heard).push(event)),
+        )
+    };
+    Switching {
+        switched,
+        log,
+        heard,
+        phone: Arc::clone(phone.get().unwrap()),
+        own: Arc::clone(own.get().unwrap()),
+    }
+}
+
+impl Switching {
+    /// What the sounds were told since asked last.
+    fn told(&self) -> Vec<String> {
+        std::mem::take(&mut *held(&self.log))
+    }
+}
+
+fn started(key: &str) -> Heard {
+    Heard::Started { key: key.into() }
+}
+
+#[test]
+fn the_phone_sounds_until_the_own_player_is_on_which_goes_on_where_it_was() {
+    let switching = switching();
+    let sound = &switching.switched;
+    sound.load(Path::new("/m/a.flac"), "r:a", 0.0, true);
+    sound.set_next(Some((Path::new("/m/b.flac"), "r:b")));
+    assert_eq!(
+        switching.told(),
+        ["phone load /m/a.flac r:a 0 true", "phone next Some(\"r:b\")"]
+    );
+    assert_eq!(sound.dac_offers(), "phone's");
+    *held(&switching.phone.sounding) = Sounding {
+        key: Some("r:a".into()),
+        playing: true,
+        position: 42.5,
+        ..Sounding::default()
+    };
+
+    sound.set_own_player(true);
+    assert_eq!(
+        switching.told(),
+        [
+            "phone stop",
+            "own load /m/a.flac r:a 42.5 true",
+            "own next Some(\"r:b\")"
+        ],
+        "the phone stops; the own player takes the song where it was, and the next"
+    );
+    sound.set_own_player(true);
+    assert_eq!(switching.told(), Vec::<String>::new(), "on already");
+    assert_eq!(sound.dac_offers(), "own's");
+
+    // What the phone says now is not heard; the own player's is.
+    (switching.phone.hear)(started("r:a"));
+    (switching.own.hear)(started("r:a"));
+    assert_eq!(*held(&switching.heard), [started("r:a")]);
+
+    // Paused, then back to the phone: paused there, where the own player was.
+    sound.pause();
+    sound.seek(10.0);
+    *held(&switching.own.sounding) = Sounding {
+        key: Some("r:a".into()),
+        position: 10.0,
+        ..Sounding::default()
+    };
+    sound.set_own_player(false);
+    assert_eq!(
+        switching.told(),
+        [
+            "own pause",
+            "own seek 10",
+            "own stop",
+            "phone load /m/a.flac r:a 10 false",
+            "phone next Some(\"r:b\")"
+        ]
+    );
+}
+
+#[test]
+fn a_song_begun_by_itself_or_ended_is_switched_as_it_is() {
+    let switching = switching();
+    let sound = &switching.switched;
+    sound.set_own_player(true);
+    sound.load(Path::new("/m/a.flac"), "r:a", 0.0, true);
+    sound.set_next(Some((Path::new("/m/b.flac"), "r:b")));
+    switching.told();
+    // The next one began by itself: it is the one loaded, with none after it.
+    (switching.own.hear)(started("r:b"));
+    sound.set_own_player(false);
+    assert_eq!(switching.told(), ["own stop", "phone load /m/b.flac r:b 0 true"]);
+
+    // It ended: switched, it waits at its start.
+    (switching.phone.hear)(Heard::Ended { key: "r:b".into() });
+    sound.set_own_player(true);
+    assert_eq!(switching.told(), ["phone stop", "own load /m/b.flac r:b 0 false"]);
+
+    // Stopped: nothing to take.
+    sound.stop();
+    sound.set_own_player(false);
+    assert_eq!(switching.told(), ["own stop", "own stop"]);
+}
+
+#[test]
+fn how_songs_follow_and_bit_perfect_are_told_to_both() {
+    let switching = switching();
+    let sound = &switching.switched;
+    sound.set_transition(Way::Gapless);
+    sound.set_bit_perfect(true);
+    sound.set_own_player(true);
+    sound.set_bit_perfect(false);
+    assert_eq!(
+        switching.told(),
+        [
+            "phone transition Gapless",
+            "own transition Gapless",
+            "phone bit-perfect true",
+            "own bit-perfect true",
+            "phone stop",
+            "phone bit-perfect false",
+            "own bit-perfect false"
+        ]
+    );
 }

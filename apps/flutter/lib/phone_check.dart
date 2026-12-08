@@ -9,7 +9,8 @@
 // app away and back, and posts what it heard: each change of song the phone's player made, and
 // whether the app was hidden, and whether the display had the player's spectrum while it was
 // seen; with how the FLAC reached the device and what the player can do for a USB DAC (P7 step
-// 9c). Nothing happens in any other build.
+// 9c). Before the background's part, both FLACs are played again through jackbird's own player
+// (M0: crates/audio over AAudio, rust/src/own.rs). Nothing happens in any other build.
 
 import 'dart:async';
 import 'dart:convert';
@@ -23,7 +24,7 @@ import 'engine/phone.dart';
 import 'engine/player.dart';
 import 'src/rust/api/check.dart' as check;
 import 'src/rust/api/library.dart' as engine;
-import 'src/rust/api/library_wire.dart' show Track;
+import 'src/rust/api/library_wire.dart' show PreferencesChange, Track;
 import 'src/rust/api/phone.dart';
 
 /// What the build was made to check (`VITE_JACKBIRD_PHONE_CHECK`'s JSON, mobile.yml).
@@ -96,6 +97,9 @@ class _Checking {
   final LibraryModel model;
   final PlayerModel player;
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+
+  /// The phone's folder's root and its FLAC, once played.
+  (String, Track)? _device;
 
   /// Posts `body` to the receiver (`phase` none: the report); never fails the check.
   Future<void> post(String? phase, Object? body) async {
@@ -213,6 +217,10 @@ class _Checking {
         report['device'] = await _phoneFolder(folder).timeout(const Duration(minutes: 3));
         beacon('device', report['device']);
       }
+      if (flac != null) {
+        report['own'] = await _own(serverRoot, flac).timeout(const Duration(minutes: 1));
+        beacon('own', report['own']);
+      }
     } catch (error) {
       report['error'] = '$error';
     }
@@ -256,10 +264,30 @@ class _Checking {
       if (event case PhoneEvent_Failed(:final key, :final message)) failures.add({'key': key, 'message': message});
     });
     final flac = flacOf(tracks);
+    if (flac != null) _device = (root, flac);
     final played = flac == null ? null : await play(root, flac, enough: .2, within: const Duration(seconds: 10));
     await listening.cancel();
     final checked = jsonDecode(await check.checkPhoneFolder(root: root)) as Map<String, dynamic>;
     return {...checked, 'picked': true, 'played': played?['played'] ?? 0, 'failures': failures};
+  }
+
+  /// The FLACs played again through jackbird's own player (M0): the server's, and the phone's
+  /// folder's from its `content://` address (the plugin opens it, Rust decodes it); through
+  /// Android's mixer, no USB DAC being connected. From the queue emptied, which is left empty with
+  /// Media3's player back, for the background's part.
+  Future<Map<String, Object?>> _own(String root, Track flac) async {
+    await model.send(const engine.LibraryIntent.clearQueue());
+    await model.prefer(const PreferencesChange(ownPlayer: true));
+    try {
+      return {
+        ...await play(root, flac),
+        if (_device case (final root, final flac))
+          'device': await play(root, flac, enough: .2, within: const Duration(seconds: 10)),
+      };
+    } finally {
+      await model.send(const engine.LibraryIntent.clearQueue());
+      await model.prefer(const PreferencesChange(ownPlayer: false));
+    }
   }
 
   /// Background playback through the phone's player (E6b-D7), through the app's own queue: the

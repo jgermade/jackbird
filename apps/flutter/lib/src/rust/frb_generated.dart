@@ -74,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 3669815;
+  int get rustContentHash => -1146228566;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -193,7 +193,14 @@ abstract class RustLibApi extends BaseApi {
 
   Stream<PhoneCall> crateApiPhonePhoneCalls();
 
+  void crateApiPhonePhoneGain({required double gain});
+
   Future<void> crateApiPhonePhoneHeard({required PhoneEvent event});
+
+  Future<void> crateApiPhonePhoneMixerAnswered({
+    required BigInt id,
+    required PhoneMixer answer,
+  });
 
   String crateApiPhonePhoneOffered();
 
@@ -1189,6 +1196,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "phone_calls", argNames: ["sink"]);
 
   @override
+  void crateApiPhonePhoneGain({required double gain}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_f_64(gain, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPhonePhoneGainConstMeta,
+        argValues: [gain],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPhonePhoneGainConstMeta =>
+      const TaskConstMeta(debugName: "phone_gain", argNames: ["gain"]);
+
+  @override
   Future<void> crateApiPhonePhoneHeard({required PhoneEvent event}) {
     return handler.executeNormal(
       NormalTask(
@@ -1198,7 +1228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1217,12 +1247,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "phone_heard", argNames: ["event"]);
 
   @override
+  Future<void> crateApiPhonePhoneMixerAnswered({
+    required BigInt id,
+    required PhoneMixer answer,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(id, serializer);
+          sse_encode_box_autoadd_phone_mixer(answer, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPhonePhoneMixerAnsweredConstMeta,
+        argValues: [id, answer],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPhonePhoneMixerAnsweredConstMeta =>
+      const TaskConstMeta(
+        debugName: "phone_mixer_answered",
+        argNames: ["id", "answer"],
+      );
+
+  @override
   String crateApiPhonePhoneOffered() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1246,7 +1311,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_opt_list_prim_u_8_strict(bins, serializer);
           sse_encode_u_32(rate, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1270,7 +1335,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1296,7 +1361,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1320,7 +1385,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_output_now,
@@ -1343,7 +1408,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(bands, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_list_prim_f_64_strict,
@@ -1365,7 +1430,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_player_status,
@@ -1390,7 +1455,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1422,7 +1487,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1456,7 +1521,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1487,7 +1552,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1514,7 +1579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1540,7 +1605,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_text(text, serializer);
           sse_encode_String(language, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1574,7 +1639,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 47,
             port: port_,
           );
         },
@@ -1606,7 +1671,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 48,
             port: port_,
           );
         },
@@ -1638,7 +1703,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 49,
             port: port_,
           );
         },
@@ -1673,7 +1738,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 50,
             port: port_,
           );
         },
@@ -1712,7 +1777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 51,
             port: port_,
           );
         },
@@ -1745,7 +1810,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 50,
+              funcId: 52,
               port: port_,
             );
           },
@@ -2257,6 +2322,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PhoneEvent dco_decode_box_autoadd_phone_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_phone_event(raw);
+  }
+
+  @protected
+  PhoneMixer dco_decode_box_autoadd_phone_mixer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_phone_mixer(raw);
   }
 
   @protected
@@ -4718,6 +4789,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           id: dco_decode_u_64(raw[1]),
           ask: dco_decode_box_autoadd_folder_ask(raw[2]),
         );
+      case 9:
+        return PhoneCall_Mixer(
+          id: dco_decode_u_64(raw[1]),
+          rate: dco_decode_u_32(raw[2]),
+          channels: dco_decode_u_16(raw[3]),
+          samples: dco_decode_list_String(raw[4]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -4755,6 +4833,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  PhoneMixer dco_decode_phone_mixer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PhoneMixer(
+      taken: dco_decode_opt_String(arr[0]),
+      device: dco_decode_String(arr[1]),
+      deviceId: dco_decode_i_32(arr[2]),
+      usb: dco_decode_bool(arr[3]),
+      offered: dco_decode_String(arr[4]),
+    );
   }
 
   @protected
@@ -4910,8 +5003,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Preferences dco_decode_preferences(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 20)
-      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
     return Preferences(
       tone: dco_decode_tone(arr[0]),
       language: dco_decode_String(arr[1]),
@@ -4927,12 +5020,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       output: dco_decode_output_kind(arr[11]),
       outputDevice: dco_decode_String(arr[12]),
       bitPerfect: dco_decode_bool(arr[13]),
-      renamePattern: dco_decode_String(arr[14]),
-      renameDirection: dco_decode_direction(arr[15]),
-      dropPattern: dco_decode_String(arr[16]),
-      dropReadPattern: dco_decode_String(arr[17]),
-      dropCompilationPattern: dco_decode_String(arr[18]),
-      lookupSources: dco_decode_list_lookup_source(arr[19]),
+      ownPlayer: dco_decode_bool(arr[14]),
+      renamePattern: dco_decode_String(arr[15]),
+      renameDirection: dco_decode_direction(arr[16]),
+      dropPattern: dco_decode_String(arr[17]),
+      dropReadPattern: dco_decode_String(arr[18]),
+      dropCompilationPattern: dco_decode_String(arr[19]),
+      lookupSources: dco_decode_list_lookup_source(arr[20]),
     );
   }
 
@@ -4940,8 +5034,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PreferencesChange dco_decode_preferences_change(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 22)
+      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
     return PreferencesChange(
       tone: dco_decode_opt_box_autoadd_tone(arr[0]),
       language: dco_decode_opt_String(arr[1]),
@@ -4958,12 +5052,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       output: dco_decode_opt_box_autoadd_output_kind(arr[12]),
       outputDevice: dco_decode_opt_String(arr[13]),
       bitPerfect: dco_decode_opt_box_autoadd_bool(arr[14]),
-      renamePattern: dco_decode_opt_String(arr[15]),
-      renameDirection: dco_decode_opt_box_autoadd_direction(arr[16]),
-      dropPattern: dco_decode_opt_String(arr[17]),
-      dropReadPattern: dco_decode_opt_String(arr[18]),
-      dropCompilationPattern: dco_decode_opt_String(arr[19]),
-      lookupSources: dco_decode_opt_list_lookup_source(arr[20]),
+      ownPlayer: dco_decode_opt_box_autoadd_bool(arr[15]),
+      renamePattern: dco_decode_opt_String(arr[16]),
+      renameDirection: dco_decode_opt_box_autoadd_direction(arr[17]),
+      dropPattern: dco_decode_opt_String(arr[18]),
+      dropReadPattern: dco_decode_opt_String(arr[19]),
+      dropCompilationPattern: dco_decode_opt_String(arr[20]),
+      lookupSources: dco_decode_opt_list_lookup_source(arr[21]),
     );
   }
 
@@ -5578,6 +5673,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TreeRowKind dco_decode_tree_row_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return TreeRowKind.values[raw as int];
+  }
+
+  @protected
+  int dco_decode_u_16(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -6218,6 +6319,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PhoneEvent sse_decode_box_autoadd_phone_event(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_phone_event(deserializer));
+  }
+
+  @protected
+  PhoneMixer sse_decode_box_autoadd_phone_mixer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_phone_mixer(deserializer));
   }
 
   @protected
@@ -9617,6 +9724,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_id = sse_decode_u_64(deserializer);
         var var_ask = sse_decode_box_autoadd_folder_ask(deserializer);
         return PhoneCall_Folder(id: var_id, ask: var_ask);
+      case 9:
+        var var_id = sse_decode_u_64(deserializer);
+        var var_rate = sse_decode_u_32(deserializer);
+        var var_channels = sse_decode_u_16(deserializer);
+        var var_samples = sse_decode_list_String(deserializer);
+        return PhoneCall_Mixer(
+          id: var_id,
+          rate: var_rate,
+          channels: var_channels,
+          samples: var_samples,
+        );
       default:
         throw UnimplementedError('');
     }
@@ -9667,6 +9785,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  PhoneMixer sse_decode_phone_mixer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_taken = sse_decode_opt_String(deserializer);
+    var var_device = sse_decode_String(deserializer);
+    var var_deviceId = sse_decode_i_32(deserializer);
+    var var_usb = sse_decode_bool(deserializer);
+    var var_offered = sse_decode_String(deserializer);
+    return PhoneMixer(
+      taken: var_taken,
+      device: var_device,
+      deviceId: var_deviceId,
+      usb: var_usb,
+      offered: var_offered,
+    );
   }
 
   @protected
@@ -9848,6 +9983,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_output = sse_decode_output_kind(deserializer);
     var var_outputDevice = sse_decode_String(deserializer);
     var var_bitPerfect = sse_decode_bool(deserializer);
+    var var_ownPlayer = sse_decode_bool(deserializer);
     var var_renamePattern = sse_decode_String(deserializer);
     var var_renameDirection = sse_decode_direction(deserializer);
     var var_dropPattern = sse_decode_String(deserializer);
@@ -9869,6 +10005,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       output: var_output,
       outputDevice: var_outputDevice,
       bitPerfect: var_bitPerfect,
+      ownPlayer: var_ownPlayer,
       renamePattern: var_renamePattern,
       renameDirection: var_renameDirection,
       dropPattern: var_dropPattern,
@@ -9900,6 +10037,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_output = sse_decode_opt_box_autoadd_output_kind(deserializer);
     var var_outputDevice = sse_decode_opt_String(deserializer);
     var var_bitPerfect = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_ownPlayer = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_renamePattern = sse_decode_opt_String(deserializer);
     var var_renameDirection = sse_decode_opt_box_autoadd_direction(
       deserializer,
@@ -9924,6 +10062,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       output: var_output,
       outputDevice: var_outputDevice,
       bitPerfect: var_bitPerfect,
+      ownPlayer: var_ownPlayer,
       renamePattern: var_renamePattern,
       renameDirection: var_renameDirection,
       dropPattern: var_dropPattern,
@@ -10636,6 +10775,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_u_16(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint16();
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
@@ -11336,6 +11481,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_phone_event(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_phone_mixer(
+    PhoneMixer self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_phone_mixer(self, serializer);
   }
 
   @protected
@@ -14424,6 +14578,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(8, serializer);
         sse_encode_u_64(id, serializer);
         sse_encode_box_autoadd_folder_ask(ask, serializer);
+      case PhoneCall_Mixer(
+        id: final id,
+        rate: final rate,
+        channels: final channels,
+        samples: final samples,
+      ):
+        sse_encode_i_32(9, serializer);
+        sse_encode_u_64(id, serializer);
+        sse_encode_u_32(rate, serializer);
+        sse_encode_u_16(channels, serializer);
+        sse_encode_list_String(samples, serializer);
     }
   }
 
@@ -14468,6 +14633,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_box_autoadd_phone_route(route, serializer);
         sse_encode_String(offered, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_phone_mixer(PhoneMixer self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.taken, serializer);
+    sse_encode_String(self.device, serializer);
+    sse_encode_i_32(self.deviceId, serializer);
+    sse_encode_bool(self.usb, serializer);
+    sse_encode_String(self.offered, serializer);
   }
 
   @protected
@@ -14597,6 +14772,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_output_kind(self.output, serializer);
     sse_encode_String(self.outputDevice, serializer);
     sse_encode_bool(self.bitPerfect, serializer);
+    sse_encode_bool(self.ownPlayer, serializer);
     sse_encode_String(self.renamePattern, serializer);
     sse_encode_direction(self.renameDirection, serializer);
     sse_encode_String(self.dropPattern, serializer);
@@ -14626,6 +14802,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_output_kind(self.output, serializer);
     sse_encode_opt_String(self.outputDevice, serializer);
     sse_encode_opt_box_autoadd_bool(self.bitPerfect, serializer);
+    sse_encode_opt_box_autoadd_bool(self.ownPlayer, serializer);
     sse_encode_opt_String(self.renamePattern, serializer);
     sse_encode_opt_box_autoadd_direction(self.renameDirection, serializer);
     sse_encode_opt_String(self.dropPattern, serializer);
@@ -15100,6 +15277,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_tree_row_kind(TreeRowKind self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_u_16(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint16(self);
   }
 
   @protected

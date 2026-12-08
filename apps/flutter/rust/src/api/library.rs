@@ -1311,10 +1311,12 @@ impl Bridge {
                     match patch {
                         Patch::Queue(view) => told.extend(self.playing.follow((**view).clone())),
                         // The output Preferences chose, the player told (P7 step 8d), and on the
-                        // phone whether bit-perfect to a USB DAC (P7 step 9c).
+                        // phone whether bit-perfect to a USB DAC (P7 step 9c) and whether through
+                        // jackbird's own player (M0), once the first is told.
                         Patch::Preferences(preferences) => {
                             self.playing.configure(preferences.output, &preferences.output_device);
                             self.playing.bit_perfect(preferences.bit_perfect);
+                            self.playing.own_player(preferences.own_player);
                         }
                         Patch::Player { act } => told.extend(self.playing.act(*act)),
                         Patch::KeepPlayback { saved } => self.keep_playback(saved),
@@ -1937,6 +1939,12 @@ pub(crate) fn bridge() -> Result<&'static Arc<Bridge>, String> {
     BRIDGE.get().ok_or_else(|| "the library is not started".into())
 }
 
+/// The formats the USB DAC takes bit-perfect, as the player sounding was told last ("": none, or
+/// the library not started).
+pub(crate) fn dac_offers() -> String {
+    bridge().map(|bridge| bridge.playing.dac_offers()).unwrap_or_default()
+}
+
 /// Starts the library (once): every change to its view models goes to `patches`. Its first batch
 /// is empty and says the library answers from now on: each call runs on a thread of the bridge's
 /// pool, so one Dart makes after this one may run before it, and would find no library (Dart waits
@@ -1969,7 +1977,7 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
             Playing::start(crate::api::player::outputs(), files, tell)
         };
         #[cfg(target_os = "android")]
-        let playing = Playing::with(crate::api::phone::sound, files, tell);
+        let playing = Playing::with(crate::api::phone::switched, files, tell);
         let bridge = Arc::new(Bridge {
             host,
             patches,

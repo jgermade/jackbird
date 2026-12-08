@@ -51,7 +51,10 @@ never by a page. The third is flutter_rust_bridge's generated module in the
 Flutter app's bridge (`apps/flutter/rust/src/frb_generated.rs`, approved by the owner on
 2026-12-04): its blocks decode what Dart sends, as any bridge over `dart:ffi` must; the generator
 is pinned (`=2.13.0`) and its output read again at each upgrade, and the crate's own code has none.
-The three crates set `unsafe_code` to "deny" instead of the workspace's "forbid", and allow it only
+The fourth is one block in `crates/aaudio` (Android only, approved by the owner on 2026-12-07 for
+M0, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 23:05): AAudio's callback hands its buffer as
+a pointer and a count of frames, made there into the bytes `crates/audio`'s phone output writes.
+The four crates set `unsafe_code` to "deny" instead of the workspace's "forbid", and allow it only
 where it is. They are written from the formats' specifications; other libraries are references for
 behaviour and edge cases, and no code is copied from GPL or LGPL ones. Tests run on the shared
 fixtures in `fixtures/tags/` (made by `fixtures/tags/make.mjs`, whose expectations come from how

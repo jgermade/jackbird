@@ -205,6 +205,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The DAC takes bit-perfect: 16/24 bit · 44.1–192 kHz'), findsOneWidget);
     expect(model.phoneAsked, 1, reason: 'not asked again as it is drawn again');
+
+    // jackbird's own player (M0), off until turned on, with what it is.
+    expect(find.textContaining('a test of the way to a USB DAC'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('own-player')));
+    await tester.tap(find.byKey(const ValueKey('own-player')));
+    expect(model.sent.whereType<LibraryIntent_Prefer>().last.field0.ownPlayer, isTrue);
   }, skip: lib == null);
 
   testWidgets('The output, on a phone that cannot: bit-perfect greyed, Android 14 said', (tester) async {
