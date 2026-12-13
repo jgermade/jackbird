@@ -557,12 +557,16 @@ impl Playing {
     /// if it is next.
     pub fn arrived(&self, key: &str) {
         let mut state = held(&self.state);
+        let mut loads = false;
         if state.loaded.as_deref() == Some(key)
             && let Some((at, play)) = state.waiting
             && let Some(path) = self.here(key)
         {
             state.waiting = None;
             self.player.load(&path, key, at, play);
+            // Loading drops the next one the player had, here before this one: handed again.
+            state.next = None;
+            loads = true;
         }
         let next = state
             .view
@@ -570,7 +574,7 @@ impl Playing {
             .first()
             .and_then(|&at| key_at(&state.view, at))
             .filter(|next| Some(next) != state.loaded.as_ref());
-        if state.next.is_none() && next.as_deref() == Some(key) {
+        if state.next.is_none() && (loads || next.as_deref() == Some(key)) {
             self.hand_next(&mut state, next);
         }
     }

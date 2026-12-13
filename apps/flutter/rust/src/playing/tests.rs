@@ -234,6 +234,26 @@ fn a_servers_song_plays_once_it_is_here_and_says_why_if_it_never_comes() {
 }
 
 #[test]
+fn the_next_song_here_before_the_current_one_still_follows_it() {
+    let arrived = Arc::new(Mutex::new(Vec::new()));
+    let (playing, capture, told) = playing_with(4, Arc::clone(&arrived));
+    let mut view = queue(&["flac-24-96.flac", "flac-24-96-b.flac"], 0);
+    view.sound.transition = Transition::Gapless;
+    if let Some(queue) = view.queue.as_mut() {
+        for item in &mut queue.items {
+            item.root_id = "s".into();
+        }
+    }
+    playing.follow(view);
+    for song in ["flac-24-96-b.flac", "flac-24-96.flac"] {
+        held(&arrived).push(song.into());
+        playing.arrived(&format!("s:{song}"));
+    }
+    until(&told, |intent| matches!(intent, Intent::QueueAdvanced { at: 1 }));
+    assert_eq!(held(&capture).opens.len(), 1, "the two share a format, and one opening");
+}
+
+#[test]
 fn a_servers_song_plays_from_its_file_as_it_comes() {
     use std::io::Write;
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio/flac-24-96.flac");

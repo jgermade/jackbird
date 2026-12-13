@@ -348,7 +348,7 @@ const workVolume = async () => {
   worked = false;
   say(`volume put back at ${mediaVolume()?.now} (it was ${before.now})`);
 };
-createServer((request, response) => {
+const receiver = createServer((request, response) => {
   let body = "";
   request.on("data", (chunk) => (body += chunk));
   request.on("end", async () => {
@@ -388,7 +388,11 @@ createServer((request, response) => {
     }
     if (phase === "report") reported(said);
   });
-}).listen(4700);
+});
+// The app's connection kept between its messages: Node closes an idle one after 5 s, and a message
+// sent as it does is lost.
+receiver.keepAliveTimeout = 600_000;
+receiver.listen(4700);
 
 // The app, started with the check (base64 JSON in the launch intent).
 const check = {
