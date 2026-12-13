@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use jackbird_ipod::library::{Command, Rows, Table, Value, strip_post_processed};
+use jackbird_ipod::library::{Command, Rows, Table, Value, columns, strip_post_processed};
 
 use super::*;
 
@@ -20,10 +20,19 @@ fn scratch() -> PathBuf {
     path
 }
 
-fn table(name: &str, columns: &[&str], rows: Vec<Vec<Value>>) -> Table {
+/// A table with all the schema's columns: the ones `given` as the rows have them, the others at
+/// their defaults. One the schema does not have keeps the ones given.
+fn table(name: &str, given: &[&str], mut rows: Vec<Vec<Value>>) -> Table {
+    let mut names: Vec<String> = given.iter().map(|c| c.to_string()).collect();
+    for (column, default) in columns(name).unwrap_or_default() {
+        if !names.contains(&column) {
+            names.push(column);
+            rows.iter_mut().for_each(|row| row.push(default.clone()));
+        }
+    }
     Table {
         name: name.into(),
-        columns: columns.iter().map(|c| c.to_string()).collect(),
+        columns: names,
         rows,
     }
 }
@@ -262,4 +271,46 @@ fn a_bad_row_is_an_error() {
     let mut bad = small();
     bad[0].tables[1].columns[0] = "no_such_column".into();
     assert!(matches!(write(&folder, &bad, &[]), Err(Error::Sqlite(..))));
+}
+
+/// The nano 6G's library lacks columns that only the nano 7G's commands add: written back without
+/// them, and with them again where a command adds one.
+#[test]
+fn a_library_without_some_columns_is_written_without_them() {
+    let mut rows = small();
+    let lacking = [
+        ("Library.itdb", "artist", "album_count"),
+        ("Dynamic.itdb", "item_stats", "audio_language"),
+    ];
+    for (file, name, column) in lacking {
+        let t = rows
+            .iter_mut()
+            .find(|r| r.file == file)
+            .unwrap()
+            .table_mut(name)
+            .unwrap();
+        let at = t.column(column).unwrap();
+        t.columns.remove(at);
+        t.rows.iter_mut().for_each(|row| drop(row.remove(at)));
+    }
+    let folder = scratch();
+    assert!(write(&folder, &rows, &[]).unwrap().is_empty());
+    let back = read(&folder).unwrap();
+    for (file, name, column) in lacking {
+        let t = back.iter().find(|r| r.file == file).unwrap().table(name).unwrap();
+        assert_eq!(t.column(column), None, "{name}");
+        assert!(!t.rows.is_empty(), "{name}");
+    }
+
+    let folder = scratch();
+    let adds = command(
+        "AddAlbumCount",
+        "ALTER TABLE artist ADD COLUMN album_count INTEGER DEFAULT 0;",
+    );
+    assert!(write(&folder, &rows, &[adds]).unwrap().is_empty(), "it was not there");
+    let back = read(&folder).unwrap();
+    assert_eq!(
+        cell(&back, "Library.itdb", "artist", "album_count", 0),
+        Value::Integer(0)
+    );
 }
