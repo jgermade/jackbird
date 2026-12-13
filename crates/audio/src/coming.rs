@@ -3,9 +3,11 @@
 //! says it is coming ([`coming`]), how much of it is written as it goes, and that it ended or why
 //! it failed ([`Arrival`]); a song opened from it ([`crate::Source::open`]) reads what has come,
 //! waits for more, knows its whole length (to seek and to tell its duration), and fails when the
-//! download does, or when nothing has come for a while.
+//! download does, or when nothing has come for a while. A file moved once it is whole is known by
+//! its first name still ([`Arrival::going_to`]): a song handed over by that name and opened later
+//! (the next of the queue, or one opened again) is opened where it went.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -48,6 +50,27 @@ fn files() -> MutexGuard<'static, HashMap<PathBuf, Arc<Shared>>> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
+/// How many files moved are remembered, the last ones.
+const MOVED: usize = 64;
+
+/// Where the files coming go once they are whole, by the path they come at; the oldest first.
+fn going() -> MutexGuard<'static, VecDeque<(PathBuf, PathBuf)>> {
+    static GOING: OnceLock<Mutex<VecDeque<(PathBuf, PathBuf)>>> = OnceLock::new();
+    GOING
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Where the file that came, or comes, at `path` goes; none when it was not said.
+pub(crate) fn gone_to(path: &Path) -> Option<PathBuf> {
+    going()
+        .iter()
+        .rev()
+        .find(|(from, _)| from == path)
+        .map(|(_, to)| to.clone())
+}
+
 /// What the writer of a file coming tells of it. Dropped before it [`ended`](Arrival::ended), the
 /// file failed.
 pub struct Arrival {
@@ -73,6 +96,19 @@ pub fn coming(path: &Path, length: Option<u64>) -> Arrival {
 }
 
 impl Arrival {
+    /// The file is moved to `to` once it is whole: opened by its first name after that, it is
+    /// opened there. Said before it moves, so there is no moment it is at neither.
+    pub fn going_to(self, to: &Path) -> Arrival {
+        let mut going = going();
+        going.retain(|(from, _)| *from != self.path);
+        going.push_back((self.path.clone(), to.to_path_buf()));
+        while going.len() > MOVED {
+            going.pop_front();
+        }
+        drop(going);
+        self
+    }
+
     /// `written` bytes of it are in the file now, from its start.
     pub fn wrote(&self, written: u64) {
         self.shared.state().written = written;

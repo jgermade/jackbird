@@ -264,7 +264,8 @@ const flinger = async (name) => {
   }
 };
 
-// The phone's media volume: read, set, and put back.
+// The phone's media volume: read, worked by its keys (Android 17 takes no other way from adb), and put
+// back.
 const mediaVolume = () => {
   const said = adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--get");
   const found = /volume is (\d+) in range \[(\d+)\.\.(\d+)\]/.exec(said);
@@ -291,19 +292,29 @@ const waitFidelity = (wanted, ms) =>
       return true;
     });
   });
+const volumeTo = (wanted) => {
+  for (let round = 0; round < 4; round += 1) {
+    const now = mediaVolume()?.now;
+    if (now === undefined || now === wanted) return;
+    adb("shell", "input", "keyevent", ...Array(Math.abs(wanted - now)).fill(wanted > now ? "KEYCODE_VOLUME_UP" : "KEYCODE_VOLUME_DOWN"));
+  }
+};
 const workVolume = async () => {
   const before = mediaVolume();
   if (!before) return volumeSteps.push({ error: "the media volume could not be read" });
+  let worked = true;
+  undo.push(() => worked && volumeTo(before.now));
   const step = async (what, action, wanted) => {
     action();
     const ok = await waitFidelity(wanted, 5000);
     volumeSteps.push({ what, wanted, said: fidelities.at(-1), volume: mediaVolume()?.now, ok });
   };
-  await step(`top (${before.max})`, () => adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--set", String(before.max)), "bit-perfect");
+  await step(`top (${before.max})`, () => volumeTo(before.max), "bit-perfect");
   await step("one step down, by its key", () => adb("shell", "input", "keyevent", "KEYCODE_VOLUME_DOWN"), "volume");
   await step("one step up, by its key", () => adb("shell", "input", "keyevent", "KEYCODE_VOLUME_UP"), "bit-perfect");
-  adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--set", String(before.now));
-  say(`volume put back at ${before.now}`);
+  volumeTo(before.now);
+  worked = false;
+  say(`volume put back at ${mediaVolume()?.now} (it was ${before.now})`);
 };
 createServer((request, response) => {
   let body = "";

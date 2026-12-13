@@ -381,3 +381,25 @@ fn a_song_after_an_id3_tag_bigger_than_the_probe_looks_through_opens() {
         assert_eq!(samples, untagged, "{name}: the same song");
     }
 }
+
+#[test]
+fn a_song_that_came_and_was_moved_is_opened_by_its_first_name() {
+    let bytes = std::fs::read(common::fixture("flac-24-96.flac")).unwrap();
+    let folder = std::env::temp_dir().join(format!("jackbird-moved-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (part, whole) = (folder.join("one.part.flac"), folder.join("one.flac"));
+    std::fs::write(&part, &bytes).unwrap();
+    let arrival = jackbird_audio::coming(&part, Some(bytes.len() as u64)).going_to(&whole);
+    arrival.wrote(bytes.len() as u64);
+    // Moved, its end not said yet; then said.
+    std::fs::rename(&part, &whole).unwrap();
+    let frames = jackbird_audio::Source::open(&part).unwrap().frames();
+    assert!(frames.is_some());
+    arrival.ended(Ok(()));
+    assert_eq!(jackbird_audio::Source::open(&part).unwrap().frames(), frames);
+    // Gone from there too: said of the name asked for.
+    std::fs::remove_file(&whole).unwrap();
+    let error = jackbird_audio::Source::open(&part).err().unwrap();
+    assert!(error.contains("one.part.flac"), "{error}");
+    let _ = std::fs::remove_dir_all(&folder);
+}

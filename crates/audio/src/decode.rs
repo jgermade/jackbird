@@ -89,8 +89,19 @@ fn failed(error: Failure) -> String {
 
 impl Source {
     /// Opens a FLAC, MP3 or MPEG-4 audio (AAC, Apple Lossless) file to decode it from its start;
-    /// one still coming ([`crate::coming`]) is read as it grows.
+    /// one still coming ([`crate::coming`]) is read as it grows, and one that came and was moved is
+    /// opened where it went.
     pub fn open(path: &Path) -> Result<Source, String> {
+        match Source::open_at(path) {
+            // Looked for after it was not found: it may have moved as it was being opened.
+            Err(_) if !path.exists() && crate::coming::gone_to(path).is_some_and(|to| to.exists()) => {
+                Source::open_at(&crate::coming::gone_to(path).unwrap_or_default())
+            }
+            opened => opened,
+        }
+    }
+
+    fn open_at(path: &Path) -> Result<Source, String> {
         let extension = path.extension().and_then(|extension| extension.to_str());
         if let Some(growing) = crate::coming::open(path) {
             let mut growing = growing.map_err(|error| format!("{}: {error}", path.display()))?;

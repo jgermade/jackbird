@@ -226,26 +226,37 @@ impl Dry {
 }
 
 /// Opens a stream with `open` until one holds, as `holds` says (`Err`: why it was dropped), at most
-/// `tries` times: the stream, or why the last one was dropped. One that does not open ends it.
+/// `tries` times: the stream, or why the last one was dropped. `dropped` is one dropped already.
 ///
-/// Android drops a stream opened while it changes a USB DAC's mixer to the song's format, and keeps
-/// the mixer it set only about half a second with nothing playing on it. The next stream holds if it
-/// is opened before that: at once, and without asking for the mixer again (2026-12-13).
+/// Android drops a stream opened while it changes a USB DAC's mixer to the song's format, and
+/// changes it back as soon as nothing is on it: closing the dropped stream first would have the
+/// next one dropped too. So each is closed once the next is opened (2026-12-13), or when the next
+/// does not open beside it; one that does not open by itself ends it.
 pub fn until_held<S>(
     tries: u32,
+    mut dropped: Option<S>,
     mut open: impl FnMut() -> Result<S, String>,
     mut holds: impl FnMut(&S) -> Result<(), String>,
 ) -> Result<S, String> {
-    let mut dropped = "never opened".to_string();
+    let mut why = "never opened".to_string();
     for _ in 0..tries {
-        let stream = open()?;
+        let stream = match open() {
+            Err(_) if dropped.is_some() => {
+                dropped = None;
+                open()?
+            }
+            opened => opened?,
+        };
+        drop(dropped.take());
         match holds(&stream) {
             Ok(()) => return Ok(stream),
-            // Closed here, before the next is opened.
-            Err(message) => dropped = message,
+            Err(message) => {
+                why = message;
+                dropped = Some(stream);
+            }
         }
     }
-    Err(format!("dropped as it started, {tries} times: {dropped}"))
+    Err(format!("dropped as it started, {tries} times: {why}"))
 }
 
 #[cfg(all(feature = "aaudio", target_os = "android"))]
@@ -407,7 +418,7 @@ mod android {
     }
 
     /// How many times a stream dropped as it starts is opened, in all.
-    const TRIES: u32 = 5;
+    const TRIES: u32 = 8;
 
     /// How long a stream must last to be taken as held: the drops came within 5 ms of its start.
     const HOLDS: Duration = Duration::from_millis(150);
@@ -477,10 +488,12 @@ mod android {
             })
         }
 
-        /// A stream that holds, opened again while Android drops it as it starts.
-        fn held(&self) -> Result<Playing, String> {
+        /// A stream that holds, opened again while Android drops it as it starts; `dropped`: the
+        /// one dropped already, closed once the next is open.
+        fn held(&self, dropped: Option<Playing>) -> Result<Playing, String> {
             let playing = until_held(
                 TRIES,
+                dropped,
                 || self.stream(),
                 |playing| match playing.dropped.recv_timeout(HOLDS) {
                     Ok(message) => {
@@ -519,7 +532,7 @@ mod android {
     /// The stream, kept until told to stop. What it opened is logged, then each second its
     /// underruns and gaps grew, and their totals when it closes (`adb logcat | grep jackbird`).
     fn run(making: &Making, failed: &AtomicBool, ready: &Sender<Result<(), String>>, stopped: &Receiver<()>) {
-        let mut playing = match making.held() {
+        let mut playing = match making.held(None) {
             Ok(playing) => playing,
             Err(message) => {
                 log::warn!("jackbird-audio: the stream did not open: {message}");
@@ -535,9 +548,13 @@ mod android {
                 log::warn!("jackbird-audio: {message}");
                 let starting = playing.opened.elapsed() < STARTING;
                 log::info!("{}", making.said("closed", &playing));
-                // Closed before the next one opens, and at once: the mixer set does not wait.
-                drop(playing);
-                let again = if starting { making.held() } else { Err(message) };
+                // At once: the mixer set does not wait.
+                let again = if starting {
+                    making.held(Some(playing))
+                } else {
+                    drop(playing);
+                    Err(message)
+                };
                 playing = match again {
                     Ok(playing) => playing,
                     Err(message) => {
@@ -750,6 +767,7 @@ mod tests {
         let mut opened = 0;
         let held = until_held(
             5,
+            None,
             || {
                 opened += 1;
                 Ok(opened)
@@ -765,6 +783,7 @@ mod tests {
         let mut opened = 0;
         let never = until_held(
             5,
+            None,
             || {
                 opened += 1;
                 Ok(())
@@ -777,6 +796,7 @@ mod tests {
         let mut asked = 0;
         let refused: Result<(), String> = until_held(
             5,
+            None,
             || {
                 asked += 1;
                 Err("no such format".into())
@@ -787,25 +807,56 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_stream_is_closed_before_the_next_opens() {
-        use std::cell::Cell;
-        struct Open<'a>(&'a Cell<u32>);
+    fn a_dropped_stream_is_closed_once_the_next_is_open() {
+        use std::cell::{Cell, RefCell};
+        struct Open<'a>(u32, &'a RefCell<Vec<String>>);
         impl Drop for Open<'_> {
             fn drop(&mut self) {
-                self.0.set(self.0.get() - 1);
+                self.1.borrow_mut().push(format!("close {}", self.0));
             }
         }
-        let open = Cell::new(0);
+        let said = RefCell::new(Vec::new());
+        let count = Cell::new(1);
         let result = until_held(
-            3,
+            2,
+            Some(Open(1, &said)),
             || {
-                assert_eq!(open.get(), 0);
-                open.set(1);
-                Ok(Open(&open))
+                count.set(count.get() + 1);
+                said.borrow_mut().push(format!("open {}", count.get()));
+                Ok(Open(count.get(), &said))
             },
             |_| Err("Disconnected".into()),
         );
         assert!(result.is_err());
-        assert_eq!(open.get(), 0);
+        assert_eq!(*said.borrow(), ["open 2", "close 1", "open 3", "close 2", "close 3"]);
+    }
+
+    #[test]
+    fn a_stream_refused_beside_the_dropped_one_is_opened_once_that_is_closed() {
+        use std::cell::Cell;
+        struct Only<'a>(&'a Cell<bool>);
+        impl Drop for Only<'_> {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+        let taken = Cell::new(false);
+        let mut seen = 0;
+        let held = until_held(
+            3,
+            None,
+            || {
+                if taken.replace(true) {
+                    return Err("the device is taken".into());
+                }
+                Ok(Only(&taken))
+            },
+            |_| {
+                seen += 1;
+                if seen < 3 { Err("Disconnected".into()) } else { Ok(()) }
+            },
+        );
+        assert!(held.is_ok());
+        assert_eq!(seen, 3);
     }
 }
