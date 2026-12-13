@@ -434,7 +434,10 @@ mod android {
     /// How many times a stream dropped as it starts is opened, in all.
     const TRIES: u32 = 8;
 
-    /// How long a stream must last to be taken as held: the drops came within 5 ms of its start.
+    /// How long a bit-perfect stream must last to be taken as held: the drops came within 5 ms of its
+    /// start. One through Android's mixer is not waited for, since no mixer changes under it: the
+    /// player would only learn late that it plays (a song of 0.25 s was over by then). Were it
+    /// dropped, [`run`] opens it again.
     const HOLDS: Duration = Duration::from_millis(150);
 
     /// A drop this soon after the opening is still Android changing its mixer; later, the device
@@ -510,11 +513,12 @@ mod android {
         /// A stream that holds, opened again while Android drops it as it starts; `dropped`: the
         /// one dropped already, closed once the next is open.
         fn held(&self, dropped: Option<Playing>) -> Result<Playing, String> {
+            let holds = if self.exclusive { HOLDS } else { Duration::ZERO };
             let playing = until_held(
                 TRIES,
                 dropped,
                 || self.stream(),
-                |playing| match playing.dropped.recv_timeout(HOLDS) {
+                |playing| match playing.dropped.recv_timeout(holds) {
                     Ok(message) => {
                         log::warn!("jackbird-audio: dropped as it started: {message}");
                         Err(message)
