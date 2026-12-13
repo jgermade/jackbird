@@ -189,7 +189,12 @@ pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
     let player = Player::opening(
         outputs,
         Settings::default(),
-        move |event| hear(heard_of(event)),
+        move |event| {
+            if let jackbird_audio::Event::Failed { key, message } = &event {
+                log::warn!("jackbird-audio: the song failed: {message} ({key})");
+            }
+            hear(heard_of(event));
+        },
         Box::new(open),
     );
     Box::new(Own { player, mixer })

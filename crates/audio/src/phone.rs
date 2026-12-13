@@ -14,6 +14,8 @@
 //! - **The volume**: while bit-perfect, Android applies none, so the output applies the phone's as
 //!   its embedder tells it ([`Gain`]), ramped across a buffer when it changes ([`Ramp`]). At the
 //!   top step the gain is 1, and the samples go untouched.
+//! - **Dropped as it starts**: Android drops a stream opened while it changes the DAC's mixer. It
+//!   is opened again at once ([`until_held`]); if none holds, the song goes through Android's mixer.
 //!
 //! What is pure (the formats asked for, the sample through the mixer, the route said, the gain
 //! applied) is built everywhere and tested; the stream is Android's alone, behind the `aaudio`
@@ -223,6 +225,29 @@ impl Dry {
     }
 }
 
+/// Opens a stream with `open` until one holds, as `holds` says (`Err`: why it was dropped), at most
+/// `tries` times: the stream, or why the last one was dropped. One that does not open ends it.
+///
+/// Android drops a stream opened while it changes a USB DAC's mixer to the song's format, and keeps
+/// the mixer it set only about half a second with nothing playing on it. The next stream holds if it
+/// is opened before that: at once, and without asking for the mixer again (2026-12-13).
+pub fn until_held<S>(
+    tries: u32,
+    mut open: impl FnMut() -> Result<S, String>,
+    mut holds: impl FnMut(&S) -> Result<(), String>,
+) -> Result<S, String> {
+    let mut dropped = "never opened".to_string();
+    for _ in 0..tries {
+        let stream = open()?;
+        match holds(&stream) {
+            Ok(()) => return Ok(stream),
+            // Closed here, before the next is opened.
+            Err(message) => dropped = message,
+        }
+    }
+    Err(format!("dropped as it started, {tries} times: {dropped}"))
+}
+
 #[cfg(all(feature = "aaudio", target_os = "android"))]
 pub use android::PhoneOutput;
 
@@ -238,7 +263,7 @@ mod android {
 
     use jackbird_aaudio::{Config, Sample, Stream};
 
-    use super::{Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of};
+    use super::{Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of, until_held};
     use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
 
     /// AAudio's name for a sample the output writes (the phone's output writes no other).
@@ -321,7 +346,7 @@ mod android {
     }
 
     impl PhoneOutput {
-        /// Opens the stream in `sample` on a thread of its own, and says how the song goes.
+        /// Opens the stream in `sample` on a thread of its own, and says how the song goes once it holds.
         fn start(
             &mut self,
             format: PcmFormat,
@@ -342,13 +367,20 @@ mod android {
             };
             self.failed = Arc::new(AtomicBool::new(false));
             let failed = Arc::clone(&self.failed);
-            let gain = self.gain.clone();
-            let feed = Arc::clone(pipe);
+            let making = Making {
+                config,
+                format,
+                sample,
+                exclusive,
+                pipe: Arc::clone(pipe),
+                gain: self.gain.clone(),
+                gaps: Arc::new(Gaps::default()),
+            };
             let (ready, answered) = channel();
             let (stop, stopped) = channel::<()>();
             let thread = std::thread::Builder::new()
                 .name("jackbird-audio-phone".into())
-                .spawn(move || run(config, format, sample, exclusive, feed, gain, failed, ready, stopped))
+                .spawn(move || run(&making, &failed, &ready, &stopped))
                 .map_err(|error| error.to_string())?;
             match answered.recv() {
                 Ok(Ok(())) => {
@@ -374,45 +406,121 @@ mod android {
         }
     }
 
-    /// The stream, kept until told to stop: the pipe's samples written as `sample`, with the
-    /// phone's volume applied while bit-perfect. What it opened is logged, then each second its
-    /// underruns and gaps grew, and their totals when it closes (`adb logcat | grep jackbird`).
-    #[allow(clippy::too_many_arguments)]
-    fn run(
+    /// How many times a stream dropped as it starts is opened, in all.
+    const TRIES: u32 = 5;
+
+    /// How long a stream must last to be taken as held: the drops came within 5 ms of its start.
+    const HOLDS: Duration = Duration::from_millis(150);
+
+    /// A drop this soon after the opening is still Android changing its mixer; later, the device
+    /// went away.
+    const STARTING: Duration = Duration::from_secs(3);
+
+    /// What makes the streams of one opening, one after the other when they are dropped.
+    struct Making {
         config: Config,
         format: PcmFormat,
         sample: DeviceSample,
         exclusive: bool,
         pipe: Arc<Pipe>,
         gain: Gain,
-        failed: Arc<AtomicBool>,
-        ready: Sender<Result<(), String>>,
-        stopped: Receiver<()>,
-    ) {
-        let mut scratch: Vec<i32> = Vec::new();
-        let mut ramp = Ramp::default();
-        let mut dry = Dry::default();
-        let gaps = Arc::new(Gaps::default());
-        let counted = Arc::clone(&gaps);
-        let channels = usize::from(format.channels.max(1));
-        let fill = move |bytes: &mut [u8]| {
-            let count = bytes.len() / sample.bytes();
-            if scratch.len() != count {
-                scratch.resize(count, 0);
+        gaps: Arc<Gaps>,
+    }
+
+    /// A stream playing, with where it says why it was dropped.
+    struct Playing {
+        stream: Stream,
+        dropped: Receiver<String>,
+        opened: Instant,
+    }
+
+    impl Making {
+        /// A stream opened and started: the pipe's samples written as `sample`, with the phone's
+        /// volume applied while bit-perfect.
+        fn stream(&self) -> Result<Playing, String> {
+            let (format, sample, exclusive) = (self.format, self.sample, self.exclusive);
+            let (pipe, gain, gaps) = (Arc::clone(&self.pipe), self.gain.clone(), Arc::clone(&self.gaps));
+            let mut scratch: Vec<i32> = Vec::new();
+            let mut ramp = Ramp::default();
+            let mut dry = Dry::default();
+            let channels = usize::from(format.channels.max(1));
+            let fill = move |bytes: &mut [u8]| {
+                let count = bytes.len() / sample.bytes();
+                if scratch.len() != count {
+                    scratch.resize(count, 0);
+                }
+                let taken = pipe.pull(&mut scratch);
+                dry.filled(count / channels, taken, pipe.paused(), &gaps);
+                if exclusive {
+                    ramp.apply(&mut scratch, format.channels, gain.get());
+                }
+                to_device(&scratch, format.bits, sample, bytes);
+            };
+            let (drop, dropped) = channel();
+            let broke = move |message: String| {
+                let _ = drop.send(message);
+            };
+            let stream = Stream::open(self.config, fill, broke)?;
+            stream.start()?;
+            // A device asked for and gone since: not the song on another one (0 or less: not said).
+            let on = stream.device();
+            if let Some(device) = self.config.device
+                && on > 0
+                && on != device
+            {
+                return Err(format!("opened on device {on}, not {device}"));
             }
-            let taken = pipe.pull(&mut scratch);
-            dry.filled(count / channels, taken, pipe.paused(), &counted);
-            if exclusive {
-                ramp.apply(&mut scratch, format.channels, gain.get());
-            }
-            to_device(&scratch, format.bits, sample, bytes);
-        };
-        let broke = move |message: String| {
-            log::warn!("jackbird-audio: {message}");
-            failed.store(true, Ordering::SeqCst);
-        };
-        let stream = match Stream::open(config, fill, broke).and_then(|stream| stream.start().map(|()| stream)) {
-            Ok(stream) => stream,
+            Ok(Playing {
+                stream,
+                dropped,
+                opened: Instant::now(),
+            })
+        }
+
+        /// A stream that holds, opened again while Android drops it as it starts.
+        fn held(&self) -> Result<Playing, String> {
+            let playing = until_held(
+                TRIES,
+                || self.stream(),
+                |playing| match playing.dropped.recv_timeout(HOLDS) {
+                    Ok(message) => {
+                        log::warn!("jackbird-audio: dropped as it started: {message}");
+                        Err(message)
+                    }
+                    Err(_) => Ok(()),
+                },
+            )?;
+            let (size, capacity) = playing.stream.buffer();
+            log::info!(
+                "jackbird-audio: opened rate={} channels={} bits={} sample={:?} way={} device={} burst={} buffer={size}/{capacity}",
+                self.format.rate,
+                self.format.channels,
+                self.format.bits,
+                self.sample,
+                if self.exclusive { "bit-perfect" } else { "mixer" },
+                playing.stream.device(),
+                playing.stream.burst(),
+            );
+            Ok(playing)
+        }
+
+        /// What is logged of a stream: `what`, how long it has played, its underruns and gaps.
+        fn said(&self, what: &str, playing: &Playing) -> String {
+            format!(
+                "jackbird-audio: {what} seconds={:.1} underruns={} gaps={} gap_frames={}",
+                playing.opened.elapsed().as_secs_f64(),
+                playing.stream.xruns(),
+                self.gaps.count(),
+                self.gaps.frames(),
+            )
+        }
+    }
+
+    /// The stream, kept until told to stop. What it opened is logged, then each second its
+    /// underruns and gaps grew, and their totals when it closes (`adb logcat | grep jackbird`).
+    fn run(making: &Making, failed: &AtomicBool, ready: &Sender<Result<(), String>>, stopped: &Receiver<()>) {
+        let mut playing = match making.held() {
+            Ok(playing) => playing,
             Err(message) => {
                 log::warn!("jackbird-audio: the stream did not open: {message}");
                 let _ = ready.send(Err(message));
@@ -420,36 +528,38 @@ mod android {
             }
         };
         let _ = ready.send(Ok(()));
-        let (size, capacity) = stream.buffer();
-        log::info!(
-            "jackbird-audio: opened rate={} channels={} bits={} sample={sample:?} way={} device={} burst={} buffer={size}/{capacity}",
-            format.rate,
-            format.channels,
-            format.bits,
-            if exclusive { "bit-perfect" } else { "mixer" },
-            stream.device(),
-            stream.burst(),
-        );
-        let opened = Instant::now();
-        let said = |what: &str, stream: &Stream| {
-            format!(
-                "jackbird-audio: {what} seconds={:.1} underruns={} gaps={} gap_frames={}",
-                opened.elapsed().as_secs_f64(),
-                stream.xruns(),
-                gaps.count(),
-                gaps.frames(),
-            )
-        };
         let mut seen = (0, 0);
-        while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_secs(1)) {
-            let now = (stream.xruns(), gaps.count());
+        let mut last = Instant::now();
+        while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_millis(50)) {
+            if let Ok(message) = playing.dropped.try_recv() {
+                log::warn!("jackbird-audio: {message}");
+                let starting = playing.opened.elapsed() < STARTING;
+                log::info!("{}", making.said("closed", &playing));
+                // Closed before the next one opens, and at once: the mixer set does not wait.
+                drop(playing);
+                let again = if starting { making.held() } else { Err(message) };
+                playing = match again {
+                    Ok(playing) => playing,
+                    Err(message) => {
+                        log::warn!("jackbird-audio: the stream is gone: {message}");
+                        // The engine opens the output again, asking for the mixer anew.
+                        failed.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                };
+                seen = (0, making.gaps.count());
+            }
+            if last.elapsed() < Duration::from_secs(1) {
+                continue;
+            }
+            last = Instant::now();
+            let now = (playing.stream.xruns(), making.gaps.count());
             if now != seen {
                 seen = now;
-                log::warn!("{}", said("playing", &stream));
+                log::warn!("{}", making.said("playing", &playing));
             }
         }
-        log::info!("{}", said("closed", &stream));
-        drop(stream);
+        log::info!("{}", making.said("closed", &playing));
     }
 }
 
@@ -633,5 +743,69 @@ mod tests {
         dry.filled(256, 40, false, &gaps);
         dry.filled(256, 0, false, &gaps);
         assert_eq!((gaps.count(), gaps.frames()), (0, 0));
+    }
+
+    #[test]
+    fn a_stream_dropped_as_it_starts_is_opened_again_until_one_holds() {
+        let mut opened = 0;
+        let held = until_held(
+            5,
+            || {
+                opened += 1;
+                Ok(opened)
+            },
+            |&stream| if stream < 3 { Err("Disconnected".into()) } else { Ok(()) },
+        );
+        assert_eq!(held, Ok(3));
+        assert_eq!(opened, 3);
+    }
+
+    #[test]
+    fn one_never_held_is_given_up_and_one_refused_is_not_tried_again() {
+        let mut opened = 0;
+        let never = until_held(
+            5,
+            || {
+                opened += 1;
+                Ok(())
+            },
+            |()| Err("Disconnected".into()),
+        );
+        assert_eq!(opened, 5);
+        assert_eq!(never, Err("dropped as it started, 5 times: Disconnected".to_string()));
+
+        let mut asked = 0;
+        let refused: Result<(), String> = until_held(
+            5,
+            || {
+                asked += 1;
+                Err("no such format".into())
+            },
+            |()| Ok(()),
+        );
+        assert_eq!((asked, refused), (1, Err("no such format".to_string())));
+    }
+
+    #[test]
+    fn a_dropped_stream_is_closed_before_the_next_opens() {
+        use std::cell::Cell;
+        struct Open<'a>(&'a Cell<u32>);
+        impl Drop for Open<'_> {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() - 1);
+            }
+        }
+        let open = Cell::new(0);
+        let result = until_held(
+            3,
+            || {
+                assert_eq!(open.get(), 0);
+                open.set(1);
+                Ok(Open(&open))
+            },
+            |_| Err("Disconnected".into()),
+        );
+        assert!(result.is_err());
+        assert_eq!(open.get(), 0);
     }
 }

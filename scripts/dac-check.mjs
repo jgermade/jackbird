@@ -367,12 +367,22 @@ for (let step = 0; step < 120 && !heard; step += 1) {
 }
 if (!heard) fail(`the app said nothing in a minute; the log is ${logPath}`);
 forgetKey();
-report = await Promise.race([reportedNow, sleep(minutes * 60_000).then(() => null)]);
+// The stream dropped as it starts, over and over: more is not learnt by waiting for the end.
+const drops = () => log().filter((line) => /jackbird-audio: (dropped as it started|the stream is gone|Disconnected)/.test(line)).length;
+const looping = async () => {
+  const until = Date.now() + minutes * 60_000;
+  while (Date.now() < until) {
+    await sleep(5000);
+    if (drops() > 100) return null;
+  }
+  return null;
+};
+report = await Promise.race([reportedNow, looping()]);
 logger.kill();
 server.kill();
 if (!report) {
   writeFileSync(join(out, "report.json"), JSON.stringify({ sounded, volumeSteps }, null, 2));
-  fail(`no report in ${minutes} minutes; the log is ${logPath}`);
+  fail(`${drops() > 100 ? "the stream is dropped over and over" : `no report in ${minutes} minutes`} (${drops()} drops); the log is ${logPath}`);
 }
 
 // The streams the log says were opened and closed, with their underruns and gaps.
@@ -383,7 +393,7 @@ for (const line of log()) {
   const closed = /jackbird-audio: closed seconds=([\d.]+) underruns=(-?\d+) gaps=(\d+) gap_frames=(\d+)/.exec(line);
   if (closed && streams.length > 0) Object.assign(streams.at(-1), { seconds: +closed[1], underruns: +closed[2], gaps: +closed[3], gapFrames: +closed[4] });
 }
-const warnings = log().filter((line) => /jackbird-audio: (playing|bit-perfect stream refused|the stream did not open)|bit-perfect \(own player\)/.test(line));
+const warnings = log().filter((line) => /jackbird-audio: (playing|bit-perfect stream refused|the stream did not open|the stream is gone|the song failed)|bit-perfect \(own player\)/.test(line));
 
 // The judgement.
 const problems = [];
@@ -432,6 +442,7 @@ for (const stream of streams) {
   console.log(`  ${stream.opened}  ${stream.rate} Hz ${stream.channels} ch ${stream.sample} ${stream.way}, burst ${stream.burst}, buffer ${stream.buffer}: ${stream.seconds ?? "?"} s, ${stream.underruns ?? "?"} underruns, ${stream.gaps ?? "?"} gaps (${stream.gapFrames ?? "?"} frames)`);
 }
 for (const step of volumeSteps) say(`volume, ${step.what}: ${step.ok ? "ok" : "NO"} ("${step.said}", volume ${step.volume})`);
+say(`streams dropped as they started, and opened again: ${drops()}`);
 for (const note of notes) say(`note: ${note}`);
 for (const line of warnings) say(`log: ${line}`);
 say(`everything is in ${out}`);
