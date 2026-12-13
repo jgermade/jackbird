@@ -92,6 +92,8 @@ goldens, `test/goldens/library-*.png`) and the native ones need the built librar
 JACKBIRD_RUST_LIB=../../target/release/librust_lib_jackbird.so JACKBIRD_LIBRARY_FOLDER=<songs> flutter test
 ```
 
+CI runs them so on every pull request, after `flutter analyze` (`.github/workflows/flutter.yml`).
+
 With `JACKBIRD_SERVICE_ADDRESS=<a fresh release service>` (one person, sign-in off: they are in at
 once) and `JACKBIRD_AUDIO=capture`, the native tests also sign in there, open its music and play a
 song of it; the service's library needs songs first (uploaded to `api/library/upload?path=…`).
