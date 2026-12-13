@@ -16,9 +16,10 @@
 //!   top step the gain is 1, and the samples go untouched.
 //! - **Dropped as it starts**: Android drops a stream opened while it changes the DAC's mixer. It
 //!   is opened again at once ([`until_held`]); if none holds, the song goes through Android's mixer.
-//! - **A DAC that does not answer** (hung, as a HiBy FC3 after many openings) takes the samples as if
-//!   it played them. Only its slow start tells ([`unanswered`]). It is woken by opening it at
-//!   another rate for a moment ([`waking_rate`]); if that does not do, the route says it is silent.
+//! - **A DAC that does not answer** (hung, as a HiBy FC3 at the change from 44.1 kHz to another
+//!   rate) takes the samples, late, as if it played them. How long it takes to ask for more than its
+//!   buffer tells ([`plays`], [`unanswered`]). It is woken by opening it at another rate for a moment
+//!   ([`waking_rate`]); if that does not do, the route says it is silent.
 //!
 //! What is pure (the formats asked for, the sample through the mixer, the route said, the gain
 //! applied) is built everywhere and tested; the stream is Android's alone, behind the `aaudio`
@@ -116,11 +117,18 @@ pub fn route_of(format: PcmFormat, answer: &MixerAnswer, sample: DeviceSample) -
     }
 }
 
-/// Whether a USB DAC whose stream took `starting` to start seems not to answer. Android waits for
-/// it a little over 2 s, then goes on as if it played: 2.3 s each time on a HiBy FC3 hung, and
+/// Whether a USB DAC that took `starting` to play what it is given seems not to answer. Android waits
+/// for it a little over 2 s, then goes on as if it played: 2.3 s each time on a HiBy FC3 hung, and
 /// 0.5 s at most on the DACs that answered (2026-12-13).
 pub fn unanswered(starting: Duration) -> bool {
     starting >= Duration::from_millis(1500)
+}
+
+/// Whether a stream that asked for `asked` frames is being played: more than fill its buffer of
+/// `capacity`, twice over. Android may say that a stream started while it still waits for the DAC: the
+/// buffer is filled then, and nothing more is asked for until the DAC is opened.
+pub fn plays(asked: u64, capacity: i32) -> bool {
+    asked > 2 * u64::try_from(capacity).unwrap_or(0)
 }
 
 /// The phone's media volume as a gain from 0 to 1, shared between the app, which sets it as it
@@ -286,8 +294,9 @@ pub use android::PhoneOutput;
 mod android {
     //! The stream: AAudio's, opened on a thread of its own, which keeps it until told to stop.
 
+    use std::cell::Cell;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
@@ -295,8 +304,8 @@ mod android {
     use jackbird_aaudio::{Config, Sample, Stream};
 
     use super::{
-        Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of, unanswered, until_held,
-        waking_rate,
+        Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, plays, route_of, unanswered,
+        until_held, waking_rate,
     };
     use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
 
@@ -503,6 +512,9 @@ mod android {
     /// dropped, [`run`] opens it again.
     const HOLDS: Duration = Duration::from_millis(150);
 
+    /// How long a bit-perfect stream is waited for to play: more than Android waits for the DAC.
+    const LONGEST: Duration = Duration::from_secs(4);
+
     /// A drop this soon after the opening is still Android changing its mixer; later, the device
     /// went away.
     const STARTING: Duration = Duration::from_secs(3);
@@ -541,8 +553,14 @@ mod android {
         stream: Stream,
         dropped: Receiver<String>,
         opened: Instant,
-        /// Whether the DAC seems not to answer, by how long it took to start.
-        silent: bool,
+        /// When it was told to start.
+        starting: Instant,
+        /// The frames it has asked for.
+        asked: Arc<AtomicU64>,
+        /// Whether it takes the song's samples from the pipe: silence until then.
+        flows: Arc<AtomicBool>,
+        /// Whether the DAC seems not to answer, by how long it took to play.
+        silent: Cell<bool>,
     }
 
     impl Making {
@@ -558,7 +576,11 @@ mod android {
             // To the DAC, the song is taken from the pipe only once it has answered.
             let flows = Arc::new(AtomicBool::new(!exclusive));
             let flowing = Arc::clone(&flows);
+            let asked = Arc::new(AtomicU64::new(0));
+            let asking = Arc::clone(&asked);
             let fill = move |bytes: &mut [u8]| {
+                let frames = bytes.len() / sample.bytes() / channels;
+                asking.fetch_add(frames as u64, Ordering::Relaxed);
                 if !flowing.load(Ordering::Acquire) {
                     bytes.fill(0);
                     return;
@@ -581,7 +603,6 @@ mod android {
             let stream = Stream::open(self.config, fill, broke)?;
             let starting = Instant::now();
             stream.start()?;
-            let silent = exclusive && unanswered(starting.elapsed());
             // A device asked for and gone since: not the song on another one (0 or less: not said).
             let on = stream.device();
             if let Some(device) = self.config.device
@@ -590,40 +611,27 @@ mod android {
             {
                 return Err(format!("opened on device {on}, not {device}"));
             }
-            let plays = match self.purpose {
-                Purpose::Song => true,
-                Purpose::Trial => !silent,
-                Purpose::Waking => false,
-            };
-            flows.store(plays, Ordering::Release);
             Ok(Playing {
                 stream,
                 dropped,
                 opened: Instant::now(),
-                silent,
+                starting,
+                asked,
+                flows,
+                silent: Cell::new(false),
             })
         }
 
         /// A stream that holds, opened again while Android drops it as it starts; `dropped`: the
         /// one dropped already, closed once the next is open.
         fn held(&self, dropped: Option<Playing>) -> Result<Playing, String> {
-            let holds = if self.exclusive { HOLDS } else { Duration::ZERO };
             let playing = until_held(
                 TRIES,
                 dropped,
                 || self.stream(),
                 |playing| {
-                    if self.given_up(playing) {
-                        Ok(())
-                    } else {
-                        match playing.dropped.recv_timeout(holds) {
-                            Ok(message) => {
-                                log::warn!("jackbird-audio: dropped as it started: {message}");
-                                Err(message)
-                            }
-                            Err(_) => Ok(()),
-                        }
-                    }
+                    self.holds(playing)
+                        .inspect_err(|message| log::warn!("jackbird-audio: dropped as it started: {message}"))
                 },
             )?;
             let (size, capacity) = playing.stream.buffer();
@@ -637,15 +645,35 @@ mod android {
                 playing.stream.device(),
                 playing.stream.burst(),
             );
-            if playing.silent {
+            if playing.silent.get() {
                 log::warn!("jackbird-audio: the DAC does not answer: it took too long to start");
             }
             Ok(playing)
         }
 
+        /// Waits until a bit-perfect stream plays, which says whether the DAC answers, and has the
+        /// song flow into it, if it is for the song; `Err`: it was dropped meanwhile.
+        fn holds(&self, playing: &Playing) -> Result<(), String> {
+            if !self.exclusive {
+                return playing.dropped.try_recv().map_or(Ok(()), Err);
+            }
+            let capacity = playing.stream.buffer().1;
+            while !plays(playing.asked.load(Ordering::Relaxed), capacity) && playing.starting.elapsed() < LONGEST {
+                if let Ok(message) = playing.dropped.recv_timeout(Duration::from_millis(5)) {
+                    return Err(message);
+                }
+            }
+            playing.silent.set(unanswered(playing.starting.elapsed()));
+            if self.given_up(playing) {
+                return Ok(());
+            }
+            playing.flows.store(self.purpose != Purpose::Waking, Ordering::Release);
+            playing.dropped.recv_timeout(HOLDS).map_or(Ok(()), Err)
+        }
+
         /// Whether the stream is a trial the DAC does not answer: closed, for the DAC to be woken.
         fn given_up(&self, playing: &Playing) -> bool {
-            self.purpose == Purpose::Trial && playing.silent
+            self.purpose == Purpose::Trial && playing.silent.get()
         }
 
         /// What is logged of a stream: `what`, how long it has played, its underruns and gaps.
@@ -671,7 +699,7 @@ mod android {
                 return;
             }
         };
-        let _ = ready.send(Ok(playing.silent));
+        let _ = ready.send(Ok(playing.silent.get()));
         if making.given_up(&playing) {
             return;
         }
@@ -798,6 +826,13 @@ mod tests {
         assert!(!unanswered(Duration::from_millis(10)));
         assert!(!unanswered(Duration::from_millis(490)), "the slowest that answered");
         assert!(unanswered(Duration::from_millis(2290)), "the quickest that did not");
+    }
+
+    #[test]
+    fn a_stream_plays_once_it_asks_for_more_than_its_buffer() {
+        assert!(!plays(0, 3848));
+        assert!(!plays(3848, 3848), "filled, and waiting for the DAC");
+        assert!(plays(3 * 3848, 3848));
     }
 
     #[test]
