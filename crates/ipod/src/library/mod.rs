@@ -50,7 +50,7 @@ pub fn columns(table: &str) -> Option<Vec<(String, Value)>> {
     for definition in split_top_level(body) {
         let definition = definition.trim();
         let first = definition.split_whitespace().next().unwrap_or("");
-        if ["PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"].contains(&first) {
+        if CONSTRAINTS.contains(&first) {
             continue;
         }
         let words: Vec<&str> = definition.split_whitespace().collect();
@@ -63,6 +63,27 @@ pub fn columns(table: &str) -> Option<Vec<(String, Value)>> {
     }
     Some(out)
 }
+
+/// `create` (a table's `CREATE TABLE`) without the columns that are not in `keep`; its constraints
+/// stay. The schema is the nano 7G's, and the nano 6G's tables lack some of its columns: a library
+/// is written with the ones it was read with. What is kept is as Apple wrote it, to the letter.
+pub fn create_with(create: &str, keep: &[String]) -> String {
+    let (Some(open), Some(close)) = (create.find('('), create.rfind(')')) else {
+        return create.to_string();
+    };
+    let kept: Vec<&str> = split_top_level(&create[open + 1..close])
+        .into_iter()
+        .filter(|definition| {
+            let first = definition.split_whitespace().next().unwrap_or("");
+            CONSTRAINTS.contains(&first) || keep.iter().any(|c| c == first)
+        })
+        .collect();
+    let body = kept.join(",");
+    format!("{}{}{}", &create[..=open], body.trim_start(), &create[close..])
+}
+
+/// How a table's constraints start, beside its columns.
+const CONSTRAINTS: [&str; 5] = ["PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"];
 
 /// `text` split at the commas that are not inside parentheses.
 fn split_top_level(text: &str) -> Vec<&str> {
@@ -199,7 +220,7 @@ pub enum PostProcessError {
     /// The document has no `SQLMusicLibraryPostProcessCommands`, or it has no
     /// `SQLCommands` or `UserVersionCommandSets`.
     Missing,
-    /// No command set for this `user_version`.
+    /// No command set for this `user_version`, nor for one below it.
     NoSetFor(i64),
     /// A set names a command `SQLCommands` does not define.
     Undefined(String),
@@ -221,14 +242,18 @@ impl std::error::Error for PostProcessError {}
 pub const POST_PROCESS_KEY: &str = "com.apple.mobile.iTunes.SQLMusicLibraryPostProcessCommands";
 
 /// The commands a library at `user_version` is to be post-processed with, in
-/// order, read from a `SysInfoExtended` (the device's, never a copy built in
+/// order: the set of that version or, without one, the highest below it, as Apple does (the nano 6G
+/// has a set for 9 alone, and Apple ran it on its library at 26). Read from a `SysInfoExtended` (the device's, never a copy built in
 /// jackbird: each firmware may ask for other commands). A name listed twice is
 /// given twice.
 pub fn post_process(sysinfo_extended: &str, user_version: i64) -> Result<Vec<Command>, PostProcessError> {
     let section = element_after_key(sysinfo_extended, POST_PROCESS_KEY).ok_or(PostProcessError::Missing)?;
     let definitions = element_after_key(section, "SQLCommands").ok_or(PostProcessError::Missing)?;
     let sets = element_after_key(section, "UserVersionCommandSets").ok_or(PostProcessError::Missing)?;
-    let set = element_after_key(sets, &user_version.to_string()).ok_or(PostProcessError::NoSetFor(user_version))?;
+    let set = (0..=user_version)
+        .rev()
+        .find_map(|version| element_after_key(sets, &version.to_string()))
+        .ok_or(PostProcessError::NoSetFor(user_version))?;
     let names = element_after_key(set, "Commands").ok_or(PostProcessError::NoSetFor(user_version))?;
     let definitions = crate::sysinfo::extended_values(definitions);
     strings(names)
@@ -411,7 +436,38 @@ mod tests {
             commands[0].sql,
             "UPDATE album SET item_count = (SELECT COUNT(*) FROM item WHERE item.album_pid > 0);"
         );
+        assert_eq!(names(27), ["Count", "Count", "Level"], "none for 27: the highest below");
         assert_eq!(post_process(EXTENDED, 24), Err(PostProcessError::NoSetFor(24)));
+    }
+
+    #[test]
+    fn the_nano_6gs_one_set_is_for_every_version_above_it() {
+        let nano6 = EXTENDED
+            .replace("<key>25</key>", "<key>9</key>")
+            .replace("<key>26</key>", "<key>8</key>");
+        let names: Vec<String> = post_process(&nano6, 26).unwrap().into_iter().map(|c| c.name).collect();
+        assert_eq!(names, ["Bump", "Count"]);
+        assert_eq!(post_process(&nano6, 7), Err(PostProcessError::NoSetFor(7)));
+    }
+
+    #[test]
+    fn a_table_made_without_the_columns_its_library_lacks() {
+        let create = "CREATE TABLE t (pid INTEGER NOT NULL, kind TEXT, extra INTEGER DEFAULT 0, PRIMARY KEY (pid), UNIQUE (kind, pid))";
+        let keep = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(create_with(create, &keep(&["pid", "kind", "extra"])), create);
+        assert_eq!(
+            create_with(create, &keep(&["kind", "pid"])),
+            "CREATE TABLE t (pid INTEGER NOT NULL, kind TEXT, PRIMARY KEY (pid), UNIQUE (kind, pid))"
+        );
+        assert_eq!(
+            create_with(create, &keep(&["extra"])),
+            "CREATE TABLE t (extra INTEGER DEFAULT 0, PRIMARY KEY (pid), UNIQUE (kind, pid))"
+        );
+        // Every table of the schema, with all its columns: to the letter.
+        for (name, create) in schema::FILES.iter().flat_map(|f| f.tables) {
+            let all: Vec<String> = columns(name).unwrap().into_iter().map(|(c, _)| c).collect();
+            assert_eq!(create_with(create, &all), *create, "{name}");
+        }
     }
 
     #[test]

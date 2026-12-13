@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use jackbird_ipod::library::{Command, File, Rows, Table, Value, schema::FILES};
+use jackbird_ipod::library::{Command, File, Rows, Table, Value, create_with, schema::FILES};
 use rusqlite::types::{Value as SqlValue, ValueRef};
 use rusqlite::{Connection, OpenFlags, params_from_iter};
 
@@ -135,7 +135,9 @@ impl Failed {
 /// Makes the five files of the library in `folder` (which must not hold any of
 /// them yet): each with its page size, `auto_vacuum` and `user_version`, its
 /// tables and the rows given for them (`rows`, by file; a file or a table
-/// without rows is made empty); then runs `post_process` on the library with
+/// without rows is made empty). A table given is made with the columns it is
+/// given with, as the library was read: the nano 6G's lack some of the
+/// schema's. Then it runs `post_process` on the library with
 /// the other files attached. Every command is run, whatever the ones before it
 /// did, as Apple's lists expect; the ones that failed are given back.
 pub fn write(folder: &Path, rows: &[Rows], post_process: &[Command]) -> Result<Vec<Failed>, Error> {
@@ -169,10 +171,11 @@ fn write_file(path: &Path, file: &File, rows: Option<&Rows>) -> Result<(), Error
     .map_err(&on)?;
     let tx = db.transaction().map_err(&on)?;
     for (name, create) in file.tables {
-        tx.execute_batch(create).map_err(&on)?;
-        let Some(table) = rows.and_then(|r| r.table(name)) else {
+        let Some(table) = rows.and_then(|r| r.table(name)).filter(|t| !t.columns.is_empty()) else {
+            tx.execute_batch(create).map_err(&on)?;
             continue;
         };
+        tx.execute_batch(&create_with(create, &table.columns)).map_err(&on)?;
         if table.rows.is_empty() {
             continue;
         }
