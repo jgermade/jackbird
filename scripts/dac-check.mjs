@@ -6,7 +6,7 @@
 // app's log), and works the phone's volume. Then it judges what reached the DAC.
 //
 //   node scripts/dac-check.mjs [--apk path.apk | --run <id> | --branch <name> | --no-install]
-//                              [--long <minutes>] [--long-format 24-192] [--seconds <s>]
+//                              [--long <minutes>] [--long-format 24-192] [--seconds <s>] [--only-long]
 //
 // Needs: the phone reachable by `adb` (the DAC takes its USB port: wireless debugging, `adb pair`
 // then `adb connect`; ANDROID_SERIAL picks one of several), the DAC plugged into it, `ffmpeg`, `gh`
@@ -42,6 +42,8 @@ if (flag("help")) {
 const longMinutes = Number(option("long", "5"));
 const longFormat = option("long-format", "24-96");
 const seconds = Number(option("seconds", "5"));
+// The minutes of one format alone: the DAC opened for nothing else before.
+const onlyLong = flag("only-long");
 const volumeSeconds = 30;
 const bundle = "es.germade.jackbird";
 const activity = `${bundle}/es.germade.jackbird.flutter.MainActivity`;
@@ -377,9 +379,9 @@ const check = {
   address: "http://localhost:4646",
   folder,
   report: "http://localhost:4700/report",
-  dac: { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
+  dac: onlyLong ? { seconds, long: longSongs } : { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
 };
-say(`starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
+say(onlyLong ? `starting the app: ${longMinutes} minutes of ${longFormat} alone` : `starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
 await unlocked();
 // The key the app asks for, in the property while the app starts and no longer.
 const key = randomBytes(16).toString("hex");
@@ -456,7 +458,7 @@ for (const part of ["gapless", "crossfade", "long"]) {
 if (report.output?.usb) {
   if (report.volume?.error) problems.push(`volume: ${report.volume.error}`);
   for (const step of volumeSteps) if (!step.ok) problems.push(`volume, ${step.what}: ${step.error ?? `"${step.said}", not "${step.wanted}"`}`);
-  if (volumeSteps.length === 0) problems.push("volume: never worked (the app did not say the tone sounded)");
+  if (!onlyLong && volumeSteps.length === 0) problems.push("volume: never worked (the app did not say the tone sounded)");
 }
 
 const summary = { report, sounded, volumeSteps, streams, warnings, problems, notes };
