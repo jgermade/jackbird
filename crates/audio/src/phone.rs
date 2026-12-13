@@ -17,7 +17,8 @@
 //! - **Dropped as it starts**: Android drops a stream opened while it changes the DAC's mixer. It
 //!   is opened again at once ([`until_held`]); if none holds, the song goes through Android's mixer.
 //! - **A DAC that does not answer** (hung, as a HiBy FC3 after many openings) takes the samples as if
-//!   it played them. Only its slow start tells ([`unanswered`]): the route says it is silent.
+//!   it played them. Only its slow start tells ([`unanswered`]). It is woken by opening it at
+//!   another rate for a moment ([`waking_rate`]); if that does not do, the route says it is silent.
 //!
 //! What is pure (the formats asked for, the sample through the mixer, the route said, the gain
 //! applied) is built everywhere and tested; the stream is Android's alone, behind the `aaudio`
@@ -237,6 +238,13 @@ impl Dry {
     }
 }
 
+/// The rate to open a DAC at for a moment when it does not answer at `rate`: 44.1 kHz. A HiBy FC3 hung
+/// about half the times it went from 44.1 kHz to 48, 96 or 192, and answered again at 44.1 kHz each
+/// time, and at no other rate (2026-12-13). None for a rate of 44.1 kHz's own, which never hung.
+pub fn waking_rate(rate: u32) -> Option<u32> {
+    (!rate.is_multiple_of(44_100)).then_some(44_100)
+}
+
 /// Opens a stream with `open` until one holds, as `holds` says (`Err`: why it was dropped), at most
 /// `tries` times: the stream, or why the last one was dropped. `dropped` is one dropped already.
 ///
@@ -288,6 +296,7 @@ mod android {
 
     use super::{
         Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of, unanswered, until_held,
+        waking_rate,
     };
     use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
 
@@ -332,28 +341,39 @@ mod android {
     impl Output for PhoneOutput {
         fn open(&mut self, format: PcmFormat, pipe: Arc<Pipe>) -> Result<Route, String> {
             self.close();
-            let asked = if self.bit_perfect {
-                bit_perfect_samples(format.bits)
-            } else {
-                Vec::new()
-            };
-            let answer = self.mixer.prepare(format.rate, format.channels, &asked);
-            let taken = answer.taken.filter(|sample| asked.contains(sample));
-            let opened = self.start(
-                format,
-                &pipe,
-                &answer,
-                taken.unwrap_or_else(|| mixed_sample(format.bits)),
-            );
-            match opened {
-                Err(message) if taken.is_some() => {
-                    // The DAC's format would not open: Android's mixer again, and through it.
-                    log::warn!("jackbird-audio: bit-perfect stream refused ({message}); through Android's mixer");
-                    let answer = self.mixer.prepare(format.rate, format.channels, &[]);
-                    self.start(format, &pipe, &answer, mixed_sample(format.bits))
+            for left in (0..=WAKES).rev() {
+                let asked = if self.bit_perfect {
+                    bit_perfect_samples(format.bits)
+                } else {
+                    Vec::new()
+                };
+                let answer = self.mixer.prepare(format.rate, format.channels, &asked);
+                let taken = answer.taken.filter(|sample| asked.contains(sample));
+                let waking = waking_rate(format.rate).filter(|_| left > 0);
+                let purpose = if waking.is_some() {
+                    Purpose::Trial
+                } else {
+                    Purpose::Song
+                };
+                let opened = self.start(
+                    format,
+                    &pipe,
+                    &answer,
+                    taken.unwrap_or_else(|| mixed_sample(format.bits)),
+                    purpose,
+                );
+                match (opened, waking) {
+                    (Ok(route), Some(rate)) if route.silent => self.wake(rate, format.channels, &pipe),
+                    (Err(message), _) if taken.is_some() => {
+                        // The DAC's format would not open: Android's mixer again, and through it.
+                        log::warn!("jackbird-audio: bit-perfect stream refused ({message}); through Android's mixer");
+                        let answer = self.mixer.prepare(format.rate, format.channels, &[]);
+                        return self.start(format, &pipe, &answer, mixed_sample(format.bits), Purpose::Song);
+                    }
+                    (opened, _) => return opened,
                 }
-                opened => opened,
             }
+            Err("the DAC does not answer".to_string())
         }
 
         fn close(&mut self) {
@@ -371,13 +391,51 @@ mod android {
     }
 
     impl PhoneOutput {
-        /// Opens the stream in `sample` on a thread of its own, and says how the song goes once it holds.
+        /// Opens the DAC at `rate` for a moment, in silence, so that one that does not answer does
+        /// again: nothing of `pipe` is played.
+        fn wake(&self, rate: u32, channels: u16, pipe: &Arc<Pipe>) {
+            let format = PcmFormat {
+                rate,
+                channels,
+                bits: 16,
+            };
+            let asked = bit_perfect_samples(format.bits);
+            let answer = self.mixer.prepare(rate, channels, &asked);
+            let Some((sample, written)) = answer.taken.and_then(|sample| Some((sample, aaudio(sample)?))) else {
+                log::warn!("jackbird-audio: the DAC is not woken: it does not take {rate} Hz");
+                return;
+            };
+            log::info!("jackbird-audio: waking the DAC at {rate} Hz");
+            let making = Making {
+                config: Config {
+                    rate,
+                    channels,
+                    sample: written,
+                    device: answer.device_id,
+                },
+                format,
+                sample,
+                exclusive: true,
+                purpose: Purpose::Waking,
+                pipe: Arc::clone(pipe),
+                gain: self.gain.clone(),
+                gaps: Arc::new(Gaps::default()),
+            };
+            match making.held(None) {
+                Ok(_playing) => std::thread::sleep(WAKING),
+                Err(message) => log::warn!("jackbird-audio: the DAC is not woken: {message}"),
+            }
+        }
+
+        /// Opens the stream in `sample` on a thread of its own, and says how the song goes once it
+        /// holds. A trial the DAC does not answer is closed: its route says silent.
         fn start(
             &mut self,
             format: PcmFormat,
             pipe: &Arc<Pipe>,
             answer: &MixerAnswer,
             sample: DeviceSample,
+            purpose: Purpose,
         ) -> Result<Route, String> {
             let Some(written) = aaudio(sample) else {
                 return Err(format!("the phone's output does not write {sample:?}"));
@@ -397,6 +455,7 @@ mod android {
                 format,
                 sample,
                 exclusive,
+                purpose,
                 pipe: Arc::clone(pipe),
                 gain: self.gain.clone(),
                 gaps: Arc::new(Gaps::default()),
@@ -408,6 +467,10 @@ mod android {
                 .spawn(move || run(&making, &failed, &ready, &stopped))
                 .map_err(|error| error.to_string())?;
             match answered.recv() {
+                Ok(Ok(true)) if purpose == Purpose::Trial => {
+                    let _ = thread.join();
+                    Ok(Route { silent: true, ..route })
+                }
                 Ok(Ok(silent)) => {
                     self.stop = Some(stop);
                     self.thread = Some(thread);
@@ -444,12 +507,30 @@ mod android {
     /// went away.
     const STARTING: Duration = Duration::from_secs(3);
 
+    /// How many times a DAC that does not answer is woken for a song.
+    const WAKES: u32 = 3;
+
+    /// How long the DAC is kept open to wake it.
+    const WAKING: Duration = Duration::from_millis(300);
+
+    /// What a stream is opened for.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Purpose {
+        /// The song, whether the DAC answers or not.
+        Song,
+        /// The song, if the DAC answers: else it is woken, and the song tried again.
+        Trial,
+        /// To wake the DAC: silence.
+        Waking,
+    }
+
     /// What makes the streams of one opening, one after the other when they are dropped.
     struct Making {
         config: Config,
         format: PcmFormat,
         sample: DeviceSample,
         exclusive: bool,
+        purpose: Purpose,
         pipe: Arc<Pipe>,
         gain: Gain,
         gaps: Arc<Gaps>,
@@ -474,7 +555,14 @@ mod android {
             let mut ramp = Ramp::default();
             let mut dry = Dry::default();
             let channels = usize::from(format.channels.max(1));
+            // To the DAC, the song is taken from the pipe only once it has answered.
+            let flows = Arc::new(AtomicBool::new(!exclusive));
+            let flowing = Arc::clone(&flows);
             let fill = move |bytes: &mut [u8]| {
+                if !flowing.load(Ordering::Acquire) {
+                    bytes.fill(0);
+                    return;
+                }
                 let count = bytes.len() / sample.bytes();
                 if scratch.len() != count {
                     scratch.resize(count, 0);
@@ -502,6 +590,12 @@ mod android {
             {
                 return Err(format!("opened on device {on}, not {device}"));
             }
+            let plays = match self.purpose {
+                Purpose::Song => true,
+                Purpose::Trial => !silent,
+                Purpose::Waking => false,
+            };
+            flows.store(plays, Ordering::Release);
             Ok(Playing {
                 stream,
                 dropped,
@@ -518,12 +612,18 @@ mod android {
                 TRIES,
                 dropped,
                 || self.stream(),
-                |playing| match playing.dropped.recv_timeout(holds) {
-                    Ok(message) => {
-                        log::warn!("jackbird-audio: dropped as it started: {message}");
-                        Err(message)
+                |playing| {
+                    if self.given_up(playing) {
+                        Ok(())
+                    } else {
+                        match playing.dropped.recv_timeout(holds) {
+                            Ok(message) => {
+                                log::warn!("jackbird-audio: dropped as it started: {message}");
+                                Err(message)
+                            }
+                            Err(_) => Ok(()),
+                        }
                     }
-                    Err(_) => Ok(()),
                 },
             )?;
             let (size, capacity) = playing.stream.buffer();
@@ -541,6 +641,11 @@ mod android {
                 log::warn!("jackbird-audio: the DAC does not answer: it took too long to start");
             }
             Ok(playing)
+        }
+
+        /// Whether the stream is a trial the DAC does not answer: closed, for the DAC to be woken.
+        fn given_up(&self, playing: &Playing) -> bool {
+            self.purpose == Purpose::Trial && playing.silent
         }
 
         /// What is logged of a stream: `what`, how long it has played, its underruns and gaps.
@@ -567,6 +672,9 @@ mod android {
             }
         };
         let _ = ready.send(Ok(playing.silent));
+        if making.given_up(&playing) {
+            return;
+        }
         let mut seen = (0, 0);
         let mut last = Instant::now();
         while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_millis(50)) {
@@ -581,6 +689,10 @@ mod android {
                     drop(playing);
                     Err(message)
                 };
+                let again = again.and_then(|playing| match making.given_up(&playing) {
+                    true => Err("the DAC does not answer".to_string()),
+                    false => Ok(playing),
+                });
                 playing = match again {
                     Ok(playing) => playing,
                     Err(message) => {
@@ -686,6 +798,16 @@ mod tests {
         assert!(!unanswered(Duration::from_millis(10)));
         assert!(!unanswered(Duration::from_millis(490)), "the slowest that answered");
         assert!(unanswered(Duration::from_millis(2290)), "the quickest that did not");
+    }
+
+    #[test]
+    fn a_dac_is_woken_at_44100_but_for_the_rates_of_its_own() {
+        for rate in [32_000, 48_000, 96_000, 192_000] {
+            assert_eq!(waking_rate(rate), Some(44_100), "{rate}");
+        }
+        for rate in [44_100, 88_200, 176_400] {
+            assert_eq!(waking_rate(rate), None, "{rate}");
+        }
     }
 
     #[test]

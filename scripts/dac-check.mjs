@@ -7,6 +7,7 @@
 //
 //   node scripts/dac-check.mjs [--apk path.apk | --run <id> | --branch <name> | --no-install]
 //                              [--long <minutes>] [--long-format 24-192] [--seconds <s>] [--only-long]
+//                              [--rounds <n>]
 //
 // Needs: the phone reachable by `adb` (the DAC takes its USB port: wireless debugging, `adb pair`
 // then `adb connect`; ANDROID_SERIAL picks one of several), the DAC plugged into it, `ffmpeg`, `gh`
@@ -16,6 +17,9 @@
 // phone's current user alone (not a work profile), and the screen is kept on until the script ends:
 // leave the phone unlocked, its power key alone. The songs are a quiet tone
 // (about -39 dBFS), each format at its own pitch: safe at the top of the phone's volume.
+//
+// `--rounds` opens the DAC again and again instead: songs of four formats one after another, n times,
+// to see one that stops answering. The screen is kept when the app first says so (silent.png).
 //
 // What it leaves: .tmp/dac-check/<time>/ with the report (report.json), the phone's log
 // (phone.log) and Android's output threads read while each song sounded (flinger/).
@@ -36,7 +40,7 @@ const option = (name, fallback) => {
 };
 const flag = (name) => args.includes(`--${name}`);
 if (flag("help")) {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 22).join("\n"));
+  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 25).join("\n"));
   process.exit(0);
 }
 const longMinutes = Number(option("long", "5"));
@@ -44,6 +48,8 @@ const longFormat = option("long-format", "24-96");
 const seconds = Number(option("seconds", "5"));
 // The minutes of one format alone: the DAC opened for nothing else before.
 const onlyLong = flag("only-long");
+// The formats gone round this many times, one song each, and nothing else.
+const rounds = Number(option("rounds", "0"));
 const volumeSeconds = 30;
 const bundle = "es.germade.jackbird";
 const activity = `${bundle}/es.germade.jackbird.flutter.MainActivity`;
@@ -89,7 +95,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exi
 
 // The screen on from before the app is installed until the end: behind the lock the app is in the
 // background, where Android starts no service and may mute it (the DAC has the port it would charge by).
-const minutes = 6 + longMinutes * 1.5;
+const minutes = 6 + (rounds ? (rounds * 4 * (seconds + 5)) / 60 : longMinutes * 1.5);
 const screenOff = adb("shell", "settings", "get", "system", "screen_off_timeout").trim();
 if (/^\d+$/.test(screenOff)) {
   undo.push(() => adb("shell", "settings", "put", "system", "screen_off_timeout", screenOff));
@@ -192,7 +198,8 @@ const expected = {
 };
 for (const name of longSongs) expected[name] = { rate: formats[longFormat].rate, sample: formats[longFormat].bits === 16 ? "I16" : "I32" };
 // One by one: a 16-bit song after a 24-bit one must go at 16 again (Media3 kept the first's depth).
-const each = [songs["16-44"], songs["24-192"], songs["16-48"], songs["24-96"], songs.mp3, songs.tagged];
+const formatsRound = [songs["16-44"], songs["24-192"], songs["16-48"], songs["24-96"]];
+const each = rounds ? Array(rounds).fill(formatsRound).flat() : [songs["16-44"], songs["24-192"], songs["16-48"], songs["24-96"], songs.mp3, songs.tagged];
 const queue = [songs["16-44"], songs["24-192"], songs.mp3, songs["24-96"], songs["16-48"]];
 
 // The APK: given, or the newest phone-release's `phone-apk-flutter` on the branch (or run) named.
@@ -301,6 +308,7 @@ const volumeSteps = [];
 const fidelityWaiters = [];
 let report = null;
 let heard = false;
+let silentSeen = false;
 let reported;
 const reportedNow = new Promise((done) => (reported = done));
 const waitFidelity = (wanted, ms) =>
@@ -352,6 +360,12 @@ createServer((request, response) => {
       // Read at once, while it sounds; the stream's opening after it, for the log comes a little late.
       const entry = { ...said, at: Date.now() };
       sounded.push(entry);
+      if (said.route?.fidelity === "silent" && !silentSeen) {
+        silentSeen = true;
+        say(`song ${sounded.length}: the app says the DAC does not answer`);
+        const { stdout } = await execFileAsync("adb", ["exec-out", "screencap", "-p"], { encoding: "buffer", maxBuffer: 64 << 20 });
+        writeFileSync(join(out, "silent.png"), stdout);
+      }
       entry.android = await flinger(`${sounded.length}-${said.part}-${said.name}`);
       await sleep(300);
       const stream = (entry.stream = lastOpened());
@@ -379,9 +393,9 @@ const check = {
   address: "http://localhost:4646",
   folder,
   report: "http://localhost:4700/report",
-  dac: onlyLong ? { seconds, long: longSongs } : { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
+  dac: rounds ? { seconds, each } : onlyLong ? { seconds, long: longSongs } : { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
 };
-say(onlyLong ? `starting the app: ${longMinutes} minutes of ${longFormat} alone` : `starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
+say(rounds ? `starting the app: ${each.length} songs, each of another format` : onlyLong ? `starting the app: ${longMinutes} minutes of ${longFormat} alone` : `starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
 await unlocked();
 // The key the app asks for, in the property while the app starts and no longer.
 const key = randomBytes(16).toString("hex");
@@ -458,7 +472,7 @@ for (const part of ["gapless", "crossfade", "long"]) {
 if (report.output?.usb) {
   if (report.volume?.error) problems.push(`volume: ${report.volume.error}`);
   for (const step of volumeSteps) if (!step.ok) problems.push(`volume, ${step.what}: ${step.error ?? `"${step.said}", not "${step.wanted}"`}`);
-  if (!onlyLong && volumeSteps.length === 0) problems.push("volume: never worked (the app did not say the tone sounded)");
+  if (!onlyLong && !rounds && volumeSteps.length === 0) problems.push("volume: never worked (the app did not say the tone sounded)");
 }
 
 const summary = { report, sounded, volumeSteps, streams, warnings, problems, notes };
