@@ -16,6 +16,8 @@
 //!   top step the gain is 1, and the samples go untouched.
 //! - **Dropped as it starts**: Android drops a stream opened while it changes the DAC's mixer. It
 //!   is opened again at once ([`until_held`]); if none holds, the song goes through Android's mixer.
+//! - **A DAC that does not answer** (hung, as a HiBy FC3 after many openings) takes the samples as if
+//!   it played them. Only its slow start tells ([`unanswered`]): the route says it is silent.
 //!
 //! What is pure (the formats asked for, the sample through the mixer, the route said, the gain
 //! applied) is built everywhere and tested; the stream is Android's alone, behind the `aaudio`
@@ -23,6 +25,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::time::Duration;
 
 use crate::{DeviceSample, Fidelity, Mode, PcmFormat, Route};
 
@@ -94,6 +97,7 @@ pub fn route_of(format: PcmFormat, answer: &MixerAnswer, sample: DeviceSample) -
             sample,
             fidelity: Fidelity::BitPerfect,
             dac: answer.usb,
+            silent: false,
         };
     }
     Route {
@@ -107,7 +111,15 @@ pub fn route_of(format: PcmFormat, answer: &MixerAnswer, sample: DeviceSample) -
             Fidelity::Converted
         },
         dac: answer.usb,
+        silent: false,
     }
+}
+
+/// Whether a USB DAC whose stream took `starting` to start seems not to answer. Android waits for
+/// it a little over 2 s, then goes on as if it played: 2.3 s each time on a HiBy FC3 hung, and
+/// 0.5 s at most on the DACs that answered (2026-12-13).
+pub fn unanswered(starting: Duration) -> bool {
+    starting >= Duration::from_millis(1500)
 }
 
 /// The phone's media volume as a gain from 0 to 1, shared between the app, which sets it as it
@@ -274,7 +286,9 @@ mod android {
 
     use jackbird_aaudio::{Config, Sample, Stream};
 
-    use super::{Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of, until_held};
+    use super::{
+        Dry, Gain, Gaps, Mixer, MixerAnswer, Ramp, bit_perfect_samples, mixed_sample, route_of, unanswered, until_held,
+    };
     use crate::{DeviceSample, Output, PcmFormat, Pipe, Route, to_device};
 
     /// AAudio's name for a sample the output writes (the phone's output writes no other).
@@ -394,10 +408,10 @@ mod android {
                 .spawn(move || run(&making, &failed, &ready, &stopped))
                 .map_err(|error| error.to_string())?;
             match answered.recv() {
-                Ok(Ok(())) => {
+                Ok(Ok(silent)) => {
                     self.stop = Some(stop);
                     self.thread = Some(thread);
-                    Ok(route)
+                    Ok(Route { silent, ..route })
                 }
                 Ok(Err(message)) => {
                     let _ = thread.join();
@@ -443,6 +457,8 @@ mod android {
         stream: Stream,
         dropped: Receiver<String>,
         opened: Instant,
+        /// Whether the DAC seems not to answer, by how long it took to start.
+        silent: bool,
     }
 
     impl Making {
@@ -472,7 +488,9 @@ mod android {
                 let _ = drop.send(message);
             };
             let stream = Stream::open(self.config, fill, broke)?;
+            let starting = Instant::now();
             stream.start()?;
+            let silent = exclusive && unanswered(starting.elapsed());
             // A device asked for and gone since: not the song on another one (0 or less: not said).
             let on = stream.device();
             if let Some(device) = self.config.device
@@ -485,6 +503,7 @@ mod android {
                 stream,
                 dropped,
                 opened: Instant::now(),
+                silent,
             })
         }
 
@@ -514,6 +533,9 @@ mod android {
                 playing.stream.device(),
                 playing.stream.burst(),
             );
+            if playing.silent {
+                log::warn!("jackbird-audio: the DAC does not answer: it took too long to start");
+            }
             Ok(playing)
         }
 
@@ -531,7 +553,7 @@ mod android {
 
     /// The stream, kept until told to stop. What it opened is logged, then each second its
     /// underruns and gaps grew, and their totals when it closes (`adb logcat | grep jackbird`).
-    fn run(making: &Making, failed: &AtomicBool, ready: &Sender<Result<(), String>>, stopped: &Receiver<()>) {
+    fn run(making: &Making, failed: &AtomicBool, ready: &Sender<Result<bool, String>>, stopped: &Receiver<()>) {
         let mut playing = match making.held(None) {
             Ok(playing) => playing,
             Err(message) => {
@@ -540,7 +562,7 @@ mod android {
                 return;
             }
         };
-        let _ = ready.send(Ok(()));
+        let _ = ready.send(Ok(playing.silent));
         let mut seen = (0, 0);
         let mut last = Instant::now();
         while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_millis(50)) {
@@ -653,6 +675,13 @@ mod tests {
             route_of(format(44_100, 32), &none, DeviceSample::F32).fidelity,
             Fidelity::Converted
         );
+    }
+
+    #[test]
+    fn a_dac_that_takes_over_2_seconds_to_start_does_not_answer() {
+        assert!(!unanswered(Duration::from_millis(10)));
+        assert!(!unanswered(Duration::from_millis(490)), "the slowest that answered");
+        assert!(unanswered(Duration::from_millis(2290)), "the quickest that did not");
     }
 
     #[test]

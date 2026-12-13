@@ -534,6 +534,8 @@
   "output.fidelity.mixer": "por el mezclador del sistema",
   "output.fidelity.converted": "convertida",
   "output.fidelity.volume": "bit-perfect salvo el volumen del teléfono",
+  "output.fidelity.silent": "el DAC no responde",
+  "output.silent": "{device} no responde y puede que no se oiga nada. Desenchúfalo y vuelve a enchufarlo.",
   "output.badge.bit-perfect": "bit-perfect",
   "output.badge.converted": "convertida",
   "output.badge.volume": "directa",

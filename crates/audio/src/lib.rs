@@ -171,6 +171,11 @@ pub struct Route {
     /// virtual device). Elsewhere the system does not say, and it is false.
     #[serde(default)]
     pub dac: bool,
+    /// Whether the device seems not to answer, so that nothing may be heard though all goes on as if
+    /// it were: a USB DAC on a phone that took too long to start ([`phone::unanswered`]). Elsewhere
+    /// it is false.
+    #[serde(default)]
+    pub silent: bool,
 }
 
 /// A device that can be chosen.

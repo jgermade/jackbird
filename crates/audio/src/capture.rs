@@ -61,6 +61,7 @@ impl Output for CaptureOutput {
                 Fidelity::Converted
             },
             dac: false,
+            silent: false,
         };
         let open = {
             let mut capture = self.capture.lock().unwrap_or_else(PoisonError::into_inner);

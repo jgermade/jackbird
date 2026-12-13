@@ -639,3 +639,25 @@ fn how_songs_follow_and_bit_perfect_are_told_to_both() {
         ]
     );
 }
+
+#[test]
+fn a_dac_that_does_not_answer_is_said_silent_not_bit_perfect() {
+    let said = |silent: bool| {
+        let route = jackbird_audio::Route {
+            device: "HiBy FC3".into(),
+            mode: jackbird_audio::Mode::Exclusive,
+            rate: 96_000,
+            sample: jackbird_audio::DeviceSample::I32,
+            fidelity: jackbird_audio::Fidelity::BitPerfect,
+            dac: true,
+            silent,
+        };
+        let status = jackbird_audio::Status {
+            route: Some(route),
+            ..Default::default()
+        };
+        super::sounding_of(status).route.unwrap().fidelity
+    };
+    assert_eq!(said(false), "bit-perfect");
+    assert_eq!(said(true), "silent");
+}

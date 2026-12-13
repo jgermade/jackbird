@@ -83,7 +83,7 @@ pub struct Reaching {
     /// The rate the device runs at.
     pub rate: u32,
     /// How faithful the way is: "bit-perfect", "mixer" or "converted"; on the phone, "volume" too
-    /// (bit-perfect but for its volume).
+    /// (bit-perfect but for its volume), and "silent" (the DAC does not answer).
     pub fidelity: &'static str,
     /// Whether the system says the device is a DAC of one's own.
     pub dac: bool,
@@ -194,6 +194,7 @@ pub(crate) fn sounding_of(status: jackbird_audio::Status) -> Sounding {
             device: route.device,
             rate: route.rate,
             fidelity: match route.fidelity {
+                _ if route.silent => "silent",
                 jackbird_audio::Fidelity::BitPerfect => "bit-perfect",
                 jackbird_audio::Fidelity::Mixer => "mixer",
                 jackbird_audio::Fidelity::Converted => "converted",
