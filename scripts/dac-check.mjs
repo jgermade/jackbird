@@ -85,6 +85,26 @@ process.on("exit", () => {
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
+// The screen on from before the app is installed until the end: behind the lock the app is in the
+// background, where Android starts no service and may mute it (the DAC has the port it would charge by).
+const minutes = 6 + longMinutes * 1.5;
+const screenOff = adb("shell", "settings", "get", "system", "screen_off_timeout").trim();
+if (/^\d+$/.test(screenOff)) {
+  undo.push(() => adb("shell", "settings", "put", "system", "screen_off_timeout", screenOff));
+  adb("shell", "settings", "put", "system", "screen_off_timeout", String(Math.max(Number(screenOff), Math.ceil(minutes + 5) * 60_000)));
+}
+const locked = () => /isKeyguardShowing=true/.test(adb("shell", "dumpsys", "window"));
+const unlocked = async () => {
+  if (!locked()) return;
+  say("the phone is locked: unlock it, and the check goes on by itself");
+  for (let step = 0; step < 600; step += 1) {
+    await sleep(1000);
+    if (!locked()) return say("unlocked");
+  }
+  fail("the phone was not unlocked in 10 minutes");
+};
+await unlocked();
+
 // The app's user: the person's own, not a work profile's.
 const user = adb("shell", "am", "get-current-user").trim();
 
@@ -327,11 +347,12 @@ createServer((request, response) => {
     heard = true;
     if (phase === "step") return say(`app: ${said.step} ${said.detail === undefined ? "" : JSON.stringify(said.detail)}`);
     if (phase === "sounding") {
-      // Read at once, while it sounds: the stream's opening is in the log already.
-      const stream = lastOpened();
-      const entry = { ...said, stream, at: Date.now() };
+      // Read at once, while it sounds; the stream's opening after it, for the log comes a little late.
+      const entry = { ...said, at: Date.now() };
       sounded.push(entry);
       entry.android = await flinger(`${sounded.length}-${said.part}-${said.name}`);
+      await sleep(300);
+      const stream = (entry.stream = lastOpened());
       const route = said.route ?? {};
       say(`${said.part}: ${said.name}: ${route.format} → ${route.device} · ${route.rate} · ${route.fidelity}; stream ${stream ? `${stream.rate} Hz ${stream.sample} ${stream.way}` : "not in the log"}; Android ${JSON.stringify(entry.android)}`);
       return;
@@ -359,13 +380,7 @@ const check = {
   dac: { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
 };
 say(`starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
-const minutes = 6 + longMinutes * 1.5;
-// The screen on until the end: a locked phone may stop the app (the DAC has the port it would charge by).
-const screenOff = adb("shell", "settings", "get", "system", "screen_off_timeout").trim();
-if (/^\d+$/.test(screenOff)) {
-  undo.push(() => adb("shell", "settings", "put", "system", "screen_off_timeout", screenOff));
-  adb("shell", "settings", "put", "system", "screen_off_timeout", String(Math.max(Number(screenOff), Math.ceil(minutes + 2) * 60_000)));
-}
+await unlocked();
 // The key the app asks for, in the property while the app starts and no longer.
 const key = randomBytes(16).toString("hex");
 const forgetKey = () => adb("shell", "setprop debug.jackbird.check ''");
