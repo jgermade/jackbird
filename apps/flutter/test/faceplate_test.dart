@@ -107,6 +107,37 @@ void main() {
     return (model, told);
   }
 
+  testWidgets('a DAC that does not answer is said, until it does', (tester) async {
+    final (model, told) = await draw(tester);
+    final silent = find.byKey(const ValueKey('output-silent'));
+    OutputNow reaching(String fidelity) =>
+        OutputNow(format: 'FLAC 24 bit · 96 kHz', device: 'FC3', rate: '96 kHz', fidelity: fidelity, dac: true);
+    Future<void> at(double position) async {
+      told.status = PlayerStatus(
+        key: 'a:a/2.mp3',
+        playing: true,
+        position: position,
+        duration: 205,
+        codec: 'FLAC',
+        rate: 96000,
+        bits: 24,
+      );
+      told.model.refresh();
+      await tester.pump();
+    }
+
+    model.sounding = reaching('bit-perfect');
+    await at(66);
+    expect(silent, findsNothing);
+    model.sounding = reaching('silent');
+    await at(67);
+    expect(silent, findsOneWidget);
+    expect(find.textContaining('FC3 does not answer'), findsOneWidget);
+    model.sounding = reaching('volume');
+    await at(68);
+    expect(silent, findsNothing, reason: 'plugged in again');
+  }, skip: lib == null);
+
   testWidgets("the display: the song, its artist, where it is, its format; the keys", (tester) async {
     final (model, told) = await draw(tester);
     expect(find.text('SECOND SONG'), findsOneWidget, reason: "the display's title, as a deck prints it");

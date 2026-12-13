@@ -280,6 +280,23 @@ class _LibraryFrameState extends State<LibraryFrame> {
                 onQueue: () => openQueue(context, phone),
               ),
               tabs,
+              // A DAC that does not answer, as the player finds it: nothing is heard, and nothing
+              // else would say so.
+              ListenableBuilder(
+                listenable: player,
+                builder: (context, _) {
+                  final sounding = model.outputNow();
+                  if (sounding == null || sounding.fidelity != 'silent') return const SizedBox.shrink();
+                  return Padding(
+                    padding: EdgeInsets.all(context.rem(DeckRem.space2)),
+                    child: Text(
+                      words('output.silent', {'device': sounding.device}),
+                      key: const ValueKey('output-silent'),
+                      style: DeckText.sans(context, color: tone.bad),
+                    ),
+                  );
+                },
+              ),
               if (notice != null)
                 Padding(
                   padding: EdgeInsets.all(context.rem(DeckRem.space2)),

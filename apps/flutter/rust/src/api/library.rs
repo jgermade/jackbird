@@ -1638,7 +1638,7 @@ impl Bridge {
         let mut told = false;
         let got = self.host.server_song(root, track, &to, &mut |going| match going {
             Downloading::Started { file, length } => {
-                arrival = Some(jackbird_audio::coming(file, length));
+                arrival = Some(jackbird_audio::coming(file, length).going_to(&to));
                 held(&self.ready).insert(key.clone(), (file.to_path_buf(), std::time::Instant::now()));
             }
             Downloading::Wrote(written) => {

@@ -89,7 +89,8 @@ class OutputNow {
   /// The rate the device runs at: "96 kHz".
   final String rate;
 
-  /// How faithful the way is: "bit-perfect", "mixer" or "converted" (`output.fidelity.*`).
+  /// How faithful the way is: "bit-perfect", "mixer" or "converted"; on the phone, "volume" and
+  /// "silent" (a DAC that does not answer) too (`output.fidelity.*`).
   final String fidelity;
 
   /// Whether the system says the device is a DAC of one's own.

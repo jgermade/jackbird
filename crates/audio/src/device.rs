@@ -383,6 +383,7 @@ fn run(
         sample,
         fidelity,
         dac,
+        silent: false,
     }));
     let _ = stopped.recv();
     drop(stream);
@@ -588,6 +589,7 @@ mod windows {
                 Fidelity::Converted
             },
             dac: false,
+            silent: false,
         }));
         loop {
             match stopped.try_recv() {

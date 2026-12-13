@@ -1,0 +1,77 @@
+# The Flutter app's analysis and tests (apps/flutter): `flutter analyze`, then `flutter test` with the
+# app's Rust library built and a folder of songs (copies of the tag fixtures), so that the library's
+# drawing, its goldens and the native tests run too and are not skipped. See apps/flutter/README.md
+# and RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md (2026-12-13).
+name: flutter
+
+on:
+  # A push runs this only when its last commit's message asks for it: `[ci flutter]`, or
+  # `[ci all]` for every workflow (any paths). Otherwise it runs on pull requests that are not
+  # drafts (and when one is marked ready) and by hand. See RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-13 18:30).
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/flutter/**"
+      - "crates/**"
+      - "locales/**"
+      - "fixtures/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/flutter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name != 'push' && github.event_name != 'pull_request') || contains(github.event.head_commit.message, '[ci flutter]') || contains(github.event.head_commit.message, '[ci all]')
+    name: Analyze and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # The Flutter the app is made and checked with, as in mobile.yml.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      # ALSA's headers: crates/audio's player, which the app's library builds in.
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
+      - run: cargo build --release --locked -p rust_lib_jackbird
+
+      - run: flutter config --no-analytics && flutter pub get --enforce-lockfile
+        working-directory: apps/flutter
+
+      - run: flutter analyze
+        working-directory: apps/flutter
+
+      # The tests write into the folder: copies. The player's sound is captured, not played.
+      - name: flutter test
+        if: ${{ !cancelled() }}
+        working-directory: apps/flutter
+        env:
+          JACKBIRD_RUST_LIB: ${{ github.workspace }}/target/release/librust_lib_jackbird.so
+          JACKBIRD_LIBRARY_FOLDER: ${{ runner.temp }}/songs
+          JACKBIRD_AUDIO: capture
+        run: |
+          mkdir -p "$JACKBIRD_LIBRARY_FOLDER"
+          cp "$GITHUB_WORKSPACE"/fixtures/tags/*.mp3 "$GITHUB_WORKSPACE"/fixtures/tags/*.flac "$JACKBIRD_LIBRARY_FOLDER"/
+          flutter test
+
+      # What a golden that differs drew, beside what it should.
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: flutter-test-failures
+          path: apps/flutter/test/failures
+          if-no-files-found: ignore

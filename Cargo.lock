@@ -2355,6 +2355,7 @@ dependencies = [
  "cpal",
  "jackbird-aaudio",
  "jackbird-mp4",
+ "log",
  "md-5",
  "rubato",
  "serde",
@@ -4228,6 +4229,7 @@ dependencies = [
  "jackbird-tags",
  "jackbird-ui-engine",
  "jackbird-ui-engine-host",
+ "log",
  "serde_json",
 ]
 

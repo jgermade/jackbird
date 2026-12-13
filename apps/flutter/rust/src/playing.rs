@@ -83,7 +83,7 @@ pub struct Reaching {
     /// The rate the device runs at.
     pub rate: u32,
     /// How faithful the way is: "bit-perfect", "mixer" or "converted"; on the phone, "volume" too
-    /// (bit-perfect but for its volume).
+    /// (bit-perfect but for its volume), and "silent" (the DAC does not answer).
     pub fidelity: &'static str,
     /// Whether the system says the device is a DAC of one's own.
     pub dac: bool,
@@ -194,6 +194,7 @@ pub(crate) fn sounding_of(status: jackbird_audio::Status) -> Sounding {
             device: route.device,
             rate: route.rate,
             fidelity: match route.fidelity {
+                _ if route.silent => "silent",
                 jackbird_audio::Fidelity::BitPerfect => "bit-perfect",
                 jackbird_audio::Fidelity::Mixer => "mixer",
                 jackbird_audio::Fidelity::Converted => "converted",
@@ -556,12 +557,16 @@ impl Playing {
     /// if it is next.
     pub fn arrived(&self, key: &str) {
         let mut state = held(&self.state);
+        let mut loads = false;
         if state.loaded.as_deref() == Some(key)
             && let Some((at, play)) = state.waiting
             && let Some(path) = self.here(key)
         {
             state.waiting = None;
             self.player.load(&path, key, at, play);
+            // Loading drops the next one the player had, here before this one: handed again.
+            state.next = None;
+            loads = true;
         }
         let next = state
             .view
@@ -569,7 +574,7 @@ impl Playing {
             .first()
             .and_then(|&at| key_at(&state.view, at))
             .filter(|next| Some(next) != state.loaded.as_ref());
-        if state.next.is_none() && next.as_deref() == Some(key) {
+        if state.next.is_none() && (loads || next.as_deref() == Some(key)) {
             self.hand_next(&mut state, next);
         }
     }

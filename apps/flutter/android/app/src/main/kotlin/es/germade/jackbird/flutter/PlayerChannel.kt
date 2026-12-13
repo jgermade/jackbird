@@ -6,7 +6,9 @@
 // `pickFolder` is Android's folder picker: the folder chosen is kept (its permission taken for
 // good), and its `content://` address given. `mixer` is jackbird's own player's (M0: crates/audio
 // through AAudio, rust/src/own.rs): the USB DAC's mixer asked for a song's format, without Media3;
-// the phone's volume goes back as the `gain` event while a song goes bit-perfect.
+// the phone's volume goes back as the `gain` event while a song goes bit-perfect. `checkAsked` is
+// the check scripts/dac-check.mjs starts the app with (`--es jackbird.check`), given once, and only
+// with the key that `adb` alone could have left in a system property.
 
 package es.germade.jackbird.flutter
 
@@ -269,11 +271,48 @@ class PlayerChannel :
       "folder" -> folder(call, result)
       "mixer" -> mixer(call, result)
       "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
+      "checkAsked" -> result.success(checkAsked())
       else -> result.notImplemented()
     }
   }
 
+  /**
+   * The check the app was started with (`jackbird.check`, scripts/dac-check.mjs), given once; none
+   * unless the intent's key is the one in the system property `debug.jackbird.check`, which `adb`'s
+   * shell may write and an app may not: otherwise any app could start jackbird with a check that
+   * connects it to a server of its choosing. (Whether debugging is on cannot be asked: since
+   * Android 17 an app reads it as off.)
+   */
+  private fun checkAsked(): String? {
+    val intent = activity?.activity?.intent ?: return null
+    val asked = intent.getStringExtra(CHECK) ?: return null
+    intent.removeExtra(CHECK)
+    val key = intent.getStringExtra(CHECK_KEY)
+    intent.removeExtra(CHECK_KEY)
+    if (key.isNullOrEmpty() || key != property(CHECK_PROPERTY)) {
+      // Its words are read by scripts/dac-check.mjs.
+      android.util.Log.w("jackbird", "check: refused, its key is not the one adb set")
+      return null
+    }
+    return asked
+  }
+
+  /** A system property's value, by the system's own `getprop` (an app has no public call for it). */
+  private fun property(name: String): String? =
+    try {
+      ProcessBuilder("/system/bin/getprop", name).start().inputStream.bufferedReader().use { it.readText().trim() }
+    } catch (_: java.io.IOException) {
+      null
+    }
+
   private companion object {
+    /** The launch intent's extra with the check to run (base64 JSON). */
+    const val CHECK = "jackbird.check"
+
+    /** The extra with the check's key, and the property `adb` leaves the same key in. */
+    const val CHECK_KEY = "jackbird.check.key"
+    const val CHECK_PROPERTY = "debug.jackbird.check"
+
     /** The folder picker's request. */
     const val PICK = 0x6a62
 

@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/deck/list_row.dart';
 import 'package:jackbird/deck/specimen.dart';
 import 'package:jackbird/deck/theme.dart';
-import 'package:jackbird/deck/tokens.dart';
 
 import 'faces.dart';
 

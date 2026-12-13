@@ -234,6 +234,26 @@ fn a_servers_song_plays_once_it_is_here_and_says_why_if_it_never_comes() {
 }
 
 #[test]
+fn the_next_song_here_before_the_current_one_still_follows_it() {
+    let arrived = Arc::new(Mutex::new(Vec::new()));
+    let (playing, capture, told) = playing_with(4, Arc::clone(&arrived));
+    let mut view = queue(&["flac-24-96.flac", "flac-24-96-b.flac"], 0);
+    view.sound.transition = Transition::Gapless;
+    if let Some(queue) = view.queue.as_mut() {
+        for item in &mut queue.items {
+            item.root_id = "s".into();
+        }
+    }
+    playing.follow(view);
+    for song in ["flac-24-96-b.flac", "flac-24-96.flac"] {
+        held(&arrived).push(song.into());
+        playing.arrived(&format!("s:{song}"));
+    }
+    until(&told, |intent| matches!(intent, Intent::QueueAdvanced { at: 1 }));
+    assert_eq!(held(&capture).opens.len(), 1, "the two share a format, and one opening");
+}
+
+#[test]
 fn a_servers_song_plays_from_its_file_as_it_comes() {
     use std::io::Write;
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio/flac-24-96.flac");
@@ -638,4 +658,26 @@ fn how_songs_follow_and_bit_perfect_are_told_to_both() {
             "own bit-perfect false"
         ]
     );
+}
+
+#[test]
+fn a_dac_that_does_not_answer_is_said_silent_not_bit_perfect() {
+    let said = |silent: bool| {
+        let route = jackbird_audio::Route {
+            device: "HiBy FC3".into(),
+            mode: jackbird_audio::Mode::Exclusive,
+            rate: 96_000,
+            sample: jackbird_audio::DeviceSample::I32,
+            fidelity: jackbird_audio::Fidelity::BitPerfect,
+            dac: true,
+            silent,
+        };
+        let status = jackbird_audio::Status {
+            route: Some(route),
+            ..Default::default()
+        };
+        super::sounding_of(status).route.unwrap().fidelity
+    };
+    assert_eq!(said(false), "bit-perfect");
+    assert_eq!(said(true), "silent");
 }

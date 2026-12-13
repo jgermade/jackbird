@@ -187,7 +187,8 @@ pub struct OutputNow {
     pub device: String,
     /// The rate the device runs at: "96 kHz".
     pub rate: String,
-    /// How faithful the way is: "bit-perfect", "mixer" or "converted" (`output.fidelity.*`).
+    /// How faithful the way is: "bit-perfect", "mixer" or "converted"; on the phone, "volume" and
+    /// "silent" (a DAC that does not answer) too (`output.fidelity.*`).
     pub fidelity: String,
     /// Whether the system says the device is a DAC of one's own.
     pub dac: bool,

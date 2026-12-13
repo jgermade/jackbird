@@ -481,6 +481,7 @@ impl jackbird_audio::Output for Fragile {
             sample: DeviceSample::F32,
             fidelity: Fidelity::Mixer,
             dac: false,
+            silent: false,
         })
     }
 
