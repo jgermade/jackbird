@@ -11,8 +11,10 @@
 // Needs: the phone reachable by `adb` (the DAC takes its USB port: wireless debugging, `adb pair`
 // then `adb connect`; ANDROID_SERIAL picks one of several), the DAC plugged into it, `ffmpeg`, `gh`
 // (for the APK, unless --apk or --no-install), and jackbird-service built (built here if missing).
-// The app is started with the check in its launch intent, which it takes only while the phone's
-// developer options and debugging are on (PlayerChannel.checkAsked). The songs are a quiet tone
+// The app is started with the check in its launch intent, which it takes only with a key this script
+// leaves in a system property, as no app could (PlayerChannel.checkAsked). It is installed for the
+// phone's current user alone (not a work profile), and the screen is kept on until the script ends:
+// leave the phone unlocked, its power key alone. The songs are a quiet tone
 // (about -39 dBFS), each format at its own pitch: safe at the top of the phone's volume.
 //
 // What it leaves: .tmp/dac-check/<time>/ with the report (report.json), the phone's log
@@ -20,6 +22,7 @@
 
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,7 +36,7 @@ const option = (name, fallback) => {
 };
 const flag = (name) => args.includes(`--${name}`);
 if (flag("help")) {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 20).join("\n"));
+  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 22).join("\n"));
   process.exit(0);
 }
 const longMinutes = Number(option("long", "5"));
@@ -68,6 +71,22 @@ try {
   fail("no phone through adb: wireless debugging, `adb pair <ip:port>`, then `adb connect <ip:port>` (ANDROID_SERIAL picks one of several)");
 }
 say(`phone: ${adb("shell", "getprop", "ro.product.model").trim()}, Android ${adb("shell", "getprop", "ro.build.version.release").trim()}`);
+
+// What the phone gets back however this ends (done, failed, Ctrl-C).
+const undo = [];
+process.on("exit", () => {
+  for (const back of undo.reverse()) {
+    try {
+      back();
+    } catch {
+      // Gone with the phone.
+    }
+  }
+});
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
+
+// The app's user: the person's own, not a work profile's.
+const user = adb("shell", "am", "get-current-user").trim();
 
 const at = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const out = resolve(".tmp/dac-check", at);
@@ -176,15 +195,15 @@ if (!flag("no-install")) {
   }
   say(`installing ${apk}`);
   try {
-    adb("install", "-r", apk);
+    adb("install", "--user", user, "-r", apk);
   } catch (error) {
     // A build signed with a key of its own (no keystore in the secrets) does not replace another.
     if (!/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(`${error.stderr ?? ""}${error.stdout ?? ""}${error.message}`)) throw error;
     say("signed with another key: jackbird uninstalled first (its settings go)");
-    adb("uninstall", bundle);
-    adb("install", apk);
+    adb("uninstall", "--user", user, bundle);
+    adb("install", "--user", user, apk);
   }
-} else if (!adb("shell", "pm", "path", bundle).trim()) fail(`${bundle} is not installed`);
+} else if (!adb("shell", `pm path --user ${user} ${bundle} || true`).trim()) fail(`${bundle} is not installed`);
 
 // The service, on a home of its own, serving the songs; the phone reaches it and the receiver
 // through `adb reverse`, at localhost as on this machine.
@@ -198,17 +217,21 @@ const server = spawn(service, ["--port", "4646"], {
   env: { ...process.env, HOME: home, XDG_DATA_HOME: join(home, "data"), JACKBIRD_SERVICE_CONFIG: join(home, "service.json") },
   stdio: ["ignore", "ignore", "inherit"],
 });
+undo.push(() => server.kill());
 for (let step = 0; step < 50; step += 1) {
   if (await fetch("http://127.0.0.1:4646/api/info").then((answer) => answer.ok, () => false)) break;
   await sleep(200);
 }
-adb("reverse", "tcp:4646", "tcp:4646");
-adb("reverse", "tcp:4700", "tcp:4700");
+for (const port of ["tcp:4646", "tcp:4700"]) {
+  adb("reverse", port, port);
+  undo.push(() => adb("reverse", "--remove", port));
+}
 
 // The phone's log, from now on.
 const logPath = join(out, "phone.log");
 adb("logcat", "-c");
 const logger = spawn("adb", ["logcat", "-v", "time"], { stdio: ["ignore", openSync(logPath, "w"), "ignore"] });
+undo.push(() => logger.kill());
 const log = () => readFileSync(logPath, "utf8").split("\n");
 const opened = (line) => {
   const found = /jackbird-audio: opened rate=(\d+) channels=(\d+) bits=(\d+) sample=(\w+) way=([\w-]+) device=(-?\d+) burst=(-?\d+) buffer=(-?\d+)\/(-?\d+)/.exec(line);
@@ -254,6 +277,7 @@ const fidelities = [];
 const volumeSteps = [];
 const fidelityWaiters = [];
 let report = null;
+let heard = false;
 let reported;
 const reportedNow = new Promise((done) => (reported = done));
 const waitFidelity = (wanted, ms) =>
@@ -289,6 +313,7 @@ createServer((request, response) => {
     if (request.method !== "POST") return;
     const phase = new URL(request.url, "http://localhost").searchParams.get("phase") ?? "report";
     const said = JSON.parse(body || "{}");
+    heard = true;
     if (phase === "step") return say(`app: ${said.step} ${said.detail === undefined ? "" : JSON.stringify(said.detail)}`);
     if (phase === "sounding") {
       // Read at once, while it sounds: the stream's opening is in the log already.
@@ -323,17 +348,28 @@ const check = {
   dac: { seconds, each, volume: volumeSong, volumeSeconds, queue, crossfade: 2, long: longSongs },
 };
 say(`starting the app: ${each.length} songs one by one, the volume, a queue of ${queue.length} gapless and crossfaded, ${longMinutes} minutes of ${longFormat}`);
-adb("shell", "am", "start", "-S", "-n", activity, "--es", "jackbird.check", Buffer.from(JSON.stringify(check)).toString("base64"));
 const minutes = 6 + longMinutes * 1.5;
+// The screen on until the end: a locked phone may stop the app (the DAC has the port it would charge by).
+const screenOff = adb("shell", "settings", "get", "system", "screen_off_timeout").trim();
+if (/^\d+$/.test(screenOff)) {
+  undo.push(() => adb("shell", "settings", "put", "system", "screen_off_timeout", screenOff));
+  adb("shell", "settings", "put", "system", "screen_off_timeout", String(Math.max(Number(screenOff), Math.ceil(minutes + 2) * 60_000)));
+}
+// The key the app asks for, in the property while the app starts and no longer.
+const key = randomBytes(16).toString("hex");
+const forgetKey = () => adb("shell", "setprop debug.jackbird.check ''");
+undo.push(forgetKey);
+adb("shell", "setprop", "debug.jackbird.check", key);
+adb("shell", "am", "start", "--user", user, "-S", "-n", activity, "--es", "jackbird.check", Buffer.from(JSON.stringify(check)).toString("base64"), "--es", "jackbird.check.key", key);
+for (let step = 0; step < 120 && !heard; step += 1) {
+  if (log().some((line) => /check: (refused|asked for, but debugging is off)/.test(line))) fail(`the app refused the check (an APK older than this script?); the log is ${logPath}`);
+  await sleep(500);
+}
+if (!heard) fail(`the app said nothing in a minute; the log is ${logPath}`);
+forgetKey();
 report = await Promise.race([reportedNow, sleep(minutes * 60_000).then(() => null)]);
 logger.kill();
 server.kill();
-try {
-  adb("reverse", "--remove", "tcp:4646");
-  adb("reverse", "--remove", "tcp:4700");
-} catch {
-  // Gone with the phone.
-}
 if (!report) {
   writeFileSync(join(out, "report.json"), JSON.stringify({ sounded, volumeSteps }, null, 2));
   fail(`no report in ${minutes} minutes; the log is ${logPath}`);

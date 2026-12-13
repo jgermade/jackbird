@@ -62,10 +62,11 @@ notification, and with the app out of sight Android may stop it.
 Its checks with a real DAC run from a computer: `node scripts/dac-check.mjs` (RECORD, 2026-12-08
 18:57) installs the newest `phone-release` APK on a phone reached by `adb` over wireless debugging
 (the DAC takes its USB port), serves it tones in several formats from `jackbird-service` through
-`adb reverse`, and starts the app with the check in its launch intent (taken only while the phone's
-debugging is on). The app plays them through its own player, bit-perfect asked, while the script
-reads what Android opened for each (`dumpsys media.audio_flinger`), the stream's openings and
-underruns from logcat (`jackbird-audio: …`, `crates/audio`'s phone output), and works the volume;
+`adb reverse`, and starts the app with the check in its launch intent (taken only with the key the
+script leaves in a system property, which `adb` may write and an app may not). The app plays them
+through its own player, bit-perfect asked, while the script reads what Android opened for each
+(`dumpsys media.audio_flinger`), the stream's openings and underruns from logcat (`jackbird-audio:
+…`, `crates/audio`'s phone output), and works the volume;
 then it says what did not reach the DAC as it should.
 
 A row's menu opens with a right click, or a long press on a phone; the dialogs it leads to (the

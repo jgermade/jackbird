@@ -13,7 +13,7 @@
 // (M0: crates/audio over AAudio, rust/src/own.rs). Nothing happens in any other build.
 //
 // The same check may come from the launch intent instead (`--es jackbird.check`, base64 JSON, only
-// while the phone's debugging is on: PlayerChannel.checkAsked), as scripts/dac-check.mjs starts it
+// with the key `adb` set: PlayerChannel.checkAsked), as scripts/dac-check.mjs starts it
 // on a real phone with a USB DAC. One with `dac` runs the DAC's parts (`_Checking.runDac`): songs of
 // several formats through jackbird's own player, bit-perfect asked, one by one, while the script
 // works the phone's volume, then gapless, crossfaded and for minutes; the route each was heard by.

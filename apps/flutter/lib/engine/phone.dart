@@ -211,7 +211,7 @@ Future<String?> pickPhoneFolder({String? initial}) =>
     const MethodChannel('jackbird/player').invokeMethod<String>('pickFolder', {'initial': initial});
 
 /// The check the app was started with (scripts/dac-check.mjs: the launch intent's `jackbird.check`,
-/// base64 JSON), once; none elsewhere than Android, or unless the phone's debugging is on.
+/// base64 JSON), once; none elsewhere than Android, or without the key `adb` set.
 Future<String?> phoneCheckAsked() async {
   if (!Platform.isAndroid) return null;
   try {
