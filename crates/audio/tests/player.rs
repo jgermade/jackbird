@@ -318,10 +318,48 @@ fn seeking_plays_from_the_frame_and_the_position_follows() {
     player.load(&fixture("flac-24-96.flac"), "one", 0.1, true);
     until(&events, ended);
     let (_, samples) = decode_all("flac-24-96.flac");
-    assert_eq!(
-        capture.lock().unwrap().opens[0].2,
-        device_bytes(&samples[9600 * 2..], 24, DeviceSample::I24)
+    let capture = capture.lock().unwrap();
+    let (taken, whole) = (
+        &capture.opens[0].2,
+        device_bytes(&samples[9600 * 2..], 24, DeviceSample::I24),
     );
+    assert_eq!(taken.len(), whole.len());
+    // It comes up in 10 ms, from silence; then it is the file's, bit for bit.
+    let up = 960 * 2 * 4;
+    assert_ne!(taken[..up], whole[..up]);
+    assert_eq!(taken[up..], whole[up..]);
+}
+
+#[test]
+fn stopped_while_it_sounds_it_goes_down_to_silence_first() {
+    let (player, capture, _events) = paced(None, 1);
+    player.load(&fixture("flac-24-96.flac"), "one", 0.0, true);
+    while capture
+        .lock()
+        .unwrap()
+        .opens
+        .first()
+        .is_none_or(|open| open.2.len() < 4000 * 2 * 4)
+    {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    player.stop();
+    while player.status().key.is_some() {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let capture = capture.lock().unwrap();
+    let taken: Vec<i32> = capture.opens[0]
+        .2
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|word| i32::from_ne_bytes(*word))
+        .collect();
+    assert!(taken.len() < 24000 * 2, "stopped before its end");
+    assert_eq!(taken[taken.len() - 2..], [0, 0], "its last frame is silence");
+    let (_, samples) = decode_all("flac-24-96.flac");
+    let down = taken.len() - 960 * 2;
+    assert_eq!(taken[..down], samples[..down], "exact until its last 10 ms");
 }
 
 #[test]
