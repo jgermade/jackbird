@@ -350,7 +350,8 @@ void main() {
 
     File('../../samples/$name').copySync('${data.path}/C.mp3');
     await model.send(LibraryIntent.rescanRoot(root: id));
-    await until(() => model.duplicates?.exact.single.copies.length == 3);
+    // None for a moment, while they are worked out again.
+    await until(() => model.duplicates?.exact.firstOrNull?.copies.length == 3);
     await model.askDuplicates(null);
     expect(model.duplicates, isNull);
     await model.send(LibraryIntent.closeRoot(root: id));

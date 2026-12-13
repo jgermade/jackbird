@@ -50,6 +50,8 @@ const seconds = Number(option("seconds", "5"));
 const onlyLong = flag("only-long");
 // The formats gone round this many times, one song each, and nothing else.
 const rounds = Number(option("rounds", "0"));
+// A change of format drops a stream or two; more than these, and it goes on for ever.
+const mostDrops = 100 + rounds * 4 * 3;
 const volumeSeconds = 30;
 const bundle = "es.germade.jackbird";
 const activity = `${bundle}/es.germade.jackbird.flutter.MainActivity`;
@@ -415,7 +417,7 @@ const looping = async () => {
   const until = Date.now() + minutes * 60_000;
   while (Date.now() < until) {
     await sleep(5000);
-    if (drops() > 100) return null;
+    if (drops() > mostDrops) return null;
   }
   return null;
 };
@@ -424,7 +426,7 @@ logger.kill();
 server.kill();
 if (!report) {
   writeFileSync(join(out, "report.json"), JSON.stringify({ sounded, volumeSteps }, null, 2));
-  fail(`${drops() > 100 ? "the stream is dropped over and over" : `no report in ${minutes} minutes`} (${drops()} drops); the log is ${logPath}`);
+  fail(`${drops() > mostDrops ? "the stream is dropped over and over" : `no report in ${minutes} minutes`} (${drops()} drops); the log is ${logPath}`);
 }
 
 // The streams the log says were opened and closed, with their underruns and gaps.
@@ -484,6 +486,21 @@ for (const stream of streams) {
   console.log(`  ${stream.opened}  ${stream.rate} Hz ${stream.channels} ch ${stream.sample} ${stream.way}, burst ${stream.burst}, buffer ${stream.buffer}: ${stream.seconds ?? "?"} s, ${stream.underruns ?? "?"} underruns, ${stream.gaps ?? "?"} gaps (${stream.gapFrames ?? "?"} frames)`);
 }
 for (const step of volumeSteps) say(`volume, ${step.what}: ${step.ok ? "ok" : "NO"} ("${step.said}", volume ${step.volume})`);
+// How long Android took to open the DAC each time, by its own log (the Pixel's): over 1.5 s is a DAC
+// that did not answer, whatever the app said of it.
+const waits = { openings: 0, hung: 0, said: 0 };
+let opening = null;
+for (const line of readFileSync(logPath, "utf8").split("\n")) {
+  const clock = /(\d\d):(\d\d):(\d\d\.\d+)/.exec(line);
+  const now = clock ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]) : null;
+  if (/open pcmC\d+D\d+p with/.test(line)) opening = now;
+  else if (opening !== null && line.includes("USB Dev ID")) {
+    waits.openings += 1;
+    if (now - opening > 1.5) waits.hung += 1;
+    opening = null;
+  } else if (line.includes("jackbird-audio: the DAC does not answer")) waits.said += 1;
+}
+if (waits.openings) say(`Android opened the DAC ${waits.openings} times; it did not answer ${waits.hung}, and the app saw ${waits.said}`);
 say(`streams dropped as they started, and opened again: ${drops()}`);
 for (const note of notes) say(`note: ${note}`);
 for (const line of warnings) say(`log: ${line}`);
