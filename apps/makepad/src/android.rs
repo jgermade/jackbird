@@ -375,6 +375,37 @@ pub fn open_address(address: &str) -> Result<File, String> {
     jackbird_phone_fd::take(fd).map_err(|error| format!("{address}: {error}"))
 }
 
+/// The language Android gives the app (its configuration's first locale: the phone's, or one chosen for the app
+/// alone), as its code ("es").
+pub fn language() -> Result<String, String> {
+    java(|env, context| {
+        let resources = env
+            .call_method(context, "getResources", "()Landroid/content/res/Resources;", &[])?
+            .l()?;
+        let configuration = env
+            .call_method(
+                &resources,
+                "getConfiguration",
+                "()Landroid/content/res/Configuration;",
+                &[],
+            )?
+            .l()?;
+        let locales = env
+            .call_method(&configuration, "getLocales", "()Landroid/os/LocaleList;", &[])?
+            .l()?;
+        let first = env
+            .call_method(&locales, "get", "(I)Ljava/util/Locale;", &[JValue::Int(0)])?
+            .l()?;
+        if first.is_null() {
+            return Ok(String::new());
+        }
+        let code = env
+            .call_method(&first, "getLanguage", "()Ljava/lang/String;", &[])?
+            .l()?;
+        string(env, code)
+    })
+}
+
 /// What the player's session shows (`Playing.show`).
 pub struct Session<'a> {
     /// The channel's name, then the keys' (previous, play, pause, next).

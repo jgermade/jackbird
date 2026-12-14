@@ -12,7 +12,7 @@ use crate::library::{Library, Model};
 use crate::texts;
 use jackbird_ui_engine::domain::format::format_duration;
 use jackbird_ui_engine::domain::types::{LibraryView, Track, TreeRow, TreeRowKind};
-use jackbird_ui_engine::library::{How, Intent};
+use jackbird_ui_engine::library::{DialogTab, How, Intent};
 use makepad_widgets::*;
 
 /// The height of a row, in points: the measure scrolls by it.
@@ -228,19 +228,33 @@ impl Screen {
         }
     }
 
-    /// What a tap on the line `at` of Details asks of the engine: a song played from there, Details' songs after it
-    /// in the queue (the Flutter app's Play in a song's menu; a tap picks there, and this spike picks nothing yet);
-    /// nothing for an album's head or a disc's label.
-    pub fn tapped_line(&self, at: usize) -> Option<Intent> {
+    /// The song on the line `at` of Details (its track's id); none for an album's head or a disc's label.
+    pub fn song_on_line(&self, at: usize) -> Option<&str> {
         let Some(&Detail::Song(album, disc, song)) = self.lines.get(at) else {
             return None;
         };
         let model = self.model();
         let id = model.albums.get(album)?.discs.get(disc)?.track_ids.get(song)?;
+        Some(id)
+    }
+
+    /// What a tap on the line `at` of Details asks of the engine: a song played from there, Details' songs after it
+    /// in the queue (the Flutter app's Play in a song's menu; a tap picks there, and this spike picks nothing yet);
+    /// nothing for an album's head or a disc's label.
+    pub fn tapped_line(&self, at: usize) -> Option<Intent> {
         Some(Intent::Play {
             row: None,
-            track: Some(id.clone()),
+            track: Some(self.song_on_line(at)?.to_owned()),
             how: How::Play,
+        })
+    }
+
+    /// What a long press (or a secondary click) on the line `at` of Details asks of the engine: its song's edit
+    /// dialog (M2's step 3; the Flutter app's Edit in a song's menu).
+    pub fn held_line(&self, at: usize) -> Option<Intent> {
+        Some(Intent::OpenDialog {
+            tab: DialogTab::Edit,
+            track: Some(self.song_on_line(at)?.to_owned()),
         })
     }
 }

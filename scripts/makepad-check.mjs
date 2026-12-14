@@ -1,5 +1,5 @@
 // The check of the Makepad app (apps/makepad/) in Android's emulator (.github/workflows/makepad.yml;
-// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md: M1, M2 steps 1 and 2). The container that builds the app has no
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md: M1, M2 steps 1 to 3). The container that builds the app has no
 // emulator, so this is where the APK is first seen to start, and to play. It is driven as phone-check.mjs drives the
 // other apps: the screen read with uiautomator (Makepad's activity describes its widgets to it), each key tapped at
 // its middle.
@@ -18,6 +18,11 @@
 // 6. The task removed from the recent apps (a swipe, as a person does it): the Activity is destroyed, the app runs on
 //    without one in the same process, and the music with it: the session still plays, and the player goes on.
 // 7. Opened again: a new Activity takes up the same process, and draws.
+// 8. Stopped, and started again: the folder is opened again, from the session the engine kept, and read again.
+// 9. In Spanish, a song edited: the app's language set to Spanish (Android's language for one app), and the app
+//    started again in it. "Archivos", the folder `long`, a long press on its second song: its edit page. "Silencio
+//    editado" typed under "Título", and "Guardar cambios": the app's log says it was saved, Details shows the new
+//    title, and the file, pulled back, has it in its tags.
 //
 // A step the screen could not be driven through is said "not checked", not failed: only the app's death, or a
 // key, a folder or a song that reached the app without an answer, fail the check.
@@ -25,7 +30,7 @@
 //   node scripts/makepad-check.mjs <apk>
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 const [apk] = process.argv.slice(2);
 if (!apk) throw new Error("usage: node scripts/makepad-check.mjs <apk>");
@@ -303,6 +308,134 @@ if (read) {
   shot("12-started-again");
   if (again && reread) result("the folder opened again at the next start", "passed", `${again} / ${reread}`);
   else result("the folder opened again at the next start", "failed", again ?? "the app's log says nothing of it");
+}
+
+/** The screen's nodes: their text, description, class and bounds. */
+function nodes() {
+  adb("shell", "uiautomator", "dump", "/sdcard/ui.xml");
+  const xml = adb("shell", "cat", "/sdcard/ui.xml");
+  return (xml.match(/<node [^>]*>/g) ?? []).flatMap((node) => {
+    const bounds = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
+    if (!bounds) return [];
+    const [left, top, right, bottom] = bounds.slice(1).map(Number);
+    return [{
+      text: /text="([^"]*)"/.exec(node)?.[1] ?? "",
+      description: /content-desc="([^"]*)"/.exec(node)?.[1] ?? "",
+      kind: /class="([^"]*)"/.exec(node)?.[1] ?? "",
+      left, top, right, bottom,
+    }];
+  });
+}
+
+/** The field under a label of the edit page tapped: the text field nearest below it, or failing that just below it. */
+async function tapField(label) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const all = nodes();
+      const named = all.find((node) => label.test(node.text) || label.test(node.description));
+      if (named) {
+        const field = all
+          .filter((node) => /EditText|TextField/.test(node.kind) && node.top >= named.bottom - 2)
+          .sort((a, b) => a.top - b.top)[0];
+        const [x, y] = field
+          ? [(field.left + field.right) >> 1, (field.top + field.bottom) >> 1]
+          : [(named.left + named.right) >> 1, named.bottom + (named.bottom - named.top) * 2];
+        console.log(`makepad-check: tapping the field under "${named.text || named.description}" at ${x},${y}${field ? "" : " (no text field found)"}`);
+        adb("shell", "input", "tap", String(x), String(y));
+        return true;
+      }
+    } catch (error) {
+      console.log(`makepad-check: the screen: ${error.message}`);
+    }
+    await sleep(3000);
+  }
+  return false;
+}
+
+/** A node of the screen whose text matches held down a second (a long press), at its middle. */
+async function hold(pattern) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const node = nodes().find((node) => pattern.test(node.text) || pattern.test(node.description));
+      if (node) {
+        const [x, y] = [String((node.left + node.right) >> 1), String((node.top + node.bottom) >> 1)];
+        console.log(`makepad-check: holding "${node.text || node.description}" at ${x},${y}`);
+        adb("shell", "input", "swipe", x, y, x, y, "1200");
+        return true;
+      }
+    } catch (error) {
+      console.log(`makepad-check: the screen: ${error.message}`);
+    }
+    await sleep(3000);
+  }
+  console.log(`makepad-check: no ${pattern} on the screen`);
+  return false;
+}
+
+// In Spanish, a song edited: its edit page opened by a long press, a title typed and saved into its file.
+if (read && alive()) {
+  adb("shell", "am", "force-stop", id);
+  await sleep(2000);
+  mark("12-started-again");
+  let set = true;
+  try {
+    adb("shell", "cmd", "locale", "set-app-locales", id, "--locales", "es-ES");
+  } catch (error) {
+    set = false;
+    console.log(`makepad-check: the app's language not set: ${error.message.split("\n")[0]}`);
+  }
+  adb("shell", "am", "start", "-W", "-n", `${id}/.MakepadApp`);
+  const spanish = await logged(/jackbird: the texts in es/, 30_000);
+  const reread = await logged(new RegExp(`jackbird: ${folder}: ${tracks} tracks?`), 60_000);
+  await sleep(3000);
+  shot("13-spanish");
+  if (spanish) result("the texts in Spanish", "passed", spanish);
+  else result("the texts in Spanish", set ? "failed" : "not checked", set ? "the app's log says nothing of it" : "the app's language could not be set");
+
+  const song = "silence-20s-2.flac";
+  const title = "Silencio editado";
+  let reached = Boolean(spanish && reread) && (await tap(/^(▪ )?Archivos$/, 3));
+  if (reached) {
+    await sleep(3000);
+    reached = (await tap(/^long$/, 5)) && Boolean(await logged(new RegExp(`jackbird: ${folder}: .*details shown`)));
+  }
+  reached = reached && (await hold(new RegExp(`^${song.replace(/\./g, "\\.")}$`)));
+  const editing = reached && (await logged(new RegExp(`jackbird: editing ${song.replace(/\./g, "\\.")}`)));
+  await sleep(2000);
+  shot("14-edit-page");
+  if (!reached) {
+    result("a song edited, in Spanish", "not checked", "the song was not found on the screen");
+  } else if (!editing) {
+    result("a song edited, in Spanish", "failed", "a long press on the song: the app's log says no edit page opened");
+  } else if (!(await tapField(/^Título$/))) {
+    result("a song edited, in Spanish", "not checked", "the title's field was not found on the screen");
+  } else {
+    await sleep(1500);
+    adb("shell", "input", "text", title.replace(/ /g, "%s"));
+    await sleep(1500);
+    shot("15-typed");
+    // The phone's keyboard, if it shows, hidden (it takes the Back key first), so the keys under it can be tapped.
+    if (/mInputShown=true/.test(adb("shell", "dumpsys", "input_method"))) {
+      adb("shell", "input", "keyevent", "KEYCODE_BACK");
+      await sleep(1500);
+    }
+    const saved = (await tap(/^Guardar cambios$/, 3)) && (await logged(new RegExp(`jackbird: saved ${song.replace(/\./g, "\\.")}: its title (.*)`), 30_000));
+    await sleep(2000);
+    shot("16-saved");
+    const shown = saved ? nodes().some((node) => node.text === title) : false;
+    let written = "";
+    if (saved) {
+      const pulled = `${shots}/${song}`;
+      adb("pull", `/sdcard/Music/${folder}/long/${song}`, pulled);
+      written = /TITLE=([^\x00-\x08]*)/i.exec(readFileSync(pulled).toString("utf8"))?.[1] ?? "";
+    }
+    if (saved && saved.endsWith(`its title ${title}`) && shown && written.startsWith(title)) {
+      result("a song edited, in Spanish", "passed", `${saved.replace(/^.*jackbird: /, "")}; Details shows it; the file's TITLE=${title}`);
+    } else {
+      const closed = log().split("\n").find((line) => /jackbird: the edit page closed/.test(line));
+      result("a song edited, in Spanish", "failed", `saved: ${saved ?? "no"}; shown in Details: ${shown}; the file's title: "${written}"${closed && !saved ? "; the edit page closed before the save" : ""}`);
+    }
+  }
 }
 
 if (!alive()) result("the app stays up", "failed", "its process is gone");

@@ -5,7 +5,10 @@ system's picker, read by `crates/ui-engine-host` on a thread of its own, its vie
 (on a computer), Details and search; the folder opened again at the next start. A song of Details plays: the player
 (`crates/playing`, the Flutter app's) follows the engine's queue, with its faceplate; on Android jackbird's own player
 (AAudio, bit-perfect to a USB DAC) and its session in the notification, which go on with no Activity once the task
-is removed from the recent apps. A trial, beside the web, desktop and Flutter apps; the plan is in
+is removed from the recent apps. A song's tags are edited on a page of their own: a long press on it in Details (a
+secondary click on a computer). They are written into its file, a phone's too. The texts are in Spanish when the
+system is (or the preferences choose it), else in English. A trial, beside the web, desktop and Flutter apps; the
+plan is in
 [the roadmap](../../ROADMAP/2026-12-03/jackbird-rust-ui-engine.md).
 
 ```sh
@@ -14,6 +17,7 @@ cargo run
 JACKBIRD_FOLDER=/a/copy/of/fixtures/tags cargo run   # a folder read as it starts (it writes .meta/ in it)
 JACKBIRD_PHONE=1 cargo run                           # a phone's layout, on a computer
 JACKBIRD_AUDIO=capture cargo run                     # played to a capture, on a machine with no sound
+LANG=es_ES.UTF-8 cargo run                           # the texts in Spanish
 cargo test
 ```
 
@@ -25,6 +29,9 @@ cargo test
   session's keys and the faceplate's do, and when the session is told the player changed.
 - `src/shelf.rs`: the rows (a `PortalList`: the tree, or a phone's levels, or what search finds) and Details (the
   albums of what is chosen, with their songs).
+- `src/texts.rs`: the catalogues (`locales/en.json`, `locales/es.json`), and the language they are read in.
+- `src/main.rs`: the screen, its keys and the edit page. The edit page fills its fields from the engine's form, and
+  sends what is typed (`EditField`) and the save (`SaveDialog`).
 - `src/measure.rs`: the times `scripts/measure-apps.mjs makepad` reads, with `JACKBIRD_MEASURE=1`; a folder of 20,000
   songs is made by `node scripts/make-measure-folder.mjs .tmp/measure-20k`.
 

@@ -3,7 +3,9 @@
 //! folder of the phone, through the app's Java), its rows and Details, the search; the folder opened again at the
 //! next start. Step 2: the player (`jackbird-playing`, following the engine's queue), its faceplate, a song of
 //! Details played; on Android jackbird's own player (AAudio, bit-perfect to a USB DAC) and its session in the
-//! notification, answered and kept up to date by threads of Rust's, whether the interface draws or not.
+//! notification, answered and kept up to date by threads of Rust's, whether the interface draws or not. Step 3: a
+//! song's edit page (a long press on it in Details), saved into its file by the engine's job; the texts in the person's
+//! language.
 
 #[cfg(target_os = "android")]
 mod android;
@@ -20,7 +22,7 @@ pub use makepad_widgets;
 use jackbird_core::Root;
 use jackbird_playing::Now;
 use jackbird_ui_engine::domain::format::format_duration;
-use jackbird_ui_engine::domain::types::LibraryView;
+use jackbird_ui_engine::domain::types::{LibraryView, TrackMetadata};
 use jackbird_ui_engine::library::{Intent, PreferencesChange};
 use library::Library;
 use makepad_widgets::file_dialogs::FileDialogAction;
@@ -46,6 +48,24 @@ script_mod! {
         text: ""
         padding: Inset{left: 10 right: 10 top: 6 bottom: 6}
         draw_text.text_style.font_size: 12
+    }
+
+    let EditField = View{
+        width: Fill
+        height: Fit
+        flow: Down
+        spacing: 2
+        label := Label{
+            text: ""
+            draw_text.color: #x8a8f98
+            draw_text.text_style.font_size: 9
+        }
+        input := TextInput{
+            width: Fill
+            height: Fit
+            empty_text: ""
+            return_key_type: Next
+        }
     }
 
     startup() do #(App::script_component(vm)){
@@ -124,6 +144,46 @@ script_mod! {
                                 sheet := mod.widgets.Sheet{}
                             }
                         }
+                        edit_page := View{
+                            width: Fill
+                            height: Fill
+                            flow: Down
+                            visible: false
+                            edit_heading := Label{
+                                width: Fill
+                                margin: Inset{left: 12 right: 12 top: 6 bottom: 4}
+                                text: ""
+                                draw_text.text_style.font_size: 12
+                            }
+                            ScrollYView{
+                                width: Fill
+                                height: Fill
+                                flow: Down
+                                spacing: 8
+                                padding: Inset{left: 12 right: 12 top: 4 bottom: 12}
+                                edit_title := EditField{}
+                                edit_artist := EditField{}
+                                edit_album_artist := EditField{}
+                                edit_album := EditField{}
+                                edit_year := EditField{input +: {input_mode: Numeric}}
+                                edit_track := EditField{}
+                                edit_disc := EditField{}
+                                edit_genre := EditField{}
+                                edit_composer := EditField{}
+                                edit_bpm := EditField{input +: {input_mode: Decimal return_key_type: Done}}
+                            }
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 8
+                                padding: Inset{left: 12 right: 12 top: 6 bottom: 8}
+                                align: Align{y: 0.5}
+                                View{width: Fill height: 1}
+                                cancel := Button{text: ""}
+                                save := Button{text: ""}
+                            }
+                        }
                         face := View{
                             width: Fill
                             height: Fit
@@ -188,6 +248,38 @@ const VIEWS: [(LibraryView, &str); 5] = [
     (LibraryView::Compilations, "views.compilations"),
 ];
 
+/// The editor's fields, in the Flutter app's grid's order (`selection.dart`'s `editFields`): their widget, the engine's
+/// name, their label, and an example.
+const FIELDS: [(LiveId, &str, &str, &str); 10] = [
+    (id!(edit_title), "title", "field.title", "Bohemian Rhapsody"),
+    (id!(edit_artist), "artist", "field.artist", "Queen"),
+    (id!(edit_album_artist), "albumArtist", "field.albumArtist", "Queen"),
+    (id!(edit_album), "album", "field.album", "A Night at the Opera"),
+    (id!(edit_year), "year", "field.year", "1975"),
+    (id!(edit_track), "trackNumber", "field.track", "1/12"),
+    (id!(edit_disc), "discNumber", "field.disc", "1/2"),
+    (id!(edit_genre), "genre", "field.genre", "Rock"),
+    (id!(edit_composer), "composer", "field.composer", "Freddie Mercury"),
+    (id!(edit_bpm), "bpm", "field.bpm", "120"),
+];
+
+/// A field's value in the form, by the engine's name.
+fn form_value<'a>(form: &'a TrackMetadata, field: &str) -> &'a str {
+    match field {
+        "title" => &form.title,
+        "artist" => &form.artist,
+        "albumArtist" => &form.album_artist,
+        "album" => &form.album,
+        "year" => &form.year,
+        "trackNumber" => &form.track_number,
+        "discNumber" => &form.disc_number,
+        "genre" => &form.genre,
+        "composer" => &form.composer,
+        "bpm" => &form.bpm,
+        _ => "",
+    }
+}
+
 fn view_key(view: LibraryView) -> &'static [LiveId] {
     match view {
         LibraryView::Files => ids!(files),
@@ -225,6 +317,27 @@ pub struct App {
     #[rust]
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     windowless: Option<Windowless>,
+    /// The system's language, as it gave it at the start: the texts' when the preferences choose none.
+    #[rust]
+    system_language: String,
+    /// The edit page.
+    #[rust]
+    editing: Editing,
+}
+
+/// The edit page as it was last drawn, and its save.
+#[derive(Default)]
+struct Editing {
+    /// Shown.
+    open: bool,
+    /// The form sent last put in the fields (`Model::forms_sent`).
+    form_shown: u64,
+    /// The save under way: its job.
+    saving: Option<u64>,
+    /// The last job's number.
+    jobs: u64,
+    /// The song it is on, as the log says it.
+    song: String,
 }
 
 /// The app running with no Activity: the music goes on, and the session's service keeps the process.
@@ -320,16 +433,17 @@ fn session(remote: library::Remote) {
     std::thread::Builder::new()
         .name("jackbird-session".into())
         .spawn(move || {
-            let texts = [
-                texts::text("queue.playing"),
-                texts::text("playback.previous"),
-                texts::text("faceplate.play"),
-                texts::text("faceplate.pause"),
-                texts::text("playback.next"),
-            ];
             let mut told = player::Told::default();
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(250));
+                // In the language the texts are in now (the preferences' may come after the start).
+                let texts = [
+                    texts::text("queue.playing"),
+                    texts::text("playback.previous"),
+                    texts::text("faceplate.play"),
+                    texts::text("faceplate.pause"),
+                    texts::text("playback.next"),
+                ];
                 let Some(playing) = remote.playing() else { continue };
                 let now = playing.now();
                 let new_song = told.new_song(&now.key);
@@ -376,6 +490,55 @@ impl App {
             Err(error) => self.ui.label(cx, ids!(notice)).set_text(cx, &error),
         }
         self.show(cx);
+    }
+
+    /// The fixed texts, in the language the texts are in now: at the start, and again when it changes.
+    fn words(&mut self, cx: &mut Cx) {
+        self.ui.label(cx, ids!(title)).set_text(cx, texts::text("app.name"));
+        self.ui.button(cx, ids!(open)).set_text(cx, texts::text("landing.open"));
+        self.ui
+            .text_input(cx, ids!(search))
+            .set_empty_text(cx, texts::text("search.placeholder").to_owned());
+        self.ui
+            .button(cx, ids!(back))
+            .set_text(cx, &format!("‹ {}", texts::text("library.title")));
+        for (field, _, label, example) in FIELDS {
+            let widget = self.ui.widget(cx, &[field]);
+            widget.label(cx, ids!(label)).set_text(cx, texts::text(label));
+            // The Flutter app's placeholders: "e.g. …" for words, the example alone for numbers and genres.
+            let placeholder = if matches!(
+                field,
+                id!(edit_title) | id!(edit_artist) | id!(edit_album_artist) | id!(edit_album)
+            ) {
+                texts::fill(texts::text("editor.example"), &[("value", example.to_owned())])
+            } else {
+                example.to_owned()
+            };
+            widget.text_input(cx, ids!(input)).set_empty_text(cx, placeholder);
+        }
+        self.ui
+            .button(cx, ids!(cancel))
+            .set_text(cx, texts::text("editor.cancel"));
+        self.face = Face::default();
+    }
+
+    /// The texts put in the person's language, if it changed (the preferences' choice, else the system's): the fixed
+    /// ones set again, and the rest drawn again.
+    fn language(&mut self, cx: &mut Cx) {
+        let chosen = self
+            .screen
+            .as_ref()
+            .and_then(|screen| screen.model().preferences.as_ref())
+            .map_or("", |preferences| preferences.language.as_str());
+        let language = texts::choose(chosen, &self.system_language);
+        if texts::set_language(language) {
+            log!("jackbird: the texts in {}", language.code());
+            self.words(cx);
+            self.face(cx);
+            if let Some(screen) = &mut self.screen {
+                screen.refresh();
+            }
+        }
     }
 
     /// Something the person did, sent to the engine.
@@ -429,7 +592,9 @@ impl App {
             .unwrap_or_default();
         self.ui.label(cx, ids!(notice)).set_text(cx, &notice);
         self.ui.label(cx, ids!(heading)).set_text(cx, &shelf::heading(model));
-        // A phone shows the rows or Details; a computer both, side by side.
+        // A phone shows the rows or Details; a computer both, side by side. The edit page takes their place, the
+        // views' keys' and the search's while it shows.
+        let editing = model.dialog.open;
         self.ui
             .widget(cx, ids!(rows_page))
             .set_visible(cx, !phone || !self.details);
@@ -437,13 +602,51 @@ impl App {
             .widget(cx, ids!(details_page))
             .set_visible(cx, !phone || self.details);
         self.ui.widget(cx, ids!(back)).set_visible(cx, phone);
+        for part in [ids!(pages), ids!(views), ids!(search)] {
+            self.ui.widget(cx, part).set_visible(cx, !editing);
+        }
+        self.ui.widget(cx, ids!(edit_page)).set_visible(cx, editing);
+        if editing {
+            let song = model
+                .dialog
+                .targets
+                .as_ref()
+                .and_then(|targets| targets.first())
+                .and_then(|id| model.track(id))
+                .map(|track| {
+                    let title = &track.metadata.title;
+                    if title.is_empty() {
+                        track.name.clone()
+                    } else {
+                        title.clone()
+                    }
+                })
+                .unwrap_or_default();
+            let heading = format!("{} · {song}", texts::text("actions.edit"));
+            self.ui.label(cx, ids!(edit_heading)).set_text(cx, &heading);
+            let save = if self.editing.saving.is_some() {
+                "editor.saving"
+            } else {
+                "editor.save"
+            };
+            self.ui.button(cx, ids!(save)).set_text(cx, texts::text(save));
+            if !self.editing.open {
+                log!("jackbird: editing {song}");
+                self.editing.song = song;
+            }
+        } else if self.editing.open {
+            log!("jackbird: the edit page closed");
+        }
+        self.editing.open = editing;
         self.ui.redraw(cx);
         // What the screen shows, in the log when it changes and the folder is read.
         if let Some(root) = model.active().filter(|root| !root.loading) {
+            // In English whatever the texts' language: the checks read it.
             let said = format!(
-                "jackbird: {}: {}, {} rows, {} levels open, details {}",
+                "jackbird: {}: {} {}, {} rows, {} levels open, details {}",
                 root.label,
-                texts::counted("tracks.count", root.loaded as usize),
+                root.loaded,
+                if root.loaded == 1 { "track" } else { "tracks" },
                 if phone {
                     model.levels.rows.len()
                 } else {
@@ -462,9 +665,88 @@ impl App {
     /// What the engine gave, applied, and shown.
     fn arrived(&mut self, cx: &mut Cx) {
         let Some(screen) = &mut self.screen else { return };
-        if screen.library.take() {
-            screen.refresh();
-            self.show(cx);
+        if !screen.library.take() {
+            return;
+        }
+        screen.refresh();
+        self.language(cx);
+        self.edited(cx);
+        self.show(cx);
+    }
+
+    /// The form put in the fields when the engine sent it (what is typed is not sent back), and the save's end.
+    fn edited(&mut self, cx: &mut Cx) {
+        let Some(screen) = &mut self.screen else { return };
+        let done = std::mem::take(&mut screen.library.model.jobs_done);
+        let model = screen.model();
+        if model.forms_sent != self.editing.form_shown {
+            self.editing.form_shown = model.forms_sent;
+            for (field, name, ..) in FIELDS {
+                let input = self.ui.widget(cx, &[field]).text_input(cx, ids!(input));
+                input.set_text(cx, form_value(&model.form, name));
+            }
+        }
+        for (job, ok) in done {
+            if self.editing.saving != Some(job) {
+                continue;
+            }
+            self.editing.saving = None;
+            if ok {
+                let title = model
+                    .dialog
+                    .targets
+                    .as_ref()
+                    .and_then(|targets| targets.first())
+                    .and_then(|id| model.track(id))
+                    .map_or("", |track| track.metadata.title.as_str());
+                log!("jackbird: saved {}: its title {title}", self.editing.song);
+            } else {
+                let why = model.notice.error.as_ref().map(texts::say).unwrap_or_default();
+                log!("jackbird: not saved {}: {why}", self.editing.song);
+            }
+        }
+    }
+
+    /// The edit page's keys and fields: what is typed goes to the engine's form; "Save changes" writes it to the
+    /// song, "Cancel" closes it.
+    fn edit_keys(&mut self, cx: &mut Cx, actions: &Actions) {
+        if !self.editing.open {
+            return;
+        }
+        let mut intents = Vec::new();
+        let mut next = None;
+        for (at, (field, name, ..)) in FIELDS.into_iter().enumerate() {
+            let input = self.ui.widget(cx, &[field]).text_input(cx, ids!(input));
+            if let Some(value) = input.changed(actions) {
+                intents.push(Intent::EditField {
+                    field: name.to_owned(),
+                    value,
+                });
+            }
+            // The keyboard's "Next" goes to the next field.
+            if input.returned(actions).is_some() {
+                next = FIELDS.get(at + 1).map(|(field, ..)| *field);
+            }
+        }
+        if let Some(field) = next {
+            self.ui
+                .widget(cx, &[field])
+                .text_input(cx, ids!(input))
+                .set_key_focus(cx);
+        }
+        if self.ui.button(cx, ids!(cancel)).clicked(actions) {
+            intents.push(Intent::CloseDialog);
+        }
+        if self.ui.button(cx, ids!(save)).clicked(actions) && self.editing.saving.is_none() {
+            self.editing.jobs += 1;
+            self.editing.saving = Some(self.editing.jobs);
+            intents.push(Intent::SaveDialog { job: self.editing.jobs });
+            self.ui
+                .button(cx, ids!(save))
+                .set_text(cx, texts::text("editor.saving"));
+        }
+        for intent in intents {
+            self.send(intent);
         }
     }
 
@@ -635,7 +917,10 @@ impl App {
             return;
         }
         let last = screen.model().levels.open.last().map(|row| row.key.clone());
-        if self.details {
+        if self.editing.open {
+            event.back_pressed();
+            self.send(Intent::CloseDialog);
+        } else if self.details {
             event.back_pressed();
             self.details = false;
             self.show(cx);
@@ -648,14 +933,16 @@ impl App {
 
 impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
-        self.ui.label(cx, ids!(title)).set_text(cx, texts::text("app.name"));
-        self.ui.button(cx, ids!(open)).set_text(cx, texts::text("landing.open"));
-        self.ui
-            .text_input(cx, ids!(search))
-            .set_empty_text(cx, texts::text("search.placeholder").to_owned());
-        self.ui
-            .button(cx, ids!(back))
-            .set_text(cx, &format!("‹ {}", texts::text("library.title")));
+        // The texts in the system's language until the preferences say otherwise.
+        self.system_language = texts::system_language();
+        let language = texts::choose("", &self.system_language);
+        texts::set_language(language);
+        log!(
+            "jackbird: the texts in {} (the system's: {:?})",
+            language.code(),
+            self.system_language
+        );
+        self.words(cx);
         // Bit-perfect output is a phone's, to a USB DAC: a computer chooses its output in its settings (M2's next
         // steps).
         #[cfg(not(target_os = "android"))]
@@ -703,6 +990,7 @@ impl MatchEvent for App {
             }
         }
         self.faceplate_keys(cx, actions);
+        self.edit_keys(cx, actions);
         for (view, _) in VIEWS {
             if self.ui.button(cx, view_key(view)).clicked(actions) {
                 // A phone shows the view's rows, not the Details it showed.
@@ -741,18 +1029,31 @@ impl MatchEvent for App {
                 self.show(cx);
             }
         }
-        // A song of Details tapped: played from there.
+        // A song of Details tapped: played from there. Held (a long press), or clicked with a mouse's other button:
+        // its edit page.
         let sheet = self.ui.widget(cx, ids!(sheet)).portal_list(cx, ids!(list));
-        let mut tapped = None;
+        let (mut tapped, mut held) = (None, None);
         for (at, item) in sheet.items_with_actions(actions) {
-            if item.as_view().finger_up(actions).is_some_and(|up| up.was_tap()) {
-                tapped = Some(at);
+            let view = item.as_view();
+            if let Some(up) = view.finger_up(actions).filter(|up| up.was_tap()) {
+                if up.is_primary_hit() {
+                    tapped = Some(at);
+                } else {
+                    held = Some(at);
+                }
+            }
+            let pressed = actions.find_widget_action(view.widget_uid());
+            if pressed.is_some_and(|action| matches!(action.cast(), ViewAction::FingerLongPress(_))) {
+                held = Some(at);
             }
         }
-        if let Some(intent) = tapped
-            .zip(self.screen.as_ref())
-            .and_then(|(at, screen)| screen.tapped_line(at))
-        {
+        let intents = self.screen.as_ref().map(|screen| {
+            [
+                tapped.and_then(|at| screen.tapped_line(at)),
+                held.and_then(|at| screen.held_line(at)),
+            ]
+        });
+        for intent in intents.into_iter().flatten().flatten() {
             self.send(intent);
         }
     }

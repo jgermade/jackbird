@@ -1,4 +1,4 @@
-//! The library's engine in the app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, M2 steps 1 and 2): the
+//! The library's engine in the app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, M2 steps 1 to 3): the
 //! desktop app's and the Flutter app's own host (`LibraryHost`), a folder's effects run over `jackbird-core` (a
 //! phone's through its document provider), what it gives kept here as the engine types it (no mirror, no bridge),
 //! and the player that follows its queue (`jackbird-playing`).
@@ -15,10 +15,10 @@ use jackbird_playing::{File, Files, Playing, Tell};
 use jackbird_ui_engine::domain::cover::{data_url_to_cover, ref_name};
 use jackbird_ui_engine::domain::levels::Levels;
 use jackbird_ui_engine::domain::scope::Crumb;
-use jackbird_ui_engine::domain::types::{Track, TreeRow};
+use jackbird_ui_engine::domain::types::{Track, TrackMetadata, TreeRow};
 use jackbird_ui_engine::library::{
-    AlbumView, Caps, Done, Effect, Input, Intent, KeptRoot, Notice, Outcome, Patch, Preferences, QueueView, RootView,
-    ScopeView, SearchView,
+    AlbumView, Caps, DialogView, Done, Effect, Input, Intent, KeptRoot, Notice, Outcome, Patch, Preferences, QueueView,
+    RootView, ScopeView, SearchView,
 };
 use jackbird_ui_engine_host::keeping::Keeping;
 use jackbird_ui_engine_host::library::{LibraryHost, Sent};
@@ -62,6 +62,14 @@ pub struct Model {
     pub queue: Option<QueueView>,
     /// The person's preferences, once the engine sent them.
     pub preferences: Option<Preferences>,
+    /// The edit dialog, as the engine holds it.
+    pub dialog: DialogView,
+    /// Its form, as the engine last changed it (what is typed is the interface's, and not sent back).
+    pub form: TrackMetadata,
+    /// How many times the form was sent: the fields are filled again when it is.
+    pub forms_sent: u64,
+    /// The jobs that ended since the interface last looked (`job`, `ok`), in order.
+    pub jobs_done: Vec<(u64, bool)>,
 }
 
 impl Model {
@@ -135,7 +143,13 @@ impl Model {
             }
             Patch::Queue(queue) => self.queue = Some(*queue),
             Patch::Preferences(preferences) => self.preferences = Some(*preferences),
-            // The dialogs, the account and the rest: M2's next steps.
+            Patch::Dialog(dialog) => self.dialog = dialog,
+            Patch::DialogForm(form) => {
+                self.form = *form;
+                self.forms_sent += 1;
+            }
+            Patch::JobDone { job, ok, .. } => self.jobs_done.push((job, ok)),
+            // The other dialogs, the account and the rest: M2's next steps.
             _ => return false,
         }
         true
@@ -673,6 +687,48 @@ mod tests {
             kept(model).is_some_and(|(_, playing)| !playing)
         });
         assert_eq!(kept(&library.model), Some((long.to_owned(), false)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_song_edited_in_its_dialog_is_written_to_its_file() {
+        // A song with no tags, alone in its folder: written beside and put in its place (no room for tags in it).
+        let folder = std::env::temp_dir().join(format!("jackbird-makepad-edit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/audio");
+        std::fs::copy(fixtures.join("silence-20s.flac"), folder.join("silence.flac")).unwrap();
+        let (mut library, wakes) = started();
+        let id = library.open(&folder.to_string_lossy(), Root::open(&folder).unwrap(), None, true);
+        until(&mut library, &wakes, Model::read_whole);
+        let track = library.model.tracks[&id].values().next().unwrap().id.clone();
+
+        library.send(Intent::OpenDialog {
+            tab: jackbird_ui_engine::library::DialogTab::Edit,
+            track: Some(track.clone()),
+        });
+        until(&mut library, &wakes, |model| model.dialog.open && model.forms_sent > 0);
+        assert_eq!(library.model.dialog.targets, Some(vec![track.clone()]));
+        assert_eq!(library.model.form.title, "", "the song has no title");
+        library.send(Intent::EditField {
+            field: "title".into(),
+            value: "Silencio editado".into(),
+        });
+        library.send(Intent::EditField {
+            field: "year".into(),
+            value: "2026".into(),
+        });
+        library.send(Intent::SaveDialog { job: 7 });
+        until(&mut library, &wakes, |model| !model.jobs_done.is_empty());
+        assert_eq!(library.model.jobs_done, vec![(7, true)], "{:?}", library.model.notice);
+        until(&mut library, &wakes, |model| !model.dialog.open);
+        let tags = &library.model.track(&track).unwrap().metadata;
+        assert_eq!((tags.title.as_str(), tags.year.as_str()), ("Silencio editado", "2026"));
+
+        // The file has them, read again from the disk.
+        let read = jackbird_core::read_tags(&Root::open(&folder).unwrap(), "silence.flac").unwrap();
+        assert_eq!(read.tags.0.title, "Silencio editado");
+        assert_eq!(read.tags.0.year, "2026");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

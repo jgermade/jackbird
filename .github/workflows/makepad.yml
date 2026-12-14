@@ -1,9 +1,9 @@
 # The app drawn with Makepad, M1's and M2's (apps/makepad/; RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 # 2026-12-14): its APK for a phone (arm64), signed with cargo-makepad's debug key, for the owner to install by hand
 # beside the Flutter app; and one for Android's emulator (x86_64), started there by scripts/makepad-check.mjs, which
-# reads a folder of the phone with the library's engine, plays a song of it, pauses it from the notification, and
-# removes the task while it plays. Makepad and cargo-makepad come from jackbird's fork, by commit. A spike: nothing
-# here is shipped.
+# reads a folder of the phone with the library's engine, plays a song of it, pauses it from the notification,
+# removes the task while it plays, and, with the app in Spanish, edits a song's title into its file. Makepad and
+# cargo-makepad come from jackbird's fork, by commit. A spike: nothing here is shipped.
 name: makepad
 
 on:
