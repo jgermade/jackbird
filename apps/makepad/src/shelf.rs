@@ -359,7 +359,7 @@ impl Widget for Rows {
                         continue;
                     };
                     let item = list.item(cx, at, id!(Row));
-                    item.view(cx, ids!(indent)).set_walk(cx, indent(0));
+                    set_indent(cx, &item, 0);
                     let sub = [result.artist.as_str(), result.album.as_str()]
                         .into_iter()
                         .filter(|part| !part.is_empty())
@@ -393,7 +393,7 @@ impl Widget for Rows {
                 let item = list.item(cx, at, template);
                 let song = row.kind == Some(TreeRowKind::Track);
                 let depth = if screen.phone { 0 } else { row.depth };
-                item.view(cx, ids!(indent)).set_walk(cx, indent(depth));
+                set_indent(cx, &item, depth);
                 let lead = if level {
                     "‹".to_owned()
                 } else if song {
@@ -446,11 +446,23 @@ impl Widget for Rows {
 }
 
 /// The room a row at `depth` leaves on its left.
-fn indent(depth: u32) -> Walk {
-    Walk {
-        width: Size::Fixed(depth as f64 * 18.0),
-        height: Size::Fixed(1.0),
-        ..Walk::default()
+/// A row's indent for its depth, set only when it changes: `set_walk` asks for a redraw whatever it sets, and asked
+/// while the list draws its rows, the app would draw again at every frame, with nothing changed.
+fn set_indent(cx: &mut Cx, item: &WidgetRef, depth: u32) {
+    let view = item.view(cx, ids!(indent));
+    let width = depth as f64 * 18.0;
+    let same = view
+        .borrow()
+        .is_some_and(|inner| matches!(inner.walk.width, Size::Fixed(now) if now == width));
+    if !same {
+        view.set_walk(
+            cx,
+            Walk {
+                width: Size::Fixed(width),
+                height: Size::Fixed(1.0),
+                ..Walk::default()
+            },
+        );
     }
 }
 

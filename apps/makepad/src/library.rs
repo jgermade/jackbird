@@ -532,6 +532,17 @@ mod tests {
     }
 
     /// A copy of `fixtures/<from>`, for a test that writes its `.meta/`.
+    /// A test's folder removed. The engine's threads may still be writing its `.meta/` (a run failed once with the
+    /// folder not empty), so it is tried a few times, and what is left stays in the temporary folder.
+    fn remove(folder: &std::path::Path) {
+        for _ in 0..10 {
+            if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
     fn fixtures(from: &str, name: &str) -> PathBuf {
         let from = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures")
@@ -572,7 +583,7 @@ mod tests {
         assert_eq!(opened, 1);
         until(&mut again, &wakes, Model::read_whole);
         assert_eq!(again.model.active().map(|root| root.id.as_str()), Some(id.as_str()));
-        std::fs::remove_dir_all(folder).unwrap();
+        remove(&folder);
     }
 
     #[test]
@@ -608,7 +619,7 @@ mod tests {
             model.found.as_ref().is_some_and(|found| found.query == "Before")
         });
         assert!(library.model.found.as_ref().is_some_and(|found| found.total > 0));
-        std::fs::remove_dir_all(folder).unwrap();
+        remove(&folder);
     }
 
     /// Waits for the player to be as `done` says, or half a minute.
@@ -687,7 +698,7 @@ mod tests {
             kept(model).is_some_and(|(_, playing)| !playing)
         });
         assert_eq!(kept(&library.model), Some((long.to_owned(), false)));
-        std::fs::remove_dir_all(folder).unwrap();
+        remove(&folder);
     }
 
     #[test]
@@ -729,6 +740,6 @@ mod tests {
         let read = jackbird_core::read_tags(&Root::open(&folder).unwrap(), "silence.flac").unwrap();
         assert_eq!(read.tags.0.title, "Silencio editado");
         assert_eq!(read.tags.0.year, "2026");
-        std::fs::remove_dir_all(folder).unwrap();
+        remove(&folder);
     }
 }
