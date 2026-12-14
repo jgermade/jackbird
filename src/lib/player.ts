@@ -90,6 +90,37 @@ function interrupted(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
+/**
+ * Whether the browser refused to start the sound because the page has not been
+ * clicked or typed in since it opened (its autoplay rule): not an error either,
+ * the music starts on the first click or key (resumeOnFirstInteraction).
+ */
+function blocked(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "NotAllowedError";
+}
+
+/**
+ * What a failed load or `play()` shows: the app's own words. A browser's
+ * DOMException carries the browser's text (in English, with its links), never shown.
+ */
+function failure(error: unknown): string {
+  return error instanceof Error && !(error instanceof DOMException) ? error.message : t("playback.loadFailed");
+}
+
+/**
+ * A `play()` that failed: nothing to show when it was interrupted; when the
+ * browser blocked it, the embedded output waits for the first click or key.
+ * Returns whether it is an error to show.
+ */
+function playFailed(error: unknown): boolean {
+  if (interrupted(error)) return false;
+  if (blocked(error)) {
+    if (embedded && audio === embedded) resumeOnFirstInteraction(embedded);
+    return false;
+  }
+  return true;
+}
+
 /** What a track of the queue is keyed on: its root and its id. */
 function keyOf(item: QueueItem): string {
   return `${item.rootId}:${item.trackId}`;
@@ -216,14 +247,20 @@ let switchAt: { key: string; position: number; play: boolean } | null = null;
 // When the first interaction after a blocked restart played the music: the
 // ▶ that interaction may have been must not pause it again at once.
 let resumedAt = 0;
+// Whether a click or key is already awaited to start the music (resumeOnFirstInteraction).
+let awaitingInteraction = false;
 
 /**
  * Plays on the first click or key anywhere: what is left when the browser
- * does not let a page start sound by itself after a reload.
+ * does not let a page start sound by itself (after a reload, or before any
+ * click in it).
  */
 function resumeOnFirstInteraction(element: TwinAudio): void {
+  if (awaitingInteraction) return;
+  awaitingInteraction = true;
   const events = ["pointerdown", "keydown"] as const;
   const resume = () => {
+    awaitingInteraction = false;
     events.forEach((type) => document.removeEventListener(type, resume, true));
     if (element.src && element.paused) {
       resumedAt = Date.now();
@@ -389,8 +426,8 @@ async function refresh(force = false): Promise<void> {
       await audio.play();
     }
   } catch (error) {
-    if (loadedKey === key) {
-      playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
+    if (loadedKey === key && playFailed(error)) {
+      playback.error = failure(error);
     }
   } finally {
     refreshing = false;
@@ -616,20 +653,18 @@ async function load(current: NowPlaying | null): Promise<void> {
       audio.currentTime = resume.position;
       playback.position = resume.position;
       if (resume.play) {
-        try {
-          await audio.play();
-        } catch (error) {
-          if (!(error instanceof DOMException && error.name === "NotAllowedError")) throw error;
-          if (embedded && audio === embedded) resumeOnFirstInteraction(embedded);
-        }
+        await audio.play().catch((error: unknown) => {
+          if (!blocked(error)) throw error;
+          playFailed(error);
+        });
       }
       return;
     }
     if (view.cue === key) return;
     await audio.play();
   } catch (error) {
-    if (loadedKey === key && !interrupted(error)) {
-      playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
+    if (loadedKey === key && playFailed(error)) {
+      playback.error = failure(error);
       playback.playing = false;
     }
   } finally {
@@ -748,7 +783,7 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
     if (position > 0) embedded.currentTime = position;
     if (play) {
       void embedded.play().catch((error: unknown) => {
-        if (!interrupted(error)) playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
+        if (playFailed(error)) playback.error = failure(error);
       });
     }
   });
@@ -830,14 +865,14 @@ function obey(asked: PlayerAct): void {
   if (asked === "restart") {
     // Repeating one (or the whole of a queue of one): the same track again, from its start.
     audio.currentTime = 0;
-    void audio.play().catch(() => undefined);
+    void audio.play().catch((error: unknown) => void playFailed(error));
     return;
   }
   // The current track, loaded paused (added to an empty queue): it resumes. Another one loads and plays.
   const current = $toRaw(nowPlaying).value;
   if (audio.paused && current && current.key === loadedKey) {
     void audio.play().catch((error: unknown) => {
-      if (!interrupted(error)) playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
+      if (playFailed(error)) playback.error = failure(error);
     });
   }
 }
@@ -926,7 +961,7 @@ export function togglePlay(): void {
   }
   if (audio.paused) {
     void audio.play().catch((error: unknown) => {
-      if (!interrupted(error)) playback.error = error instanceof Error ? error.message : t("playback.loadFailed");
+      if (playFailed(error)) playback.error = failure(error);
     });
   } else {
     audio.pause();
