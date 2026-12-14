@@ -1,20 +1,27 @@
 //! M2's Android spike (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md): jackbird's library drawn with Makepad, from
 //! the library's own engine (`LibraryHost`) run in the app. A folder chosen with the system's picker (on Android a
 //! folder of the phone, through the app's Java), its rows and Details, the search; the folder opened again at the
-//! next start. On Android, a notification whose keys a thread of Rust's answers (M1's; the player is M2's step 2).
+//! next start. Step 2: the player (`jackbird-playing`, following the engine's queue), its faceplate, a song of
+//! Details played; on Android jackbird's own player (AAudio, bit-perfect to a USB DAC) and its session in the
+//! notification, answered and kept up to date by threads of Rust's, whether the interface draws or not.
 
 #[cfg(target_os = "android")]
 mod android;
 mod library;
 mod measure;
+#[cfg(target_os = "android")]
+mod own;
+mod player;
 mod shelf;
 mod texts;
 
 pub use makepad_widgets;
 
 use jackbird_core::Root;
+use jackbird_playing::Now;
+use jackbird_ui_engine::domain::format::format_duration;
 use jackbird_ui_engine::domain::types::LibraryView;
-use jackbird_ui_engine::library::Intent;
+use jackbird_ui_engine::library::{Intent, PreferencesChange};
 use library::Library;
 use makepad_widgets::file_dialogs::FileDialogAction;
 use makepad_widgets::*;
@@ -33,6 +40,12 @@ script_mod! {
         text: ""
         padding: Inset{left: 8 right: 8 top: 6 bottom: 6}
         draw_text.text_style.font_size: 9
+    }
+
+    let Key = ButtonFlat{
+        text: ""
+        padding: Inset{left: 10 right: 10 top: 6 bottom: 6}
+        draw_text.text_style.font_size: 12
     }
 
     startup() do #(App::script_component(vm)){
@@ -111,15 +124,43 @@ script_mod! {
                                 sheet := mod.widgets.Sheet{}
                             }
                         }
-                        foot := View{
+                        face := View{
                             width: Fill
                             height: Fit
-                            flow: Right
-                            spacing: 10
-                            padding: Inset{left: 12 right: 12 top: 4 bottom: 6}
-                            align: Align{y: 0.5}
-                            notify := Button{text: ""}
-                            keys := Label{text: ""}
+                            flow: Down
+                            spacing: 2
+                            padding: Inset{left: 12 right: 12 top: 6 bottom: 8}
+                            show_bg: true
+                            draw_bg.color: #x1c1f24
+                            song := Label{
+                                width: Fill
+                                text: ""
+                                draw_text.text_style.font_size: 11
+                            }
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 4
+                                align: Align{y: 0.5}
+                                previous := Key{text: "◀◀"}
+                                play := Key{text: "▶"}
+                                next := Key{text: "▶▶"}
+                                time := Label{
+                                    width: Fill
+                                    margin: Inset{left: 6}
+                                    text: ""
+                                    draw_text.color: #x8a8f98
+                                    draw_text.text_style.font_size: 9
+                                }
+                                bit_perfect := ViewKey{}
+                            }
+                            sound := Label{
+                                width: Fill
+                                text: ""
+                                draw_text.color: #x6fa8dc
+                                draw_text.text_style.font_size: 9
+                            }
                         }
                     }
                 }
@@ -131,14 +172,6 @@ script_mod! {
 /// The engine gave something: [`Library::take`] has it.
 #[derive(Debug)]
 struct Arrived;
-
-/// A key of the notification's, answered by the thread that waits for them.
-#[derive(Debug)]
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-struct Pressed {
-    key: String,
-    count: usize,
-}
 
 /// The views, as their keys and the catalogue name them.
 const VIEWS: [(LibraryView, &str); 5] = [
@@ -175,10 +208,40 @@ pub struct App {
     /// What the log last said of the screen (a check follows it: scripts/makepad-check.mjs).
     #[rust]
     said: String,
-    /// Whether the thread that waits for the notification's keys runs (Android's alone).
+    /// The faceplate's clock: it reads the player four times a second.
+    #[rust]
+    clock: Timer,
+    /// What the faceplate shows (drawn again when it changes), and what the log last said of the player.
+    #[rust]
+    face: Face,
+    /// Android's: since when the app runs with no Activity (its task removed while the music played), and since
+    /// when the music is paused then.
     #[rust]
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    listening: bool,
+    windowless: Option<Windowless>,
+}
+
+/// The app running with no Activity: the music goes on, and the session's service keeps the process.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+struct Windowless {
+    paused_since: Option<std::time::Instant>,
+}
+
+/// How long the app waits with no Activity and the music paused before it ends (the session's notification goes with
+/// it; `playback.json` keeps where the music was).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+const PAUSED_WINDOWLESS: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// The faceplate's texts.
+#[derive(Default, PartialEq)]
+struct Face {
+    song: String,
+    play: &'static str,
+    time: String,
+    sound: String,
+    bit_perfect: String,
+    /// What the log said of the player: its song and whether it plays (a check follows it).
+    said: String,
 }
 
 /// A folder as `jackbird-core` reaches it: a folder of paths, or on Android a `content://` address (through the
@@ -206,17 +269,89 @@ fn data_dir(cx: &Cx) -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("jackbird-makepad"))
 }
 
-/// What a key of the notification's is called, in the texts it was given.
-#[cfg(target_os = "android")]
-fn key_name(key: &str) -> &str {
-    match key {
-        "previous" => texts::text("playback.previous"),
-        "play" => texts::text("faceplate.play"),
-        "pause" => texts::text("faceplate.pause"),
-        "next" => texts::text("playback.next"),
-        "stop" => texts::text("faceplate.state.stopped"),
-        other => other,
+/// A time in seconds as the faceplate shows it ("3:07"), "0:00" for none.
+fn clock(seconds: f64) -> String {
+    let shown = format_duration(Some(seconds * 1000.0));
+    if shown.is_empty() { "0:00".to_owned() } else { shown }
+}
+
+/// How the song sounds, once it does: its codec, rate and depth, and how faithfully it reaches the device.
+fn sound_of(now: &Now) -> String {
+    if let Some(failed) = &now.failed {
+        return failed.clone();
     }
+    let Some(codec) = now.codec.as_deref().filter(|_| now.rate > 0) else {
+        return String::new();
+    };
+    let rate = format!("{} kHz", f64::from(now.rate) / 1000.0);
+    let mut parts = vec![codec.to_owned(), rate];
+    if now.bits > 0 {
+        parts.push(format!("{} bits", now.bits));
+    }
+    if let Some(route) = &now.route {
+        parts.push(format!(
+            "{} → {}",
+            route.device,
+            texts::text(&format!("output.fidelity.{}", route.fidelity))
+        ));
+    }
+    parts.join(" · ")
+}
+
+/// The session in the notification (Android's): its keys answered on a thread of their own, and on another what it
+/// shows kept as the player is, four times a second, whether the interface draws or not (the screen off, the app in
+/// the background).
+#[cfg(target_os = "android")]
+fn session(remote: library::Remote) {
+    let keys = remote.clone();
+    android::listen(move |said| match player::Event::of(said) {
+        Some(event) => {
+            log!("jackbird: the session: {said}");
+            player::answer(&keys, &event);
+        }
+        None => log!("jackbird: the session said {said}"),
+    });
+    std::thread::Builder::new()
+        .name("jackbird-session".into())
+        .spawn(move || {
+            let texts = [
+                texts::text("queue.playing"),
+                texts::text("playback.previous"),
+                texts::text("faceplate.play"),
+                texts::text("faceplate.pause"),
+                texts::text("playback.next"),
+            ];
+            let mut told = player::Told::default();
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                let Some(playing) = remote.playing() else { continue };
+                let now = playing.now();
+                let new_song = told.new_song(&now.key);
+                let Some(shown) = told.take(&now) else { continue };
+                let song = shown.key.as_deref().and_then(|key| remote.describe(key));
+                let (title, artist, album) = song
+                    .as_ref()
+                    .map_or(("", "", ""), |song| (&*song.title, &*song.artist, &*song.album));
+                let shown_now = android::show(&android::Session {
+                    texts,
+                    key: shown.key.as_deref(),
+                    title,
+                    artist,
+                    album,
+                    cover: song
+                        .as_ref()
+                        .and_then(|song| song.cover.as_deref())
+                        .filter(|_| new_song),
+                    length: shown.length,
+                    position: shown.position,
+                    playing: shown.playing,
+                });
+                if let Err(error) = shown_now {
+                    log!("jackbird: the session: {error}");
+                }
+            }
+        })
+        .expect("a thread for the session");
 }
 
 impl App {
@@ -356,45 +491,135 @@ impl App {
         }
     }
 
-    /// The notification shown, and the thread that answers its keys started (once).
+    /// The faceplate as the player is now: the song (its title and artist), where it is, how it sounds, and the
+    /// bit-perfect key (Android's) as the preferences say.
+    fn face(&mut self, cx: &mut Cx) {
+        let Some(screen) = &self.screen else { return };
+        let Some(playing) = screen.library.playing() else {
+            return;
+        };
+        let now = playing.now();
+        let model = screen.model();
+        let song = match now.key.as_deref() {
+            None => texts::text("queue.empty").to_owned(),
+            Some(key) => match model.track_of(key) {
+                Some(track) => {
+                    let tags = &track.metadata;
+                    let title = if tags.title.is_empty() {
+                        &track.name
+                    } else {
+                        &tags.title
+                    };
+                    if tags.artist.is_empty() {
+                        title.clone()
+                    } else {
+                        format!("{title} — {}", tags.artist)
+                    }
+                }
+                None => key.split_once(':').map_or(key, |(_, track)| track).to_owned(),
+            },
+        };
+        let on = model
+            .preferences
+            .as_ref()
+            .is_some_and(|preferences| preferences.bit_perfect);
+        let face = Face {
+            said: format!("jackbird: the player: {song}, playing {}", now.playing),
+            song,
+            play: if now.playing { "▮▮" } else { "▶" },
+            time: if now.key.is_some() {
+                format!("{} / {}", clock(now.position), clock(now.duration))
+            } else {
+                String::new()
+            },
+            sound: sound_of(&now),
+            bit_perfect: format!("{} {}", if on { "▪" } else { "▫" }, texts::text("output.bitPerfect")),
+        };
+        if face == self.face {
+            return;
+        }
+        if face.said != self.face.said && now.key.is_some() {
+            log!("{}", face.said);
+        }
+        self.ui.label(cx, ids!(song)).set_text(cx, &face.song);
+        self.ui.button(cx, ids!(play)).set_text(cx, face.play);
+        self.ui.label(cx, ids!(time)).set_text(cx, &face.time);
+        self.ui.label(cx, ids!(sound)).set_text(cx, &face.sound);
+        self.ui.button(cx, ids!(bit_perfect)).set_text(cx, &face.bit_perfect);
+        self.face = face;
+        self.ui.widget(cx, ids!(face)).redraw(cx);
+    }
+
+    /// Android's: the system destroying the Activity for good (the task removed from the recent apps) comes as a quit
+    /// request, which is held while the music plays: the app runs on with no Activity, the next one takes it up
+    /// again. With none, it ends once the music has been paused a while, or nothing is loaded.
     #[cfg(target_os = "android")]
-    fn notify(&mut self, cx: &mut Cx) {
-        let started = android::notify(&android::Notification {
-            channel: texts::text("queue.playing"),
-            title: texts::text("app.name"),
-            keys: [
-                texts::text("playback.previous"),
-                texts::text("faceplate.play"),
-                texts::text("faceplate.pause"),
-                texts::text("playback.next"),
-            ],
-        });
-        if let Err(error) = started {
-            log!("the notification: {error}");
-            self.ui.label(cx, ids!(keys)).set_text(cx, &error);
-            return;
-        }
-        if self.listening {
-            return;
-        }
-        self.listening = true;
-        let (mut playing, mut count) = (false, 0);
-        android::listen(move |key| {
-            count += 1;
-            match key {
-                "play" => playing = true,
-                "pause" | "stop" => playing = false,
-                _ => {}
+    fn without_window(&mut self, cx: &mut Cx, event: &Event) {
+        let playing = self
+            .screen
+            .as_ref()
+            .and_then(|screen| screen.library.playing())
+            .map(|playing| playing.now());
+        match event {
+            Event::QuitRequested(quit) if playing.as_ref().is_some_and(|now| now.playing) => {
+                quit.handle();
+                self.windowless = Some(Windowless { paused_since: None });
+                log!("jackbird: the Activity is gone; the music plays on");
             }
-            // Answered here, on this thread: with the screen off the interface may not draw, and the key is still
-            // answered.
-            let answered = android::answer(playing);
-            log!("the notification's key {count}: {key}; playing: {playing}; answered: {answered:?}");
-            Cx::post_action(Pressed {
-                key: key.to_owned(),
-                count,
-            });
-        });
+            Event::Foreground if self.windowless.take().is_some() => {
+                log!("jackbird: an Activity again");
+            }
+            _ if self.clock.is_event(event).is_some() => {
+                let Some(windowless) = &mut self.windowless else { return };
+                let now = playing.unwrap_or_default();
+                if now.playing {
+                    windowless.paused_since = None;
+                    return;
+                }
+                let since = *windowless.paused_since.get_or_insert_with(std::time::Instant::now);
+                if now.key.is_none() || since.elapsed() >= PAUSED_WINDOWLESS {
+                    log!("jackbird: no Activity, and the music stopped: the app ends");
+                    cx.quit();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A key of the faceplate's, answered as the session's are (`player::answer`); the bit-perfect preference
+    /// turned.
+    fn faceplate_keys(&mut self, cx: &mut Cx, actions: &Actions) {
+        let Some(screen) = &self.screen else { return };
+        let library = &screen.library;
+        let pressed = if self.ui.button(cx, ids!(play)).clicked(actions) {
+            let playing = library.playing().is_some_and(|playing| playing.now().playing);
+            Some(if playing {
+                player::Event::Pause
+            } else {
+                player::Event::Play
+            })
+        } else if self.ui.button(cx, ids!(previous)).clicked(actions) {
+            Some(player::Event::Previous)
+        } else if self.ui.button(cx, ids!(next)).clicked(actions) {
+            Some(player::Event::Next)
+        } else {
+            None
+        };
+        if let Some(event) = pressed {
+            player::answer(&library.remote(), &event);
+        }
+        if self.ui.button(cx, ids!(bit_perfect)).clicked(actions) {
+            let on = screen
+                .model()
+                .preferences
+                .as_ref()
+                .is_some_and(|preferences| preferences.bit_perfect);
+            library.send(Intent::Prefer(PreferencesChange {
+                bit_perfect: Some(!on),
+                ..PreferencesChange::default()
+            }));
+        }
+        self.face(cx);
     }
 
     /// The Back key on a phone: from Details to the rows, then out of the last level; else Android's.
@@ -425,16 +650,24 @@ impl MatchEvent for App {
         self.ui
             .button(cx, ids!(back))
             .set_text(cx, &format!("‹ {}", texts::text("library.title")));
-        self.ui
-            .button(cx, ids!(notify))
-            .set_text(cx, texts::text("makepad.notify"));
-        // The notification is Android's alone.
+        // Bit-perfect output is a phone's, to a USB DAC: a computer chooses its output in its settings (M2's next
+        // steps).
         #[cfg(not(target_os = "android"))]
-        self.ui.widget(cx, ids!(foot)).set_visible(cx, false);
+        self.ui.widget(cx, ids!(bit_perfect)).set_visible(cx, false);
 
         let phone = cfg!(target_os = "android") || std::env::var_os("JACKBIRD_PHONE").is_some();
         let mut library = Library::start(|| Cx::post_action(Arrived));
         self.measure = Measure::from_env();
+        // The player follows the queue from the engine's first patch, the one the session restores included; the
+        // measure plays nothing.
+        if self.measure.is_none() {
+            library.play_with(player::start);
+            #[cfg(target_os = "android")]
+            session(library.remote());
+            self.clock = cx.start_interval(0.25);
+        } else {
+            self.ui.widget(cx, ids!(face)).set_visible(cx, false);
+        }
         // The folders open at the last start opened again, behind; the session kept from now on.
         let session = data_dir(cx).join("session.json");
         let reopened = library.restore(session, open_root);
@@ -462,19 +695,14 @@ impl MatchEvent for App {
                 let folder = folder.to_string_lossy().into_owned();
                 self.open_folder(cx, &folder);
             }
-            #[cfg(target_os = "android")]
-            if let Some(Pressed { key, count }) = action.downcast_ref() {
-                let said = format!("{} · {}", texts::counted("makepad.keys", *count), key_name(key));
-                self.ui.label(cx, ids!(keys)).set_text(cx, &said);
-            }
         }
-        #[cfg(target_os = "android")]
-        if self.ui.button(cx, ids!(notify)).clicked(actions) {
-            self.notify(cx);
-        }
+        self.faceplate_keys(cx, actions);
         for (view, _) in VIEWS {
             if self.ui.button(cx, view_key(view)).clicked(actions) {
+                // A phone shows the view's rows, not the Details it showed.
+                self.details = false;
                 self.send(Intent::SetView { view });
+                self.show(cx);
             }
         }
         if let Some(query) = self.ui.text_input(cx, ids!(search)).changed(actions)
@@ -507,6 +735,20 @@ impl MatchEvent for App {
                 self.show(cx);
             }
         }
+        // A song of Details tapped: played from there.
+        let sheet = self.ui.widget(cx, ids!(sheet)).portal_list(cx, ids!(list));
+        let mut tapped = None;
+        for (at, item) in sheet.items_with_actions(actions) {
+            if item.as_view().finger_up(actions).is_some_and(|up| up.was_tap()) {
+                tapped = Some(at);
+            }
+        }
+        if let Some(intent) = tapped
+            .zip(self.screen.as_ref())
+            .and_then(|(at, screen)| screen.tapped_line(at))
+        {
+            self.send(intent);
+        }
     }
 }
 
@@ -522,6 +764,11 @@ impl AppMain for App {
         if let Event::NextFrame(_) = event {
             self.measure(cx);
         }
+        if self.clock.is_event(event).is_some() {
+            self.face(cx);
+        }
+        #[cfg(target_os = "android")]
+        self.without_window(cx, event);
         self.match_event(cx, event);
         match &mut self.screen {
             Some(screen) => self.ui.handle_event(cx, event, &mut Scope::with_data(screen)),

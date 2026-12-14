@@ -1,6 +1,8 @@
 //! The app's Java (`resources/android/java/`), called from Rust: a folder of the phone (`Folders`), read and
-//! written, and the notification's keys (`Playing`). Through the activity and the JavaVM Makepad keeps, which `robius-android-env`
-//! hands out; no unsafe code. Java never calls Rust: a thread of Rust's waits in `Playing.next()` for each key.
+//! written; Android's mixer for a USB DAC (`BitPerfect`); and the player's session (`Playing`). Through the
+//! application's context and the JavaVM Makepad keeps, which `robius-android-env` hands out, so the calls go on with no
+//! activity (the app swiped away while it plays); no unsafe code. Java never calls Rust: a thread of Rust's waits in
+//! `Playing.next()` for each key, and each change of the phone's volume.
 
 use jackbird_core::{Entry, Error, Stat, Tree};
 use jni::JNIEnv;
@@ -10,6 +12,7 @@ use std::sync::OnceLock;
 
 const FOLDERS: &str = "es.germade.jackbird.makepad.Folders";
 const PLAYING: &str = "es.germade.jackbird.makepad.Playing";
+const BIT_PERFECT: &str = "es.germade.jackbird.makepad.BitPerfect";
 const CONTEXT_STRING: &str = "(Landroid/content/Context;Ljava/lang/String;)";
 
 /// What Java said when it threw, or why it could not be asked.
@@ -30,30 +33,46 @@ fn said(env: &mut JNIEnv, error: jni::errors::Error) -> String {
     error.to_string()
 }
 
-/// Runs `f` with Java's environment and the activity, on this thread (attached to Java for good the first time),
-/// in a frame of its own whose local references are freed when it ends.
+/// Runs `f` with Java's environment and the application's context, on this thread (attached to Java for good the
+/// first time), in a frame of its own whose local references are freed when it ends.
 fn java<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> Result<R, String> {
     let ran = robius_android_env::with_activity(|env, activity| {
-        let ran = env.with_local_frame(16, |env| f(env, activity));
+        let ran = env.with_local_frame(16, |env| {
+            let context = context(env, activity)?;
+            f(env, context.as_obj())
+        });
         ran.map_err(|error| said(env, error))
     });
     ran.map_err(|error| error.to_string())?
 }
 
-/// One of the app's classes, found through the activity's class loader the first time (a thread Rust attaches to
+/// The application's context, taken from the first activity and kept: it outlives every activity.
+fn context(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<&'static GlobalRef> {
+    static KEPT: OnceLock<GlobalRef> = OnceLock::new();
+    if let Some(kept) = KEPT.get() {
+        return Ok(kept);
+    }
+    if activity.is_null() {
+        return Err(jni::errors::Error::NullPtr("the activity"));
+    }
+    let application = env
+        .call_method(activity, "getApplicationContext", "()Landroid/content/Context;", &[])?
+        .l()?;
+    let _ = KEPT.set(env.new_global_ref(application)?);
+    KEPT.get().ok_or(jni::errors::Error::NullPtr("the application"))
+}
+
+/// One of the app's classes, found through the application's class loader the first time (a thread Rust attaches to
 /// Java finds only Android's own classes by name) and kept.
 fn class<'a>(
     env: &mut JNIEnv,
-    activity: &JObject,
+    context: &JObject,
     kept: &'a OnceLock<GlobalRef>,
     name: &str,
 ) -> jni::errors::Result<&'a JClass<'static>> {
     if kept.get().is_none() {
-        if activity.is_null() {
-            return Err(jni::errors::Error::NullPtr("the activity"));
-        }
         let loader = env
-            .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
+            .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
             .l()?;
         let name = env.new_string(name)?;
         let found = env
@@ -70,14 +89,19 @@ fn class<'a>(
     Ok(<&JClass>::from(kept.as_obj()))
 }
 
-fn folders<'a>(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<&'a JClass<'static>> {
+fn folders<'a>(env: &mut JNIEnv, context: &JObject) -> jni::errors::Result<&'a JClass<'static>> {
     static KEPT: OnceLock<GlobalRef> = OnceLock::new();
-    class(env, activity, &KEPT, FOLDERS)
+    class(env, context, &KEPT, FOLDERS)
 }
 
-fn playing<'a>(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<&'a JClass<'static>> {
+fn bit_perfect<'a>(env: &mut JNIEnv, context: &JObject) -> jni::errors::Result<&'a JClass<'static>> {
     static KEPT: OnceLock<GlobalRef> = OnceLock::new();
-    class(env, activity, &KEPT, PLAYING)
+    class(env, context, &KEPT, BIT_PERFECT)
+}
+
+fn playing<'a>(env: &mut JNIEnv, context: &JObject) -> jni::errors::Result<&'a JClass<'static>> {
+    static KEPT: OnceLock<GlobalRef> = OnceLock::new();
+    class(env, context, &KEPT, PLAYING)
 }
 
 /// A Java string as Rust's, its local reference freed at once: a folder of 20,000 songs hands 60,000 of them.
@@ -142,15 +166,15 @@ impl PhoneFolder {
     /// up in Android's settings is refused).
     pub fn open(address: &str) -> Result<PhoneFolder, Error> {
         let address = address.to_owned();
-        let name = java(|env, activity| {
-            let class = folders(env, activity)?;
+        let name = java(|env, context| {
+            let class = folders(env, context)?;
             let tree = env.new_string(&address)?;
             let granted = env
                 .call_static_method(
                     class,
                     "granted",
                     format!("{CONTEXT_STRING}Z"),
-                    &[JValue::Object(activity), JValue::Object(&tree)],
+                    &[JValue::Object(context), JValue::Object(&tree)],
                 )?
                 .z()?;
             if !granted {
@@ -161,7 +185,7 @@ impl PhoneFolder {
                     class,
                     "name",
                     format!("{CONTEXT_STRING}Ljava/lang/String;"),
-                    &[JValue::Object(activity), JValue::Object(&tree)],
+                    &[JValue::Object(context), JValue::Object(&tree)],
                 )?
                 .l()?;
             string(env, name).map(Some)
@@ -180,8 +204,8 @@ impl PhoneFolder {
         returns: &str,
         then: impl FnOnce(&mut JNIEnv, jni::objects::JValueOwned) -> jni::errors::Result<R>,
     ) -> Result<R, Error> {
-        java(|env, activity| {
-            let class = folders(env, activity)?;
+        java(|env, context| {
+            let class = folders(env, context)?;
             let mut held = vec![JObject::from(env.new_string(&self.address)?)];
             for path in paths {
                 held.push(JObject::from(env.new_string(path)?));
@@ -189,7 +213,7 @@ impl PhoneFolder {
             if let Some(bytes) = bytes {
                 held.push(JObject::from(env.byte_array_from_slice(bytes)?));
             }
-            let mut values = vec![JValue::Object(activity)];
+            let mut values = vec![JValue::Object(context)];
             values.extend(held.iter().map(JValue::Object));
             let signature = format!(
                 "(Landroid/content/Context;Ljava/lang/String;{}{}){returns}",
@@ -263,8 +287,8 @@ impl Tree for PhoneFolder {
     }
 
     fn open(&self, relative: &str, write: bool) -> Result<File, Error> {
-        let fd = java(|env, activity| {
-            let class = folders(env, activity)?;
+        let fd = java(|env, context| {
+            let class = folders(env, context)?;
             let address = env.new_string(&self.address)?;
             let path = env.new_string(relative)?;
             env.call_static_method(
@@ -272,7 +296,7 @@ impl Tree for PhoneFolder {
                 "detachFile",
                 "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Z)I",
                 &[
-                    JValue::Object(activity),
+                    JValue::Object(context),
                     JValue::Object(&address),
                     JValue::Object(&path),
                     JValue::Bool(write.into()),
@@ -307,68 +331,132 @@ impl Tree for PhoneFolder {
     }
 }
 
-/// The notification's texts (`locales/`): its channel's name, its title, and its keys' names (previous, play,
-/// pause, next).
-pub struct Notification<'a> {
-    pub channel: &'a str,
-    pub title: &'a str,
-    pub keys: [&'a str; 4],
+/// Android's mixer for a song of `rate` and `channels`: the USB DAC's set to the first of `samples` it offers
+/// bit-perfect, or Android's own (`BitPerfect.mixerFor`). Its five strings: the sample taken ("" for none), the
+/// device's name, the DAC's id ("-1": none), "1" with a DAC connected, what it offers bit-perfect.
+pub fn mixer_for(rate: u32, channels: u16, samples: &[&str]) -> Result<Vec<String>, String> {
+    java(|env, context| {
+        let class = bit_perfect(env, context)?;
+        let names = env.new_object_array(samples.len() as i32, "java/lang/String", JObject::null())?;
+        for (at, sample) in samples.iter().enumerate() {
+            let name = env.new_string(sample)?;
+            env.set_object_array_element(&names, at as i32, name)?;
+        }
+        let answer = env
+            .call_static_method(
+                class,
+                "mixerFor",
+                "(Landroid/content/Context;II[Ljava/lang/String;)[Ljava/lang/String;",
+                &[
+                    JValue::Object(context),
+                    JValue::Int(rate as i32),
+                    JValue::Int(i32::from(channels)),
+                    JValue::Object(&names),
+                ],
+            )?
+            .l()?;
+        strings(env, answer)
+    })
 }
 
-/// Starts `Playing.java` in the foreground, with the activity in sight.
-pub fn notify(texts: &Notification) -> Result<(), String> {
-    java(|env, activity| {
-        let class = playing(env, activity)?;
-        let keys = env.new_object_array(4, "java/lang/String", JObject::null())?;
-        for (at, key) in texts.keys.iter().enumerate() {
-            let key = env.new_string(key)?;
-            env.set_object_array_element(&keys, at as i32, key)?;
-        }
-        let channel = env.new_string(texts.channel)?;
-        let title = env.new_string(texts.title)?;
+/// A song of a phone's folder, by its `content://` address, opened for reading (`Folders.detachAddress`).
+pub fn open_address(address: &str) -> Result<File, String> {
+    let fd = java(|env, context| {
+        let class = folders(env, context)?;
+        let address = env.new_string(address)?;
         env.call_static_method(
             class,
-            "start",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V",
+            "detachAddress",
+            "(Landroid/content/Context;Ljava/lang/String;)I",
+            &[JValue::Object(context), JValue::Object(&address)],
+        )?
+        .i()
+    })?;
+    jackbird_phone_fd::take(fd).map_err(|error| format!("{address}: {error}"))
+}
+
+/// What the player's session shows (`Playing.show`).
+pub struct Session<'a> {
+    /// The channel's name, then the keys' (previous, play, pause, next).
+    pub texts: [&'a str; 5],
+    /// The song loaded (`root:track`); none: nothing, and the session ends.
+    pub key: Option<&'a str>,
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    /// Its cover's bytes; none: the one shown, for the same song.
+    pub cover: Option<&'a [u8]>,
+    /// Its length and where it is, in milliseconds.
+    pub length: u64,
+    pub position: u64,
+    pub playing: bool,
+}
+
+/// Shows the song in the player's session: its notification, the lock screen's, a headset's keys. The first time,
+/// with the app in sight, the service starts in the foreground.
+pub fn show(session: &Session) -> Result<(), String> {
+    java(|env, context| {
+        let class = playing(env, context)?;
+        let texts = env.new_object_array(5, "java/lang/String", JObject::null())?;
+        for (at, text) in session.texts.iter().enumerate() {
+            let text = env.new_string(text)?;
+            env.set_object_array_element(&texts, at as i32, text)?;
+        }
+        let key = match session.key {
+            Some(key) => JObject::from(env.new_string(key)?),
+            None => JObject::null(),
+        };
+        let title = env.new_string(session.title)?;
+        let artist = env.new_string(session.artist)?;
+        let album = env.new_string(session.album)?;
+        let cover = match session.cover {
+            Some(bytes) => JObject::from(env.byte_array_from_slice(bytes)?),
+            None => JObject::null(),
+        };
+        env.call_static_method(
+            class,
+            "show",
+            "(Landroid/content/Context;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;\
+             Ljava/lang/String;[BJJZ)V",
             &[
-                JValue::Object(activity),
-                JValue::Object(&channel),
+                JValue::Object(context),
+                JValue::Object(&texts),
+                JValue::Object(&key),
                 JValue::Object(&title),
-                JValue::Object(&keys),
+                JValue::Object(&artist),
+                JValue::Object(&album),
+                JValue::Object(&cover),
+                JValue::Long(session.length as i64),
+                JValue::Long(session.position as i64),
+                JValue::Bool(session.playing.into()),
             ],
         )?;
         Ok(())
     })
 }
 
-/// Rust's answer to a key: playing or paused, which the notification and the session show.
-pub fn answer(playing_now: bool) -> Result<(), String> {
-    java(|env, activity| {
-        let class = playing(env, activity)?;
-        env.call_static_method(class, "playing", "(Z)V", &[JValue::Bool(playing_now.into())])?;
-        Ok(())
-    })
-}
-
-/// Waits for each key of the notification's on a thread of its own, and hands it to `on_key`, which runs there: in
-/// the background too, with the screen off, whether the interface draws or not.
-pub fn listen(mut on_key: impl FnMut(&str) + Send + 'static) {
-    std::thread::spawn(move || {
-        loop {
-            let key = java(|env, activity| {
-                let class = playing(env, activity)?;
-                let key = env
-                    .call_static_method(class, "next", "()Ljava/lang/String;", &[])?
-                    .l()?;
-                string(env, key)
-            });
-            match key {
-                Ok(key) => on_key(&key),
-                Err(error) => {
-                    on_key(&format!("error: {error}"));
-                    return;
+/// Waits for each of the session's keys, and each change of the phone's volume, on a thread of its own, and hands it
+/// to `on_event`, which runs there: in the background too, with the screen off, whether the interface draws or not.
+pub fn listen(mut on_event: impl FnMut(&str) + Send + 'static) {
+    std::thread::Builder::new()
+        .name("jackbird-keys".into())
+        .spawn(move || {
+            loop {
+                let event = java(|env, context| {
+                    let class = playing(env, context)?;
+                    let event = env
+                        .call_static_method(class, "next", "()Ljava/lang/String;", &[])?
+                        .l()?;
+                    string(env, event)
+                });
+                match event {
+                    Ok(event) => on_event(&event),
+                    Err(error) => {
+                        on_event(&format!("error: {error}"));
+                        return;
+                    }
                 }
             }
-        }
-    });
+        })
+        .expect("a thread for the session's keys");
 }

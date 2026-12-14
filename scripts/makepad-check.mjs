@@ -1,21 +1,26 @@
 // The check of the Makepad app (apps/makepad/) in Android's emulator (.github/workflows/makepad.yml;
-// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md: M1, and M2 step 1). The container that builds the app has no
-// emulator, so this is where the APK is first seen to start. It is driven as phone-check.mjs drives the other
-// apps: the screen read with uiautomator (Makepad's activity describes its widgets to it), each key tapped at its
-// middle.
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md: M1, M2 steps 1 and 2). The container that builds the app has no
+// emulator, so this is where the APK is first seen to start, and to play. It is driven as phone-check.mjs drives the
+// other apps: the screen read with uiautomator (Makepad's activity describes its widgets to it), each key tapped at
+// its middle.
 //
 // 1. The app starts, and stays up.
-// 2. "Controls in the notification" starts Playing.java; the notification's play key (or, failing that, a media
-//    key dispatched to the session) reaches the thread of Rust's that waits for keys, which answers: Rust's log
-//    says so, and the session says it is playing.
-// 3. "Open folder", then Android's picker: Music, jackbird-check (six FLACs of fixtures/tags, pushed before), "Use
-//    this folder", "Allow". The library's engine reads it through the app's Java (its tags through the files'
-//    descriptors, its `.meta/` written into it), and the app's log says its songs and rows.
-// 4. A row tapped: its level entered, or Details shown (the log says which).
-// 5. The app stopped and started again: the folder is opened again from the session it kept, and read.
+// 2. "Open folder", then Android's picker: Music, jackbird-check (six FLACs of fixtures/tags, and in `long/` six
+//    copies of fixtures/audio's 20 s of silence, pushed before), "Use this folder", "Allow". The library's engine
+//    reads it through the app's Java (its tags through the files' descriptors, its `.meta/` written into it), and
+//    the app's log says its songs and rows.
+// 3. A row tapped: its level entered, or Details shown (the log says which).
+// 4. A song of Details played: "Files", the folder `long`, its first song. The player (AAudio, through
+//    crates/audio's phone output) plays it: the app's log says so, and Android's media session (Playing.java) says
+//    it plays, with the song's title.
+// 5. Paused and played again from the notification (its key, or failing that a media key dispatched to the
+//    session): the thread of Rust's that waits for the session's keys answers, and the player follows.
+// 6. The task removed from the recent apps (a swipe, as a person does it): the Activity is destroyed, the app runs on
+//    without one in the same process, and the music with it: the session still plays, and the player goes on.
+// 7. Opened again: a new Activity takes up the same process, and draws.
 //
 // A step the screen could not be driven through is said "not checked", not failed: only the app's death, or a
-// key or a folder that reached the app without an answer, fail the check.
+// key, a folder or a song that reached the app without an answer, fail the check.
 //
 //   node scripts/makepad-check.mjs <apk>
 
@@ -44,14 +49,15 @@ function shot(name) {
     console.log(`makepad-check: no screenshot ${name}: ${error.message}`);
   }
 }
-/** Whether the app's process is up (`pidof` fails when it is not). */
-function alive() {
+/** The app's process id, or "" when it is not up (`pidof` fails then). */
+function pid() {
   try {
-    return adb("shell", "pidof", id).trim() !== "";
+    return adb("shell", "pidof", id).trim();
   } catch {
-    return false;
+    return "";
   }
 }
+const alive = () => pid() !== "";
 
 /** A node of the screen whose text or description matches, tapped at its middle; tries for about half a minute. */
 async function tap(pattern, tries = 10) {
@@ -88,11 +94,46 @@ async function logged(pattern, ms = 20_000) {
   }
   return null;
 }
+/** The log so far kept in a file of its own, and cleared: what is looked for next is said after now. */
+function mark(name) {
+  writeFileSync(`${shots}/logcat-${name}.txt`, log());
+  adb("logcat", "-c");
+}
 
-// A few FLACs of the fixtures (every one of them is read whole on a computer), in a folder of the phone's.
-adb("shell", "mkdir", "-p", `/sdcard/Music/${folder}`);
+/** What Android's media sessions say of the app's: whether it plays, and the title it shows. */
+function session(name) {
+  const sessions = adb("shell", "dumpsys", "media_session");
+  writeFileSync(`${shots}/media_session-${name}.txt`, sessions);
+  const ours = sessions.split(/\n(?=\s*\S.*package=)/).find((part) => part.includes(`package=${id}`)) ?? "";
+  return {
+    playing: /state=PlaybackState \{state=(PLAYING|3)\b/.test(ours),
+    paused: /state=PlaybackState \{state=(PAUSED|2)\b/.test(ours),
+    title: /description=([^,\n]*)/.exec(ours)?.[1]?.trim() ?? "",
+  };
+}
+
+/** A key of the notification's tapped (its media controls), or failing that the media key dispatched to the session. */
+async function notificationKey(key, name) {
+  adb("shell", "cmd", "statusbar", "expand-notifications");
+  await sleep(3000);
+  shot(`${name}-notification`);
+  const label = key === "play" ? /^Play$/ : /^Pause$/;
+  if (!(await tap(label, 3))) {
+    console.log(`makepad-check: the notification's ${key} key not found; dispatched to the session`);
+    adb("shell", "cmd", "media_session", "dispatch", key);
+  }
+  await sleep(2000);
+  adb("shell", "cmd", "statusbar", "collapse");
+}
+
+// A few FLACs of the fixtures (every one of them is read whole on a computer), in a folder of the phone's; and in
+// `long/` six songs of 20 s of silence, which play long enough to be paused, and to go on while the task is removed.
+adb("shell", "mkdir", "-p", `/sdcard/Music/${folder}/long`);
 const songs = readdirSync("fixtures/tags").filter((name) => /\.flac$/i.test(name)).sort().slice(0, 6);
 for (const name of songs) adb("push", `fixtures/tags/${name}`, `/sdcard/Music/${folder}/`);
+const long = [1, 2, 3, 4, 5, 6].map((at) => `silence-20s-${at}.flac`);
+for (const name of long) adb("push", "fixtures/audio/silence-20s.flac", `/sdcard/Music/${folder}/long/${name}`);
+const tracks = songs.length + long.length;
 
 adb("install", "-r", apk);
 adb("logcat", "-c");
@@ -102,72 +143,127 @@ shot("1-started");
 if (alive()) result("the app starts", "passed");
 else result("the app starts", "failed", "its process is gone");
 
-// The notification.
-if (alive() && (await tap(/^Controls in the notification$/))) {
-  await sleep(3000);
-  shot("2-notification-started");
-  adb("shell", "cmd", "statusbar", "expand-notifications");
-  await sleep(3000);
-  shot("3-notification");
-  let pressed = await tap(/^Play$/, 3);
-  if (!pressed) {
-    adb("shell", "cmd", "media_session", "dispatch", "play");
-    pressed = true;
-  }
-  const answered = await logged(/the notification's key 1: play; playing: true; answered: Ok/);
-  shot("4-play-pressed");
-  adb("shell", "cmd", "statusbar", "collapse");
-  const sessions = adb("shell", "dumpsys", "media_session");
-  writeFileSync(`${shots}/media_session.txt`, sessions);
-  const playing = new RegExp(`package=${id.replace(/\./g, "\\.")}[\\s\\S]*?state=PlaybackState \\{state=(PLAYING|3)`).test(sessions);
-  if (answered && playing) result("the notification's key answered by Rust", "passed", answered);
-  else if (pressed) result("the notification's key answered by Rust", "failed", answered ?? "Rust's log says nothing of it");
-} else {
-  result("the notification's key answered by Rust", "not checked", "its key was not found on the screen");
-}
-
 // A folder of the phone.
-await sleep(2000);
+let read = null;
 if (alive() && (await tap(/^Open folder$/))) {
   await sleep(4000);
-  shot("5-picker");
+  shot("2-picker");
   // The picker may open elsewhere: the phone's storage is then chosen in its list of places.
   if (!(await tap(/^Music$/, 3))) {
     (await tap(/^Show roots$/, 2)) && (await tap(/sdk_gphone|Android SDK|Internal storage/i, 3)) && (await tap(/^Music$/, 3));
   }
   const granted = (await tap(new RegExp(`^${folder}$`), 5)) && (await tap(/^use this folder$/i, 5)) && (await tap(/^allow$/i, 5));
-  shot("6-picked");
+  shot("3-picked");
   if (granted) {
-    const read = await logged(new RegExp(`jackbird: ${folder}: ${songs.length} tracks?, \\d+ rows`), 60_000);
-    shot("7-read");
+    read = await logged(new RegExp(`jackbird: ${folder}: ${tracks} tracks?, \\d+ rows`), 60_000);
+    shot("4-read");
     if (read) result("a folder of the phone read by the library's engine", "passed", read);
     else result("a folder of the phone read by the library's engine", "failed", "the app's log says nothing of it");
     // A row tapped: a group of the fixtures' (their album artists), entered, or shown in Details.
     if (read && (await tap(/^(Album Artist|Unknown artist|Artist|One)$/, 3))) {
       const moved = await logged(new RegExp(`jackbird: ${folder}: .*(1 levels open|details shown)`), 20_000);
-      shot("8-row-tapped");
+      shot("5-row-tapped");
       if (moved) result("a row tapped", "passed", moved);
       else result("a row tapped", "failed", "the app's log says nothing of it");
     } else if (read) {
       result("a row tapped", "not checked", "no row was found on the screen");
-    }
-    // Opened again at the next start, from the session the engine kept, and read again.
-    if (read) {
-      adb("shell", "am", "force-stop", id);
-      await sleep(2000);
-      adb("logcat", "-c");
-      adb("shell", "am", "start", "-W", "-n", `${id}/.MakepadApp`);
-      const again = await logged(/jackbird: 1 folders opened again/, 30_000);
-      const reread = again && (await logged(new RegExp(`jackbird: ${folder}: ${songs.length} tracks?`), 60_000));
-      shot("9-started-again");
-      if (again && reread) result("the folder opened again at the next start", "passed", `${again} / ${reread}`);
-      else result("the folder opened again at the next start", "failed", again ?? "the app's log says nothing of it");
     }
   } else {
     result("a folder of the phone read by the library's engine", "not checked", "the picker could not be driven to the folder");
   }
 } else {
   result("a folder of the phone read by the library's engine", "not checked", "its key was not found on the screen");
+}
+
+// A song of Details played: the Files view, the folder `long`, its first song.
+let played = false;
+if (read) {
+  mark("5-library");
+  let reached = await tap(/^(▪ )?Files$/, 3);
+  if (reached) {
+    await sleep(3000);
+    reached = (await tap(/^long$/, 5)) && Boolean(await logged(new RegExp(`jackbird: ${folder}: .*details shown`)));
+  }
+  reached = reached && (await tap(/^silence-20s-1\.flac$/, 5));
+  if (reached) {
+    const heard = await logged(/jackbird: the player: silence-20s-1\.flac, playing true/, 30_000);
+    await sleep(3000);
+    shot("6-playing");
+    const said = session("playing");
+    played = Boolean(heard && said.playing);
+    if (played) result("a song of Details played", "passed", `${heard}; the session: playing "${said.title}"`);
+    else result("a song of Details played", "failed", heard ? `the session: ${JSON.stringify(said)}` : "the app's log says nothing of it");
+    if (heard && !said.playing) {
+      const failed = log().split("\n").filter((line) => /jackbird|aaudio|AAudio/.test(line) && /fail|error|refus/i.test(line));
+      console.log(`makepad-check: what the log says of the player:\n${failed.slice(-20).join("\n")}`);
+    }
+  } else {
+    result("a song of Details played", "not checked", "the song was not found on the screen");
+  }
+}
+
+// Paused and played again from the notification.
+if (played) {
+  mark("6-played");
+  await notificationKey("pause", "7");
+  const paused = await logged(/jackbird: the player: silence-20s-\d\.flac, playing false/);
+  const pausedSession = session("paused");
+  const keys = log().split("\n").filter((line) => /jackbird: the session: (play|pause)/.test(line));
+  mark("7-paused");
+  await notificationKey("play", "8");
+  const again = await logged(/jackbird: the player: silence-20s-\d\.flac, playing true/);
+  keys.push(...log().split("\n").filter((line) => /jackbird: the session: (play|pause)/.test(line)));
+  if (paused && again && pausedSession.paused) result("paused and played again from the notification", "passed", keys.map((line) => line.trim().replace(/^.*jackbird: /, "")).join("; "));
+  else result("paused and played again from the notification", "failed", `paused: ${paused ?? "no"}; the session paused: ${pausedSession.paused}; again: ${again ?? "no"}`);
+}
+
+// The task removed from the recent apps, as a person does it: the music plays on.
+if (played && alive()) {
+  const before = pid();
+  mark("8-played-again");
+  adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH");
+  await sleep(3000);
+  shot("9-recents");
+  const [width, height] = /(\d+)x(\d+)/.exec(adb("shell", "wm", "size")).slice(1).map(Number);
+  adb("shell", "input", "swipe", String(width >> 1), String(height >> 1), String(width >> 1), String(height / 10 | 0), "300");
+  await sleep(3000);
+  adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  const gone = await logged(/jackbird: the Activity is gone; the music plays on/);
+  // Past the end of a song: the player has gone on to the next with no Activity.
+  await sleep(25_000);
+  shot("10-removed");
+  const said = session("removed");
+  const next = log().split("\n").filter((line) => /jackbird: the player: silence-20s-[2-6]\.flac, playing true/.test(line));
+  const after = pid();
+  writeFileSync(`${shots}/activities-removed.txt`, adb("shell", "dumpsys", "activity", "activities"));
+  if (!gone) result("the task removed, the music plays on", "not checked", `the Activity was not destroyed by the swipe; process ${before} → ${after || "gone"}`);
+  else if (after === before && said.playing && next.length > 0) result("the task removed, the music plays on", "passed", `${gone}; process ${after}; the session: playing "${said.title}"; ${next.at(-1).trim().replace(/^.*jackbird: /, "")}`);
+  else result("the task removed, the music plays on", "failed", `process ${before} → ${after || "gone"}; the session: ${JSON.stringify(said)}; songs since: ${next.length}`);
+
+  // Opened again: the same process takes up a new Activity, and draws.
+  if (gone && alive()) {
+    mark("10-removed");
+    adb("shell", "am", "start", "-W", "-n", `${id}/.MakepadApp`);
+    const back = await logged(/jackbird: an Activity again/);
+    await sleep(5000);
+    shot("11-opened-again");
+    const now = pid();
+    if (back && now === before) result("opened again in the same process", "passed", `${back}; process ${now}`);
+    else result("opened again in the same process", "failed", `${back ?? "the app's log says nothing of it"}; process ${before} → ${now || "gone"}`);
+  }
+}
+
+// Opened again at the next start, from the session the engine kept, and read again.
+if (read) {
+  adb("shell", "am", "force-stop", id);
+  await sleep(2000);
+  mark("11-before-the-next-start");
+  adb("shell", "am", "start", "-W", "-n", `${id}/.MakepadApp`);
+  const again = await logged(/jackbird: 1 folders opened again/, 30_000);
+  const reread = again && (await logged(new RegExp(`jackbird: ${folder}: ${tracks} tracks?`), 60_000));
+  shot("12-started-again");
+  if (again && reread) result("the folder opened again at the next start", "passed", `${again} / ${reread}`);
+  else result("the folder opened again at the next start", "failed", again ?? "the app's log says nothing of it");
 }
 
 if (!alive()) result("the app stays up", "failed", "its process is gone");

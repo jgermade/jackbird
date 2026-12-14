@@ -20,13 +20,24 @@ jackbird-core = { path = "../../crates/core" }
 # The library's engine and its native host, as the desktop app and the Flutter app run them (M2 step 1).
 jackbird-ui-engine = { path = "../../crates/ui-engine" }
 jackbird-ui-engine-host = { path = "../../crates/ui-engine-host" }
+# The player that follows the engine's queue, as the Flutter app's (M2 step 2), and the one that sounds:
+# jackbird-audio's, to a computer's devices, or on Android through AAudio (below).
+jackbird-playing = { path = "../../crates/playing" }
+jackbird-audio = { path = "../../crates/audio" }
 # jackbird's fork: Makepad's `main` of 2026-12-02 and four pull requests it has open, by commit, as
 # Makepad rewrites its history.
 makepad-widgets = { git = "https://github.com/jgermade/makepad", rev = "91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95", default-features = false }
 serde_json = "=1.0.145"
 
-# The app's Java (resources/android/java/), called through the activity and the JavaVM Makepad keeps.
+# A computer's devices (cpal, and each system's exclusive path).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+jackbird-audio = { path = "../../crates/audio", features = ["device"] }
+
+# The app's Java (resources/android/java/), called through the application's context and the JavaVM Makepad keeps;
+# jackbird's own player through AAudio, whose stream's lines reach logcat through the `log` crate.
 [target.'cfg(target_os = "android")'.dependencies]
+jackbird-audio = { path = "../../crates/audio", features = ["aaudio"] }
+log = "=0.4.35"
 jackbird-phone-fd = { path = "../../crates/phone-fd" }
 jni = "=0.21.1"
 robius-android-env = { version = "=0.2.0", default-features = false, features = ["makepad"] }

@@ -953,8 +953,5 @@
   "menu.removeFromIpod.one": "Quitar del iPod…",
   "menu.removeFromIpod.other": "Quitar {count} pistas del iPod…",
   "message.tagsFailed": "No se pudieron leer las etiquetas de {name}: {reason}.",
-  "message.openFailed": "No se pudo abrir la carpeta: {reason}.",
-  "makepad.notify": "Controles en la notificación",
-  "makepad.keys.one": "{count} tecla pulsada en la notificación",
-  "makepad.keys.other": "{count} teclas pulsadas en la notificación"
+  "message.openFailed": "No se pudo abrir la carpeta: {reason}."
 }

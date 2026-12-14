@@ -11,8 +11,8 @@
 use crate::library::{Library, Model};
 use crate::texts;
 use jackbird_ui_engine::domain::format::format_duration;
-use jackbird_ui_engine::domain::types::{Track, TreeRow, TreeRowKind};
-use jackbird_ui_engine::library::Intent;
+use jackbird_ui_engine::domain::types::{LibraryView, Track, TreeRow, TreeRowKind};
+use jackbird_ui_engine::library::{How, Intent};
 use makepad_widgets::*;
 
 /// The height of a row, in points: the measure scrolls by it.
@@ -227,6 +227,22 @@ impl Screen {
             (_, false) => (vec![Intent::FollowRow { row: key }], true),
         }
     }
+
+    /// What a tap on the line `at` of Details asks of the engine: a song played from there, Details' songs after it
+    /// in the queue (the Flutter app's Play in a song's menu; a tap picks there, and this spike picks nothing yet);
+    /// nothing for an album's head or a disc's label.
+    pub fn tapped_line(&self, at: usize) -> Option<Intent> {
+        let Some(&Detail::Song(album, disc, song)) = self.lines.get(at) else {
+            return None;
+        };
+        let model = self.model();
+        let id = model.albums.get(album)?.discs.get(disc)?.track_ids.get(song)?;
+        Some(Intent::Play {
+            row: None,
+            track: Some(id.clone()),
+            how: How::Play,
+        })
+    }
 }
 
 /// What the rows list holds: what was found while something is searched; else a phone's open levels and what the
@@ -376,8 +392,12 @@ impl Widget for Rows {
                     "▸".to_owned()
                 };
                 let sub = if song { row.artist.clone() } else { row.sub.clone() };
-                // A group of no name (songs with no artist): as Details names it.
-                let label = if row.label.is_empty() && !song {
+                // An artist's group of no name (songs with no artist): as Details names it. An album of no name
+                // stays so, as the Flutter app's shelf draws it.
+                let artists = model
+                    .active()
+                    .is_some_and(|root| root.view == LibraryView::AlbumsByArtist);
+                let label = if row.label.is_empty() && !song && artists && row.depth == 0 {
                     texts::text("album.unknownArtist")
                 } else {
                     row.label.as_str()

@@ -2,8 +2,10 @@
 
 M2's app, on its way: the library of [the engine](../../crates/ui-engine) drawn with Makepad. A folder chosen with the
 system's picker, read by `crates/ui-engine-host` on a thread of its own, its views, levels (on a phone) or open groups
-(on a computer), Details and search; the folder opened again at the next start. On Android, M1's notification, whose
-keys a thread of Rust's answers. A trial, beside the web, desktop and Flutter apps; the plan is in
+(on a computer), Details and search; the folder opened again at the next start. A song of Details plays: the player
+(`crates/playing`, the Flutter app's) follows the engine's queue, with its faceplate; on Android jackbird's own player
+(AAudio, bit-perfect to a USB DAC) and its session in the notification, which go on with no Activity once the task
+is removed from the recent apps. A trial, beside the web, desktop and Flutter apps; the plan is in
 [the roadmap](../../ROADMAP/2026-12-03/jackbird-rust-ui-engine.md).
 
 ```sh
@@ -11,12 +13,16 @@ cd apps/makepad
 cargo run
 JACKBIRD_FOLDER=/a/copy/of/fixtures/tags cargo run   # a folder read as it starts (it writes .meta/ in it)
 JACKBIRD_PHONE=1 cargo run                           # a phone's layout, on a computer
+JACKBIRD_AUDIO=capture cargo run                     # played to a capture, on a machine with no sound
 cargo test
 ```
 
-- `src/library.rs`: the engine's host on its own thread. Its sends come back in order (by `seq`), as patches the
-  `Model` keeps; it answers `Keep` (`session.json`, in the app's data folder) and `Release`, and refuses the effects the
-  app does not have yet.
+- `src/library.rs`: the engine's host on its own thread. Its sends come back in order (by `seq`) to a thread that
+  has the player follow them (the queue, its acts, the preferences) before the interface draws them, whether it
+  draws or not; it answers `Keep` (`session.json`, in the app's data folder) and `Release`, keeps `preferences.json`
+  and `playback.json` beside it, and refuses the effects the app does not have yet.
+- `src/player.rs`: the player with this platform's sound (a computer's devices; on Android `src/own.rs`), what the
+  session's keys and the faceplate's do, and when the session is told the player changed.
 - `src/shelf.rs`: the rows (a `PortalList`: the tree, or a phone's levels, or what search finds) and Details (the
   albums of what is chosen, with their songs).
 - `src/measure.rs`: the times `scripts/measure-apps.mjs makepad` reads, with `JACKBIRD_MEASURE=1`; a folder of 20,000
@@ -50,8 +56,19 @@ signed with `cargo-makepad`'s debug key. CI builds it by hand, or for a push tha
 
 - `resources/android/java/`: the app's own Java, which `cargo-makepad` compiles beside Makepad's. `Folders` reads
   and writes a folder of the phone (from the Flutter app's `Folders.kt`); `Playing` is the foreground service, its
-  notification and its media session.
+  notification and its media session (the song, its cover, where it is); `BitPerfect` asks Android for the USB
+  DAC's mixer before each song, and `Volume` follows the phone's volume while a song goes bit-perfect.
 - `resources/android/AndroidManifest.xml.template`: `cargo-makepad`'s manifest, with that service and only the
   permissions the app uses.
-- `src/android.rs`: Rust's side, through the activity and the JavaVM Makepad keeps (`robius-android-env`), with no
-  unsafe code. Java never calls Rust: a thread of Rust's waits in `Playing.next()` for each key.
+- `src/android.rs`: Rust's side, through the JavaVM Makepad keeps (`robius-android-env`) and the application's
+  context (taken from the first activity, so it outlives them all), with no unsafe code. Java never calls Rust: a
+  thread of Rust's waits in `Playing.next()` for each key, and another keeps the session as the player is.
+- `src/own.rs`: jackbird's own player, `crates/audio`'s phone output through AAudio, as the Flutter app's.
+
+When Android destroys the Activity for good (the task swiped away from the recent apps) Makepad asks the app to quit
+(`Event::QuitRequested`). While the music plays the app holds that request and runs on with no Activity (the
+session's foreground service keeps the process); the next Activity takes it up again. With none, it ends once the
+music has been paused ten minutes, or nothing is loaded.
+
+`cargo-makepad` builds against Android 13's SDK (API 33): `BitPerfect` reaches Android 14's mixer calls
+(`AudioMixerAttributes`) by reflection.
