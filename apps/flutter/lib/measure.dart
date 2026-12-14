@@ -26,9 +26,9 @@ Future<void> _drawn() async {
   await WidgetsBinding.instance.endOfFrame;
 }
 
-/// Waits until `ready` says so (or ten minutes); whether it did.
-Future<bool> _until(bool Function() ready) async {
-  for (var step = 0; step < 120000 && !ready(); step += 1) {
+/// Waits until `ready` says so (or ten minutes, or `seconds`); whether it did.
+Future<bool> _until(bool Function() ready, {int seconds = 600}) async {
+  for (var step = 0; step < seconds * 200 && !ready(); step += 1) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
   return ready();
@@ -128,7 +128,9 @@ Future<void> measurePhone(LibraryModel model) async {
   void point(String said) => debugPrint('JACKBIRD-MEASURE $said');
   await _drawn();
   point('drawn');
-  if (model.roots.isEmpty) {
+  // The folders the session kept are reopened before the app is drawn; their tabs may come a moment
+  // after.
+  if (!await _until(() => model.roots.isNotEmpty, seconds: 10)) {
     point('error no folder opened again');
     return;
   }
