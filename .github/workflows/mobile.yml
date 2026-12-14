@@ -209,7 +209,7 @@ jobs:
           cp ../../src-tauri/android/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/
           cp android/plugin-portal-mirror.init.gradle.kts ~/.gradle/init.d/
           flutter config --no-analytics
-          flutter build apk --release --target-platform android-x64 --dart-define="JACKBIRD_PHONE_CHECK=$JACKBIRD_PHONE_CHECK"
+          node ../../scripts/gradle-retry.mjs flutter build apk --release --target-platform android-x64 --dart-define="JACKBIRD_PHONE_CHECK=$JACKBIRD_PHONE_CHECK"
           ls -la build/app/outputs/flutter-apk/
 
       # Gradle's and Kotlin's daemons outlive the build and hold gigabytes the emulator needs.

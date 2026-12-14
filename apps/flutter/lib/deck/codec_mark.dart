@@ -50,6 +50,9 @@ class CodecMark extends StatelessWidget {
         (name == 'MP3' ? 'mp3' : (_marks.containsKey(name) ? 'ogg' : 'other'));
   }
 
+  /// Whether a format loses some of the sound: it has no depth of its own, only its decoder's.
+  static bool lossy(String format) => const {'mp3', 'aac', 'ogg'}.contains(codecOf(format));
+
   static Color colourOf(DeckTone tone, String codec) => switch (codec) {
     'flac' => tone.codecFlac,
     'mp3' => tone.codecMp3,

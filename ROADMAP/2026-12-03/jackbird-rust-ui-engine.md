@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-08 18:47 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-14 00:25 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -39,13 +39,16 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   12:10 UTC has step 9's plan. F4 (iOS) is an estimate.
 - **The phones' audio, then Makepad (approved 2026-12-07 22:40 UTC).** M0, the USB DAC through
   `crates/audio` over AAudio (`crates/aaudio`, the one unsafe block) as the Flutter app's own
-  player behind a switch in Preferences, is done on `claude/practical-clarke-ch1rqg` (with `main`
-  merged in, not yet in `main`). It plays bit-perfect at 24 bits and 192 kHz to four DACs on the
-  owner's Pixel 10 (FiiO KA11, Shanling UA1 II, SNOWSKY MAGE, HiBy FC3), so way A holds. Left of
-  its checks: a 16-bit and a 24-bit song in a row, the volume keys, gapless and crossfade across
-  formats, the FC3's glitches. Then M1 (Makepad's patch) and M2 (an Android spike in
+  player behind a switch in Preferences, is done and merged into `main`
+  (https://github.com/jgermade/jackbird/pull/76, https://github.com/jgermade/jackbird/pull/77,
+  https://github.com/jgermade/jackbird/pull/79). It plays bit-perfect at 24 bits and 192 kHz to four
+  DACs on the owner's Pixel 10 (FiiO KA11, Shanling UA1 II, SNOWSKY MAGE, HiBy FC3), so way A holds.
+  The KA11 passes the whole check (`scripts/dac-check.mjs`); the FC3, which hangs as the rate
+  changes, is woken by the player, or said not to answer. Left for the owner to hear: a seek,
+  another song chosen and a stop, and Biffy Clyro's "A Little Love". The media keys do nothing with
+  the own player until M2's `MediaSession`. Next, M1 (Makepad's patch) and M2 (an Android spike in
   `apps/makepad/`, measured against the Flutter APK), after which the owner decides on Makepad.
-  M1 and M2 are estimates. The record's entry of 2026-12-08 18:47 UTC is the handover.
+  M1 and M2 are estimates. The record's entries of 2026-12-13 have the DAC's checks.
 
 ```mermaid
 gantt
@@ -75,7 +78,7 @@ gantt
     P7.10 The phone beside the page (owner's points)   :active, p710, 2026-12-07, 2d
     F4 iOS                                             :f4, after p710, 14d
   section Phones' audio and Makepad
-    M0 The USB DAC through crates/audio (AAudio)       :active, m0, 2026-12-07, 3d
+    M0 The USB DAC through crates/audio (AAudio)       :done, m0, 2026-12-07, 7d
     M1 Makepad's patch (a fork, offered upstream)      :m1, after m0, 3d
     M2 Android's spike in apps/makepad/                :m2, after m1, 5d
 ```
