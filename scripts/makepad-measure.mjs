@@ -270,7 +270,8 @@ function installedSize(app) {
   const [base] = codePaths(app);
   if (!base) return null;
   try {
-    return Number(/^(\d+)/.exec(shell(`du -sk ${quote(dirname(base))}`))[1]) * 1024;
+    // `oat/` (Android's compiled code) may not be readable: the rest is said.
+    return Number(/^(\d+)/.exec(shell(`du -sk ${quote(dirname(base))} 2>/dev/null; true`))[1]) * 1024;
   } catch {
     return null;
   }
@@ -457,17 +458,21 @@ function presented(layer) {
  * SurfaceView's, where the app draws with GL). The layer's history is short (about 127 frames), so it is read
  * every 400 ms while each fling runs, and cleared before each.
  */
-async function scroll(app) {
+async function scroll(app, name) {
   const sizes = adb("shell", "wm", "size").match(/(\d+)x(\d+)/g) ?? [];
   const [width, height] = (sizes.at(-1) ?? "1080x2400").split("x").map(Number);
-  const layers = shell("dumpsys SurfaceFlinger --list")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.includes(app.id) && !/^Background for/.test(line));
+  const list = shell("dumpsys SurfaceFlinger --list");
+  writeFileSync(join(out, `${name}.layers.txt`), list);
+  // Android 15 lists them as `RequestedLayerState{<name> parentId=<n>}`; `--latency` takes the name.
+  const named = list.split("\n").map((line) => /^RequestedLayerState\{(.*?)(?: parentId=\S*)?\}$/.exec(line.trim())?.[1] ?? line.trim());
+  const layers = [...new Set(named)].filter((line) => line.includes(app.id) && !/^Background for/.test(line));
   const surfaces = layers.filter((line) => /SurfaceView/.test(line));
   const buffers = surfaces.filter((line) => /BLAST/.test(line));
   let candidates = buffers.length ? buffers : surfaces.length ? surfaces : layers;
   if (candidates.length === 0) return { error: "no layer of the app in SurfaceFlinger's list" };
+  // The frames each drew before the flings (the start's, up to the history's length): the name is the one
+  // SurfaceFlinger keeps frames by, even where a short folder has nothing to scroll.
+  const before = Math.max(...candidates.map((layer) => presented(layer).frames.length));
   const intervals = [];
   let period = null;
   let frames = 0;
@@ -496,6 +501,7 @@ async function scroll(app) {
   const round = (ms) => (ms === null ? null : Math.round(ms * 100) / 100);
   return {
     layer: candidates[0],
+    before,
     period: round(periodMs),
     frames,
     median: round(median(intervals)),
@@ -608,7 +614,11 @@ for (const app of apps) {
       if (!measured.error) {
         await sleep(2000);
         measured.memory = memory(app, name);
-        measured.scroll = await scroll(app);
+        measured.scroll = await scroll(app, name);
+        if (!measured.scroll.error && measured.scroll.before + measured.scroll.frames === 0) {
+          measured.scroll.error = "no frame of its layer, before the flings or in them: SurfaceFlinger may keep them by another name";
+        }
+        if (measured.scroll.error) failed = true;
         measured.playing = await paused(app);
       } else {
         failed = true;
@@ -618,7 +628,8 @@ for (const app of apps) {
       const points = Object.entries(measured.points)
         .map(([point, ms]) => `${point} ${ms} ms`)
         .join(", ");
-      say(`${app.name}: TotalTime ${measured.launch.totalTime} ms; ${points}${measured.error ? `; error: ${measured.error}` : ""}`);
+      const frames = measured.scroll ? `; frames ${measured.scroll.before} before the flings, ${measured.scroll.frames} in them` : "";
+      say(`${app.name}: TotalTime ${measured.launch.totalTime} ms; ${points}${frames}${measured.error ? `; error: ${measured.error}` : ""}`);
       writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     }
   }
@@ -645,7 +656,7 @@ console.log(
 console.log("");
 console.log(
   table(
-    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Read (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods"],
+    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Read (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Period (ms)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods"],
     apps.flatMap((app) =>
       report.apps[app.name].runs.map((one) => [
         app.name,
@@ -659,6 +670,7 @@ console.log(
         mib(one.memory?.totalPss),
         mib(one.memory?.nativeHeap),
         mib(one.memory?.graphics),
+        value(one.scroll?.period),
         value(one.scroll?.frames),
         value(one.scroll?.median),
         value(one.scroll?.p95),
@@ -670,6 +682,11 @@ console.log(
 );
 console.log(`\nmakepad-measure: ${join(out, "report.json")}`);
 if (failed) {
-  for (const app of apps) for (const one of report.apps[app.name].runs) if (one.error) say(`${app.name}, ${one.state} ${one.run}: ${one.error}`);
+  for (const app of apps) {
+    for (const one of report.apps[app.name].runs) {
+      if (one.error) say(`${app.name}, ${one.state} ${one.run}: ${one.error}`);
+      if (one.scroll?.error) say(`${app.name}, ${one.state} ${one.run}: the scroll: ${one.scroll.error}`);
+    }
+  }
   process.exit(1);
 }
