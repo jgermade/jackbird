@@ -21,8 +21,8 @@
 // 8. Stopped, and started again: the folder is opened again, from the session the engine kept, and read again.
 // 9. In Spanish, a song edited: the app's language set to Spanish (Android's language for one app), and the app
 //    started again in it. "Archivos", the folder `long`, a long press on its second song: its edit page. "Silencio
-//    editado" typed under "Título", and "Guardar cambios": the app's log says it was saved, Details shows the new
-//    title, and the file, pulled back, has it in its tags.
+//    editado" typed under "Título" (with the phone's keyboard up), and "Guardar cambios": the app's log says it was
+//    saved, Details shows the new title, and the file, pulled back, has it in its tags.
 //
 // A step the screen could not be driven through is said "not checked", not failed: only the app's death, or a
 // key, a folder or a song that reached the app without an answer, fail the check.
@@ -414,11 +414,7 @@ if (read && alive()) {
     adb("shell", "input", "text", title.replace(/ /g, "%s"));
     await sleep(1500);
     shot("15-typed");
-    // The phone's keyboard, if it shows, hidden (it takes the Back key first), so the keys under it can be tapped.
-    if (/mInputShown=true/.test(adb("shell", "dumpsys", "input_method"))) {
-      adb("shell", "input", "keyevent", "KEYCODE_BACK");
-      await sleep(1500);
-    }
+    // "Guardar cambios" is above the fields, where the phone's keyboard leaves it in sight.
     const saved = (await tap(/^Guardar cambios$/, 3)) && (await logged(new RegExp(`jackbird: saved ${song.replace(/\./g, "\\.")}: its title (.*)`), 30_000));
     await sleep(2000);
     shot("16-saved");

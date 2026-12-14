@@ -155,6 +155,18 @@ script_mod! {
                                 text: ""
                                 draw_text.text_style.font_size: 12
                             }
+                            // The keys above the fields: a phone's keyboard covers the page's foot.
+                            View{
+                                width: Fill
+                                height: Fit
+                                flow: Right
+                                spacing: 8
+                                padding: Inset{left: 12 right: 12 top: 0 bottom: 6}
+                                align: Align{y: 0.5}
+                                View{width: Fill height: 1}
+                                cancel := Button{text: ""}
+                                save := Button{text: ""}
+                            }
                             ScrollYView{
                                 width: Fill
                                 height: Fill
@@ -171,17 +183,6 @@ script_mod! {
                                 edit_genre := EditField{}
                                 edit_composer := EditField{}
                                 edit_bpm := EditField{input +: {input_mode: Decimal return_key_type: Done}}
-                            }
-                            View{
-                                width: Fill
-                                height: Fit
-                                flow: Right
-                                spacing: 8
-                                padding: Inset{left: 12 right: 12 top: 6 bottom: 8}
-                                align: Align{y: 0.5}
-                                View{width: Fill height: 1}
-                                cancel := Button{text: ""}
-                                save := Button{text: ""}
                             }
                         }
                         face := View{
