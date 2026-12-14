@@ -1,5 +1,5 @@
-// M1's check of the Makepad app (apps/makepad/) in Android's emulator (.github/workflows/makepad.yml;
-// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14). The container that builds the app has no
+// The check of the Makepad app (apps/makepad/) in Android's emulator (.github/workflows/makepad.yml;
+// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md: M1, and M2 step 1). The container that builds the app has no
 // emulator, so this is where the APK is first seen to start. It is driven as phone-check.mjs drives the other
 // apps: the screen read with uiautomator (Makepad's activity describes its widgets to it), each key tapped at its
 // middle.
@@ -9,7 +9,10 @@
 //    key dispatched to the session) reaches the thread of Rust's that waits for keys, which answers: Rust's log
 //    says so, and the session says it is playing.
 // 3. "Open folder", then Android's picker: Music, jackbird-check (six FLACs of fixtures/tags, pushed before), "Use
-//    this folder", "Allow". Rust counts its songs and reads the first one through its descriptor.
+//    this folder", "Allow". The library's engine reads it through the app's Java (its tags through the files'
+//    descriptors, its `.meta/` written into it), and the app's log says its songs and rows.
+// 4. A row tapped: its level entered, or Details shown (the log says which).
+// 5. The app stopped and started again: the folder is opened again from the session it kept, and read.
 //
 // A step the screen could not be driven through is said "not checked", not failed: only the app's death, or a
 // key or a folder that reached the app without an answer, fail the check.
@@ -135,15 +138,36 @@ if (alive() && (await tap(/^Open folder$/))) {
   const granted = (await tap(new RegExp(`^${folder}$`), 5)) && (await tap(/^use this folder$/i, 5)) && (await tap(/^allow$/i, 5));
   shot("6-picked");
   if (granted) {
-    const read = await logged(new RegExp(`${folder}: ${songs.length} tracks?`), 30_000);
+    const read = await logged(new RegExp(`jackbird: ${folder}: ${songs.length} tracks?, \\d+ rows`), 60_000);
     shot("7-read");
-    if (read) result("a folder of the phone read by Rust", "passed", read);
-    else result("a folder of the phone read by Rust", "failed", "Rust's log says nothing of it");
+    if (read) result("a folder of the phone read by the library's engine", "passed", read);
+    else result("a folder of the phone read by the library's engine", "failed", "the app's log says nothing of it");
+    // A row tapped: a group of the fixtures' (their album artists), entered, or shown in Details.
+    if (read && (await tap(/^(Album Artist|Unknown artist|Artist|One)$/, 3))) {
+      const moved = await logged(new RegExp(`jackbird: ${folder}: .*(1 levels open|details shown)`), 20_000);
+      shot("8-row-tapped");
+      if (moved) result("a row tapped", "passed", moved);
+      else result("a row tapped", "failed", "the app's log says nothing of it");
+    } else if (read) {
+      result("a row tapped", "not checked", "no row was found on the screen");
+    }
+    // Opened again at the next start, from the session the engine kept, and read again.
+    if (read) {
+      adb("shell", "am", "force-stop", id);
+      await sleep(2000);
+      adb("logcat", "-c");
+      adb("shell", "am", "start", "-W", "-n", `${id}/.MakepadApp`);
+      const again = await logged(/jackbird: 1 folders opened again/, 30_000);
+      const reread = again && (await logged(new RegExp(`jackbird: ${folder}: ${songs.length} tracks?`), 60_000));
+      shot("9-started-again");
+      if (again && reread) result("the folder opened again at the next start", "passed", `${again} / ${reread}`);
+      else result("the folder opened again at the next start", "failed", again ?? "the app's log says nothing of it");
+    }
   } else {
-    result("a folder of the phone read by Rust", "not checked", "the picker could not be driven to the folder");
+    result("a folder of the phone read by the library's engine", "not checked", "the picker could not be driven to the folder");
   }
 } else {
-  result("a folder of the phone read by Rust", "not checked", "its key was not found on the screen");
+  result("a folder of the phone read by the library's engine", "not checked", "its key was not found on the screen");
 }
 
 if (!alive()) result("the app stays up", "failed", "its process is gone");

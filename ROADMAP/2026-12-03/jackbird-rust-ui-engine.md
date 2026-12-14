@@ -53,9 +53,11 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   `jackbird-core`, and a notification's keys reach a thread of Rust's; a 13.9 MB APK for arm64, built in
   a cloud session with Android's SDK there and by CI, which also checks it in Android's emulator
   (`makepad.yml`, `[ci makepad]`). M2 (an Android spike in `apps/makepad/`: the library, playing
-  through `crates/audio` in the background, the edit dialog, measured against the Flutter APK) is
-  planned and awaits the owner's approval (the record's entry of 2026-12-14 01:52); after it the owner
-  decides on Makepad. M2 is an estimate.
+  through `crates/audio` in the background, the edit dialog, measured against the Flutter APK) was
+  approved on 2026-12-14 (the record's entries of 01:52 and 01:58). **Its step 1, the library, is
+  written** (02:27): the engine's levels, Details and search drawn with Makepad, the first rows of
+  20,000 songs in 1.3 s on Linux, and a 17.0 MB APK, which Android's emulator and the Pixel 10 have yet
+  to run. After M2 the owner decides on Makepad. M2 is an estimate.
 
 ```mermaid
 gantt
@@ -87,5 +89,5 @@ gantt
   section Phones' audio and Makepad
     M0 The USB DAC through crates/audio (AAudio)       :done, m0, 2026-12-07, 7d
     M1 Makepad's fork, and a small app on Android      :done, m1, after m0, 1d
-    M2 Android's spike in apps/makepad/                :m2, after m1, 6d
+    M2 Android's spike in apps/makepad/                :active, m2, after m1, 6d
 ```

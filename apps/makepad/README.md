@@ -1,15 +1,26 @@
 # jackbird drawn with Makepad
 
-M1's small app: a folder chosen with the system's picker, its songs counted and the first one read whole by
-`crates/core`; on Android, a notification whose keys a thread of Rust's answers. A trial, beside the web, desktop and
-Flutter apps; the plan is in [the roadmap](../../ROADMAP/2026-12-03/jackbird-rust-ui-engine.md).
+M2's app, on its way: the library of [the engine](../../crates/ui-engine) drawn with Makepad. A folder chosen with the
+system's picker, read by `crates/ui-engine-host` on a thread of its own, its views, levels (on a phone) or open groups
+(on a computer), Details and search; the folder opened again at the next start. On Android, M1's notification, whose
+keys a thread of Rust's answers. A trial, beside the web, desktop and Flutter apps; the plan is in
+[the roadmap](../../ROADMAP/2026-12-03/jackbird-rust-ui-engine.md).
 
 ```sh
 cd apps/makepad
 cargo run
-JACKBIRD_FOLDER=../../fixtures/tags cargo run   # a folder read as it starts
+JACKBIRD_FOLDER=/a/copy/of/fixtures/tags cargo run   # a folder read as it starts (it writes .meta/ in it)
+JACKBIRD_PHONE=1 cargo run                           # a phone's layout, on a computer
 cargo test
 ```
+
+- `src/library.rs`: the engine's host on its own thread. Its sends come back in order (by `seq`), as patches the
+  `Model` keeps; it answers `Keep` (`session.json`, in the app's data folder) and `Release`, and refuses the effects the
+  app does not have yet.
+- `src/shelf.rs`: the rows (a `PortalList`: the tree, or a phone's levels, or what search finds) and Details (the
+  albums of what is chosen, with their songs).
+- `src/measure.rs`: the times `scripts/measure-apps.mjs makepad` reads, with `JACKBIRD_MEASURE=1`; a folder of 20,000
+  songs is made by `node scripts/make-measure-folder.mjs .tmp/measure-20k`.
 
 On Linux, Makepad links Wayland's, ALSA's, PulseAudio's, Xcursor's and DRM's libraries (`libwayland-dev`,
 `libxkbcommon-dev`, `libasound2-dev`, `libpulse-dev`, `libxcursor-dev`, `libdrm-dev` on Ubuntu).
@@ -37,9 +48,9 @@ signed with `cargo-makepad`'s debug key. CI builds it by hand, or for a push tha
 (`.github/workflows/makepad.yml`: the APK as `makepad-apk`, and a run in Android's emulator by
 `scripts/makepad-check.mjs`).
 
-- `resources/android/java/`: the app's own Java, which `cargo-makepad` compiles beside Makepad's. `Folders` reads a
-  folder of the phone (from the Flutter app's `Folders.kt`); `Playing` is the foreground service, its notification
-  and its media session.
+- `resources/android/java/`: the app's own Java, which `cargo-makepad` compiles beside Makepad's. `Folders` reads
+  and writes a folder of the phone (from the Flutter app's `Folders.kt`); `Playing` is the foreground service, its
+  notification and its media session.
 - `resources/android/AndroidManifest.xml.template`: `cargo-makepad`'s manifest, with that service and only the
   permissions the app uses.
 - `src/android.rs`: Rust's side, through the activity and the JavaVM Makepad keeps (`robius-android-env`), with no

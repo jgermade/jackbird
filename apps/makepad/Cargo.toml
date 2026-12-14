@@ -1,6 +1,6 @@
 [package]
 name = "jackbird-makepad"
-description = "jackbird drawn with Makepad: M1's small app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14)"
+description = "jackbird drawn with Makepad: M2's Android spike (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14)"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -17,6 +17,9 @@ test = false
 
 [dependencies]
 jackbird-core = { path = "../../crates/core" }
+# The library's engine and its native host, as the desktop app and the Flutter app run them (M2 step 1).
+jackbird-ui-engine = { path = "../../crates/ui-engine" }
+jackbird-ui-engine-host = { path = "../../crates/ui-engine-host" }
 # jackbird's fork: Makepad's `main` of 2026-12-02 and four pull requests it has open, by commit, as
 # Makepad rewrites its history.
 makepad-widgets = { git = "https://github.com/jgermade/makepad", rev = "91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95", default-features = false }

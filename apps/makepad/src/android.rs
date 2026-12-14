@@ -1,5 +1,5 @@
-//! The app's Java (`resources/android/java/`), called from Rust: a folder of the phone (`Folders`) and the
-//! notification's keys (`Playing`). Through the activity and the JavaVM Makepad keeps, which `robius-android-env`
+//! The app's Java (`resources/android/java/`), called from Rust: a folder of the phone (`Folders`), read and
+//! written, and the notification's keys (`Playing`). Through the activity and the JavaVM Makepad keeps, which `robius-android-env`
 //! hands out; no unsafe code. Java never calls Rust: a thread of Rust's waits in `Playing.next()` for each key.
 
 use jackbird_core::{Entry, Error, Stat, Tree};
@@ -88,19 +88,130 @@ fn string(env: &mut JNIEnv, value: JObject) -> jni::errors::Result<String> {
     Ok(text)
 }
 
-/// A folder of the phone, by the `content://` address Makepad's picker gave: [`Tree`]'s reading side, through
-/// `Folders.java`. Its writing side, and a song's address for a player, come with M2.
+/// A Java array of strings as Rust's, each local reference freed at once.
+fn strings(env: &mut JNIEnv, array: JObject) -> jni::errors::Result<Vec<String>> {
+    if array.is_null() {
+        return Ok(Vec::new());
+    }
+    let array = JObjectArray::from(array);
+    let count = env.get_array_length(&array)?;
+    let mut said = Vec::with_capacity(count as usize);
+    for at in 0..count {
+        let item = env.get_object_array_element(&array, at)?;
+        said.push(string(env, item)?);
+    }
+    env.delete_local_ref(array)?;
+    Ok(said)
+}
+
+/// Entries as `Folders.java` gives them: four strings each (path, "1" for a folder, size, date).
+fn entries(said: Vec<String>) -> Vec<Entry> {
+    said.chunks_exact(4)
+        .map(|entry| {
+            let path = entry[0].clone();
+            let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+            let stat = Stat {
+                folder: entry[1] == "1",
+                size: entry[2].parse().unwrap_or(0),
+                mtime: entry[3].parse().unwrap_or(0),
+            };
+            Entry { path, name, stat }
+        })
+        .collect()
+}
+
+/// What Java said, as `jackbird-core`'s error: a file that is not there is `NotFound` (the engine reads a `.meta/`
+/// that is not there yet as none).
+fn failed(relative: &str, said: String) -> Error {
+    if said.starts_with("java.io.FileNotFoundException") {
+        Error::NotFound(relative.to_owned())
+    } else {
+        Error::Io(said)
+    }
+}
+
+/// A folder of the phone, by the `content://` address Makepad's picker gave: the whole [`Tree`], through
+/// `Folders.java`.
 pub struct PhoneFolder {
     address: String,
+    name: String,
 }
 
 impl PhoneFolder {
-    pub fn new(address: String) -> Self {
-        PhoneFolder { address }
+    /// The folder at `address`, while the app may still reach it (its permission is kept across restarts; one given
+    /// up in Android's settings is refused).
+    pub fn open(address: &str) -> Result<PhoneFolder, Error> {
+        let address = address.to_owned();
+        let name = java(|env, activity| {
+            let class = folders(env, activity)?;
+            let tree = env.new_string(&address)?;
+            let granted = env
+                .call_static_method(
+                    class,
+                    "granted",
+                    format!("{CONTEXT_STRING}Z"),
+                    &[JValue::Object(activity), JValue::Object(&tree)],
+                )?
+                .z()?;
+            if !granted {
+                return Ok(None);
+            }
+            let name = env
+                .call_static_method(
+                    class,
+                    "name",
+                    format!("{CONTEXT_STRING}Ljava/lang/String;"),
+                    &[JValue::Object(activity), JValue::Object(&tree)],
+                )?
+                .l()?;
+            string(env, name).map(Some)
+        })
+        .map_err(Error::Io)?
+        .ok_or_else(|| Error::Io(format!("{address}: the phone no longer lets the app reach it")))?;
+        Ok(PhoneFolder { address, name })
     }
 
-    fn not_yet(&self, what: &str) -> Error {
-        Error::Io(format!("{what}: a phone's folder is only read, until M2"))
+    /// Calls `Folders.<method>(context, address, paths…[, bytes])`, and `then` makes Rust's answer of Java's.
+    fn call<R>(
+        &self,
+        method: &str,
+        paths: &[&str],
+        bytes: Option<&[u8]>,
+        returns: &str,
+        then: impl FnOnce(&mut JNIEnv, jni::objects::JValueOwned) -> jni::errors::Result<R>,
+    ) -> Result<R, Error> {
+        java(|env, activity| {
+            let class = folders(env, activity)?;
+            let mut held = vec![JObject::from(env.new_string(&self.address)?)];
+            for path in paths {
+                held.push(JObject::from(env.new_string(path)?));
+            }
+            if let Some(bytes) = bytes {
+                held.push(JObject::from(env.byte_array_from_slice(bytes)?));
+            }
+            let mut values = vec![JValue::Object(activity)];
+            values.extend(held.iter().map(JValue::Object));
+            let signature = format!(
+                "(Landroid/content/Context;Ljava/lang/String;{}{}){returns}",
+                "Ljava/lang/String;".repeat(paths.len()),
+                if bytes.is_some() { "[B" } else { "" }
+            );
+            let answer = env.call_static_method(class, method, signature, &values)?;
+            then(env, answer)
+        })
+        .map_err(|said| failed(paths.first().copied().unwrap_or_default(), said))
+    }
+
+    /// A method that answers with strings.
+    fn said(&self, method: &str, paths: &[&str]) -> Result<Vec<String>, Error> {
+        self.call(method, paths, None, "[Ljava/lang/String;", |env, answer| {
+            strings(env, answer.l()?)
+        })
+    }
+
+    /// A method that answers nothing.
+    fn done(&self, method: &str, paths: &[&str]) -> Result<(), Error> {
+        self.call(method, paths, None, "V", |_, _| Ok(()))
     }
 }
 
@@ -110,92 +221,48 @@ impl Tree for PhoneFolder {
     }
 
     fn name(&self) -> String {
-        java(|env, activity| {
-            let class = folders(env, activity)?;
-            let address = env.new_string(&self.address)?;
-            let name = env
-                .call_static_method(
-                    class,
-                    "name",
-                    format!("{CONTEXT_STRING}Ljava/lang/String;"),
-                    &[JValue::Object(activity), JValue::Object(&address)],
-                )?
-                .l()?;
-            string(env, name)
-        })
-        .unwrap_or_default()
+        self.name.clone()
     }
 
     fn walk(&self) -> Result<Vec<Entry>, Error> {
-        java(|env, activity| {
-            let class = folders(env, activity)?;
-            let address = env.new_string(&self.address)?;
-            let found = env
-                .call_static_method(
-                    class,
-                    "walk",
-                    format!("{CONTEXT_STRING}[Ljava/lang/String;"),
-                    &[JValue::Object(activity), JValue::Object(&address)],
-                )?
-                .l()?;
-            let found = JObjectArray::from(found);
-            let count = env.get_array_length(&found)?;
-            let mut said = Vec::with_capacity(count as usize);
-            for at in 0..count {
-                let item = env.get_object_array_element(&found, at)?;
-                said.push(string(env, item)?);
-            }
-            Ok(said)
-        })
-        .map_err(Error::Io)
-        .map(|said| {
-            said.chunks_exact(3)
-                .map(|file| {
-                    let path = file[0].clone();
-                    let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-                    let stat = Stat {
-                        folder: false,
-                        size: file[1].parse().unwrap_or(0),
-                        mtime: file[2].parse().unwrap_or(0),
-                    };
-                    Entry { path, name, stat }
-                })
-                .collect()
-        })
+        self.said("walk", &[]).map(entries)
     }
 
     fn list(&self, relative: &str) -> Result<Vec<Entry>, Error> {
-        Err(self.not_yet(relative))
+        self.said("list", &[relative]).map(entries)
     }
 
     fn stat(&self, relative: &str) -> Result<Option<Stat>, Error> {
-        Err(self.not_yet(relative))
+        let found = self.said("stat", &[relative])?;
+        Ok(entries(found).into_iter().next().map(|entry| entry.stat))
     }
 
     fn read(&self, relative: &str) -> Result<Vec<u8>, Error> {
-        Err(self.not_yet(relative))
+        self.call("read", &[relative], None, "[B", |env, answer| {
+            let bytes = jni::objects::JByteArray::from(answer.l()?);
+            let read = env.convert_byte_array(&bytes)?;
+            env.delete_local_ref(bytes)?;
+            Ok(read)
+        })
     }
 
-    fn write(&self, relative: &str, _bytes: &[u8]) -> Result<(), Error> {
-        Err(self.not_yet(relative))
+    fn write(&self, relative: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.call("write", &[relative], Some(bytes), "V", |_, _| Ok(()))
     }
 
     fn delete(&self, relative: &str) -> Result<(), Error> {
-        Err(self.not_yet(relative))
+        self.done("delete", &[relative])
     }
 
-    fn rename(&self, from: &str, _to: &str) -> Result<(), Error> {
-        Err(self.not_yet(from))
+    fn rename(&self, from: &str, to: &str) -> Result<(), Error> {
+        self.done("rename", &[from, to])
     }
 
     fn mkdir(&self, relative: &str) -> Result<(), Error> {
-        Err(self.not_yet(relative))
+        self.done("mkdir", &[relative])
     }
 
     fn open(&self, relative: &str, write: bool) -> Result<File, Error> {
-        if write {
-            return Err(self.not_yet(relative));
-        }
         let fd = java(|env, activity| {
             let class = folders(env, activity)?;
             let address = env.new_string(&self.address)?;
@@ -203,29 +270,40 @@ impl Tree for PhoneFolder {
             env.call_static_method(
                 class,
                 "detachFile",
-                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)I",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Z)I",
                 &[
                     JValue::Object(activity),
                     JValue::Object(&address),
                     JValue::Object(&path),
+                    JValue::Bool(write.into()),
                 ],
             )?
             .i()
         })
-        .map_err(Error::Io)?;
+        .map_err(|said| failed(relative, said))?;
         jackbird_phone_fd::take(fd).map_err(|error| Error::Io(format!("{relative}: {error}")))
     }
 
     fn beside(&self, relative: &str) -> Result<(String, File), Error> {
-        Err(self.not_yet(relative))
+        let made = self.said("detachBeside", &[relative])?;
+        let Ok([path, fd]) = <[String; 2]>::try_from(made) else {
+            return Err(Error::Io(format!("{relative}: no file was made beside it")));
+        };
+        let fd = fd
+            .parse()
+            .map_err(|_| Error::Io(format!("{relative}: no file was made beside it")))?;
+        let file = jackbird_phone_fd::take(fd).map_err(|error| Error::Io(format!("{path}: {error}")))?;
+        Ok((path, file))
     }
 
-    fn replace(&self, from: &str, _to: &str) -> Result<(), Error> {
-        Err(self.not_yet(from))
+    fn replace(&self, from: &str, to: &str) -> Result<(), Error> {
+        self.done("replace", &[from, to])
     }
 
     fn media(&self, relative: &str) -> Result<String, Error> {
-        Err(self.not_yet(relative))
+        self.call("address", &[relative], None, "Ljava/lang/String;", |env, answer| {
+            string(env, answer.l()?)
+        })
     }
 }
 
