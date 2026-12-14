@@ -117,7 +117,7 @@ async function notificationKey(key, name) {
   adb("shell", "cmd", "statusbar", "expand-notifications");
   await sleep(3000);
   shot(`${name}-notification`);
-  const label = key === "play" ? /^Play$/ : /^Pause$/;
+  const label = key === "play" ? /^play$/i : /^pause$/i;
   if (!(await tap(label, 3))) {
     console.log(`makepad-check: the notification's ${key} key not found; dispatched to the session`);
     adb("shell", "cmd", "media_session", "dispatch", key);
@@ -217,18 +217,40 @@ if (played) {
   else result("paused and played again from the notification", "failed", `paused: ${paused ?? "no"}; the session paused: ${pausedSession.paused}; again: ${again ?? "no"}`);
 }
 
+/**
+ * The app's task removed from the recent apps: its card flung up, as a person does it, from the home screen each time
+ * (up to three times); failing that, `am stack remove` (what the recent apps call). How it was removed, or null.
+ */
+async function removeTask() {
+  const [width, height] = /(\d+)x(\d+)/.exec(adb("shell", "wm", "size")).slice(1).map(Number);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    adb("shell", "input", "keyevent", "KEYCODE_HOME");
+    await sleep(1500);
+    adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH");
+    await sleep(3000);
+    shot(`9-recents-${attempt}`);
+    // A fling from the card's middle to the top of the screen.
+    adb("shell", "input", "swipe", String(width >> 1), String(height >> 1), String(width >> 1), "0", "80");
+    if (await logged(/jackbird: the Activity is gone/, 8000)) return `a swipe (${attempt})`;
+  }
+  adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  const task = new RegExp(`Task\\{\\w+ #(\\d+) [^}]*A=\\d+:${id.replace(/\./g, "\\.")}`).exec(adb("shell", "dumpsys", "activity", "activities"))?.[1];
+  if (!task) return null;
+  try {
+    adb("shell", "am", "stack", "remove", task);
+  } catch (error) {
+    console.log(`makepad-check: am stack remove ${task}: ${error.message}`);
+  }
+  return (await logged(/jackbird: the Activity is gone/, 8000)) ? `am stack remove ${task}` : null;
+}
+
 // The task removed from the recent apps, as a person does it: the music plays on.
 if (played && alive()) {
   const before = pid();
   mark("8-played-again");
-  adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH");
-  await sleep(3000);
-  shot("9-recents");
-  const [width, height] = /(\d+)x(\d+)/.exec(adb("shell", "wm", "size")).slice(1).map(Number);
-  adb("shell", "input", "swipe", String(width >> 1), String(height >> 1), String(width >> 1), String(height / 10 | 0), "300");
-  await sleep(3000);
+  const how = await removeTask();
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
-  const gone = await logged(/jackbird: the Activity is gone; the music plays on/);
+  const gone = how && (await logged(/jackbird: the Activity is gone; the music plays on/));
   // Past the end of a song: the player has gone on to the next with no Activity.
   await sleep(25_000);
   shot("10-removed");
@@ -236,8 +258,8 @@ if (played && alive()) {
   const next = log().split("\n").filter((line) => /jackbird: the player: silence-20s-[2-6]\.flac, playing true/.test(line));
   const after = pid();
   writeFileSync(`${shots}/activities-removed.txt`, adb("shell", "dumpsys", "activity", "activities"));
-  if (!gone) result("the task removed, the music plays on", "not checked", `the Activity was not destroyed by the swipe; process ${before} → ${after || "gone"}`);
-  else if (after === before && said.playing && next.length > 0) result("the task removed, the music plays on", "passed", `${gone}; process ${after}; the session: playing "${said.title}"; ${next.at(-1).trim().replace(/^.*jackbird: /, "")}`);
+  if (!gone) result("the task removed, the music plays on", "not checked", `the Activity was not destroyed, by a swipe or by am; process ${before} → ${after || "gone"}`);
+  else if (after === before && said.playing && next.length > 0) result("the task removed, the music plays on", "passed", `by ${how}: ${gone}; process ${after}; the session: playing "${said.title}"; ${next.at(-1).trim().replace(/^.*jackbird: /, "")}`);
   else result("the task removed, the music plays on", "failed", `process ${before} → ${after || "gone"}; the session: ${JSON.stringify(said)}; songs since: ${next.length}`);
 
   // Opened again: the same process takes up a new Activity, and draws.

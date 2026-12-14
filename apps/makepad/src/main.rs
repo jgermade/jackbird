@@ -132,10 +132,22 @@ script_mod! {
                             padding: Inset{left: 12 right: 12 top: 6 bottom: 8}
                             show_bg: true
                             draw_bg.color: #x1c1f24
-                            song := Label{
+                            View{
                                 width: Fill
-                                text: ""
-                                draw_text.text_style.font_size: 11
+                                height: Fit
+                                flow: Right
+                                spacing: 8
+                                align: Align{y: 0.5}
+                                song := Label{
+                                    width: Fill
+                                    text: ""
+                                    draw_text.text_style.font_size: 11
+                                }
+                                time := Label{
+                                    text: ""
+                                    draw_text.color: #x8a8f98
+                                    draw_text.text_style.font_size: 9
+                                }
                             }
                             View{
                                 width: Fill
@@ -146,13 +158,7 @@ script_mod! {
                                 previous := Key{text: "◀◀"}
                                 play := Key{text: "▶"}
                                 next := Key{text: "▶▶"}
-                                time := Label{
-                                    width: Fill
-                                    margin: Inset{left: 6}
-                                    text: ""
-                                    draw_text.color: #x8a8f98
-                                    draw_text.text_style.font_size: 9
-                                }
+                                View{width: Fill height: 1}
                                 bit_perfect := ViewKey{}
                             }
                             sound := Label{
