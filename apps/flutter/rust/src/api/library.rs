@@ -26,7 +26,7 @@
 
 use crate::frb_generated::StreamSink;
 use crate::landing::{LandsIn, Source};
-use crate::playing::{File, Files, Playing, Tell};
+use jackbird_playing::{File, Files, Playing, Tell};
 use crate::served::Served;
 use flutter_rust_bridge::frb;
 use jackbird_api::{CoverJson, cover_name, cover_ref};

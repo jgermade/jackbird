@@ -13,6 +13,7 @@ crate-type = ["cdylib", "staticlib"]
 flutter_rust_bridge = "=2.13.0"
 jackbird-api = { path = "../../../crates/api" }
 jackbird-audio = { path = "../../../crates/audio" }
+jackbird-playing = { path = "../../../crates/playing" }
 jackbird-core = { path = "../../../crates/core" }
 jackbird-tags = { path = "../../../crates/tags" }
 jackbird-ui-engine = { path = "../../../crates/ui-engine" }

@@ -19,7 +19,7 @@
 //! player's, until it stops.
 
 use crate::api::phone::{PhoneCall, PhoneEvent, PhoneRoute, PhoneSong};
-use crate::playing::{Hear, Heard, Reaching, Sound, Sounding};
+use jackbird_playing::{Hear, Heard, Reaching, Sound, Sounding};
 use jackbird_audio::Transition as Way;
 use std::path::Path;
 use std::sync::Mutex;

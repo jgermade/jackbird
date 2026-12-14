@@ -1,7 +1,7 @@
 //! jackbird's own player on an Android phone (M0, RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
 //! 2026-12-07 22:40): `jackbird-audio`'s `Player`, as the desktop plays, through its phone output
 //! (AAudio, `crates/aaudio`) in place of Media3's. Preferences' "jackbird's own player" switches
-//! to it (`crate::playing::Switched`); "Bit-perfect to a USB DAC" is its exclusive mode.
+//! to it (`jackbird_playing::Switched`); "Bit-perfect to a USB DAC" is its exclusive mode.
 //!
 //! What it asks Android goes as a folder's asks go (`crate::tree`): the USB DAC's mixer, set for a
 //! song's format, is a `PhoneCall::Mixer` the player's thread waits for (`phone_mixer_answered`),
@@ -10,7 +10,7 @@
 //! (Android leaves the volume to the DAC then).
 
 use crate::api::phone::{PhoneCall, PhoneMixer, send};
-use crate::playing::{Hear, Sound, Sounding, heard_of, sounding_of};
+use jackbird_playing::{Hear, Sound, Sounding, heard_of, sounding_of};
 use jackbird_audio::phone::{Gain, Mixer, MixerAnswer, PhoneOutput};
 use jackbird_audio::{DeviceSample, Mode, Output, Player, Settings, Source, Transition as Way};
 use std::collections::HashMap;

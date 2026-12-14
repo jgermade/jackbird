@@ -2437,6 +2437,14 @@ name = "jackbird-phone-fd"
 version = "0.1.0"
 
 [[package]]
+name = "jackbird-playing"
+version = "0.1.0"
+dependencies = [
+ "jackbird-audio",
+ "jackbird-ui-engine",
+]
+
+[[package]]
 name = "jackbird-service"
 version = "0.1.0"
 dependencies = [
@@ -4226,6 +4234,7 @@ dependencies = [
  "jackbird-ipod-sync",
  "jackbird-ipod-usb",
  "jackbird-phone-fd",
+ "jackbird-playing",
  "jackbird-tags",
  "jackbird-ui-engine",
  "jackbird-ui-engine-host",

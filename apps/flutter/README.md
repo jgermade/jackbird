@@ -8,8 +8,8 @@ the other interfaces is in `docs/architecture.md` ("The interfaces"); the web's 
 are not here yet. Its
 ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
 
-- `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/playing.rs` and
-  `src/api/player.rs`, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
+- `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/api/player.rs` and
+  `crates/playing`, shared with the Makepad app, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
   `flutter_rust_bridge_codegen generate`.
 - `lib/engine/library.dart`: the library's view models as a `ChangeNotifier`; `lib/engine/player.dart`:
   where the player is; `lib/library/`: what draws them (the faceplate, the queue, the menus, the
@@ -55,7 +55,7 @@ Preferences' "jackbird's own player" (M0, RECORD/2026-12-03.jackbird-rust-ui-eng
 Media3, as the desktop does: its phone output writes to AAudio (`crates/aaudio`), bit-perfect to a
 USB DAC when "Bit-perfect to a USB DAC" is on and Android's mixer takes the song's format
 (`BitPerfect.mixerFor`, asked through Dart as a folder is: `rust/src/own.rs`), with the phone's
-volume applied in Rust then. `rust/src/playing.rs`'s `Switched` moves the song between the two
+volume applied in Rust then. `crates/playing`'s `Switched` moves the song between the two
 players where it was. It is a test of the way to a DAC: while it plays there are no controls in the
 notification, and with the app out of sight Android may stop it.
 

@@ -1,5 +1,5 @@
 // The app's player as Flutter sees it (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 3):
-// it follows the engine's queue by itself, natively (`rust/src/playing.rs`); this asks where it is a
+// it follows the engine's queue by itself, natively (`crates/playing`); this asks where it is a
 // few times a second, for the display, and sends what the engine does not decide: the play key
 // and the meter's seconds. The queue's own keys (next, previous, repeat, shuffle, a row played) are
 // the library's intents. The display's spectrum is read from it on every frame while it plays

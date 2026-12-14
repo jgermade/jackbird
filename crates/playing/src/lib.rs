@@ -1,19 +1,21 @@
-//! The app's player (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 3): `jackbird-audio`'s
-//! `Player` following the engine's queue, as `src/lib/player.ts` follows it with the desktop app's
-//! native output. The engine says which track is current (`QueueView`), whether it starts paused
-//! (`cue`) or where it comes back to (`resume`), and what follows (`upcoming`); this loads the
-//! current track, hands the player the next one (it follows without a gap), and does what the
-//! engine asks (`PlayerAct`). What the player says goes back as the page sends it: where it is
+//! The app's player (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 3; a crate of its own
+//! since M2 step 2, shared by the Flutter app and the Makepad app): `jackbird-audio`'s `Player`
+//! following the engine's queue, as `src/lib/player.ts` follows it with the desktop app's native
+//! output. The engine says which track is current (`QueueView`), whether it starts paused (`cue`) or
+//! where it comes back to (`resume`), and what follows (`upcoming`); this loads the current track,
+//! hands the player the next one (it follows without a gap), and does what the engine asks
+//! (`PlayerAct`). What the player says goes back as the page sends it: where it is
 //! (`TrackProgress`, a few times a second while it plays), whether it plays (`Playing`), the next
 //! track begun by itself (`QueueAdvanced`), the last one ended (`TrackEnded`).
 //!
 //! What the engine is told while its patches are delivered is returned (`follow`, `act`), for the
-//! bridge to send once it has delivered them; what the player's thread hears is told at once.
+//! app to send once it has delivered them; what the player's thread hears is told at once.
 //!
-//! What sounds is a [`Sound`]: `jackbird-audio`'s `Player` on the desktop, and on Android the
-//! phone's own player (Media3, `crate::phone`; P6 step 6), driven the same way; or there, with
-//! Preferences' "jackbird's own player" on, `jackbird-audio`'s through AAudio (`crate::own`, M0),
-//! the two behind a [`Switched`].
+//! What sounds is a [`Sound`]: `jackbird-audio`'s `Player` on a computer. On Android, the Flutter
+//! app's are the phone's own player (Media3, `apps/flutter/rust/src/phone.rs`; P6 step 6) and
+//! jackbird's own through AAudio (`apps/flutter/rust/src/own.rs`, M0), behind a [`Switched`]
+//! turned by Preferences' "jackbird's own player"; the Makepad app's is jackbird's own alone
+//! (`apps/makepad/src/own.rs`).
 
 use jackbird_audio::Transition as Way;
 use jackbird_ui_engine::domain::output::{OutputKind, OutputMode, OutputSettings, settings_for};
@@ -45,11 +47,22 @@ pub type Tell = Box<dyn Fn(Intent) + Send + Sync>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Heard {
     /// A song started sounding: the one loaded, or the next one, by itself.
-    Started { key: String },
+    Started {
+        /// Its key (`root:track`).
+        key: String,
+    },
     /// The song ended and there is no next one.
-    Ended { key: String },
+    Ended {
+        /// Its key.
+        key: String,
+    },
     /// A song could not be played; nothing plays.
-    Failed { key: String, message: String },
+    Failed {
+        /// Its key.
+        key: String,
+        /// Why.
+        message: String,
+    },
 }
 
 /// Hears what a sound says, on whatever thread it says it.
@@ -68,8 +81,9 @@ pub struct Sounding {
     pub duration: Option<f64>,
     /// Its codec as decoded ("FLAC", "MP3"…).
     pub codec: Option<String>,
-    /// Its rate (Hz) and depth (bits), when known; 0 before.
+    /// Its rate (Hz), when known; 0 before.
     pub rate: u32,
+    /// Its depth (bits), when known; 0 before.
     pub bits: u32,
     /// How it reaches the device, once it sounds there.
     pub route: Option<Reaching>,
@@ -92,13 +106,21 @@ pub struct Reaching {
 /// What plays the songs: a file loaded (at a second, playing or not), the one to follow it, and
 /// the keys of a player.
 pub trait Sound: Send + Sync {
+    /// Loads `file` (the song `key`) at `at` seconds, playing or not.
     fn load(&self, file: &Path, key: &str, at: f64, play: bool);
+    /// The song to follow the one loaded, or none.
     fn set_next(&self, next: Option<(&Path, &str)>);
+    /// Plays the song loaded.
     fn play(&self);
+    /// Pauses it.
     fn pause(&self);
+    /// Stops, with nothing loaded.
     fn stop(&self);
+    /// Moves the song loaded to `seconds`.
     fn seek(&self, seconds: f64);
+    /// How one song follows another.
     fn set_transition(&self, way: Way);
+    /// Where it is.
     fn status(&self) -> Sounding;
     /// The spectrum of what it sounds last (bins 0–255, low first) and the rate it plays at;
     /// none from a sound that gives none (the phone's player).
@@ -172,7 +194,7 @@ impl<T: Sound + ?Sized> Sound for Arc<T> {
 }
 
 /// What `jackbird-audio`'s player says, as a sound says it.
-pub(crate) fn heard_of(event: jackbird_audio::Event) -> Heard {
+pub fn heard_of(event: jackbird_audio::Event) -> Heard {
     match event {
         jackbird_audio::Event::Started { key, .. } => Heard::Started { key },
         jackbird_audio::Event::Ended { key } => Heard::Ended { key },
@@ -181,7 +203,7 @@ pub(crate) fn heard_of(event: jackbird_audio::Event) -> Heard {
 }
 
 /// Where `jackbird-audio`'s player is, as a sound says it.
-pub(crate) fn sounding_of(status: jackbird_audio::Status) -> Sounding {
+pub fn sounding_of(status: jackbird_audio::Status) -> Sounding {
     Sounding {
         key: status.key,
         playing: status.playing,
@@ -206,7 +228,6 @@ pub(crate) fn sounding_of(status: jackbird_audio::Status) -> Sounding {
 
 /// What [`Switched`] keeps of what its sounds were told, for the one switched to.
 #[derive(Default)]
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 struct Given {
     /// The song loaded (its file and key).
     loaded: Option<(PathBuf, String)>,
@@ -217,12 +238,11 @@ struct Given {
 }
 
 /// Two sounds, one of them sounding: on Android, the phone's player (Media3) and jackbird's own
-/// (`crate::own`, M0), switched by Preferences' "jackbird's own player". What they are told goes
+/// (the Flutter app's `own.rs`, M0), switched by Preferences' "jackbird's own player". What they are told goes
 /// to the one sounding; how songs follow, and bit-perfect or not, to both. The song loaded and
 /// the one after it are kept: switched, the other sound loads them where the first was (the
 /// second it said, playing if it was to), and the first stops. What the one not sounding says
 /// is not heard.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub struct Switched {
     /// The phone's and the own player's, in that order.
     sounds: [Box<dyn Sound>; 2],
@@ -231,7 +251,6 @@ pub struct Switched {
     told: Arc<Mutex<Given>>,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 impl Switched {
     /// The phone's sound and the own one, as `phone` and `own` make them (given what to tell
     /// they hear), telling `hear` what the one sounding hears; the phone's sounds first.
@@ -446,8 +465,9 @@ pub struct Now {
     pub duration: f64,
     /// Its codec, as the player decodes it ("FLAC", "MP3"…), once it sounds.
     pub codec: Option<String>,
-    /// Its rate and depth, once it sounds.
+    /// Its rate, once it sounds.
     pub rate: u32,
+    /// Its depth, once it sounds.
     pub bits: u32,
     /// How it reaches the device, once it sounds there.
     pub route: Option<Reaching>,
