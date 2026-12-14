@@ -126,9 +126,26 @@ async function notificationKey(key, name) {
   adb("shell", "cmd", "statusbar", "collapse");
 }
 
+/** Waits, up to two minutes, for the phone's shared storage to take a file: it is mounted a while after boot. */
+async function storageReady() {
+  for (let attempt = 1; attempt <= 40; attempt += 1) {
+    try {
+      adb("shell", "mkdir", "-p", `/sdcard/Music/${folder}/long`);
+      adb("shell", "touch", `/sdcard/Music/${folder}/.ready`);
+      adb("shell", "rm", `/sdcard/Music/${folder}/.ready`);
+      if (attempt > 1) console.log(`makepad-check: the phone's storage takes files (try ${attempt})`);
+      return;
+    } catch (error) {
+      console.log(`makepad-check: the phone's storage takes no file yet: ${error.message.split("\n")[0]}`);
+    }
+    await sleep(3000);
+  }
+  throw new Error("the phone's storage took no file in two minutes");
+}
+
 // A few FLACs of the fixtures (every one of them is read whole on a computer), in a folder of the phone's; and in
 // `long/` six songs of 20 s of silence, which play long enough to be paused, and to go on while the task is removed.
-adb("shell", "mkdir", "-p", `/sdcard/Music/${folder}/long`);
+await storageReady();
 const songs = readdirSync("fixtures/tags").filter((name) => /\.flac$/i.test(name)).sort().slice(0, 6);
 for (const name of songs) adb("push", `fixtures/tags/${name}`, `/sdcard/Music/${folder}/`);
 const long = [1, 2, 3, 4, 5, 6].map((at) => `silence-20s-${at}.flac`);
