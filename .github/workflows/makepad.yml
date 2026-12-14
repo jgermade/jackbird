@@ -1,0 +1,110 @@
+# The app drawn with Makepad, M1's and M2's (apps/makepad/; RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md,
+# 2026-12-14): its APK for a phone (arm64), signed with cargo-makepad's debug key, for the owner to install by hand
+# beside the Flutter app; and one for Android's emulator (x86_64), started there by scripts/makepad-check.mjs, which
+# reads a folder of the phone with the library's engine, plays a song of it, pauses it from the notification,
+# removes the task while it plays, and, with the app in Spanish, edits a song's title into its file. Then
+# scripts/makepad-measure.mjs runs once on that folder, so its reading of Android's lines (the launch, the app's
+# times, its memory, SurfaceFlinger's frames) is seen working before it is run on a phone. Makepad and
+# cargo-makepad come from jackbird's fork, by commit. A spike: nothing here is shipped.
+name: makepad
+
+on:
+  # A push runs this only when its last commit's message asks for it: `[ci makepad]`, or `[ci all]` for every
+  # workflow. Otherwise by hand. See RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-13 18:30).
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The fork's commit the app takes (apps/makepad/Cargo.toml), for cargo-makepad too.
+  MAKEPAD_REV: 91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95
+  MAKEPAD_SHOTS: /tmp/jackbird-makepad-shots
+
+jobs:
+  android:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[ci makepad]') || contains(github.event.head_commit.message, '[ci all]')
+    name: Android, the APK and the emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/makepad
+
+      # cargo-makepad and the SDK, NDK and JDK it installs (some 2.3 GB): kept between runs, by the fork's commit.
+      - uses: actions/cache@v6
+        id: makepad
+        with:
+          path: |
+            ~/.cargo/bin/cargo-makepad
+            ~/.makepad
+          key: makepad-android-${{ env.MAKEPAD_REV }}
+
+      - name: cargo-makepad and Android's toolchain
+        if: steps.makepad.outputs.cache-hit != 'true'
+        run: |
+          cargo install --git https://github.com/jgermade/makepad --rev "$MAKEPAD_REV" cargo-makepad --locked
+          cargo makepad android --abi=aarch64,x86_64 install-toolchain
+
+      # Rust's own libraries for the two ABIs, which the cache above does not hold.
+      - name: Rust for Android
+        run: rustup target add aarch64-linux-android x86_64-linux-android
+
+      - name: The APK for a phone (arm64)
+        working-directory: apps/makepad
+        run: |
+          cargo makepad android --abi=aarch64 build -p jackbird-makepad --release
+          mkdir -p /tmp/jackbird-makepad-apk
+          cp target/android/makepad-android-apk/jackbird_makepad/apk/jackbirdmakepad.apk /tmp/jackbird-makepad-apk/jackbird-makepad-arm64.apk
+          ls -l /tmp/jackbird-makepad-apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: makepad-apk
+          path: /tmp/jackbird-makepad-apk/jackbird-makepad-arm64.apk
+
+      - name: The APK for the emulator (x86_64)
+        working-directory: apps/makepad
+        run: |
+          cargo makepad android --abi=x86_64 build -p jackbird-makepad --release
+          cp target/android/makepad-android-apk/jackbird_makepad/apk/jackbirdmakepad.apk /tmp/jackbird-makepad-x86_64.apk
+
+      - name: KVM, for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As mobile.yml's: API 35, AOSP's image, the guest drawing in software.
+      - name: The check, in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: none
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu guest -no-snapshot -no-boot-anim
+          ram-size: 4096M
+          script: |
+            node scripts/makepad-check.mjs /tmp/jackbird-makepad-x86_64.apk
+            node scripts/makepad-measure.mjs --apps makepad --no-install --folder jackbird-check --runs 1 --out "$MAKEPAD_SHOTS/measure"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: makepad-emulator
+          path: ${{ env.MAKEPAD_SHOTS }}
+          if-no-files-found: ignore

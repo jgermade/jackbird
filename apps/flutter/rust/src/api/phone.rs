@@ -10,7 +10,7 @@
 
 use crate::frb_generated::StreamSink;
 use crate::phone::Phone;
-use crate::playing::{Hear, Sound};
+use jackbird_playing::{Hear, Sound};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// A song as the phone's player takes it.
@@ -279,5 +279,5 @@ pub(crate) fn sound(hear: Hear) -> Box<dyn Sound> {
 /// the phone's sounds until Preferences' "jackbird's own player" is on.
 #[cfg(target_os = "android")]
 pub(crate) fn switched(hear: Hear) -> Box<dyn Sound> {
-    Box::new(crate::playing::Switched::new(sound, crate::own::sound, hear))
+    Box::new(jackbird_playing::Switched::new(sound, crate::own::sound, hear))
 }

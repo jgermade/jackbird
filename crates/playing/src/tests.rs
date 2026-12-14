@@ -22,7 +22,7 @@ fn playing_with(speed: u32, arrived: Arc<Mutex<Vec<String>>>) -> (Arc<Playing>, 
         let capture = Arc::clone(&capture);
         Box::new(move |_: &Settings| Box::new(CaptureOutput::new(Arc::clone(&capture), None, speed)) as Box<dyn Output>)
     };
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/audio");
     let files: Files = Box::new(move |root, track| match root {
         "r" => File::Here(folder.join(track)),
         "s" if held(&arrived).iter().any(|here| here == track) => File::Here(folder.join(track)),
@@ -256,7 +256,7 @@ fn the_next_song_here_before_the_current_one_still_follows_it() {
 #[test]
 fn a_servers_song_plays_from_its_file_as_it_comes() {
     use std::io::Write;
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio/flac-24-96.flac");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/audio/flac-24-96.flac");
     let bytes = std::fs::read(fixture).unwrap();
     let part = std::env::temp_dir().join(format!("jackbird-playing-coming-{}.part.flac", std::process::id()));
     let mut out = std::fs::File::create(&part).unwrap();

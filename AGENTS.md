@@ -101,6 +101,8 @@ fails to compile). `test/library_native_test.dart` runs the bridge against the b
 (`JACKBIRD_RUST_LIB`) and a folder (`JACKBIRD_LIBRARY_FOLDER`). What each interface draws, and where the engine and its
 effects run for each, is in `docs/architecture.md` ("The interfaces"): a new rule goes in the
 engine, and every interface draws it.
+The player that follows the engine's queue (`crates/playing`: `Playing`, the `Sound` it drives) is
+shared by the Flutter app and the Makepad app (`apps/makepad/`); each app gives it its own sounds.
 
 The Flutter app draws with the Deck (`apps/flutter/lib/deck/`): its `tokens.dart` is generated
 from `theme/default/tokens.css` by `node scripts/deck-tokens.mjs` (never edited; `npm test` fails

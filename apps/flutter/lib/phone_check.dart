@@ -17,6 +17,8 @@
 // on a real phone with a USB DAC. One with `dac` runs the DAC's parts (`_Checking.runDac`): songs of
 // several formats through jackbird's own player, bit-perfect asked, one by one, while the script
 // works the phone's volume, then gapless, crossfaded and for minutes; the route each was heard by.
+// One with `measure` times the app instead (lib/measure.dart's `measurePhone`,
+// scripts/makepad-measure.mjs).
 
 import 'dart:async';
 import 'dart:convert';
@@ -28,6 +30,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleSta
 import 'engine/library.dart';
 import 'engine/phone.dart';
 import 'engine/player.dart';
+import 'measure.dart' show measurePhone;
 import 'src/rust/api/check.dart' as check;
 import 'src/rust/api/library.dart' as engine;
 import 'src/rust/api/library_wire.dart' show PreferencesChange, Track, Transition;
@@ -71,6 +74,18 @@ class PhoneCheck {
     }
   }
 
+  /// Whether the launch intent's check (its JSON in base64) asks for the phone's measure instead
+  /// (`{"measure": true}`, scripts/makepad-measure.mjs: lib/measure.dart's `measurePhone`).
+  static bool measureAsked(String? base64) {
+    if (base64 == null || base64.isEmpty) return false;
+    try {
+      final said = jsonDecode(utf8.decode(base64Decode(base64)));
+      return said is Map<String, dynamic> && said['measure'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The check the launch intent asked for (its JSON in base64), or none.
   static PhoneCheck? asked(String? base64) {
     if (base64 == null || base64.isEmpty) return null;
@@ -88,7 +103,9 @@ final PhoneCheck? phoneCheck = PhoneCheck.parse(const String.fromEnvironment('JA
 /// Runs the check, once the library has started and the app is drawn, if the build was made for one
 /// or the app was started with one (scripts/dac-check.mjs).
 Future<void> runPhoneCheckIfBuilt(LibraryModel model, PlayerModel player) async {
-  final config = phoneCheck ?? PhoneCheck.asked(await phoneCheckAsked());
+  final asked = phoneCheck == null ? await phoneCheckAsked() : null;
+  if (PhoneCheck.measureAsked(asked)) return measurePhone(model);
+  final config = phoneCheck ?? PhoneCheck.asked(asked);
   if (config == null) return;
   final checking = _Checking(config, model, player);
   if (config.dac case final dac?) {

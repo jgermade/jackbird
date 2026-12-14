@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M1's app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14 01:20 UTC): cargo-makepad's default
+     manifest with the player's service, and only the permissions the app uses. cargo-makepad fills the {…}. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="{package_id}"
+    android:versionCode="{version_code}"
+    android:versionName="{version_name}">
+    <application
+        android:label="{label}"
+        android:hardwareAccelerated="true"
+        android:theme="@style/MakepadAppTheme"
+        android:allowBackup="true"
+        android:supportsRtl="true"
+        android:debuggable="{debuggable}"
+        android:largeHeap="true"
+        android:enableOnBackInvokedCallback="true"
+        tools:targetApi="{target_sdk_version}">
+        <profileable android:shell="true" tools:targetApi="29" />
+        <!-- Without it the system letterboxes a phone taller than 1.86. -->
+        <meta-data android:name="android.max_aspect" android:value="3.0" />
+        <activity
+            android:name=".{class_name}"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|colorMode|locale|layoutDirection|fontScale|fontWeightAdjustment|mcc|mnc"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing|stateUnchanged"
+            android:theme="@style/MakepadLaunchTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- The notification and the media session that keep the app alive in the background (Playing.java). -->
+        <service
+            android:name="es.germade.jackbird.makepad.Playing"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+    <uses-sdk android:minSdkVersion="{min_sdk_version}" android:targetSdkVersion="{target_sdk_version}" />
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Makepad's activity watches the network; a server's songs will need it (M2). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+</manifest>

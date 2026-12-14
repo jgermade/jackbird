@@ -6,7 +6,6 @@ mod machine;
 #[cfg(target_os = "android")]
 mod own;
 mod phone;
-mod playing;
 mod recent;
 mod served;
 mod tree;

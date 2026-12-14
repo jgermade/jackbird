@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // The apps timed on a large folder (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P6 step 7):
-// the desktop app (`JACKBIRD_CHECK_MEASURE`, src/lib/sources/check.ts) or the Flutter app
-// (`JACKBIRD_MEASURE`, apps/flutter/lib/measure.dart), each started on the folder with a home of its
+// the desktop app (`JACKBIRD_CHECK_MEASURE`, src/lib/sources/check.ts), the Flutter app
+// (`JACKBIRD_MEASURE`, apps/flutter/lib/measure.dart) or the Makepad app (the same, M2 step 1:
+// apps/makepad/src/measure.rs), each started on the folder with a home of its
 // own (no session to restore), twice: the folder read fresh (its `.meta/` removed first), then
 // again from the `.meta/` the first run wrote. Each report gets `start`: from launching the app to
 // its first frame drawn.
 //
 //   node scripts/measure-apps.mjs desktop target/release/jackbird .tmp/measure-20k
 //   node scripts/measure-apps.mjs flutter apps/flutter/build/linux/x64/release/bundle/jackbird .tmp/measure-20k
+//   node scripts/measure-apps.mjs makepad apps/makepad/target/release/jackbird-makepad .tmp/measure-20k
+//
+// The folder is made by scripts/make-measure-folder.mjs.
 //
 // Under xvfb-run on a machine without a display. There, with no GPU, WebKitGTK's DMA-BUF renderer
 // composites with GL on a software renderer: the desktop app's first frame took 2.8 s of it and a
@@ -20,8 +24,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const [kind, binaryArgument, folderArgument, runsArgument] = process.argv.slice(2);
-if (!["desktop", "flutter"].includes(kind) || !binaryArgument || !folderArgument) {
-  console.error("usage: node scripts/measure-apps.mjs desktop|flutter <app> <folder> [runs per state]");
+if (!["desktop", "flutter", "makepad"].includes(kind) || !binaryArgument || !folderArgument) {
+  console.error("usage: node scripts/measure-apps.mjs desktop|flutter|makepad <app> <folder> [runs per state]");
   process.exit(2);
 }
 const binary = resolve(binaryArgument);
@@ -35,7 +39,9 @@ async function run() {
   const variables =
     kind === "desktop"
       ? { JACKBIRD_CHECK_FOLDER: folder, JACKBIRD_CHECK_MEASURE: "1", WEBKIT_DISABLE_DMABUF_RENDERER: process.env.WEBKIT_DISABLE_DMABUF_RENDERER ?? "1" }
-      : { JACKBIRD_LIBRARY_FOLDER: folder, JACKBIRD_MEASURE: "1", JACKBIRD_DATA_DIR: join(home, "data"), JACKBIRD_AUDIO: "capture" };
+      : kind === "flutter"
+        ? { JACKBIRD_LIBRARY_FOLDER: folder, JACKBIRD_MEASURE: "1", JACKBIRD_DATA_DIR: join(home, "data"), JACKBIRD_AUDIO: "capture" }
+        : { JACKBIRD_LIBRARY_FOLDER: folder, JACKBIRD_MEASURE: "1", JACKBIRD_DATA_DIR: join(home, "data") };
   const launchedAt = Date.now();
   const app = spawn(binary, [], { env: { ...process.env, ...variables, HOME: home, XDG_DATA_HOME: join(home, "share"), XDG_CONFIG_HOME: join(home, "config"), JACKBIRD_CHECK_REPORT: report }, stdio: "ignore" });
   const timer = setTimeout(() => app.kill(), 1_800_000);
