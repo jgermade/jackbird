@@ -10,9 +10,9 @@
 //! (Android leaves the volume to the DAC then).
 
 use crate::api::phone::{PhoneCall, PhoneMixer, send};
-use jackbird_playing::{Hear, Sound, Sounding, heard_of, sounding_of};
 use jackbird_audio::phone::{Gain, Mixer, MixerAnswer, PhoneOutput};
 use jackbird_audio::{DeviceSample, Mode, Output, Player, Settings, Source, Transition as Way};
+use jackbird_playing::{Hear, Sound, Sounding, heard_of, sounding_of};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
