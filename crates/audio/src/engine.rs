@@ -96,6 +96,9 @@ const CHECK: Duration = Duration::from_secs(1);
 /// asks every few milliseconds, paused or not; macOS stops asking, with no error, after a sleep).
 const STALL: Duration = Duration::from_secs(2);
 
+/// How long the output is waited for to take the last of the sound, going down, before it closes.
+const HUSH: Duration = Duration::from_millis(150);
+
 struct Song {
     serial: u64,
     path: PathBuf,
@@ -209,7 +212,21 @@ impl Engine {
         }
     }
 
+    /// Has the sound go down to silence before the output closes, if it still takes samples: waited
+    /// for [`HUSH`] at most.
+    fn hush(&self) {
+        let (Some(pipe), Some(output)) = (self.pipe(), self.output.as_ref()) else {
+            return;
+        };
+        pipe.set_paused(true);
+        let asked = Instant::now();
+        while output.healthy() && !pipe.quiet() && asked.elapsed() < HUSH {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     fn close(&mut self) {
+        self.hush();
         if let Some(mut output) = self.output.take() {
             output.close();
         }
