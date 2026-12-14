@@ -6,7 +6,7 @@ by `crates/ui-engine-wasm`), run by the desktop app, Tauri's phones, a Flutter a
 page. Each UI keeps only drawing, layout, gestures and the platform's own pickers and audio outputs.
 
 - **The plan and its reasons.** [RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md](../../RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md).
-- **Status (2026-12-14 01:05 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
+- **Status (2026-12-14 01:35 UTC).** P0 to P6 done and merged into `main` (https://github.com/jgermade/jackbird/pull/71):
   the engine holds the library, editing, playback, the service's people and the account; the web,
   the desktop app and a Flutter app (desktop and Android) draw it. P7 (what the Flutter app still
   lacks, common to both platforms) is under way: steps 1 and 2 (the preferences in the engine;
@@ -48,11 +48,12 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   another song chosen and a stop, and Biffy Clyro's "A Little Love". The media keys do nothing with
   the own player until M2's `MediaSession`. **M1 is under way**: most of Makepad's patch was found
   written, in four open pull requests, now in a fork (https://github.com/jgermade/makepad, branch
-  `jackbird`), and a first small app (`apps/makepad/`) runs on macOS. Left of M1: the app on Android,
-  with its own Java (a folder of the phone, a notification whose key reaches Rust), which waits on
-  where to build it (Android's SDK on the owner's Mac, or CI). Then M2 (an Android spike in
-  `apps/makepad/`, measured against the Flutter APK), after which the owner decides on Makepad.
-  What is left of M1, and M2, are estimates. The record's last entry of 2026-12-14 is the handover.
+  `jackbird`), and a first small app (`apps/makepad/`) runs on macOS and Linux. On Android (2026-12-14,
+  built in a cloud session with Android's SDK there): its own Java (a folder of the phone read through
+  `jackbird-core`, a notification whose keys a thread of Rust's answers), a 13.9 MB APK for arm64,
+  and a check in Android's emulator by CI (`makepad.yml`, `[ci makepad]`). Left of M1: the owner's
+  try on the Pixel 10 with the APK of `makepad-apk`. Then M2 (an Android spike in `apps/makepad/`,
+  measured against the Flutter APK), after which the owner decides on Makepad. M2 is an estimate.
 
 ```mermaid
 gantt

@@ -953,5 +953,8 @@
   "menu.removeFromIpod.one": "Take off the iPod…",
   "menu.removeFromIpod.other": "Take {count} tracks off the iPod…",
   "message.tagsFailed": "Could not read the tags in {name}: {reason}.",
-  "message.openFailed": "Could not open the folder: {reason}."
+  "message.openFailed": "Could not open the folder: {reason}.",
+  "makepad.notify": "Controls in the notification",
+  "makepad.keys.one": "{count} key pressed in the notification",
+  "makepad.keys.other": "{count} keys pressed in the notification"
 }

@@ -5,9 +5,15 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# A library on the same file as the program: cargo-makepad builds it as the APK's native library. Without one it
+# copies this manifest into a crate of its own, and the copy's second `[workspace]` stops cargo.
+[lib]
+path = "src/main.rs"
+
 [[bin]]
 name = "jackbird-makepad"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 jackbird-core = { path = "../../crates/core" }
@@ -16,11 +22,26 @@ jackbird-core = { path = "../../crates/core" }
 makepad-widgets = { git = "https://github.com/jgermade/makepad", rev = "91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95", default-features = false }
 serde_json = "=1.0.145"
 
+# The app's Java (resources/android/java/), called through the activity and the JavaVM Makepad keeps.
+[target.'cfg(target_os = "android")'.dependencies]
+jackbird-phone-fd = { path = "../../crates/phone-fd" }
+jni = "=0.21.1"
+robius-android-env = { version = "=0.2.0", default-features = false, features = ["makepad"] }
+
+# The APK's id, beside the Flutter app's (es.germade.jackbird), and the launcher's name, to tell the two apart.
+[package.metadata.packager]
+identifier = "es.germade.jackbird.makepad"
+product_name = "jackbird Makepad"
+
 [lints.rust]
 unsafe_code = "forbid"
 
 # A workspace of its own: Makepad's crates stay out of jackbird's Cargo.lock and checks.
 [workspace]
+
+# robius-android-env's makepad-android-state must be the fork's, the one Makepad fills: one JavaVM, one activity.
+[patch.crates-io]
+makepad-android-state = { git = "https://github.com/jgermade/makepad", rev = "91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95" }
 
 [profile.dev.package."*"]
 opt-level = 2
