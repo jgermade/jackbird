@@ -241,6 +241,25 @@ void main() {
     expect(find.byKey(const ValueKey('display-mark')), findsNothing);
   }, skip: lib == null);
 
+  testWidgets('a lossy song shows its rate, and no depth', (tester) async {
+    final (_, told) = await draw(tester);
+    for (final codec in ['MP3', 'AAC']) {
+      told.status = PlayerStatus(
+        key: 'a:a/2.mp3',
+        playing: true,
+        position: 66,
+        duration: 205,
+        codec: codec,
+        rate: 44100,
+        bits: 24,
+      );
+      told.model.refresh();
+      await tester.pump();
+      expect(find.text('44.1 kHz'), findsOneWidget, reason: codec);
+      expect(find.text('24 bit'), findsNothing, reason: codec);
+    }
+  }, skip: lib == null);
+
   testWidgets('repeat says which, and the last track has no next', (tester) async {
     final (model, _) = await draw(tester, queue: queueOf(index: 2, repeat: Repeat.one));
     expect(find.bySemanticsLabel('Repeat: this track'), findsOneWidget);

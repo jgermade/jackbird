@@ -6,11 +6,20 @@
 // into ~/.gradle/init.d/ beside src-tauri/android/maven-central-mirror.init.gradle.kts, which points
 // each `mavenCentral()` at the mirror. Before a build's settings declare their repositories: the
 // mirror first, then the portal (which settings that declare none would have had alone), then theirs.
+// The portal is not asked for Android's own groups, which Google alone serves: it sends those on to
+// Central too, and the Android Gradle plugin was "not found" at times (2026-12-14).
 val portalMirror = uri("https://maven-central.storage-download.googleapis.com/maven2/")
 
 beforeSettings {
     val repositories = pluginManagement.repositories
-    if (repositories.isEmpty()) repositories.gradlePluginPortal()
+    if (repositories.isEmpty()) {
+        repositories.gradlePluginPortal {
+            content {
+                excludeGroupByRegex("com\\.android(\\..*)?")
+                excludeGroupByRegex("androidx(\\..*)?")
+            }
+        }
+    }
     repositories.maven { url = portalMirror }
     val mirror = repositories.last()
     repositories.remove(mirror)

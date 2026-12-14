@@ -199,7 +199,7 @@ jobs:
             suffix="-testkey"
           fi
           flutter config --no-analytics
-          ANDROID_KEYSTORE_FILE="$keystore" flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+          ANDROID_KEYSTORE_FILE="$keystore" node ../../scripts/gradle-retry.mjs flutter build apk --release --target-platform android-arm,android-arm64,android-x64
           rm -f "$keystore"
           mkdir -p "$RUNNER_TEMP/phone-flutter"
           out="$RUNNER_TEMP/phone-flutter/jackbird-$version-android-flutter$suffix.apk"

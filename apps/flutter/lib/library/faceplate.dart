@@ -513,7 +513,8 @@ class _MarkState extends State<_Mark> {
       );
     } else {
       final quality = [
-        if ((status?.bits ?? 0) > 0) '${status!.bits} bit',
+        // A lossy song has no depth: what the player says is what it decodes it to.
+        if ((status?.bits ?? 0) > 0 && !CodecMark.lossy(codec!)) '${status!.bits} bit',
         if ((status?.rate ?? 0) > 0) '${_khz(status!.rate)} kHz',
       ];
       drawn = Column(
