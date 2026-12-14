@@ -2,7 +2,9 @@
 # 2026-12-14): its APK for a phone (arm64), signed with cargo-makepad's debug key, for the owner to install by hand
 # beside the Flutter app; and one for Android's emulator (x86_64), started there by scripts/makepad-check.mjs, which
 # reads a folder of the phone with the library's engine, plays a song of it, pauses it from the notification,
-# removes the task while it plays, and, with the app in Spanish, edits a song's title into its file. Makepad and
+# removes the task while it plays, and, with the app in Spanish, edits a song's title into its file. Then
+# scripts/makepad-measure.mjs runs once on that folder, so its reading of Android's lines (the launch, the app's
+# times, its memory, SurfaceFlinger's frames) is seen working before it is run on a phone. Makepad and
 # cargo-makepad come from jackbird's fork, by commit. A spike: nothing here is shipped.
 name: makepad
 
@@ -96,7 +98,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu guest -no-snapshot -no-boot-anim
           ram-size: 4096M
-          script: node scripts/makepad-check.mjs /tmp/jackbird-makepad-x86_64.apk
+          script: |
+            node scripts/makepad-check.mjs /tmp/jackbird-makepad-x86_64.apk
+            node scripts/makepad-measure.mjs --apps makepad --no-install --folder jackbird-check --runs 1 --out "$MAKEPAD_SHOTS/measure"
 
       - uses: actions/upload-artifact@v6
         if: always()

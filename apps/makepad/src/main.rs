@@ -304,6 +304,9 @@ pub struct App {
     /// The measure, when the environment asks for it.
     #[rust]
     measure: Option<Measure>,
+    /// The phone's measure, when the launch intent asks for it.
+    #[rust]
+    phone_measure: Option<measure::PhoneMeasure>,
     /// What the log last said of the screen (a check follows it: scripts/makepad-check.mjs).
     #[rust]
     said: String,
@@ -966,6 +969,12 @@ impl MatchEvent for App {
         let session = data_dir(cx).join("session.json");
         let reopened = library.restore(session, open_root);
         log!("jackbird: {reopened} folders opened again");
+        if self.measure.is_none() {
+            self.phone_measure = measure::PhoneMeasure::asked(reopened);
+            if self.phone_measure.is_some() {
+                cx.new_next_frame();
+            }
+        }
         self.screen = Some(Screen::new(library, phone));
         // A folder given in the environment is opened at once, to check the app with no hand.
         if let Some(folder) = std::env::var("JACKBIRD_FOLDER").ok().filter(|_| self.measure.is_none()) {
@@ -1071,6 +1080,11 @@ impl AppMain for App {
         self.back(cx, event);
         if let Event::NextFrame(_) = event {
             self.measure(cx);
+            if let (Some(measure), Some(screen)) = (&mut self.phone_measure, &self.screen)
+                && measure.frame(screen.model())
+            {
+                cx.new_next_frame();
+            }
         }
         if self.clock.is_event(event).is_some() {
             self.face(cx);

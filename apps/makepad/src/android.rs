@@ -406,6 +406,61 @@ pub fn language() -> Result<String, String> {
     })
 }
 
+/// The check the app was started with (`--es jackbird.check`, base64 JSON, as the Flutter app's
+/// `PlayerChannel.checkAsked` takes it: scripts/makepad-measure.mjs), as its JSON: none when none was asked, and
+/// refused unless the intent's key (`jackbird.check.key`) is the one in the system property `debug.jackbird.check`,
+/// which `adb`'s shell may write and an app may not.
+pub fn check_asked() -> Option<Result<String, &'static str>> {
+    let extras = robius_android_env::with_activity(|env, activity| {
+        let read = env.with_local_frame(8, |env| -> jni::errors::Result<(String, String)> {
+            if activity.is_null() {
+                return Ok((String::new(), String::new()));
+            }
+            let intent = env
+                .call_method(activity, "getIntent", "()Landroid/content/Intent;", &[])?
+                .l()?;
+            if intent.is_null() {
+                return Ok((String::new(), String::new()));
+            }
+            let mut extra = |name: &str| -> jni::errors::Result<String> {
+                let name = env.new_string(name)?;
+                let value = env
+                    .call_method(
+                        &intent,
+                        "getStringExtra",
+                        "(Ljava/lang/String;)Ljava/lang/String;",
+                        &[JValue::Object(&name)],
+                    )?
+                    .l()?;
+                if value.is_null() {
+                    Ok(String::new())
+                } else {
+                    string(env, value)
+                }
+            };
+            Ok((extra("jackbird.check")?, extra("jackbird.check.key")?))
+        });
+        read.map_err(|error| said(env, error))
+    })
+    .ok()?
+    .ok()?;
+    let (asked, key) = extras;
+    if asked.is_empty() {
+        return None;
+    }
+    let property = std::process::Command::new("/system/bin/getprop")
+        .arg("debug.jackbird.check")
+        .output()
+        .ok()
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_default();
+    if key.is_empty() || key != property {
+        return Some(Err("its key is not the one adb set"));
+    }
+    let json = jackbird_core::base64_decode(&asked).and_then(|json| String::from_utf8(json).ok());
+    Some(json.ok_or("not base64 JSON"))
+}
+
 /// What the player's session shows (`Playing.show`).
 pub struct Session<'a> {
     /// The channel's name, then the keys' (previous, play, pause, next).

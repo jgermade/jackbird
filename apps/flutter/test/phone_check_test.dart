@@ -1,6 +1,8 @@
 // The phone's check (P7 step 9b, lib/phone_check.dart): what a build is made to check, and the
 // songs it plays. The check itself runs in Android's emulator (mobile.yml, scripts/phone-check.mjs).
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jackbird/phone_check.dart';
 
@@ -25,6 +27,17 @@ void main() {
       isNull,
       reason: 'no folder of the phone: iOS',
     );
+  });
+
+  test('the phone\'s measure, asked by the launch intent\'s check: its JSON in base64', () {
+    String asked(String json) => base64Encode(utf8.encode(json));
+    expect(PhoneCheck.measureAsked(null), isFalse);
+    expect(PhoneCheck.measureAsked(''), isFalse);
+    expect(PhoneCheck.measureAsked('not base64'), isFalse);
+    expect(PhoneCheck.measureAsked(asked('{"measure":true}')), isTrue);
+    expect(PhoneCheck.measureAsked(asked('{"measure":false}')), isFalse);
+    expect(PhoneCheck.measureAsked(asked('{"address":"a","folder":"b","report":"c"}')), isFalse);
+    expect(PhoneCheck.asked(asked('{"measure":true}')), isNull, reason: 'a measure is no check');
   });
 
   test('the FLAC played: the first by its path that is not a silence', () {

@@ -33,7 +33,10 @@ cargo test
 - `src/main.rs`: the screen, its keys and the edit page. The edit page fills its fields from the engine's form, and
   sends what is typed (`EditField`) and the save (`SaveDialog`).
 - `src/measure.rs`: the times `scripts/measure-apps.mjs makepad` reads, with `JACKBIRD_MEASURE=1`; a folder of 20,000
-  songs is made by `node scripts/make-measure-folder.mjs .tmp/measure-20k`.
+  songs is made by `node scripts/make-measure-folder.mjs .tmp/measure-20k`. On a phone, the measure
+  `scripts/makepad-measure.mjs` asks for in the launch intent (`JACKBIRD_PHONE_MEASURE=1` on a computer): the folder
+  the session opens again, timed in the log (`JACKBIRD-MEASURE drawn`, `firstRows`, `read …`), and the app left
+  running.
 
 On Linux, Makepad links Wayland's, ALSA's, PulseAudio's, Xcursor's and DRM's libraries (`libwayland-dev`,
 `libxkbcommon-dev`, `libasound2-dev`, `libpulse-dev`, `libxcursor-dev`, `libdrm-dev` on Ubuntu).
@@ -60,6 +63,14 @@ The APK is `es.germade.jackbird.makepad`, "jackbird Makepad" on the phone, so it
 signed with `cargo-makepad`'s debug key. CI builds it by hand, or for a push that says `[ci makepad]`
 (`.github/workflows/makepad.yml`: the APK as `makepad-apk`, and a run in Android's emulator by
 `scripts/makepad-check.mjs`).
+
+Both apps measured on a phone, beside each other, on the same folder: their sizes, a cold start, the first rows and the
+whole read, the memory and a scroll's frames (`--help` says the rest):
+
+```sh
+node scripts/makepad-measure.mjs                     # the newest APKs of this branch, on 20,000 songs pushed once
+node scripts/makepad-measure.mjs --folder Library    # on a folder of the phone's Music already there
+```
 
 - `resources/android/java/`: the app's own Java, which `cargo-makepad` compiles beside Makepad's. `Folders` reads
   and writes a folder of the phone (from the Flutter app's `Folders.kt`); `Playing` is the foreground service, its

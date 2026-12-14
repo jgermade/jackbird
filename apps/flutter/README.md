@@ -16,7 +16,8 @@ ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
   toasts and the dialogs: `dialogs.dart`, `selection.dart`, `lookup.dart`, the server's `account.dart`,
   their parts in `form.dart`);
   `lib/main.dart`: the app (and the media keys); `lib/deck/`: the Deck; `lib/measure.dart`: the
-  app timed on a large folder.
+  app timed on a large folder (and on a phone, the folder its session opens again, timed in the
+  log for `scripts/makepad-measure.mjs`).
 - `rust_builder/`: cargokit, which builds the crate within `flutter build`.
 - `android/`: the Android app; `app/src/main/kotlin/…/PlayerChannel.kt`, the plugin over the
   phone's player (`crates/player/android/core`, which Tauri's plugin drives too), included as the
@@ -119,4 +120,11 @@ repository's root, on the release build:
 
 ```bash
 xvfb-run -a node scripts/measure-apps.mjs flutter apps/flutter/build/linux/x64/release/bundle/jackbird <folder>
+```
+
+On a phone, beside the Makepad app, on the same folder (the APKs of this branch's newest runs;
+`--help` says the rest):
+
+```bash
+node scripts/makepad-measure.mjs
 ```

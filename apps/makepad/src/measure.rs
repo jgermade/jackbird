@@ -3,6 +3,10 @@
 //! the app opens `JACKBIRD_LIBRARY_FOLDER` itself once its first frame is drawn, times what a person waits for,
 //! writes the report to `JACKBIRD_CHECK_REPORT` (and prints it) and quits. "Drawn" is two frames after what was
 //! waited for is in the model, as Flutter's two `endOfFrame`.
+//!
+//! On a phone (M2 step 4, [`PhoneMeasure`]) the app opens nothing and quits not: asked by its launch intent, it says
+//! in the log when the folder its session opened again is drawn, and when it is read, for
+//! `scripts/makepad-measure.mjs` to time by the log's own clock, as it times the Flutter app.
 
 use crate::library::Model;
 use jackbird_ui_engine::domain::types::TreeRowKind;
@@ -205,4 +209,128 @@ impl Measure {
         }
         vec![Ask::Quit]
     }
+}
+
+/// The measure on a phone (M2 step 4): the app started by `scripts/makepad-measure.mjs` with the measure in its launch
+/// intent (`JACKBIRD_PHONE_MEASURE=1` on a computer). It says in the log, by lines the script reads, when its first
+/// frame is drawn, when the rows of the folder it opened again are, and when every song of it is read and drawn: the
+/// times are the log's. Then it stays, as a person's app does, for the memory and a scroll.
+pub struct PhoneMeasure {
+    step: PhoneStep,
+    /// Frames since what the step waits for was in the model.
+    frames: u32,
+    met: bool,
+    /// Since the first frame: a read has ten minutes.
+    clock: Instant,
+    /// The folders the session opened again.
+    reopened: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum PhoneStep {
+    Drawn,
+    FirstRows,
+    Read,
+    Done,
+}
+
+/// A point of the phone's measure, in the log (read by scripts/makepad-measure.mjs).
+fn point(said: &str) {
+    makepad_widgets::log!("JACKBIRD-MEASURE {said}");
+}
+
+impl PhoneMeasure {
+    /// The measure, when the launch intent (or a computer's environment) asks for it.
+    pub fn asked(reopened: usize) -> Option<PhoneMeasure> {
+        let asked = std::env::var_os("JACKBIRD_PHONE_MEASURE").is_some() || intent_asks();
+        asked.then(|| PhoneMeasure {
+            step: PhoneStep::Drawn,
+            frames: 0,
+            met: false,
+            clock: Instant::now(),
+            reopened,
+        })
+    }
+
+    /// Whether what this step waits for is drawn: in the model (`ready`), then two frames.
+    fn drawn(&mut self, ready: bool) -> bool {
+        if !self.met {
+            self.met = ready;
+            return false;
+        }
+        self.frames += 1;
+        if self.frames < 2 {
+            return false;
+        }
+        self.frames = 0;
+        self.met = false;
+        true
+    }
+
+    /// A frame was drawn: the points reached said. Whether the measure wants another frame.
+    pub fn frame(&mut self, model: &Model) -> bool {
+        match self.step {
+            PhoneStep::Drawn => {
+                self.frames += 1;
+                if self.frames < 2 {
+                    return true;
+                }
+                self.frames = 0;
+                point("drawn");
+                self.clock = Instant::now();
+                if self.reopened == 0 {
+                    point("error no folder opened again");
+                    self.step = PhoneStep::Done;
+                    return false;
+                }
+                self.step = PhoneStep::FirstRows;
+            }
+            PhoneStep::FirstRows => {
+                if self.drawn(!model.rows.is_empty() || !model.levels.rows.is_empty()) {
+                    point("firstRows");
+                    self.step = PhoneStep::Read;
+                }
+            }
+            PhoneStep::Read => {
+                if self.drawn(model.read_whole()) {
+                    // The folder by its name, last (it may have spaces), and how many are open: the script measures
+                    // one alone.
+                    let (tracks, label) = model
+                        .active()
+                        .map_or((0, ""), |root| (root.loaded, root.label.as_str()));
+                    point(&format!(
+                        "read tracks={tracks} roots={} label={label}",
+                        model.roots.len()
+                    ));
+                    self.step = PhoneStep::Done;
+                    return false;
+                }
+            }
+            PhoneStep::Done => return false,
+        }
+        if self.clock.elapsed() > Duration::from_secs(600) {
+            point(&format!("error no end to {:?} in ten minutes", self.step));
+            self.step = PhoneStep::Done;
+            return false;
+        }
+        true
+    }
+}
+
+/// Whether the launch intent asks for the measure (`{"measure": true}`, with the key `adb` set); Android's.
+fn intent_asks() -> bool {
+    #[cfg(target_os = "android")]
+    match crate::android::check_asked() {
+        None => false,
+        Some(Err(why)) => {
+            makepad_widgets::log!("jackbird: check: refused, {why}");
+            false
+        }
+        Some(Ok(json)) => serde_json::from_str::<Value>(&json)
+            .ok()
+            .and_then(|asked| asked.get("measure")?.as_bool())
+            .unwrap_or(false),
+    }
+    #[cfg(not(target_os = "android"))]
+    false
 }
