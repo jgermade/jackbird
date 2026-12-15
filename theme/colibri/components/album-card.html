@@ -97,6 +97,7 @@
     backdrop-filter: blur(var(--mm-glass-blur));
     box-shadow: var(--mm-shadow-md);
     color: var(--mm-fg);
+    container-type: inline-size;
   }
   .head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--mm-space-4); }
   .who { display: grid; gap: var(--mm-space-2); min-width: 0; }
@@ -115,7 +116,9 @@
   .disc-head svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--mm-duration) var(--mm-ease); }
   .disc-head svg.closed { transform: rotate(-90deg); }
   .tracks { display: grid; gap: .125rem; }
-  @media (max-width: 30rem) {
+  /* By its own width, not the window's: a card in a narrow column (a phone, a sidebar) puts its
+     cover above its title. */
+  @container (max-width: 16rem) {
     .head { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

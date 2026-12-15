@@ -1,0 +1,25 @@
+<script :setup="{ name = 'jackbird' }: Props" lang="ts">
+  // Colibrí's wordmark: the hummingbird small, in the ink, before the app's name. At the top of the
+  // desktop's sidebar. The name is given (the app's `app.name`), so it is translated with the rest.
+  //
+  //   <Wordmark :name="t('app.name')" />
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { name?: string }
+
+  const Hummingbird = await import("./hummingbird.html")
+</script>
+
+<span class="wordmark">
+  <span class="bird"><Hummingbird /></span>
+  <span class="name">{{ name }}</span>
+</span>
+
+<style scoped>
+  .wordmark { display: inline-flex; align-items: center; gap: var(--mm-space-2); color: var(--mm-fg); }
+  /* The bird in the ink, not faint as behind a screen. */
+  .bird { --mm-bird: var(--mm-fg); width: 1.75rem; }
+  .name { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-xl); letter-spacing: -.01em; }
+</style>
