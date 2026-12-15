@@ -2,10 +2,15 @@
 //! that strength's autocorrelation, and the period it repeats at most, 60 to 200 BPM.
 //!
 //! A tempo fits as well as its period's first four multiples correlate (a comb, each at its
-//! fractional lag). The beat's tempo and its double or half fit a song alike; the one nearest 120
-//! BPM is preferred (a log-normal weight an octave wide, as librosa's). A slow song whose off-beats are marked
-//! reads at its double (a ballad at 76 as 152): a library's tempo range will say which (1e), by half a BPM, then refined
-//! to a hundredth of a BPM within 2 % of it.
+//! fractional lag). The beat's tempo and its double or half fit a song alike; the one nearest 135
+//! BPM is preferred (a log-normal weight 0.8 octaves wide), by half a BPM, then refined to a
+//! hundredth of a BPM within 2 % of it.
+//!
+//! The preference was measured against 331 songs whose tags held a BPM (rock, pop, electronic, punk
+//! and metal): librosa's, 120 BPM and an octave wide, read 72 % of them within 2 %, and halved 68
+//! fast ones; 135 and 0.8 read 84 %, halving 18 and doubling 9. A slow song whose off-beats are
+//! marked still reads at its double (a ballad at 76 as 152): a library's tempo range is to say
+//! which octave (1e).
 
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +29,8 @@ const FASTEST: f64 = 200.0;
 
 /// The tempo preferred when its half or double fits as well, and how wide the preference is, in
 /// octaves.
-const PREFERRED: f64 = 120.0;
-const OCTAVES: f64 = 1.0;
+const PREFERRED: f64 = 135.0;
+const OCTAVES: f64 = 0.8;
 
 /// The multiples of the period a tempo is refined by.
 const COMB: usize = 4;
