@@ -237,8 +237,8 @@ fn functions() -> BTreeMap<&'static str, Call> {
             &arg::<String>(a, 2),
         ))
     });
-    map.insert("levels.levelAbove", |a| {
-        out(levels::level_above(&arg::<Vec<types::TreeRow>>(a, 0)))
+    map.insert("levels.levelPanels", |a| {
+        out(levels::level_panels(&arg::<Vec<types::TreeRow>>(a, 0)))
     });
     map.insert("order.isOrderOf", |a| {
         out(order::is_order_of(&arg::<Vec<f64>>(a, 0), arg(a, 1)))

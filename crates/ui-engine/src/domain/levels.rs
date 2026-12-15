@@ -76,23 +76,30 @@ pub fn open_on_leaving(rows: &[TreeRow], expanded: &[String], row_key: &str) -> 
     only_open(rows, expanded, &path)
 }
 
-/// What the list would hold once the last open level is left: the rows of the level above it, the
-/// folder left among them, closed. With no level open, none.
-pub fn level_above(rows: &[TreeRow]) -> Vec<TreeRow> {
-    let Some(last) = levels_of(rows).open.pop() else {
-        return Vec::new();
-    };
-    rows.iter()
-        .filter(|row| row.parent_key == last.parent_key)
-        .map(|row| {
-            if row.key == last.key {
-                TreeRow {
-                    expanded: Some(false),
-                    ..row.clone()
-                }
-            } else {
-                row.clone()
-            }
+/// A phone's levels side by side, one panel per level from the top: the list's top level, then
+/// what each open folder holds (the open folder among each panel's rows). N open levels make N + 1
+/// panels; the last holds what `levels_of` lists.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LevelPanel {
+    /// The folder whose rows the panel lists; none for the top level.
+    pub parent_key: Option<String>,
+    /// Its rows, as the tree lists them.
+    pub rows: Vec<TreeRow>,
+}
+
+/// The panels of the tree's visible `rows`, from the top level down to what the last open folder
+/// holds.
+pub fn level_panels(rows: &[TreeRow]) -> Vec<LevelPanel> {
+    std::iter::once(None)
+        .chain(levels_of(rows).open.into_iter().map(|row| Some(row.key)))
+        .map(|parent_key| LevelPanel {
+            rows: rows
+                .iter()
+                .filter(|row| row.parent_key == parent_key)
+                .cloned()
+                .collect(),
+            parent_key,
         })
         .collect()
 }
