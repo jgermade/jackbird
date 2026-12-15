@@ -697,16 +697,18 @@
   /* Each as wide as a phone of 390 px (22.5rem at 18px), or the page when narrower. */
   .phones { display: grid; grid-template-columns: repeat(auto-fill, min(22.5rem, 100%)); justify-content: center; gap: var(--mm-space-5); }
   .screen { display: grid; gap: var(--mm-space-2); margin: 0; min-width: 0; }
+  /* The screen scrolls on under its foot (the mini player is glass over it): the body runs to the
+     bottom, with room at its end for the foot, which lies over it. */
   .device {
-    position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 46rem; overflow: hidden;
+    position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 46rem; overflow: hidden;
     border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: 1.75rem; background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
   }
   .device > :not(.device-bird) { position: relative; }
   .device-bird { position: absolute; top: 2.5rem; right: -1.5rem; width: 80%; pointer-events: none; }
-  .device-body { display: grid; align-content: start; gap: var(--mm-space-3); padding: var(--mm-space-3); overflow: auto; }
+  .device-body { display: grid; align-content: start; gap: var(--mm-space-3); padding: var(--mm-space-3) var(--mm-space-3) 10rem; overflow: auto; }
   .device-body.stack { gap: var(--mm-space-3); }
   .device-body.rows, .rows { gap: .125rem; }
-  .device-foot { display: grid; }
+  .device > .device-foot { position: absolute; right: 0; bottom: 0; left: 0; display: grid; }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); }
   .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
 

@@ -1,7 +1,8 @@
 <script :setup="{ items = [], model = null, label = '' }: Props" lang="ts">
   // The bottom bar of a phone: Colibrí's four places (Mi música, Buscar, Listas, Explorar), each an
-  // icon over its name, the one in view in the orange. Frosted over what scrolls under it, clear of
-  // the home indicator (the safe area's inset).
+  // icon over its name, the one in view in the orange and underlined. Its ground is `--mm-bar`
+  // (white with a slight gradient in Colibrí), opaque: the mini player above it is the glass.
+  // Clear of the home indicator (the safe area's inset).
   //
   //   <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
   //
@@ -30,9 +31,7 @@
     grid-auto-flow: column;
     padding: var(--mm-space-1) var(--mm-space-2) max(var(--mm-space-2), env(safe-area-inset-bottom));
     border-top: var(--mm-border-width) solid var(--mm-glass-rim);
-    background: var(--mm-glass);
-    backdrop-filter: blur(var(--mm-glass-blur));
-    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    background: var(--mm-bar);
   }
   .place {
     display: grid;

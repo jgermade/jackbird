@@ -2,7 +2,8 @@
   // The mini player of a phone, a panel across the screen's width over the bottom bar, its top
   // corners round: the cover, the title over the artist, a spectrum of dots beside them (when one is
   // given), previous, play or pause (the large orange key) and next; under the names, a bar of the
-  // song's progress. A tap on the cover or the names opens the player whole (`open`).
+  // song's progress. A tap on the cover or the names opens the player whole (`open`). Its ground is
+  // the thinner glass (`--mm-glass-thin`), blurred: the screen scrolls on under it and shows through.
   //
   //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
   //               :progress="at / length" :spectrum="readSpectrum"
@@ -67,7 +68,7 @@
     border-style: solid;
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
-    background: var(--mm-glass);
+    background: var(--mm-glass-thin);
     backdrop-filter: blur(var(--mm-glass-blur));
     -webkit-backdrop-filter: blur(var(--mm-glass-blur));
     box-shadow: var(--mm-shadow-up);

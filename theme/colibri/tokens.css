@@ -68,6 +68,10 @@
   --mm-glass: rgba(247, 247, 247, .78);
   --mm-glass-blur: 18px;
   --mm-glass-rim: rgba(255, 255, 255, .7);
+  /* Thinner, so what scrolls under the mini player shows through its blur. */
+  --mm-glass-thin: rgba(247, 247, 247, .55);
+  /* The tab bar: white, a little darker towards the bottom. */
+  --mm-bar: linear-gradient(180deg, #ffffff 0%, #f0f0f0 100%);
   --mm-chip: #d1d1d1;
   --mm-bird: #d3d3d3;
   --mm-overlay: rgba(40, 40, 42, .35);
@@ -136,6 +140,8 @@
   --mm-ground: linear-gradient(180deg, #252627 0%, #1d1e1f 45%, #151616 100%);
   --mm-glass: rgba(42, 43, 45, .78);
   --mm-glass-rim: rgba(255, 255, 255, .06);
+  --mm-glass-thin: rgba(42, 43, 45, .55);
+  --mm-bar: linear-gradient(180deg, #2c2d2f 0%, #232426 100%);
   --mm-chip: #3a3b3e;
   --mm-bird: #2b2c2e;
   --mm-overlay: rgba(0, 0, 0, .5);

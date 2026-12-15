@@ -129,6 +129,10 @@
   --mm-glass: var(--mm-surface);
   --mm-glass-blur: 0px;
   --mm-glass-rim: var(--mm-border);
+  /* A thinner glass, for a panel that floats over what scrolls under it (the mini player). */
+  --mm-glass-thin: var(--mm-surface);
+  /* The ground of a bar along the bottom (the tab bar): a surface, flat in Deck. */
+  --mm-bar: var(--mm-surface);
   /* A chip's ground (a year, a genre), and the pixels of the hummingbird behind (none in Deck). */
   --mm-chip: var(--mm-sunken);
   --mm-bird: transparent;

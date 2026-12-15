@@ -84,6 +84,8 @@ class DeckTone {
     required this.ground,
     required this.glass,
     required this.glassRim,
+    required this.glassThin,
+    required this.bar,
     required this.chip,
     required this.bird,
     required this.wellShade,
@@ -164,6 +166,8 @@ class DeckTone {
   final Color ground;
   final Color glass;
   final Color glassRim;
+  final Color glassThin;
+  final Color bar;
   final Color chip;
   final Color bird;
   final Color wellShade;
@@ -244,6 +248,8 @@ class DeckTone {
     ground: Color(0xFFE7E9E8),
     glass: Color(0xFFFBFBFA),
     glassRim: Color(0xFFC2C7C6),
+    glassThin: Color(0xFFFBFBFA),
+    bar: Color(0xFFFBFBFA),
     chip: Color(0xFFE2E5E4),
     bird: Color(0x00000000),
     wellShade: Color(0x2E141818),
@@ -325,6 +331,8 @@ class DeckTone {
     ground: Color(0xFF121314),
     glass: Color(0xFF1A1B1D),
     glassRim: Color(0xFF303236),
+    glassThin: Color(0xFF1A1B1D),
+    bar: Color(0xFF1A1B1D),
     chip: Color(0xFF101112),
     bird: Color(0x00000000),
     wellShade: Color(0x99000000),
