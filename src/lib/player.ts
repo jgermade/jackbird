@@ -280,6 +280,27 @@ function resumeOnFirstInteraction(element: TwinAudio): void {
 let context: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
 let bins: Uint8Array<ArrayBuffer> | null = null;
+/** When the analyser was last read (performance.now()). */
+let analysedAt = Number.NEGATIVE_INFINITY;
+/**
+ * A reading this long after the one before starts the smoothing afresh (crates/audio's spectrum
+ * does the same): nothing reads the analyser while nothing plays, and the magnitudes it smooths
+ * with are kept from whenever it was read last: the last song's would come back into the first
+ * readings of the next one.
+ */
+const FRESH_AFTER_MS = 1000;
+
+/** The analyser's bytes now, smoothed with the reading before unless that was a while ago. */
+function analyse(node: AnalyserNode, into: Uint8Array<ArrayBuffer>): void {
+  const now = performance.now();
+  if (now - analysedAt >= FRESH_AFTER_MS) {
+    node.smoothingTimeConstant = 0;
+    node.getByteFrequencyData(into);
+    node.smoothingTimeConstant = SPECTRUM_SMOOTHING;
+  }
+  analysedAt = now;
+  node.getByteFrequencyData(into);
+}
 
 /** The context, made on the first call (none where the browser has no Web Audio). */
 function audioContext(): AudioContext | null {
@@ -357,7 +378,7 @@ export function readSpectrum(bands: number): number[] | null {
   if (!analyser || !bins || !context) {
     return null;
   }
-  analyser.getByteFrequencyData(bins);
+  analyse(analyser, bins);
   return spectrumBands(bins, bands, context.sampleRate, SPECTRUM_RANGE, SPECTRUM_TILT);
 }
 
@@ -377,7 +398,7 @@ export function spectrumBins(): { bins: Uint8Array; rate: number } | null {
     return heard ? { bins: Uint8Array.from(heard.bins), rate: heard.rate } : null;
   }
   if (!analyser || !bins || !context || audio !== embedded) return null;
-  analyser.getByteFrequencyData(bins);
+  analyse(analyser, bins);
   return { bins: bins.slice(), rate: context.sampleRate };
 }
 
