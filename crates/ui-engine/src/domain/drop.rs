@@ -7,12 +7,24 @@ use super::rename::{ReadTags, fill_pattern, read_tags, safe_name};
 use super::types::{TextField, Track, TrackMetadata};
 use std::collections::HashSet;
 
-/// The pattern a dropped song's path is made by, unless the person chose another.
-pub const DEFAULT_DROP_PATTERN: &str = "%artist%/%year% - %album%/%track% %title%";
+/// The pattern a dropped song's path is made by, unless the person chose another: by album artist
+/// (the artist where there is none), so an album's songs by others land with it.
+pub const DEFAULT_DROP_PATTERN: &str = "%album_artist%/%year% - %album%/%track% %title%";
+/// The default before 2026-12-15, by each song's artist: kept as it was, it is taken for the new one.
+const OLD_DROP_PATTERN: &str = "%artist%/%year% - %album%/%track% %title%";
 /// The pattern a dropped compilation's path is made by, unless the person chose another.
 pub const DEFAULT_COMPILATION_PATTERN: &str = "_compilations/%album%/%track% %title%";
 /// The pattern names are read from, for a song missing tags, unless the person chose another.
 pub const DEFAULT_READ_PATTERN: &str = "%artist% - %album%/%track% %title%";
+
+/// The pattern kept, or the default where the one kept is the old default (never chosen, only kept).
+pub fn current_drop_pattern(pattern: String) -> String {
+    if pattern == OLD_DROP_PATTERN {
+        DEFAULT_DROP_PATTERN.into()
+    } else {
+        pattern
+    }
+}
 
 /// The pattern a song goes by: a compilation's (its tags say so), or everyone's.
 pub fn pattern_for<'a>(metadata: &TrackMetadata, pattern: &'a str, compilation_pattern: &'a str) -> &'a str {
@@ -44,11 +56,12 @@ fn fields(pattern: &str) -> Vec<&str> {
     out
 }
 
-/// The tag a pattern's field is.
+/// The tag a pattern's field is: `%album_artist%` is the artist's, the tag a song without either
+/// is asked for (the path takes the artist where there is no album artist).
 fn tag_of(field: &str) -> Option<TextField> {
     Some(match field.to_lowercase().as_str() {
         "title" => TextField::Title,
-        "artist" => TextField::Artist,
+        "artist" | "album_artist" => TextField::Artist,
         "album" => TextField::Album,
         "year" => TextField::Year,
         "genre" => TextField::Genre,
@@ -71,11 +84,16 @@ pub fn pattern_tags(pattern: &str) -> Vec<TextField> {
     tags
 }
 
-/// The tags `pattern` uses that a song lacks.
+/// The tags `pattern` uses that a song lacks: the artist, for `%album_artist%` alone, only with no
+/// album artist either.
 pub fn missing_tags(pattern: &str, metadata: &TrackMetadata) -> Vec<TextField> {
+    let names_artist = fields(pattern).iter().any(|field| field.eq_ignore_ascii_case("artist"));
     pattern_tags(pattern)
         .into_iter()
-        .filter(|&tag| metadata.get(tag).trim().is_empty())
+        .filter(|&tag| {
+            metadata.get(tag).trim().is_empty()
+                && (tag != TextField::Artist || names_artist || metadata.album_artist.trim().is_empty())
+        })
         .collect()
 }
 
@@ -220,15 +238,20 @@ fn tidy_part(part: &str) -> String {
 /// Where a dropped song lands, by `pattern`: each part filled from its tags, tidied (a part with
 /// fields: what an empty one leaves; a part of plain text, `_compilations`, stays as written) and
 /// made safe for any file system, empty ones left out; its extension kept. With no name left, its own.
+/// `%album_artist%` is the artist where the song has no album artist.
 pub fn drop_path(pattern: &str, name: &str, metadata: &TrackMetadata) -> String {
     let extension = match name.rfind('.') {
         Some(dot) if dot > 0 => &name[dot..],
         _ => "",
     };
+    let mut metadata = metadata.clone();
+    if metadata.album_artist.trim().is_empty() {
+        metadata.album_artist = metadata.artist.clone();
+    }
     let track = Track {
         name: name.into(),
         relative_path: name.into(),
-        metadata: metadata.clone(),
+        metadata,
         ..Track::default()
     };
     let mut parts: Vec<String> = pattern

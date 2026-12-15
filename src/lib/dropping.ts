@@ -12,7 +12,7 @@
 // RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
 import { $reactive, $toRaw } from "jq79";
-import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, tagsChanged, tidyTags } from "../helpers/drop";
+import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, currentDropPattern, tagsChanged, tidyTags } from "../helpers/drop";
 import { isAudioFile } from "../helpers/formats";
 import type { RootWorkspace, TrackMetadata } from "../types";
 import { coverDataUrl } from "./covers";
@@ -32,7 +32,7 @@ export { drops };
 export const dropping = $reactive({
   /** Files are being dragged over the area. */
   over: false,
-  pattern: readStored(STORAGE_KEYS.dropPattern) || DEFAULT_DROP_PATTERN,
+  pattern: currentDropPattern(readStored(STORAGE_KEYS.dropPattern) || DEFAULT_DROP_PATTERN),
   readPattern: readStored(STORAGE_KEYS.dropReadPattern) || DEFAULT_READ_PATTERN,
   /** The pattern a compilation's path is made by (`_compilations/%album%/…`). */
   compilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern) || DEFAULT_COMPILATION_PATTERN,

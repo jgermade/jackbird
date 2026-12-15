@@ -956,6 +956,9 @@ fn functions() -> BTreeMap<&'static str, Call> {
             &arg::<String>(a, 2),
         ))
     });
+    map.insert("drop.currentDropPattern", |a| {
+        out(drop::current_drop_pattern(arg::<String>(a, 0)))
+    });
     map.insert("drop.patternTags", |a| out(drop::pattern_tags(&arg::<String>(a, 0))));
     map.insert("drop.missingTags", |a| {
         out(drop::missing_tags(&arg::<String>(a, 0), &arg(a, 1)))

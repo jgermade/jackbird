@@ -119,6 +119,48 @@ pub fn album_key(track: &Track) -> String {
     )
 }
 
+/// Each album folder's key (`album_key`) to its album's: the first folder's of those whose album
+/// has the same title by the same artist (`album_artist_of`, the artist where there is no album
+/// artist), so one album's songs kept in more than one folder (a guest's song under the guest's
+/// name) are one album. An album untitled, or by no one known, stays its folder's.
+pub fn album_keys<T: Borrow<Track>>(tracks: &[T]) -> HashMap<String, String> {
+    let mut order: Vec<String> = Vec::new();
+    let mut by_folder: HashMap<String, Vec<&Track>> = HashMap::new();
+    for track in tracks {
+        let track = track.borrow();
+        let key = album_key(track);
+        match by_folder.get_mut(&key) {
+            Some(members) => members.push(track),
+            None => {
+                order.push(key.clone());
+                by_folder.insert(key, vec![track]);
+            }
+        }
+    }
+    let mut first: HashMap<(String, String), String> = HashMap::new();
+    order
+        .into_iter()
+        .map(|key| {
+            let members = &by_folder[&key];
+            let title = members[0].metadata.album.trim().to_lowercase();
+            // A compilation's word only to tell it from an artist's name: no one reads it.
+            let by = album_artist_of(members, "\u{0}compilation").to_lowercase();
+            let album = if title.is_empty() || by.is_empty() {
+                key.clone()
+            } else {
+                first.entry((by, title)).or_insert_with(|| key.clone()).clone()
+            };
+            (key, album)
+        })
+        .collect()
+}
+
+/// A track's album's key, by `album_keys` of its root's tracks.
+pub fn album_key_in(keys: &HashMap<String, String>, track: &Track) -> String {
+    let key = album_key(track);
+    keys.get(&key).cloned().unwrap_or(key)
+}
+
 fn grouped<'a>(
     tracks: &[&'a Track],
     key_of: &dyn Fn(&Track) -> String,
@@ -219,7 +261,12 @@ pub fn album_artist_of<T: Borrow<Track>>(tracks: &[T], various_artists: &str) ->
     }
 }
 
-fn albums_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
+fn albums_of<'a>(
+    tracks: &[&'a Track],
+    keys: &HashMap<String, String>,
+    labels: &ViewLabels,
+    collator: &dyn Collator,
+) -> Vec<Group<'a>> {
     let meta = |members: &[&'a Track]| {
         let by = album_artist_of(members, &labels.various_artists);
         if by.is_empty() {
@@ -230,7 +277,7 @@ fn albums_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Colla
     };
     grouped(
         tracks,
-        &album_key,
+        &|track| album_key_in(keys, track),
         &|track| track.metadata.album.trim().into(),
         &meta,
         &labels.locale,
@@ -248,16 +295,26 @@ fn albums_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Colla
     .collect()
 }
 
-fn album_artists_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
+fn album_artists_of<'a>(
+    tracks: &[&'a Track],
+    keys: &HashMap<String, String>,
+    labels: &ViewLabels,
+    collator: &dyn Collator,
+) -> Vec<Group<'a>> {
     let mut by_album: HashMap<String, Vec<&Track>> = HashMap::new();
     for &track in tracks {
-        by_album.entry(album_key(track)).or_default().push(track);
+        by_album.entry(album_key_in(keys, track)).or_default().push(track);
     }
     let artist_of_album: HashMap<String, String> = by_album
         .iter()
         .map(|(key, members)| (key.clone(), album_artist_of(members, &labels.various_artists)))
         .collect();
-    let artist_of = |track: &Track| artist_of_album.get(&album_key(track)).cloned().unwrap_or_default();
+    let artist_of = |track: &Track| {
+        artist_of_album
+            .get(&album_key_in(keys, track))
+            .cloned()
+            .unwrap_or_default()
+    };
     grouped(
         tracks,
         &|track| format!("@artist:{}", artist_of(track).to_lowercase()),
@@ -406,8 +463,9 @@ pub fn build_view_rows(
             }
         }
         LibraryView::AlbumsByArtist => {
-            for found in album_artists_of(&refs, labels, collator) {
-                let mut albums = albums_of(&found.tracks, labels, collator);
+            let keys = album_keys(&refs);
+            for found in album_artists_of(&refs, &keys, labels, collator) {
+                let mut albums = albums_of(&found.tracks, &keys, labels, collator);
                 albums.sort_by(|left, right| {
                     by_difference(
                         year_order(Some(&year_of_tracks(&left.tracks))),
@@ -445,7 +503,8 @@ pub fn build_view_rows(
             }
         }
         LibraryView::Albums | LibraryView::Compilations => {
-            for album in albums_of(&refs, labels, collator) {
+            let keys = album_keys(&refs);
+            for album in albums_of(&refs, &keys, labels, collator) {
                 if view == LibraryView::Compilations && !is_compilation_album(&album.tracks) {
                     continue;
                 }

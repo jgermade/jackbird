@@ -556,7 +556,7 @@ class LibraryModel extends ChangeNotifier {
 
   /// Where the songs dropped land, by patterns (src/helpers/drop.ts's), and what their names give
   /// (kept with the preferences, as the rename tab's).
-  String dropPattern = '%artist%/%year% - %album%/%track% %title%';
+  String dropPattern = '%album_artist%/%year% - %album%/%track% %title%';
   String dropReadPattern = '%artist% - %album%/%track% %title%';
   String dropCompilationPattern = '_compilations/%album%/%track% %title%';
 

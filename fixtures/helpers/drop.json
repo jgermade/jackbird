@@ -596,6 +596,105 @@
           }
         ]
       ]
+    },
+    {
+      "name": "lays a song out by its album artist, the artist where there is none",
+      "fn": "dropPath",
+      "calls": [
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            "x.mp3",
+            {
+              "title": "Numb / Encore",
+              "artist": "JAY Z",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "3",
+              "discNumber": "",
+              "albumArtist": "Linkin Park",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "Linkin Park/2024 - Papercuts/03 Numb _ Encore.mp3"
+        ],
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            "x.mp3",
+            {
+              "title": "Crawling",
+              "artist": "Linkin Park",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "1",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "Linkin Park/2024 - Papercuts/01 Crawling.mp3"
+        ],
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            "x.mp3",
+            {
+              "title": "Crawling",
+              "artist": "",
+              "album": "Papercuts",
+              "year": "",
+              "genre": "",
+              "trackNumber": "",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          "Papercuts/Crawling.mp3"
+        ]
+      ]
+    },
+    {
+      "name": "takes the old default kept for the new one, and keeps any other pattern",
+      "fn": "currentDropPattern",
+      "calls": [
+        [
+          [
+            "%artist%/%year% - %album%/%track% %title%"
+          ],
+          "%album_artist%/%year% - %album%/%track% %title%"
+        ],
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%"
+          ],
+          "%album_artist%/%year% - %album%/%track% %title%"
+        ],
+        [
+          [
+            "%artist%/%album%/%title%"
+          ],
+          "%artist%/%album%/%title%"
+        ]
+      ]
     }
   ]
 }

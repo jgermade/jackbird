@@ -9,7 +9,7 @@ use crate::domain::format::format_duration;
 use crate::domain::formats::{codec_family, codec_label};
 use crate::domain::search::{Indexed, Searchable, query_words, rank_indexed, search_index};
 use crate::domain::types::Track;
-use crate::domain::views::{album_key, artist_key};
+use crate::domain::views::{album_key_in, album_keys, artist_key};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -126,6 +126,7 @@ fn index_of(root: &Root) -> Index {
     let mut artist_at: HashMap<String, usize> = HashMap::new();
     let mut album_at: HashMap<String, usize> = HashMap::new();
     let cover = |track: &Track| track.metadata.cover_data_url.clone();
+    let album_keys = album_keys(&root.tracks);
     for track in &root.tracks {
         let artist = track.metadata.artist.trim();
         if !artist.is_empty() {
@@ -150,7 +151,7 @@ fn index_of(root: &Root) -> Index {
         }
         let album = track.metadata.album.trim();
         if !album.is_empty() {
-            let key = album_key(track);
+            let key = album_key_in(&album_keys, track);
             let by = match track.metadata.album_artist.trim() {
                 "" => artist,
                 by => by,

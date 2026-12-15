@@ -5514,3 +5514,117 @@ fn ones_settings_are_read_kept_and_the_version_chosen_starts_the_page_again() {
             .any(|effect| matches!(effect, Effect::Walk { .. }))
     );
 }
+
+#[test]
+fn the_old_default_drop_pattern_kept_is_taken_for_the_album_artists_but_typed_is_kept() {
+    const OLD: &str = "%artist%/%year% - %album%/%track% %title%";
+    let mut library = library();
+    let output = library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "dropPattern": OLD }),
+    }));
+    let sent = preferences_sent(&output).expect("sent once restored").clone();
+    assert_eq!(sent.drop_pattern, "%album_artist%/%year% - %album%/%track% %title%");
+    assert_eq!(library.drops.pattern, sent.drop_pattern);
+    library.input(intent(Intent::DropPatterns {
+        pattern: OLD.into(),
+        read_pattern: "%album%/%title%".into(),
+        compilation_pattern: String::new(),
+    }));
+    assert_eq!(library.drops.pattern, OLD, "typed in the dialog: kept");
+}
+
+#[test]
+fn an_albums_songs_in_two_folders_are_one_album_by_its_album_artist() {
+    use crate::domain::views::{Expanded, ViewLabels, album_key, album_key_in, album_keys, build_view_rows};
+    let song = |path: &str, title: &str, artist: &str, album_artist: &str, album: &str| Track {
+        id: path.into(),
+        name: path.rsplit('/').next().unwrap_or_default().into(),
+        relative_path: path.into(),
+        metadata: TrackMetadata {
+            title: title.into(),
+            artist: artist.into(),
+            album_artist: album_artist.into(),
+            album: album.into(),
+            track_number: path.rsplit('/').next().unwrap_or_default()[..2].into(),
+            ..TrackMetadata::default()
+        },
+        ..Track::default()
+    };
+    let tracks = vec![
+        song(
+            "JAY Z/2024 - Papercuts/03 Numb.mp3",
+            "Numb / Encore",
+            "JAY Z",
+            "Linkin Park",
+            "Papercuts",
+        ),
+        song(
+            "Linkin Park/2024 - Papercuts/01 Crawling.mp3",
+            "Crawling",
+            "Linkin Park",
+            "",
+            "Papercuts",
+        ),
+        song(
+            "Linkin Park/2024 - Papercuts/02 Faint.mp3",
+            "Faint",
+            "Linkin Park",
+            "",
+            "Papercuts",
+        ),
+        // Another's album of the same title, and two untitled folders by no one: each its own.
+        song("Other/Papercuts/01 Cut.mp3", "Cut", "Other", "", "Papercuts"),
+        song("Loose/01 x.mp3", "", "", "", ""),
+        song("Odd/01 y.mp3", "", "", "", ""),
+    ];
+    let keys = album_keys(&tracks);
+    let jay = album_key_in(&keys, &tracks[0]);
+    assert_eq!(jay, album_key_in(&keys, &tracks[1]), "the guest's song: the album's");
+    assert_eq!(jay, album_key(&tracks[0]), "the first folder's key");
+    assert_ne!(album_key_in(&keys, &tracks[3]), jay, "another artist's: its own");
+    assert_ne!(album_key_in(&keys, &tracks[4]), album_key_in(&keys, &tracks[5]));
+
+    let labels = ViewLabels {
+        unknown_artist: "Unknown".into(),
+        unknown_album: "No album".into(),
+        various_artists: "Various".into(),
+        locale: "en".into(),
+        ..ViewLabels::default()
+    };
+    let rows = |view| {
+        build_view_rows(
+            view,
+            &tracks,
+            &Expanded::Every("all".into()),
+            &labels,
+            &[],
+            &HashMap::new(),
+            &Plain,
+        )
+    };
+    let albums = rows(LibraryView::Albums);
+    let papercuts: Vec<&TreeRow> = albums.iter().filter(|row| row.label == "Papercuts").collect();
+    assert_eq!(papercuts.len(), 2, "Linkin Park's and Other's");
+    let ids = |row: &TreeRow| row.track_ids.clone().unwrap_or_default();
+    assert_eq!(
+        ids(papercuts[0]),
+        vec![
+            "Linkin Park/2024 - Papercuts/01 Crawling.mp3",
+            "Linkin Park/2024 - Papercuts/02 Faint.mp3",
+            "JAY Z/2024 - Papercuts/03 Numb.mp3",
+        ],
+        "in their order"
+    );
+    let by_artist = rows(LibraryView::AlbumsByArtist);
+    let artists: Vec<&str> = by_artist
+        .iter()
+        .filter(|row| row.depth == 0)
+        .map(|row| row.label.as_str())
+        .collect();
+    assert_eq!(artists, vec!["Linkin Park", "Other", "Unknown"], "no JAY Z of one song");
+    let linkin_albums = by_artist
+        .iter()
+        .filter(|row| row.depth == 1 && row.parent_key.as_deref() == Some("@artist:linkin park"))
+        .count();
+    assert_eq!(linkin_albums, 1);
+}
