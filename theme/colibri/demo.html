@@ -726,7 +726,9 @@
   .main { position: relative; display: grid; align-content: start; gap: var(--mm-space-6); padding: var(--mm-space-6); overflow: auto; }
   .main > :not(.main-bird) { position: relative; }
   .main-bird { position: absolute; top: var(--mm-space-3); right: var(--mm-space-5); width: min(24rem, 45%); pointer-events: none; }
-  .main-albums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: var(--mm-space-4); align-items: start; }
+  /* The artist's albums one under another, as Deck's details: each card wide enough to keep its cover
+     in a column of its own, in view while its songs scroll past. */
+  .main-albums { display: grid; gap: var(--mm-space-4); }
   .desktop-bar { grid-column: 1 / -1; }
   @media (max-width: 48rem) {
     .desktop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40rem auto; }

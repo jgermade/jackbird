@@ -9,7 +9,8 @@
   liked = null,
   labels = {}
 }: Props" lang="ts">
-  // An album: its cover beside its title, its artist and chips (the year, its genres), ♥ and ⋮, then
+  // An album: its cover beside its title (above it on a narrow card; in a sticky column of its own
+  // on a wide one, as Deck's details), its artist and chips (the year, its genres), ♥ and ⋮, then
   // its discs, each folding its songs ("Disc 1 · 19 songs"); one disc alone shows its songs with no
   // fold. The song playing is marked as a TrackRow marks it.
   //
@@ -60,8 +61,8 @@
 </script>
 
 <article class="album-card" :aria-label="title">
-  <header class="head">
-    <Cover :src="cover" :name="title" size="lg" />
+  <div class="layout">
+    <span class="cover"><Cover :src="cover" :name="title" size="fill" /></span>
     <div class="who">
       <h3>{{ title }}</h3>
       <p class="artist">{{ artist }}</p>
@@ -72,24 +73,24 @@
         <IconKey :icon="ICONS.more" :label="labels.more ?? 'More'" popup="menu" @click="$emit('more', $event.detail)" />
       </div>
     </div>
-  </header>
-  <section :each="(disc, at) in discs" :key="disc.label" class="disc">
-    <button :if="folds" type="button" class="disc-head" :aria-expanded="String(!folded.includes(at))" @click="toggle(at)">
-      <span>{{ disc.label }}</span>
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" :class.closed="folded.includes(at)"><path :d="ICONS.down" /></svg>
-    </button>
-    <div :if="!folded.includes(at)" class="tracks">
-      <TrackRow :each="track in disc.tracks" :key="track.id" :number="track.number" :title="track.title" :length="track.length"
-                :playing="track.id === playing" :paused="flag(paused)" :moreLabel="trackMore(track)"
-                @play="$emit('play', track.id)" @more="moreTrack(track, $event.detail)" />
+    <div class="discs">
+      <section :each="(disc, at) in discs" :key="disc.label" class="disc">
+        <button :if="folds" type="button" class="disc-head" :aria-expanded="String(!folded.includes(at))" @click="toggle(at)">
+          <span>{{ disc.label }}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" :class.closed="folded.includes(at)"><path :d="ICONS.down" /></svg>
+        </button>
+        <div :if="!folded.includes(at)" class="tracks">
+          <TrackRow :each="track in disc.tracks" :key="track.id" :number="track.number" :title="track.title" :length="track.length"
+                    :playing="track.id === playing" :paused="flag(paused)" :moreLabel="trackMore(track)"
+                    @play="$emit('play', track.id)" @more="moreTrack(track, $event.detail)" />
+        </div>
+      </section>
     </div>
-  </section>
+  </div>
 </article>
 
 <style scoped>
   .album-card {
-    display: grid;
-    gap: var(--mm-space-4);
     padding: var(--mm-space-4);
     border: var(--mm-border-width) solid var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg);
@@ -99,8 +100,23 @@
     color: var(--mm-fg);
     container-type: inline-size;
   }
-  .head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--mm-space-4); }
-  .who { display: grid; gap: var(--mm-space-2); min-width: 0; }
+  /* Three widths, by the card's own (container queries: the card is the container, its layout
+     what they change), not the window's:
+     - a phone's, by default: the cover beside the title, the discs under both;
+     - narrow (16rem or less): one above another;
+     - wide (40rem or more, the desktop's details, as Deck's sheet): the cover in a column of its
+       own, kept in view (sticky) while its album's songs scroll past, the title and the discs
+       beside it. */
+  .layout {
+    display: grid;
+    gap: var(--mm-space-4);
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "cover who" "discs discs";
+    align-items: end;
+  }
+  .cover { grid-area: cover; width: 9rem; }
+  .discs { grid-area: discs; display: grid; gap: var(--mm-space-3); min-width: 0; }
+  .who { grid-area: who; display: grid; gap: var(--mm-space-2); min-width: 0; }
   h3 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
   .artist { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-1); }
@@ -116,9 +132,17 @@
   .disc-head svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--mm-duration) var(--mm-ease); }
   .disc-head svg.closed { transform: rotate(-90deg); }
   .tracks { display: grid; gap: .125rem; }
-  /* By its own width, not the window's: a card in a narrow column (a phone, a sidebar) puts its
-     cover above its title. */
   @container (max-width: 16rem) {
-    .head { grid-template-columns: minmax(0, 1fr); }
+    .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "who" "discs"; }
+  }
+  @container (min-width: 40rem) {
+    .layout {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "cover who" "cover discs";
+      align-items: start;
+      column-gap: var(--mm-space-6);
+    }
+    .cover { position: sticky; top: var(--mm-space-4); width: 100%; }
   }
 </style>
