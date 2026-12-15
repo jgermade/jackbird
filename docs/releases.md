@@ -40,12 +40,13 @@ want.
 ## `phone-release.yml`: the Android app
 
 `release.yml` calls it, and the release carries its APKs, each one APK for phones (arm64, armv7)
-and emulators (x86_64). For now there are two of the same app, `es.germade.jackbird`:
+and emulators (x86_64). For now there are two, each with its own id, so they install side by side
+(with Makepad's, `dev.germade.jackbird.makepad`):
 
-- `jackbird-vX.Y.Z-android.apk`: the app as it has been, its interface the web page in Tauri's
-  WebView.
-- `jackbird-vX.Y.Z-android-flutter.apk`: the app drawn with Flutter (`apps/flutter`), which is
-  to take its place.
+- `jackbird-vX.Y.Z-android.apk` (`dev.germade.jackbird.tauri`): the app as it has been, its
+  interface the web page in Tauri's WebView.
+- `jackbird-vX.Y.Z-android-flutter.apk` (`dev.germade.jackbird.flutter`, "jackbird Flutter"): the
+  app drawn with Flutter (`apps/flutter`).
 
 Both are signed with the same key and have the same version, so installing one replaces the
 other. Without the keystore below, each is signed with a key of its own run, and the app has to be

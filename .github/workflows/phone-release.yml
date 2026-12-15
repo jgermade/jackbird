@@ -7,11 +7,11 @@
 # by hand on any branch, or on a push that changes the phone's app, to try it: the APK is the run's
 # `phone-apk` artifact.
 #
-# For now there are two APKs of the same app (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7
-# step 9e): Tauri's (`jackbird-vX.Y.Z-android.apk`) and the Flutter app's
-# (`…-android-flutter.apk`, the `phone-apk-flutter` artifact). Both are `es.germade.jackbird`,
-# signed with the same key and at the same version, so installing one replaces the other; each
-# keeps its own settings apart.
+# For now there are two APKs (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 9e):
+# Tauri's (`jackbird-vX.Y.Z-android.apk`, `dev.germade.jackbird.tauri`) and the Flutter app's
+# (`…-android-flutter.apk`, the `phone-apk-flutter` artifact, `dev.germade.jackbird.flutter`). Each
+# has its own id since 2026-12-15, so they install side by side, with Makepad's
+# (`dev.germade.jackbird.makepad`).
 name: phone-release
 
 on:

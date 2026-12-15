@@ -27,9 +27,9 @@ page. Each UI keeps only drawing, layout, gestures and the platform's own picker
   done; 9c (the phone's player's rest: the song's tags and cover on the notification, the
   display's spectrum, bit-perfect to a USB DAC in Preferences) done and passed in the emulator;
   9d (what Tauri's app kept) done: the owner chose to start anew, nothing carried over; 9e, for
-  now: the release carries both APKs, Tauri's and the Flutter app's, the same app
-  (`es.germade.jackbird`); Tauri's is to be dropped once the owner says the Flutter one takes its
-  place. Then the phone beside the page (the owner's points of 2026-12-07, record's entries from
+  now: the release carries both APKs, Tauri's and the Flutter app's; since 2026-12-15 each has its
+  own id (`dev.germade.jackbird.tauri`, `.flutter`, and Makepad's `.makepad`), so they install side
+  by side. Then the phone beside the page (the owner's points of 2026-12-07, record's entries from
   21:56 UTC) on `claude/flutter-mobile-179668008015109`: the scroll and the spectrum smooth, the
   footer and the display, the views as keys, the search and the selection in the tabs' bar, a
   phone's levels, the numbers in their boxes, the fields out of the keyboard's way, all done; the

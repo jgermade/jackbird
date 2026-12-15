@@ -42,9 +42,10 @@ jackbird-phone-fd = { path = "../../crates/phone-fd" }
 jni = "=0.21.1"
 robius-android-env = { version = "=0.2.0", default-features = false, features = ["makepad"] }
 
-# The APK's id, beside the Flutter app's (es.germade.jackbird), and the launcher's name, to tell the two apart.
+# The APK's id, beside the Tauri app's and the Flutter app's (dev.germade.jackbird.tauri, .flutter), and the
+# launcher's name, to tell them apart. Its Java keeps its package (es.germade.jackbird.makepad).
 [package.metadata.packager]
-identifier = "es.germade.jackbird.makepad"
+identifier = "dev.germade.jackbird.makepad"
 product_name = "jackbird Makepad"
 
 [lints.rust]

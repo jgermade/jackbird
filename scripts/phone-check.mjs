@@ -145,7 +145,9 @@ if (platform === "android") {
   }).listen(4647);
 }
 
-const bundle = "es.germade.jackbird";
+// The app's id: on Android one per app, so that they install side by side (the Flutter APK's path
+// says it is that app's); iOS's is still the Tauri app's own.
+const bundle = platform === "ios" ? "es.germade.jackbird" : /flutter/i.test(app ?? "") ? "dev.germade.jackbird.flutter" : "dev.germade.jackbird.tauri";
 // The phone's own log, kept from the start, shown when the check fails: the page's console is there
 // (Android: Tauri/Console in logcat, or the Flutter app's `flutter`; iOS: the app's process in the
 // simulator's log).

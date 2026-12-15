@@ -37,15 +37,17 @@ android {
     }
 
     defaultConfig {
-        applicationId = "es.germade.jackbird"
+        // One id per Android app, so that the three install side by side: dev.germade.jackbird.tauri,
+        // .flutter and .makepad (the owner's domain, 2026-12-15). The Kotlin keeps its namespace.
+        applicationId = "dev.germade.jackbird.flutter"
         // Android 8 (API 26), not Flutter's 24: jackbird's own player (rust/src/own.rs, M0) plays
         // through AAudio, which Android has from 8 on (`libaaudio.so` is linked).
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = appVersionCode
         versionName = appVersion
-        // The launcher's name (AndroidManifest.xml).
-        manifestPlaceholders["appName"] = "jackbird"
+        // The launcher's name (AndroidManifest.xml), told apart from the Tauri app's and Makepad's.
+        manifestPlaceholders["appName"] = "jackbird Flutter"
         // Impeller draws, as on any phone; the build for the emulator's check (mobile.yml, with
         // JACKBIRD_EMULATOR_SKIA=1) draws with Skia instead: Impeller took the emulator down there.
         manifestPlaceholders["enableImpeller"] =
@@ -66,11 +68,6 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-        }
-        // Flutter's plugin makes "profile" from "debug": both are the app tried beside jackbird.
-        matching { it.name == "debug" || it.name == "profile" }.configureEach {
-            applicationIdSuffix = ".flutter"
-            manifestPlaceholders["appName"] = "jackbird (Flutter)"
         }
     }
 }

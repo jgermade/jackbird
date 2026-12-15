@@ -6,7 +6,8 @@ queue and the player, a server's music, and on Android the phone's player and fo
 and its measures are in `RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md`). What it draws beside
 the other interfaces is in `docs/architecture.md` ("The interfaces"); the web's iPod and samples
 are not here yet. Its
-ids are `es.germade.jackbird.flutter`, so it installs beside the Tauri app.
+ids are `es.germade.jackbird.flutter` (macOS, iOS) and `dev.germade.jackbird.flutter` (Android), so it
+installs beside the Tauri app.
 
 - `rust/`: the bridge's crate (`src/api/library.rs`, the library; `src/api/player.rs` and
   `crates/playing`, shared with the Makepad app, the player; `src/phone.rs` and `src/api/phone.rs`, the phone's player; `src/tree.rs`, a phone's folder; `src/landing.rs`, songs dropped or copied landing in a folder), a member of the root Cargo workspace; `src/frb_generated.rs` and `lib/src/rust/` are written by
