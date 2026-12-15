@@ -7,11 +7,11 @@
 # by hand on any branch, or on a push that changes the phone's app, to try it: the APK is the run's
 # `phone-apk` artifact.
 #
-# For now there are two APKs (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P7 step 9e):
-# Tauri's (`jackbird-vX.Y.Z-android.apk`, `dev.germade.jackbird.tauri`) and the Flutter app's
-# (`…-android-flutter.apk`, the `phone-apk-flutter` artifact, `dev.germade.jackbird.flutter`). Each
-# has its own id since 2026-12-15, so they install side by side, with Makepad's
-# (`dev.germade.jackbird.makepad`).
+# Three APKs, one per Android app, each with its own id since 2026-12-15, so they install side by
+# side (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 18:30 and 18:45 UTC): Tauri's
+# (`jackbird-vX.Y.Z-android-tauri.apk`, the `phone-apk` artifact, `dev.germade.jackbird.tauri`), the
+# Flutter app's (`…-android-flutter.apk`, `phone-apk-flutter`, `dev.germade.jackbird.flutter`) and
+# the Makepad app's (`…-android-makepad.apk`, `phone-apk-makepad`, `dev.germade.jackbird.makepad`).
 name: phone-release
 
 on:
@@ -120,7 +120,7 @@ jobs:
             suffix="-testkey"
           fi
           mkdir -p "$RUNNER_TEMP/phone"
-          out="$RUNNER_TEMP/phone/jackbird-$version-android$suffix.apk"
+          out="$RUNNER_TEMP/phone/jackbird-$version-android-tauri$suffix.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --out "$out" "$RUNNER_TEMP/aligned.apk"
@@ -206,7 +206,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "$out"
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs "$out"
-          # The same app as Tauri's APK: its id, version and name, said in the run's log.
+          # Its id, version and name, said in the run's log.
           "$tools/aapt2" dump badging "$out" | grep -E "^(package|application-label):"
           echo "APK: \`$(basename "$out")\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -214,4 +214,91 @@ jobs:
         with:
           name: phone-apk-flutter
           path: ${{ runner.temp }}/phone-flutter
+          if-no-files-found: error
+
+  # The Makepad app (apps/makepad), built as makepad.yml builds it, for phones (arm64), its version
+  # the release's; then aligned and signed with the keystore, as Tauri's above.
+  android-makepad:
+    if: (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name != 'push' && github.event_name != 'pull_request') || contains(github.event.head_commit.message, '[ci phone]') || contains(github.event.head_commit.message, '[ci all]')
+    name: Android's APK, the Makepad app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # The fork's commit the app takes (apps/makepad/Cargo.toml, makepad.yml).
+      MAKEPAD_REV: 91550f9669bf9bcd00b61af45cf5eb0ed9e9ab95
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/makepad
+
+      # cargo-makepad and the SDK, NDK and JDK it installs, kept between runs as makepad.yml keeps them.
+      - uses: actions/cache@v6
+        id: makepad
+        with:
+          path: |
+            ~/.cargo/bin/cargo-makepad
+            ~/.makepad
+          key: makepad-android-${{ env.MAKEPAD_REV }}
+
+      - name: cargo-makepad and Android's toolchain
+        if: steps.makepad.outputs.cache-hit != 'true'
+        run: |
+          cargo install --git https://github.com/jgermade/makepad --rev "$MAKEPAD_REV" cargo-makepad --locked
+          cargo makepad android --abi=aarch64,x86_64 install-toolchain
+
+      - name: The app for Android, aligned and signed
+        working-directory: apps/makepad
+        env:
+          VERSION: ${{ inputs.version }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="${VERSION:-v$(jq -r .version ../../package.json)}"
+          # The version code as the other two apps make it: major × 1,000,000 + minor × 1,000 + patch.
+          IFS=. read -r major minor patch <<< "${version#v}"
+          patch="${patch%%-*}"
+          code=$((major * 1000000 + minor * 1000 + patch))
+          cargo makepad android --abi=aarch64 build -p jackbird-makepad --release --version-code="$code" --version-name="${version#v}"
+          apk=target/android/makepad-android-apk/jackbird_makepad/apk/jackbirdmakepad.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+            suffix=""
+          else
+            echo "::warning::No Android keystore in the repository's secrets: the APK is signed with a key made for this run, and a newer one installs only after the old app is removed."
+            export ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 16)" ANDROID_KEY_ALIAS=jackbird
+            export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias "$ANDROID_KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=jackbird test key" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD"
+            suffix="-testkey"
+          fi
+          mkdir -p "$RUNNER_TEMP/phone-makepad"
+          out="$RUNNER_TEMP/phone-makepad/jackbird-$version-android-makepad$suffix.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$out" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$keystore"
+          "$tools/apksigner" verify --print-certs "$out"
+          # Its id, version and name, said in the run's log.
+          "$tools/aapt2" dump badging "$out" | grep -E "^(package|application-label):"
+          echo "APK: \`$(basename "$out")\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phone-apk-makepad
+          path: ${{ runner.temp }}/phone-makepad
           if-no-files-found: error
