@@ -19,7 +19,9 @@ use std::thread::JoinHandle;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, DeviceId, SampleFormat, StreamConfig};
 
-use crate::{DeviceInfo, DeviceSample, Fidelity, Mode, Output, PcmFormat, Pipe, Route, Settings, to_device};
+use crate::{
+    DeviceFormat, DeviceInfo, DeviceSample, Fidelity, Mode, Output, PcmFormat, Pipe, Route, Settings, to_device,
+};
 
 /// Whether a device's id names an ALSA hardware device (Linux's exclusive path).
 fn is_hardware(id: &str) -> bool {
@@ -54,6 +56,50 @@ fn name_of(device: &Device) -> String {
         .unwrap_or_else(|_| inner_id(device).unwrap_or_default())
 }
 
+/// The usual rates, in Hz: the CD's and the studio's, and their multiples up to 768 kHz.
+const USUAL_RATES: [u32; 10] = [
+    44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000,
+];
+
+/// The rates and depths a device can be set to, at the usual rates, and what it is set to now.
+/// From what the system says it can be opened at (`supported_output_configs`); on macOS, which
+/// lists floats alone there (CoreAudio's own format), from its physical formats (what the DAC is
+/// sent).
+fn takes(device: &Device) -> (Vec<DeviceFormat>, Option<DeviceFormat>) {
+    #[cfg(target_os = "macos")]
+    if let Some((formats, now)) = macos::physical(&name_of(device)).filter(|(formats, _)| !formats.is_empty()) {
+        return (formats, now);
+    }
+    let ranges: Vec<_> = device
+        .supported_output_configs()
+        .map(|ranges| ranges.collect())
+        .unwrap_or_default();
+    let mut formats: Vec<DeviceFormat> = ranges
+        .iter()
+        .filter_map(|range| bits_of(range.sample_format()).map(|bits| (range, bits)))
+        .flat_map(|(range, bits)| {
+            USUAL_RATES
+                .into_iter()
+                .filter(|rate| range.contains_rate(*rate))
+                .map(move |rate| DeviceFormat { rate, bits })
+        })
+        .collect();
+    formats.sort_unstable();
+    formats.dedup();
+    (formats, None)
+}
+
+/// A sample format's depth in bits (32 for floats).
+fn bits_of(format: SampleFormat) -> Option<u16> {
+    match format {
+        SampleFormat::I16 | SampleFormat::U16 => Some(16),
+        SampleFormat::I24 => Some(24),
+        SampleFormat::I32 | SampleFormat::U32 | SampleFormat::F32 => Some(32),
+        SampleFormat::I64 | SampleFormat::U64 | SampleFormat::F64 => Some(64),
+        _ => None,
+    }
+}
+
 /// The devices that can be chosen, the system's default first.
 pub fn devices() -> Vec<DeviceInfo> {
     let host = cpal::default_host();
@@ -78,11 +124,14 @@ pub fn devices() -> Vec<DeviceInfo> {
             } else {
                 vec![Mode::Shared, Mode::Exclusive]
             };
+            let (formats, now) = takes(device);
             Some(DeviceInfo {
                 id: id.to_string(),
                 name: name_of(device),
                 default: default.as_deref() == Some(inner.as_str()),
                 modes,
+                formats,
+                now,
             })
         })
         .collect();
@@ -397,8 +446,10 @@ fn run(
 mod macos {
     //! Hog mode: the device for this process alone, given back when the stream closes.
 
+    use crate::DeviceFormat;
     use coreaudio::audio_unit::macos_helpers::{
-        get_default_device_id, get_device_id_from_name, get_device_transport_type, get_hogging_pid, toggle_hog_mode,
+        get_default_device_id, get_device_id_from_name, get_device_transport_type, get_hogging_pid,
+        get_supported_physical_stream_formats, toggle_hog_mode,
     };
 
     /// No process holds the device.
@@ -451,6 +502,37 @@ mod macos {
         };
         id.and_then(|id| get_device_transport_type(id).ok())
             .is_some_and(|transport| DAC_TRANSPORTS.contains(&transport))
+    }
+
+    /// The physical formats the device (by name) can be set to, at the usual rates, and the one
+    /// it is set to now (not read yet: that takes CoreAudio's C call, `unsafe`; none).
+    pub fn physical(name: &str) -> Option<(Vec<DeviceFormat>, Option<DeviceFormat>)> {
+        let id = get_device_id_from_name(name, false)?;
+        let mut formats: Vec<DeviceFormat> = get_supported_physical_stream_formats(id)
+            .ok()?
+            .iter()
+            .filter_map(|ranged| {
+                let bits = u16::try_from(ranged.mFormat.mBitsPerChannel)
+                    .ok()
+                    .filter(|bits| *bits > 0)?;
+                let range = ranged.mSampleRateRange;
+                let (low, high) = if range.mMaximum > 0.0 {
+                    (range.mMinimum, range.mMaximum)
+                } else {
+                    (ranged.mFormat.mSampleRate, ranged.mFormat.mSampleRate)
+                };
+                Some((bits, low, high))
+            })
+            .flat_map(|(bits, low, high)| {
+                super::USUAL_RATES
+                    .into_iter()
+                    .filter(move |rate| (low..=high).contains(&f64::from(*rate)))
+                    .map(move |rate| DeviceFormat { rate, bits })
+            })
+            .collect();
+        formats.sort_unstable();
+        formats.dedup();
+        Some((formats, None))
     }
 
     /// Gives the device back, if this process still holds it.
@@ -628,11 +710,16 @@ mod probe {
             let parsed = info.id.parse::<DeviceId>();
             let found = find(&settings).map(|device| name_of(&device));
             println!(
-                "{:?} id={:?} parses={} found={:?}",
+                "{:?} id={:?} parses={} found={:?} now={:?} formats={:?}",
                 info.name,
                 info.id,
                 parsed.is_ok(),
-                found
+                found,
+                info.now,
+                info.formats
+                    .iter()
+                    .map(|f| format!("{}/{}", f.rate, f.bits))
+                    .collect::<Vec<_>>()
             );
         }
     }

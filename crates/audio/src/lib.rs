@@ -189,6 +189,22 @@ pub struct DeviceInfo {
     pub default: bool,
     /// The modes it can be used in.
     pub modes: Vec<Mode>,
+    /// What it can be set to at the usual rates (44.1 kHz to 768 kHz): each rate with each depth
+    /// it takes there, by rate and then depth; none when the system does not say.
+    #[serde(default)]
+    pub formats: Vec<DeviceFormat>,
+    /// What it is set to now (on macOS, its physical format; elsewhere the system does not say).
+    #[serde(default)]
+    pub now: Option<DeviceFormat>,
+}
+
+/// A rate and a sample depth a device can be set to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct DeviceFormat {
+    /// In Hz.
+    pub rate: u32,
+    /// In bits (32 for floats too).
+    pub bits: u16,
 }
 
 /// Where the player sends its samples.
