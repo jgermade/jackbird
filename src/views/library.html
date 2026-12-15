@@ -15,7 +15,8 @@
   const ServerFoot = await import("./server-foot.html")
 
   const { rowHeights, rowPixels } = await import("../helpers/density")
-  const { levelPanels } = await import("../helpers/levels")
+  const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../helpers/levels")
+  const { Opaque } = await import("../lib/opaque")
   const { viewShown } = await import("../helpers/shown-views")
   type LibraryView = Parameters<typeof viewShown>[0]
   const ViewGlyph = await import("../components/view-glyph.html")
@@ -91,7 +92,7 @@
   // the density says (helpers/density.ts). `:window` takes the height in pixels.
   const songRow = (): number => rowHeights(preferences.density).song
   // On a phone, per panel (below): the panel `at` lists what level `at` holds, "All songs" or not.
-  const windowedAt = (at: number): boolean => phone && at > 0 && !!levels()[at - 1]?.allSongs
+  const windowedAt = (at: number): boolean => phone && at > 0 && !!allLevels()[at - 1]?.allSongs
   const windowed = (): boolean => windowedAt(levels().length)
   // A whole number of pixels where the stylesheet rounds the rows too (tokens.css, list-row.html).
   const rowPxAt = (at: number): number => (windowedAt(at) ? rowPixels(songRow(), parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, ROUNDS) : 0)
@@ -165,6 +166,15 @@
       return seen.panels
     }
   })()
+  // A phone's levels left behind, as a browser's forward (helpers/levels.ts `aheadAfter`): their
+  // pages stay at the right of the one in view, as they were and inert, and a swipe to one enters
+  // them again. Written by `alignOnLevels`, which keeps its own copy (it must not read this), boxed
+  // (lib/opaque.ts): the store neither wraps the rows nor compares them.
+  type Ahead = { levels: Row[]; panels: Panel[] }
+  let ahead = new Opaque<Ahead>(NOTHING_AHEAD as Ahead)
+  // The pages: the levels open's, then those ahead; and the levels over each.
+  const pages = (): Panel[] => (ahead.data.panels.length ? [...panels(), ...ahead.data.panels] : panels())
+  const allLevels = (): Row[] => (ahead.data.levels.length ? [...levels(), ...ahead.data.levels] : levels())
   const isLast = (at: number): boolean => at === panels().length - 1
   // A row's id in the panel in view; in a panel left behind, one of that panel's (an id is the page's once).
   const rowIdAt = (at: number, rowKey: string): string => (isLast(at) ? rowDomId(rowKey) : `panel-${at}-${rowDomId(rowKey)}`)
@@ -243,10 +253,13 @@
     if (!row) return
     row.scrollTo({ left: at * row.clientWidth, behavior: smooth && !reduced() ? "smooth" : "instant" })
   }
-  // The row at rest on page `at`: the levels from the one entered there down are left.
+  // The row at rest on page `at`: the levels from the one entered there down are left; on a page
+  // ahead, the levels ahead up to its own are entered again, one by one.
   const settleOn = (at: number) => {
+    const open = levels().length
     const entered = levels()[at]
     if (entered) leaveLevel(entered.key)
+    for (const level of ahead.data.levels.slice(0, Math.max(0, at - open))) enterLevel(level.key)
   }
   const settle = (event: Event) => {
     const row = event.currentTarget as HTMLElement
@@ -280,9 +293,18 @@
   }
   const alignOnLevels = (() => {
     let before: string[] | null = null
-    return (keys: string[], isPhone: boolean): number => {
+    let trail: { open: Row[]; panels: Panel[]; list: string; ahead: Ahead } = { open: [], panels: [], list: "", ahead: NOTHING_AHEAD as Ahead }
+    return (open: Row[], shown: Panel[], list: string, isPhone: boolean): number => {
+      const keys = open.map((row) => row.key)
       const was = before
       before = isPhone ? keys : null
+      // What is ahead now (nothing on a computer).
+      const next = (isPhone ? aheadAfter(trail.open, trail.panels, open, trail.ahead, list === trail.list) : NOTHING_AHEAD) as Ahead
+      if (next !== trail.ahead) ahead = new Opaque(next)
+      trail = { open, panels: shown, list, ahead: next }
+      // The same levels open (the rows changed under them): nothing else to do, the level left last
+      // still framed.
+      if (was && was.length === keys.length && was.every((key, at) => key === keys[at])) return keys.length
       // The shallowest level closed, whose row the page come back to shows.
       const left = was?.find((key) => !keys.includes(key))
       cameFrom = left ? { key: left, active: root()?.activeRowKey ?? null } : null
@@ -306,7 +328,7 @@
       return keys.length
     }
   })()
-  $: levelsTick = alignOnLevels(levels().map((row) => row.key), phone)
+  $: levelsTick = alignOnLevels(levels(), panels(), `${root()?.id ?? ""}\n${view()}`, phone)
 </script>
 
 <section class="library" :class.paged="phone" :aria-label="t('library.title')">
@@ -332,7 +354,7 @@
   <!-- The list in a page; on a phone, a page per level, the last in view (see `settle`). On a
        computer the pages are no boxes. -->
   <div :else class="pages" :class.paging="phone" @scrollend="settle($event)">
-  <div :each="(panel, at) in panels()"
+  <div :each="(panel, at) in pages()"
        :key="panel.parentKey ?? ''"
        class="page"
        :class.current="isLast(at)"
@@ -343,7 +365,7 @@
          step further in. Two zones: its ‹ goes back to the page that lists it (the levels under it
          left too), and the rest of it, its name, opens it in Details. -->
     <div :if="at > 0" class="levels" :style="`--levels: ${at}`">
-      <div :each="(row, depth) in levels().slice(0, at)" :key="row.key" class="level" :style="`--at: ${depth}`">
+      <div :each="(row, depth) in allLevels().slice(0, at)" :key="row.key" class="level" :style="`--at: ${depth}`">
         <button type="button" class="back" :aria-label="t('tree.leave', { title: rowLabel(row) })" :title="t('tree.leave', { title: rowLabel(row) })" @click="leave(row)">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
         </button>
@@ -381,7 +403,7 @@
              :round="!!row.round"
              :expanded="!!row.expanded"
              :chosen="isChosen(row)"
-             :current="isLast(at) ? isCurrent(row) : row.key === levels()[at]?.key"
+             :current="isLast(at) ? isCurrent(row) : row.key === allLevels()[at]?.key"
              :playing="row.kind === 'track' && row.trackId === playingId()"
              :holds-playing="holdsPlaying(row)"
              :playing-active="playback.playing"

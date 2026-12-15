@@ -43,3 +43,32 @@ export function levelPanels(rows: readonly WizardTreeRow[]): LevelPanel[] {
   const parents = [null, ...levelsOf(rows).open.map((row) => row.key)];
   return parents.map((parentKey) => ({ parentKey, rows: rows.filter((row) => row.parentKey === parentKey) }));
 }
+
+/**
+ * A phone's levels left behind and still to come back to, as a browser's forward: each level left
+ * (from the shallowest down) and the panel that listed what it holds, as it was. Swiped back, they
+ * stay at the right of the page in view; swiped to, they are entered again. See
+ * RECORD/2026-11-03.deck-design-system.WIP.md (2026-12-15 16:30 UTC).
+ */
+export type Ahead = { levels: WizardTreeRow[]; panels: LevelPanel[] };
+
+export const NOTHING_AHEAD: Ahead = { levels: [], panels: [] };
+
+/**
+ * The levels ahead once the open ones went from `before` (with its `panels`) to `now`: those left
+ * come before the ones already ahead; the first one ahead entered again is no longer ahead. Any
+ * other change (another folder entered, another list) leaves nothing ahead, and so does a list the
+ * same as before but for `sameList` false (another tab, another view).
+ */
+export function aheadAfter(before: readonly WizardTreeRow[], panels: readonly LevelPanel[], now: readonly WizardTreeRow[], ahead: Ahead, sameList: boolean): Ahead {
+  if (!sameList) return NOTHING_AHEAD;
+  const prefix = (short: readonly WizardTreeRow[], long: readonly WizardTreeRow[]): boolean => short.every((row, at) => long[at]?.key === row.key);
+  if (now.length === before.length && prefix(now, before)) return ahead;
+  if (now.length < before.length && prefix(now, before)) {
+    return { levels: [...before.slice(now.length), ...ahead.levels], panels: [...panels.slice(now.length + 1, before.length + 1), ...ahead.panels] };
+  }
+  if (now.length === before.length + 1 && prefix(before, now) && ahead.levels[0]?.key === now[now.length - 1]?.key) {
+    return { levels: ahead.levels.slice(1), panels: ahead.panels.slice(1) };
+  }
+  return NOTHING_AHEAD;
+}

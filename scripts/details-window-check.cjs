@@ -243,16 +243,19 @@ async function console_(method, route, body) {
             const rows = [...document.querySelectorAll(".pages.paging > .page.current [role=treeitem]")];
             const row = rows.find((one) => one.textContent.includes(name));
             if (!row) return resolve({ error: `no ${name} among ${rows.length}` });
-            const count = document.querySelectorAll(".pages.paging > .page").length;
             const start = performance.now();
             (row.querySelector(".label, .title, button") ?? row).click();
+            // Entered: the page in view the artist's, its bar naming them, its albums listed (a page
+            // left before may still be ahead: the count of pages says nothing).
             const step = () => {
-              const pages = document.querySelectorAll(".pages.paging > .page");
+              const pages = [...document.querySelectorAll(".pages.paging > .page")];
               const current = document.querySelector(".pages.paging > .page.current");
-              if (pages.length === count + 1 && current && current.querySelectorAll("[role=treeitem]").length > 0) {
+              const bar = current?.querySelector(".level:last-child");
+              if (current && bar?.textContent.includes(name) && current.querySelectorAll(":scope > .tree > [role=treeitem], :scope > .tree > * > [role=treeitem]").length > 0) {
                 const drawn = performance.now() - start;
+                const behind = pages[pages.indexOf(current) - 1];
                 // The frame after: what was painted.
-                requestAnimationFrame(() => resolve({ drawn: Math.round(drawn), painted: Math.round(performance.now() - start), rowsBehind: pages[count - 1].querySelectorAll("[role=treeitem]").length }));
+                requestAnimationFrame(() => resolve({ drawn: Math.round(drawn), painted: Math.round(performance.now() - start), rowsBehind: behind.querySelectorAll("[role=treeitem]").length }));
               } else requestAnimationFrame(step);
             };
             requestAnimationFrame(step);
