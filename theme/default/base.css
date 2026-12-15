@@ -25,15 +25,16 @@ body {
 }
 
 /* The macOS app (WKWebView: `html.mac-app`, src/main.ts) draws its scrollbars always, where the
-   browser's come and go. There, thin bars whose thumb shows only while the pointer is over what
-   scrolls; a touch screen, which has no pointer to hover, keeps the system's. */
+   browser's come and go. There, thin bars whose thumb is faint wherever something overflows (so it
+   is seen that there is more), stronger while the pointer is over what scrolls, and strongest on
+   the thumb; a touch screen, which has no pointer to hover, keeps the system's. */
 @media (hover: hover) {
   html.mac-app ::-webkit-scrollbar { width: .5rem; height: .5rem; background: transparent; }
   html.mac-app ::-webkit-scrollbar-corner { background: transparent; }
   html.mac-app ::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: var(--mm-radius-full);
-    background: transparent;
+    background: color-mix(in srgb, var(--mm-fg) 18%, transparent);
     background-clip: padding-box;
   }
   html.mac-app :hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--mm-fg) 35%, transparent); }

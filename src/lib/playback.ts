@@ -14,6 +14,8 @@ export const playback = $reactive({
   duration: 0,
   /** The second the buffer reaches, while the track streams (0 when unknown; the length when whole). */
   buffered: 0,
+  /** The track comes from a server and the page's element reads it: its buffer is shown even once whole. */
+  streams: false,
   loading: false,
   error: null as string | null,
   /** Repeat: off, the whole queue, or one track (the engine's: crates/ui-engine/src/domain/order.rs). */

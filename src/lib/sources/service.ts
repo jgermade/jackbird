@@ -230,7 +230,8 @@ function serviceSource(client: ServiceClient, root: string, name: string): RootS
         release: () => undefined,
         // The desktop app and its own service (S2) are on the same machine: its native player (E5)
         // opens the file by its path.
-        native: client.usesToken && isLoopbackAddress(client.address) ? { root, path } : undefined
+        native: client.usesToken && isLoopbackAddress(client.address) ? { root, path } : undefined,
+        streams: true
       };
     },
     close: () => void api("roots/close", post({ root })).catch(() => undefined)
@@ -338,7 +339,8 @@ export async function librarySource(client: ServiceClient = current, shared?: Sh
           const now = await vfs.stat(path);
           return now?.size !== before?.size || now?.mtime !== before?.mtime;
         },
-        release: () => undefined
+        release: () => undefined,
+        streams: true
       };
     },
     close: () => undefined

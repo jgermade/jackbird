@@ -18,6 +18,15 @@ export function bufferedTo(ranges: Range[], position: number, duration: number):
   return range.end;
 }
 
+/**
+ * What the position meter shows ahead of the position: a song from a server, its buffer, all of it
+ * once whole (it came over the network); a file here, nothing once whole (it is whole at once).
+ */
+export function bufferShown(buffered: number, duration: number, streams: boolean): number {
+  if (streams) return buffered;
+  return buffered < duration ? buffered : 0;
+}
+
 /** The element's buffered ranges as plain ranges. */
 export function rangesOf(buffered: { length: number; start(index: number): number; end(index: number): number }): Range[] {
   return Array.from({ length: buffered.length }, (_, index) => ({ start: buffered.start(index), end: buffered.end(index) }));

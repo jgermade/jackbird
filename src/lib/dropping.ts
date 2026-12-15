@@ -12,10 +12,12 @@
 // RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md.
 
 import { $reactive, $toRaw } from "jq79";
-import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, tagsChanged, tidyTags } from "../helpers/drop";
+import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, currentDropPattern, tagsChanged, tidyTags } from "../helpers/drop";
 import { isAudioFile } from "../helpers/formats";
+import { isNoSpace, withoutPath } from "../helpers/land-failure";
 import type { RootWorkspace, TrackMetadata } from "../types";
 import { coverDataUrl } from "./covers";
+import { t } from "./i18n";
 import { fileBytes } from "./file-bytes";
 import { ipods, lookForIpods, reloadIpod } from "./ipod";
 import { library } from "./library";
@@ -32,7 +34,7 @@ export { drops };
 export const dropping = $reactive({
   /** Files are being dragged over the area. */
   over: false,
-  pattern: readStored(STORAGE_KEYS.dropPattern) || DEFAULT_DROP_PATTERN,
+  pattern: currentDropPattern(readStored(STORAGE_KEYS.dropPattern) || DEFAULT_DROP_PATTERN),
   readPattern: readStored(STORAGE_KEYS.dropReadPattern) || DEFAULT_READ_PATTERN,
   /** The pattern a compilation's path is made by (`_compilations/%album%/…`). */
   compilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern) || DEFAULT_COMPILATION_PATTERN,
@@ -59,6 +61,16 @@ export async function tellIpods(): Promise<void> {
     const writable = ipods.found.some((one) => one.path === path && one.writable);
     void dispatch({ type: "ipodWritable", root: root.id, writable });
   }
+}
+
+/**
+ * Whether a drop is taken now: with the dialog closed; on its report (a drop anew); on a drop's
+ * songs still listed (the new ones join them). Not while songs are read or land, nor on "Copy to…"
+ * asking (the engine's `drop_started`).
+ */
+export function takesDrop(): boolean {
+  if (!drops.open || drops.report !== null) return true;
+  return !drops.copied && !drops.reading && !drops.busy;
 }
 
 /** Files dragged in from outside (a row dragged within the app carries none). */
@@ -96,6 +108,52 @@ export function dropped(event: DragEvent): void {
   event.preventDefault();
   depth = 0;
   void drop(event);
+}
+
+/**
+ * While the dialog is open the page under it is inert, and the panes hear no drag: the document
+ * takes a drag of files then, the placeholder shown over the dialog (views/drop-zone.html), and the
+ * drop as the panes take it. One refused is still kept from the browser, which would open the file.
+ * Returns what stops it.
+ */
+export function catchDropsOverDialog(): () => void {
+  let inside = 0;
+  const ours = (event: DragEvent): boolean => drops.open && !event.defaultPrevented && carriesFiles(event);
+  const entered = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    inside += 1;
+    if (takesDrop()) dragOver();
+  };
+  const moved = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    const taken = takesDrop() && !!drops.here;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = taken ? "copy" : "none";
+    if (takesDrop()) dragOver();
+  };
+  const exited = (event: DragEvent) => {
+    if (!drops.open || !carriesFiles(event)) return;
+    inside = Math.max(0, inside - 1);
+    if (inside === 0) dragLeft();
+  };
+  const droppedHere = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    inside = 0;
+    if (takesDrop()) void drop(event);
+    else dragLeft();
+  };
+  document.addEventListener("dragenter", entered);
+  document.addEventListener("dragover", moved);
+  document.addEventListener("dragleave", exited);
+  document.addEventListener("drop", droppedHere);
+  return () => {
+    document.removeEventListener("dragenter", entered);
+    document.removeEventListener("dragover", moved);
+    document.removeEventListener("dragleave", exited);
+    document.removeEventListener("drop", droppedHere);
+  };
 }
 
 function dragOver(): void {
@@ -140,11 +198,13 @@ function droppedFiles(transfer: DataTransfer): Promise<{ file: File; path: strin
 export async function drop(event: DragEvent): Promise<void> {
   dropping.over = false;
   const transfer = event.dataTransfer;
-  if (!transfer || !drops.here) return;
+  if (!transfer || !drops.here || !takesDrop()) return;
+  // On the dialog still listing a drop's songs, these join them: their files are kept.
+  const adding = drops.open && drops.report === null;
   const all = droppedFiles(transfer);
   // The dialog opens at once (act puts what the engine sent into the store now).
   act({ type: "dropStarted" });
-  files.clear();
+  if (!adding) files.clear();
   const songs: DroppedSongIn[] = [];
   let leftOut = 0;
   let error: string | null = null;
@@ -202,6 +262,7 @@ export function closeDrop(): void {
 /** Every song lands where the drop was: the engine's job. */
 export async function confirmDrop(): Promise<void> {
   if (drops.busy) return;
+  full.clear();
   await job((id) => ({ type: "confirmDrop", job: id }));
 }
 
@@ -224,6 +285,12 @@ async function copyOf(bytes: Uint8Array, given: TrackMetadata): Promise<Uint8Arr
 
 const rootOf = (id: string): RootWorkspace | undefined => $toRaw(library).roots.find((root) => root.id === id);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * The tabs whose disk was found full while songs landed, and what was said: the songs after are
+ * not tried (each would fail alike), and fail for the same reason. Cleared as songs are added.
+ */
+const full = new Map<string, string>();
 
 /** An iPod's staging folder on this machine, while songs are staged for it. */
 const staging = new Map<string, { root: string; vfs: { write(path: string, bytes: Uint8Array): Promise<void> }; staged: { root: string; path: string }[] }>();
@@ -249,6 +316,8 @@ onLand(async (effect) => {
     }
   }
   const song = effect.song;
+  const fullAlready = full.get(effect.root);
+  if (fullAlready) return { type: "copied", result: "failed", why: fullAlready };
   try {
     let bytes: Uint8Array;
     let size: number;
@@ -292,6 +361,13 @@ onLand(async (effect) => {
     await target.source.vfs.write(effect.path, copy);
     return { type: "copied", result: "added", why: "" };
   } catch (error) {
-    return { type: "copied", result: "failed", why: message(error) };
+    const said = message(error);
+    if (isNoSpace(said)) {
+      // An iPod's songs are staged on this computer first: its disk, not the iPod's, was full.
+      const why = t(target.source.ipod ? "drop.noSpaceStaging" : "drop.noSpace");
+      full.set(effect.root, why);
+      return { type: "copied", result: "failed", why };
+    }
+    return { type: "copied", result: "failed", why: withoutPath(said, effect.path) };
   }
 });

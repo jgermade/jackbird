@@ -2329,6 +2329,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-jackbird-player",
+ "ureq",
 ]
 
 [[package]]
@@ -2357,6 +2358,8 @@ dependencies = [
  "jackbird-mp4",
  "log",
  "md-5",
+ "objc2-core-audio",
+ "objc2-core-audio-types",
  "rubato",
  "serde",
  "serde_json",

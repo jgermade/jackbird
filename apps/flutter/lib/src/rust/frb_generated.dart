@@ -5044,8 +5044,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Preferences dco_decode_preferences(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 22)
+      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
     return Preferences(
       tone: dco_decode_tone(arr[0]),
       language: dco_decode_String(arr[1]),
@@ -5053,21 +5053,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       shownViews: dco_decode_list_library_view(arr[3]),
       songsInFolders: dco_decode_bool(arr[4]),
       songsInViews: dco_decode_bool(arr[5]),
-      spectrumLook: dco_decode_spectrum_look(arr[6]),
-      peakFall: dco_decode_peak_fall(arr[7]),
-      autoMini: dco_decode_bool(arr[8]),
-      transition: dco_decode_transition(arr[9]),
-      crossfadeSeconds: dco_decode_f_64(arr[10]),
-      output: dco_decode_output_kind(arr[11]),
-      outputDevice: dco_decode_String(arr[12]),
-      bitPerfect: dco_decode_bool(arr[13]),
-      ownPlayer: dco_decode_bool(arr[14]),
-      renamePattern: dco_decode_String(arr[15]),
-      renameDirection: dco_decode_direction(arr[16]),
-      dropPattern: dco_decode_String(arr[17]),
-      dropReadPattern: dco_decode_String(arr[18]),
-      dropCompilationPattern: dco_decode_String(arr[19]),
-      lookupSources: dco_decode_list_lookup_source(arr[20]),
+      articlesLast: dco_decode_bool(arr[6]),
+      spectrumLook: dco_decode_spectrum_look(arr[7]),
+      peakFall: dco_decode_peak_fall(arr[8]),
+      autoMini: dco_decode_bool(arr[9]),
+      transition: dco_decode_transition(arr[10]),
+      crossfadeSeconds: dco_decode_f_64(arr[11]),
+      output: dco_decode_output_kind(arr[12]),
+      outputDevice: dco_decode_String(arr[13]),
+      bitPerfect: dco_decode_bool(arr[14]),
+      ownPlayer: dco_decode_bool(arr[15]),
+      renamePattern: dco_decode_String(arr[16]),
+      renameDirection: dco_decode_direction(arr[17]),
+      dropPattern: dco_decode_String(arr[18]),
+      dropReadPattern: dco_decode_String(arr[19]),
+      dropCompilationPattern: dco_decode_String(arr[20]),
+      lookupSources: dco_decode_list_lookup_source(arr[21]),
     );
   }
 
@@ -5075,8 +5076,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PreferencesChange dco_decode_preferences_change(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 22)
-      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
     return PreferencesChange(
       tone: dco_decode_opt_box_autoadd_tone(arr[0]),
       language: dco_decode_opt_String(arr[1]),
@@ -5085,21 +5086,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       showView: dco_decode_opt_box_autoadd_show_view(arr[4]),
       songsInFolders: dco_decode_opt_box_autoadd_bool(arr[5]),
       songsInViews: dco_decode_opt_box_autoadd_bool(arr[6]),
-      spectrumLook: dco_decode_opt_box_autoadd_spectrum_look(arr[7]),
-      peakFall: dco_decode_opt_box_autoadd_peak_fall(arr[8]),
-      autoMini: dco_decode_opt_box_autoadd_bool(arr[9]),
-      transition: dco_decode_opt_box_autoadd_transition(arr[10]),
-      crossfadeSeconds: dco_decode_opt_box_autoadd_f_64(arr[11]),
-      output: dco_decode_opt_box_autoadd_output_kind(arr[12]),
-      outputDevice: dco_decode_opt_String(arr[13]),
-      bitPerfect: dco_decode_opt_box_autoadd_bool(arr[14]),
-      ownPlayer: dco_decode_opt_box_autoadd_bool(arr[15]),
-      renamePattern: dco_decode_opt_String(arr[16]),
-      renameDirection: dco_decode_opt_box_autoadd_direction(arr[17]),
-      dropPattern: dco_decode_opt_String(arr[18]),
-      dropReadPattern: dco_decode_opt_String(arr[19]),
-      dropCompilationPattern: dco_decode_opt_String(arr[20]),
-      lookupSources: dco_decode_opt_list_lookup_source(arr[21]),
+      articlesLast: dco_decode_opt_box_autoadd_bool(arr[7]),
+      spectrumLook: dco_decode_opt_box_autoadd_spectrum_look(arr[8]),
+      peakFall: dco_decode_opt_box_autoadd_peak_fall(arr[9]),
+      autoMini: dco_decode_opt_box_autoadd_bool(arr[10]),
+      transition: dco_decode_opt_box_autoadd_transition(arr[11]),
+      crossfadeSeconds: dco_decode_opt_box_autoadd_f_64(arr[12]),
+      output: dco_decode_opt_box_autoadd_output_kind(arr[13]),
+      outputDevice: dco_decode_opt_String(arr[14]),
+      bitPerfect: dco_decode_opt_box_autoadd_bool(arr[15]),
+      ownPlayer: dco_decode_opt_box_autoadd_bool(arr[16]),
+      renamePattern: dco_decode_opt_String(arr[17]),
+      renameDirection: dco_decode_opt_box_autoadd_direction(arr[18]),
+      dropPattern: dco_decode_opt_String(arr[19]),
+      dropReadPattern: dco_decode_opt_String(arr[20]),
+      dropCompilationPattern: dco_decode_opt_String(arr[21]),
+      lookupSources: dco_decode_opt_list_lookup_source(arr[22]),
     );
   }
 
@@ -10036,6 +10038,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_shownViews = sse_decode_list_library_view(deserializer);
     var var_songsInFolders = sse_decode_bool(deserializer);
     var var_songsInViews = sse_decode_bool(deserializer);
+    var var_articlesLast = sse_decode_bool(deserializer);
     var var_spectrumLook = sse_decode_spectrum_look(deserializer);
     var var_peakFall = sse_decode_peak_fall(deserializer);
     var var_autoMini = sse_decode_bool(deserializer);
@@ -10058,6 +10061,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       shownViews: var_shownViews,
       songsInFolders: var_songsInFolders,
       songsInViews: var_songsInViews,
+      articlesLast: var_articlesLast,
       spectrumLook: var_spectrumLook,
       peakFall: var_peakFall,
       autoMini: var_autoMini,
@@ -10088,6 +10092,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_showView = sse_decode_opt_box_autoadd_show_view(deserializer);
     var var_songsInFolders = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_songsInViews = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_articlesLast = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_spectrumLook = sse_decode_opt_box_autoadd_spectrum_look(
       deserializer,
     );
@@ -10115,6 +10120,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       showView: var_showView,
       songsInFolders: var_songsInFolders,
       songsInViews: var_songsInViews,
+      articlesLast: var_articlesLast,
       spectrumLook: var_spectrumLook,
       peakFall: var_peakFall,
       autoMini: var_autoMini,
@@ -14841,6 +14847,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_library_view(self.shownViews, serializer);
     sse_encode_bool(self.songsInFolders, serializer);
     sse_encode_bool(self.songsInViews, serializer);
+    sse_encode_bool(self.articlesLast, serializer);
     sse_encode_spectrum_look(self.spectrumLook, serializer);
     sse_encode_peak_fall(self.peakFall, serializer);
     sse_encode_bool(self.autoMini, serializer);
@@ -14871,6 +14878,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_show_view(self.showView, serializer);
     sse_encode_opt_box_autoadd_bool(self.songsInFolders, serializer);
     sse_encode_opt_box_autoadd_bool(self.songsInViews, serializer);
+    sse_encode_opt_box_autoadd_bool(self.articlesLast, serializer);
     sse_encode_opt_box_autoadd_spectrum_look(self.spectrumLook, serializer);
     sse_encode_opt_box_autoadd_peak_fall(self.peakFall, serializer);
     sse_encode_opt_box_autoadd_bool(self.autoMini, serializer);

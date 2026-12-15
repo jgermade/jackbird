@@ -19,7 +19,9 @@ use std::thread::JoinHandle;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, DeviceId, SampleFormat, StreamConfig};
 
-use crate::{DeviceInfo, DeviceSample, Fidelity, Mode, Output, PcmFormat, Pipe, Route, Settings, to_device};
+use crate::{
+    DeviceFormat, DeviceInfo, DeviceSample, Fidelity, Mode, Output, PcmFormat, Pipe, Route, Settings, to_device,
+};
 
 /// Whether a device's id names an ALSA hardware device (Linux's exclusive path).
 fn is_hardware(id: &str) -> bool {
@@ -54,6 +56,86 @@ fn name_of(device: &Device) -> String {
         .unwrap_or_else(|_| inner_id(device).unwrap_or_default())
 }
 
+/// The usual rates, in Hz: the CD's and the studio's, and their multiples up to 768 kHz.
+const USUAL_RATES: [u32; 10] = [
+    44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000,
+];
+
+/// The rates and depths a device can be set to, at the usual rates, and what it is set to now.
+/// From what the system says it can be opened at (`supported_output_configs`); on macOS, which
+/// lists floats alone there (CoreAudio's own format), from its physical formats (what the DAC is
+/// sent).
+fn takes(device: &Device) -> (Vec<DeviceFormat>, Option<DeviceFormat>) {
+    #[cfg(target_os = "macos")]
+    if let Some((formats, now)) = macos::physical(&name_of(device)).filter(|(formats, _)| !formats.is_empty()) {
+        return (formats, now);
+    }
+    let ranges: Vec<_> = device
+        .supported_output_configs()
+        .map(|ranges| ranges.collect())
+        .unwrap_or_default();
+    let mut formats: Vec<DeviceFormat> = ranges
+        .iter()
+        .filter_map(|range| bits_of(range.sample_format()).map(|bits| (range, bits)))
+        .flat_map(|(range, bits)| {
+            USUAL_RATES
+                .into_iter()
+                .filter(|rate| range.contains_rate(*rate))
+                .map(move |rate| DeviceFormat { rate, bits })
+        })
+        .collect();
+    formats.sort_unstable();
+    formats.dedup();
+    (formats, None)
+}
+
+/// A physical format a device lists: its depth, whether floats, its channels, and its rates. Only
+/// macOS sets a device's physical format (`macos::carry`); elsewhere these serve the tests alone.
+#[cfg(any(target_os = "macos", test))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Physical {
+    bits: u16,
+    float: bool,
+    channels: u16,
+    rates: (f64, f64),
+}
+
+#[cfg(any(target_os = "macos", test))]
+impl Physical {
+    /// The bits of a song it carries whole: an integer's own, a float's 24 (its mantissa).
+    fn carries(self) -> u16 {
+        if self.float { self.bits.min(24) } else { self.bits }
+    }
+}
+
+/// The physical format for a song of `bits` at `rate` and `channels`, among a device's: the
+/// integer one with the fewest bits that carries them all, else the integer one with the most;
+/// none when it lists no integer one there (a float one is left as the system has it).
+#[cfg(any(target_os = "macos", test))]
+fn pick_physical(listed: &[Physical], rate: u32, channels: u16, bits: u32) -> Option<usize> {
+    let wanted = bits.max(16);
+    let fits = |one: &Physical| {
+        !one.float && one.channels >= channels && (one.rates.0..=one.rates.1).contains(&f64::from(rate))
+    };
+    let candidates = || listed.iter().enumerate().filter(|(_, one)| fits(one));
+    candidates()
+        .filter(|(_, one)| u32::from(one.bits) >= wanted)
+        .min_by_key(|(_, one)| one.bits)
+        .or_else(|| candidates().max_by_key(|(_, one)| one.bits))
+        .map(|(at, _)| at)
+}
+
+/// A sample format's depth in bits (32 for floats).
+fn bits_of(format: SampleFormat) -> Option<u16> {
+    match format {
+        SampleFormat::I16 | SampleFormat::U16 => Some(16),
+        SampleFormat::I24 => Some(24),
+        SampleFormat::I32 | SampleFormat::U32 | SampleFormat::F32 => Some(32),
+        SampleFormat::I64 | SampleFormat::U64 | SampleFormat::F64 => Some(64),
+        _ => None,
+    }
+}
+
 /// The devices that can be chosen, the system's default first.
 pub fn devices() -> Vec<DeviceInfo> {
     let host = cpal::default_host();
@@ -78,11 +160,14 @@ pub fn devices() -> Vec<DeviceInfo> {
             } else {
                 vec![Mode::Shared, Mode::Exclusive]
             };
+            let (formats, now) = takes(device);
             Some(DeviceInfo {
                 id: id.to_string(),
                 name: name_of(device),
                 default: default.as_deref() == Some(inner.as_str()),
                 modes,
+                formats,
+                now,
             })
         })
         .collect();
@@ -330,6 +415,10 @@ fn run(
     let Some(sample) = device_sample(sample_format) else {
         return;
     };
+    // macOS: CoreAudio is given floats, which cpal cannot ask an integer DAC for: the DAC's
+    // physical format is set here to the integer one that carries the song (or left as it was).
+    #[cfg(target_os = "macos")]
+    let physical = macos::carry(settings.device.as_ref().map(|_| name.as_str()), format);
     let config = StreamConfig {
         channels: format.channels,
         sample_rate: format.rate,
@@ -366,7 +455,12 @@ fn run(
             return;
         }
     };
-    let carries = sample.carries(format.bits) && listed.is_some();
+    // On macOS also what the DAC is sent, as it is now: it carries the song's bits.
+    #[cfg(target_os = "macos")]
+    let reaches = physical.is_none_or(|carried| u32::from(carried) >= format.bits);
+    #[cfg(not(target_os = "macos"))]
+    let reaches = true;
+    let carries = sample.carries(format.bits) && listed.is_some() && reaches;
     let fidelity = match (settings.mode, carries) {
         (_, false) => Fidelity::Converted,
         (Mode::Exclusive, true) => Fidelity::BitPerfect,
@@ -397,9 +491,20 @@ fn run(
 mod macos {
     //! Hog mode: the device for this process alone, given back when the stream closes.
 
+    use crate::DeviceFormat;
     use coreaudio::audio_unit::macos_helpers::{
-        get_default_device_id, get_device_id_from_name, get_device_transport_type, get_hogging_pid, toggle_hog_mode,
+        get_default_device_id, get_device_id_from_name, get_device_transport_type, get_hogging_pid,
+        get_supported_physical_stream_formats, toggle_hog_mode,
     };
+    use objc2_core_audio::{
+        AudioObjectGetPropertyData, AudioObjectPropertyAddress, kAudioObjectPropertyElementMain,
+        kAudioObjectPropertyScopeGlobal, kAudioStreamPropertyPhysicalFormat,
+    };
+    use objc2_core_audio_types::{AudioStreamBasicDescription, kAudioFormatFlagIsFloat, kAudioFormatLinearPCM};
+
+    use super::{Physical, pick_physical};
+    use crate::PcmFormat;
+    use coreaudio::audio_unit::macos_helpers::set_device_physical_stream_format;
 
     /// No process holds the device.
     const NOBODY: i32 = -1;
@@ -451,6 +556,133 @@ mod macos {
         };
         id.and_then(|id| get_device_transport_type(id).ok())
             .is_some_and(|transport| DAC_TRANSPORTS.contains(&transport))
+    }
+
+    /// The physical formats the device (by name) can be set to, at the usual rates, and the one
+    /// it is set to now.
+    pub fn physical(name: &str) -> Option<(Vec<DeviceFormat>, Option<DeviceFormat>)> {
+        let id = get_device_id_from_name(name, false)?;
+        let mut formats: Vec<DeviceFormat> = get_supported_physical_stream_formats(id)
+            .ok()?
+            .iter()
+            .filter_map(|ranged| {
+                let bits = u16::try_from(ranged.mFormat.mBitsPerChannel)
+                    .ok()
+                    .filter(|bits| *bits > 0)?;
+                let range = ranged.mSampleRateRange;
+                let (low, high) = if range.mMaximum > 0.0 {
+                    (range.mMinimum, range.mMaximum)
+                } else {
+                    (ranged.mFormat.mSampleRate, ranged.mFormat.mSampleRate)
+                };
+                Some((bits, low, high))
+            })
+            .flat_map(|(bits, low, high)| {
+                super::USUAL_RATES
+                    .into_iter()
+                    .filter(move |rate| (low..=high).contains(&f64::from(*rate)))
+                    .map(move |rate| DeviceFormat { rate, bits })
+            })
+            .collect();
+        formats.sort_unstable();
+        formats.dedup();
+        Some((formats, physical_now(id).map(|(now, _)| now)))
+    }
+
+    /// Sets the device's (by name; the default output when none) physical format to the integer
+    /// one that carries a song of `format` best ([`pick_physical`]), and gives the bits of the song
+    /// the physical format it is at then carries; none when that is not known.
+    pub fn carry(name: Option<&str>, format: PcmFormat) -> Option<u16> {
+        let id = match name {
+            Some(name) => get_device_id_from_name(name, false),
+            None => get_default_device_id(false),
+        }?;
+        let listed = get_supported_physical_stream_formats(id).ok()?;
+        let described: Vec<Physical> = listed
+            .iter()
+            .map(|ranged| {
+                let range = ranged.mSampleRateRange;
+                let rates = if range.mMaximum > 0.0 {
+                    (range.mMinimum, range.mMaximum)
+                } else {
+                    (ranged.mFormat.mSampleRate, ranged.mFormat.mSampleRate)
+                };
+                Physical {
+                    bits: u16::try_from(ranged.mFormat.mBitsPerChannel).unwrap_or(0),
+                    float: ranged.mFormat.mFormatID != kAudioFormatLinearPCM
+                        || ranged.mFormat.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+                    channels: u16::try_from(ranged.mFormat.mChannelsPerFrame).unwrap_or(0),
+                    rates,
+                }
+            })
+            .collect();
+        if let Some(at) = pick_physical(&described, format.rate, format.channels, format.bits) {
+            let mut wanted = listed[at].mFormat;
+            wanted.mSampleRate = f64::from(format.rate);
+            let now = physical_now(id);
+            let already = now.is_some_and(|(now, float)| {
+                !float && now.rate == format.rate && u32::from(now.bits) == wanted.mBitsPerChannel
+            });
+            if !already && let Err(error) = set_device_physical_stream_format(id, wanted) {
+                eprintln!("jackbird-audio: the DAC's physical format was not set: {error:?}");
+            }
+        }
+        physical_now(id).map(|(now, float)| {
+            Physical {
+                bits: now.bits,
+                float,
+                channels: 0,
+                rates: (0.0, 0.0),
+            }
+            .carries()
+        })
+    }
+
+    /// The physical format the device is set to now (what the DAC is sent), and whether floats.
+    fn physical_now(id: u32) -> Option<(DeviceFormat, bool)> {
+        let address = AudioObjectPropertyAddress {
+            mSelector: kAudioStreamPropertyPhysicalFormat,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain,
+        };
+        let mut format = AudioStreamBasicDescription {
+            mSampleRate: 0.0,
+            mFormatID: 0,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 0,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: 0,
+            mBitsPerChannel: 0,
+            mReserved: 0,
+        };
+        let size = u32::try_from(std::mem::size_of::<AudioStreamBasicDescription>()).ok()?;
+        // The one `unsafe` of the crate (Cargo.toml's lints): CoreAudio's C call. It writes at most
+        // `size` bytes, an `AudioStreamBasicDescription`, into `format`, which is one; `address`
+        // and `size` outlive the call.
+        #[allow(unsafe_code)]
+        let status = unsafe {
+            AudioObjectGetPropertyData(
+                id,
+                std::ptr::NonNull::from(&address),
+                0,
+                std::ptr::null(),
+                std::ptr::NonNull::from(&size),
+                std::ptr::NonNull::from(&mut format).cast(),
+            )
+        };
+        if status != 0 {
+            return None;
+        }
+        let bits = u16::try_from(format.mBitsPerChannel).ok().filter(|bits| *bits > 0)?;
+        let rate = format.mSampleRate.round();
+        if !(1.0..=f64::from(u32::MAX)).contains(&rate) {
+            return None;
+        }
+        // In range, checked above.
+        let rate = rate as u32;
+        let float = format.mFormatID != kAudioFormatLinearPCM || format.mFormatFlags & kAudioFormatFlagIsFloat != 0;
+        Some((DeviceFormat { rate, bits }, float))
     }
 
     /// Gives the device back, if this process still holds it.
@@ -612,6 +844,65 @@ mod windows {
 }
 
 #[cfg(test)]
+mod physical {
+    use super::{Physical, pick_physical};
+
+    fn int(bits: u16, low: f64, high: f64) -> Physical {
+        Physical {
+            bits,
+            float: false,
+            channels: 2,
+            rates: (low, high),
+        }
+    }
+
+    #[test]
+    fn the_fewest_bits_that_carry_the_song() {
+        // The FiiO K3's: 16 and 32-bit integers, 44.1 to 384 kHz.
+        let k3 = [int(16, 44_100.0, 384_000.0), int(32, 44_100.0, 384_000.0)];
+        assert_eq!(pick_physical(&k3, 96_000, 2, 24), Some(1));
+        assert_eq!(pick_physical(&k3, 44_100, 2, 16), Some(0));
+        assert_eq!(pick_physical(&k3, 44_100, 2, 0), Some(0), "a depth not known: 16");
+        let display = [
+            int(16, 44_100.0, 192_000.0),
+            int(20, 44_100.0, 192_000.0),
+            int(24, 44_100.0, 192_000.0),
+        ];
+        assert_eq!(pick_physical(&display, 48_000, 2, 24), Some(2));
+        assert_eq!(
+            pick_physical(&display, 48_000, 2, 32),
+            Some(2),
+            "none carries 32: the most"
+        );
+    }
+
+    #[test]
+    fn only_integers_at_its_rate_and_channels() {
+        let float = Physical {
+            bits: 32,
+            float: true,
+            channels: 2,
+            rates: (44_100.0, 96_000.0),
+        };
+        assert_eq!(
+            pick_physical(&[float], 44_100, 2, 24),
+            None,
+            "a float one is left alone"
+        );
+        assert_eq!(float.carries(), 24);
+        let listed = [
+            int(24, 44_100.0, 48_000.0),
+            Physical {
+                channels: 1,
+                ..int(32, 44_100.0, 192_000.0)
+            },
+        ];
+        assert_eq!(pick_physical(&listed, 96_000, 2, 24), None, "no rate, no channels");
+        assert_eq!(pick_physical(&listed, 48_000, 2, 24), Some(0));
+    }
+}
+
+#[cfg(test)]
 mod probe {
     use super::*;
 
@@ -628,11 +919,16 @@ mod probe {
             let parsed = info.id.parse::<DeviceId>();
             let found = find(&settings).map(|device| name_of(&device));
             println!(
-                "{:?} id={:?} parses={} found={:?}",
+                "{:?} id={:?} parses={} found={:?} now={:?} formats={:?}",
                 info.name,
                 info.id,
                 parsed.is_ok(),
-                found
+                found,
+                info.now,
+                info.formats
+                    .iter()
+                    .map(|f| format!("{}/{}", f.rate, f.bits))
+                    .collect::<Vec<_>>()
             );
         }
     }

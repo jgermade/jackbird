@@ -3,7 +3,8 @@
 // 2026-12-15 08:50 UTC): starts the built service (sign-in on, its owner signed in), imports a Music of
 // 40 folders, each with two of two folders of songs, and drives Chromium (Playwright) at a phone's size
 // in the Files view: entering adds a page and slides to it, a page left keeps its scroll and is inert,
-// a bar's ‹, a swipe and the browser's back go back to a page as it was, the folder left is framed, a
+// a bar's ‹, a swipe and the browser's back go back to a page as it was, the folder left is framed, the
+// pages left stay ahead and a swipe forward enters them again (until another folder is entered), a
 // reload draws every page with each one's folder entered in view, a folder with nothing to enter goes
 // to Details, and a computer's size has one tree. Exits non-zero if any check fails.
 //
@@ -12,6 +13,9 @@
 // Needs the release service built with the page (`npm run build`, then `cargo build --release -p
 // jackbird-service`) and Playwright with its Chromium (`npm i --no-save playwright`, `npx playwright
 // install chromium`). The swipe is the row scrolled by script, not a finger: the hand check is on a phone.
+//
+// Its home (the service's data and the songs) goes once done; KEEP=1 keeps it, SHOTS=<folder> keeps the
+// screenshots elsewhere.
 
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -138,6 +142,7 @@ async function console_(method, route, body) {
           width: pager.clientWidth,
           left: Math.round(pager.scrollLeft),
           at: Math.round(pager.scrollLeft / pager.clientWidth),
+          open: pages.findIndex((one) => one.classList.contains("current")),
           pages: pages.map((one) => ({ top: Math.round(one.scrollTop), inert: one.inert, current: one.classList.contains("current"), bars: one.querySelectorAll(".level").length, rows: one.querySelectorAll(":scope > .tree > [role=treeitem], :scope > .tree > * > [role=treeitem]").length }))
         };
       });
@@ -178,19 +183,33 @@ async function console_(method, route, body) {
     await current.locator(".level").nth(1).locator(".back").click();
     now = await settled();
     await page.screenshot({ path: path.join(shots, "panels-3.png") });
-    check("a bar's ‹ goes back to the page that lists it", now.pages.length === 2 && now.at === 1, JSON.stringify(now));
+    check("a bar's ‹ goes back to the page that lists it, the two left still ahead", now.pages.length === 4 && now.at === 1 && now.open === 1 && now.pages[2].inert && now.pages[3].inert, JSON.stringify(now));
     check("that page is where it was left", now.pages[1].top === startTop, `scrollTop ${now.pages[1].top}, was ${startTop}`);
     const framed = await current.locator('[role="treeitem"].current', { hasText: "F20" }).count();
     check("the folder left is framed", framed === 1);
-    // In again, then a swipe back (the row scrolled by hand to the page at its left).
-    await tapRow("F20");
-    await settled();
-    await page.evaluate(() => {
-      const pager = document.querySelector(".pages.paging");
-      pager.scrollTo({ left: pager.clientWidth, behavior: "smooth" });
-    });
+    // A swipe forward (the row scrolled by hand to the page at its right): F20 entered again, its page
+    // as it was; another, and A too.
+    const swipeTo = (at) =>
+      page.evaluate((at) => {
+        const pager = document.querySelector(".pages.paging");
+        pager.scrollTo({ left: at * pager.clientWidth, behavior: "smooth" });
+      }, at);
+    await swipeTo(2);
     now = await settled();
-    check("a swipe back leaves the level, its page as it was", now.pages.length === 2 && now.at === 1 && now.pages[1].top === startTop, JSON.stringify(now));
+    check("a swipe forward enters the level ahead again", now.pages.length === 4 && now.at === 2 && now.open === 2 && now.pages[2].bars === 2 && !now.pages[2].inert && now.pages[3].inert, JSON.stringify(now));
+    await swipeTo(3);
+    now = await settled();
+    check("and the next one: three bars, nothing ahead", now.pages.length === 4 && now.at === 3 && now.open === 3 && now.pages[3].bars === 3, JSON.stringify(now));
+    // A swipe back two pages: both left, still ahead, Music's page as it was.
+    await swipeTo(1);
+    now = await settled();
+    check("a swipe back leaves the level, its page as it was", now.pages.length === 4 && now.at === 1 && now.open === 1 && now.pages[1].top === startTop, JSON.stringify(now));
+    // Another folder entered: nothing ahead any more.
+    await tapRow("F21");
+    now = await settled();
+    check("another folder entered: the pages ahead go", now.pages.length === 3 && now.at === 2 && now.open === 2, JSON.stringify(now));
+    await swipeTo(1);
+    await settled();
     // Two levels, then the last bar's ‹: back to F20's page, as it was.
     await tapRow("F20");
     await settled();
@@ -199,11 +218,11 @@ async function console_(method, route, body) {
     const keptTop = now.pages[2].top;
     await current.locator(".level").nth(2).locator(".back").click();
     now = await settled();
-    check("the last bar's ‹ goes back one page, as it was", now.pages.length === 3 && now.at === 2 && now.pages[2].top === keptTop && now.pages[1].top === startTop, JSON.stringify(now));
+    check("the last bar's ‹ goes back one page, as it was", now.pages.length === 4 && now.at === 2 && now.open === 2 && now.pages[2].top === keptTop && now.pages[1].top === startTop, JSON.stringify(now));
     // The browser's back (Android's) leaves the last level.
     await page.goBack();
     now = await settled();
-    check("the browser's back leaves the last level", now.pages.length === 2 && now.at === 1, JSON.stringify(now));
+    check("the browser's back leaves the last level", now.pages.length === 4 && now.at === 1 && now.open === 1, JSON.stringify(now));
     // A reload with levels open: every page there, the row at the last, each page showing its folder entered.
     await page.evaluate(() => (document.querySelector(".pages.paging > .page.current").scrollTop = 0));
     await tapRow("F33");
@@ -241,8 +260,13 @@ async function console_(method, route, body) {
     if (!checks.every(Boolean)) process.exitCode = 1;
   } finally {
     await browser.close();
+    const gone = new Promise((resolve) => (service.exitCode !== null ? resolve() : service.once("exit", resolve)));
     service.kill();
     sink.kill();
+    await Promise.race([gone, wait(5000)]);
+    // Its home goes (a library of songs, some 100 MB), unless kept to look into (KEEP).
+    if (process.env.KEEP) console.log(`kept: ${home}`);
+    else fs.rmSync(home, { recursive: true, force: true });
   }
 })().catch((error) => {
   console.error(error);

@@ -17,7 +17,9 @@
 use super::lookup::SOURCES;
 use super::rename::Direction;
 use super::{Library, player::Sound};
-use crate::domain::drop::{DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN};
+use crate::domain::drop::{
+    DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, current_drop_pattern,
+};
 use crate::domain::lookup::LookupSource;
 use crate::domain::output::OutputKind;
 use crate::domain::rename::RENAME_PRESETS;
@@ -71,6 +73,8 @@ pub struct Preferences {
     pub songs_in_folders: bool,
     /// The other views' tree shows the songs (off until turned on).
     pub songs_in_views: bool,
+    /// Artists' groups named with "The" last, "Beatles, The" (on until turned off); no tag changes.
+    pub articles_last: bool,
     /// The display spectrum's look.
     pub spectrum_look: SpectrumLook,
     /// How its peaks fall.
@@ -114,6 +118,7 @@ impl Default for Preferences {
             shown_views: default_shown(),
             songs_in_folders: false,
             songs_in_views: false,
+            articles_last: true,
             spectrum_look: SpectrumLook::default(),
             peak_fall: PeakFall::default(),
             auto_mini: true,
@@ -162,6 +167,8 @@ pub struct PreferencesChange {
     pub songs_in_folders: Option<bool>,
     /// The other views' tree shows the songs.
     pub songs_in_views: Option<bool>,
+    /// Artists' groups named with "The" last.
+    pub articles_last: Option<bool>,
     /// The spectrum's look.
     pub spectrum_look: Option<SpectrumLook>,
     /// How its peaks fall.
@@ -241,6 +248,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         shown_views: known_list(saved.get("shownViews"), &VIEW_ORDER).unwrap_or(default.shown_views),
         songs_in_folders: field(saved, "songsInFolders").unwrap_or(default.songs_in_folders),
         songs_in_views: field(saved, "songsInViews").unwrap_or(default.songs_in_views),
+        articles_last: field(saved, "articlesLast").unwrap_or(default.articles_last),
         spectrum_look: field(saved, "spectrumLook").unwrap_or(default.spectrum_look),
         peak_fall: field(saved, "peakFall").unwrap_or(default.peak_fall),
         auto_mini: field(saved, "autoMini").unwrap_or(default.auto_mini),
@@ -252,7 +260,9 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
-        drop_pattern: text(saved, "dropPattern").unwrap_or(default.drop_pattern),
+        drop_pattern: text(saved, "dropPattern")
+            .map(current_drop_pattern)
+            .unwrap_or(default.drop_pattern),
         drop_read_pattern: text(saved, "dropReadPattern").unwrap_or(default.drop_read_pattern),
         drop_compilation_pattern: text(saved, "dropCompilationPattern").unwrap_or(default.drop_compilation_pattern),
         lookup_sources: known_list(saved.get("lookupSources"), &SOURCES).unwrap_or(default.lookup_sources),
@@ -271,6 +281,7 @@ impl Preferences {
             show_view,
             songs_in_folders,
             songs_in_views,
+            articles_last,
             spectrum_look,
             peak_fall,
             auto_mini,
@@ -315,6 +326,9 @@ impl Preferences {
         }
         if let Some(on) = songs_in_views {
             self.songs_in_views = on;
+        }
+        if let Some(on) = articles_last {
+            self.articles_last = on;
         }
         if let Some(look) = spectrum_look {
             self.spectrum_look = look;

@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
   outputDevice: "mp3-manager.outputDevice",
   /** An Android phone's "Bit-perfect to a USB DAC" (E6b-D10). */
   phoneBitPerfect: "jackbird.phoneBitPerfect",
+  /** An Android phone's "jackbird's own player" (crates/audio through AAudio, in place of Media3's). */
+  phoneOwnPlayer: "jackbird.phoneOwnPlayer",
   /** The library pane's width beside the album sheet, in rem (src/helpers/split.ts). */
   splitWidth: "jackbird.splitWidth",
   /** The compact mode's state (src/helpers/compact.ts): whether it was on, its place, "on top". */
@@ -24,6 +26,8 @@ export const STORAGE_KEYS = {
   songsInFolders: "jackbird.songsInFolders",
   /** Whether the library shows the songs in its other views ("on" when it does; off by default). */
   songsInViews: "jackbird.songsInViews",
+  /** Whether the artists' groups are named with "The" last, "Beatles, The" ("off" when not; on by default). */
+  articlesLast: "jackbird.articlesLast",
   /** Whether the mini player opens by itself when the tab is left while playing ("off" when not; on by default: src/lib/compact.ts). */
   autoMini: "jackbird.autoMini",
   /** The library's views whose keys are shown, comma-separated (src/helpers/shown-views.ts). */
