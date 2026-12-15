@@ -296,6 +296,16 @@ fn track_number(text: &str) -> Option<u32> {
     text.split('/').next()?.trim().parse().ok()
 }
 
+/// A song's or an album's genres: `genre`, the first (as Subsonic's clients read one), and
+/// OpenSubsonic's `genres`, every one (`[{"name": …}]`); none when there are none.
+fn genres_into(value: &mut Value, genre: &str) {
+    let genres = jackbird_tags::genres(genre);
+    if let Some(first) = genres.first() {
+        value["genre"] = json!(first);
+        value["genres"] = json!(genres.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>());
+    }
+}
+
 fn year_of(text: &str) -> Option<u32> {
     text.get(..4)?.parse().ok()
 }
@@ -360,9 +370,7 @@ impl Catalogue {
         if let Some(year) = year_of(&fields.year) {
             value["year"] = json!(year);
         }
-        if !fields.genre.trim().is_empty() {
-            value["genre"] = json!(fields.genre.trim());
-        }
+        genres_into(&mut value, &fields.genre);
         if self.starred.contains(&song.path) {
             value["starred"] = json!(iso(song.changed));
         }
@@ -390,9 +398,7 @@ impl Catalogue {
             if let Some(year) = year_of(&fields.year) {
                 value["year"] = json!(year);
             }
-            if !fields.genre.trim().is_empty() {
-                value["genre"] = json!(fields.genre.trim());
-            }
+            genres_into(&mut value, &fields.genre);
         }
         value
     }
@@ -684,9 +690,10 @@ fn browse(catalogue: &Catalogue, method: &str, params: &Params) -> Response {
         }
         "getGenres" => {
             let mut genres: BTreeMap<String, usize> = BTreeMap::new();
+            // A song counts under each of its genres.
             for (_, fields) in &catalogue.songs {
-                if !fields.genre.trim().is_empty() {
-                    *genres.entry(fields.genre.trim().to_string()).or_default() += 1;
+                for genre in jackbird_tags::genres(&fields.genre) {
+                    *genres.entry(genre).or_default() += 1;
                 }
             }
             let list: Vec<Value> = genres

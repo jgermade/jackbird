@@ -143,6 +143,66 @@
       ]
     },
     {
+      "name": "puts the first of several genres",
+      "fn": "fillPattern",
+      "calls": [
+        [
+          [
+            "%genre%/%album%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": "Cool Jazz; Modal Jazz",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Cool Jazz/Kind of Blue"
+        ],
+        [
+          [
+            "%genre%",
+            {
+              "id": "Jazz/Kind of Blue/01 so what.mp3",
+              "name": "01 so what.mp3",
+              "relativePath": "Jazz/Kind of Blue/01 so what.mp3",
+              "metadata": {
+                "title": "So What",
+                "artist": "Miles Davis",
+                "album": "Kind of Blue",
+                "year": "1959",
+                "genre": " ; Bebop",
+                "trackNumber": "1/5",
+                "discNumber": "",
+                "albumArtist": "",
+                "compilation": "",
+                "composer": "",
+                "comment": "",
+                "lyrics": "",
+                "bpm": "",
+                "coverDataUrl": null
+              }
+            }
+          ],
+          "Bebop"
+        ]
+      ]
+    },
+    {
       "name": "pads the track number to the width it is given, and reads fields in any case",
       "fn": "fillPattern",
       "calls": [

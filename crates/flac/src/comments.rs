@@ -74,6 +74,15 @@ impl Comments {
             .collect()
     }
 
+    /// Every value of `key`, decoded leniently, in order.
+    pub fn values(&self, key: &str) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(|entry| key_is(entry, key))
+            .map(|entry| value_of(entry))
+            .collect()
+    }
+
     /// The first value of `key`, decoded leniently, if there is one.
     pub fn get(&self, key: &str) -> Option<String> {
         self.entries

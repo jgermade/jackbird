@@ -2,7 +2,8 @@
 
 use jackbird_id3::{
     self as id3, Comment, FileId, Frame, Picture, UserText, Version, decode_comment, decode_file_id, decode_picture,
-    decode_text, decode_user_text, encode_comment, encode_file_id, encode_picture, encode_text, encode_user_text,
+    decode_text, decode_user_text, encode_comment, encode_file_id, encode_picture, encode_text, encode_texts,
+    encode_user_text,
 };
 
 use crate::year::{self, Timestamp};
@@ -133,10 +134,26 @@ fn picture_id(version: Version) -> &'static str {
     if version == Version::V22 { "PIC" } else { "APIC" }
 }
 
-/// A frame's text values joined by `/`; `None` when its content cannot be read.
+/// A frame's text values joined by `/` (a genre's by `; `: they are genres apart, and `/` is in
+/// genres' names); `None` when its content cannot be read.
 fn text_of(version: Version, unsynchronised: bool, frame: &Frame) -> Option<String> {
     let content = frame.content(version, unsynchronised).ok()?;
-    Some(decode_text(&content).join("/"))
+    let values = decode_text(&content);
+    Some(if is_genre(&frame.id) {
+        values
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .collect::<Vec<_>>()
+            .join(crate::GENRE_SEPARATOR)
+    } else {
+        values.join("/")
+    })
+}
+
+/// Whether a frame holds the genre (`TCON`, v2.2's `TCO`).
+fn is_genre(id: &str) -> bool {
+    id == "TCON" || id == "TCO"
 }
 
 /// The frame a field is read from (the first readable one of its ids, in
@@ -367,6 +384,9 @@ pub(crate) fn write(
                 .into_iter()
                 .map(|(id, text)| make(id, encode_text(&text, version)))
                 .collect()
+        } else if *field == Field::Genre && version == Version::V24 {
+            // v2.4 holds several genres in one frame, one value each; v2.3 one text.
+            vec![make(family[0], encode_texts(&crate::genre::values(value)))]
         } else {
             vec![make(family[0], encode_text(value, version))]
         };

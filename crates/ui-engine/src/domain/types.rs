@@ -138,6 +138,10 @@ fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// What joins a song's genres in its genre text (`"Trip Hop; Downtempo"`), as `jackbird_tags`
+/// reads and writes them (`GENRE_SEPARATOR` there).
+pub const GENRE_SEPARATOR: &str = "; ";
+
 /// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
 /// A field a record kept before it existed reads as empty.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]

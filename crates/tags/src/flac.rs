@@ -70,7 +70,13 @@ fn fields_of(comments: &Comments) -> Fields {
         artist: get("ARTIST"),
         album: get("ALBUM"),
         year: comments.get("DATE").unwrap_or_else(|| get("YEAR")),
-        genre: get("GENRE"),
+        // Every GENRE, one genre each.
+        genre: comments
+            .values("GENRE")
+            .into_iter()
+            .filter(|value| !value.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(crate::GENRE_SEPARATOR),
         track: numbered(comments, ["TRACKNUMBER", "TRACKTOTAL", "TOTALTRACKS"]),
         disc: numbered(comments, ["DISCNUMBER", "DISCTOTAL", "TOTALDISCS"]),
         album_artist: comments.get("ALBUMARTIST").unwrap_or_else(|| get("ALBUM ARTIST")),
@@ -181,6 +187,21 @@ fn apply(comments: &mut Comments, field: Field, value: &str) {
                 "ALBUMARTIST"
             };
             set_first(comments, key, value);
+        }
+        // One GENRE a genre: the first where the first was, the others after it.
+        Field::Genre => {
+            let values = crate::genre::values(value);
+            set_first(comments, all[0], values[0]);
+            let first = comments.positions(all[0])[0];
+            let others: Vec<usize> = comments.positions(all[0]).into_iter().skip(1).collect();
+            for index in others.into_iter().rev() {
+                comments.entries.remove(index);
+            }
+            let written =
+                String::from_utf8_lossy(meta::key(&comments.entries[first]).unwrap_or(all[0].as_bytes())).into_owned();
+            for (offset, value) in values[1..].iter().enumerate() {
+                comments.entries.insert(first + 1 + offset, entry(&written, value));
+            }
         }
         _ => set_first(comments, all[0], value),
     }

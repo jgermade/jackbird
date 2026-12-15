@@ -30,6 +30,17 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     for name in ["mp3-v24-padded.mp3", "flac-full.flac"] {
         std::fs::copy(fixtures.join(name), folder.join(name)).unwrap();
     }
+    // The FLAC with two genres (one GENRE each), the MP3 with one ("Jazz").
+    let flac = std::fs::read(folder.join("flac-full.flac")).unwrap();
+    let two = jackbird_tags::Edit {
+        genre: Some("Jazz; Bebop".into()),
+        ..jackbird_tags::Edit::default()
+    };
+    std::fs::write(
+        folder.join("flac-full.flac"),
+        jackbird_tags::write(&flac, &two).unwrap(),
+    )
+    .unwrap();
     library
         .import_folder(&folder, "Music", "owner", None, |_, _| ())
         .unwrap();
@@ -110,6 +121,29 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     assert_eq!(song["song"]["albumId"], album_id.as_str());
     let everything = rest(&app, &with("search3", "&query=%22%22&songCount=100")).await;
     assert_eq!(everything["searchResult3"]["song"].as_array().unwrap().len(), 2);
+    // Each song's genres, the first as `genre`; a song counts under each of its genres.
+    let mut genres: Vec<Value> = everything["searchResult3"]["song"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|song| json!([song["genre"], song["genres"]]))
+        .collect();
+    genres.sort_by_key(|pair| pair[1].as_array().map_or(0, Vec::len));
+    assert_eq!(
+        genres,
+        [
+            json!(["Jazz", [{ "name": "Jazz" }]]),
+            json!(["Jazz", [{ "name": "Jazz" }, { "name": "Bebop" }]])
+        ]
+    );
+    let listed = rest(&app, &with("getGenres", "")).await;
+    assert_eq!(
+        listed["genres"]["genre"],
+        json!([
+            { "value": "Bebop", "songCount": 1, "albumCount": 0 },
+            { "value": "Jazz", "songCount": 2, "albumCount": 0 }
+        ])
+    );
     let newest = rest(&app, &with("getAlbumList2", "&type=newest&size=5")).await;
     assert!(!newest["albumList2"]["album"].as_array().unwrap().is_empty());
 

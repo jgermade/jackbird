@@ -18,6 +18,7 @@
 
 mod audio;
 mod flac;
+mod genre;
 mod mp3;
 mod mp4;
 pub mod mpeg;
@@ -27,6 +28,7 @@ mod year;
 use std::fmt;
 
 pub use audio::{AUDIO_PROBE, Audio, audio};
+pub use genre::{GENRE_SEPARATOR, genres};
 pub use jackbird_id3::genre_name;
 pub use region::{FIRST_HEAD, FileLayout, Layout, TAIL_LEN, audio_region, format_of, layout};
 
@@ -126,7 +128,8 @@ pub struct Fields {
     pub album: String,
     /// The year, or a date, as the file holds it.
     pub year: String,
-    /// The genre, as the file holds it (`(17)` included).
+    /// The genres, as the file holds them (`(17)` included), several joined by
+    /// [`GENRE_SEPARATOR`]: FLAC's every `GENRE`, ID3v2.4's every value ([`genres`] lists them).
     pub genre: String,
     /// The track number, `n` or `n/total`.
     pub track: String,
@@ -287,7 +290,8 @@ pub struct Edit {
     pub album: Option<String>,
     /// The new year: `yyyy`, `yyyy-MM` or `yyyy-MM-dd` (and v2.4's times) for MP3; any text for FLAC.
     pub year: Option<String>,
-    /// The new genre.
+    /// The new genres, several joined by `;`: one `GENRE` each in FLAC, one value each in
+    /// ID3v2.4's `TCON`, one text (`"A; B"`) where the format holds one.
     pub genre: Option<String>,
     /// The new track number.
     pub track: Option<String>,
@@ -500,8 +504,17 @@ pub fn write_head(head: &[u8], layout: &FileLayout, edit: &Edit) -> Result<Splic
     let mut changes = Vec::new();
     for field in Field::ALL {
         if let Some(value) = edit.get(field).filter(|value| *value != current.fields.get(field)) {
-            changes.push((field, value.to_owned()));
-            wanted.set(field, value.to_owned());
+            // Genres as they read back: each trimmed, joined by `; `.
+            let value = if field == Field::Genre {
+                genre::joined(value)
+            } else {
+                value.to_owned()
+            };
+            if value == current.fields.get(field) {
+                continue;
+            }
+            changes.push((field, value.clone()));
+            wanted.set(field, value);
         }
     }
     let cover = match &edit.cover {
