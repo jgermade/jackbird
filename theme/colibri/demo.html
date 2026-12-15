@@ -147,6 +147,21 @@
     { id: "folders", label: "Folders", icon: ICONS.folder },
     { id: "lists", label: "Lists", icon: ICONS.lists }
   ]
+  // Buscar's screen: what Explore was (genres, the latest albums, artists) until something is typed,
+  // then what matches it. A second tap on its tab focuses the field.
+  const GENRES = ["Jazz", "Modal jazz", "Jazz fusion", "Hard bop", "Post-bop", "Free jazz", "Cool jazz"]
+  const SONGS = [
+    ...BREW_DISCS.flatMap((disc) => disc.tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew" }))),
+    ...BLUE_DISCS[0].tracks.map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue" }))
+  ]
+  let phoneQuery: string = ""
+  let searchFocus: number = 0
+  let searchPlace: string = "search"
+  $: needle = phoneQuery.trim().toLowerCase()
+  $: foundArtists = needle ? ARTISTS.filter((one) => one.name.toLowerCase().includes(needle)) : []
+  $: foundAlbums = needle ? SERVER_ALBUMS.filter((one) => `${one.title} ${one.artist}`.toLowerCase().includes(needle)) : []
+  $: foundSongs = needle ? SONGS.filter((one) => one.title.toLowerCase().includes(needle)).slice(0, 6) : []
+  $: nothingFound = needle && !foundArtists.length && !foundAlbums.length && !foundSongs.length
   const PLACES = [
     { id: "mine", label: "My music", icon: ICONS.library },
     { id: "lists", label: "Lists", icon: ICONS.lists },
@@ -495,7 +510,7 @@
   <section class="section" aria-labelledby="h-screens">
     <div class="head">
       <h2 id="h-screens">Screens</h2>
-      <p>The concept's screens put together from the components alone: a phone's catalogues, a server, a folder and an album; the desktop's artist page. The layout around them is T2's.</p>
+      <p>The concept's screens put together from the components alone: a phone's catalogues, its search, a server, a folder and an album; the desktop's artist page. The layout around them is T2's.</p>
     </div>
 
     <div class="phones">
@@ -515,6 +530,50 @@
           </div>
         </div>
         <figcaption class="mm-legend">My music · the catalogues</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird /></span>
+          <ScreenHeader title="Search"></ScreenHeader>
+          <div class="device-body search-body">
+            <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="phoneQuery" :focusKey="searchFocus" @input="phoneQuery = $event.detail" @clear="phoneQuery = ''" />
+            <div :if="!needle" class="found">
+              <h3>Genres</h3>
+              <div class="chips">
+                <Chip :each="one in GENRES" :key="one" button @click="phoneQuery = one">{{ one }}</Chip>
+              </div>
+              <h3>Latest albums</h3>
+              <div class="tiles">
+                <AlbumTile :each="album in SERVER_ALBUMS.slice(0, 4)" :key="album.id" :title="album.title" :artist="album.artist" :cover="album.cover" :meta="album.year" :playLabel="`Play ${album.title}`" />
+              </div>
+              <h3>Artists</h3>
+              <div class="rows">
+                <NavRow :each="one in ARTISTS" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round />
+              </div>
+            </div>
+            <div :if="needle" class="found">
+              <h3 :if="foundArtists.length">Artists</h3>
+              <div :if="foundArtists.length" class="rows">
+                <NavRow :each="one in foundArtists" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round />
+              </div>
+              <h3 :if="foundAlbums.length">Albums</h3>
+              <div :if="foundAlbums.length" class="rows">
+                <NavRow :each="album in foundAlbums" :key="album.id" :label="album.title" :meta="album.year" :picture="album.cover" />
+              </div>
+              <h3 :if="foundSongs.length">Songs</h3>
+              <div :if="foundSongs.length" class="tracks">
+                <TrackRow :each="song in foundSongs" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :playing="song.id === playingId" :paused="paused" @play="playId(song.id)" />
+              </div>
+              <p :if="nothingFound" class="none">Nothing matches “{{ phoneQuery }}”.</p>
+            </div>
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <TabBar label="jackbird" :items="PLACES" :model="searchPlace" @change="searchPlace = $event.detail" @again="searchFocus = searchFocus + 1" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">Search · what Explore was until something is typed; a second tap on its tab focuses the field</figcaption>
       </figure>
 
       <figure class="screen">
@@ -735,6 +794,10 @@
   .device > .device-foot { position: absolute; right: 0; bottom: 0; left: 0; display: grid; }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); }
   .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
+  .found { display: grid; align-content: start; gap: var(--mm-space-3); }
+  .found h3 { margin: var(--mm-space-2) 0 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .found .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .found .none { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); text-align: center; }
 
   /* The compact window's size (src/helpers/compact.ts, COMPACT). */
   .pip {

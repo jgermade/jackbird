@@ -1,5 +1,5 @@
 <script :setup="{ items = [], model = null, label = '' }: Props" lang="ts">
-  // The bottom bar of a phone: Colibrí's four places (Mi música, Buscar, Listas, Explorar), each an
+  // The bottom bar of a phone: Colibrí's four places (Mi música, Listas, Buscar, Cola), each an
   // icon over its name, the one in view in the orange and underlined. Its ground is `--mm-bar`
   // (white with a slight gradient in Colibrí), opaque: the mini player above it is the glass.
   // Clear of the home indicator (the safe area's inset).
@@ -7,7 +7,8 @@
   //   <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
   //
   // An item is `{ id, label, icon }`, `icon` an SVG path on a 16 × 16 grid (theme/colibri/icons.ts).
-  // The choice goes up as `change` with its id; the place in view is `aria-current`.
+  // The choice goes up as `change` with its id; the place in view is `aria-current`. A tap on the
+  // place already in view goes up as `again` with its id instead (Buscar focuses its field on it).
   //
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -17,7 +18,7 @@
 </script>
 
 <nav class="tab-bar" :aria-label="label || null">
-  <button :each="item in items" :key="item.id" type="button" class="place" :class.on="item.id === model" :aria-current="item.id === model ? 'page' : null" @click="$emit('change', item.id)">
+  <button :each="item in items" :key="item.id" type="button" class="place" :class.on="item.id === model" :aria-current="item.id === model ? 'page' : null" @click="$emit(item.id === model ? 'again' : 'change', item.id)">
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="item.icon" /></svg>
     <span>{{ item.label }}</span>
     <i aria-hidden="true"></i>

@@ -1,16 +1,17 @@
-<script :setup="{ model = '', placeholder = '', label = '', clearLabel = '' }: Props" lang="ts">
+<script :setup="{ model = '', placeholder = '', label = '', clearLabel = '', focusKey = 0 }: Props" lang="ts">
   // The search field: a rounded well with a magnifier, always there at the top of Colibrí's sidebar
   // and Buscar's screen; × clears it while it has text. `input` is emitted as it is typed (the
   // text), `clear` when × is pressed (the field keeps its focus), and Escape clears it too.
   //
   //   <SearchField label="Search" placeholder="Artists, albums, songs" :model="query" @input="query = $event.detail" @clear="query = ''" />
   //
-  // `label` names it for a screen reader; `clearLabel` names ×.
+  // `label` names it for a screen reader; `clearLabel` names ×. Each new value of `focusKey` (a
+  // count its owner raises) puts the focus in it, as a second tap on Buscar's tab does.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { model?: string; placeholder?: string; label?: string; clearLabel?: string }
+  type Props = { model?: string; placeholder?: string; label?: string; clearLabel?: string; focusKey?: number }
 
   const { ICONS } = await import("../icons")
 
@@ -19,6 +20,11 @@
     $emit("clear")
     ;($self("input") as HTMLInputElement | null)?.focus()
   }
+  const focusOn = (asked: unknown) => {
+    if (!Number(asked)) return
+    ;($self("input") as HTMLInputElement | null)?.focus()
+  }
+  $: focusOn(focusKey)
   const key = (event: KeyboardEvent) => {
     if (event.key === "Escape" && model) {
       event.preventDefault()
