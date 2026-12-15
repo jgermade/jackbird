@@ -3496,6 +3496,57 @@ class SearchResult {
           cover == other.cover;
 }
 
+/// One suggestion of the search's (`SearchSuggestion`).
+class SearchSuggestion {
+  /// The query once taken.
+  final String query;
+
+  /// What it writes.
+  final String text;
+
+  /// What it shows; empty for a filter's name.
+  final String label;
+
+  /// Which filter.
+  final SuggestionKind kind;
+
+  /// A filter's name, not a value.
+  final bool name;
+
+  /// How many songs it finds.
+  final int? count;
+
+  const SearchSuggestion({
+    required this.query,
+    required this.text,
+    required this.label,
+    required this.kind,
+    required this.name,
+    this.count,
+  });
+
+  @override
+  int get hashCode =>
+      query.hashCode ^
+      text.hashCode ^
+      label.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchSuggestion &&
+          runtimeType == other.runtimeType &&
+          query == other.query &&
+          text == other.text &&
+          label == other.label &&
+          kind == other.kind &&
+          name == other.name &&
+          count == other.count;
+}
+
 /// What the query finds in the active root.
 class SearchView {
   /// What was searched.
@@ -3513,12 +3564,16 @@ class SearchView {
   /// How many songs answer.
   final int total;
 
+  /// What the filter being written can be, or the filters a word begins.
+  final List<SearchSuggestion> suggestions;
+
   const SearchView({
     required this.query,
     required this.artists,
     required this.albums,
     required this.results,
     required this.total,
+    required this.suggestions,
   });
 
   @override
@@ -3527,7 +3582,8 @@ class SearchView {
       artists.hashCode ^
       albums.hashCode ^
       results.hashCode ^
-      total.hashCode;
+      total.hashCode ^
+      suggestions.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3538,7 +3594,8 @@ class SearchView {
           artists == other.artists &&
           albums == other.albums &&
           results == other.results &&
-          total == other.total;
+          total == other.total &&
+          suggestions == other.suggestions;
 }
 
 @freezed
@@ -3936,6 +3993,21 @@ enum SpectrumLook {
 
   /// Thin lines.
   lines,
+}
+
+/// Which filter a suggestion is of (`SuggestionKind`).
+enum SuggestionKind {
+  /// A tempo.
+  bpm,
+
+  /// A key.
+  key,
+
+  /// A genre.
+  genre,
+
+  /// A style.
+  style,
 }
 
 /// What a drop's root is.

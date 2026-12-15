@@ -3980,6 +3980,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SearchSuggestion> dco_decode_list_search_suggestion(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_search_suggestion).toList();
+  }
+
+  @protected
   List<SensorShown> dco_decode_list_sensor_shown(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_sensor_shown).toList();
@@ -5378,17 +5384,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SearchSuggestion dco_decode_search_suggestion(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return SearchSuggestion(
+      query: dco_decode_String(arr[0]),
+      text: dco_decode_String(arr[1]),
+      label: dco_decode_String(arr[2]),
+      kind: dco_decode_suggestion_kind(arr[3]),
+      name: dco_decode_bool(arr[4]),
+      count: dco_decode_opt_box_autoadd_u_32(arr[5]),
+    );
+  }
+
+  @protected
   SearchView dco_decode_search_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return SearchView(
       query: dco_decode_String(arr[0]),
       artists: dco_decode_list_search_group(arr[1]),
       albums: dco_decode_list_search_group(arr[2]),
       results: dco_decode_list_search_result(arr[3]),
       total: dco_decode_u_32(arr[4]),
+      suggestions: dco_decode_list_search_suggestion(arr[5]),
     );
   }
 
@@ -5600,6 +5623,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SpectrumLook dco_decode_spectrum_look(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return SpectrumLook.values[raw as int];
+  }
+
+  @protected
+  SuggestionKind dco_decode_suggestion_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SuggestionKind.values[raw as int];
   }
 
   @protected
@@ -8515,6 +8544,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SearchSuggestion> sse_decode_list_search_suggestion(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SearchSuggestion>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_search_suggestion(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -10505,6 +10548,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SearchSuggestion sse_decode_search_suggestion(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_query = sse_decode_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_kind = sse_decode_suggestion_kind(deserializer);
+    var var_name = sse_decode_bool(deserializer);
+    var var_count = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return SearchSuggestion(
+      query: var_query,
+      text: var_text,
+      label: var_label,
+      kind: var_kind,
+      name: var_name,
+      count: var_count,
+    );
+  }
+
+  @protected
   SearchView sse_decode_search_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_query = sse_decode_String(deserializer);
@@ -10512,12 +10574,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_albums = sse_decode_list_search_group(deserializer);
     var var_results = sse_decode_list_search_result(deserializer);
     var var_total = sse_decode_u_32(deserializer);
+    var var_suggestions = sse_decode_list_search_suggestion(deserializer);
     return SearchView(
       query: var_query,
       artists: var_artists,
       albums: var_albums,
       results: var_results,
       total: var_total,
+      suggestions: var_suggestions,
     );
   }
 
@@ -10724,6 +10788,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return SpectrumLook.values[inner];
+  }
+
+  @protected
+  SuggestionKind sse_decode_suggestion_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return SuggestionKind.values[inner];
   }
 
   @protected
@@ -13534,6 +13605,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_search_suggestion(
+    List<SearchSuggestion> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_search_suggestion(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_sensor_shown(
     List<SensorShown> self,
     SseSerializer serializer,
@@ -15210,6 +15293,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_search_suggestion(
+    SearchSuggestion self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.query, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_suggestion_kind(self.kind, serializer);
+    sse_encode_bool(self.name, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.count, serializer);
+  }
+
+  @protected
   void sse_encode_search_view(SearchView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.query, serializer);
@@ -15217,6 +15314,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_search_group(self.albums, serializer);
     sse_encode_list_search_result(self.results, serializer);
     sse_encode_u_32(self.total, serializer);
+    sse_encode_list_search_suggestion(self.suggestions, serializer);
   }
 
   @protected
@@ -15362,6 +15460,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void sse_encode_spectrum_look(SpectrumLook self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_suggestion_kind(
+    SuggestionKind self,
+    SseSerializer serializer,
+  ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }

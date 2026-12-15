@@ -12,18 +12,22 @@ import { $computed, $reactive } from "jq79";
 import { Opaque } from "./opaque";
 import { ui } from "./ui";
 import { act, shelf } from "./ui-engine/library";
-import type { SearchGroup, SearchResult } from "./ui-engine/library-wire";
+import type {
+  SearchGroup,
+  SearchResult,
+  SearchSuggestion,
+} from "./ui-engine/library-wire";
 import { library } from "./library";
 import { goToGroup, revealTrack } from "./workspace";
 
-export type { SearchGroup, SearchResult };
+export type { SearchGroup, SearchResult, SearchSuggestion };
 
 /** As many results as are drawn: past them, the count says how many more (the engine's `SEARCH_LIMIT`). */
 export const SEARCH_LIMIT = 200;
 
 export const search = $reactive({
   open: false,
-  query: ""
+  query: "",
 });
 
 /** What was typed, given to the engine (crates/ui-engine/src/library/find.rs), which searches the active root. */
@@ -32,14 +36,28 @@ export function setQuery(query: string): void {
   act({ type: "search", query });
 }
 
-type Found = { artists: SearchGroup[]; albums: SearchGroup[]; results: SearchResult[]; total: number };
-const NOTHING: Found = { artists: [], albums: [], results: [], total: 0 };
+type Found = {
+  artists: SearchGroup[];
+  albums: SearchGroup[];
+  results: SearchResult[];
+  total: number;
+  suggestions: SearchSuggestion[];
+};
+const NOTHING: Found = {
+  artists: [],
+  albums: [],
+  results: [],
+  total: 0,
+  suggestions: [],
+};
 
 /** What the query finds in the open tab: a few artists and albums, the first songs, and how many songs in all. */
 export const searchResults = $computed((): Opaque<Found> => {
   const found = shelf.found.data;
   // What the engine found for another query (one typed since, on its way): nothing yet.
-  return found.query === search.query && search.query.trim() ? shelf.found : new Opaque(NOTHING);
+  return found.query === search.query && search.query.trim()
+    ? shelf.found
+    : new Opaque(NOTHING);
 });
 
 /** Opens the search, as it was left (its query kept, to go on from it). */

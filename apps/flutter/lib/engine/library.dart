@@ -47,7 +47,17 @@ class LibraryModel extends ChangeNotifier {
   Notice notice = const Notice();
 
   /// What the search finds in the active root.
-  SearchView found = SearchView(query: '', artists: const [], albums: const [], results: const [], total: 0);
+  SearchView found = SearchView(
+    query: '',
+    artists: const [],
+    albums: const [],
+    results: const [],
+    total: 0,
+    suggestions: const [],
+  );
+
+  /// A query the search's field takes (a suggestion chosen under it): set, then emptied by it.
+  final searchTaken = ValueNotifier<String?>(null);
 
   /// The root the shelf is of.
   String? shelfRoot;

@@ -28,6 +28,7 @@ pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
 pub use jackbird_ui_engine::domain::roles::Role;
 pub use jackbird_ui_engine::domain::scope::Crumb;
+pub use jackbird_ui_engine::domain::suggest::{SearchSuggestion, SuggestionKind};
 pub use jackbird_ui_engine::domain::transition::Transition;
 pub use jackbird_ui_engine::domain::types::AudioProps;
 pub use jackbird_ui_engine::domain::types::Classification;
@@ -662,6 +663,38 @@ pub struct _SearchView {
     pub results: Vec<SearchResult>,
     /// How many songs answer.
     pub total: u32,
+    /// What the filter being written can be, or the filters a word begins.
+    pub suggestions: Vec<SearchSuggestion>,
+}
+
+/// One suggestion of the search's (`SearchSuggestion`).
+#[frb(mirror(SearchSuggestion))]
+pub struct _SearchSuggestion {
+    /// The query once taken.
+    pub query: String,
+    /// What it writes.
+    pub text: String,
+    /// What it shows; empty for a filter's name.
+    pub label: String,
+    /// Which filter.
+    pub kind: SuggestionKind,
+    /// A filter's name, not a value.
+    pub name: bool,
+    /// How many songs it finds.
+    pub count: Option<u32>,
+}
+
+/// Which filter a suggestion is of (`SuggestionKind`).
+#[frb(mirror(SuggestionKind))]
+pub enum _SuggestionKind {
+    /// A tempo.
+    Bpm,
+    /// A key.
+    Key,
+    /// A genre.
+    Genre,
+    /// A style.
+    Style,
 }
 
 /// A song of a group of copies.

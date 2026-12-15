@@ -631,6 +631,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SearchResult> dco_decode_list_search_result(dynamic raw);
 
   @protected
+  List<SearchSuggestion> dco_decode_list_search_suggestion(dynamic raw);
+
+  @protected
   List<SensorShown> dco_decode_list_sensor_shown(dynamic raw);
 
   @protected
@@ -1021,6 +1024,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchResult dco_decode_search_result(dynamic raw);
 
   @protected
+  SearchSuggestion dco_decode_search_suggestion(dynamic raw);
+
+  @protected
   SearchView dco_decode_search_view(dynamic raw);
 
   @protected
@@ -1070,6 +1076,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SpectrumLook dco_decode_spectrum_look(dynamic raw);
+
+  @protected
+  SuggestionKind dco_decode_suggestion_kind(dynamic raw);
 
   @protected
   TargetKind dco_decode_target_kind(dynamic raw);
@@ -1796,6 +1805,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SearchSuggestion> sse_decode_list_search_suggestion(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer);
 
   @protected
@@ -2258,6 +2272,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchResult sse_decode_search_result(SseDeserializer deserializer);
 
   @protected
+  SearchSuggestion sse_decode_search_suggestion(SseDeserializer deserializer);
+
+  @protected
   SearchView sse_decode_search_view(SseDeserializer deserializer);
 
   @protected
@@ -2307,6 +2324,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SpectrumLook sse_decode_spectrum_look(SseDeserializer deserializer);
+
+  @protected
+  SuggestionKind sse_decode_suggestion_kind(SseDeserializer deserializer);
 
   @protected
   TargetKind sse_decode_target_kind(SseDeserializer deserializer);
@@ -3263,6 +3283,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_search_suggestion(
+    List<SearchSuggestion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sensor_shown(
     List<SensorShown> self,
     SseSerializer serializer,
@@ -3827,6 +3853,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_result(SearchResult self, SseSerializer serializer);
 
   @protected
+  void sse_encode_search_suggestion(
+    SearchSuggestion self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
 
   @protected
@@ -3879,6 +3911,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_spectrum_look(SpectrumLook self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_suggestion_kind(
+    SuggestionKind self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_target_kind(TargetKind self, SseSerializer serializer);

@@ -41,6 +41,7 @@ pub mod snapshot;
 pub mod spectrum;
 pub mod split;
 pub mod stream_info;
+pub mod suggest;
 pub mod track_facts;
 pub mod track_id;
 pub mod tracks;

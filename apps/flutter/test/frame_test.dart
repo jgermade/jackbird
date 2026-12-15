@@ -366,6 +366,7 @@ void main() {
         ),
       ],
       total: 1,
+      suggestions: [],
     ),
   );
 

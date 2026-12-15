@@ -1910,6 +1910,24 @@ fn the_search_filters_by_tempo_key_genre_and_style() {
     );
     assert_eq!(ids(&mut library, "bpm:80- top").1, 0);
     assert_eq!(ids(&mut library, "key:9A").1, 0);
+    // A filter being written: suggested, not searched; the words before it still are.
+    let output = search(&mut library, "key:");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.total, 0);
+    let texts: Vec<&str> = view.suggestions.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(texts, vec!["key:8A"]);
+    assert_eq!(view.suggestions[0].count, Some(1));
+    let output = search(&mut library, "top bpm:");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.total, 1, "top.mp3, by its words");
+    // The bands of the songs the filters let through (the words do not narrow them): 90 is in
+    // two, 124 in one.
+    let bands: Vec<&str> = view.suggestions.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(bands, vec!["bpm:-90", "bpm:90-110", "bpm:110-125"]);
+    assert_eq!(
+        searched(&search(&mut library, "a sty")).unwrap().suggestions[0].query,
+        "a style:"
+    );
 }
 
 #[test]

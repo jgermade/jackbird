@@ -2215,12 +2215,22 @@ const _: fn() = || {
         let _: Option<String> = SearchResult.cover;
     }
     {
+        let SearchSuggestion = None::<crate::api::library_wire::SearchSuggestion>.unwrap();
+        let _: String = SearchSuggestion.query;
+        let _: String = SearchSuggestion.text;
+        let _: String = SearchSuggestion.label;
+        let _: crate::api::library_wire::SuggestionKind = SearchSuggestion.kind;
+        let _: bool = SearchSuggestion.name;
+        let _: Option<u32> = SearchSuggestion.count;
+    }
+    {
         let SearchView = None::<crate::api::library_wire::SearchView>.unwrap();
         let _: String = SearchView.query;
         let _: Vec<crate::api::library_wire::SearchGroup> = SearchView.artists;
         let _: Vec<crate::api::library_wire::SearchGroup> = SearchView.albums;
         let _: Vec<crate::api::library_wire::SearchResult> = SearchView.results;
         let _: u32 = SearchView.total;
+        let _: Vec<crate::api::library_wire::SearchSuggestion> = SearchView.suggestions;
     }
     match None::<crate::api::library_wire::ServerAct>.unwrap() {
         crate::api::library_wire::ServerAct::LoadSharing => {}
@@ -4970,6 +4980,18 @@ impl SseDecode for Vec<crate::api::library_wire::SearchResult> {
     }
 }
 
+impl SseDecode for Vec<crate::api::library_wire::SearchSuggestion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library_wire::SearchSuggestion>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::library::SensorShown> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7160,6 +7182,26 @@ impl SseDecode for crate::api::library_wire::SearchResult {
     }
 }
 
+impl SseDecode for crate::api::library_wire::SearchSuggestion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_query = <String>::sse_decode(deserializer);
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_kind = <crate::api::library_wire::SuggestionKind>::sse_decode(deserializer);
+        let mut var_name = <bool>::sse_decode(deserializer);
+        let mut var_count = <Option<u32>>::sse_decode(deserializer);
+        return crate::api::library_wire::SearchSuggestion {
+            query: var_query,
+            text: var_text,
+            label: var_label,
+            kind: var_kind,
+            name: var_name,
+            count: var_count,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::SearchView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7168,12 +7210,14 @@ impl SseDecode for crate::api::library_wire::SearchView {
         let mut var_albums = <Vec<crate::api::library_wire::SearchGroup>>::sse_decode(deserializer);
         let mut var_results = <Vec<crate::api::library_wire::SearchResult>>::sse_decode(deserializer);
         let mut var_total = <u32>::sse_decode(deserializer);
+        let mut var_suggestions = <Vec<crate::api::library_wire::SearchSuggestion>>::sse_decode(deserializer);
         return crate::api::library_wire::SearchView {
             query: var_query,
             artists: var_artists,
             albums: var_albums,
             results: var_results,
             total: var_total,
+            suggestions: var_suggestions,
         };
     }
 }
@@ -7427,6 +7471,20 @@ impl SseDecode for crate::api::library_wire::SpectrumLook {
             0 => crate::api::library_wire::SpectrumLook::Segments,
             1 => crate::api::library_wire::SpectrumLook::Lines,
             _ => unreachable!("Invalid variant for SpectrumLook: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::SuggestionKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::SuggestionKind::Bpm,
+            1 => crate::api::library_wire::SuggestionKind::Key,
+            2 => crate::api::library_wire::SuggestionKind::Genre,
+            3 => crate::api::library_wire::SuggestionKind::Style,
+            _ => unreachable!("Invalid variant for SuggestionKind: {}", inner),
         };
     }
 }
@@ -11234,6 +11292,31 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Sear
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::SearchSuggestion> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.query.into_into_dart().into_dart(),
+            self.0.text.into_into_dart().into_dart(),
+            self.0.label.into_into_dart().into_dart(),
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::SearchSuggestion>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::SearchSuggestion>>
+    for crate::api::library_wire::SearchSuggestion
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::SearchSuggestion> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::SearchView> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -11242,6 +11325,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Sear
             self.0.albums.into_into_dart().into_dart(),
             self.0.results.into_into_dart().into_dart(),
             self.0.total.into_into_dart().into_dart(),
+            self.0.suggestions.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11572,6 +11656,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Spec
     for crate::api::library_wire::SpectrumLook
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::SpectrumLook> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::SuggestionKind> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::SuggestionKind::Bpm => 0.into_dart(),
+            crate::api::library_wire::SuggestionKind::Key => 1.into_dart(),
+            crate::api::library_wire::SuggestionKind::Genre => 2.into_dart(),
+            crate::api::library_wire::SuggestionKind::Style => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::SuggestionKind>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::SuggestionKind>>
+    for crate::api::library_wire::SuggestionKind
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::SuggestionKind> {
         self.into()
     }
 }
@@ -13940,6 +14047,16 @@ impl SseEncode for Vec<crate::api::library_wire::SearchResult> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library_wire::SearchSuggestion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library_wire::SearchSuggestion>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library::SensorShown> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -15728,6 +15845,18 @@ impl SseEncode for crate::api::library_wire::SearchResult {
     }
 }
 
+impl SseEncode for crate::api::library_wire::SearchSuggestion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.query, serializer);
+        <String>::sse_encode(self.text, serializer);
+        <String>::sse_encode(self.label, serializer);
+        <crate::api::library_wire::SuggestionKind>::sse_encode(self.kind, serializer);
+        <bool>::sse_encode(self.name, serializer);
+        <Option<u32>>::sse_encode(self.count, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library_wire::SearchView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -15736,6 +15865,7 @@ impl SseEncode for crate::api::library_wire::SearchView {
         <Vec<crate::api::library_wire::SearchGroup>>::sse_encode(self.albums, serializer);
         <Vec<crate::api::library_wire::SearchResult>>::sse_encode(self.results, serializer);
         <u32>::sse_encode(self.total, serializer);
+        <Vec<crate::api::library_wire::SearchSuggestion>>::sse_encode(self.suggestions, serializer);
     }
 }
 
@@ -15917,6 +16047,24 @@ impl SseEncode for crate::api::library_wire::SpectrumLook {
             match self {
                 crate::api::library_wire::SpectrumLook::Segments => 0,
                 crate::api::library_wire::SpectrumLook::Lines => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::library_wire::SuggestionKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::SuggestionKind::Bpm => 0,
+                crate::api::library_wire::SuggestionKind::Key => 1,
+                crate::api::library_wire::SuggestionKind::Genre => 2,
+                crate::api::library_wire::SuggestionKind::Style => 3,
                 _ => {
                     unimplemented!("");
                 }

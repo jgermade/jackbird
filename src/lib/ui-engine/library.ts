@@ -222,6 +222,7 @@ export const shelf = $reactive({
     albums: [],
     results: [],
     total: 0,
+    suggestions: [],
   }),
 });
 

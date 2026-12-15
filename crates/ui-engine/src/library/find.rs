@@ -9,6 +9,7 @@ use crate::domain::filters::{parse_query, passes};
 use crate::domain::format::format_duration;
 use crate::domain::formats::{codec_family, codec_label};
 use crate::domain::search::{Indexed, Searchable, query_words, rank_indexed, search_index};
+use crate::domain::suggest::{SearchSuggestion, searched_part, suggestions};
 use crate::domain::types::Track;
 use crate::domain::views::{album_key_in, album_keys, artist_key};
 use serde::{Deserialize, Serialize};
@@ -84,6 +85,10 @@ pub struct SearchView {
     pub results: Vec<SearchResult>,
     /// How many songs answer.
     pub total: u32,
+    /// What the filter being written can be (`key:` → the library's keys), or the filters a word
+    /// begins (domain/suggest.rs).
+    #[serde(default)]
+    pub suggestions: Vec<SearchSuggestion>,
 }
 
 /// A thing searched, folded once (what it is, by its place beside it).
@@ -234,8 +239,9 @@ impl Library {
     /// What the query finds in the active root, its index made (or kept) first.
     fn search_view(&mut self) -> SearchView {
         let query = self.query.clone();
-        // `bpm:`, `key:`, `genre:`, `style:` (domain/filters.rs): the songs that are so; the rest, words.
-        let parsed = parse_query(&query);
+        // `bpm:`, `key:`, `genre:`, `style:` (domain/filters.rs): the songs that are so; the rest,
+        // words. One being written at the end is not searched yet, but suggested.
+        let parsed = parse_query(searched_part(&query));
         let words = query_words(&parsed.words);
         let Some(id) = self.active.clone() else {
             return SearchView {
@@ -243,9 +249,14 @@ impl Library {
                 ..SearchView::default()
             };
         };
+        let suggested = self
+            .root(&id)
+            .map(|root| suggestions(&query, &root.tracks))
+            .unwrap_or_default();
         if (words.is_empty() && parsed.filters.is_empty()) || self.root(&id).is_none() {
             return SearchView {
                 query,
+                suggestions: suggested,
                 ..SearchView::default()
             };
         }
@@ -276,6 +287,7 @@ impl Library {
             results: songs.into_iter().map(|at| result_of(&root.tracks[at])).collect(),
             total: total as u32,
             query,
+            suggestions: suggested,
         }
     }
 

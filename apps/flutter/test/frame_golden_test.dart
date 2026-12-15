@@ -936,6 +936,7 @@ void main() {
       ),
     ],
     total: 2,
+    suggestions: [],
   );
   testWidgets('what the search finds, at 1280x800, silver', (tester) async {
     await shot(

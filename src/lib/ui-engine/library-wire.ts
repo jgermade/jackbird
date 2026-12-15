@@ -719,6 +719,20 @@ export type SearchGroup = {
   count: number;
 };
 
+/**
+ * What the search suggests as a filter is written (domain/suggest.rs): a filter a word begins
+ * (`name`), or a value of the one being written, with how many songs it finds. `query` is the
+ * whole query once it is taken.
+ */
+export type SearchSuggestion = {
+  query: string;
+  text: string;
+  label: string;
+  kind: "bpm" | "key" | "genre" | "style";
+  name: boolean;
+  count?: number;
+};
+
 /** What the search finds in the active root (library/find.rs). */
 export type SearchView = {
   query: string;
@@ -726,6 +740,7 @@ export type SearchView = {
   albums: SearchGroup[];
   results: SearchResult[];
   total: number;
+  suggestions: SearchSuggestion[];
 };
 
 /** What changed of the active root's shelf (a part left out is as it was; another root, every part). */

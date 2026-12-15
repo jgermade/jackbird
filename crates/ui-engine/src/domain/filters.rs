@@ -130,6 +130,15 @@ pub fn parse_query(query: &str) -> Query {
     let mut parsed = Query::default();
     let mut words: Vec<String> = Vec::new();
     for piece in pieces(query) {
+        // A filter's name alone (`key:`): being written, neither a filter nor a word.
+        if piece.strip_suffix(':').is_some_and(|name| {
+            matches!(
+                name.to_lowercase().as_str(),
+                "bpm" | "tempo" | "key" | "genre" | "style"
+            )
+        }) {
+            continue;
+        }
         let filter = piece.split_once(':').and_then(|(name, value)| {
             let value = value.trim();
             if value.is_empty() {
@@ -247,7 +256,7 @@ mod tests {
         assert_eq!(parse_query("bpm:140-").filters, vec![Filter::Bpm(140.0, f64::INFINITY)]);
         assert_eq!(parse_query("bpm:-90").filters, vec![Filter::Bpm(0.0, 90.0)]);
         assert_eq!(parse_query("bpm:130-120").words, "bpm:130-120");
-        assert_eq!(parse_query("key: x:y").words, "key: x:y");
+        assert_eq!(parse_query("key: x:y").words, "x:y");
     }
 
     #[test]

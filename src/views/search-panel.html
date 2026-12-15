@@ -6,6 +6,9 @@
   // found. A tap (or Enter) shows it in Details. Up and Down move through them from
   // the field, Escape closes. Not more than SEARCH_LIMIT drawn: then the count of the rest. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-20).
+  // Above them, what the engine suggests as a filter is written (`key:` → the library's keys, each
+  // with its count; `ke` → `key:` and what it does): a tap, Tab or Enter takes it into the field.
+  // See RECORD/2026-12-15.song-classification.WIP.md (1e).
 
   type Props = { sheet?: boolean | "" }
 
@@ -19,6 +22,7 @@
 
   type Result = { id: string; title: string; artist: string; album: string; duration: string; codec: string; cover: string | null }
   type Group = { key: string; kind: "artist" | "album"; title: string; sub: string; trackId: string; cover: string | null; count: number }
+  type Suggestion = { query: string; text: string; label: string; kind: "bpm" | "key" | "genre" | "style"; name: boolean; count?: number }
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   const asSheet = (): boolean => flag(sheet)
 
@@ -27,6 +31,9 @@
   const artists = (): Group[] => searchResults.value.data.artists
   const albums = (): Group[] => searchResults.value.data.albums
   const total = (): number => searchResults.value.data.total
+  const suggestions = (): Suggestion[] => searchResults.value.data.suggestions ?? []
+  // A filter's name says what it does; a value, its label (`8A · Am`).
+  const suggestionSub = (one: Suggestion): string => (one.name ? t(`search.filter.${one.kind}`) : one.label)
   const subtitle = (result: Result): string => [result.artist || t("album.unknownArtist"), result.album].filter(Boolean).join(" - ")
   const groupSub = (group: Group): string => (group.kind === "artist" ? tn("tracks.count", group.count) : group.sub || t("album.unknownArtist"))
   // What was typed, lit where it is found (helpers/search.ts).
@@ -34,23 +41,34 @@
   // Everything listed, in order (the artists, the albums, the songs), for Up and Down: each one's
   // place in it is its id.
   const listed = (): { choose: () => void }[] => [
+    ...suggestions().map((one) => ({ choose: () => take(one) })),
     ...artists().map((group) => ({ choose: () => chooseGroup(group.trackId, "artist") })),
     ...albums().map((group) => ({ choose: () => chooseGroup(group.trackId, "album") })),
     ...results().map((result) => ({ choose: () => chooseResult(result.id) }))
   ]
   const itemId = (at: number): string => `search-result-${at}`
-  const albumsFrom = (): number => artists().length
+  const artistsFrom = (): number => suggestions().length
+  const albumsFrom = (): number => artistsFrom() + artists().length
   const sections = () => [
-    { id: "artist", label: t("search.artists"), groups: artists(), from: 0 },
+    { id: "artist", label: t("search.artists"), groups: artists(), from: artistsFrom() },
     { id: "album", label: t("search.albums"), groups: albums(), from: albumsFrom() }
   ]
-  const songsFrom = (): number => artists().length + albums().length
+  const songsFrom = (): number => albumsFrom() + albums().length
 
   // The result the keyboard is on (Up and Down from the field); none until they are used.
   let active = -1
   const typed = (value: string) => {
     setQuery(value)
     active = -1
+  }
+  // A suggestion taken: the query it makes, the caret at its end, the field keeping the focus.
+  const take = (one: Suggestion) => {
+    typed(one.query)
+    requestAnimationFrame(() => {
+      const input = $self("input") as HTMLInputElement | null
+      input?.focus()
+      input?.setSelectionRange(one.query.length, one.query.length)
+    })
   }
   const onKey = (event: KeyboardEvent) => {
     const count = listed().length
@@ -62,6 +80,9 @@
       if (count === 0) return
       active = event.key === "ArrowDown" ? Math.min(count - 1, active + 1) : Math.max(0, active - 1)
       requestAnimationFrame(() => document.getElementById(itemId(active))?.scrollIntoView({ block: "nearest" }))
+    } else if (event.key === "Tab" && !event.shiftKey && suggestions().length > 0) {
+      // Tab takes the suggestion the keyboard is on, else the first.
+      take(suggestions()[active >= 0 && active < suggestions().length ? active : 0])
     } else if (event.key === "Enter") {
       const chosen = listed()[active < 0 ? 0 : active]
       if (!chosen) return
@@ -98,9 +119,17 @@
     <svg class="lens" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.75" /><path d="M10.5 10.5 14 14" /></svg>
     <TextInput type="search" :label="t('search.label')" :placeholder="t('search.placeholder')" autocomplete="off" :model="search.query" @input="typed($event.detail)" />
   </div>
-  <p :if="search.query.trim() && total() === 0" class="none">{{ t("search.none") }}</p>
+  <p :if="search.query.trim() && total() === 0 && suggestions().length === 0" class="none">{{ t("search.none") }}</p>
   <div :if="listed().length > 0" class="results" role="listbox" :aria-label="t('search.results')" :aria-activedescendant="active >= 0 ? itemId(active) : null">
-    <!-- Artists and albums first, a few of each: a tap shows the group in Details. -->
+    <!-- The filters suggested first: a tap takes one into the field. -->
+    <h3 :if="suggestions().length > 0" class="mm-legend heading" role="presentation">{{ t("search.filters") }}</h3>
+    <div :each="(one, at) in suggestions()" :key="one.text" :id="itemId(at)" role="option" class="item suggestion" :class.active="at === active"
+         :aria-selected="at === active ? 'true' : 'false'" @mousedown="$event.preventDefault()" @click="take(one)">
+      <span class="filter">{{ one.text }}</span>
+      <span class="text"><span class="name">{{ suggestionSub(one) }}</span></span>
+      <span :if="one.count !== undefined" class="count">{{ one.count }}</span>
+    </div>
+    <!-- Artists and albums next, a few of each: a tap shows the group in Details. -->
     <div :each="section in sections()" :key="section.id" class="section">
       <h3 :if="section.groups.length > 0" class="mm-legend heading" role="presentation">{{ section.label }}</h3>
       <div :each="(group, at) in section.groups" :key="group.key" :id="itemId(section.from + at)" role="option" class="item" :class.active="section.from + at === active"
@@ -194,4 +223,9 @@
   .cue[data-codec="pcm"] { color: var(--mm-codec-pcm-ink); }
   .cue[data-codec="ogg"] { color: var(--mm-codec-ogg-ink); }
   .duration { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* A filter suggested: what it writes, what it is, how many songs it finds. */
+  .suggestion { grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr) auto; min-height: 2.5rem; }
+  .filter, .count { font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); white-space: nowrap; }
+  .filter { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
+  .count { color: var(--mm-fg-muted); font-variant-numeric: tabular-nums; }
 </style>
