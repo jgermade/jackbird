@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 # The workspace's lints, but `unsafe_code` is "deny", not "forbid": `take` allows it alone (approved
 # by the owner on 2026-11-12 in src-tauri, moved here to be shared on 2026-12-05).

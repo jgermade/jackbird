@@ -2,6 +2,7 @@
 name = "jackbird-makepad"
 description = "jackbird drawn with Makepad: M2's Android spike (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14)"
 version = "0.1.0"
+license = "GPL-3.0-or-later"
 edition = "2024"
 publish = false
 
