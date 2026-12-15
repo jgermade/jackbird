@@ -1,0 +1,47 @@
+<script :setup="{ label = '' }: Props" lang="ts">
+  // The hummingbird behind Colibrí's screens: square pixels, as a display's dots, drawn for
+  // jackbird (no image traced). It fills its box's width and keeps its shape; its colour is the
+  // `--mm-bird` token, faint on the ground, so it stays behind what is read. Decorative unless a
+  // `label` is given.
+  //
+  //   <span class="bird"><Hummingbird /></span>
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string }
+
+  // Hovering, facing left: the beak, the head, a wing raised behind, the body, the forked tail.
+  const ROWS = [
+    "..................##..........",
+    ".................####.........",
+    "................#####.........",
+    "...............######.........",
+    "..............######..........",
+    ".............######...........",
+    "............######............",
+    "......###...#####.............",
+    ".....#####.#####..............",
+    "####.###########..............",
+    ".....############.............",
+    "......############............",
+    ".......###########............",
+    "........##########............",
+    ".........#####.####...........",
+    "..........###....###..........",
+    "..........##.......##.........",
+    "...........#........#........."
+  ]
+  const WIDTH = ROWS[0].length
+  const HEIGHT = ROWS.length
+  // Each pixel a square a little smaller than its cell, so the grid shows.
+  const PIXELS = ROWS.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+</script>
+
+<svg class="hummingbird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
+  <rect :each="pixel in PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+</svg>
+
+<style scoped>
+  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); }
+</style>

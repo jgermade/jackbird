@@ -1,0 +1,243 @@
+<script :setup lang="ts">
+  // Colibrí's demo: its rules, every token read back from the computed style in both tones, its
+  // type, space and shape, the glass over the ground, and its components in their states. Mounted
+  // by demo.ts, served at /theme/colibri/. It imports the theme and nothing of the app's.
+  // See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  const Hummingbird = await import("./components/hummingbird.html")
+
+  const TONE_KEY = "jackbird.colibri-demo.tone"
+
+  const RULES = [
+    { legend: "Flat", strong: "Depth is a shadow, not a bevel.", text: "No keys that travel, no LEDs, no reels. A card is frosted glass with a soft shadow under it." },
+    { legend: "One signal colour", strong: "Orange means \"this one\".", text: "Play, the tab in view, progress, and the song playing on its soft ground. Nothing decorative is orange." },
+    { legend: "Labels as written", strong: "No capitals, no stretched type.", text: "Archivo at its normal width for labels and headings, Plex Sans for the rest." },
+    { legend: "Round where a finger goes", strong: "Icon keys, chips and tabs are round.", text: "Controls are a little taller than Deck's, for a finger as much as a pointer." },
+    { legend: "The bird behind", strong: "Never in front of what is read.", text: "The pixelated hummingbird sits behind the top of a screen, faint on the ground." }
+  ]
+
+  const TONES = [
+    { id: "light", name: "Light", kind: "The concept's greys" },
+    { id: "dark", name: "Dark", kind: "The greys turned graphite" }
+  ]
+  const COLOUR_GROUPS = [
+    { name: "Grounds", tokens: ["bg", "sheet", "surface", "sunken", "field", "hover", "border", "border-strong", "chip", "bird"] },
+    { name: "Glass", tokens: ["glass", "glass-rim", "overlay"] },
+    { name: "Ink", tokens: ["fg", "fg-muted", "fg-subtle"] },
+    { name: "Signal", tokens: ["accent", "accent-hover", "accent-ink", "on-accent-key", "accent-soft"] },
+    { name: "States", tokens: ["ok", "ok-soft", "warn", "warn-soft", "bad", "bad-soft"] }
+  ]
+  const TYPE_ROWS = [
+    { role: "Heading", token: "--mm-font-label", face: "Archivo · 100% · 600", sample: "Kind of Blue", kind: "heading" },
+    { role: "Label", token: "--mm-font-label", face: "Archivo · 100% · 600", sample: "Disc 1 · 5 tracks", kind: "label" },
+    { role: "Body", token: "--mm-font-sans", face: "IBM Plex Sans", sample: "Freddie Freeloader, from Kind of Blue (1959), 9 min 46 s", kind: "sans" },
+    { role: "Data", token: "--mm-font-mono", face: "IBM Plex Mono", sample: "Jazz/Miles Davis/1959 - Kind of Blue/02 - Freddie Freeloader.flac", kind: "mono" }
+  ]
+  const SPACES = [1, 2, 3, 4, 5, 6, 7, 8]
+  const RADII = ["key", "md", "lg", "full"]
+  const CONTROLS = ["sm", "md", "lg"]
+
+  // ---- tone ------------------------------------------------------------------
+
+  let dark: boolean = document.documentElement.dataset.theme === "dark"
+  const applyTone = (isDark: boolean) => {
+    document.documentElement.dataset.theme = isDark ? "dark" : "light"
+    try {
+      localStorage.setItem(TONE_KEY, isDark ? "dark" : "light")
+    } catch {
+      // Private browsing: the choice still applies to this page.
+    }
+  }
+  $: applyTone(dark)
+
+  // ---- swatches, read back once the islands are on the page ------------------
+
+  let swatches: Record<string, Record<string, string>> = { light: {}, dark: {} }
+  const readSwatches = (): Record<string, Record<string, string>> => {
+    const read: Record<string, Record<string, string>> = {}
+    for (const island of Array.from($$self(".tone")) as HTMLElement[]) {
+      const style = getComputedStyle(island)
+      const values: Record<string, string> = {}
+      for (const group of COLOUR_GROUPS) {
+        for (const token of group.tokens) values[token] = style.getPropertyValue(`--mm-${token}`).trim()
+      }
+      read[island.dataset.tone ?? ""] = values
+    }
+    return read
+  }
+  await $mounted()
+  swatches = readSwatches()
+</script>
+
+<header class="mast">
+  <span class="mast-bird"><Hummingbird /></span>
+  <div class="wrap mast-row">
+    <div>
+      <p class="mm-legend">jackbird's second theme</p>
+      <h1>Colibrí</h1>
+    </div>
+    <button type="button" class="tone-switch" :aria-pressed="String(dark)" @click="dark = !dark">{{ dark ? "Dark" : "Light" }}</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="section" aria-labelledby="h-rules">
+    <div class="head">
+      <h2 id="h-rules">Five rules</h2>
+      <p>What makes it calm and light, beside Deck's hardware.</p>
+    </div>
+    <ul class="rules">
+      <li :each="rule in RULES" :key="rule.legend" class="card">
+        <span class="mm-legend">{{ rule.legend }}</span>
+        <strong>{{ rule.strong }}</strong>
+        <span class="muted">{{ rule.text }}</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="h-colours">
+    <div class="head">
+      <h2 id="h-colours">Colours</h2>
+      <p>Every colour token in both tones, read back from the computed style. Deck's names, Colibrí's values (theme/colibri/tokens.css).</p>
+    </div>
+    <div class="grid-2">
+      <div :each="tone in TONES" :key="tone.id" class="tone" :data-tone="tone.id">
+        <div class="tone-head">
+          <span class="tone-name">{{ tone.name }}</span>
+          <span class="mm-legend">{{ tone.kind }}</span>
+        </div>
+        <div :each="group in COLOUR_GROUPS" :key="group.name" class="swatch-group">
+          <span class="mm-legend">{{ group.name }}</span>
+          <div class="swatches">
+            <div :each="token in group.tokens" :key="token" class="swatch">
+              <b :style="`background: var(--mm-${token})`"></b>
+              <span>{{ token }}</span>
+              <code>{{ swatches[tone.id]?.[token] ?? "" }}</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-type">
+    <div class="head">
+      <h2 id="h-type">Type</h2>
+      <p>The faces Deck ships, set otherwise: Archivo at its normal width and as written, never in capitals.</p>
+    </div>
+    <div class="card type-rows">
+      <div :each="row in TYPE_ROWS" :key="row.role" class="type-row">
+        <span class="mm-legend">{{ row.role }}</span>
+        <span :class="`sample ${row.kind}`">{{ row.sample }}</span>
+        <code>{{ row.face }}</code>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-shape">
+    <div class="head">
+      <h2 id="h-shape">Space and shape</h2>
+      <p>Deck's spacing; rounder corners, and controls a little taller.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="mm-legend">Space</span>
+        <div :each="step in SPACES" :key="step" class="space-row"><code>{{ step }}</code><b :style="`width: var(--mm-space-${step})`"></b></div>
+      </div>
+      <div class="card">
+        <span class="mm-legend">Radius</span>
+        <div class="radii"><b :each="radius in RADII" :key="radius" :style="`border-radius: var(--mm-radius-${radius})`"><code>{{ radius }}</code></b></div>
+      </div>
+      <div class="card">
+        <span class="mm-legend">Control height</span>
+        <div :each="size in CONTROLS" :key="size" class="control-row"><code>{{ size }}</code><b :style="`height: var(--mm-control-${size})`"></b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-glass">
+    <div class="head">
+      <h2 id="h-glass">Ground, glass and the bird</h2>
+      <p>The ground runs down the window; cards are frosted over it; the hummingbird sits behind, faint.</p>
+    </div>
+    <div class="grid-2">
+      <div :each="tone in TONES" :key="tone.id" class="tone glass-stage" :data-tone="tone.id">
+        <span class="stage-bird"><Hummingbird /></span>
+        <div class="glass-card">
+          <span class="mm-legend">Now playing</span>
+          <strong>So What</strong>
+          <span class="muted">Miles Davis · Kind of Blue</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<style scoped>
+  .wrap { max-width: 72rem; margin: 0 auto; padding: 0 var(--mm-space-6); }
+  h1, h2 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); color: var(--mm-fg); }
+  h1 { font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); }
+  h2 { font-size: var(--mm-text-xl); }
+  p { margin: 0; }
+  .muted { color: var(--mm-fg-muted); }
+  code { font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); color: var(--mm-fg-muted); }
+
+  .mast { position: relative; overflow: hidden; padding: var(--mm-space-8) 0 var(--mm-space-7); }
+  .mast-bird { position: absolute; top: var(--mm-space-3); right: 6%; width: min(20rem, 50vw); pointer-events: none; }
+  .mast-row { position: relative; display: flex; align-items: end; justify-content: space-between; gap: var(--mm-space-4); }
+  .tone-switch {
+    min-height: var(--mm-control-md); padding: 0 var(--mm-space-4); border: 0; border-radius: var(--mm-radius-full);
+    background: var(--mm-glass); box-shadow: var(--mm-key-shadow); color: var(--mm-fg);
+    font: var(--mm-weight-medium) var(--mm-text-md) var(--mm-font-sans); cursor: pointer;
+  }
+
+  .section { display: grid; gap: var(--mm-space-4); padding: var(--mm-space-6) 0; }
+  .head { display: grid; gap: var(--mm-space-1); max-width: 44rem; }
+  .head p { color: var(--mm-fg-muted); }
+  .card {
+    display: grid; align-content: start; gap: var(--mm-space-2); padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-shadow-md);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--mm-space-4); }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--mm-space-4); }
+
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: var(--mm-space-3); margin: 0; padding: 0; list-style: none; }
+
+  .tone { display: grid; gap: var(--mm-space-4); padding: var(--mm-space-5); border-radius: var(--mm-radius-lg); background: var(--mm-ground); color: var(--mm-fg); }
+  .tone-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .tone-name { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .swatch-group { display: grid; gap: var(--mm-space-2); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--mm-space-2); }
+  .swatch { display: grid; grid-template-columns: 2rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--mm-space-2); align-items: center; padding: var(--mm-space-2); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .swatch b { grid-row: span 2; width: 2rem; height: 2rem; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-full); }
+  .swatch span { font-size: var(--mm-text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .swatch code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .type-rows { gap: var(--mm-space-4); }
+  .type-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 12rem; align-items: baseline; gap: var(--mm-space-3); }
+  .sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sample.heading { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); }
+  .sample.label { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-label); color: var(--mm-fg-muted); }
+  .sample.sans { font-size: var(--mm-text-md); }
+  .sample.mono { font-family: var(--mm-font-mono); font-size: var(--mm-text-sm); }
+
+  .space-row, .control-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: var(--mm-space-2); }
+  .space-row b { height: .5rem; border-radius: var(--mm-radius-full); background: var(--mm-accent); }
+  .control-row b { width: 8rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); }
+  .radii { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--mm-space-3); }
+  .radii b { display: grid; place-items: end start; height: 4rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border-strong); background: var(--mm-surface); }
+
+  .glass-stage { position: relative; overflow: hidden; min-height: 14rem; place-items: center; }
+  .stage-bird { position: absolute; top: -.5rem; right: -1rem; width: 70%; }
+  .glass-card {
+    position: relative; display: grid; gap: var(--mm-space-1); width: min(100%, 18rem); padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-shadow-md);
+  }
+  .glass-card strong { font-family: var(--mm-font-label); font-size: var(--mm-text-lg); }
+
+  @media (max-width: 40rem) {
+    .type-row { grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-1); }
+  }
+</style>

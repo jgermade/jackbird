@@ -81,6 +81,11 @@ class DeckTone {
     required this.codecOggInk,
     required this.codecOtherInk,
     required this.overlay,
+    required this.ground,
+    required this.glass,
+    required this.glassRim,
+    required this.chip,
+    required this.bird,
     required this.wellShade,
     required this.brush,
     required this.displayGlow,
@@ -155,6 +160,11 @@ class DeckTone {
   final Color codecOggInk;
   final Color codecOtherInk;
   final Color overlay;
+  final Color ground;
+  final Color glass;
+  final Color glassRim;
+  final Color chip;
+  final Color bird;
   final Color wellShade;
   final Color brush;
   final List<DeckShadow> displayGlow;
@@ -229,6 +239,11 @@ class DeckTone {
     codecOggInk: Color(0xFF6243AA),
     codecOtherInk: Color(0xFF55626B),
     overlay: Color(0x6B1B1D1D),
+    ground: Color(0xFFE7E9E8),
+    glass: Color(0xFFFBFBFA),
+    glassRim: Color(0xFFC2C7C6),
+    chip: Color(0xFFE2E5E4),
+    bird: Color(0x00000000),
     wellShade: Color(0x2E141818),
     brush: Color(0x0DFFFFFF),
     displayGlow: [],
@@ -304,6 +319,11 @@ class DeckTone {
     codecOggInk: Color(0xFFBBA8FF),
     codecOtherInk: Color(0xFFB6C1C9),
     overlay: Color(0x33FFFFFF),
+    ground: Color(0xFF121314),
+    glass: Color(0xFF1A1B1D),
+    glassRim: Color(0xFF303236),
+    chip: Color(0xFF101112),
+    bird: Color(0x00000000),
     wellShade: Color(0x99000000),
     brush: Color(0x06FFFFFF),
     displayGlow: [DeckShadow(x: 0, y: 0, blur: 6, spread: 0, color: Color(0x8C5FF2D6))],
@@ -367,6 +387,7 @@ class DeckRows {
 
 /// Sizes that stay in logical pixels (hairlines).
 abstract final class DeckPx {
+  static const double glassBlur = 0;
   static const double radiusFull = 999;
   static const double borderWidth = 1;
 }
@@ -401,4 +422,4 @@ abstract final class DeckMotion {
   static const Cubic ease = Cubic(0.2, 0.8, 0.2, 1);
 }
 
-// Left out (no Flutter equivalent drawn from a token): --mm-metal-angle, --mm-metal-face.
+// Left out (no Flutter equivalent drawn from a token): --mm-metal-angle, --mm-metal-face, --mm-label-case.

@@ -1,14 +1,20 @@
 /* Colibrí: jackbird's second look, flat and grey (RECORD/2026-12-15.colibri-theme.WIP.md). Deck's
    tokens (theme/default/tokens.css) re-pointed under `data-look="colibri"` on <html>, the same
    names, so every component draws with it unchanged; loaded after Deck's. What is not here is
-   Deck's.
+   Deck's. As Deck's, an element of `data-tone` takes that tone (the demo's islands, side by side).
 
-   T0, the mechanism: the grounds, the ink, the signal and the keys made flat, light and dark. The
-   components' own flat rules (a key's faces, the lamp, the reel) and the hummingbird are T1's. */
+   Its design system (T1): these tokens, Deck's components drawn in Colibrí under the same
+   attribute (each in its own <style scoped>), its own components (theme/colibri/components/) and
+   its demo (theme/colibri/, served at /theme/colibri/).
+
+   Its rules: flat (no bevels, LEDs or reels: depth is a soft shadow under a frosted card); one
+   signal colour, the orange, for play, the one in view and what plays; labels as written, in
+   Archivo at its normal width, never in capitals; round where a finger goes (icon keys, chips,
+   segmented tabs); the hummingbird behind, never in front of what is read. */
 
 /* ---- light: the greys sampled from the owner's image -------------------------------------- */
 
-:root[data-look="colibri"] {
+:root[data-look="colibri"], [data-look="colibri"] [data-tone="light"] {
   /* The page and its sheet; what sits on it (cards, lists) frosted white; a well; a field. */
   --mm-bg: #dddddd;
   --mm-sheet: #e4e4e4;
@@ -55,11 +61,39 @@
   --mm-radius-key: .625rem;
   --mm-radius-md: .75rem;
   --mm-radius-lg: 1.25rem;
+
+  /* The ground down the window, the frosted cards over it, a chip, the hummingbird's pixels. */
+  --mm-ground: linear-gradient(180deg, #dddddd 0%, #cfd0d0 45%, #b8baba 100%);
+  --mm-glass: rgba(247, 247, 247, .78);
+  --mm-glass-blur: 18px;
+  --mm-glass-rim: rgba(255, 255, 255, .7);
+  --mm-chip: #d1d1d1;
+  --mm-bird: #d3d3d3;
+  --mm-overlay: rgba(40, 40, 42, .35);
+
+  /* Type: labels and headings in Archivo at its normal width, as written; the body in Plex Sans. */
+  --mm-stretch-label: 100%;
+  --mm-stretch-heading: 100%;
+  --mm-tracking-label: 0;
+  --mm-label-case: none;
+  --mm-text-label-sm: .6875rem;
+  --mm-text-label: .75rem;
+  --mm-text-xl: 1.375rem;
+  --mm-text-2xl: 2rem;
+
+  /* Taller controls, for a finger as much as a pointer. */
+  --mm-control-sm: 1.75rem;
+  --mm-control-md: 2.125rem;
+  --mm-control-lg: 2.5rem;
+
+  /* Soft, not mechanical: things settle. */
+  --mm-ease: cubic-bezier(.3, .7, .2, 1);
+  --mm-duration-key: 120ms;
 }
 
 /* ---- dark: the same greys turned graphite, the orange kept ------------------------------- */
 
-:root[data-look="colibri"][data-theme="dark"] {
+:root[data-look="colibri"][data-theme="dark"], [data-look="colibri"] [data-tone="dark"] {
   --mm-bg: #1b1c1d;
   --mm-sheet: #222324;
   --mm-chassis: #242526;
@@ -96,4 +130,11 @@
   --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35);
   --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .6), 0 4px 12px rgba(0, 0, 0, .35);
   --mm-brush: transparent;
+
+  --mm-ground: linear-gradient(180deg, #252627 0%, #1d1e1f 45%, #151616 100%);
+  --mm-glass: rgba(42, 43, 45, .78);
+  --mm-glass-rim: rgba(255, 255, 255, .06);
+  --mm-chip: #3a3b3e;
+  --mm-bird: #2b2c2e;
+  --mm-overlay: rgba(0, 0, 0, .5);
 }

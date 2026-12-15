@@ -121,6 +121,18 @@
   /* What a modal lays over the page. */
   --mm-overlay: rgba(27, 29, 29, .42);
 
+  /* ---- Colibrí's, at Deck's values (theme/colibri/tokens.css) -------------- */
+
+  /* The page's ground, a gradient in Colibrí: Deck's is flat. */
+  --mm-ground: var(--mm-bg);
+  /* A frosted card: its ground, its blur (none in Deck: a plain surface) and its rim. */
+  --mm-glass: var(--mm-surface);
+  --mm-glass-blur: 0px;
+  --mm-glass-rim: var(--mm-border);
+  /* A chip's ground (a year, a genre), and the pixels of the hummingbird behind (none in Deck). */
+  --mm-chip: var(--mm-sunken);
+  --mm-bird: transparent;
+
   /* ---- depth -------------------------------------------------------------- */
 
   --mm-key-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 0 var(--mm-chassis-lo), 0 2px 4px rgba(20, 24, 24, .14);
@@ -175,6 +187,8 @@
   --mm-stretch-label: 125%;
   --mm-stretch-heading: 112%;
   --mm-tracking-label: .14em;
+  /* Printed labels in capitals (Deck), or as written (Colibrí). */
+  --mm-label-case: uppercase;
   --mm-leading: 1.5;
   --mm-leading-tight: 1.15;
 
