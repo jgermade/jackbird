@@ -981,6 +981,9 @@ impl MatchEvent for App {
         // asks to time the phone's document provider: then nothing else reads its folders meanwhile, and the session
         // is left as it was for the next start.
         let bench = measure::bench_asked();
+        if self.measure.is_none() {
+            measure::scan_for_measure();
+        }
         let reopened = if bench.is_some() {
             0
         } else {

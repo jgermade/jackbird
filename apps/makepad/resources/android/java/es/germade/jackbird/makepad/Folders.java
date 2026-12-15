@@ -2,16 +2,20 @@
 // and to write): the Flutter app's Folders.kt (crates/player/android/core) in Java, whole. Everything in it is
 // reached through Android's document provider by the path relative to the folder, and a file is opened for Rust,
 // its descriptor given up (crates/phone-fd takes it). Rust calls these from its own threads, with the activity as
-// the context (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14 01:58 UTC).
+// the context (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-14 01:58 UTC). The walk lists eight folders
+// at once through one client of the provider held for it, and a folder listed whole is not listed again to learn that a
+// name is not in it (2026-12-15).
 
 package es.germade.jackbird.makepad;
 
+import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
@@ -21,15 +25,31 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public final class Folders {
     /** Document ids by tree and path, filled as the tree is walked and looked up. */
     private static final ConcurrentHashMap<String, String> IDS = new ConcurrentHashMap<>();
+
+    /**
+     * The folders listed whole (by tree and path) and those this app made: a name not in IDS is not in them, so a
+     * lookup does not list them again (a cover not written yet, looked for in `.meta/covers/`, listed it whole each
+     * time). Forgotten with their ids when they move or go. One another app adds a file to meanwhile shows it at its
+     * next listing, the next walk's.
+     */
+    private static final Set<String> LISTED = ConcurrentHashMap.newKeySet();
+
+    /** How many folders the walk lists at once (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-15). */
+    private static final int WALKERS = 8;
 
     private static final String[] COLUMNS = {
         Document.COLUMN_DOCUMENT_ID,
@@ -99,16 +119,37 @@ public final class Folders {
 
     /** The children of a document, as entries under `prefix`. */
     private static List<Found> children(ContentResolver resolver, Uri tree, String parentId, String prefix) {
+        return children(null, resolver, tree, parentId, prefix);
+    }
+
+    /**
+     * The children of a document, as entries under `prefix`, asked through `client` when there is one (no reference to
+     * the provider taken and given back for each folder), else through the resolver, as when the client's provider
+     * went away. The folder is then known as listed whole.
+     */
+    private static List<Found> children(ContentProviderClient client, ContentResolver resolver, Uri tree, String parentId, String prefix) {
         Uri uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
         List<Found> out = new ArrayList<>();
-        try (Cursor cursor = resolver.query(uri, COLUMNS, null, null, null)) {
+        try (Cursor cursor = query(client, resolver, uri)) {
             if (cursor == null) return out;
             while (cursor.moveToNext()) {
                 Found one = found(cursor, tree, prefix);
                 if (one != null) out.add(one);
             }
         }
+        LISTED.add(key(tree, prefix));
         return out;
+    }
+
+    private static Cursor query(ContentProviderClient client, ContentResolver resolver, Uri uri) {
+        if (client != null) {
+            try {
+                return client.query(uri, COLUMNS, null, null, null);
+            } catch (RemoteException gone) {
+                // The provider's process went away: the resolver finds it again.
+            }
+        }
+        return resolver.query(uri, COLUMNS, null, null, null);
     }
 
     /** A path's document id, looked up name by name from the folder when not known yet; null when it is not there. */
@@ -122,7 +163,7 @@ public final class Folders {
         for (String name : clean.split("/")) {
             String here = prefix.isEmpty() ? name : prefix + "/" + name;
             String id = IDS.get(key(tree, here));
-            if (id == null) {
+            if (id == null && !LISTED.contains(key(tree, prefix))) {
                 for (Found child : children(resolver, tree, parentId, prefix)) {
                     if (child.name.equals(name)) id = child.id;
                 }
@@ -175,29 +216,68 @@ public final class Folders {
     }
 
     /**
-     * Every file under the folder (not its folders), sorted by path, as `flat` gives them. Its end is said in the log,
-     * with how many folders were asked and how long it took (`JACKBIRD-MEASURE walked`, which
-     * scripts/makepad-measure.mjs reads, as it reads the Flutter app's `Folders.kt`).
+     * Every file under the folder (not its folders), sorted by path, as `flat` gives them. The folders are listed
+     * `WALKERS` at once, each one as soon as its parent is, through one client of the provider held for the walk (an
+     * unstable one: the provider's process going away does not take this one with it); in Android's emulator, eight
+     * at once listed a folder in a quarter of the time of one at a time (RECORD/2026-12-03.jackbird-rust-ui-
+     * engine.WIP.md, 2026-12-15 02:30 UTC). Its end is said in the log, with how many folders were asked and how
+     * long it took (`JACKBIRD-MEASURE walked`, which scripts/makepad-measure.mjs reads, as it reads the Flutter
+     * app's `Folders.kt`).
      */
     public static String[] walk(Context context, String address) {
         long started = SystemClock.elapsedRealtime();
         ContentResolver resolver = context.getContentResolver();
         Uri tree = Uri.parse(address);
         List<Found> files = new ArrayList<>();
-        ArrayDeque<String[]> pending = new ArrayDeque<>();
-        pending.add(new String[] {DocumentsContract.getTreeDocumentId(tree), ""});
         int folders = 0;
-        while (!pending.isEmpty()) {
-            String[] next = pending.removeFirst();
-            folders += 1;
-            for (Found found : children(resolver, tree, next[0], next[1])) {
-                if (found.folder) pending.add(new String[] {found.id, found.path});
-                else files.add(found);
+        ExecutorService walkers = Executors.newFixedThreadPool(WALKERS);
+        ContentProviderClient client = resolver.acquireUnstableContentProviderClient(tree);
+        try {
+            ExecutorCompletionService<List<Found>> listed = new ExecutorCompletionService<>(walkers);
+            String rootId = DocumentsContract.getTreeDocumentId(tree);
+            listed.submit(() -> children(client, resolver, tree, rootId, ""));
+            int pending = 1;
+            while (pending > 0) {
+                List<Found> entries = next(listed);
+                pending -= 1;
+                folders += 1;
+                for (Found found : entries) {
+                    if (found.folder) {
+                        listed.submit(() -> children(client, resolver, tree, found.id, found.path));
+                        pending += 1;
+                    } else {
+                        files.add(found);
+                    }
+                }
             }
+        } finally {
+            walkers.shutdownNow();
+            try {
+                // A walk given up halfway: its folders still being listed end before the client is let go.
+                walkers.awaitTermination(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            if (client != null) client.close();
         }
         Collections.sort(files, (a, b) -> a.path.compareTo(b.path));
         Log.i("jackbird", "JACKBIRD-MEASURE walked folders=" + folders + " files=" + files.size() + " ms=" + (SystemClock.elapsedRealtime() - started));
         return flat(files);
+    }
+
+    /** The next folder listed by the walk's threads; what failed there, thrown here. */
+    private static List<Found> next(ExecutorCompletionService<List<Found>> listed) {
+        try {
+            return listed.take().get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("the walk was interrupted", interrupted);
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause();
+            if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw new IllegalStateException(cause);
+        }
     }
 
     /** The entries of one folder of the tree, as `flat` gives them. */
@@ -248,6 +328,8 @@ public final class Folders {
         if (made == null) throw new FileNotFoundException(clean);
         String id = DocumentsContract.getDocumentId(made);
         IDS.put(key(tree, clean), id);
+        // Made now, so empty: nothing in it to list.
+        LISTED.add(key(tree, clean));
         return id;
     }
 
@@ -310,10 +392,11 @@ public final class Folders {
         IDS.put(key(tree, toClean), DocumentsContract.getDocumentId(moved));
     }
 
-    /** Forgets the ids at and under a path (it moved or went). */
+    /** Forgets the ids at and under a path (it moved or went), and that the folders there were listed. */
     private static void forget(Uri tree, String path) {
         String at = key(tree, trim(path));
         IDS.keySet().removeIf(known -> known.equals(at) || known.startsWith(at + "/"));
+        LISTED.removeIf(known -> known.equals(at) || known.startsWith(at + "/"));
     }
 
     /** A file's `content://` address, for a player. */

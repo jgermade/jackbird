@@ -6,7 +6,8 @@
 //!
 //! On a phone (M2 step 4, [`PhoneMeasure`]) the app opens nothing and quits not: asked by its launch intent, it says
 //! in the log when the folder its session opened again is drawn, and when it is read, for
-//! `scripts/makepad-measure.mjs` to time by the log's own clock, as it times the Flutter app.
+//! `scripts/makepad-measure.mjs` to time by the log's own clock, as it times the Flutter app. The engine's scan says
+//! there too how far it got ([`scan_for_measure`]), and reads the tags and the covers in one pass when asked.
 
 use crate::library::Model;
 use jackbird_ui_engine::domain::types::TreeRowKind;
@@ -317,6 +318,26 @@ impl PhoneMeasure {
     }
 }
 
+/// The engine's scan, for the phone's measure, before any folder is opened: its points said in the log (`tagging`,
+/// `tagged`, `covered`, `summing`, `summed`: `jackbird_ui_engine_host::scan::note_with`), and the tags and the covers
+/// read in one pass when the launch intent asks (`{"measure": true, "scan": "once"}`; on a computer,
+/// `JACKBIRD_SCAN=once`), to time one pass against two (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-15).
+pub fn scan_for_measure() {
+    let env = std::env::var_os("JACKBIRD_PHONE_MEASURE").is_some();
+    let asked = intent();
+    let measured = env || asked.as_ref().and_then(|asked| asked.get("measure")?.as_bool()) == Some(true);
+    if !measured {
+        return;
+    }
+    jackbird_ui_engine_host::scan::note_with(point);
+    let once = std::env::var("JACKBIRD_SCAN").is_ok_and(|scan| scan == "once")
+        || asked.as_ref().and_then(|asked| asked.get("scan")?.as_str()) == Some("once");
+    if once {
+        jackbird_ui_engine_host::scan::read_once(true);
+    }
+    point(&format!("scan passes={}", if once { 1 } else { 2 }));
+}
+
 /// The folder of the phone's Music, and the part of it, whose document provider the launch intent asks to time
 /// (`{"bench": {"folder": "<name>", "under": "<path in it>"}}`, with the key `adb` set: scripts/makepad-measure.mjs
 /// `--bench`); Android's. The app then opens no folder of its session, so that nothing else reads the phone's
@@ -339,18 +360,22 @@ pub fn bench_asked() -> Option<(String, String)> {
 
 /// Whether the launch intent asks for the measure (`{"measure": true}`, with the key `adb` set); Android's.
 fn intent_asks() -> bool {
+    intent()
+        .and_then(|asked| asked.get("measure")?.as_bool())
+        .unwrap_or(false)
+}
+
+/// What the launch intent asks, with the key `adb` set; Android's.
+fn intent() -> Option<Value> {
     #[cfg(target_os = "android")]
     match crate::android::check_asked() {
-        None => false,
+        None => None,
         Some(Err(why)) => {
             makepad_widgets::log!("jackbird: check: refused, {why}");
-            false
+            None
         }
-        Some(Ok(json)) => serde_json::from_str::<Value>(&json)
-            .ok()
-            .and_then(|asked| asked.get("measure")?.as_bool())
-            .unwrap_or(false),
+        Some(Ok(json)) => serde_json::from_str(&json).ok(),
     }
     #[cfg(not(target_os = "android"))]
-    false
+    None
 }

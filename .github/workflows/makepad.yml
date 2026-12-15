@@ -6,8 +6,10 @@
 # scripts/makepad-measure.mjs runs once on that folder, so its reading of Android's lines (the launch, the app's
 # times, its memory, SurfaceFlinger's frames) is seen working before it is run on a phone; and with `--bench`, on 4,000
 # songs pushed into that folder, the app times Android's document provider one way against another (FolderBench.java),
-# so the ways are compared here before they are on a phone. Makepad and cargo-makepad come from jackbird's fork, by
-# commit. A spike: nothing here is shipped.
+# so the ways are compared here before they are on a phone. Then the measure again on that folder (4,012 songs), its
+# engine reading the tags and the covers in one pass (`--scan once`), then in two, as it does: first in one, so that
+# what the emulator's first opens of a file cost counts against it. Makepad and cargo-makepad come from jackbird's
+# fork, by commit. A spike: nothing here is shipped.
 name: makepad
 
 on:
@@ -106,6 +108,8 @@ jobs:
             node scripts/make-measure-folder.mjs .tmp/bench --artists 40
             adb push .tmp/bench /sdcard/Music/jackbird-check/bench
             node scripts/makepad-measure.mjs --no-install --folder jackbird-check --bench --under bench --out "$MAKEPAD_SHOTS/bench"
+            node scripts/makepad-measure.mjs --apps makepad --no-install --folder jackbird-check --runs 1 --scan once --out "$MAKEPAD_SHOTS/measure-once"
+            node scripts/makepad-measure.mjs --apps makepad --no-install --folder jackbird-check --runs 1 --out "$MAKEPAD_SHOTS/measure-twice"
 
       - uses: actions/upload-artifact@v6
         if: always()
