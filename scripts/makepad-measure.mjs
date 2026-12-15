@@ -5,7 +5,7 @@
 //
 //   node scripts/makepad-measure.mjs [--apps makepad,flutter] [--makepad <apk>] [--flutter <apk>] [--no-install]
 //                                    [--branch <name>] [--folder <name>] [--runs <n>] [--out <dir>]
-//                                    [--bench [--under <path>]]
+//                                    [--scan once|twice] [--bench [--under <path>]]
 //
 // - The APKs: given (`--makepad`, `--flutter`), or the newest successful runs' artifacts on the branch (makepad.yml's
 //   `makepad-apk`, phone-release.yml's `phone-apk-flutter`, through `gh`), or those already installed
@@ -26,6 +26,14 @@
 //   it still held from before the fling left out): how many; their intervals while the app drew (median, 95th
 //   percentile, longest), and how many were longer than 1.5 refresh periods; and its pauses, intervals over
 //   250 ms, when it drew nothing (the fling ended, or the app stalled). Then stopped.
+// - Before the memory and the flings, the read's work behind it is waited for (up to 40 minutes): the Makepad app's
+//   engine says when its scan starts and ends (`tagging`, `tagged` when every file's tags are read, `covered` when
+//   their covers are; `summing`, `summed` for the checksums the verifier works out after), and the script waits
+//   until none is under way for 8 s. The memory and the flings are then the app's at rest. The Flutter app says none
+//   of these: it is waited for 8 s.
+// - `--scan once` (the Makepad app alone): its engine reads each file's tags and cover in one pass, each file opened
+//   once, instead of two (`twice`, the default), to time one against the other (RECORD/2026-12-03.jackbird-rust-ui-
+//   engine.WIP.md, 2026-12-15).
 // - `--runs` runs per state (2 by default): fresh (the folder's `.meta/` removed first), then from the `.meta/` the
 //   app's fresh runs wrote. A song the app was playing is paused, so it does not play through the runs.
 //
@@ -54,7 +62,8 @@ const option = (name, fallback) => {
 };
 const flag = (name) => args.includes(`--${name}`);
 if (flag("help")) {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 30).join("\n"));
+  const lines = readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1);
+  console.log(lines.slice(0, lines.findIndex((line) => !line.startsWith("//"))).join("\n"));
   process.exit(0);
 }
 const APPS = {
@@ -80,6 +89,9 @@ const apps = option("apps", bench ? "makepad" : "makepad,flutter")
   .map((name) => APPS[name.trim()] ?? fail(`--apps: makepad, flutter or both, not "${name}"`));
 if (bench && (apps.length !== 1 || apps[0].name !== "makepad")) fail("--bench times the Makepad app's way to the provider: --apps makepad");
 if (under && !bench) fail("--under goes with --bench");
+const scan = option("scan", "twice");
+if (scan !== "once" && scan !== "twice") fail(`--scan: once or twice, not "${scan}"`);
+if (scan === "once" && apps.some((app) => app.name !== "makepad")) fail("--scan once: the Makepad app's engine alone, --apps makepad");
 const runs = Number(option("runs", "2"));
 const generated = option("folder") === undefined;
 const folderName = option("folder", "jackbird-measure").replace(/^\/+|\/+$/g, "");
@@ -416,11 +428,34 @@ async function launched(app, name, check) {
 }
 
 /**
- * The app stopped, then started with the measure; waits for its last point. What `am start -W` said, the points'
- * times from the launch, and what the app read. The app is left running.
+ * Waits until no scan of the engine's is under way (each `tagging` met by its `covered`, each `summing` by its
+ * `summed`), and none has started or ended for 8 s: a scan that comes after another (the verifier's checksums, 3 s
+ * after the tags) is waited for too. Whether that came before `until`.
  */
-async function started(app, name) {
-  const { launch, before, lines, logger } = await launched(app, name, { measure: true });
+async function quiet(lines, until) {
+  let seen = "";
+  let calm = Date.now();
+  while (Date.now() < until) {
+    const said = lines().join("\n");
+    const count = (point) => (said.match(new RegExp(`JACKBIRD-MEASURE ${point}\\b`, "g")) ?? []).length;
+    const counts = ["tagging", "covered", "summing", "summed"].map(count);
+    if (counts.join() !== seen) {
+      seen = counts.join();
+      calm = Date.now();
+    }
+    if (counts[0] <= counts[1] && counts[2] <= counts[3] && Date.now() - calm >= 8000) return true;
+    await sleep(500);
+  }
+  return false;
+}
+
+/**
+ * The app stopped, then started with the measure; waits for its last point, and with `settle` for its scans to end
+ * (`quiet`). What `am start -W` said, the points' times from the launch, and what the app read. The app is left
+ * running.
+ */
+async function started(app, name, settle = false) {
+  const { launch, before, lines, logger } = await launched(app, name, { measure: true, ...(scan === "once" ? { scan } : {}) });
   const since = Date.now();
   const until = since + 11 * 60_000;
   let gone = false;
@@ -438,6 +473,8 @@ async function started(app, name) {
       if (gone) break;
     }
   }
+  const read = lines().some((line) => /JACKBIRD-MEASURE read\b/.test(line));
+  const settled = settle && read && !gone ? await quiet(lines, Date.now() + 40 * 60_000) : null;
   adb("shell", "setprop", "debug.jackbird.check", "''");
   await sleep(500);
   logger.kill();
@@ -455,10 +492,18 @@ async function started(app, name) {
     else points[found[1]] ??= Math.round(time(line) - from);
     const walked = /^folders=(\d+) files=(\d+) ms=(\d+)$/.exec(found[1] === "walked" ? (found[2] ?? "") : "");
     if (walked && !result.walk) result.walk = { folders: Number(walked[1]), files: Number(walked[2]), ms: Number(walked[3]) };
-    const read = /^tracks=(\d+) roots=(\d+) label=(.*)$/.exec(found[1] === "read" ? (found[2] ?? "") : "");
-    if (read) Object.assign(result, { tracks: Number(read[1]), roots: Number(read[2]), label: read[3] });
+    const reading = /^tracks=(\d+) roots=(\d+) label=(.*)$/.exec(found[1] === "read" ? (found[2] ?? "") : "");
+    if (reading) Object.assign(result, { tracks: Number(reading[1]), roots: Number(reading[2]), label: reading[3] });
+    const passes = /^passes=(\d)$/.exec(found[1] === "scan" ? (found[2] ?? "") : "");
+    if (passes) result.passes = Number(passes[1]);
+    // The engine's scan, by its own clock: the first of each (files, covers written or sent, ms since it started).
+    if (["tagged", "covered", "summed"].includes(found[1])) {
+      result.scan ??= {};
+      result.scan[found[1]] ??= Object.fromEntries((found[2] ?? "").split(" ").map((pair) => pair.split("=")).map(([key, number]) => [key, Number(number)]));
+    }
   }
   result.points = points;
+  if (settled === false) result.unsettled = "its scans still under way after 40 minutes: the memory and the flings taken meanwhile";
   if (gone) result.error = "the app's process is gone";
   else if (silent && launch.state && launch.state !== "COLD") {
     result.error = `no measure in its log in 90 s: Android started it ${launch.state}, onto a process still up`;
@@ -686,7 +731,7 @@ async function prepare(app) {
 
 // ---- The measures.
 
-const report = { at: new Date().toISOString(), phone, folder, runs, apps: {} };
+const report = { at: new Date().toISOString(), phone, folder, runs, scan, apps: {} };
 for (const app of apps) {
   let apk = null;
   if (!noInstall) {
@@ -738,7 +783,7 @@ for (const app of apps) {
       if (state === "fresh") shell(`rm -rf ${quote(meta)}`);
       const metaThere = shell(`test -d ${quote(meta)} && echo yes || echo no`).trim() === "yes";
       say(`${app.name}: ${state}, run ${one}`);
-      const measured = { state, run: one, meta: metaThere, ...(await started(app, name)) };
+      const measured = { state, run: one, meta: metaThere, ...(await started(app, name, true)) };
       if (state === "fresh" && metaThere) measured.note = "its .meta/ could not be removed";
       if (!measured.error) {
         await sleep(2000);
@@ -785,7 +830,7 @@ console.log(
 console.log("");
 console.log(
   table(
-    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Walked (s)", "Walk (folders, s)", "Read (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Period (ms)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods", "Pauses", "Longest pause (ms)"],
+    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Walked (s)", "Walk (folders, s)", "Read (s)", "Passes", "Tagged (s)", "Covered (s)", "Summed (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Period (ms)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods", "Pauses", "Longest pause (ms)"],
     apps.flatMap((app) =>
       report.apps[app.name].runs.map((one) => [
         app.name,
@@ -797,6 +842,10 @@ console.log(
         seconds(one.points.walked),
         one.walk ? `${one.walk.folders}, ${seconds(one.walk.ms)}` : "–",
         seconds(one.points.read),
+        value(one.passes),
+        seconds(one.points.tagged),
+        seconds(one.points.covered),
+        seconds(one.points.summed),
         value(one.tracks),
         mib(one.memory?.totalPss),
         mib(one.memory?.nativeHeap),

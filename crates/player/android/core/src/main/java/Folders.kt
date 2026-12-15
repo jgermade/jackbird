@@ -3,18 +3,31 @@
 // folder alone, for good (a persisted permission on its tree). Everything in it is reached through
 // Android's document provider by the path relative to the folder: listing, small files, renames,
 // and the files themselves opened for Rust's tag engine (their descriptors handed to it) and for the player
-// (by their `content://` address). Nothing here asks for access to any other file.
+// (by their `content://` address). Nothing here asks for access to any other file. The walk lists
+// eight folders at once through one client of the provider held for it, and a folder listed whole
+// is not listed again to learn that a name is not in it (RECORD/2026-12-03.jackbird-rust-ui-
+// engine.WIP.md, 2026-12-15), as the Makepad app's Folders.java does.
 
 package es.germade.jackbird.player
 
+import android.content.ContentProviderClient
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
+import android.os.RemoteException
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.util.Log
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** How many folders the walk lists at once. */
+private const val WALKERS = 8
 
 /** One entry of a folder: its path in the tree, its name, whether a folder, its size and date. */
 data class Found(val path: String, val name: String, val folder: Boolean, val size: Long, val mtime: Long)
@@ -22,6 +35,14 @@ data class Found(val path: String, val name: String, val folder: Boolean, val si
 class Folders(private val resolver: ContentResolver) {
   /** Document ids by tree and path, filled as the tree is walked and looked up. */
   private val ids = ConcurrentHashMap<String, String>()
+
+  /**
+   * The folders listed whole (by tree and path) and those this app made: a name not in `ids` is
+   * not in them, so a lookup does not list them again (a cover not written yet, looked for in
+   * `.meta/covers/`, listed it whole each time). Forgotten with their ids when they move or go.
+   * One another app adds a file to meanwhile shows it at its next listing, the next walk's.
+   */
+  private val listed: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
   private val columns = arrayOf(
     Document.COLUMN_DOCUMENT_ID,
@@ -42,11 +63,15 @@ class Folders(private val resolver: ContentResolver) {
       ?.use { if (it.moveToFirst()) it.getString(0) else null }
       ?: tree.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/') ?: "Folder"
 
-  /** The children of a document, as entries under `prefix`. */
-  private fun children(tree: Uri, parentId: String, prefix: String): List<Pair<Found, String>> {
+  /**
+   * The children of a document, as entries under `prefix`, asked through `client` when there is
+   * one (no reference to the provider taken and given back for each folder), else through the
+   * resolver, as when the client's provider went away. The folder is then known as listed whole.
+   */
+  private fun children(tree: Uri, parentId: String, prefix: String, client: ContentProviderClient? = null): List<Pair<Found, String>> {
     val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
     val out = mutableListOf<Pair<Found, String>>()
-    resolver.query(uri, columns, null, null, null)?.use { cursor ->
+    query(client, uri)?.use { cursor ->
       while (cursor.moveToNext()) {
         val id = cursor.getString(0) ?: continue
         val name = cursor.getString(1) ?: continue
@@ -58,7 +83,19 @@ class Folders(private val resolver: ContentResolver) {
         out.add(Found(path, name, folder, size, mtime) to id)
       }
     }
+    listed.add(key(tree, prefix))
     return out
+  }
+
+  private fun query(client: ContentProviderClient?, uri: Uri): Cursor? {
+    if (client != null) {
+      try {
+        return client.query(uri, columns, null, null, null)
+      } catch (gone: RemoteException) {
+        // The provider's process went away: the resolver finds it again.
+      }
+    }
+    return resolver.query(uri, columns, null, null, null)
   }
 
   /** A path's document id, looked up name by name from the folder when not known yet; null when it is not there. */
@@ -71,6 +108,7 @@ class Folders(private val resolver: ContentResolver) {
     for (name in clean.split('/')) {
       val here = if (prefix.isEmpty()) name else "$prefix/$name"
       val known = ids[key(tree, here)]
+      if (known == null && key(tree, prefix) in listed) return null
       parentId = known ?: (children(tree, parentId, prefix).firstOrNull { it.first.name == name }?.second ?: return null)
       prefix = here
     }
@@ -82,21 +120,50 @@ class Folders(private val resolver: ContentResolver) {
   private fun need(tree: Uri, path: String): Uri = uriOf(tree, path) ?: throw FileNotFoundException(path)
 
   /**
-   * Every file under the folder (not its folders), by path. Its end is said in the log, with how
-   * many folders were asked and how long it took (`JACKBIRD-MEASURE walked`, which
-   * scripts/makepad-measure.mjs reads, as it reads the Makepad app's `Folders.java`).
+   * Every file under the folder (not its folders), by path. The folders are listed [WALKERS] at
+   * once, each one as soon as its parent is, through one client of the provider held for the walk
+   * (an unstable one: the provider's process going away does not take this one with it). Its end
+   * is said in the log, with how many folders were asked and how long it took
+   * (`JACKBIRD-MEASURE walked`, which scripts/makepad-measure.mjs reads, as it reads the Makepad
+   * app's `Folders.java`).
    */
   fun walk(tree: Uri): List<Found> {
     val started = SystemClock.elapsedRealtime()
     val files = mutableListOf<Found>()
-    val pending = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(tree) to ""))
     var folders = 0
-    while (pending.isNotEmpty()) {
-      val (id, prefix) = pending.removeFirst()
-      folders += 1
-      for ((found, childId) in children(tree, id, prefix)) {
-        if (found.folder) pending.add(childId to found.path) else files.add(found)
+    val walkers = Executors.newFixedThreadPool(WALKERS)
+    val client = resolver.acquireUnstableContentProviderClient(tree)
+    try {
+      val listing = ExecutorCompletionService<List<Pair<Found, String>>>(walkers)
+      val rootId = DocumentsContract.getTreeDocumentId(tree)
+      listing.submit { children(tree, rootId, "", client) }
+      var pending = 1
+      while (pending > 0) {
+        val entries = try {
+          listing.take().get()
+        } catch (failed: ExecutionException) {
+          throw failed.cause ?: failed
+        }
+        pending -= 1
+        folders += 1
+        for ((found, childId) in entries) {
+          if (found.folder) {
+            listing.submit { children(tree, childId, found.path, client) }
+            pending += 1
+          } else {
+            files.add(found)
+          }
+        }
       }
+    } finally {
+      walkers.shutdownNow()
+      // A walk given up halfway: its folders still being listed end before the client is let go.
+      try {
+        walkers.awaitTermination(30, TimeUnit.SECONDS)
+      } catch (interrupted: InterruptedException) {
+        Thread.currentThread().interrupt()
+      }
+      client?.close()
     }
     Log.i("jackbird", "JACKBIRD-MEASURE walked folders=$folders files=${files.size} ms=${SystemClock.elapsedRealtime() - started}")
     return files.sortedBy { it.path }
@@ -138,6 +205,8 @@ class Folders(private val resolver: ContentResolver) {
       ?: throw FileNotFoundException(clean)
     val id = DocumentsContract.getDocumentId(made)
     ids[key(tree, clean)] = id
+    // Made now, so empty: nothing in it to list.
+    listed.add(key(tree, clean))
     return id
   }
 
@@ -181,10 +250,11 @@ class Folders(private val resolver: ContentResolver) {
     ids[key(tree, to.trim('/'))] = DocumentsContract.getDocumentId(moved)
   }
 
-  /** Forgets the ids at and under a path (it moved or went). */
+  /** Forgets the ids at and under a path (it moved or went), and that the folders there were listed. */
   private fun forget(tree: Uri, path: String) {
     val at = key(tree, path.trim('/'))
     ids.keys.removeIf { it == at || it.startsWith("$at/") }
+    listed.removeIf { it == at || it.startsWith("$at/") }
   }
 
   /** A file's `content://` address, for the player. */
