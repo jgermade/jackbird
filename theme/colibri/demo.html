@@ -4,7 +4,13 @@
   // by demo.ts, served at /theme/colibri/. It imports the theme and nothing of the app's.
   // See RECORD/2026-12-15.colibri-theme.WIP.md.
 
+  const Card = await import("./components/card.html")
+  const Chip = await import("./components/chip.html")
   const Hummingbird = await import("./components/hummingbird.html")
+  const IconKey = await import("./components/icon-key.html")
+  const Segmented = await import("./components/segmented.html")
+  const TrackRow = await import("./components/track-row.html")
+  const { ICONS } = await import("./icons")
 
   const TONE_KEY = "jackbird.colibri-demo.tone"
 
@@ -37,6 +43,21 @@
   const RADII = ["key", "md", "lg", "full"]
   const CONTROLS = ["sm", "md", "lg"]
 
+  const ALBUM = { artist: "Miles Davis", title: "Kind of Blue", year: "1959", genres: ["Jazz", "Modal jazz"] }
+  const TRACKS = [
+    { n: 1, title: "So What", length: "9:22" },
+    { n: 2, title: "Freddie Freeloader", length: "9:46" },
+    { n: 3, title: "Blue in Green", length: "5:37" },
+    { n: 4, title: "All Blues", length: "11:33" },
+    { n: 5, title: "Flamenco Sketches", length: "9:26" }
+  ]
+  const SERVER_VIEWS = [
+    { id: "albums", label: "Albums", meta: 214 },
+    { id: "artists", label: "Artists", meta: 96 },
+    { id: "folders", label: "Folders" },
+    { id: "likes", label: "Likes", meta: 31 }
+  ]
+
   // ---- tone ------------------------------------------------------------------
 
   let dark: boolean = document.documentElement.dataset.theme === "dark"
@@ -49,6 +70,19 @@
     }
   }
   $: applyTone(dark)
+
+  // ---- specimens ---------------------------------------------------------------
+
+  let playingAt: number = 1
+  let paused: boolean = false
+  let liked: boolean = true
+  let shuffle: boolean = false
+  let view: string = "albums"
+  let genre: string = "Jazz"
+  const playAt = (at: number) => {
+    if (at === playingAt) paused = !paused
+    else { playingAt = at; paused = false }
+  }
 
   // ---- swatches, read back once the islands are on the page ------------------
 
@@ -155,6 +189,53 @@
     </div>
   </section>
 
+  <section class="section" aria-labelledby="h-components">
+    <div class="head">
+      <h2 id="h-components">Components</h2>
+      <p>Colibrí's own (theme/colibri/components/), each in its states. Where Deck's would differ only by tokens, Deck's is shared.</p>
+    </div>
+    <div class="grid-2">
+      <Card label="Icon keys">
+        <div class="specimen">
+          <span class="mm-legend">IconKey · plain, glass, signal</span>
+          <div class="row">
+            <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
+            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+            <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+            <IconKey :icon="ICONS.back" variant="glass" label="Back" />
+            <IconKey :icon="ICONS.search" variant="glass" label="Search" />
+            <IconKey :icon="ICONS.previous" filled label="Previous" />
+            <IconKey :icon="paused ? ICONS.play : ICONS.pause" filled variant="signal" size="lg" :label="paused ? 'Play' : 'Pause'" @click="paused = !paused" />
+            <IconKey :icon="ICONS.next" filled label="Next" />
+            <IconKey :icon="ICONS.queue" size="sm" label="Queue" disabled />
+          </div>
+        </div>
+      </Card>
+      <Card label="Chips and segmented tabs">
+        <div class="specimen">
+          <span class="mm-legend">Chip · a fact, a button, chosen</span>
+          <div class="row">
+            <Chip>{{ ALBUM.year }}</Chip>
+            <Chip button>Modal jazz</Chip>
+            <Chip :each="one in ['Jazz', 'Rock', 'Folk']" :key="one" :chosen="genre === one" @click="genre = one">{{ one }}</Chip>
+          </div>
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Segmented · a server's views</span>
+          <Segmented label="The server's music" :items="SERVER_VIEWS" :model="view" @change="view = $event.detail" />
+        </div>
+      </Card>
+    </div>
+    <Card label="Track rows">
+      <div class="specimen">
+        <span class="mm-legend">TrackRow · {{ ALBUM.title }}, the second playing; a click plays or pauses</span>
+        <div class="tracks">
+          <TrackRow :each="(track, at) in TRACKS" :key="track.n" :number="track.n" :title="track.title" :length="track.length" :playing="at === playingAt" :paused="paused" :moreLabel="`More: ${track.title}`" @play="playAt(at)" />
+        </div>
+      </div>
+    </Card>
+  </section>
+
   <section class="section" aria-labelledby="h-glass">
     <div class="head">
       <h2 id="h-glass">Ground, glass and the bird</h2>
@@ -227,6 +308,11 @@
   .control-row b { width: 8rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); }
   .radii { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--mm-space-3); }
   .radii b { display: grid; place-items: end start; height: 4rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border-strong); background: var(--mm-surface); }
+
+  .specimen { display: grid; gap: var(--mm-space-3); }
+  .specimen + .specimen { margin-top: var(--mm-space-4); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); }
+  .tracks { display: grid; gap: .125rem; }
 
   .glass-stage { position: relative; overflow: hidden; min-height: 14rem; place-items: center; }
   .stage-bird { position: absolute; top: -.5rem; right: -1rem; width: 70%; }

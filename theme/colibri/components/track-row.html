@@ -1,0 +1,91 @@
+<script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '' }: Props" lang="ts">
+  // A song in a list: its number, its title (an artist under it when the list mixes them), its
+  // length, and ⋮. The one playing sits on the orange's soft ground, its title in the orange and
+  // its number turned into moving bars (still while paused). A click on the row plays it (`play`);
+  // ⋮ emits `more` with the native event, for the owner's menu.
+  //
+  //   <TrackRow number="2" title="Freddie Freeloader" length="9:46" :playing="at === 1" @play="play(1)" moreLabel="More: Freddie Freeloader" @more="menu($event.detail)" />
+  //
+  // `moreLabel` names ⋮ for a screen reader; without it there is no ⋮. Deck's bars (EqBars) mark
+  // the song playing: they are drawn by tokens alone, the same in both looks.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = {
+    number?: string | number
+    title?: string
+    sub?: string
+    length?: string
+    playing?: boolean | ""
+    paused?: boolean | ""
+    moreLabel?: string
+  }
+
+  const EqBars = await import("../../default/components/eq-bars.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPlaying = flag(playing)
+  $: isPaused = flag(paused)
+
+  const play = () => $emit("play")
+  const more = (event: MouseEvent) => {
+    event.stopPropagation()
+    $emit("more", event)
+  }
+  const key = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return
+    event.preventDefault()
+    play()
+  }
+</script>
+
+<div class="track-row" :class.playing="isPlaying" role="button" tabindex="0" :aria-current="isPlaying ? 'true' : null" @click="play()" @keydown="key($event)">
+  <span class="number" aria-hidden="true">
+    <EqBars :if="isPlaying" :active="!isPaused" />
+    <span :else>{{ number }}</span>
+  </span>
+  <span class="names">
+    <span class="title">{{ title }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+  </span>
+  <span class="length">{{ length }}</span>
+  <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
+  </button>
+</div>
+
+<style scoped>
+  .track-row {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    min-height: var(--mm-row);
+    padding: 0 var(--mm-space-2) 0 var(--mm-space-3);
+    border-radius: var(--mm-radius-md);
+    color: var(--mm-fg);
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease);
+  }
+  @media (hover: hover) { .track-row:hover:not(.playing) { background: var(--mm-hover); } }
+  .track-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .number { display: grid; place-items: center; color: var(--mm-fg-subtle); font: var(--mm-text-sm) var(--mm-font-sans); font-variant-numeric: tabular-nums; }
+  .names { display: grid; min-width: 0; }
+  .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-size: var(--mm-text-md); }
+  .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .length { color: var(--mm-fg-muted); font: var(--mm-text-sm) var(--mm-font-sans); font-variant-numeric: tabular-nums; }
+  .more {
+    display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
+    border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer;
+  }
+  .more svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+  @media (hover: hover) { .more:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .more:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+
+  .playing { background: var(--mm-accent-soft); }
+  .playing .title { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
+  .playing .number { color: var(--mm-accent); }
+</style>

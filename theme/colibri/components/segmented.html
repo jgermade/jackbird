@@ -1,0 +1,77 @@
+<script :setup="{ items = [], model = null, label = '' }: Props" lang="ts">
+  // Segmented tabs: a few views of one thing side by side in a rounded track, the one in view a
+  // raised pill (a server's Álbumes · Artistas · Carpetas · Favoritos). Colibrí's own: Deck's tabs
+  // are a chassis' folders. Arrow keys, Home and End move between them and choose as they go.
+  //
+  //   <Segmented label="The server's music" :items="VIEWS" :model="view" @change="view = $event.detail" />
+  //
+  // An item is `{ id, label, meta? }`; `meta`, a count after the label, muted. The choice goes up
+  // as `change` with the item's id; `label` names the group for a screen reader. They share the
+  // width given, each as wide as the others; a label too long is cut with an ellipsis.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Item = { id: string; label: string; meta?: string | number }
+  type Props = { items?: Item[]; model?: string | null; label?: string }
+
+  $: focusable = items.some((item: Item) => item.id === model) ? model : items[0]?.id
+  const hasMeta = (item: Item): boolean => item.meta !== undefined && item.meta !== null && item.meta !== ""
+
+  const choose = (id: string) => {
+    if (id !== model) $emit("change", id)
+  }
+  const move = (event: KeyboardEvent, at: number) => {
+    const last = items.length - 1
+    const to = event.key === "ArrowRight" ? Math.min(last, at + 1) : event.key === "ArrowLeft" ? Math.max(0, at - 1) : event.key === "Home" ? 0 : event.key === "End" ? last : -1
+    if (to < 0) return
+    event.preventDefault()
+    choose(items[to].id)
+    ;(($$self(".segment") as unknown as HTMLElement[])[to])?.focus()
+  }
+</script>
+
+<div class="segmented" role="tablist" :aria-label="label || null">
+  <button :each="(item, at) in items" :key="item.id" type="button" role="tab" class="segment"
+          :class.on="item.id === model"
+          :aria-selected="String(item.id === model)"
+          :tabindex="item.id === focusable ? 0 : -1"
+          @click="choose(item.id)"
+          @keydown="move($event, at)">
+    <span class="text">{{ item.label }}</span><span :if="hasMeta(item)" class="meta">{{ item.meta }}</span>
+  </button>
+</div>
+
+<style scoped>
+  .segmented {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: .125rem;
+    padding: .1875rem;
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+  }
+  .segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--mm-space-1);
+    min-width: 0;
+    min-height: calc(var(--mm-control-md) - .375rem);
+    padding: 0 var(--mm-space-3);
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg-muted);
+    font: var(--mm-weight-medium) var(--mm-text-sm) / 1 var(--mm-font-sans);
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease);
+  }
+  .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-xs); }
+  @media (hover: hover) { .segment:hover:not(.on) { color: var(--mm-fg); } }
+  .segment.on { background: var(--mm-surface); color: var(--mm-accent-ink); box-shadow: var(--mm-key-shadow); }
+  .segment:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .segment { transition: none; } }
+</style>

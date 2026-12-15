@@ -1,0 +1,36 @@
+<script :setup="{ padded = true, as = 'section', label = '' }: Props" lang="ts">
+  // A frosted card over the ground: what holds an album, a catalogue, a group of settings. Its
+  // corners round, a rim of light, a soft shadow; under Deck's tokens it is a plain surface.
+  //
+  //   <Card label="Kind of Blue">…</Card>
+  //   <Card :padded="false">…a list edge to edge…</Card>
+  //
+  // `padded` (on) gives it room inside; `as` its element (`section`, `article`, `div`); `label` an
+  // accessible name, for a card that is a region of its own. The content is the slot.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { padded?: boolean | "" | "false"; as?: "section" | "article" | "div"; label?: string }
+
+  $: hasRoom = !(padded === false || padded === "false")
+</script>
+
+<article :if="as === 'article'" class="card" :class.padded="hasRoom" :aria-label="label || null"><slot></slot></article>
+<div :elseif="as === 'div'" class="card" :class.padded="hasRoom"><slot></slot></div>
+<section :else class="card" :class.padded="hasRoom" :aria-label="label || null"><slot></slot></section>
+
+<style scoped>
+  .card {
+    position: relative;
+    min-width: 0;
+    border: var(--mm-border-width) solid var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    box-shadow: var(--mm-shadow-md);
+    color: var(--mm-fg);
+  }
+  .padded { padding: var(--mm-space-4); }
+</style>
