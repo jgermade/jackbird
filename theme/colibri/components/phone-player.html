@@ -1,0 +1,98 @@
+<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, spectrum = null, place = 'bar', labels = {} }: Props" lang="ts">
+  // The phone's player: the mobile layout's panel across the bottom of the screen, its top corners
+  // round, a piece of its own (`place`):
+  // - `bar`: over the bottom bar (TabBar), on the screens that have it;
+  // - `edge`: alone on the screen's bottom edge, clear of the home indicator (the safe area's inset).
+  // (The mini player, the floating window's, is `mini-player`: another layout.)
+  // It holds the cover, the title over the artist, a spectrum of dots beside them (when one is
+  // given), previous, play or pause (the large orange key) and next; under the names, a bar of the
+  // song's progress. A tap on the cover or the names opens the player whole (`open`). On a phone its
+  // ground is the thinner glass (`--mm-glass-thin`), blurred: the screen scrolls on under it and
+  // shows through.
+  //
+  //   <PhonePlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
+  //               :progress="at / length" :spectrum="readSpectrum"
+  //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', previous: 'Previous', next: 'Next' }"
+  //               @open="openPlayer()" @toggle="toggle()" @previous="previous()" @next="next()" />
+  //
+  // `progress` from 0 to 1. `spectrum` is the levels' source DotSpectrum reads (Deck's
+  // `readSpectrum`); without it there is none, nor under 19rem of the player's width (the names come
+  // first). Events: `open`, `toggle`, `previous`, `next`.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Labels = { open?: string; play?: string; pause?: string; previous?: string; next?: string }
+  type Props = {
+    title?: string
+    artist?: string
+    cover?: string
+    playing?: boolean | ""
+    progress?: number
+    spectrum?: ((bands: number) => number[] | null) | null
+    place?: "bar" | "edge"
+    labels?: Labels
+  }
+
+  const Cover = await import("./cover.html")
+  const DotSpectrum = await import("./dot-spectrum.html")
+  const IconKey = await import("./icon-key.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPlaying = flag(playing)
+  $: share = Math.min(100, Math.max(0, Number(progress) * 100))
+</script>
+
+<div class="phone-player" :class="`place-${place}`">
+  <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="$emit('open')">
+    <Cover :src="cover" :name="title" />
+    <span class="names">
+      <span class="title">{{ title }}</span>
+      <span class="artist">{{ artist }}</span>
+    </span>
+  </button>
+  <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
+  <span class="keys">
+    <IconKey :icon="ICONS.previous" filled :label="labels.previous ?? 'Previous'" @click="$emit('previous')" />
+    <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
+    <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
+  </span>
+  <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+</div>
+
+<style scoped>
+  .phone-player {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: var(--mm-space-2);
+    row-gap: var(--mm-space-1);
+    padding: var(--mm-space-3) var(--mm-space-3) var(--mm-space-3);
+    border-width: var(--mm-border-width) var(--mm-border-width) 0;
+    border-style: solid;
+    border-color: var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
+    background: var(--mm-glass-thin);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    box-shadow: var(--mm-shadow-up);
+    container-type: inline-size;
+  }
+  /* Alone at the bottom: room for the home indicator under it. */
+  .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
+  .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
+  .names { display: grid; min-width: 0; }
+  .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .spectrum { grid-row: 1; grid-column: 2; width: 2.75rem; height: 1.75rem; }
+  .keys { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: var(--mm-space-1); }
+  /* Under the names, from where they start (past the cover, 3rem, and the gap) to the keys' end. */
+  .progress { grid-row: 2; grid-column: 1 / -1; margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  /* On a narrow phone the names come before the spectrum, which goes. */
+  @container (max-width: 19rem) { .spectrum { display: none; } }
+  .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
+</style>

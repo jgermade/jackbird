@@ -15,6 +15,7 @@
   const Hummingbird = await import("./components/hummingbird.html")
   const IconKey = await import("./components/icon-key.html")
   const MiniPlayer = await import("./components/mini-player.html")
+  const PhonePlayer = await import("./components/phone-player.html")
   const NavRow = await import("./components/nav-row.html")
   const PlayerBar = await import("./components/player-bar.html")
   const ScreenHeader = await import("./components/screen-header.html")
@@ -189,6 +190,15 @@
   let grid: boolean = true
   let sidebarQuery: string = ""
   let davisLiked: boolean = true
+  // The mini player's window: as the browser's floating window, the desktop app's or a page.
+  let pipMode: string = "window"
+  let pipListed: boolean = false
+  let onTop: boolean = true
+  const PIP_MODES = [
+    { id: "pip", label: "Browser" },
+    { id: "window", label: "Desktop app" },
+    { id: "page", label: "Page" }
+  ]
   const DURATION = 1054
   // A spectrum for the demo: levels that move with the clock, low bands higher, as music's are.
   const fakeSpectrum = (bands: number): number[] => {
@@ -459,7 +469,7 @@
             <span class="phone-bird"><Hummingbird /></span>
             <div class="phone-body"></div>
             <div class="phone-foot">
-              <MiniPlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION"
+              <PhonePlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION"
                           :spectrum="fakeSpectrum" @toggle="paused = !paused" />
               <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
             </div>
@@ -499,7 +509,7 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" :active="one.id === catalogue" @open="catalogue = one.id" />
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
             <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
           </div>
         </div>
@@ -519,7 +529,7 @@
             </div>
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
             <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
           </div>
         </div>
@@ -540,7 +550,7 @@
             <FolderRow kind="file" name="05 Flamenco Sketches.flac" meta="9:26 · FLAC 24-bit 96 kHz" />
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
+            <PhonePlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
           </div>
         </div>
         <figcaption class="mm-legend">A folder · as an explorer; the mini player alone, no tab bar</figcaption>
@@ -558,7 +568,7 @@
                        :playing="playingId" :paused="paused" :labels="ALBUM_LABELS" @play="playId($event.detail)" @playAll="playId('b1')" />
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
           </div>
         </div>
         <figcaption class="mm-legend">An album · its discs folding; the mini player alone</figcaption>
@@ -566,11 +576,18 @@
     </div>
 
     <figure class="screen">
-      <div class="pip">
+      <div class="pip" :class.listed="pipListed">
         <span class="pip-bird"><Hummingbird /></span>
-        <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="window" @toggle="paused = !paused" /></div>
+        <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
+                    :liked="brewLiked" :listed="pipListed" :back="pipMode !== 'pip'" :onTop="pipMode === 'window' ? onTop : null"
+                    @toggle="paused = !paused" @like="brewLiked = !brewLiked" @queue="pipListed = !pipListed" @onTop="onTop = !onTop">
+          <div class="tracks pip-queue">
+            <TrackRow :each="(track, at) in BREW_DISCS[1].tracks" :key="track.id" :number="track.number" :title="track.title" :length="track.length" :playing="at === 0" :paused="paused" />
+          </div>
+        </MiniPlayer></div>
       </div>
-      <figcaption class="mm-legend">The floating window (Picture-in-Picture, the desktop app's compact window) · the mini player alone, 22rem × 11rem</figcaption>
+      <div class="pip-modes"><Segmented label="Where the mini player is" :items="PIP_MODES" :model="pipMode" @change="pipMode = $event.detail" /></div>
+      <figcaption class="mm-legend">The mini player · its own layout, 22rem × 11rem (the browser's Picture-in-Picture, the desktop app's compact window, a page); its keys by where it is, the queue under it</figcaption>
     </figure>
 
     <figure class="screen">
@@ -720,11 +737,15 @@
 
   /* The compact window's size (src/helpers/compact.ts, COMPACT). */
   .pip {
-    position: relative; display: grid; width: min(22rem, 100%); height: 11rem; overflow: hidden;
+    position: relative; display: grid; width: min(22rem, 100%); height: 11rem; overflow: hidden; transition: height var(--mm-duration) var(--mm-ease);
     border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-md); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
   }
   /* A component's element does not carry this file's scope, so the player is wrapped to lie over the bird. */
   .pip-body { position: relative; z-index: 1; display: grid; }
+  /* The window grows for the queue (Deck's COMPACT.list, 14rem). */
+  .pip.listed { height: 25rem; }
+  .pip-queue { padding: var(--mm-space-2); }
+  .pip-modes { width: min(22rem, 100%); }
   .pip-bird { position: absolute; top: -1.5rem; right: -2rem; width: 70%; pointer-events: none; }
   .desktop {
     position: relative; display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-rows: 44rem auto; overflow: hidden;

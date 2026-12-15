@@ -27,6 +27,9 @@ export const ICONS = {
   list: "M2.5 4h11M2.5 8h11M2.5 12h11",
   refresh: "M13 8a5 5 0 1 1-1.5-3.55M13 2.5v3h-3",
   plus: "M8 3v10M3 8h10",
+  // The mini player's mode: back to the full view (out of the small window), and always on top (a pin).
+  expand: "M9 2.5h4.5V7M13.5 2.5 8 8M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9",
+  pin: "M5.5 2.5h5l-.75 4 2.25 2.25H4L6.25 6.5zM8 8.75v4.75",
   // What a row or a card is.
   folder: "M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z",
   song: "M6 12.25V3.5l7-1.5v8.5M6 12.25a1.75 1.75 0 1 1-3.5 0a1.75 1.75 0 1 1 3.5 0M13 10.5a1.75 1.75 0 1 1-3.5 0a1.75 1.75 0 1 1 3.5 0",

@@ -142,3 +142,16 @@ The weekly check of every blob against its name (the SHA-256 of its audio).
 The light/dark visual mode of the app, managed by `ThemeService`. Defaults to the OS
 `prefers-color-scheme` and is persisted (`localStorage`) once the user picks one
 explicitly via `ThemeToggle`.
+
+### Layout
+One of the three arrangements every look (Deck, Colibrí) gives the same stores and
+components: **desktop** (sidebar, main pane, player bar), **mobile** (screens with a
+tab bar and the phone player above it) and the **mini player**.
+
+### Mini player
+The compact layout, also called PiP: song, transport and a bottom bar with the queue,
+like and spectrum keys, the queue listed under it on demand. The same view serves the
+browser's Document Picture-in-Picture window, the desktop app's compact window (which
+adds the always-on-top key) and a compact page; outside the browser's PiP it has a key
+back to desktop. Not to be confused with the **phone player**, the mobile layout's
+panel above the tab bar.

@@ -1,30 +1,44 @@
-<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, spectrum = null, place = 'bar', labels = {} }: Props" lang="ts">
-  // The mini player: Colibrí's compact player, a piece of its own wherever it goes (`place`):
-  // - `bar`: a phone's, a panel across the screen over the bottom bar (TabBar), its top corners round;
-  // - `edge`: a phone's on a screen with no bottom bar, the same panel on the screen's bottom edge,
-  //   clear of the home indicator (the safe area's inset);
-  // - `window`: the floating window it is on the desktop (the browser's Picture-in-Picture, the
-  //   desktop app's compact window, a compact page: lib/compact.ts, 22rem × 11rem), filling it, with
-  //   no corners, rim or shadow of its own.
-  // It holds the cover, the title over the artist, a spectrum of dots beside them (when one is
-  // given), previous, play or pause (the large orange key) and next; under the names, a bar of the
-  // song's progress. A tap on the cover or the names opens the player whole (`open`). On a phone its
-  // ground is the thinner glass (`--mm-glass-thin`), blurred: the screen scrolls on under it and
-  // shows through; in a window, the window's ground.
+<script :setup="{
+  title = '',
+  artist = '',
+  cover = '',
+  playing = false,
+  progress = 0,
+  spectrum = null,
+  liked = null,
+  listed = false,
+  back = false,
+  onTop = null,
+  labels = {}
+}: Props" lang="ts">
+  // The mini player: Colibrí's third layout (beside the desktop's and the phone's), the whole of a
+  // small window: the browser's Picture-in-Picture, the desktop app's compact window, a compact page
+  // (lib/compact.ts, 22rem × 11rem, the root following the window's width). It fills what holds it.
   //
-  //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
-  //               :progress="at / length" :spectrum="readSpectrum"
-  //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', previous: 'Previous', next: 'Next' }"
-  //               @open="openPlayer()" @toggle="toggle()" @previous="previous()" @next="next()" />
+  // Above, the song: the cover, the title over the artist, previous, play or pause (the large
+  // orange key) and next, and the bar of its progress. Below, its own bottom bar: the mode's keys at
+  // the left (back to the full view, `back`; "always on top", `onTop`, in the desktop app's window
+  // alone), the spectrum of dots in the middle, ♥ and the queue's list at the right. With the list
+  // open (`listed`) the queue goes under the bar, given as the slot (the window grows for it).
   //
-  // `progress` from 0 to 1. `spectrum` is the levels' source DotSpectrum reads (Deck's
-  // `readSpectrum`); without it there is none, nor under 19rem of the player's width (the names come
-  // first). Events: `open`, `toggle`, `previous`, `next`.
+  //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing" :progress="at / length"
+  //               :spectrum="readSpectrum" :liked="now.liked" :listed="compact.list" :back="mode !== 'pip'"
+  //               :onTop="mode === 'window' ? compact.onTop : null" :labels="LABELS"
+  //               @toggle="toggle()" @previous="previous()" @next="next()" @like="like()"
+  //               @queue="setCompactList(!compact.list)" @back="leaveCompact()" @onTop="setOnTop(!compact.onTop)">
+  //     <QueueList />
+  //   </MiniPlayer>
+  //
+  // In the browser's floating window there is no key back (`back` off): its own bar has it, and it
+  // brings the tab to the front. `liked` null: no ♥. `onTop` null: no key for it. `labels` holds the
+  // words for its keys (`{ open, play, pause, previous, next, like, queue, back, onTop }`), English
+  // when not given. Events: `open` (the cover or the names: the full view), `toggle`, `previous`,
+  // `next`, `like`, `queue`, `back`, `onTop`.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = { open?: string; play?: string; pause?: string; previous?: string; next?: string }
+  type Labels = Partial<Record<"open" | "play" | "pause" | "previous" | "next" | "like" | "queue" | "back" | "onTop", string>>
   type Props = {
     title?: string
     artist?: string
@@ -32,7 +46,10 @@
     playing?: boolean | ""
     progress?: number
     spectrum?: ((bands: number) => number[] | null) | null
-    place?: "bar" | "edge" | "window"
+    liked?: boolean | "" | null
+    listed?: boolean | ""
+    back?: boolean | ""
+    onTop?: boolean | "" | null
     labels?: Labels
   }
 
@@ -42,62 +59,84 @@
   const { ICONS } = await import("../icons")
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  const say = (key: keyof Labels, english: string): string => labels[key] ?? english
   $: isPlaying = flag(playing)
+  $: isListed = flag(listed)
+  $: likes = liked !== null && liked !== undefined
+  $: pins = onTop !== null && onTop !== undefined
   $: share = Math.min(100, Math.max(0, Number(progress) * 100))
 </script>
 
-<div class="mini-player" :class="`place-${place}`">
-  <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="$emit('open')">
-    <Cover :src="cover" :name="title" />
-    <span class="names">
-      <span class="title">{{ title }}</span>
-      <span class="artist">{{ artist }}</span>
+<section class="mini-player" :class.listed="isListed">
+  <div class="song">
+    <button type="button" class="open" :aria-label="say('open', 'Open the full view')" @click="$emit('open')">
+      <Cover :src="cover" :name="title" />
+      <span class="names">
+        <span class="title">{{ title }}</span>
+        <span class="artist">{{ artist }}</span>
+      </span>
+    </button>
+    <span class="transport">
+      <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
+      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
+      <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
     </span>
-  </button>
-  <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
-  <span class="keys">
-    <IconKey :icon="ICONS.previous" filled :label="labels.previous ?? 'Previous'" @click="$emit('previous')" />
-    <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
-    <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
-  </span>
-  <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
-</div>
+    <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+  </div>
+  <div class="bar">
+    <span class="side">
+      <IconKey :if="flag(back)" :icon="ICONS.expand" size="sm" :label="say('back', 'Back to the full view')" @click="$emit('back')" />
+      <IconKey :if="pins" :icon="ICONS.pin" size="sm" :label="say('onTop', 'Always on top')" :pressed="flag(onTop)" @click="$emit('onTop')" />
+    </span>
+    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="12" :rows="4" /></span>
+    <span class="side end">
+      <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
+      <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="isListed" @click="$emit('queue')" />
+    </span>
+  </div>
+  <div :if="isListed" class="list"><slot></slot></div>
+</section>
 
 <style scoped>
+  /* The song over the bar, filling the window; with the list, the list takes what the window grew by. */
   .mini-player {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: auto auto;
-    align-items: center;
-    column-gap: var(--mm-space-2);
-    row-gap: var(--mm-space-1);
-    padding: var(--mm-space-3) var(--mm-space-3) var(--mm-space-3);
-    border-width: var(--mm-border-width) var(--mm-border-width) 0;
-    border-style: solid;
-    border-color: var(--mm-glass-rim);
-    border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
-    background: var(--mm-glass-thin);
-    backdrop-filter: blur(var(--mm-glass-blur));
-    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
-    box-shadow: var(--mm-shadow-up);
-    container-type: inline-size;
+    grid-template-rows: minmax(0, 1fr) auto;
+    width: 100%;
+    height: 100%;
+    /* On the window's ground (base.css paints the page's body with it), the bird behind it. */
+    color: var(--mm-fg);
   }
-  /* Alone at the bottom: room for the home indicator under it. */
-  .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
-  /* A window of its own: it is the window, on the window's ground (the frosted panel would float
-     over nothing). */
-  .place-window { height: 100%; align-content: center; padding: var(--mm-space-4); border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  .mini-player.listed { grid-template-rows: auto auto minmax(0, 1fr); }
+  .song {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: var(--mm-space-2) var(--mm-space-2);
+    padding: var(--mm-space-3) var(--mm-space-4);
+  }
+  .open { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .spectrum { grid-row: 1; grid-column: 2; width: 2.75rem; height: 1.75rem; }
-  .keys { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: var(--mm-space-1); }
-  /* Under the names, from where they start (past the cover, 3rem, and the gap) to the keys' end. */
-  .progress { grid-row: 2; grid-column: 1 / -1; margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
-  /* On a narrow phone the names come before the spectrum, which goes. */
-  @container (max-width: 19rem) { .spectrum { display: none; } }
+  .transport { display: flex; align-items: center; gap: var(--mm-space-1); }
+  .progress { grid-column: 1 / -1; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
+
+  /* Its own bottom bar, on the tab bar's ground. */
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--mm-space-2);
+    padding: var(--mm-space-1) var(--mm-space-3);
+    border-top: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: var(--mm-bar);
+  }
+  .side { display: flex; align-items: center; gap: .125rem; min-width: 0; }
+  .side.end { justify-content: flex-end; }
+  .spectrum { width: 4.5rem; height: 1.5rem; }
+  .list { min-height: 0; overflow: auto; background: var(--mm-surface); }
 </style>
