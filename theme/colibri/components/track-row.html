@@ -71,12 +71,12 @@
   }
   @media (hover: hover) { .track-row:hover:not(.playing) { background: var(--mm-hover); } }
   .track-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
-  .number { display: grid; place-items: center; color: var(--mm-fg-subtle); font: var(--mm-text-sm) var(--mm-font-sans); font-variant-numeric: tabular-nums; }
+  .number { display: grid; place-items: center; color: var(--mm-fg-subtle); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   .names { display: grid; min-width: 0; }
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-size: var(--mm-text-md); }
   .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .length { color: var(--mm-fg-muted); font: var(--mm-text-sm) var(--mm-font-sans); font-variant-numeric: tabular-nums; }
+  .length { color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   .more {
     display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
     border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer;

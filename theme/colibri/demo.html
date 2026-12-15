@@ -4,11 +4,22 @@
   // by demo.ts, served at /theme/colibri/. It imports the theme and nothing of the app's.
   // See RECORD/2026-12-15.colibri-theme.WIP.md.
 
+  const AlbumCard = await import("./components/album-card.html")
   const Card = await import("./components/card.html")
+  const CatalogueCard = await import("./components/catalogue-card.html")
   const Chip = await import("./components/chip.html")
+  const Cover = await import("./components/cover.html")
+  const FolderRow = await import("./components/folder-row.html")
   const Hummingbird = await import("./components/hummingbird.html")
   const IconKey = await import("./components/icon-key.html")
+  const MiniPlayer = await import("./components/mini-player.html")
+  const NavRow = await import("./components/nav-row.html")
+  const PlayerBar = await import("./components/player-bar.html")
+  const ScreenHeader = await import("./components/screen-header.html")
+  const SearchField = await import("./components/search-field.html")
   const Segmented = await import("./components/segmented.html")
+  const Slider = await import("./components/slider.html")
+  const TabBar = await import("./components/tab-bar.html")
   const TrackRow = await import("./components/track-row.html")
   const { ICONS } = await import("./icons")
 
@@ -58,6 +69,62 @@
     { id: "likes", label: "Likes", meta: 31 }
   ]
 
+  // Covers for the specimens, drawn here (two bands and a disc on a gradient), so the demo needs
+  // no image of anyone's. The specimens without one show the name's initial.
+  const art = (from: string, to: string, disc: string): string =>
+    "data:image/svg+xml," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
+      `<rect width="64" height="64" fill="url(#g)"/><rect y="40" width="64" height="6" fill="#fff" opacity=".18"/>` +
+      `<circle cx="44" cy="22" r="11" fill="${disc}" opacity=".85"/></svg>`
+    )
+  const COVERS = {
+    blue: art("#1d3a5f", "#4f7fa8", "#e9e4d8"),
+    brew: art("#3b2a4a", "#c2553a", "#f2c14e"),
+    green: art("#2f4a3a", "#9fb38a", "#f4efe2")
+  }
+
+  const BREW_DISCS = [
+    { label: "Disc 1 · 2 songs", tracks: [
+      { id: "b1", number: 1, title: "Pharaoh's Dance", length: "20:06" },
+      { id: "b2", number: 2, title: "Bitches Brew", length: "26:58" }
+    ] },
+    { label: "Disc 2 · 4 songs", tracks: [
+      { id: "b3", number: 1, title: "Spanish Key", length: "17:34" },
+      { id: "b4", number: 2, title: "John McLaughlin", length: "4:22" },
+      { id: "b5", number: 3, title: "Miles Runs the Voodoo Down", length: "14:01" },
+      { id: "b6", number: 4, title: "Sanctuary", length: "10:56" }
+    ] }
+  ]
+  const BLUE_DISCS = [
+    { label: "Disc 1 · 5 songs", tracks: TRACKS.map((track) => ({ id: `k${track.n}`, number: track.n, title: track.title, length: track.length })) }
+  ]
+  const ALBUM_LABELS = { play: "Play the album", like: "Like", more: "More", moreTrack: "More: {title}" }
+
+  const CATALOGUES = [
+    { id: "family", kind: "library", name: "The family's library", count: "12,480 songs", state: "Up to date", status: "ok" },
+    { id: "casa", kind: "server", name: "Casa", count: "4,210 songs", state: "Reading 1,200 of 4,210", status: "busy" },
+    { id: "music", kind: "folder", name: "Music", count: "2,036 songs", state: "This device", status: "ok" },
+    { id: "ipod", kind: "device", name: "iPod classic", count: "8,912 songs", state: "Not connected", status: "off" }
+  ]
+  const FILES = [
+    { name: "01 So What.flac", meta: "9:22 · FLAC 24-bit 96 kHz" },
+    { name: "02 Freddie Freeloader.flac", meta: "9:46 · FLAC 24-bit 96 kHz" },
+    { name: "03 Blue in Green.flac", meta: "5:37 · FLAC 24-bit 96 kHz" }
+  ]
+  const ARTISTS = [
+    { id: "coltrane", name: "John Coltrane", albums: 14 },
+    { id: "davis", name: "Miles Davis", albums: 22, picture: "blue" },
+    { id: "evans", name: "Bill Evans", albums: 9, picture: "green" },
+    { id: "the-necks", name: "The Necks", albums: 6 }
+  ]
+  const PLACES = [
+    { id: "mine", label: "My music", icon: ICONS.library },
+    { id: "search", label: "Search", icon: ICONS.search },
+    { id: "lists", label: "Lists", icon: ICONS.lists },
+    { id: "explore", label: "Explore", icon: ICONS.explore }
+  ]
+
   // ---- tone ------------------------------------------------------------------
 
   let dark: boolean = document.documentElement.dataset.theme === "dark"
@@ -79,6 +146,23 @@
   let shuffle: boolean = false
   let view: string = "albums"
   let genre: string = "Jazz"
+  let playingId: string = "b3"
+  let brewLiked: boolean = false
+  let catalogue: string = "casa"
+  let playingFile: number = 1
+  let position: number = 214
+  let volume: number = 0.7
+  let still: number = 0.3
+  let query: string = "Miles"
+  let artist: string = "davis"
+  let place: string = "mine"
+  let repeat: "off" | "all" | "one" = "all"
+  const DURATION = 1054
+  const nextRepeat = () => { repeat = repeat === "off" ? "all" : repeat === "all" ? "one" : "off" }
+  const playId = (id: string) => {
+    if (id === playingId) paused = !paused
+    else { playingId = id; paused = false }
+  }
   const playAt = (at: number) => {
     if (at === playingAt) paused = !paused
     else { playingAt = at; paused = false }
@@ -234,6 +318,127 @@
         </div>
       </div>
     </Card>
+
+    <div class="grid-2">
+      <Card label="Covers">
+        <div class="specimen">
+          <span class="mm-legend">Cover · sm, md, lg; an image, else the name's initial</span>
+          <div class="row covers">
+            <Cover :src="COVERS.blue" name="Kind of Blue" size="sm" />
+            <Cover :src="COVERS.blue" name="Kind of Blue" />
+            <Cover :src="COVERS.blue" name="Kind of Blue" size="lg" />
+          </div>
+          <div class="row covers">
+            <Cover name="Ascension" size="sm" />
+            <Cover name="Ascension" />
+            <Cover name="Ascension" size="lg" />
+          </div>
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Cover · round (an artist), and fill (as wide as its box)</span>
+          <div class="row covers">
+            <Cover :src="COVERS.green" name="Bill Evans" round />
+            <Cover name="John Coltrane" round />
+            <span class="fill-box"><Cover :src="COVERS.brew" name="Bitches Brew" size="fill" /></span>
+            <span class="fill-box"><Cover name="The Necks" size="fill" /></span>
+          </div>
+        </div>
+      </Card>
+      <Card label="Sliders">
+        <div class="specimen">
+          <span class="mm-legend">Slider · the seek bar ({{ Math.floor(position / 60) }}:{{ String(position % 60).padStart(2, "0") }})</span>
+          <Slider :model="position" :max="DURATION" :step="1" label="Position" @input="position = $event.detail" />
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Slider · the volume ({{ Math.round(volume * 100) }}%), and one disabled</span>
+          <Slider :model="volume" :max="1" label="Volume" :valueText="`${Math.round(volume * 100)}%`" @input="volume = $event.detail" />
+          <Slider :model="still" :max="1" label="Disabled" disabled />
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">SearchField · × and Escape clear it</span>
+          <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="query" @input="query = $event.detail" @clear="query = ''" />
+        </div>
+      </Card>
+    </div>
+
+    <Card label="Album cards">
+      <div class="specimen">
+        <span class="mm-legend">AlbumCard · one disc, its songs shown; two discs, each folding</span>
+        <div class="albums">
+          <AlbumCard title="Kind of Blue" artist="Miles Davis" :cover="COVERS.blue" :chips="[ALBUM.year, ...ALBUM.genres]" :discs="BLUE_DISCS"
+                     :playing="playingId" :paused="paused" :liked="liked" :labels="ALBUM_LABELS"
+                     @play="playId($event.detail)" @playAll="playId('k1')" @like="liked = !liked" />
+          <AlbumCard title="Bitches Brew" artist="Miles Davis" :cover="COVERS.brew" :chips="['1970', 'Jazz fusion']" :discs="BREW_DISCS"
+                     :playing="playingId" :paused="paused" :liked="brewLiked" :labels="ALBUM_LABELS"
+                     @play="playId($event.detail)" @playAll="playId('b1')" @like="brewLiked = !brewLiked" />
+        </div>
+      </div>
+    </Card>
+
+    <div class="grid-2">
+      <Card label="Catalogues">
+        <div class="specimen">
+          <span class="mm-legend">CatalogueCard · library, server, folder, device; ok, busy, off; the one in view</span>
+          <div class="catalogues">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" :active="one.id === catalogue" @open="catalogue = one.id" />
+          </div>
+        </div>
+      </Card>
+      <Card label="Folder rows">
+        <div class="specimen">
+          <span class="mm-legend">FolderRow · up, folders, files; the second playing</span>
+          <div class="tracks">
+            <FolderRow kind="up" :upLabel="'Miles Davis'" />
+            <FolderRow kind="folder" name="1959 - Kind of Blue" meta="5 songs · 312 MB" />
+            <FolderRow kind="folder" name="1970 - Bitches Brew" meta="6 songs · 1.4 GB" />
+            <FolderRow :each="(file, at) in FILES" :key="file.name" kind="file" :name="file.name" :meta="file.meta" :playing="at === playingFile" @open="playingFile = at" />
+          </div>
+        </div>
+      </Card>
+    </div>
+
+    <div class="grid-2">
+      <Card label="The sidebar's rows">
+        <div class="specimen">
+          <span class="mm-legend">NavRow · a list with its icon; artists, round, by their picture or initial</span>
+          <div class="tracks">
+            <NavRow label="Liked songs" :icon="ICONS.heart" :meta="31" />
+            <NavRow label="Playlists" :icon="ICONS.lists" :meta="8" />
+            <NavRow :each="one in ARTISTS" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round :active="one.id === artist" @choose="artist = one.id" />
+          </div>
+        </div>
+      </Card>
+      <Card label="A phone's frame">
+        <div class="specimen">
+          <span class="mm-legend">ScreenHeader, MiniPlayer and TabBar, as a phone stacks them</span>
+          <div class="phone">
+            <ScreenHeader title="Kind of Blue" eyebrow="Miles Davis" :backLabel="'Back'">
+              <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
+              <IconKey :icon="ICONS.more" label="More" popup="menu" />
+            </ScreenHeader>
+            <span class="phone-bird"><Hummingbird /></span>
+            <div class="phone-body"></div>
+            <div class="phone-foot">
+              <MiniPlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION"
+                          @toggle="paused = !paused" />
+              <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+            </div>
+          </div>
+        </div>
+      </Card>
+    </div>
+
+    <Card label="The player bar">
+      <div class="specimen">
+        <span class="mm-legend">PlayerBar · the desktop's; under 56rem only the queue on the right</span>
+        <div class="bar-frame">
+          <PlayerBar title="Spanish Key" artist="Miles Davis · Bitches Brew" :cover="COVERS.brew" :liked="brewLiked" :playing="!paused"
+                     :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :volume="volume"
+                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()"
+                     @seek="position = $event.detail" @volume="volume = $event.detail" />
+        </div>
+      </div>
+    </Card>
   </section>
 
   <section class="section" aria-labelledby="h-glass">
@@ -280,8 +485,8 @@
     border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg);
     background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-shadow-md);
   }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--mm-space-4); }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--mm-space-4); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--mm-space-4); }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--mm-space-4); }
 
   .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: var(--mm-space-3); margin: 0; padding: 0; list-style: none; }
 
@@ -313,6 +518,19 @@
   .specimen + .specimen { margin-top: var(--mm-space-4); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); }
   .tracks { display: grid; gap: .125rem; }
+  .covers { align-items: end; }
+  .fill-box { width: 5rem; }
+  .albums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--mm-space-4); align-items: start; }
+  .catalogues { display: grid; gap: var(--mm-space-3); }
+  .phone {
+    position: relative; display: grid; grid-template-rows: auto 1fr auto; height: 26rem; max-width: 24rem; overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-lg); background: var(--mm-ground);
+  }
+  .phone > :first-child { position: relative; z-index: 1; }
+  .phone-bird { position: absolute; top: 3.5rem; right: -1rem; width: 75%; pointer-events: none; }
+  .phone-foot { position: relative; display: grid; align-content: end; gap: var(--mm-space-2); padding-top: var(--mm-space-2); }
+  .phone-foot > :first-child { margin: 0 var(--mm-space-2); }
+  .bar-frame { overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-lg); background: var(--mm-ground); }
 
   .glass-stage { position: relative; overflow: hidden; min-height: 14rem; place-items: center; }
   .stage-bird { position: absolute; top: -.5rem; right: -1rem; width: 70%; }

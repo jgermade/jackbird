@@ -7,7 +7,8 @@
   //
   // An item is `{ id, label, meta? }`; `meta`, a count after the label, muted. The choice goes up
   // as `change` with the item's id; `label` names the group for a screen reader. They share the
-  // width given, each as wide as the others; a label too long is cut with an ellipsis.
+  // width given, each as wide as the others; under 24rem the counts go, and a label still too long
+  // is cut with an ellipsis.
   //
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -51,6 +52,7 @@
     padding: .1875rem;
     border-radius: var(--mm-radius-full);
     background: var(--mm-chip);
+    container-type: inline-size;
   }
   .segment {
     display: inline-flex;
@@ -73,5 +75,10 @@
   @media (hover: hover) { .segment:hover:not(.on) { color: var(--mm-fg); } }
   .segment.on { background: var(--mm-surface); color: var(--mm-accent-ink); box-shadow: var(--mm-key-shadow); }
   .segment:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  /* Narrow (four tabs on a phone): the labels whole before the counts, which go. */
+  @container (max-width: 24rem) {
+    .segment { padding: 0 var(--mm-space-2); }
+    .meta { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) { .segment { transition: none; } }
 </style>

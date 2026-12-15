@@ -82,7 +82,7 @@
     </div>
     <div class="seek">
       <span class="time">{{ time(position) }}</span>
-      <Slider :value="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" />
+      <Slider :model="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" />
       <span class="time">{{ time(duration) }}</span>
     </div>
   </div>
@@ -92,7 +92,7 @@
     <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" @click="$emit('lyrics')" /></span>
     <span class="volume wide-only">
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
-      <Slider :value="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
+      <Slider :model="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
     </span>
     <span class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
   </div>
