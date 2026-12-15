@@ -414,8 +414,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&at);
         std::fs::create_dir_all(&at).unwrap();
         let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tags");
+        // Every copy dated the same, so that two scans of two copies send the same dates.
+        let dated = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
         for path in PATHS.iter().filter(|path| **path != "gone.mp3") {
             std::fs::copy(from.join(path), at.join(path)).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(at.join(path))
+                .unwrap()
+                .set_modified(dated)
+                .unwrap();
         }
         Root::open(at.to_str().unwrap()).unwrap()
     }
