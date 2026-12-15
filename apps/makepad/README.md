@@ -35,8 +35,8 @@ cargo test
 - `src/measure.rs`: the times `scripts/measure-apps.mjs makepad` reads, with `JACKBIRD_MEASURE=1`; a folder of 20,000
   songs is made by `node scripts/make-measure-folder.mjs .tmp/measure-20k`. On a phone, the measure
   `scripts/makepad-measure.mjs` asks for in the launch intent (`JACKBIRD_PHONE_MEASURE=1` on a computer): the folder
-  the session opens again, timed in the log (`JACKBIRD-MEASURE drawn`, `firstRows`, `read …`), and the app left
-  running.
+  the session opens again, timed in the log (`JACKBIRD-MEASURE drawn`, `firstRows`, `read …`, and `walked …` from
+  `Folders.walk`), and the app left running.
 
 On Linux, Makepad links Wayland's, ALSA's, PulseAudio's, Xcursor's and DRM's libraries (`libwayland-dev`,
 `libxkbcommon-dev`, `libasound2-dev`, `libpulse-dev`, `libxcursor-dev`, `libdrm-dev` on Ubuntu).
@@ -70,12 +70,15 @@ whole read, the memory and a scroll's frames (`--help` says the rest):
 ```sh
 node scripts/makepad-measure.mjs                     # the newest APKs of this branch, on 20,000 songs pushed once
 node scripts/makepad-measure.mjs --folder Library    # on a folder of the phone's Music already there
+node scripts/makepad-measure.mjs --bench             # Android's document provider timed, one way against another
 ```
 
 - `resources/android/java/`: the app's own Java, which `cargo-makepad` compiles beside Makepad's. `Folders` reads
   and writes a folder of the phone (from the Flutter app's `Folders.kt`); `Playing` is the foreground service, its
   notification and its media session (the song, its cover, where it is); `BitPerfect` asks Android for the USB
   DAC's mixer before each song, and `Volume` follows the phone's volume while a song goes bit-perfect.
+  `FolderBench` times the document provider for `--bench`: listing folders one at a time or eight at once, through
+  the resolver or one client held; opening files in their sorted order or interleaved across their folders.
 - `resources/android/AndroidManifest.xml.template`: `cargo-makepad`'s manifest, with that service and only the
   permissions the app uses.
 - `src/android.rs`: Rust's side, through the JavaVM Makepad keeps (`robius-android-env`) and the application's

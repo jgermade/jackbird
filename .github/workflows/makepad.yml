@@ -4,8 +4,10 @@
 # reads a folder of the phone with the library's engine, plays a song of it, pauses it from the notification,
 # removes the task while it plays, and, with the app in Spanish, edits a song's title into its file. Then
 # scripts/makepad-measure.mjs runs once on that folder, so its reading of Android's lines (the launch, the app's
-# times, its memory, SurfaceFlinger's frames) is seen working before it is run on a phone. Makepad and
-# cargo-makepad come from jackbird's fork, by commit. A spike: nothing here is shipped.
+# times, its memory, SurfaceFlinger's frames) is seen working before it is run on a phone; and with `--bench`, on 4,000
+# songs pushed into that folder, the app times Android's document provider one way against another (FolderBench.java),
+# so the ways are compared here before they are on a phone. Makepad and cargo-makepad come from jackbird's fork, by
+# commit. A spike: nothing here is shipped.
 name: makepad
 
 on:
@@ -101,6 +103,9 @@ jobs:
           script: |
             node scripts/makepad-check.mjs /tmp/jackbird-makepad-x86_64.apk
             node scripts/makepad-measure.mjs --apps makepad --no-install --folder jackbird-check --runs 1 --out "$MAKEPAD_SHOTS/measure"
+            node scripts/make-measure-folder.mjs .tmp/bench --artists 40
+            adb push .tmp/bench /sdcard/Music/jackbird-check/bench
+            node scripts/makepad-measure.mjs --no-install --folder jackbird-check --bench --under bench --out "$MAKEPAD_SHOTS/bench"
 
       - uses: actions/upload-artifact@v6
         if: always()

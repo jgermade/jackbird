@@ -6,6 +6,7 @@
 // makes a folder of the same shape, not of the same bytes.
 //
 //   node scripts/make-measure-folder.mjs .tmp/measure-20k
+//   node scripts/make-measure-folder.mjs .tmp/bench --artists 40    # 4,000 songs in 441 folders, the same shape
 //
 // A folder already there is left as it is, but for its `.meta/`, which `scripts/measure-apps.mjs` handles.
 
@@ -13,9 +14,12 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [folderArgument] = process.argv.slice(2);
-if (!folderArgument) {
-  console.error("usage: node scripts/make-measure-folder.mjs <folder>");
+const args = process.argv.slice(2);
+const at = args.indexOf("--artists");
+const artists = at < 0 ? 200 : Number(args[at + 1]);
+const [folderArgument] = at < 0 ? args : args.filter((_, index) => index !== at && index !== at + 1);
+if (!folderArgument || !Number.isInteger(artists) || artists < 1) {
+  console.error("usage: node scripts/make-measure-folder.mjs <folder> [--artists <n>, 200 by default]");
   process.exit(2);
 }
 const folder = resolve(folderArgument);
@@ -23,7 +27,7 @@ const song = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "ta
 const pad = (number, digits) => String(number).padStart(digits, "0");
 
 let made = 0;
-for (let artist = 0; artist < 200; artist += 1) {
+for (let artist = 0; artist < artists; artist += 1) {
   for (let album = 0; album < 10; album += 1) {
     const at = join(folder, `Artist ${pad(artist, 3)}`, `Album ${pad(album, 2)}`);
     mkdirSync(at, { recursive: true });
@@ -36,4 +40,4 @@ for (let artist = 0; artist < 200; artist += 1) {
     }
   }
 }
-console.log(`${folder}: ${made} songs made, 20000 there`);
+console.log(`${folder}: ${made} songs made, ${artists * 100} there`);
