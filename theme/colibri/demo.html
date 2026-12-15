@@ -540,11 +540,10 @@
             <FolderRow kind="file" name="05 Flamenco Sketches.flac" meta="9:26 · FLAC 24-bit 96 kHz" />
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
-            <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+            <MiniPlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
           </div>
         </div>
-        <figcaption class="mm-legend">A folder · as an explorer</figcaption>
+        <figcaption class="mm-legend">A folder · as an explorer; the mini player alone, no tab bar</figcaption>
       </figure>
 
       <figure class="screen">
@@ -559,13 +558,20 @@
                        :playing="playingId" :paused="paused" :labels="ALBUM_LABELS" @play="playId($event.detail)" @playAll="playId('b1')" />
           </div>
           <div class="device-foot">
-            <MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
-            <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+            <MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
           </div>
         </div>
-        <figcaption class="mm-legend">An album · its discs folding</figcaption>
+        <figcaption class="mm-legend">An album · its discs folding; the mini player alone</figcaption>
       </figure>
     </div>
+
+    <figure class="screen">
+      <div class="pip">
+        <span class="pip-bird"><Hummingbird /></span>
+        <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" place="window" @toggle="paused = !paused" /></div>
+      </div>
+      <figcaption class="mm-legend">The floating window (Picture-in-Picture, the desktop app's compact window) · the mini player alone, 22rem × 11rem</figcaption>
+    </figure>
 
     <figure class="screen">
       <div class="desktop">
@@ -712,6 +718,14 @@
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); }
   .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
 
+  /* The compact window's size (src/helpers/compact.ts, COMPACT). */
+  .pip {
+    position: relative; display: grid; width: min(22rem, 100%); height: 11rem; overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-md); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
+  }
+  /* A component's element does not carry this file's scope, so the player is wrapped to lie over the bird. */
+  .pip-body { position: relative; z-index: 1; display: grid; }
+  .pip-bird { position: absolute; top: -1.5rem; right: -2rem; width: 70%; pointer-events: none; }
   .desktop {
     position: relative; display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-rows: 44rem auto; overflow: hidden;
     border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-lg); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
