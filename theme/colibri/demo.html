@@ -162,6 +162,14 @@
   $: foundAlbums = needle ? SERVER_ALBUMS.filter((one) => `${one.title} ${one.artist}`.toLowerCase().includes(needle)) : []
   $: foundSongs = needle ? SONGS.filter((one) => one.title.toLowerCase().includes(needle)).slice(0, 6) : []
   $: nothingFound = needle && !foundArtists.length && !foundAlbums.length && !foundSongs.length
+  // The queue, shown two ways for the owner to choose: a sheet over the screen in view, or a screen
+  // of its own. What plays, then what comes next.
+  const QUEUE_NEXT = [
+    ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew" })),
+    ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue" }))
+  ]
+  let sheetPlace: string = "queue"
+  let queuePlace: string = "queue"
   const PLACES = [
     { id: "mine", label: "My music", icon: ICONS.library },
     { id: "lists", label: "Lists", icon: ICONS.lists },
@@ -579,6 +587,59 @@
       <figure class="screen">
         <div class="device">
           <span class="device-bird"><Hummingbird /></span>
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
+          </ScreenHeader>
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
+          </div>
+          <span class="device-scrim"></span>
+          <div class="device-foot">
+            <section class="sheet" aria-label="Queue">
+              <span class="sheet-grip" aria-hidden="true"></span>
+              <div class="sheet-head">
+                <h3>Queue</h3>
+                <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" label="More" popup="menu" />
+              </div>
+              <div class="sheet-body tracks">
+              <span class="queue-label">Now playing</span>
+              <TrackRow title="Spanish Key" sub="Miles Davis · Bitches Brew" length="17:34" playing :paused="paused" @play="paused = !paused" />
+              <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+              <TrackRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :moreLabel="`More: ${song.title}`" />
+              </div>
+            </section>
+            <TabBar label="jackbird" :items="PLACES" :model="sheetPlace" @change="sheetPlace = $event.detail" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">The queue, proposal A · a sheet over the screen in view (here the catalogues), above the tab bar; it covers the player</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird /></span>
+          <ScreenHeader title="Queue">
+            <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+          </ScreenHeader>
+          <div class="device-body tracks">
+              <span class="queue-label">Now playing</span>
+              <TrackRow title="Spanish Key" sub="Miles Davis · Bitches Brew" length="17:34" playing :paused="paused" @play="paused = !paused" />
+              <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+              <TrackRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :moreLabel="`More: ${song.title}`" />
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <TabBar label="jackbird" :items="PLACES" :model="queuePlace" @change="queuePlace = $event.detail" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">The queue, proposal B · a screen of its own, the fourth place; the player stays above the tab bar</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird /></span>
           <ScreenHeader title="Casa" eyebrow="Server" :backLabel="'Back'">
             <IconKey :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? 'As a list' : 'As a grid'" @click="grid = !grid" />
           </ScreenHeader>
@@ -790,10 +851,21 @@
   .device-bird { position: absolute; top: 2.5rem; right: -1.5rem; width: 80%; pointer-events: none; }
   .device-body { display: grid; align-content: start; gap: var(--mm-space-3); padding: var(--mm-space-3) var(--mm-space-3) 10rem; overflow: auto; }
   .device-body.stack { gap: var(--mm-space-3); }
-  .device-body.rows, .rows { gap: .125rem; }
+  .device-body.rows, .rows, .device-body.tracks { gap: .125rem; }
   .device > .device-foot { position: absolute; right: 0; bottom: 0; left: 0; display: grid; }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); }
   .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
+  .queue-label { margin: var(--mm-space-3) 0 var(--mm-space-1); color: var(--mm-fg-muted); font-weight: var(--mm-weight-medium); font-size: var(--mm-text-sm); }
+  .queue-label:first-child { margin-top: 0; }
+  .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); }
+  .sheet {
+    display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 36rem;
+    border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0; background: var(--mm-surface); box-shadow: var(--mm-shadow-up);
+  }
+  .sheet-grip { justify-self: center; width: 2.5rem; height: .3125rem; margin: var(--mm-space-2) 0 var(--mm-space-1); border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  .sheet-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
+  .sheet-head h3 { flex: 1; margin: 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .sheet-body { align-content: start; padding: 0 var(--mm-space-3) var(--mm-space-3); overflow: auto; }
   .found { display: grid; align-content: start; gap: var(--mm-space-3); }
   .found h3 { margin: var(--mm-space-2) 0 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .found .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
