@@ -317,6 +317,26 @@ impl PhoneMeasure {
     }
 }
 
+/// The folder of the phone's Music, and the part of it, whose document provider the launch intent asks to time
+/// (`{"bench": {"folder": "<name>", "under": "<path in it>"}}`, with the key `adb` set: scripts/makepad-measure.mjs
+/// `--bench`); Android's. The app then opens no folder of its session, so that nothing else reads the phone's
+/// folders meanwhile, and `FolderBench.java` times them on a thread of its own.
+pub fn bench_asked() -> Option<(String, String)> {
+    #[cfg(target_os = "android")]
+    if let Some(Ok(json)) = crate::android::check_asked() {
+        let asked: Value = serde_json::from_str(&json).ok()?;
+        let bench = asked.get("bench")?;
+        let folder = bench.get("folder")?.as_str()?.to_owned();
+        let under = bench
+            .get("under")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        return Some((folder, under));
+    }
+    None
+}
+
 /// Whether the launch intent asks for the measure (`{"measure": true}`, with the key `adb` set); Android's.
 fn intent_asks() -> bool {
     #[cfg(target_os = "android")]

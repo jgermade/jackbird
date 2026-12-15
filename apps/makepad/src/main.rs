@@ -935,6 +935,18 @@ impl App {
     }
 }
 
+/// The phone's document provider timed on a thread of its own (`FolderBench.java`): what it finds is in the log.
+fn bench_provider(folder: String, under: String) {
+    #[cfg(target_os = "android")]
+    std::thread::spawn(move || {
+        if let Err(why) = android::bench(&folder, &under) {
+            log!("JACKBIRD-BENCH error {why}");
+        }
+    });
+    #[cfg(not(target_os = "android"))]
+    let _ = (folder, under);
+}
+
 impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
         // The texts in the system's language until the preferences say otherwise.
@@ -965,10 +977,20 @@ impl MatchEvent for App {
         } else {
             self.ui.widget(cx, ids!(face)).set_visible(cx, false);
         }
-        // The folders open at the last start opened again, behind; the session kept from now on.
-        let session = data_dir(cx).join("session.json");
-        let reopened = library.restore(session, open_root);
+        // The folders open at the last start opened again, behind; the session kept from now on. Not when the launch
+        // asks to time the phone's document provider: then nothing else reads its folders meanwhile, and the session
+        // is left as it was for the next start.
+        let bench = measure::bench_asked();
+        let reopened = if bench.is_some() {
+            0
+        } else {
+            let session = data_dir(cx).join("session.json");
+            library.restore(session, open_root)
+        };
         log!("jackbird: {reopened} folders opened again");
+        if let Some((folder, under)) = bench {
+            bench_provider(folder, under);
+        }
         if self.measure.is_none() {
             self.phone_measure = measure::PhoneMeasure::asked(reopened);
             if self.phone_measure.is_some() {

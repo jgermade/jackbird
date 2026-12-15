@@ -12,8 +12,10 @@ import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -172,21 +174,29 @@ public final class Folders {
         return out;
     }
 
-    /** Every file under the folder (not its folders), sorted by path, as `flat` gives them. */
+    /**
+     * Every file under the folder (not its folders), sorted by path, as `flat` gives them. Its end is said in the log,
+     * with how many folders were asked and how long it took (`JACKBIRD-MEASURE walked`, which
+     * scripts/makepad-measure.mjs reads, as it reads the Flutter app's `Folders.kt`).
+     */
     public static String[] walk(Context context, String address) {
+        long started = SystemClock.elapsedRealtime();
         ContentResolver resolver = context.getContentResolver();
         Uri tree = Uri.parse(address);
         List<Found> files = new ArrayList<>();
         ArrayDeque<String[]> pending = new ArrayDeque<>();
         pending.add(new String[] {DocumentsContract.getTreeDocumentId(tree), ""});
+        int folders = 0;
         while (!pending.isEmpty()) {
             String[] next = pending.removeFirst();
+            folders += 1;
             for (Found found : children(resolver, tree, next[0], next[1])) {
                 if (found.folder) pending.add(new String[] {found.id, found.path});
                 else files.add(found);
             }
         }
         Collections.sort(files, (a, b) -> a.path.compareTo(b.path));
+        Log.i("jackbird", "JACKBIRD-MEASURE walked folders=" + folders + " files=" + files.size() + " ms=" + (SystemClock.elapsedRealtime() - started));
         return flat(files);
     }
 

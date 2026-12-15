@@ -5,6 +5,7 @@
 //
 //   node scripts/makepad-measure.mjs [--apps makepad,flutter] [--makepad <apk>] [--flutter <apk>] [--no-install]
 //                                    [--branch <name>] [--folder <name>] [--runs <n>] [--out <dir>]
+//                                    [--bench [--under <path>]]
 //
 // - The APKs: given (`--makepad`, `--flutter`), or the newest successful runs' artifacts on the branch (makepad.yml's
 //   `makepad-apk`, phone-release.yml's `phone-apk-flutter`, through `gh`), or those already installed
@@ -18,12 +19,21 @@
 //   the person at the terminal to do it. An app that has another folder open is not measured: the script says so.
 // - Each run: the app stopped, then started with the measure in its launch intent (taken only with the key this
 //   script leaves in `debug.jackbird.check`, as no app could). `am start -W` says Android's `TotalTime`. The app logs
-//   `JACKBIRD-MEASURE drawn`, `firstRows` and `read …`; their times are the phone's log's, from Android's own line
-//   for the launch. Once read: `dumpsys meminfo` (total PSS, native heap, graphics), then five flings up and down
-//   the middle of the screen, with the frames SurfaceFlinger presented for the app's layer: how many, their
-//   intervals (median, 95th percentile, longest), and how many were longer than 1.5 refresh periods. Then stopped.
+//   `JACKBIRD-MEASURE drawn`, `firstRows` and `read …`, and its folder code `walked …` when it has listed every
+//   folder (with how many, and the time it took by its own clock); their times are the phone's log's, from Android's
+//   own line for the launch. Once read: `dumpsys meminfo` (total PSS, native heap, graphics), then five flings up
+//   and down the middle of the screen, with the frames SurfaceFlinger presented for the app's layer in each (those
+//   it still held from before the fling left out): how many; their intervals while the app drew (median, 95th
+//   percentile, longest), and how many were longer than 1.5 refresh periods; and its pauses, intervals over
+//   250 ms, when it drew nothing (the fling ended, or the app stalled). Then stopped.
 // - `--runs` runs per state (2 by default): fresh (the folder's `.meta/` removed first), then from the `.meta/` the
 //   app's fresh runs wrote. A song the app was playing is paused, so it does not play through the runs.
+//
+// - `--bench`: instead of the measures, the Makepad app times Android's document provider on the folder (at `--under`
+//   in it), which it must have been granted (opened once, by a measure without `--bench`): listing folders one at a
+//   time or eight at once, through the ContentResolver or one ContentProviderClient held, and opening files eight
+//   at once in their sorted order or interleaved across their folders, or one at a time (`FolderBench.java`). It
+//   opens no folder of its session meanwhile. Each way on folders and files of its own; nothing is written.
 //
 // The screen is kept on while it runs, then its timeout put back; the key is removed. Leave the phone unlocked.
 // What it leaves: <out> (.tmp/makepad-measure/<time>/ by default) with report.json, each run's log and meminfo,
@@ -63,9 +73,13 @@ const APPS = {
     artifact: "phone-apk-flutter",
   },
 };
-const apps = option("apps", "makepad,flutter")
+const bench = flag("bench");
+const under = option("under", "").replace(/^\/+|\/+$/g, "");
+const apps = option("apps", bench ? "makepad" : "makepad,flutter")
   .split(",")
   .map((name) => APPS[name.trim()] ?? fail(`--apps: makepad, flutter or both, not "${name}"`));
+if (bench && (apps.length !== 1 || apps[0].name !== "makepad")) fail("--bench times the Makepad app's way to the provider: --apps makepad");
+if (under && !bench) fail("--under goes with --bench");
 const runs = Number(option("runs", "2"));
 const generated = option("folder") === undefined;
 const folderName = option("folder", "jackbird-measure").replace(/^\/+|\/+$/g, "");
@@ -312,7 +326,7 @@ async function install(app, apk) {
 // ---- The folder.
 
 const songsIn = () =>
-  Number(shell(`find ${quote(phoneFolder)} -type f -not -path '*/.meta/*' 2>/dev/null | wc -l`).trim()) || 0;
+  Number(shell(`find ${quote(phoneFolder)} -type f -not -path '*/.meta/*' -not -name .nomedia 2>/dev/null | wc -l`).trim()) || 0;
 if (generated) {
   const local = resolve(".tmp/measure-20k");
   if (!existsSync(join(local, "Artist 199", "Album 09"))) {
@@ -346,6 +360,18 @@ function pid(app) {
 }
 const stop = (app) => adb("shell", "am", "force-stop", "--user", user, app.id);
 
+/** The app stopped, and its process seen gone: a launch onto a process still up is no cold start (and, for the
+ * Flutter app, reaches the activity already shown, which takes no new check). */
+async function stopped(app) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    stop(app);
+    await sleep(500);
+    if (!pid(app)) return;
+    await sleep(500);
+  }
+  fail(`${app.name}: its process ${pid(app)} is still up after ten force-stops`);
+}
+
 /** Whether Android's media sessions say the app plays. */
 function playing(app) {
   const sessions = adb("shell", "dumpsys", "media_session");
@@ -363,13 +389,14 @@ async function paused(app) {
 }
 
 /**
- * The app stopped, then started with the measure; waits for its last point. What `am start -W` said, the points'
- * times from the launch, and what the app read. The app is left running.
+ * The app stopped, then started with `check` in its launch intent (taken only with the key left in
+ * `debug.jackbird.check`), its log kept in <out>/<name>.log from just before: what `am start -W` said, the phone's
+ * clock before it, the log's lines so far, and the log's reader (to be killed).
  */
-async function started(app, name) {
+async function launched(app, name, check) {
   await unlocked();
-  stop(app);
-  await sleep(1000);
+  await stopped(app);
+  await sleep(500);
   adb("logcat", "-c");
   const logPath = join(out, `${name}.log`);
   const logger = spawn("adb", ["logcat", "-v", "epoch"], { stdio: ["ignore", openSync(logPath, "w"), "ignore"] });
@@ -377,22 +404,31 @@ async function started(app, name) {
   const key = randomBytes(16).toString("hex");
   adb("shell", "setprop", "debug.jackbird.check", key);
   const before = Number(shell("date +%s.%N").trim()) * 1000;
-  const check = Buffer.from(JSON.stringify({ measure: true })).toString("base64");
-  const said = adb("shell", "am", "start", "-W", "--user", user, "-n", app.activity, "--es", "jackbird.check", check, "--es", "jackbird.check.key", key);
+  const asked = Buffer.from(JSON.stringify(check)).toString("base64");
+  const said = adb("shell", "am", "start", "-W", "--user", user, "-n", app.activity, "--es", "jackbird.check", asked, "--es", "jackbird.check.key", key);
   const launch = {
     totalTime: Number(/TotalTime: (\d+)/.exec(said)?.[1]) || null,
     waitTime: Number(/WaitTime: (\d+)/.exec(said)?.[1]) || null,
     state: /LaunchState: (\w+)/.exec(said)?.[1] ?? null,
   };
   const lines = () => readFileSync(logPath, "utf8").split("\n");
-  const launched = Date.now();
-  const until = launched + 11 * 60_000;
+  return { launch, before, lines, logger };
+}
+
+/**
+ * The app stopped, then started with the measure; waits for its last point. What `am start -W` said, the points'
+ * times from the launch, and what the app read. The app is left running.
+ */
+async function started(app, name) {
+  const { launch, before, lines, logger } = await launched(app, name, { measure: true });
+  const since = Date.now();
+  const until = since + 11 * 60_000;
   let gone = false;
   let silent = false;
   while (Date.now() < until && !lines().some((line) => /JACKBIRD-MEASURE (read|error)\b/.test(line))) {
     await sleep(500);
     // An app built without the measure says nothing of it.
-    if (Date.now() - launched > 90_000 && !lines().some((line) => line.includes("JACKBIRD-MEASURE"))) {
+    if (Date.now() - since > 90_000 && !lines().some((line) => line.includes("JACKBIRD-MEASURE"))) {
       silent = true;
       break;
     }
@@ -415,14 +451,72 @@ async function started(app, name) {
     const found = /JACKBIRD-MEASURE (\w+)(?: (.*?))?\s*$/.exec(line);
     if (!found) continue;
     if (found[1] === "error") result.error = found[2];
-    else points[found[1]] = Math.round(time(line) - from);
+    // The first of each: a folder walked again later (a rename, a save) is not the read's walk.
+    else points[found[1]] ??= Math.round(time(line) - from);
+    const walked = /^folders=(\d+) files=(\d+) ms=(\d+)$/.exec(found[1] === "walked" ? (found[2] ?? "") : "");
+    if (walked && !result.walk) result.walk = { folders: Number(walked[1]), files: Number(walked[2]), ms: Number(walked[3]) };
     const read = /^tracks=(\d+) roots=(\d+) label=(.*)$/.exec(found[1] === "read" ? (found[2] ?? "") : "");
     if (read) Object.assign(result, { tracks: Number(read[1]), roots: Number(read[2]), label: read[3] });
   }
   result.points = points;
   if (gone) result.error = "the app's process is gone";
-  else if (silent) result.error = "no measure in its log in 90 s: is its APK built from this branch?";
+  else if (silent && launch.state && launch.state !== "COLD") {
+    result.error = `no measure in its log in 90 s: Android started it ${launch.state}, onto a process still up`;
+  } else if (silent) result.error = "no measure in its log in 90 s: is its APK built from this branch?";
   else if (!points.read && !result.error) result.error = "no end in eleven minutes";
+  return result;
+}
+
+/**
+ * The document provider timed by the app (`--bench`): each way's line of `FolderBench.java`, as key and value pairs
+ * (`first=`, the first error of a way of opening, is the rest of its line). Then the app is stopped.
+ */
+async function benched(app) {
+  const { lines, logger } = await launched(app, `${app.name}-bench`, { bench: { folder: folderName, under } });
+  const since = Date.now();
+  const ended = () => lines().some((line) => /JACKBIRD-BENCH (done|error)\b/.test(line));
+  let silent = false;
+  while (Date.now() - since < 30 * 60_000 && !ended()) {
+    await sleep(1000);
+    if (Date.now() - since > 90_000 && !lines().some((line) => line.includes("JACKBIRD-BENCH"))) {
+      silent = true;
+      break;
+    }
+    if (!pid(app)) {
+      await sleep(1000);
+      if (!pid(app)) break;
+    }
+  }
+  adb("shell", "setprop", "debug.jackbird.check", "''");
+  await sleep(500);
+  logger.kill();
+  const result = { ways: [] };
+  for (const line of lines()) {
+    const found = /JACKBIRD-BENCH (\w+)(?: (.*?))?\s*$/.exec(line);
+    if (!found) continue;
+    const [, what, rest = ""] = found;
+    if (what === "error") result.error = rest;
+    else if (what === "done") result.done = true;
+    else if (what === "folder") result.folder = rest;
+    else {
+      const firstAt = rest.indexOf(" first=");
+      const way = { what };
+      for (const pair of (firstAt < 0 ? rest : rest.slice(0, firstAt)).split(" ")) {
+        const [key, value = ""] = pair.split("=");
+        if (key) way[key] = /^\d+$/.test(value) ? Number(value) : value;
+      }
+      if (firstAt >= 0) way.first = rest.slice(firstAt + " first=".length);
+      result.ways.push(way);
+    }
+  }
+  if (!result.done && !result.error) {
+    result.error = silent
+      ? "no bench in its log in 90 s: is its APK built from this branch?"
+      : pid(app)
+        ? "no end in thirty minutes"
+        : "the app's process is gone";
+  }
+  stop(app);
   return result;
 }
 
@@ -453,10 +547,15 @@ function presented(layer) {
   return { period: Number(lines[0]) || null, frames };
 }
 
+/** An interval longer than this is a pause: the app drew nothing (the fling ended, or it stalled). */
+const PAUSE_MS = 250;
+
 /**
  * Five flings, up and down the middle of the screen; the frames of the app's layer that drew the most of them (its
  * SurfaceView's, where the app draws with GL). The layer's history is short (about 127 frames), so it is read
- * every 400 ms while each fling runs, and cleared before each.
+ * every 400 ms while each fling runs, and cleared before each. The clear does not empty it on every phone (on the
+ * Pixel 10, an interval came out longer than the fling's whole window), so the frames it still holds before the
+ * swipe are read and left out.
  */
 async function scroll(app, name) {
   const sizes = adb("shell", "wm", "size").match(/(\d+)x(\d+)/g) ?? [];
@@ -479,6 +578,7 @@ async function scroll(app, name) {
   for (let fling = 0; fling < 5; fling += 1) {
     const [from, to] = fling % 2 === 0 ? [0.68, 0.32] : [0.32, 0.68];
     shell("dumpsys SurfaceFlinger --latency-clear");
+    const stale = new Map(candidates.map((layer) => [layer, new Set(presented(layer).frames)]));
     adb("shell", "input", "swipe", String(width >> 1), String(Math.round(height * from)), String(width >> 1), String(Math.round(height * to)), "120");
     const seen = new Map(candidates.map((layer) => [layer, new Set()]));
     for (let read = 0; read < 8; read += 1) {
@@ -486,7 +586,7 @@ async function scroll(app, name) {
       for (const layer of candidates) {
         const said = presented(layer);
         if (said.period && (!period || said.period < period)) period = said.period;
-        for (const frame of said.frames) seen.get(layer).add(frame);
+        for (const frame of said.frames) if (!stale.get(layer).has(frame)) seen.get(layer).add(frame);
       }
     }
     // The layer that drew the most, kept for the next flings.
@@ -499,15 +599,19 @@ async function scroll(app, name) {
   }
   const periodMs = period ? period / 1e6 : null;
   const round = (ms) => (ms === null ? null : Math.round(ms * 100) / 100);
+  const drawing = intervals.filter((ms) => ms <= PAUSE_MS);
+  const pauses = intervals.filter((ms) => ms > PAUSE_MS);
   return {
     layer: candidates[0],
     before,
     period: round(periodMs),
     frames,
-    median: round(median(intervals)),
-    p95: round(percentile(intervals, 0.95)),
-    longest: round(intervals.length ? Math.max(...intervals) : null),
-    long: periodMs ? intervals.filter((ms) => ms > 1.5 * periodMs).length : null,
+    median: round(median(drawing)),
+    p95: round(percentile(drawing, 0.95)),
+    longest: round(drawing.length ? Math.max(...drawing) : null),
+    long: periodMs ? drawing.filter((ms) => ms > 1.5 * periodMs).length : null,
+    pauses: pauses.length,
+    longestPause: round(pauses.length ? Math.max(...pauses) : null),
   };
 }
 
@@ -596,6 +700,31 @@ for (const app of apps) {
   }
   report.apps[app.name] = { apk: basename(apk), sizes: { ...sizes(app, apk), installed: installedSize(app) }, runs: [] };
 }
+if (bench) {
+  const [app] = apps;
+  say(`${app.name}: timing the document provider on ${folderName}${under ? `/${under}` : ""}`);
+  report.bench = await benched(app);
+  writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  const each = (way) => {
+    const count = way.what === "list" ? way.folders : way.what === "open" ? way.files : way.folders;
+    return count ? (way.ms / count).toFixed(2) : "–";
+  };
+  console.log(`\n${phone.model}, Android ${phone.android}; ${report.bench.folder ?? phoneFolder}.\n`);
+  console.log(
+    [
+      "| Way | Threads | Order | Through | Folders | Files | Rows | Failed | ms | ms per item (wall ÷ count) |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      ...report.bench.ways.map(
+        (way) =>
+          `| ${way.what} | ${way.threads ?? 1} | ${way.order ?? "–"} | ${way.via ?? "resolver"} | ${way.folders ?? "–"} | ${way.files ?? "–"} | ${way.rows ?? "–"} | ${way.failed ?? "–"} | ${way.ms} | ${each(way)} |`
+      ),
+    ].join("\n")
+  );
+  for (const way of report.bench.ways) if (way.first) say(`${way.what} ${way.order ?? ""} ${way.via ?? ""}: the first error: ${way.first}`);
+  console.log(`\nmakepad-measure: ${join(out, "report.json")}`);
+  if (report.bench.error) fail(`the bench: ${report.bench.error}`);
+  process.exit(0);
+}
 for (const app of apps) {
   const first = await prepare(app);
   Object.assign(report.apps[app.name], { label: first.label, roots: first.roots });
@@ -656,7 +785,7 @@ console.log(
 console.log("");
 console.log(
   table(
-    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Read (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Period (ms)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods"],
+    ["App", "State", "Run", "TotalTime (s)", "Drawn (s)", "First rows (s)", "Walked (s)", "Walk (folders, s)", "Read (s)", "Tracks", "PSS (MiB)", "Native heap (MiB)", "Graphics (MiB)", "Period (ms)", "Frames", "Median (ms)", "p95 (ms)", "Longest (ms)", "Over 1.5 periods", "Pauses", "Longest pause (ms)"],
     apps.flatMap((app) =>
       report.apps[app.name].runs.map((one) => [
         app.name,
@@ -665,6 +794,8 @@ console.log(
         seconds(one.launch.totalTime),
         seconds(one.points.drawn),
         seconds(one.points.firstRows),
+        seconds(one.points.walked),
+        one.walk ? `${one.walk.folders}, ${seconds(one.walk.ms)}` : "–",
         seconds(one.points.read),
         value(one.tracks),
         mib(one.memory?.totalPss),
@@ -676,6 +807,8 @@ console.log(
         value(one.scroll?.p95),
         value(one.scroll?.longest),
         value(one.scroll?.long),
+        value(one.scroll?.pauses),
+        value(one.scroll?.longestPause),
       ])
     )
   )

@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 const FOLDERS: &str = "es.germade.jackbird.makepad.Folders";
 const PLAYING: &str = "es.germade.jackbird.makepad.Playing";
 const BIT_PERFECT: &str = "es.germade.jackbird.makepad.BitPerfect";
+const FOLDER_BENCH: &str = "es.germade.jackbird.makepad.FolderBench";
 const CONTEXT_STRING: &str = "(Landroid/content/Context;Ljava/lang/String;)";
 
 /// What Java said when it threw, or why it could not be asked.
@@ -329,6 +330,24 @@ impl Tree for PhoneFolder {
             string(env, answer.l()?)
         })
     }
+}
+
+/// The document provider's costs timed on the folder `folder` of the phone's Music, at `under` in it
+/// (`FolderBench.run`, which says what it finds in the log): on this thread, for as long as it takes.
+pub fn bench(folder: &str, under: &str) -> Result<(), String> {
+    java(|env, context| {
+        static KEPT: OnceLock<GlobalRef> = OnceLock::new();
+        let class = class(env, context, &KEPT, FOLDER_BENCH)?;
+        let folder = env.new_string(folder)?;
+        let under = env.new_string(under)?;
+        env.call_static_method(
+            class,
+            "run",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V",
+            &[JValue::Object(context), JValue::Object(&folder), JValue::Object(&under)],
+        )?;
+        Ok(())
+    })
 }
 
 /// Android's mixer for a song of `rate` and `channels`: the USB DAC's set to the first of `samples` it offers

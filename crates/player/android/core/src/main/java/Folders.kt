@@ -9,8 +9,10 @@ package es.germade.jackbird.player
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.util.Log
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -79,16 +81,24 @@ class Folders(private val resolver: ContentResolver) {
 
   private fun need(tree: Uri, path: String): Uri = uriOf(tree, path) ?: throw FileNotFoundException(path)
 
-  /** Every file under the folder (not its folders), by path. */
+  /**
+   * Every file under the folder (not its folders), by path. Its end is said in the log, with how
+   * many folders were asked and how long it took (`JACKBIRD-MEASURE walked`, which
+   * scripts/makepad-measure.mjs reads, as it reads the Makepad app's `Folders.java`).
+   */
   fun walk(tree: Uri): List<Found> {
+    val started = SystemClock.elapsedRealtime()
     val files = mutableListOf<Found>()
     val pending = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(tree) to ""))
+    var folders = 0
     while (pending.isNotEmpty()) {
       val (id, prefix) = pending.removeFirst()
+      folders += 1
       for ((found, childId) in children(tree, id, prefix)) {
         if (found.folder) pending.add(childId to found.path) else files.add(found)
       }
     }
+    Log.i("jackbird", "JACKBIRD-MEASURE walked folders=$folders files=${files.size} ms=${SystemClock.elapsedRealtime() - started}")
     return files.sortedBy { it.path }
   }
 
