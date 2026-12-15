@@ -260,6 +260,8 @@ export type MediaHandle = {
   release: () => void;
   /** In the desktop app, the file by its root and path, for the native player (E5). */
   native?: { root: string; path: string };
+  /** It comes from a server, read as it plays: its buffer is shown, whole or not (a file here is whole at once). */
+  streams?: boolean;
 };
 
 /** A file the bulk reads could not read, and why. */

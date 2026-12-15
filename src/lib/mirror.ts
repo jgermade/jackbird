@@ -82,7 +82,7 @@ export async function startMirror(): Promise<boolean> {
     const status = () => {
       const raw = $toRaw(playback);
       const stream = $toRaw(player.stream);
-      return plain({ playing: raw.playing, position: raw.position, duration: raw.duration, buffered: raw.buffered, loading: raw.loading, error: raw.error, stream: { key: stream.key, info: stream.info } });
+      return plain({ playing: raw.playing, position: raw.position, duration: raw.duration, buffered: raw.buffered, streams: raw.streams, loading: raw.loading, error: raw.error, stream: { key: stream.key, info: stream.info } });
     };
     playback.$effect(() => {
       void playback.playing;
