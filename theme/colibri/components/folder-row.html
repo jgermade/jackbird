@@ -1,0 +1,65 @@
+<script :setup="{ kind = 'folder', name = '', meta = '', playing = false, upLabel = '' }: Props" lang="ts">
+  // A row of a folder seen as an explorer: the folder above (`up`), a folder (its songs and size
+  // under its name), or a file (its length and rate). A folder or the one above opens (`open`); a
+  // file plays (`open` too: the owner decides). The file playing has the orange's soft ground.
+  //
+  //   <FolderRow kind="up" upLabel="Back to Music" @open="up()" />
+  //   <FolderRow kind="folder" name="Kind of Blue" meta="5 songs · 312 MB" @open="enter('Kind of Blue')" />
+  //   <FolderRow kind="file" name="02 Freddie Freeloader.flac" meta="9:46 · FLAC 44.1 kHz" :playing="true" @open="play(1)" />
+  //
+  // `upLabel` is what the row above says (its name, "..", or "Back to …").
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { kind?: "up" | "folder" | "file"; name?: string; meta?: string; playing?: boolean | ""; upLabel?: string }
+
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPlaying = flag(playing)
+  $: icon = kind === "up" ? ICONS.up : kind === "folder" ? ICONS.folder : ICONS.song
+</script>
+
+<button type="button" class="folder-row" :class="`kind-${kind}`" :class.playing="isPlaying" :aria-current="isPlaying ? 'true' : null" @click="$emit('open')">
+  <span class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
+  <span class="names">
+    <span class="name">{{ kind === "up" ? upLabel || ".." : name }}</span>
+    <span :if="meta && kind !== 'up'" class="meta">{{ meta }}</span>
+  </span>
+  <svg :if="kind === 'folder'" class="chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.forward" /></svg>
+</button>
+
+<style scoped>
+  .folder-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    width: 100%;
+    min-height: calc(var(--mm-row) + .75rem);
+    padding: var(--mm-space-1) var(--mm-space-3);
+    border: 0;
+    border-radius: var(--mm-radius-md);
+    background: transparent;
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease);
+  }
+  @media (hover: hover) { .folder-row:hover:not(.playing) { background: var(--mm-hover); } }
+  .folder-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .glyph { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--mm-radius-md); background: var(--mm-chip); color: var(--mm-fg-muted); }
+  .kind-folder .glyph { color: var(--mm-fg); }
+  .kind-up .glyph { background: transparent; }
+  .glyph svg, .chevron { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .chevron { width: 1rem; height: 1rem; color: var(--mm-fg-subtle); }
+  .names { display: grid; min-width: 0; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mm-text-md); }
+  .kind-up .name { color: var(--mm-fg-muted); }
+  .meta { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  .playing { background: var(--mm-accent-soft); }
+  .playing .name { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
+  .playing .glyph { background: var(--mm-accent); color: var(--mm-on-accent-key); }
+</style>

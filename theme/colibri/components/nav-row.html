@@ -1,0 +1,54 @@
+<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false }: Props" lang="ts">
+  // A row of the desktop's sidebar: an artist with their picture (round), an album with its cover,
+  // a list with its icon; its count after it, muted. The one in view on the chip's grey, its name in
+  // the orange. It opens what it names (`choose`).
+  //
+  //   <NavRow :each="artist in artists" :key="artist.id" :label="artist.name" :meta="artist.albums" :picture="artist.picture" round :active="artist.id === shown" @choose="show(artist.id)" />
+  //   <NavRow label="Liked songs" :icon="ICONS.heart" :meta="31" @choose="…" />
+  //
+  // With neither `picture` nor `icon`, the name's initial on a tile (Cover's). `round` rounds the
+  // picture (an artist).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | "" }
+
+  const Cover = await import("./cover.html")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isActive = flag(active)
+</script>
+
+<button type="button" class="nav-row" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('choose')">
+  <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
+  <Cover :else :src="picture" :name="label" size="sm" :round="flag(round)" />
+  <span class="label">{{ label }}</span>
+  <span :if="meta !== '' && meta !== null && meta !== undefined" class="meta">{{ meta }}</span>
+</button>
+
+<style scoped>
+  .nav-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    width: 100%;
+    padding: var(--mm-space-1) var(--mm-space-2);
+    border: 0;
+    border-radius: var(--mm-radius-md);
+    background: transparent;
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  @media (hover: hover) { .nav-row:hover:not(.active) { background: var(--mm-hover); } }
+  .nav-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .active { background: var(--mm-chip); }
+  .active .label { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
+  .glyph { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); color: var(--mm-fg-muted); }
+  .glyph svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mm-text-md); }
+  .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+</style>

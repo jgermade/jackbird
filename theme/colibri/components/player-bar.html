@@ -1,0 +1,136 @@
+<script :setup="{
+  title = '',
+  artist = '',
+  cover = '',
+  liked = null,
+  playing = false,
+  shuffle = false,
+  repeat = 'off',
+  position = 0,
+  duration = 0,
+  volume = 1,
+  labels = {}
+}: Props" lang="ts">
+  // The player bar along the bottom of Colibrí's desktop: on the left the cover, the title over the
+  // artist and ♥; in the middle shuffle, previous, play or pause, next and repeat over the seek bar
+  // with both times; on the right the queue, the lyrics, the volume and full screen. Under 56rem the
+  // right side keeps only the queue.
+  //
+  //   <PlayerBar :title="now.title" :artist="now.artist" :cover="now.cover" :liked="now.liked" :playing="playing"
+  //              :shuffle="shuffle" :repeat="repeat" :position="at" :duration="length" :volume="volume" :labels="LABELS"
+  //              @toggle="toggle()" @previous="previous()" @next="next()" @seek="seek($event.detail)" … />
+  //
+  // `repeat`: `off`, `all` or `one` (a small 1 on its icon). Times in seconds. Events: `toggle`,
+  // `previous`, `next`, `like` (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds),
+  // `volume` (0 to 1), `queue`, `lyrics`, `fullscreen`. `labels` holds the words for its keys
+  // (`{ play, pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics,
+  // fullscreen }`), English when not given.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Labels = Partial<Record<"play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen", string>>
+  type Props = {
+    title?: string
+    artist?: string
+    cover?: string
+    liked?: boolean | "" | null
+    playing?: boolean | ""
+    shuffle?: boolean | ""
+    repeat?: "off" | "all" | "one"
+    position?: number
+    duration?: number
+    volume?: number
+    labels?: Labels
+  }
+
+  const Cover = await import("./cover.html")
+  const IconKey = await import("./icon-key.html")
+  const Slider = await import("./slider.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: likes = liked !== null && liked !== undefined
+  $: isPlaying = flag(playing)
+  const say = (key: keyof Labels, english: string): string => labels[key] ?? english
+  const time = (seconds: number): string => {
+    const whole = Math.max(0, Math.floor(Number(seconds) || 0))
+    const hours = Math.floor(whole / 3600)
+    const minutes = Math.floor((whole % 3600) / 60)
+    const rest = String(whole % 60).padStart(2, "0")
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`
+  }
+</script>
+
+<div class="player-bar">
+  <div class="now">
+    <Cover :src="cover" :name="title" size="md" />
+    <span class="names">
+      <span class="title">{{ title }}</span>
+      <span class="artist">{{ artist }}</span>
+    </span>
+    <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
+  </div>
+
+  <div class="middle">
+    <div class="transport">
+      <IconKey :icon="ICONS.shuffle" size="sm" :label="say('shuffle', 'Shuffle')" :pressed="flag(shuffle)" @click="$emit('shuffle')" />
+      <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
+      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
+      <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
+      <span class="repeat"><IconKey :icon="ICONS.repeat" size="sm" :label="say('repeat', 'Repeat')" :pressed="repeat !== 'off'" @click="$emit('repeat')" /><b :if="repeat === 'one'" aria-hidden="true">1</b></span>
+    </div>
+    <div class="seek">
+      <span class="time">{{ time(position) }}</span>
+      <Slider :value="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" />
+      <span class="time">{{ time(duration) }}</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" @click="$emit('queue')" />
+    <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" @click="$emit('lyrics')" /></span>
+    <span class="volume wide-only">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
+      <Slider :value="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
+    </span>
+    <span class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
+  </div>
+</div>
+
+<style scoped>
+  .player-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--mm-space-5);
+    padding: var(--mm-space-3) var(--mm-space-5);
+    border-top: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: var(--mm-glass);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    color: var(--mm-fg);
+  }
+  .now { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; }
+  .names { display: grid; min-width: 0; }
+  .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+
+  .middle { display: grid; gap: var(--mm-space-1); justify-items: center; min-width: 0; }
+  .transport { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .repeat { position: relative; display: inline-grid; }
+  .repeat b { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: .75rem; height: .75rem; border-radius: var(--mm-radius-full); background: var(--mm-accent); color: var(--mm-on-accent-key); font: 700 .5rem / 1 var(--mm-font-sans); pointer-events: none; }
+  .seek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-2); width: 100%; }
+  .time { min-width: 2.5rem; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-variant-numeric: tabular-nums; text-align: center; }
+
+  .side { display: flex; align-items: center; justify-content: flex-end; gap: var(--mm-space-1); min-width: 0; }
+  .wide-only { display: inline-flex; }
+  .volume { display: inline-flex; align-items: center; gap: var(--mm-space-1); width: 7.5rem; color: var(--mm-fg-muted); }
+  .volume svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  @media (max-width: 56rem) {
+    .player-bar { grid-template-columns: minmax(0, 1fr) minmax(14rem, 1.5fr) auto; gap: var(--mm-space-3); }
+    .wide-only { display: none; }
+  }
+</style>

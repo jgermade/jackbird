@@ -1,0 +1,45 @@
+<script :setup="{ src = '', name = '', size = 'md', round = false }: Props" lang="ts">
+  // A cover (or an artist's picture): the image when there is one, else a tile of the name's
+  // initial on the chip's grey, never an empty box. Square with rounded corners, or a circle
+  // (`round`, an artist). `size`: `sm` (a row, the mini player), `md` (the player bar), `lg` (an
+  // album's head), `fill` (as wide as its box).
+  //
+  //   <Cover :src="album.cover" :name="album.title" size="lg" />
+  //
+  // Decorative: the title beside it says what it is (`alt` is empty).
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { src?: string; name?: string; size?: "sm" | "md" | "lg" | "fill"; round?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "♪").toUpperCase()
+</script>
+
+<span class="cover" :class="`size-${size}`" :class.round="flag(round)">
+  <img :if="src" :src="src" alt="" loading="lazy" decoding="async" />
+  <span :else class="initial" aria-hidden="true">{{ initial }}</span>
+</span>
+
+<style scoped>
+  .cover {
+    --side: 3rem;
+    position: relative;
+    display: grid;
+    flex: none;
+    width: var(--side);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--mm-radius-md);
+    background: var(--mm-chip);
+    box-shadow: var(--mm-shadow-md);
+  }
+  .size-sm { --side: 2.5rem; border-radius: var(--mm-radius-key); box-shadow: none; }
+  .size-lg { --side: 9rem; border-radius: var(--mm-radius-lg); }
+  .size-fill { --side: 100%; border-radius: var(--mm-radius-lg); }
+  .round { border-radius: var(--mm-radius-full); }
+  img { width: 100%; height: 100%; object-fit: cover; }
+  .initial { display: grid; place-items: center; color: var(--mm-fg-muted); font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: calc(var(--side) * .4); }
+  .size-fill .initial { font-size: var(--mm-text-2xl); }
+</style>

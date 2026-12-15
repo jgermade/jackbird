@@ -1,0 +1,64 @@
+<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, labels = {} }: Props" lang="ts">
+  // The mini player above a phone's bottom bar: the cover, the title over the artist, play or
+  // pause and next, and a hairline of progress along its bottom. A tap on it (not on its keys)
+  // opens the player whole (`open`).
+  //
+  //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing" :progress="at / length"
+  //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', next: 'Next' }"
+  //               @open="openPlayer()" @toggle="toggle()" @next="next()" />
+  //
+  // `progress` from 0 to 1. Events: `open`, `toggle`, `next`.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Labels = { open?: string; play?: string; pause?: string; next?: string }
+  type Props = { title?: string; artist?: string; cover?: string; playing?: boolean | ""; progress?: number; labels?: Labels }
+
+  const Cover = await import("./cover.html")
+  const IconKey = await import("./icon-key.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPlaying = flag(playing)
+  $: share = Math.min(100, Math.max(0, Number(progress) * 100))
+</script>
+
+<div class="mini-player">
+  <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="$emit('open')">
+    <Cover :src="cover" :name="title" size="sm" />
+    <span class="names">
+      <span class="title">{{ title }}</span>
+      <span class="artist">{{ artist }}</span>
+    </span>
+  </button>
+  <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
+  <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
+  <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+</div>
+
+<style scoped>
+  .mini-player {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--mm-space-1);
+    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-2);
+    overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    box-shadow: var(--mm-shadow-md);
+  }
+  .open { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
+  .names { display: grid; min-width: 0; }
+  .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .progress { position: absolute; right: var(--mm-space-3); bottom: 0; left: var(--mm-space-3); height: 2px; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
+</style>

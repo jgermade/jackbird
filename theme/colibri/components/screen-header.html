@@ -1,0 +1,50 @@
+<script :setup="{ title = '', eyebrow = '', backLabel = '' }: Props" lang="ts">
+  // A phone screen's header: ‹ back (when there is somewhere to go back to), the title (a small line
+  // over it, the eyebrow, when it helps: "Artist" over a name), and its keys at the right end (♥, ⋮,
+  // search), given as the slot. Frosted over what scrolls under it, clear of the notch.
+  //
+  //   <ScreenHeader title="Kind of Blue" eyebrow="Miles Davis" backLabel="Back" @back="back()">
+  //     <IconKey :icon="ICONS.heart" label="Like" … /><IconKey :icon="ICONS.more" label="More" … />
+  //   </ScreenHeader>
+  //
+  // Without `backLabel` there is no ‹. Its keys are components (IconKey), which draw themselves;
+  // this file only lines them up.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { title?: string; eyebrow?: string; backLabel?: string }
+
+  const IconKey = await import("./icon-key.html")
+  const { ICONS } = await import("../icons")
+</script>
+
+<header class="screen-header">
+  <span class="start"><IconKey :if="backLabel" :icon="ICONS.back" :label="backLabel" @click="$emit('back')" /></span>
+  <div class="titles">
+    <span :if="eyebrow" class="eyebrow">{{ eyebrow }}</span>
+    <h1>{{ title }}</h1>
+  </div>
+  <span class="end"><slot></slot></span>
+</header>
+
+<style scoped>
+  .screen-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-2);
+    min-height: 3.25rem;
+    padding: max(var(--mm-space-2), env(safe-area-inset-top)) var(--mm-space-3) var(--mm-space-2);
+    border-bottom: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: var(--mm-glass);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    color: var(--mm-fg);
+  }
+  .start, .end { display: flex; align-items: center; gap: var(--mm-space-1); min-width: var(--mm-control-md); }
+  .end { justify-content: flex-end; }
+  .titles { display: grid; justify-items: center; min-width: 0; }
+  .eyebrow { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
+  h1 { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+</style>
