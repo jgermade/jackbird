@@ -2836,6 +2836,28 @@ class Profile {
           role == other.role;
 }
 
+/// How far a long work has gone.
+class Progress {
+  /// How many are done.
+  final int done;
+
+  /// Of how many.
+  final int total;
+
+  const Progress({required this.done, required this.total});
+
+  @override
+  int get hashCode => done.hashCode ^ total.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Progress &&
+          runtimeType == other.runtimeType &&
+          done == other.done &&
+          total == other.total;
+}
+
 /// One track of the queue: which open root it is in, and its id there.
 class QueueItem {
   /// Its root.
@@ -3287,6 +3309,9 @@ class RootView {
   /// The track a range extends from.
   final String? anchor;
 
+  /// Its songs being classified: how many of how many.
+  final Progress? classifying;
+
   const RootView({
     required this.id,
     required this.label,
@@ -3300,6 +3325,7 @@ class RootView {
     this.activeRowKey,
     required this.selected,
     this.anchor,
+    this.classifying,
   });
 
   @override
@@ -3315,7 +3341,8 @@ class RootView {
       expandedAlbums.hashCode ^
       activeRowKey.hashCode ^
       selected.hashCode ^
-      anchor.hashCode;
+      anchor.hashCode ^
+      classifying.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3333,7 +3360,8 @@ class RootView {
           expandedAlbums == other.expandedAlbums &&
           activeRowKey == other.activeRowKey &&
           selected == other.selected &&
-          anchor == other.anchor;
+          anchor == other.anchor &&
+          classifying == other.classifying;
 }
 
 /// Whose tags a save changes in the family library: everyone's (an editor's) or one's own version.

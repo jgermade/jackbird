@@ -1340,6 +1340,19 @@ pub struct RootView {
     pub selected: Vec<String>,
     /// The track a range extends from.
     pub anchor: Option<String>,
+    /// Its songs being classified: how many of how many (library/classify.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classifying: Option<Progress>,
+}
+
+/// How far a long work has gone: `done` of `total`.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// How many are done.
+    pub done: u32,
+    /// Of how many.
+    pub total: u32,
 }
 
 /// What the library says to the person: an error, and a word.
@@ -1562,6 +1575,8 @@ struct Root {
     anchor: Option<String>,
     /// The folders a click opened (not their caret): they close as the current row leaves them.
     auto_opened: Vec<String>,
+    /// Its songs being classified, how far.
+    classifying: Option<Progress>,
 }
 
 impl Root {
@@ -1583,6 +1598,7 @@ impl Root {
             active_row_key: self.active_row_key.clone(),
             selected: self.selected.clone(),
             anchor: self.anchor.clone(),
+            classifying: self.classifying,
         }
     }
 
@@ -1946,6 +1962,7 @@ impl Library {
                         selected: Vec::new(),
                         anchor: None,
                         auto_opened: Vec::new(),
+                        classifying: None,
                     }),
                 }
                 if activate {

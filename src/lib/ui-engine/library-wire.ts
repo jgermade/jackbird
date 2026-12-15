@@ -679,6 +679,8 @@ export type RootView = {
   activeRowKey: string | null;
   selected: string[];
   anchor: string | null;
+  /** Its songs being classified: how many of how many (library/classify.rs). */
+  classifying?: { done: number; total: number };
 };
 
 /** What Details shows, by id: `trackIds` only when `ordered` (else its albums name them). */

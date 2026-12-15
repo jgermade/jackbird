@@ -544,6 +544,7 @@ function apply(patch: LibraryPatch): void {
           loadingMetadata: view.loading,
           loadedCount: view.loaded,
           total: view.total ?? undefined,
+          classifying: view.classifying,
           // The engine's own; the same
           // arrays when nothing changed, so a view comparing them is not woken.
           view: view.view,

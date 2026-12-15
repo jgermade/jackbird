@@ -30,6 +30,8 @@
     const shown = track() as Track
     return [
       { key: "quality", title: t("trackInfo.quality"), facts: found.quality },
+      // How it sounds (its classification), once it is classified.
+      ...((found.sound ?? []).length > 0 ? [{ key: "sound", title: t("trackInfo.sound"), facts: found.sound ?? [] }] : []),
       { key: "tags", title: t("trackInfo.tags"), facts: found.tags },
       { key: "where", title: t("trackInfo.where"), facts: [{ label: t("trackInfo.source"), text: root()?.label ?? "" }, { label: t("trackInfo.folder"), text: folderOf(shown.relativePath), mono: true }, ...found.where] },
       { key: "file", title: t("trackInfo.file"), facts: found.file },

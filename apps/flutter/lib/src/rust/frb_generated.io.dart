@@ -236,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreferencesChange dco_decode_box_autoadd_preferences_change(dynamic raw);
 
   @protected
+  Progress dco_decode_box_autoadd_progress(dynamic raw);
+
+  @protected
   QueueView dco_decode_box_autoadd_queue_view(dynamic raw);
 
   @protected
@@ -647,6 +650,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw);
 
   @protected
+  List<SoundFact> dco_decode_list_sound_fact(dynamic raw);
+
+  @protected
   List<Text> dco_decode_list_text(dynamic raw);
 
   @protected
@@ -812,6 +818,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlayerStatus? dco_decode_opt_box_autoadd_player_status(dynamic raw);
 
   @protected
+  Progress? dco_decode_opt_box_autoadd_progress(dynamic raw);
+
+  @protected
   ReleaseTrack? dco_decode_opt_box_autoadd_release_track(dynamic raw);
 
   @protected
@@ -968,6 +977,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Profile dco_decode_profile(dynamic raw);
 
   @protected
+  Progress dco_decode_progress(dynamic raw);
+
+  @protected
   QueueItem dco_decode_queue_item(dynamic raw);
 
   @protected
@@ -1071,6 +1083,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Sound dco_decode_sound(dynamic raw);
+
+  @protected
+  SoundFact dco_decode_sound_fact(dynamic raw);
 
   @protected
   SpectrumLook dco_decode_spectrum_look(dynamic raw);
@@ -1372,6 +1387,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreferencesChange sse_decode_box_autoadd_preferences_change(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Progress sse_decode_box_autoadd_progress(SseDeserializer deserializer);
 
   @protected
   QueueView sse_decode_box_autoadd_queue_view(SseDeserializer deserializer);
@@ -1827,6 +1845,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer);
 
   @protected
+  List<SoundFact> sse_decode_list_sound_fact(SseDeserializer deserializer);
+
+  @protected
   List<Text> sse_decode_list_text(SseDeserializer deserializer);
 
   @protected
@@ -2032,6 +2053,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Progress? sse_decode_opt_box_autoadd_progress(SseDeserializer deserializer);
+
+  @protected
   ReleaseTrack? sse_decode_opt_box_autoadd_release_track(
     SseDeserializer deserializer,
   );
@@ -2214,6 +2238,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Profile sse_decode_profile(SseDeserializer deserializer);
 
   @protected
+  Progress sse_decode_progress(SseDeserializer deserializer);
+
+  @protected
   QueueItem sse_decode_queue_item(SseDeserializer deserializer);
 
   @protected
@@ -2319,6 +2346,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Sound sse_decode_sound(SseDeserializer deserializer);
+
+  @protected
+  SoundFact sse_decode_sound_fact(SseDeserializer deserializer);
 
   @protected
   SpectrumLook sse_decode_spectrum_look(SseDeserializer deserializer);
@@ -2730,6 +2760,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PreferencesChange self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_progress(Progress self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_queue_view(
@@ -3317,6 +3350,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_sound_fact(
+    List<SoundFact> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_text(List<Text> self, SseSerializer serializer);
 
   @protected
@@ -3566,6 +3605,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_progress(
+    Progress? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_release_track(
     ReleaseTrack? self,
     SseSerializer serializer,
@@ -3791,6 +3836,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_profile(Profile self, SseSerializer serializer);
 
   @protected
+  void sse_encode_progress(Progress self, SseSerializer serializer);
+
+  @protected
   void sse_encode_queue_item(QueueItem self, SseSerializer serializer);
 
   @protected
@@ -3906,6 +3954,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sound(Sound self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sound_fact(SoundFact self, SseSerializer serializer);
 
   @protected
   void sse_encode_spectrum_look(SpectrumLook self, SseSerializer serializer);

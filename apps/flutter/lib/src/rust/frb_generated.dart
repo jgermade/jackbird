@@ -74,7 +74,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -720953549;
+  int get rustContentHash => -88855445;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -262,6 +262,11 @@ abstract class RustLibApi extends BaseApi {
     required String path,
     required String label,
     required bool activate,
+  });
+
+  List<SoundFact> crateApiTextsSoundFacts({
+    required Classification classification,
+    required String language,
   });
 
   Stream<List<LibraryPatch>> crateApiLibraryStartLibrary();
@@ -1825,6 +1830,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  List<SoundFact> crateApiTextsSoundFacts({
+    required Classification classification,
+    required String language,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_classification(classification, serializer);
+          sse_encode_String(language, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_sound_fact,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiTextsSoundFactsConstMeta,
+        argValues: [classification, language],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTextsSoundFactsConstMeta => const TaskConstMeta(
+    debugName: "sound_facts",
+    argNames: ["classification", "language"],
+  );
+
+  @override
   Stream<List<LibraryPatch>> crateApiLibraryStartLibrary() {
     final patches = RustStreamSink<List<LibraryPatch>>();
     unawaited(
@@ -1836,7 +1870,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 53,
+              funcId: 54,
               port: port_,
             );
           },
@@ -2396,6 +2430,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PreferencesChange dco_decode_box_autoadd_preferences_change(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_preferences_change(raw);
+  }
+
+  @protected
+  Progress dco_decode_box_autoadd_progress(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_progress(raw);
   }
 
   @protected
@@ -4016,6 +4056,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SoundFact> dco_decode_list_sound_fact(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_sound_fact).toList();
+  }
+
+  @protected
   List<Text> dco_decode_list_text(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_text).toList();
@@ -4515,6 +4561,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlayerStatus? dco_decode_opt_box_autoadd_player_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_player_status(raw);
+  }
+
+  @protected
+  Progress? dco_decode_opt_box_autoadd_progress(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_progress(raw);
   }
 
   @protected
@@ -5157,6 +5209,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Progress dco_decode_progress(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Progress(
+      done: dco_decode_u_32(arr[0]),
+      total: dco_decode_u_32(arr[1]),
+    );
+  }
+
+  @protected
   QueueItem dco_decode_queue_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -5311,8 +5375,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RootView dco_decode_root_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return RootView(
       id: dco_decode_String(arr[0]),
       label: dco_decode_String(arr[1]),
@@ -5326,6 +5390,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       activeRowKey: dco_decode_opt_String(arr[9]),
       selected: dco_decode_list_String(arr[10]),
       anchor: dco_decode_opt_String(arr[11]),
+      classifying: dco_decode_opt_box_autoadd_progress(arr[12]),
     );
   }
 
@@ -5616,6 +5681,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return Sound(
       transition: dco_decode_transition(arr[0]),
       crossfadeSeconds: dco_decode_f_64(arr[1]),
+    );
+  }
+
+  @protected
+  SoundFact dco_decode_sound_fact(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SoundFact(
+      label: dco_decode_String(arr[0]),
+      text: dco_decode_String(arr[1]),
     );
   }
 
@@ -6485,6 +6562,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_preferences_change(deserializer));
+  }
+
+  @protected
+  Progress sse_decode_box_autoadd_progress(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_progress(deserializer));
   }
 
   @protected
@@ -8625,6 +8708,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<SoundFact> sse_decode_list_sound_fact(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <SoundFact>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_sound_fact(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<Text> sse_decode_list_text(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -9362,6 +9457,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_player_status(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Progress? sse_decode_opt_box_autoadd_progress(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_progress(deserializer));
     } else {
       return null;
     }
@@ -10276,6 +10382,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Progress sse_decode_progress(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_done = sse_decode_u_32(deserializer);
+    var var_total = sse_decode_u_32(deserializer);
+    return Progress(done: var_done, total: var_total);
+  }
+
+  @protected
   QueueItem sse_decode_queue_item(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_rootId = sse_decode_String(deserializer);
@@ -10470,6 +10584,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_activeRowKey = sse_decode_opt_String(deserializer);
     var var_selected = sse_decode_list_String(deserializer);
     var var_anchor = sse_decode_opt_String(deserializer);
+    var var_classifying = sse_decode_opt_box_autoadd_progress(deserializer);
     return RootView(
       id: var_id,
       label: var_label,
@@ -10483,6 +10598,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       activeRowKey: var_activeRowKey,
       selected: var_selected,
       anchor: var_anchor,
+      classifying: var_classifying,
     );
   }
 
@@ -10784,6 +10900,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       transition: var_transition,
       crossfadeSeconds: var_crossfadeSeconds,
     );
+  }
+
+  @protected
+  SoundFact sse_decode_sound_fact(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_label = sse_decode_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    return SoundFact(label: var_label, text: var_text);
   }
 
   @protected
@@ -11785,6 +11909,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_preferences_change(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_progress(
+    Progress self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_progress(self, serializer);
   }
 
   @protected
@@ -13686,6 +13819,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_sound_fact(
+    List<SoundFact> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_sound_fact(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_text(List<Text> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -14348,6 +14493,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_player_status(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_progress(
+    Progress? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_progress(self, serializer);
     }
   }
 
@@ -15122,6 +15280,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_progress(Progress self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.done, serializer);
+    sse_encode_u_32(self.total, serializer);
+  }
+
+  @protected
   void sse_encode_queue_item(QueueItem self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.rootId, serializer);
@@ -15260,6 +15425,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.activeRowKey, serializer);
     sse_encode_list_String(self.selected, serializer);
     sse_encode_opt_String(self.anchor, serializer);
+    sse_encode_opt_box_autoadd_progress(self.classifying, serializer);
   }
 
   @protected
@@ -15465,6 +15631,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_transition(self.transition, serializer);
     sse_encode_f_64(self.crossfadeSeconds, serializer);
+  }
+
+  @protected
+  void sse_encode_sound_fact(SoundFact self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.label, serializer);
+    sse_encode_String(self.text, serializer);
   }
 
   @protected

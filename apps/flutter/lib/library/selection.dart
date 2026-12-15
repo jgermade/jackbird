@@ -18,9 +18,10 @@ import '../deck/deck.dart';
 import '../engine/library.dart';
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/library_wire.dart' hide DropTarget, TextField;
+import '../src/rust/api/texts.dart' as texts show soundFacts;
 import 'cover.dart';
 import 'form.dart';
-import 'frame.dart' show counted, say, words;
+import 'frame.dart' show counted, language, say, words;
 import 'lookup.dart';
 import 'picture.dart';
 import 'sheet.dart' show minutes, codecOf;
@@ -436,6 +437,9 @@ class InfoTab extends StatelessWidget {
           fact(words('info.relativePath'), track.relativePath, mono: true),
           fact(words('info.format'), codecOf(track)),
           if (audio?.durationMs case final length? when length > 0) fact(words('info.duration'), minutes(length)),
+          // How it sounds, once classified (the engine's `sound_facts`, as the page's).
+          if (track.classification case final found?)
+            for (final one in texts.soundFacts(classification: found, language: language())) fact(one.label, one.text),
           fact(words('editor.size'), sizeOf(track.size)),
           if (track.fullChecksum case final sum?) fact(words('info.fullChecksum'), sum, mono: true),
           if (track.audioChecksum case final sum?) fact(words('info.audioChecksum'), sum, mono: true),

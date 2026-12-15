@@ -5966,6 +5966,8 @@ fn a_folders_songs_are_classified_once_past_their_checksums() {
     assert_eq!(songs.len(), 4);
     assert_eq!(songs[0].path, "A/a.mp3");
     assert_eq!(songs[0].audio_checksum, "aA/a.mp3");
+    let progress = |library: &Library| library.root("r").unwrap().classifying;
+    assert_eq!(progress(&library), Some(Progress { done: 0, total: 4 }));
 
     // A batch: its classifications on their tracks.
     let classification = Classification {
@@ -5989,6 +5991,12 @@ fn a_folders_songs_are_classified_once_past_their_checksums() {
     );
     let (_, put, _) = tracks_patch(&output).expect("the track put");
     assert_eq!(put, vec!["A/a.mp3".to_string()]);
+    // How far, shown with the root.
+    let shown = output.patches.iter().find_map(|patch| match patch {
+        Patch::Roots { roots } => roots[0].classifying,
+        _ => None,
+    });
+    assert_eq!(shown, Some(Progress { done: 1, total: 4 }));
     let track = |library: &Library, path: &str| {
         library
             .tracks("r")
@@ -6039,6 +6047,7 @@ fn a_folders_songs_are_classified_once_past_their_checksums() {
             .iter()
             .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
     );
+    assert_eq!(progress(&library), None, "over");
     // The first keeps its own.
     assert_eq!(track(&library, "A/a.mp3").classification, Some(classification));
 

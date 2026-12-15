@@ -97,6 +97,7 @@ pub use jackbird_ui_engine::library::PlaylistMode;
 pub use jackbird_ui_engine::library::Preferences;
 pub use jackbird_ui_engine::library::PreferencesChange;
 pub use jackbird_ui_engine::library::Profile;
+pub use jackbird_ui_engine::library::Progress;
 pub use jackbird_ui_engine::library::QueueView;
 pub use jackbird_ui_engine::library::Replace;
 pub use jackbird_ui_engine::library::Resume;
@@ -179,6 +180,17 @@ pub struct _RootView {
     pub selected: Vec<String>,
     /// The track a range extends from.
     pub anchor: Option<String>,
+    /// Its songs being classified: how many of how many.
+    pub classifying: Option<Progress>,
+}
+
+/// How far a long work has gone.
+#[frb(mirror(Progress))]
+pub struct _Progress {
+    /// How many are done.
+    pub done: u32,
+    /// Of how many.
+    pub total: u32,
 }
 
 /// What the library says to the person: an error, and a word.

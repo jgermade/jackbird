@@ -61,6 +61,9 @@ pub struct TrackFacts {
     pub place: Vec<Fact>,
     /// Its quality.
     pub quality: Vec<Fact>,
+    /// How it sounds: its classification (tempo, key, loudness...), when it has one.
+    #[serde(default)]
+    pub sound: Vec<Fact>,
     /// Its file.
     pub file: Vec<Fact>,
     /// Its ids.
@@ -112,6 +115,38 @@ pub fn id_facts(metadata: &TrackMetadata, t: &dyn Fn(&str) -> String) -> Vec<Fac
             })
         })
         .collect()
+}
+
+/// How a track sounds, as its classification says (RECORD/2026-12-15.song-classification.WIP.md,
+/// 1e): only what is known; none when it is not classified.
+pub fn sound_facts(track: &Track, t: &dyn Fn(&str) -> String, language: &str) -> Vec<Fact> {
+    let Some(found) = track.classification.as_ref() else {
+        return Vec::new();
+    };
+    let number = |value: f64, digits: u32, unit: &str| format!("{} {unit}", decimal(value, language, digits));
+    let key = match (found.camelot.as_deref(), found.key.as_deref()) {
+        (Some(camelot), Some(key)) => Some(format!("{camelot} · {key}")),
+        (Some(one), None) | (None, Some(one)) => Some(one.to_string()),
+        (None, None) => None,
+    };
+    let gain = |gain: f64| {
+        let text = number(gain, 2, "dB");
+        if gain > 0.0 { format!("+{text}") } else { text }
+    };
+    [
+        ("info.tempo", found.bpm.map(|bpm| number(bpm, 2, "BPM"))),
+        ("info.key", key),
+        ("info.style", found.style.clone().filter(|style| !style.is_empty())),
+        ("info.loudness", found.loudness.map(|lufs| number(lufs, 1, "LUFS"))),
+        ("info.replayGain", found.replay_gain.map(gain)),
+        ("info.truePeak", found.true_peak.map(|peak| number(peak, 1, "dBTP"))),
+        ("info.energy", found.energy.map(|rms| number(rms, 1, "dBFS"))),
+        ("info.brightness", found.brightness.map(|hz| number(hz, 0, "Hz"))),
+        ("info.onsets", found.onsets.map(|onsets| number(onsets, 1, "/s"))),
+    ]
+    .into_iter()
+    .filter_map(|(label, text)| Some(Fact::new(t(label), text?)))
+    .collect()
 }
 
 /// A track's facts, labelled by `t`, numbers in `language`'s way, its last verification written by
@@ -201,6 +236,7 @@ pub fn track_facts(
             fact("info.fileName", track.name.clone()),
         ],
         quality,
+        sound: sound_facts(track, t, language),
         file: vec![
             fact("editor.size", format_bytes(track.size)),
             fact("info.fullChecksum", or_none(full)).mono(),
@@ -222,13 +258,21 @@ pub fn track_facts(
     }
 }
 
-/// A track's facts in one list, in the selection dialog's order: tags, where, quality, file, ids.
+/// A track's facts in one list, in the selection dialog's order: tags, where, quality, sound, file,
+/// ids.
 pub fn all_facts(facts: &TrackFacts) -> Vec<Fact> {
-    [&facts.tags, &facts.place, &facts.quality, &facts.file, &facts.ids]
-        .into_iter()
-        .flatten()
-        .cloned()
-        .collect()
+    [
+        &facts.tags,
+        &facts.place,
+        &facts.quality,
+        &facts.sound,
+        &facts.file,
+        &facts.ids,
+    ]
+    .into_iter()
+    .flatten()
+    .cloned()
+    .collect()
 }
 
 #[cfg(test)]
@@ -408,5 +452,55 @@ mod tests {
             Some("id.mbAlbumId")
         );
         assert_eq!(super::super::js::encode_uri_component("a b/ü"), "a%20b%2F%C3%BC");
+    }
+
+    /// The same texts as `track-facts.test.ts`'s `soundFacts`.
+    #[test]
+    fn says_what_is_known_of_how_it_sounds() {
+        use crate::domain::types::Classification;
+        let song = Track {
+            classification: Some(Classification {
+                bpm: Some(123.956),
+                camelot: Some("8A".into()),
+                key: Some("Am".into()),
+                style: Some("Deep House".into()),
+                loudness: Some(-10.75),
+                replay_gain: Some(-7.25),
+                true_peak: Some(-0.24),
+                energy: Some(-12.5),
+                brightness: Some(1834.4),
+                onsets: Some(6.51),
+            }),
+            ..Track::default()
+        };
+        let facts: Vec<(String, String)> = sound_facts(&song, &t, "en")
+            .into_iter()
+            .map(|fact| (fact.label, fact.text))
+            .collect();
+        let expected = [
+            ("info.tempo", "123.96 BPM"),
+            ("info.key", "8A · Am"),
+            ("info.style", "Deep House"),
+            ("info.loudness", "-10.8 LUFS"),
+            ("info.replayGain", "-7.25 dB"),
+            ("info.truePeak", "-0.2 dBTP"),
+            ("info.energy", "-12.5 dBFS"),
+            ("info.brightness", "1,834 Hz"),
+            ("info.onsets", "6.5 /s"),
+        ];
+        assert_eq!(
+            facts,
+            expected.map(|(label, text)| (label.to_string(), text.to_string()))
+        );
+        assert_eq!(sound_facts(&song, &t, "es")[0].text, "123,96 BPM");
+        let louder = Track {
+            classification: Some(Classification {
+                replay_gain: Some(1.5),
+                ..Classification::default()
+            }),
+            ..Track::default()
+        };
+        assert_eq!(sound_facts(&louder, &t, "en")[0].text, "+1.5 dB");
+        assert!(sound_facts(&Track::default(), &t, "en").is_empty());
     }
 }

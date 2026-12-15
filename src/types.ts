@@ -241,6 +241,8 @@ export type RootWorkspace = {
   loadedCount: number;
   /** While loading, how many tracks the folder has (its walk's count): its tracks may not all be in the list yet. */
   total?: number;
+  /** Its songs being classified (their tempo, key, loudness…): how many of how many. */
+  classifying?: { done: number; total: number };
   groupingMode: GroupingMode;
   /** Its artists' pictures, by name without case (`MetaSnapshot.artists`, the engine's `artists` patch). */
   artistPictures: Record<string, string>;

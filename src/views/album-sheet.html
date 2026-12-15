@@ -423,6 +423,11 @@
         <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist()?.label ?? null })" @select="chooseMenu($event.detail)" />
       </span>
       </div>
+      <!-- Its songs being classified (their tempo, key, loudness…): how far, while it lasts. -->
+      <p :if="root().classifying" class="classifying" role="status">
+        <span>{{ t("details.classifying", { done: root().classifying.done, total: root().classifying.total }) }}</span>
+        <progress :value="root().classifying.done" :max="Math.max(1, root().classifying.total)"></progress>
+      </p>
       <!-- The Lists view: its lists, each a card. -->
       <div :if="listing()" class="cards">
       <article :each="list in lists()" :key="list.key" class="album list-card">
@@ -606,6 +611,8 @@
   /* The breadcrumb: the view's glyph, then the steps, each after a chevron; the last in the ink,
      the ones before it links in the muted ink. */
   /* The breadcrumb, and at its right the details' actions (an artist's picture). */
+  .classifying { display: flex; align-items: center; gap: var(--mm-space-3); margin: var(--mm-space-2) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .classifying progress { flex: 1; max-width: 12rem; height: .375rem; accent-color: var(--mm-accent); }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-width: 0; }
   .sheet-actions { display: flex; flex: none; align-items: center; gap: var(--mm-space-2); }
   .split { display: inline-flex; }

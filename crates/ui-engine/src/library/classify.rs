@@ -9,7 +9,7 @@
 //! save is under way (it is read again next time). `.meta/` is written at the end when a song was.
 //! A run goes on when another root comes in front; it is dropped when its root closes.
 
-use super::{Caps, Effect, Inspection, Kind, Library, Outcome, Request};
+use super::{Caps, Effect, Inspection, Kind, Library, Outcome, Progress, Request};
 use crate::domain::snapshot::{ChangedFile, Verification, apply_verification, checksum_of};
 use crate::domain::types::Classification;
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,10 @@ impl Library {
         if songs.is_empty() {
             return;
         }
+        let total = songs.len() as u32;
+        if let Some(root) = self.root_mut(&id) {
+            root.classifying = Some(Progress { done: 0, total });
+        }
         self.next_run += 1;
         let run = self.next_run;
         self.classifier = Some(Run {
@@ -110,7 +114,16 @@ impl Library {
         }
         let root_id = current.root.clone();
         let (done, songs) = match outcome {
-            Outcome::Classified { done, songs, .. } => (done, songs),
+            Outcome::Classified { done, songs, unread } => {
+                // How far: the songs classified, and those that could not be.
+                let more = (songs.len() + unread.len()) as u32;
+                if let Some(root) = self.root_mut(&root_id)
+                    && let Some(progress) = &mut root.classifying
+                {
+                    progress.done = (progress.done + more).min(progress.total);
+                }
+                (done, songs)
+            }
             // The host could not: this root waits for the next session.
             _ => (true, Vec::new()),
         };
@@ -169,6 +182,9 @@ impl Library {
             return;
         }
         let written = self.classifier.take().map_or(0, |run| run.tagged);
+        if let Some(root) = self.root_mut(&root_id) {
+            root.classifying = None;
+        }
         if written > 0 {
             self.write_meta(&root_id, requests);
         }

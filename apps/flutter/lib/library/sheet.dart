@@ -47,6 +47,8 @@ class Sheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Crumbs(model: model, phone: phone),
+        // Its songs being classified (their tempo, key, loudness…): how far, while it lasts.
+        if (root?.classifying case final progress?) Classifying(progress: progress),
         Expanded(
           child: empty
               ? const Prompt()
@@ -139,6 +141,38 @@ class _DiscLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3), vertical: context.rem(DeckRem.space1)),
     child: DeckText.legend(context, 'CD $number'),
+  );
+}
+
+/// A root's songs being classified: how many of how many, and a bar.
+class Classifying extends StatelessWidget {
+  const Classifying({super.key, required this.progress});
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3), vertical: context.rem(DeckRem.space1)),
+    child: Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              words('details.classifying', {'done': '${progress.done}', 'total': '${progress.total}'}),
+              style: DeckText.sans(context, size: DeckRem.textSm, color: context.tone.fgMuted),
+            ),
+          ),
+          SizedBox(width: context.rem(DeckRem.space3)),
+          SizedBox(
+            width: context.rem(8),
+            child: LinearProgressIndicator(
+              value: progress.total == 0 ? 0 : progress.done / progress.total,
+              minHeight: context.rem(.375),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
