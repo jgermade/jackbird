@@ -17,7 +17,9 @@
 use super::lookup::SOURCES;
 use super::rename::Direction;
 use super::{Library, player::Sound};
-use crate::domain::drop::{DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN};
+use crate::domain::drop::{
+    DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, current_drop_pattern,
+};
 use crate::domain::lookup::LookupSource;
 use crate::domain::output::OutputKind;
 use crate::domain::rename::RENAME_PRESETS;
@@ -252,7 +254,9 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
-        drop_pattern: text(saved, "dropPattern").unwrap_or(default.drop_pattern),
+        drop_pattern: text(saved, "dropPattern")
+            .map(current_drop_pattern)
+            .unwrap_or(default.drop_pattern),
         drop_read_pattern: text(saved, "dropReadPattern").unwrap_or(default.drop_read_pattern),
         drop_compilation_pattern: text(saved, "dropCompilationPattern").unwrap_or(default.drop_compilation_pattern),
         lookup_sources: known_list(saved.get("lookupSources"), &SOURCES).unwrap_or(default.lookup_sources),

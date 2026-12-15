@@ -18,7 +18,7 @@ use crate::domain::selection::{Mode, Selection, next_selection, select_many};
 use crate::domain::tracks::collect_folder_paths;
 use crate::domain::tree::{TreeKeyAction, build_wizard_rows, tree_key_action};
 use crate::domain::types::{LibraryView, TreeRow, TreeRowKind};
-use crate::domain::views::{Expanded, ViewLabels, album_key, artist_key, build_view_rows, track_place};
+use crate::domain::views::{Expanded, ViewLabels, album_key_in, album_keys, artist_key, build_view_rows, track_place};
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -608,7 +608,7 @@ impl Library {
             return;
         };
         let (view, key) = match group {
-            Group::Album => (LibraryView::Albums, album_key(found)),
+            Group::Album => (LibraryView::Albums, album_key_in(&album_keys(&root.tracks), found)),
             Group::Artist => (LibraryView::Artists, artist_key(found)),
         };
         root.view = view;

@@ -302,6 +302,131 @@
           ]
         ]
       ]
+    },
+    {
+      "name": "asks for the artist for an album artist's field, only with neither",
+      "fn": "missingTags",
+      "calls": [
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            {
+              "title": "Numb",
+              "artist": "",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "3",
+              "discNumber": "",
+              "albumArtist": "Linkin Park",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          []
+        ],
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            {
+              "title": "Numb",
+              "artist": "JAY Z",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "3",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          []
+        ],
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%",
+            {
+              "title": "Numb",
+              "artist": "",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "3",
+              "discNumber": "",
+              "albumArtist": "",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          [
+            "artist"
+          ]
+        ],
+        [
+          [
+            "%artist%/%year% - %album%/%track% %title%",
+            {
+              "title": "Numb",
+              "artist": "",
+              "album": "Papercuts",
+              "year": "2024",
+              "genre": "",
+              "trackNumber": "3",
+              "discNumber": "",
+              "albumArtist": "Linkin Park",
+              "compilation": "",
+              "composer": "",
+              "comment": "",
+              "lyrics": "",
+              "bpm": "",
+              "coverDataUrl": null
+            }
+          ],
+          [
+            "artist"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "names the artist for an album artist's field",
+      "fn": "patternTags",
+      "calls": [
+        [
+          [
+            "%album_artist%/%year% - %album%/%track% %title%"
+          ],
+          [
+            "artist",
+            "year",
+            "album",
+            "trackNumber",
+            "title"
+          ]
+        ],
+        [
+          [
+            "%album_artist%/%artist% - %title%"
+          ],
+          [
+            "artist",
+            "title"
+          ]
+        ]
+      ]
     }
   ]
 }

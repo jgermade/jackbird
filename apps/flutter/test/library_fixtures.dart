@@ -365,7 +365,7 @@ Preferences preferences({
   ownPlayer: ownPlayer,
   renamePattern: '%track% - %title%',
   renameDirection: Direction.toName,
-  dropPattern: '%artist%/%year% - %album%/%track% %title%',
+  dropPattern: '%album_artist%/%year% - %album%/%track% %title%',
   dropReadPattern: '%artist% - %album%/%track% %title%',
   dropCompilationPattern: '_compilations/%album%/%track% %title%',
   lookupSources: const [LookupSource.musicbrainz, LookupSource.discogs],
