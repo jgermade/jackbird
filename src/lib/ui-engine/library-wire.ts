@@ -321,7 +321,7 @@ export type Preferences = {
   output: OutputKind;
   outputDevice: string;
   bitPerfect: boolean;
-  /** The Flutter app's own player on an Android phone (M0); this page neither shows nor keeps it. */
+  /** jackbird's own player on an Android phone (M0), in place of Media3's: the Flutter app's and the Android app's. */
   ownPlayer: boolean;
   renamePattern: string;
   renameDirection: Direction;

@@ -6,12 +6,14 @@
 //!
 //! The interface's side is `src/lib/sources/desktop.ts`.
 
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod audio;
 mod engine;
 #[cfg(desktop)]
 mod ipod;
 mod media;
+#[cfg(target_os = "android")]
+mod own;
 mod scan;
 mod service;
 
@@ -466,6 +468,7 @@ pub fn run() {
         audio::audio_stop,
         audio::audio_status,
         audio::audio_spectrum,
+        audio::audio_offers,
         ipod::ipods,
         ipod::ipod_mounts,
         ipod::ipod_info,
@@ -480,10 +483,26 @@ pub fn run() {
     ]);
     // The phone's native player and folders (E6b): the page drives the plugin directly
     // (src/lib/phone-audio.ts, src/lib/sources/phone.ts); Rust reads the folders' tags.
+    // And jackbird's own player, in place of Media3's when chosen (`own.rs`), behind the same
+    // commands as the desktop's output.
     #[cfg(target_os = "android")]
     let builder = builder
         .plugin(tauri_plugin_jackbird_player::init())
-        .invoke_handler(commands![phone_inspect, phone_save]);
+        .invoke_handler(commands![
+            phone_inspect,
+            phone_save,
+            audio::audio_configure,
+            audio::audio_transition,
+            audio::audio_load,
+            audio::audio_next,
+            audio::audio_play,
+            audio::audio_pause,
+            audio::audio_seek,
+            audio::audio_stop,
+            audio::audio_status,
+            audio::audio_spectrum,
+            audio::audio_offers
+        ]);
     #[cfg(target_os = "ios")]
     let builder = builder
         .plugin(tauri_plugin_jackbird_player::init())
@@ -510,6 +529,8 @@ pub fn run() {
                 let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
                 window.build()?;
             }
+            #[cfg(target_os = "android")]
+            app.manage(audio::Audio::start(app.handle().clone()));
             #[cfg(mobile)]
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into())).build()?;
             Ok(())

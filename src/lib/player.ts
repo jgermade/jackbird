@@ -18,11 +18,11 @@ import { codecFamily, codecLabel, type CodecFamily } from "../helpers/formats";
 import { DISPLAY_BANDS, SPECTRUM_DECIBELS, SPECTRUM_FFT, SPECTRUM_RANGE, SPECTRUM_SMOOTHING, SPECTRUM_TILT, foldBands, spectrumBands } from "../helpers/spectrum";
 import { streamInfo, streamInfoNeeds, type StreamInfo } from "../helpers/stream-info";
 import type { MediaHandle, QueueItem, RootWorkspace, Track } from "../types";
-import { NativeAudio, type Sounding } from "./native-audio";
+import { NativeAudio, type NativeTrack, type Sounding } from "./native-audio";
 import { PhoneAudio, phoneAudioAvailable, type PhoneSong } from "./phone-audio";
 import { TwinAudio } from "./twin-audio";
 import { coverDataUrlNow } from "./covers";
-import { output } from "./output";
+import { loadOffered, output } from "./output";
 import { mirror, mirroredSpectrum, sendCommand } from "./mirror";
 import { t } from "./i18n";
 import { library } from "./library";
@@ -218,11 +218,28 @@ export const queueEntries = $computed((): Opaque<QueueEntry[]> => {
 // with CORS (twin-audio.ts), those allow it; a blob: URL in the browser is same-origin anyway.
 const embedded: TwinAudio | null = typeof Audio === "function" ? new TwinAudio() : null;
 // The desktop app's native player (E5), shaped like the element; it plays the desktop's own
-// folders' tracks unless the embedded output is chosen.
-const native: NativeAudio | null = output.available && embedded ? new NativeAudio() : null;
+// folders' tracks unless the embedded output is chosen. On an Android phone, the same player is
+// jackbird's own (crates/audio through AAudio, src-tauri/src/own.rs), in place of Media3's when
+// "jackbird's own player" is on.
+const native: NativeAudio | null = (output.available || (output.phone && phoneAudioAvailable)) && embedded ? new NativeAudio() : null;
 // The phone's native player (E6b), shaped like the element too: on a phone it plays every track,
 // and the queue's next ones are handed to it ahead, so it goes on with the app in the background.
 const phone: PhoneAudio | null = phoneAudioAvailable && embedded ? new PhoneAudio() : null;
+
+/**
+ * A track as the native player takes it, or none when it is not to play it: on the desktop, a file
+ * of its own folders (unless the embedded output is chosen); on a phone, with "jackbird's own
+ * player" on, a phone folder's file or a server's song by its URL (else Media3's plays it).
+ */
+function nativeTrack(opened: MediaHandle, key: string): NativeTrack | null {
+  if (!native) return null;
+  if (phone) {
+    if (!output.ownPlayer) return null;
+    if (opened.inTree) return { root: opened.inTree.tree, path: opened.inTree.path, key };
+    return /^https?:/i.test(opened.url) ? { url: opened.url, key } : null;
+  }
+  return opened.native && output.kind !== "embedded" ? { ...opened.native, key } : null;
+}
 /** The element that plays the loaded track: the embedded one, the desktop's native one or the phone's. */
 let audio: TwinAudio | NativeAudio | PhoneAudio | null = phone ?? embedded;
 /** A track after the loaded one, as handed to a native player to follow by itself. */
@@ -505,7 +522,8 @@ function join(chunks: Uint8Array[], length: number): Uint8Array {
 }
 
 function setSource(opened: MediaHandle, key: string): void {
-  const target = phone ?? (native && opened.native && output.kind !== "embedded" ? native : embedded);
+  const track = nativeTrack(opened, key);
+  const target = track ? native : (phone ?? embedded);
   if (!target) return;
   if (audio !== target && audio) {
     const was = audio;
@@ -516,8 +534,8 @@ function setSource(opened: MediaHandle, key: string): void {
   audio = target;
   if (target === phone) {
     phone.open(songOf(opened, key));
-  } else if (target === native && opened.native) {
-    native.open({ ...opened.native, key });
+  } else if (target === native && track) {
+    native.open(track);
   } else if (embedded) {
     embedded.src = opened.url;
   }
@@ -617,9 +635,10 @@ async function sendNext(): Promise<void> {
   const key = keyOf(item);
   if (upcoming[0]?.key === key) return;
   const media = await root.source.openMedia(track.relativePath).catch(() => null);
-  if (!media?.native || audio !== native) return;
+  const next = media ? nativeTrack(media, key) : null;
+  if (!media || !next || audio !== native) return;
   upcoming = [{ key, rootId: item.rootId, relativePath: track.relativePath, lastModified: track.lastModified, media }];
-  native.setNext({ ...media.native, key });
+  native.setNext(next);
 }
 
 /** Loads and plays the current track, unless it is the one already loaded. */
@@ -763,6 +782,8 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
       output.sounding = (event as CustomEvent<Sounding>).detail;
       // The native player plays again: what made an earlier song fall back is past.
       output.fallback = "";
+      // jackbird's own player on a phone: what the USB DAC offers, as Android answered it.
+      if (phone && element === native) void loadOffered();
     }
   });
   // The next track began by itself (gapless on the desktop; on a phone, perhaps in the background,
@@ -792,23 +813,27 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
     // rest, topped up once half of them are played (if the page can reach the instance now).
     if (element !== phone || upcoming.length < PHONE_AHEAD / 2) void sendNext();
   });
-  // The native player could not play it (its format, the device): the embedded output takes over, where it was.
+  // The native player could not play it (its format, the device): the embedded output takes over,
+  // where it was; on a phone, Media3's player.
   element.addEventListener("fallback", (event) => {
     const { key, message } = (event as CustomEvent<{ key: string; message: string }>).detail;
-    if (element !== audio || key !== loadedKey || !media || !embedded) return;
+    const instead = phone ?? embedded;
+    if (element !== audio || key !== loadedKey || !media || !instead || instead === element) return;
     const position = element.currentTime;
     const play = !element.paused;
-    audio = embedded;
+    audio = instead;
     element.removeAttribute("src");
     output.sounding = null;
     output.fallback = message;
-    embedded.src = media.url;
-    if (position > 0) embedded.currentTime = position;
+    if (instead === phone) phone.open(songOf(media, key));
+    else if (instead === embedded) embedded.src = media.url;
+    if (position > 0) instead.currentTime = position;
     if (play) {
-      void embedded.play().catch((error: unknown) => {
+      void instead.play().catch((error: unknown) => {
         if (playFailed(error)) playback.error = failure(error);
       });
     }
+    if (instead === phone) void sendNext();
   });
 }
 
@@ -818,9 +843,8 @@ function wireNative(element: NativeAudio | PhoneAudio | TwinAudio): void {
  * while the embedded output was playing a song the native one could not open).
  */
 function switchOutput(): void {
-  if (phone) return;
   const current = $toRaw(nowPlaying).value;
-  const target = native && output.kind !== "embedded" ? native : embedded;
+  const target = phone ? (media && loadedKey && nativeTrack(media, loadedKey) ? native : phone) : native && output.kind !== "embedded" ? native : embedded;
   if (!audio || !current || !loadedKey || audio === target) return;
   switchAt = { key: loadedKey, position: audio.currentTime, play: !audio.paused };
   loadedKey = null;
@@ -841,7 +865,9 @@ if (embedded) {
   // Once per change of the queue: a queue and its index are written together, in one $batch
   // (onQueue above), so the track is worked out once, never the old index's in the new queue.
   nowPlaying.$on("value", () => void load($toRaw(nowPlaying).value), { immediate: true });
-  if (native) {
+  // On a phone: "jackbird's own player" turned on or off moves the song to it, or back to Media3's.
+  if (phone && native) output.$on("ownPlayer", switchOutput);
+  if (native && !phone) {
     output.$on("kind", switchOutput);
     // Another device: the native player moves to it by itself, but a song the embedded output took
     // over (one the native player could not open) is given back to it, on that device.

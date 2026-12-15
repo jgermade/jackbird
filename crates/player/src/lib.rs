@@ -122,3 +122,57 @@ pub fn remove_file<R: Runtime>(app: &AppHandle<R>, tree: &str, path: &str) -> Re
         Err("only on Android".into())
     }
 }
+
+/// Android's answer to jackbird's own player asking for the USB DAC's mixer ([`mixer`]).
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mixed {
+    /// The sample taken, by name (`"16-bit"`, `"24-bit"`, `"32-bit"`, `"float"`); none: the song goes
+    /// through Android's mixer.
+    pub taken: Option<String>,
+    /// The device's name ("Android" for the phone's own output).
+    pub device: String,
+    /// Its id, for the stream to open on (-1: none).
+    pub device_id: i32,
+    /// Whether it is a USB DAC.
+    pub usb: bool,
+    /// What it offers bit-perfect, as people read it (empty: none, or no DAC).
+    pub offered: String,
+}
+
+/// Asks Android for the USB DAC's mixer in the first of `samples` (by name, best first) it offers
+/// bit-perfect at `rate` and `channels`; with none, Android's own mixer again (jackbird's own player,
+/// M0). Android only; blocks until the plugin answers.
+pub fn mixer<R: Runtime>(app: &AppHandle<R>, rate: u32, channels: u16, samples: &[&str]) -> Result<Mixed, String> {
+    #[cfg(target_os = "android")]
+    {
+        call::<R, Mixed>(
+            app,
+            "mixer",
+            serde_json::json!({ "rate": rate, "channels": channels, "samples": samples }),
+        )
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, rate, channels, samples);
+        Err("only on Android".into())
+    }
+}
+
+/// The gain jackbird's own player applies while a song goes bit-perfect: the phone's media volume
+/// on the DAC (1 at its top). Android only.
+pub fn gain<R: Runtime>(app: &AppHandle<R>) -> Result<f32, String> {
+    #[cfg(target_os = "android")]
+    {
+        #[derive(serde::Deserialize)]
+        struct Gain {
+            gain: f32,
+        }
+        call::<R, Gain>(app, "gain", serde_json::json!({})).map(|answer| answer.gain)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("only on Android".into())
+    }
+}

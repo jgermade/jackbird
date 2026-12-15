@@ -82,7 +82,8 @@ function phoneSource(tree: string, name: string): RootSource {
           const now = await vfs.stat(path);
           return now?.size !== before?.size || now?.mtime !== before?.mtime;
         },
-        release: () => undefined
+        release: () => undefined,
+        inTree: { tree, path }
       };
     },
     close: () => undefined
