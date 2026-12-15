@@ -9,8 +9,9 @@ Colibrí is whole.
 
 - **The plan and its reasons.** [RECORD/2026-12-15.colibri-theme.WIP.md](../../RECORD/2026-12-15.colibri-theme.WIP.md).
 - **Status (2026-12-15).** T0 done (the look as a preference, its first tokens). T1 is now
-  Colibrí's design system: its tokens whole, Deck's components drawn in Colibrí under
-  `data-look`, its own components, and a demo of its own, shown to the owner before the layout.
+  Colibrí's design system: its tokens whole, its own components where they differ enough from
+  Deck's (shared ones differ only by tokens), and a demo of its own, shown to the owner before the
+  layout.
 - **Not in it.** UPnP/DLNA, a streaming service's numbers, artists' pictures without the online
   option, Flutter (a step of its own after).
 - **Dates are estimates**, each step shown to the owner before the next.
@@ -23,8 +24,7 @@ gantt
   section The theme
     T0 The look's preference, its tokens      :done, t0, 2026-12-15, 1d
     T1 Tokens whole, its demo                 :active, t1a, 2026-12-16, 1d
-    T1 Deck's components in Colibrí           :t1b, after t1a, 2d
-    T1 Its own components, the hummingbird    :t1c, after t1b, 2d
+    T1 Its own components, the hummingbird    :t1c, after t1a, 4d
     T1 The concept's screens, in its demo     :t1, after t1c, 1d
   section The layout
     T2 Desktop: sidebar, player bar           :t2a, after t1, 2d
