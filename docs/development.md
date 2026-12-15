@@ -77,6 +77,14 @@ reached through `crates/core` by path (see [Architecture](architecture.md#the-de
 embedded in a release binary (`npm run build` first) and served from the same origin (see
 [Architecture](architecture.md#the-service)).
 
+The page's files are served to be kept: what Vite builds under `assets/` (named by a hash of its
+content) with `Cache-Control: public, max-age=31536000, immutable`, so a browser never asks for it
+again; anything else (`index.html`, and the page answered for the app's own paths) with `no-cache`
+and a weak `ETag`, answered `304` while it has not changed. A missing file under `assets/` is a
+404, never the page. They go out compressed, brotli or gzip as the browser accepts (woff2 fonts,
+images and media as they are). `cargo test -p jackbird-service` checks the answers in full only
+with a web build in `dist/`.
+
 | Command | What it does |
 | --- | --- |
 | `npm run service` (`make service`) | The web build, then the service in release mode on <http://localhost:4646>. |
