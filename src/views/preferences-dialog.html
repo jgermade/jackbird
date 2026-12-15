@@ -26,7 +26,7 @@
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
-  const { LANGUAGES, preferences, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
+  const { LANGUAGES, preferences, setArticlesLast, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
   const { CROSSFADE_MAX, CROSSFADE_MIN, TRANSITIONS, transitionOf } = await import("../helpers/transition")
   const { DENSITIES, densityOf } = await import("../helpers/density")
   const { PEAK_FALLS, SPECTRUM_LOOKS, peakFallOf, spectrumLookOf } = await import("../helpers/spectrum")
@@ -237,6 +237,14 @@
           <p>{{ preferences.songsInViews ? t("preferences.songsInViewsOn") : t("preferences.songsInViewsOff") }}</p>
         </div>
         <SlideSwitch :label="t('preferences.songsInViews')" :model="preferences.songsInViews" @change="setSongsInViews($event.detail)" />
+      </section>
+      <!-- "The Beatles" as "Beatles, The" in the artists' groups, sorted so; no tag changes. -->
+      <section class="pref inline">
+        <div class="text toggles" @click="setArticlesLast(!preferences.articlesLast)">
+          <h3 class="mm-legend is-ink">{{ t("preferences.articlesLast") }}</h3>
+          <p>{{ preferences.articlesLast ? t("preferences.articlesLastOn") : t("preferences.articlesLastOff") }}</p>
+        </div>
+        <SlideSwitch :label="t('preferences.articlesLast')" :model="preferences.articlesLast" @change="setArticlesLast($event.detail)" />
       </section>
       <section class="pref discogs">
         <div class="text">

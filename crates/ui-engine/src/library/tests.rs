@@ -5599,6 +5599,7 @@ fn an_albums_songs_in_two_folders_are_one_album_by_its_album_artist() {
             &labels,
             &[],
             &HashMap::new(),
+            false,
             &Plain,
         )
     };
@@ -5627,4 +5628,79 @@ fn an_albums_songs_in_two_folders_are_one_album_by_its_album_artist() {
         .filter(|row| row.depth == 1 && row.parent_key.as_deref() == Some("@artist:linkin park"))
         .count();
     assert_eq!(linkin_albums, 1);
+}
+
+#[test]
+fn artists_are_named_with_the_last_until_turned_off() {
+    use crate::domain::views::{Expanded, ViewLabels, build_view_rows};
+    let song = |path: &str, artist: &str, album_artist: &str| Track {
+        id: path.into(),
+        name: path.into(),
+        relative_path: path.into(),
+        metadata: TrackMetadata {
+            title: path.into(),
+            artist: artist.into(),
+            album_artist: album_artist.into(),
+            album: "Album".into(),
+            ..TrackMetadata::default()
+        },
+        ..Track::default()
+    };
+    let tracks = vec![
+        song("a/1.mp3", "The Beatles", ""),
+        song("b/1.mp3", "Blur", ""),
+        song("c/1.mp3", "Television", ""),
+        song("d/1.mp3", "Someone", "The Who"),
+    ];
+    let labels = ViewLabels {
+        locale: "en".into(),
+        ..ViewLabels::default()
+    };
+    let artists = |view, articles_last| -> Vec<(String, String)> {
+        build_view_rows(
+            view,
+            &tracks,
+            &Expanded::Keys(vec![]),
+            &labels,
+            &[],
+            &HashMap::new(),
+            articles_last,
+            &Plain,
+        )
+        .into_iter()
+        .filter(|row| row.depth == 0)
+        .map(|row| (row.label, row.key))
+        .collect()
+    };
+    let named = |rows: Vec<(String, String)>| rows.into_iter().map(|(label, _)| label).collect::<Vec<_>>();
+    assert_eq!(
+        named(artists(LibraryView::Artists, true)),
+        vec!["Beatles, The", "Blur", "Someone", "Television"]
+    );
+    assert_eq!(
+        named(artists(LibraryView::Artists, false)),
+        vec!["Blur", "Someone", "Television", "The Beatles"]
+    );
+    assert_eq!(
+        artists(LibraryView::AlbumsByArtist, true),
+        vec![
+            ("Beatles, The".into(), "@artist:the beatles".into()),
+            ("Blur".into(), "@artist:blur".into()),
+            ("Television".into(), "@artist:television".into()),
+            ("Who, The".into(), "@artist:the who".into()),
+        ],
+        "by album artist; the keys as they were"
+    );
+
+    // The preference: on by default, and a saved set without it on.
+    let mut library = library();
+    assert!(library.prefs.now.articles_last);
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "articlesLast": false }),
+    }));
+    assert!(!library.prefs.now.articles_last);
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({}),
+    }));
+    assert!(library.prefs.now.articles_last);
 }

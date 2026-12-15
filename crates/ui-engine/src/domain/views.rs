@@ -110,6 +110,17 @@ pub fn artist_of_key(key: &str) -> Option<&str> {
     key.strip_prefix("@artist:")
 }
 
+/// An artist's name with a leading "The" moved to its end after a comma, as written ("The Beatles"
+/// → "Beatles, The"); any other name, "The" alone or "Theatre of Tragedy", as it is.
+pub fn article_last(name: &str) -> String {
+    match name.get(..4) {
+        Some(the) if the.eq_ignore_ascii_case("the ") && !name[4..].trim().is_empty() => {
+            format!("{}, {}", name[4..].trim(), &name[..3])
+        }
+        _ => name.into(),
+    }
+}
+
 /// The key of a track's album's group: its album tag, without case, in its album's folder.
 pub fn album_key(track: &Track) -> String {
     format!(
@@ -204,11 +215,25 @@ fn grouped<'a>(
     out
 }
 
-fn artists_of<'a>(tracks: &[&'a Track], labels: &ViewLabels, collator: &dyn Collator) -> Vec<Group<'a>> {
+/// An artist's group's name: with "The" last when `articles_last`.
+fn artist_label(name: &str, articles_last: bool) -> String {
+    if articles_last {
+        article_last(name.trim())
+    } else {
+        name.trim().into()
+    }
+}
+
+fn artists_of<'a>(
+    tracks: &[&'a Track],
+    labels: &ViewLabels,
+    articles_last: bool,
+    collator: &dyn Collator,
+) -> Vec<Group<'a>> {
     grouped(
         tracks,
         &artist_key,
-        &|track| track.metadata.artist.trim().into(),
+        &|track| artist_label(&track.metadata.artist, articles_last),
         &|_| String::new(),
         &labels.locale,
         collator,
@@ -299,6 +324,7 @@ fn album_artists_of<'a>(
     tracks: &[&'a Track],
     keys: &HashMap<String, String>,
     labels: &ViewLabels,
+    articles_last: bool,
     collator: &dyn Collator,
 ) -> Vec<Group<'a>> {
     let mut by_album: HashMap<String, Vec<&Track>> = HashMap::new();
@@ -318,7 +344,7 @@ fn album_artists_of<'a>(
     grouped(
         tracks,
         &|track| format!("@artist:{}", artist_of(track).to_lowercase()),
-        &artist_of,
+        &|track| artist_label(&artist_of(track), articles_last),
         &|_| String::new(),
         &labels.locale,
         collator,
@@ -379,7 +405,7 @@ fn title_of(track: &Track) -> String {
 }
 
 /// The rows of `view` (not Files) for a root's `tracks`: a group's tracks only when its key is in
-/// `expanded` (or `"all"`).
+/// `expanded` (or `"all"`); an artist's group named with "The" last when `articles_last`.
 #[allow(clippy::too_many_arguments)]
 pub fn build_view_rows(
     view: LibraryView,
@@ -388,6 +414,7 @@ pub fn build_view_rows(
     labels: &ViewLabels,
     playlists: &[Playlist],
     artist_pictures: &HashMap<String, String>,
+    articles_last: bool,
     collator: &dyn Collator,
 ) -> Vec<TreeRow> {
     let mut rows: Vec<TreeRow> = Vec::new();
@@ -450,7 +477,7 @@ pub fn build_view_rows(
         };
     match view {
         LibraryView::Artists => {
-            for artist in artists_of(&refs, labels, collator) {
+            for artist in artists_of(&refs, labels, articles_last, collator) {
                 if group_row(&mut rows, &artist, None, 0, artist_extras(&artist)) {
                     for track in &artist.tracks {
                         let extras = TreeRow {
@@ -464,7 +491,7 @@ pub fn build_view_rows(
         }
         LibraryView::AlbumsByArtist => {
             let keys = album_keys(&refs);
-            for found in album_artists_of(&refs, &keys, labels, collator) {
+            for found in album_artists_of(&refs, &keys, labels, articles_last, collator) {
                 let mut albums = albums_of(&found.tracks, &keys, labels, collator);
                 albums.sort_by(|left, right| {
                     by_difference(

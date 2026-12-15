@@ -2048,6 +2048,7 @@ const _: fn() = || {
         let _: Vec<crate::api::library_wire::LibraryView> = Preferences.shown_views;
         let _: bool = Preferences.songs_in_folders;
         let _: bool = Preferences.songs_in_views;
+        let _: bool = Preferences.articles_last;
         let _: crate::api::library_wire::SpectrumLook = Preferences.spectrum_look;
         let _: crate::api::library_wire::PeakFall = Preferences.peak_fall;
         let _: bool = Preferences.auto_mini;
@@ -2073,6 +2074,7 @@ const _: fn() = || {
         let _: Option<crate::api::library_wire::ShowView> = PreferencesChange.show_view;
         let _: Option<bool> = PreferencesChange.songs_in_folders;
         let _: Option<bool> = PreferencesChange.songs_in_views;
+        let _: Option<bool> = PreferencesChange.articles_last;
         let _: Option<crate::api::library_wire::SpectrumLook> = PreferencesChange.spectrum_look;
         let _: Option<crate::api::library_wire::PeakFall> = PreferencesChange.peak_fall;
         let _: Option<bool> = PreferencesChange.auto_mini;
@@ -6669,6 +6671,7 @@ impl SseDecode for crate::api::library_wire::Preferences {
         let mut var_shownViews = <Vec<crate::api::library_wire::LibraryView>>::sse_decode(deserializer);
         let mut var_songsInFolders = <bool>::sse_decode(deserializer);
         let mut var_songsInViews = <bool>::sse_decode(deserializer);
+        let mut var_articlesLast = <bool>::sse_decode(deserializer);
         let mut var_spectrumLook = <crate::api::library_wire::SpectrumLook>::sse_decode(deserializer);
         let mut var_peakFall = <crate::api::library_wire::PeakFall>::sse_decode(deserializer);
         let mut var_autoMini = <bool>::sse_decode(deserializer);
@@ -6691,6 +6694,7 @@ impl SseDecode for crate::api::library_wire::Preferences {
             shown_views: var_shownViews,
             songs_in_folders: var_songsInFolders,
             songs_in_views: var_songsInViews,
+            articles_last: var_articlesLast,
             spectrum_look: var_spectrumLook,
             peak_fall: var_peakFall,
             auto_mini: var_autoMini,
@@ -6720,6 +6724,7 @@ impl SseDecode for crate::api::library_wire::PreferencesChange {
         let mut var_showView = <Option<crate::api::library_wire::ShowView>>::sse_decode(deserializer);
         let mut var_songsInFolders = <Option<bool>>::sse_decode(deserializer);
         let mut var_songsInViews = <Option<bool>>::sse_decode(deserializer);
+        let mut var_articlesLast = <Option<bool>>::sse_decode(deserializer);
         let mut var_spectrumLook = <Option<crate::api::library_wire::SpectrumLook>>::sse_decode(deserializer);
         let mut var_peakFall = <Option<crate::api::library_wire::PeakFall>>::sse_decode(deserializer);
         let mut var_autoMini = <Option<bool>>::sse_decode(deserializer);
@@ -6743,6 +6748,7 @@ impl SseDecode for crate::api::library_wire::PreferencesChange {
             show_view: var_showView,
             songs_in_folders: var_songsInFolders,
             songs_in_views: var_songsInViews,
+            articles_last: var_articlesLast,
             spectrum_look: var_spectrumLook,
             peak_fall: var_peakFall,
             auto_mini: var_autoMini,
@@ -10698,6 +10704,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Pref
             self.0.shown_views.into_into_dart().into_dart(),
             self.0.songs_in_folders.into_into_dart().into_dart(),
             self.0.songs_in_views.into_into_dart().into_dart(),
+            self.0.articles_last.into_into_dart().into_dart(),
             self.0.spectrum_look.into_into_dart().into_dart(),
             self.0.peak_fall.into_into_dart().into_dart(),
             self.0.auto_mini.into_into_dart().into_dart(),
@@ -10736,6 +10743,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Pref
             self.0.show_view.into_into_dart().into_dart(),
             self.0.songs_in_folders.into_into_dart().into_dart(),
             self.0.songs_in_views.into_into_dart().into_dart(),
+            self.0.articles_last.into_into_dart().into_dart(),
             self.0.spectrum_look.into_into_dart().into_dart(),
             self.0.peak_fall.into_into_dart().into_dart(),
             self.0.auto_mini.into_into_dart().into_dart(),
@@ -15299,6 +15307,7 @@ impl SseEncode for crate::api::library_wire::Preferences {
         <Vec<crate::api::library_wire::LibraryView>>::sse_encode(self.shown_views, serializer);
         <bool>::sse_encode(self.songs_in_folders, serializer);
         <bool>::sse_encode(self.songs_in_views, serializer);
+        <bool>::sse_encode(self.articles_last, serializer);
         <crate::api::library_wire::SpectrumLook>::sse_encode(self.spectrum_look, serializer);
         <crate::api::library_wire::PeakFall>::sse_encode(self.peak_fall, serializer);
         <bool>::sse_encode(self.auto_mini, serializer);
@@ -15327,6 +15336,7 @@ impl SseEncode for crate::api::library_wire::PreferencesChange {
         <Option<crate::api::library_wire::ShowView>>::sse_encode(self.show_view, serializer);
         <Option<bool>>::sse_encode(self.songs_in_folders, serializer);
         <Option<bool>>::sse_encode(self.songs_in_views, serializer);
+        <Option<bool>>::sse_encode(self.articles_last, serializer);
         <Option<crate::api::library_wire::SpectrumLook>>::sse_encode(self.spectrum_look, serializer);
         <Option<crate::api::library_wire::PeakFall>>::sse_encode(self.peak_fall, serializer);
         <Option<bool>>::sse_encode(self.auto_mini, serializer);
