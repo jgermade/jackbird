@@ -27,6 +27,8 @@ export const phoneAudioAvailable: boolean = isPhone && /Android/.test(navigator.
 
 /** How often the position is asked for while it plays, in milliseconds. */
 const POLL = 500;
+/** A spectrum answer this old (ms) is not shown: while playing, one comes every few tens of ms. */
+const STALE_MS = 1000;
 
 const sameSongs = (one: PhoneSong[], other: PhoneSong[]): boolean =>
   one.length === other.length && one.every((song, at) => song.key === other[at].key && song.url === other[at].url);
@@ -44,6 +46,8 @@ export class PhoneAudio extends EventTarget {
   #bins: Uint8Array<ArrayBuffer> | null = null;
   #rate = 44100;
   #asked = 0;
+  /** When the last answer came (Date.now()): one older than STALE_MS is the last song's, not this one's. */
+  #answeredAt = 0;
   /** Whether a spectrum call is on its way. */
   #asking = false;
   /** The calls, one after the other: a queue set before it is played, a seek before the play. */
@@ -93,13 +97,16 @@ export class PhoneAudio extends EventTarget {
         .then((answer) => {
           this.#bins = answer.bins ? new Uint8Array(answer.bins) : null;
           if (answer.rate) this.#rate = answer.rate;
+          this.#answeredAt = Date.now();
         })
         .catch(() => undefined)
         .finally(() => {
           this.#asking = false;
         });
     }
-    return this.#bins ? { bins: this.#bins, rate: this.#rate } : null;
+    // An answer from before a pause or a stop is not shown when the music starts again: none until
+    // the next comes.
+    return this.#bins && now - this.#answeredAt < STALE_MS ? { bins: this.#bins, rate: this.#rate } : null;
   }
 
   #call<T>(command: string, args?: Record<string, unknown>): Promise<T> {

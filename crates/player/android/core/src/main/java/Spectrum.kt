@@ -72,6 +72,8 @@ object Spectrum {
   fun clear() {
     synchronized(lock) {
       ring.fill(0f)
+      // The smoothing too: the next song's first readings would carry this one's magnitudes.
+      smoothed.fill(0f)
       at = 0
       heard = false
       headUs = NOT_SET

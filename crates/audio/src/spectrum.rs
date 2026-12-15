@@ -6,6 +6,7 @@
 //! (`src/helpers/spectrum.ts`). The FFT is written here: 8192 points, radix 2.
 
 use std::f32::consts::PI;
+use std::time::{Duration, Instant};
 
 /// Points of the transform (Web Audio's `fftSize`).
 pub const SIZE: usize = 8192;
@@ -14,11 +15,16 @@ pub const BINS: usize = SIZE / 2;
 const SMOOTHING: f32 = 0.6;
 const MIN_DB: f32 = -90.0;
 const MAX_DB: f32 = -10.0;
+/// A reading this long after the one before starts its smoothing afresh: nothing was read while
+/// nothing played (a pause, a stop), and the last song's magnitudes would come back into the next.
+pub const FRESH_AFTER: Duration = Duration::from_secs(1);
 
 /// The analyser's state between readings (the smoothing needs the previous magnitudes).
 pub struct Spectrum {
     window: Vec<f32>,
     smoothed: Vec<f32>,
+    /// When it was last read.
+    read_at: Option<Instant>,
     real: Vec<f32>,
     imaginary: Vec<f32>,
 }
@@ -41,6 +47,7 @@ impl Spectrum {
         Spectrum {
             window,
             smoothed: vec![0.0; BINS],
+            read_at: None,
             real: vec![0.0; SIZE],
             imaginary: vec![0.0; SIZE],
         }
@@ -48,6 +55,19 @@ impl Spectrum {
 
     /// The bins (0–255, low frequencies first) of the last [`SIZE`] samples, from -1 to 1.
     pub fn bins(&mut self, samples: &[f32]) -> Vec<u8> {
+        self.bins_at(samples, Instant::now())
+    }
+
+    /// [`Spectrum::bins`], read at `now`: smoothed with the reading before, unless that was
+    /// [`FRESH_AFTER`] ago or more.
+    pub fn bins_at(&mut self, samples: &[f32], now: Instant) -> Vec<u8> {
+        if self
+            .read_at
+            .is_none_or(|at| now.saturating_duration_since(at) >= FRESH_AFTER)
+        {
+            self.smoothed.fill(0.0);
+        }
+        self.read_at = Some(now);
         for index in 0..SIZE {
             self.real[index] = samples.get(index).copied().unwrap_or(0.0) * self.window[index];
             self.imaginary[index] = 0.0;
@@ -99,5 +119,34 @@ fn fft(real: &mut [f32], imaginary: &mut [f32]) {
             }
         }
         length <<= 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tone() -> Vec<f32> {
+        (0..SIZE)
+            .map(|index| (index as f32 * 2.0 * PI * 1000.0 / 44_100.0).sin() * 0.5)
+            .collect()
+    }
+
+    #[test]
+    fn silence_read_soon_after_music_still_shows_it_smoothed() {
+        let mut spectrum = Spectrum::new();
+        let start = Instant::now();
+        spectrum.bins_at(&tone(), start);
+        let after = spectrum.bins_at(&[0.0; SIZE], start + Duration::from_millis(16));
+        assert!(after.iter().any(|&bin| bin > 0));
+    }
+
+    #[test]
+    fn a_reading_after_a_quiet_spell_keeps_nothing_of_the_last_song() {
+        let mut spectrum = Spectrum::new();
+        let start = Instant::now();
+        spectrum.bins_at(&tone(), start);
+        let after = spectrum.bins_at(&[0.0; SIZE], start + FRESH_AFTER);
+        assert!(after.iter().all(|&bin| bin == 0));
     }
 }

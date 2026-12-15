@@ -153,6 +153,11 @@ impl Pipe {
             state.leaving = leaving.into();
         }
         state.level = if from == 0 { state.fade } else { 0 };
+        // Started where nothing sounded (paused, or stopped and the pipe kept): the spectrum's
+        // samples are the last song's tail, not this one's start.
+        if state.paused {
+            state.recent.fill(0.0);
+        }
         state.still = true;
         state.samples.clear();
         state.marks.clear();
@@ -383,6 +388,30 @@ mod tests {
 
     fn steps(samples: &[i32]) -> i32 {
         samples.windows(2).map(|two| (two[1] - two[0]).abs()).max().unwrap_or(0)
+    }
+
+    #[test]
+    fn a_song_started_on_a_paused_pipe_leaves_the_spectrum_nothing_of_the_last() {
+        let pipe = loud(0, 4000);
+        pulled(&pipe, 2000);
+        let mut recent = vec![0.0; 100];
+        pipe.recent(&mut recent);
+        assert!(recent.iter().all(|&sample| sample > 0.0), "what was heard is kept");
+        pipe.set_paused(true);
+        pulled(&pipe, 1000);
+        pipe.restart(2, 0);
+        pipe.recent(&mut recent);
+        assert!(recent.iter().all(|&sample| sample == 0.0), "{recent:?}");
+    }
+
+    #[test]
+    fn a_song_started_while_one_plays_keeps_what_was_just_heard() {
+        let pipe = loud(0, 4000);
+        pulled(&pipe, 2000);
+        pipe.restart(2, 0);
+        let mut recent = vec![0.0; 100];
+        pipe.recent(&mut recent);
+        assert!(recent.iter().all(|&sample| sample > 0.0));
     }
 
     #[test]

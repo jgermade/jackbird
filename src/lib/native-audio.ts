@@ -28,6 +28,8 @@ type Status = { key: string | null; playing: boolean; position: number };
 
 /** How often the position is asked for while it plays, in milliseconds. */
 const POLL = 200;
+/** A spectrum answer this old (ms) is not shown: while playing, one comes every few tens of ms. */
+const STALE_MS = 1000;
 
 export class NativeAudio extends EventTarget {
   paused = true;
@@ -42,6 +44,8 @@ export class NativeAudio extends EventTarget {
   #bins: Uint8Array<ArrayBuffer> | null = null;
   #rate = 0;
   #asked = 0;
+  /** When the last answer came (Date.now()): one older than STALE_MS is the last song's, not this one's. */
+  #answeredAt = 0;
   /** Whether a spectrum call is on its way. */
   #asking = false;
 
@@ -130,17 +134,19 @@ export class NativeAudio extends EventTarget {
       this.#asking = true;
       void invoke<{ bins: number[]; rate: number } | null>("audio_spectrum")
         .then((answer) => {
-          if (answer) {
-            this.#bins = new Uint8Array(answer.bins);
-            this.#rate = answer.rate;
-          }
+          // None: nothing plays.
+          this.#bins = answer ? new Uint8Array(answer.bins) : null;
+          if (answer) this.#rate = answer.rate;
+          this.#answeredAt = Date.now();
         })
         .catch(() => undefined)
         .finally(() => {
           this.#asking = false;
         });
     }
-    return this.#bins ? { bins: this.#bins, rate: this.#rate } : null;
+    // An answer from before a pause or a stop is not shown when the music starts again: none until
+    // the next comes.
+    return this.#bins && now - this.#answeredAt < STALE_MS ? { bins: this.#bins, rate: this.#rate } : null;
   }
 
   #fail(key: string, error: unknown): void {
