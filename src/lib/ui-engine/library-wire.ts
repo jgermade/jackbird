@@ -311,6 +311,8 @@ export type Preferences = {
   shownViews: LibraryView[];
   songsInFolders: boolean;
   songsInViews: boolean;
+  /** The artists' groups named with "The" last ("Beatles, The"). */
+  articlesLast: boolean;
   spectrumLook: SpectrumLook;
   peakFall: PeakFall;
   autoMini: boolean;

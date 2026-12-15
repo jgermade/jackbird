@@ -9,7 +9,7 @@ publish.workspace = true
 [features]
 # The devices themselves (cpal, and each system's exclusive path). Off, the crate decodes, plays
 # to its capture output and builds without any system audio library (for CI's crate checks).
-device = ["dep:cpal", "dep:coreaudio-rs", "dep:wasapi"]
+device = ["dep:cpal", "dep:coreaudio-rs", "dep:objc2-core-audio", "dep:objc2-core-audio-types", "dep:wasapi"]
 # An Android phone's output through AAudio (src/phone.rs, M0): jackbird's own player on the phone,
 # bit-perfect to a USB DAC. Android only; elsewhere it adds nothing. Its stream says what it opened,
 # and its underruns, through the `log` crate (the app sends that to logcat).
@@ -26,6 +26,9 @@ rubato = "=5.1.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 coreaudio-rs = { version = "=0.14.2", optional = true, default-features = false, features = ["audio_unit", "core_audio"] }
+# A device's physical format now (coreaudio-rs lists them, and sets one, but does not read it).
+objc2-core-audio = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "objc2-core-audio-types", "AudioHardware"] }
+objc2-core-audio-types = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jackbird-aaudio = { path = "../aaudio", optional = true }
@@ -38,5 +41,12 @@ wasapi = { version = "=0.27.0", optional = true }
 md-5 = "=0.10.6"
 serde_json = "=1.0.145"
 
-[lints]
-workspace = true
+# The workspace's lints, but `unsafe_code` is "deny", not "forbid": reading a device's physical
+# format now from CoreAudio (macOS) allows it alone (approved by the owner on 2026-12-15,
+# RECORD/2026-11-03.deck-design-system.WIP.md, 16:40 UTC).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

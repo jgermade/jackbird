@@ -290,6 +290,16 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
       ),
       setting(
         context,
+        words('preferences.articlesLast'),
+        DeckCheck(
+          key: const ValueKey('articles-last'),
+          label: words(now.articlesLast ? 'preferences.articlesLastOn' : 'preferences.articlesLastOff'),
+          on: now.articlesLast,
+          onChanged: (on) => prefer(PreferencesChange(articlesLast: on)),
+        ),
+      ),
+      setting(
+        context,
         words('lookup.sources'),
         Wrap(
           spacing: context.rem(DeckRem.space3),

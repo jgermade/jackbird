@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bufferedTo, rangesOf } from "./buffered.ts";
+import { bufferShown, bufferedTo, rangesOf } from "./buffered.ts";
+
+test("bufferShown keeps a server's song's buffer once whole, and hides a whole file's", () => {
+  assert.equal(bufferShown(40, 155, true), 40);
+  assert.equal(bufferShown(155, 155, true), 155);
+  assert.equal(bufferShown(40, 155, false), 40);
+  assert.equal(bufferShown(155, 155, false), 0);
+  assert.equal(bufferShown(0, 0, true), 0);
+});
 
 test("bufferedTo is the end of the range the position is in", () => {
   assert.equal(bufferedTo([{ start: 0, end: 40 }], 12, 155), 40);

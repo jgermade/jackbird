@@ -354,6 +354,7 @@ Preferences preferences({
   shownViews: const [LibraryView.files, LibraryView.albums],
   songsInFolders: songsInFolders,
   songsInViews: false,
+  articlesLast: true,
   spectrumLook: spectrumLook,
   peakFall: peakFall,
   autoMini: true,

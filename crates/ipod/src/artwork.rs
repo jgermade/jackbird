@@ -130,6 +130,23 @@ fn put(b: &mut [u8], at: usize, bytes: &[u8]) {
 }
 
 /// A chunk with a header of `len` bytes, its name and header length set.
+/// The `mhfd`'s fields besides its sizes and next ID, as Apple and libgpod
+/// write them: `0x10` 2 (iTunes throws away a database with 1 there), `0x14`
+/// how many sections it has, and `0x30` 2. A database made with zeros there,
+/// as jackbird did until 2026-12-15, the nano 6G showed no cover from.
+fn root_as_apples(h: &mut [u8], sections: u32) {
+    if h.len() < 0x34 {
+        return;
+    }
+    if u32_at(h, 0x10) == 0 {
+        put(h, 0x10, &2u32.to_le_bytes());
+    }
+    put(h, 0x14, &sections.to_le_bytes());
+    if h[0x30] == 0 {
+        h[0x30] = 2;
+    }
+}
+
 fn header(name: &[u8; 4], len: usize) -> Vec<u8> {
     let mut h = vec![0u8; len];
     put(&mut h, 0, name);
@@ -236,7 +253,8 @@ impl ArtworkDb {
     }
 
     /// An `ArtworkDB` with no image, for an iPod that has none yet: the three
-    /// sections, empty, and the next image ID at 100.
+    /// sections, empty, the next image ID at 100, and the root's header as
+    /// Apple's ([`ArtworkDb::write`]).
     pub fn empty() -> ArtworkDb {
         let section = |kind: u16, list: &[u8; 4]| {
             let mut h = header(b"mhsd", 0x60);
@@ -251,6 +269,7 @@ impl ArtworkDb {
         };
         let mut h = header(b"mhfd", 0x84);
         put(&mut h, 0x1c, &100u32.to_le_bytes());
+        root_as_apples(&mut h, 3);
         ArtworkDb {
             tree: Chunk {
                 header: h,
@@ -259,9 +278,13 @@ impl ArtworkDb {
         }
     }
 
-    /// Writes it back.
+    /// Writes it back, the root's header as Apple's (an `ArtworkDB` jackbird
+    /// made before that was known is mended as it is written again).
     pub fn write(&self) -> Result<Vec<u8>, Error> {
-        self.tree.write()
+        let mut tree = self.tree.clone();
+        let sections = u32::try_from(tree.children().len()).unwrap_or(u32::MAX);
+        root_as_apples(&mut tree.header, sections);
+        tree.write()
     }
 
     fn list(&self, kind: u16) -> &[Chunk] {
@@ -655,6 +678,34 @@ mod tests {
 <dict><key>FormatId</key><integer>1011</integer><key>RenderWidth</key><integer>240</integer><key>RenderHeight</key><integer>240</integer><key>PixelFormat</key><string>4C353635</string><key>AssociatedFormat</key><integer>1024</integer></dict>
 <dict><key>FormatId</key><integer>1016</integer><key>RenderWidth</key><integer>57</integer><key>RenderHeight</key><integer>57</integer><key>PixelFormat</key><string>4C353635</string><key>AssociatedFormat</key><integer>0</integer></dict>
 </array><key>ChapterImageSpecs2</key><array><dict><key>FormatId</key><integer>1019</integer></dict></array></dict></plist>"#;
+
+    #[test]
+    fn the_root_is_written_as_apples() {
+        let root = |bytes: &[u8]| {
+            (
+                u32_at(bytes, 0x10),
+                u32_at(bytes, 0x14),
+                bytes[0x30],
+                u32_at(bytes, 0x1c),
+            )
+        };
+        let made = ArtworkDb::empty().write().unwrap();
+        assert_eq!(root(&made), (2, 3, 2, 100));
+        // One made with zeros there (as on the owner's nano 6G, 2026-12-15): mended as it is written.
+        let mut zeros = made.clone();
+        zeros[0x10..0x18].fill(0);
+        zeros[0x30] = 0;
+        let mended = ArtworkDb::parse(&zeros).unwrap().write().unwrap();
+        assert_eq!(mended, made);
+        // Apple's own values are kept.
+        let mut apples = made.clone();
+        apples[0x10] = 1;
+        apples[0x30] = 7;
+        assert_eq!(
+            root(&ArtworkDb::parse(&apples).unwrap().write().unwrap()),
+            (1, 3, 7, 100)
+        );
+    }
 
     #[test]
     fn formats_from_sysinfo_extended() {

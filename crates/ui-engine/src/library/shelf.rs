@@ -268,6 +268,7 @@ impl Library {
             &self.settings.labels,
             &root.playlists,
             &artists_of(root),
+            self.prefs.now.articles_last,
             &*self.collator,
         )
     }
@@ -752,6 +753,7 @@ impl Library {
                 &self.settings.labels,
                 &root.playlists,
                 &HashMap::new(),
+                self.prefs.now.articles_last,
                 &*self.collator,
             )
         });

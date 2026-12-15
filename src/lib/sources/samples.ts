@@ -105,7 +105,7 @@ export async function openSampleSource(list: SampleList): Promise<RootSource> {
     // A track still on its way streams from the server; one in plays from its copy.
     async openMedia(path): Promise<MediaHandle> {
       if (ready.has(path) || !names.has(path)) return inner.openMedia(path);
-      return { url: servedUrl(path), changed: async () => false, release: () => undefined };
+      return { url: servedUrl(path), changed: async () => false, release: () => undefined, streams: true };
     }
   };
 }

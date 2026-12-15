@@ -645,6 +645,7 @@ async function load(current: NowPlaying | null): Promise<void> {
   playback.position = 0;
   playback.duration = 0;
   playback.buffered = 0;
+  playback.streams = false;
   playback.error = null;
 
   if (!current) {
@@ -729,6 +730,7 @@ function wire(element: TwinAudio | NativeAudio | PhoneAudio): void {
     const buffer = () => {
       if (element !== audio) return;
       playback.buffered = bufferedTo(rangesOf(element.buffered), element.currentTime, element.duration);
+      playback.streams = media?.streams === true;
     };
     for (const type of ["progress", "timeupdate", "durationchange", "seeked"] as const) element.addEventListener(type, buffer);
   }

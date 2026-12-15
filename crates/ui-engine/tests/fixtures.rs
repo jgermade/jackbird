@@ -536,6 +536,7 @@ fn functions() -> BTreeMap<&'static str, Call> {
     map.insert("views.albumFolder", |a| out(views::album_folder(&arg(a, 0))));
     map.insert("views.albumKey", |a| out(views::album_key(&arg(a, 0))));
     map.insert("views.artistKey", |a| out(views::artist_key(&arg(a, 0))));
+    map.insert("views.articleLast", |a| out(views::article_last(&arg::<String>(a, 0))));
     map.insert("views.artistName", |a| out(views::artist_name(&arg::<String>(a, 0))));
     map.insert("views.artistOfKey", |a| out(views::artist_of_key(&arg::<String>(a, 0))));
     map.insert("views.albumArtistOf", |a| {
@@ -564,6 +565,7 @@ fn functions() -> BTreeMap<&'static str, Call> {
             &arg(a, 3),
             &arg::<Option<Vec<types::Playlist>>>(a, 4).unwrap_or_default(),
             &arg::<Option<std::collections::HashMap<String, String>>>(a, 5).unwrap_or_default(),
+            arg::<Option<bool>>(a, 6).unwrap_or_default(),
             &icu(),
         ))
     });

@@ -75,6 +75,8 @@ export const preferences = $reactive({
   language: embeddedLanguage() ?? storedLanguage() ?? browserLanguage(),
   songsInFolders: songsShown(STORAGE_KEYS.songsInFolders),
   songsInViews: songsShown(STORAGE_KEYS.songsInViews),
+  /** The artists' groups named with "The" last ("Beatles, The"); no tag changes. */
+  articlesLast: readStored(STORAGE_KEYS.articlesLast) !== "off",
   /** The library's views whose keys are in its head (helpers/shown-views.ts). */
   shownViews: shownViewsOf(readStored(STORAGE_KEYS.shownViews)),
   density: densityOf(readStored(STORAGE_KEYS.density)),
@@ -132,6 +134,7 @@ export function preferencesKept(): Record<string, unknown> {
     shownViews: readStored(STORAGE_KEYS.shownViews),
     songsInFolders: songsShown(STORAGE_KEYS.songsInFolders),
     songsInViews: songsShown(STORAGE_KEYS.songsInViews),
+    articlesLast: readStored(STORAGE_KEYS.articlesLast) !== "off",
     spectrumLook: readStored(STORAGE_KEYS.spectrumLook),
     peakFall: readStored(STORAGE_KEYS.peakFall),
     autoMini: readStored(STORAGE_KEYS.autoMini) !== "off",
@@ -165,6 +168,7 @@ export function followPreferences(sent: Preferences): void {
   preferences.shownViews = sent.shownViews;
   preferences.songsInFolders = sent.songsInFolders;
   preferences.songsInViews = sent.songsInViews;
+  preferences.articlesLast = sent.articlesLast;
   preferences.spectrumLook = sent.spectrumLook;
   preferences.peakFall = sent.peakFall;
   preferences.autoMini = sent.autoMini;
@@ -178,6 +182,7 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.shownViews, sent.shownViews.join(","));
   keep(STORAGE_KEYS.songsInFolders, onOff(sent.songsInFolders));
   keep(STORAGE_KEYS.songsInViews, onOff(sent.songsInViews));
+  keep(STORAGE_KEYS.articlesLast, onOff(sent.articlesLast));
   keep(STORAGE_KEYS.spectrumLook, sent.spectrumLook);
   keep(STORAGE_KEYS.peakFall, sent.peakFall);
   keep(STORAGE_KEYS.autoMini, onOff(sent.autoMini));
@@ -222,6 +227,12 @@ export function setSongsInFolders(on: boolean): void {
 export function setSongsInViews(on: boolean): void {
   preferences.songsInViews = on;
   prefer({ songsInViews: on });
+}
+
+/** Names the artists' groups with "The" last ("Beatles, The"), or as tagged. */
+export function setArticlesLast(on: boolean): void {
+  preferences.articlesLast = on;
+  prefer({ articlesLast: on });
 }
 
 /** Whether the mini player opens by itself when the tab is left while playing. */

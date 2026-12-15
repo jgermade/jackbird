@@ -3498,6 +3498,94 @@ fn songs_dropped_on_a_folder_land_one_at_a_time_at_free_paths() {
 }
 
 #[test]
+fn songs_dropped_on_the_open_dialog_join_its_list_or_begin_anew() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::DropPatterns {
+        pattern: "%album%/%title%".into(),
+        read_pattern: "%album%/%title%".into(),
+        compilation_pattern: String::new(),
+    }));
+    library.input(intent(Intent::DropStarted));
+    library.input(intent(Intent::DropRead {
+        songs: vec![dropped("h1", "x/one.mp3", "one", "")],
+        left_out: 1,
+        error: None,
+    }));
+    library.input(intent(Intent::DropTag {
+        index: 0,
+        tag: TextField::Album,
+        value: "Typed".into(),
+    }));
+
+    // Dropped again on the list: read, then added to it, the tag typed kept.
+    library.input(intent(Intent::DropStarted));
+    let view = library.drop_view();
+    assert!(view.open && view.reading);
+    assert_eq!(view.songs.len(), 1, "kept while the new ones are read");
+    // Another drop while those are read: nothing.
+    library.input(intent(Intent::DropStarted));
+    let output = library.input(intent(Intent::DropRead {
+        songs: vec![
+            dropped("h2", "y/two.mp3", "two", "B"),
+            dropped("h3", "x/one.mp3", "one", ""),
+        ],
+        left_out: 2,
+        error: None,
+    }));
+    let view = drop_view(&output).unwrap();
+    assert!(!view.reading);
+    assert_eq!(
+        view.songs.iter().map(|song| song.to.as_str()).collect::<Vec<_>>(),
+        vec!["Typed/one.mp3", "B/two.mp3"],
+        "the same file dropped again listed once"
+    );
+    assert_eq!(view.left_out, 3);
+
+    // Landed: its report; a drop on it begins anew.
+    let output = library.input(intent(Intent::ConfirmDrop { job: 21 }));
+    let first = id_of(&output, |effect| matches!(effect, Effect::CopyIn { .. }));
+    let added = || Outcome::Copied {
+        result: CopyResult::Added,
+        why: String::new(),
+    };
+    // While they land: nothing.
+    library.input(intent(Intent::DropStarted));
+    assert!(library.drop_view().busy && !library.drop_view().reading);
+    let output = done(&mut library, first, added());
+    let second = id_of(&output, |effect| matches!(effect, Effect::CopyIn { .. }));
+    let output = done(&mut library, second, added());
+    assert_eq!(drop_view(&output).unwrap().report.as_ref().unwrap().added, 2);
+    library.input(intent(Intent::DropStarted));
+    let view = library.drop_view();
+    assert!(view.open && view.reading && view.report.is_none());
+    assert!(view.songs.is_empty() && view.left_out == 0, "anew");
+
+    // "Copy to…" asking: a drop is not its.
+    library.input(intent(Intent::CloseDrop));
+    library.input(intent(Intent::AddRoot {
+        id: Some("other".into()),
+        label: "Other".into(),
+        caps: Caps::default(),
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: false,
+    }));
+    library.input(intent(Intent::AskCopy {
+        root: "r".into(),
+        tracks: vec!["A/a.mp3".into()],
+        label: "A song".into(),
+    }));
+    library.input(intent(Intent::CopyTo { root: "other".into() }));
+    let view = library.drop_view();
+    assert!(view.open && view.copied && view.songs.len() == 1);
+    library.input(intent(Intent::DropStarted));
+    let view = library.drop_view();
+    assert!(view.copied && !view.reading && view.songs.len() == 1);
+}
+
+#[test]
 fn copy_to_offers_the_other_tabs_and_lands_on_an_ipod() {
     let mut library = library();
     shelf_root(&mut library);
@@ -5599,6 +5687,7 @@ fn an_albums_songs_in_two_folders_are_one_album_by_its_album_artist() {
             &labels,
             &[],
             &HashMap::new(),
+            false,
             &Plain,
         )
     };
@@ -5627,4 +5716,79 @@ fn an_albums_songs_in_two_folders_are_one_album_by_its_album_artist() {
         .filter(|row| row.depth == 1 && row.parent_key.as_deref() == Some("@artist:linkin park"))
         .count();
     assert_eq!(linkin_albums, 1);
+}
+
+#[test]
+fn artists_are_named_with_the_last_until_turned_off() {
+    use crate::domain::views::{Expanded, ViewLabels, build_view_rows};
+    let song = |path: &str, artist: &str, album_artist: &str| Track {
+        id: path.into(),
+        name: path.into(),
+        relative_path: path.into(),
+        metadata: TrackMetadata {
+            title: path.into(),
+            artist: artist.into(),
+            album_artist: album_artist.into(),
+            album: "Album".into(),
+            ..TrackMetadata::default()
+        },
+        ..Track::default()
+    };
+    let tracks = vec![
+        song("a/1.mp3", "The Beatles", ""),
+        song("b/1.mp3", "Blur", ""),
+        song("c/1.mp3", "Television", ""),
+        song("d/1.mp3", "Someone", "The Who"),
+    ];
+    let labels = ViewLabels {
+        locale: "en".into(),
+        ..ViewLabels::default()
+    };
+    let artists = |view, articles_last| -> Vec<(String, String)> {
+        build_view_rows(
+            view,
+            &tracks,
+            &Expanded::Keys(vec![]),
+            &labels,
+            &[],
+            &HashMap::new(),
+            articles_last,
+            &Plain,
+        )
+        .into_iter()
+        .filter(|row| row.depth == 0)
+        .map(|row| (row.label, row.key))
+        .collect()
+    };
+    let named = |rows: Vec<(String, String)>| rows.into_iter().map(|(label, _)| label).collect::<Vec<_>>();
+    assert_eq!(
+        named(artists(LibraryView::Artists, true)),
+        vec!["Beatles, The", "Blur", "Someone", "Television"]
+    );
+    assert_eq!(
+        named(artists(LibraryView::Artists, false)),
+        vec!["Blur", "Someone", "Television", "The Beatles"]
+    );
+    assert_eq!(
+        artists(LibraryView::AlbumsByArtist, true),
+        vec![
+            ("Beatles, The".into(), "@artist:the beatles".into()),
+            ("Blur".into(), "@artist:blur".into()),
+            ("Television".into(), "@artist:television".into()),
+            ("Who, The".into(), "@artist:the who".into()),
+        ],
+        "by album artist; the keys as they were"
+    );
+
+    // The preference: on by default, and a saved set without it on.
+    let mut library = library();
+    assert!(library.prefs.now.articles_last);
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "articlesLast": false }),
+    }));
+    assert!(!library.prefs.now.articles_last);
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({}),
+    }));
+    assert!(library.prefs.now.articles_last);
 }

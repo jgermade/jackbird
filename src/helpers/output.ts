@@ -20,7 +20,11 @@ export type PcmFormat = { rate: number; channels: number; bits: number };
 export type Route = { device: string; mode: OutputMode; rate: number; sample: string; fidelity: Fidelity; dac?: boolean };
 
 /** A device the native player can use. */
-export type DeviceInfo = { id: string; name: string; default: boolean; modes: OutputMode[] };
+export type DeviceInfo = { id: string; name: string; default: boolean; modes: OutputMode[]; formats?: DeviceFormat[]; now?: DeviceFormat | null };
+
+/** A rate (Hz) and a sample depth (bits) a device can be set to (crates/audio's `DeviceFormat`). */
+export type DeviceFormat = { rate: number; bits: number };
+
 
 /** Native, shared: the default (the owner's choice, 2026-11-09). */
 export const DEFAULT_OUTPUT: OutputKind = "shared";

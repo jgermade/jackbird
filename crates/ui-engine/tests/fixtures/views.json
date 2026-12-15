@@ -7631,6 +7631,72 @@
           ]
         ]
       ]
+    },
+    {
+      "name": "moves a leading The to the end, as written, and leaves any other name",
+      "fn": "articleLast",
+      "calls": [
+        [
+          [
+            "The Beatles"
+          ],
+          "Beatles, The"
+        ],
+        [
+          [
+            "the Beatles"
+          ],
+          "Beatles, the"
+        ],
+        [
+          [
+            "The The"
+          ],
+          "The, The"
+        ],
+        [
+          [
+            "The"
+          ],
+          "The"
+        ],
+        [
+          [
+            "The "
+          ],
+          "The "
+        ],
+        [
+          [
+            "Theatre of Tragedy"
+          ],
+          "Theatre of Tragedy"
+        ],
+        [
+          [
+            "Los Planetas"
+          ],
+          "Los Planetas"
+        ],
+        [
+          [
+            "A Perfect Circle"
+          ],
+          "A Perfect Circle"
+        ],
+        [
+          [
+            "The  Cure"
+          ],
+          "Cure, The"
+        ],
+        [
+          [
+            ""
+          ],
+          ""
+        ]
+      ]
     }
   ]
 }

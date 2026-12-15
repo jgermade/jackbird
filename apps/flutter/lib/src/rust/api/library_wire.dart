@@ -2500,6 +2500,9 @@ class Preferences {
   /// The other views' tree shows the songs.
   final bool songsInViews;
 
+  /// Artists' groups named with "The" last.
+  final bool articlesLast;
+
   /// The display spectrum's look.
   final SpectrumLook spectrumLook;
 
@@ -2552,6 +2555,7 @@ class Preferences {
     required this.shownViews,
     required this.songsInFolders,
     required this.songsInViews,
+    required this.articlesLast,
     required this.spectrumLook,
     required this.peakFall,
     required this.autoMini,
@@ -2577,6 +2581,7 @@ class Preferences {
       shownViews.hashCode ^
       songsInFolders.hashCode ^
       songsInViews.hashCode ^
+      articlesLast.hashCode ^
       spectrumLook.hashCode ^
       peakFall.hashCode ^
       autoMini.hashCode ^
@@ -2604,6 +2609,7 @@ class Preferences {
           shownViews == other.shownViews &&
           songsInFolders == other.songsInFolders &&
           songsInViews == other.songsInViews &&
+          articlesLast == other.articlesLast &&
           spectrumLook == other.spectrumLook &&
           peakFall == other.peakFall &&
           autoMini == other.autoMini &&
@@ -2630,6 +2636,7 @@ class PreferencesChange {
   final ShowView? showView;
   final bool? songsInFolders;
   final bool? songsInViews;
+  final bool? articlesLast;
   final SpectrumLook? spectrumLook;
   final PeakFall? peakFall;
   final bool? autoMini;
@@ -2654,6 +2661,7 @@ class PreferencesChange {
     this.showView,
     this.songsInFolders,
     this.songsInViews,
+    this.articlesLast,
     this.spectrumLook,
     this.peakFall,
     this.autoMini,
@@ -2680,6 +2688,7 @@ class PreferencesChange {
       showView.hashCode ^
       songsInFolders.hashCode ^
       songsInViews.hashCode ^
+      articlesLast.hashCode ^
       spectrumLook.hashCode ^
       peakFall.hashCode ^
       autoMini.hashCode ^
@@ -2708,6 +2717,7 @@ class PreferencesChange {
           showView == other.showView &&
           songsInFolders == other.songsInFolders &&
           songsInViews == other.songsInViews &&
+          articlesLast == other.articlesLast &&
           spectrumLook == other.spectrumLook &&
           peakFall == other.peakFall &&
           autoMini == other.autoMini &&

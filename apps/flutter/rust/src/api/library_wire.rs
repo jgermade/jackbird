@@ -2021,6 +2021,8 @@ pub struct _Preferences {
     pub songs_in_folders: bool,
     /// The other views' tree shows the songs.
     pub songs_in_views: bool,
+    /// Artists' groups named with "The" last.
+    pub articles_last: bool,
     /// The display spectrum's look.
     pub spectrum_look: SpectrumLook,
     /// How its peaks fall.
@@ -2063,6 +2065,7 @@ pub struct _PreferencesChange {
     pub show_view: Option<ShowView>,
     pub songs_in_folders: Option<bool>,
     pub songs_in_views: Option<bool>,
+    pub articles_last: Option<bool>,
     pub spectrum_look: Option<SpectrumLook>,
     pub peak_fall: Option<PeakFall>,
     pub auto_mini: Option<bool>,
