@@ -670,6 +670,8 @@
   "drop.existing.one": "{count} ya estaba.",
   "drop.existing.other": "{count} ya estaban.",
   "drop.failed": "No añadidas:",
+  "drop.noSpaceStaging": "No queda espacio en el disco de este ordenador para preparar las canciones para el iPod: libera espacio y vuelve a añadirlas.",
+  "drop.noSpace": "No queda espacio en el disco: libera espacio y vuelve a añadirlas.",
   "drop.close": "Cerrar",
   "drop.tag.title": "Título",
   "drop.tag.artist": "Artista",

@@ -34,6 +34,9 @@
   const title = (): string => (drops.reading ? t("drop.reading") : tn(drops.copied ? "drop.copyTitle" : "drop.title", songs().length))
   const eyebrow = (): string => t(drops.copied ? "drop.copyEyebrow" : "drop.eyebrow", { name: drops.target?.label ?? "" })
   const finished = (): boolean => drops.report !== null
+  // The songs not added, under their reason, once each (helpers/land-failure.ts).
+  const { failuresByWhy } = await import("../helpers/land-failure")
+  const failedGroups = () => failuresByWhy(drops.report?.failed ?? [])
   // How much of the songs' bytes is in, the one being uploaded's as it goes: a large file counts
   // for more than a small one.
   const share = (): number => (drops.bytesTotal > 0 ? Math.min(100, Math.round(((drops.bytesDone + dropping.bytesSent) / drops.bytesTotal) * 100)) : 0)
@@ -49,7 +52,10 @@
       <p :if="drops.report.leftOut" class="hint">{{ leftOutNote(drops.report.leftOut) }}</p>
       <div :if="drops.report.failed.length" class="failure">
         <p>{{ t("drop.failed") }}</p>
-        <ul><li :each="item in drops.report.failed" :key="item.from"><span class="path">{{ item.from }}</span> — {{ item.why }}</li></ul>
+        <div :each="group in failedGroups()" :key="group.why" class="group">
+          <p :if="group.why" class="why">{{ group.why }}</p>
+          <ul><li :each="(from, at) in group.from" :key="at" class="path">{{ from }}</li></ul>
+        </div>
       </div>
     </div>
 
@@ -150,5 +156,8 @@
   .report { display: grid; gap: var(--mm-space-2); }
   .failure { margin: 0; padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
   .failure p, .failure ul { margin: 0; }
+  /* Each reason once, its songs under it. */
+  .failure .why { margin-top: var(--mm-space-1); font-weight: var(--mm-weight-medium); }
+  .failure .group + .group { margin-top: var(--mm-space-2); }
   .notice { margin: 0; padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-accent); border-radius: var(--mm-radius-key); background: var(--mm-sunken); font-size: var(--mm-text-sm); }
 </style>

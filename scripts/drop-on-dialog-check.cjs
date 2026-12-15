@@ -3,8 +3,8 @@
 // 2026-12-15 15:00 UTC): starts the built service (sign-in on, its owner signed in), imports a small Music,
 // and drives Chromium (Playwright), dropping files made here (a DataTransfer of Files, the events the
 // browser sends): on the panes, the dialog lists them; on the open dialog, the placeholder goes over it
-// and the new songs join its list, a tag typed kept; on its report, a drop begins anew. Exits non-zero if
-// any check fails.
+// and the new songs join its list, a tag typed kept; on its report, a drop begins anew; a disk found
+// full is said once, the songs after not tried. Exits non-zero if any check fails.
 //
 //   node scripts/drop-on-dialog-check.cjs target/release/jackbird-service
 //
@@ -244,6 +244,22 @@ async function console_(method, route, body) {
     check("over the report, the placeholder goes over it", seen.lifted, JSON.stringify(seen));
     await waitFor("the new list", async () => (await dialog.getByText("1 song dropped").count()) > 0);
     check("dropped on the report, a drop anew", (await dialog.getByText("1 song dropped").count()) === 1 && JSON.stringify(await listed()).includes("Drop Three"), JSON.stringify(await listed()));
+    // A disk with no room left: said once, which disk, the songs under it; the songs after the first
+    // not tried. The server's answer to each upload made a full disk's (the route, not a disk filled).
+    await dropOn("dialog.modal[open]", files.more.concat(files.first.slice(0, 1)));
+    await waitFor("three listed", async () => (await dialog.getByText("3 songs dropped").count()) > 0);
+    let uploads = 0;
+    await page.route("**/api/library/upload**", (route) => {
+      uploads += 1;
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "io", message: "Dropper/2021 - Again/01 Three.mp3: No space left on device (os error 28)" }) });
+    });
+    await dialog.getByRole("button", { name: "Add 3 songs" }).click();
+    await waitFor("the report", async () => (await dialog.locator(".failure .why").count()) > 0);
+    const report = await dialog.locator(".failure").evaluate((box) => ({ whys: [...box.querySelectorAll(".why")].map((one) => one.textContent.trim()), songs: [...box.querySelectorAll("li")].map((one) => one.textContent.trim()) }));
+    await page.screenshot({ path: path.join(shots, "no-space.png") });
+    check("a full disk: its reason once, the songs under it", report.whys.length === 1 && /No room left on the disk/.test(report.whys[0]) && report.songs.length === 3 && !report.songs.some((one) => one.includes("os error")), JSON.stringify(report));
+    check("the songs after the first not tried", uploads === 1, `uploads ${uploads}`);
+    await page.unroute("**/api/library/upload**");
     if (!results.every(Boolean)) process.exitCode = 1;
     console.log(results.every(Boolean) ? "ALL OK" : `${results.filter((ok) => !ok).length} FAILED`);
   } finally {

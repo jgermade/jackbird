@@ -14,8 +14,10 @@
 import { $reactive, $toRaw } from "jq79";
 import { DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, currentDropPattern, tagsChanged, tidyTags } from "../helpers/drop";
 import { isAudioFile } from "../helpers/formats";
+import { isNoSpace, withoutPath } from "../helpers/land-failure";
 import type { RootWorkspace, TrackMetadata } from "../types";
 import { coverDataUrl } from "./covers";
+import { t } from "./i18n";
 import { fileBytes } from "./file-bytes";
 import { ipods, lookForIpods, reloadIpod } from "./ipod";
 import { library } from "./library";
@@ -260,6 +262,7 @@ export function closeDrop(): void {
 /** Every song lands where the drop was: the engine's job. */
 export async function confirmDrop(): Promise<void> {
   if (drops.busy) return;
+  full.clear();
   await job((id) => ({ type: "confirmDrop", job: id }));
 }
 
@@ -282,6 +285,12 @@ async function copyOf(bytes: Uint8Array, given: TrackMetadata): Promise<Uint8Arr
 
 const rootOf = (id: string): RootWorkspace | undefined => $toRaw(library).roots.find((root) => root.id === id);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * The tabs whose disk was found full while songs landed, and what was said: the songs after are
+ * not tried (each would fail alike), and fail for the same reason. Cleared as songs are added.
+ */
+const full = new Map<string, string>();
 
 /** An iPod's staging folder on this machine, while songs are staged for it. */
 const staging = new Map<string, { root: string; vfs: { write(path: string, bytes: Uint8Array): Promise<void> }; staged: { root: string; path: string }[] }>();
@@ -307,6 +316,8 @@ onLand(async (effect) => {
     }
   }
   const song = effect.song;
+  const fullAlready = full.get(effect.root);
+  if (fullAlready) return { type: "copied", result: "failed", why: fullAlready };
   try {
     let bytes: Uint8Array;
     let size: number;
@@ -350,6 +361,13 @@ onLand(async (effect) => {
     await target.source.vfs.write(effect.path, copy);
     return { type: "copied", result: "added", why: "" };
   } catch (error) {
-    return { type: "copied", result: "failed", why: message(error) };
+    const said = message(error);
+    if (isNoSpace(said)) {
+      // An iPod's songs are staged on this computer first: its disk, not the iPod's, was full.
+      const why = t(target.source.ipod ? "drop.noSpaceStaging" : "drop.noSpace");
+      full.set(effect.root, why);
+      return { type: "copied", result: "failed", why };
+    }
+    return { type: "copied", result: "failed", why: withoutPath(said, effect.path) };
   }
 });
