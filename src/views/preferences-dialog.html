@@ -156,6 +156,16 @@
   // What the device chosen takes, rate by depth, and where it is now (helpers/format-table.ts).
   const shownDevice = () => output.devices.find((device) => (output.device ? device.id === output.device : device.default))
   const table = () => (output.kind === "embedded" ? null : formatTable(shownDevice(), output.sounding?.route ?? null))
+  // What it is at changes as songs change it: read again while Sound is open, once per change.
+  const followSounding = (() => {
+    let last = ""
+    return (route: string, open: boolean): number => {
+      if (open && route && route !== last && output.available) void loadDevices()
+      last = route
+      return 0
+    }
+  })()
+  $: soundingTick = followSounding(output.sounding ? `${output.sounding.route.device}|${output.sounding.route.rate}|${output.sounding.route.sample}|${output.sounding.codec}|${output.sounding.format.rate}|${output.sounding.format.bits}` : "", ui.preferencesOpen && section() === "sound")
   const isNow = (rate: number, bits: number | null): boolean => {
     const at = table()?.at
     return !!at && at.rate === rate && (bits === null || at.bits === bits)

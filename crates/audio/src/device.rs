@@ -451,6 +451,11 @@ mod macos {
         get_default_device_id, get_device_id_from_name, get_device_transport_type, get_hogging_pid,
         get_supported_physical_stream_formats, toggle_hog_mode,
     };
+    use objc2_core_audio::{
+        AudioObjectGetPropertyData, AudioObjectPropertyAddress, kAudioObjectPropertyElementMain,
+        kAudioObjectPropertyScopeGlobal, kAudioStreamPropertyPhysicalFormat,
+    };
+    use objc2_core_audio_types::AudioStreamBasicDescription;
 
     /// No process holds the device.
     const NOBODY: i32 = -1;
@@ -505,7 +510,7 @@ mod macos {
     }
 
     /// The physical formats the device (by name) can be set to, at the usual rates, and the one
-    /// it is set to now (not read yet: that takes CoreAudio's C call, `unsafe`; none).
+    /// it is set to now.
     pub fn physical(name: &str) -> Option<(Vec<DeviceFormat>, Option<DeviceFormat>)> {
         let id = get_device_id_from_name(name, false)?;
         let mut formats: Vec<DeviceFormat> = get_supported_physical_stream_formats(id)
@@ -532,7 +537,53 @@ mod macos {
             .collect();
         formats.sort_unstable();
         formats.dedup();
-        Some((formats, None))
+        Some((formats, physical_now(id)))
+    }
+
+    /// The physical format the device is set to now: what the DAC is sent.
+    fn physical_now(id: u32) -> Option<DeviceFormat> {
+        let address = AudioObjectPropertyAddress {
+            mSelector: kAudioStreamPropertyPhysicalFormat,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain,
+        };
+        let mut format = AudioStreamBasicDescription {
+            mSampleRate: 0.0,
+            mFormatID: 0,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 0,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: 0,
+            mBitsPerChannel: 0,
+            mReserved: 0,
+        };
+        let size = u32::try_from(std::mem::size_of::<AudioStreamBasicDescription>()).ok()?;
+        // The one `unsafe` of the crate (Cargo.toml's lints): CoreAudio's C call. It writes at most
+        // `size` bytes, an `AudioStreamBasicDescription`, into `format`, which is one; `address`
+        // and `size` outlive the call.
+        #[allow(unsafe_code)]
+        let status = unsafe {
+            AudioObjectGetPropertyData(
+                id,
+                std::ptr::NonNull::from(&address),
+                0,
+                std::ptr::null(),
+                std::ptr::NonNull::from(&size),
+                std::ptr::NonNull::from(&mut format).cast(),
+            )
+        };
+        if status != 0 {
+            return None;
+        }
+        let bits = u16::try_from(format.mBitsPerChannel).ok().filter(|bits| *bits > 0)?;
+        let rate = format.mSampleRate.round();
+        if !(1.0..=f64::from(u32::MAX)).contains(&rate) {
+            return None;
+        }
+        // In range, checked above.
+        let rate = rate as u32;
+        Some(DeviceFormat { rate, bits })
     }
 
     /// Gives the device back, if this process still holds it.
