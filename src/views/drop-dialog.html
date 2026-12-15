@@ -13,15 +13,21 @@
   const TextInput = await import("../../theme/default/components/text-input.html")
 
   const { t, tn } = await import("../lib/i18n")
-  const { closeDrop, confirmDrop, dropping, drops, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
+  const { catchDropsOverDialog, closeDrop, confirmDrop, dropping, drops, readFromNames, setCompilationPattern, setDropPattern, setReadPattern, setTag } = await import("../lib/dropping")
+  // Songs dropped with the dialog open: on its report, a drop anew; on its list, they join it.
+  $destroyed(catchDropsOverDialog())
 
   // The engine's (library/drops.rs): each song's place, what it lacks, the progress and the report.
   type Song = (typeof drops.songs.data)[number]
   type Tag = Song["missing"][number]
   const tagLabel = (tag: Tag): string => t(`drop.tag.${tag}` as "drop.tag.title")
   const songs = (): Song[] => drops.songs.data
-  const complete = (): Song[] => songs().filter((song) => song.missing.length === 0)
-  const incomplete = (): Song[] => songs().filter((song) => song.missing.length > 0)
+  // Each with its place in the list: rows go by it (two drops joined may name a song alike), and a
+  // tag typed names it (the row's song may be an older copy by the time it is changed).
+  type Listed = { song: Song; at: number }
+  const listed = (): Listed[] => songs().map((song, at) => ({ song, at }))
+  const complete = (): Listed[] => listed().filter(({ song }) => song.missing.length === 0)
+  const incomplete = (): Listed[] => listed().filter(({ song }) => song.missing.length > 0)
   const lacking = (): number => drops.lacking
   // A copy leaves out only what is not an MP3 or FLAC, and says so in its own words.
   const leftOutNote = (count: number): string => tn(drops.copied ? "drop.copyLeftOut" : "drop.leftOut", count)
@@ -63,9 +69,9 @@
 
       <!-- The songs ready for their place, then what the others lack and how to read it, then them. -->
       <ol :if="complete().length" class="songs">
-        <li :each="song in complete()" :key="song.from">
-          <span class="from">{{ song.from }}</span>
-          <span class="to">{{ song.to }}</span>
+        <li :each="item in complete()" :key="item.at">
+          <span class="from">{{ item.song.from }}</span>
+          <span class="to">{{ item.song.to }}</span>
         </li>
       </ol>
 
@@ -81,13 +87,13 @@
       </div>
 
       <ol :if="lacking()" class="songs">
-        <li :each="song in incomplete()" :key="song.from" class="lacks">
-          <span class="from">{{ song.from }}</span>
-          <span class="to">{{ song.to }}</span>
+        <li :each="item in incomplete()" :key="item.at" class="lacks">
+          <span class="from">{{ item.song.from }}</span>
+          <span class="to">{{ item.song.to }}</span>
           <div class="tags">
-            <label :each="tag in song.missing" :key="tag" class="tag">
+            <label :each="tag in item.song.missing" :key="tag" class="tag">
               <span>{{ tagLabel(tag) }}</span>
-              <input :value="song.tags[tag]" :disabled="drops.busy" @change="setTag(songs().indexOf(song), tag, $event.target.value)" />
+              <input :value="item.song.tags[tag]" :disabled="drops.busy" @change="setTag(item.at, tag, $event.target.value)" />
             </label>
           </div>
         </li>

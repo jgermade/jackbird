@@ -61,6 +61,16 @@ export async function tellIpods(): Promise<void> {
   }
 }
 
+/**
+ * Whether a drop is taken now: with the dialog closed; on its report (a drop anew); on a drop's
+ * songs still listed (the new ones join them). Not while songs are read or land, nor on "Copy to…"
+ * asking (the engine's `drop_started`).
+ */
+export function takesDrop(): boolean {
+  if (!drops.open || drops.report !== null) return true;
+  return !drops.copied && !drops.reading && !drops.busy;
+}
+
 /** Files dragged in from outside (a row dragged within the app carries none). */
 export const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
@@ -96,6 +106,52 @@ export function dropped(event: DragEvent): void {
   event.preventDefault();
   depth = 0;
   void drop(event);
+}
+
+/**
+ * While the dialog is open the page under it is inert, and the panes hear no drag: the document
+ * takes a drag of files then, the placeholder shown over the dialog (views/drop-zone.html), and the
+ * drop as the panes take it. One refused is still kept from the browser, which would open the file.
+ * Returns what stops it.
+ */
+export function catchDropsOverDialog(): () => void {
+  let inside = 0;
+  const ours = (event: DragEvent): boolean => drops.open && !event.defaultPrevented && carriesFiles(event);
+  const entered = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    inside += 1;
+    if (takesDrop()) dragOver();
+  };
+  const moved = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    const taken = takesDrop() && !!drops.here;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = taken ? "copy" : "none";
+    if (takesDrop()) dragOver();
+  };
+  const exited = (event: DragEvent) => {
+    if (!drops.open || !carriesFiles(event)) return;
+    inside = Math.max(0, inside - 1);
+    if (inside === 0) dragLeft();
+  };
+  const droppedHere = (event: DragEvent) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    inside = 0;
+    if (takesDrop()) void drop(event);
+    else dragLeft();
+  };
+  document.addEventListener("dragenter", entered);
+  document.addEventListener("dragover", moved);
+  document.addEventListener("dragleave", exited);
+  document.addEventListener("drop", droppedHere);
+  return () => {
+    document.removeEventListener("dragenter", entered);
+    document.removeEventListener("dragover", moved);
+    document.removeEventListener("dragleave", exited);
+    document.removeEventListener("drop", droppedHere);
+  };
 }
 
 function dragOver(): void {
@@ -140,11 +196,13 @@ function droppedFiles(transfer: DataTransfer): Promise<{ file: File; path: strin
 export async function drop(event: DragEvent): Promise<void> {
   dropping.over = false;
   const transfer = event.dataTransfer;
-  if (!transfer || !drops.here) return;
+  if (!transfer || !drops.here || !takesDrop()) return;
+  // On the dialog still listing a drop's songs, these join them: their files are kept.
+  const adding = drops.open && drops.report === null;
   const all = droppedFiles(transfer);
   // The dialog opens at once (act puts what the engine sent into the store now).
   act({ type: "dropStarted" });
-  files.clear();
+  if (!adding) files.clear();
   const songs: DroppedSongIn[] = [];
   let leftOut = 0;
   let error: string | null = null;

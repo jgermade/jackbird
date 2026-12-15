@@ -1,14 +1,27 @@
 <script :setup lang="ts">
   // The placeholder over the library and Details while files are dragged in from outside (plan H):
   // where a drop would add them (the active root), or why it cannot. It catches nothing itself
-  // (views/workspace.html's panes do); a view over lib/dropping.ts. See
-  // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, plan H).
+  // (views/workspace.html's panes do; with the drop's dialog open, the document: lib/dropping.ts
+  // `catchDropsOverDialog`); a view over lib/dropping.ts. See
+  // RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, plan H; 2026-12-15 15:00 UTC).
 
   const { t } = await import("../lib/i18n")
   const { dropping, drops } = await import("../lib/dropping")
+  // With the drop's dialog open it goes over it, the dialog under it: a popover, put in the top
+  // layer after the dialog, where nothing of the page can be.
+  const lift = (over: boolean, open: boolean): boolean => {
+    if (over && open) {
+      queueMicrotask(() => {
+        const zone = $self(".drop-zone") as HTMLElement | null
+        if (zone?.popover && !zone.matches(":popover-open")) zone.showPopover()
+      })
+    }
+    return over && open
+  }
+  $: lifted = lift(dropping.over, drops.open)
 </script>
 
-<div :if="dropping.over" class="drop-zone" :class.refused="!drops.here" aria-hidden="true">
+<div :if="dropping.over" class="drop-zone" :class.refused="!drops.here" :class.lifted="drops.open" :popover="drops.open ? 'manual' : null" aria-hidden="true">
   <div class="frame">
     <div class="plate">
       <svg :if="drops.here" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" /></svg>
@@ -34,6 +47,8 @@
     backdrop-filter: blur(3px);
     pointer-events: none;
   }
+  /* Over the drop's dialog: the whole window, not a popover's box. */
+  .drop-zone.lifted { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; overflow: visible; }
   .frame {
     display: grid;
     place-content: center;

@@ -358,8 +358,18 @@ impl Library {
     }
 
     /// Files dropped on the active root, being read: the dialog opens (nothing where it cannot go).
+    /// On the dialog still listing a drop's songs, they are read to join those; on its report, a
+    /// drop anew. Not while songs are read or land, nor on "Copy to…" asking.
     pub(super) fn drop_started(&mut self) {
         if self.dropping() {
+            return;
+        }
+        let drops = &mut self.drops;
+        if drops.open && drops.report.is_none() {
+            if !drops.copied && !drops.reading {
+                drops.reading = true;
+                drops.read_note = None;
+            }
             return;
         }
         if let Ok(target) = self.target_of(self.active.as_deref()) {
@@ -367,24 +377,34 @@ impl Library {
         }
     }
 
-    /// The songs dropped, read (their tags tidied), and how many files were not songs.
+    /// The songs dropped, read (their tags tidied), and how many files were not songs: added to
+    /// those listed (none, on a drop anew).
     pub(super) fn drop_read(&mut self, songs: Vec<DroppedSong>, left_out: u32, error: Option<String>) {
         if !self.drops.open || !self.drops.reading {
             return;
         }
         self.drops.reading = false;
-        self.drops.left_out = left_out;
-        self.drops.error = error.as_deref().map(Text::plain);
-        self.drops.songs = songs
-            .into_iter()
-            .map(|song| Song {
-                source: SongSource::Dropped { handle: song.handle },
-                tags: tidy_tags(&song.read),
-                name: song.name,
-                size: song.size,
-                from: song.from,
-            })
+        self.drops.left_out += left_out;
+        if let Some(error) = error {
+            self.drops.error = Some(Text::plain(&error));
+        }
+        // The same file dropped again (its path in the drop and its size) is listed once.
+        let listed: HashSet<(String, u64)> = self
+            .drops
+            .songs
+            .iter()
+            .map(|song| (song.from.clone(), song.size.to_bits()))
             .collect();
+        let songs = songs
+            .into_iter()
+            .filter(|song| !listed.contains(&(song.from.clone(), song.size.to_bits())));
+        self.drops.songs.extend(songs.map(|song| Song {
+            source: SongSource::Dropped { handle: song.handle },
+            tags: tidy_tags(&song.read),
+            name: song.name,
+            size: song.size,
+            from: song.from,
+        }));
     }
 
     /// A tag typed for a song.
