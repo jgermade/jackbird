@@ -88,7 +88,7 @@
       <IconKey :if="flag(back)" :icon="ICONS.expand" size="sm" :label="say('back', 'Back to the full view')" @click="$emit('back')" />
       <IconKey :if="pins" :icon="ICONS.pin" size="sm" :label="say('onTop', 'Always on top')" :pressed="flag(onTop)" @click="$emit('onTop')" />
     </span>
-    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="12" :rows="4" /></span>
+    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="20" :rows="4" /></span>
     <span class="side end">
       <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
       <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="isListed" @click="$emit('queue')" />
@@ -137,6 +137,6 @@
   }
   .side { display: flex; align-items: center; gap: .125rem; min-width: 0; }
   .side.end { justify-content: flex-end; }
-  .spectrum { width: 4.5rem; height: 1.5rem; }
+  .spectrum { --unlit-alpha: .4; width: 7.5rem; height: 1.5rem; }
   .list { min-height: 0; overflow: auto; background: var(--mm-surface); }
 </style>
