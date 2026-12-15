@@ -160,6 +160,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryView dco_decode_box_autoadd_library_view(dynamic raw);
 
   @protected
+  Look dco_decode_box_autoadd_look(dynamic raw);
+
+  @protected
   LookupBusy dco_decode_box_autoadd_lookup_busy(dynamic raw);
 
   @protected
@@ -658,6 +661,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Lit dco_decode_lit(dynamic raw);
 
   @protected
+  Look dco_decode_look(dynamic raw);
+
+  @protected
   LookupBusy dco_decode_lookup_busy(dynamic raw);
 
   @protected
@@ -767,6 +773,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LibraryView? dco_decode_opt_box_autoadd_library_view(dynamic raw);
+
+  @protected
+  Look? dco_decode_opt_box_autoadd_look(dynamic raw);
 
   @protected
   LookupBusy? dco_decode_opt_box_autoadd_lookup_busy(dynamic raw);
@@ -1264,6 +1273,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LibraryView sse_decode_box_autoadd_library_view(SseDeserializer deserializer);
+
+  @protected
+  Look sse_decode_box_autoadd_look(SseDeserializer deserializer);
 
   @protected
   LookupBusy sse_decode_box_autoadd_lookup_busy(SseDeserializer deserializer);
@@ -1816,6 +1828,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Lit sse_decode_lit(SseDeserializer deserializer);
 
   @protected
+  Look sse_decode_look(SseDeserializer deserializer);
+
+  @protected
   LookupBusy sse_decode_lookup_busy(SseDeserializer deserializer);
 
   @protected
@@ -1945,6 +1960,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryView? sse_decode_opt_box_autoadd_library_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Look? sse_decode_opt_box_autoadd_look(SseDeserializer deserializer);
 
   @protected
   LookupBusy? sse_decode_opt_box_autoadd_lookup_busy(
@@ -2549,6 +2567,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LibraryView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_look(Look self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_lookup_busy(
@@ -3286,6 +3307,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lit(Lit self, SseSerializer serializer);
 
   @protected
+  void sse_encode_look(Look self, SseSerializer serializer);
+
+  @protected
   void sse_encode_lookup_busy(LookupBusy self, SseSerializer serializer);
 
   @protected
@@ -3440,6 +3464,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LibraryView? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_look(Look? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_lookup_busy(

@@ -36,6 +36,8 @@ export const STORAGE_KEYS = {
   transition: "jackbird.transition",
   /** The crossfade's length, in whole seconds from 1 to 12. */
   crossfadeSeconds: "jackbird.crossfadeSeconds",
+  /** The look: Deck, or Colibrí (theme/colibri/). */
+  look: "jackbird.look",
   /** How tall the lists' rows are: compact, comfortable or spacious (src/helpers/density.ts). */
   density: "jackbird.density",
   /** The display spectrum's look: segments or lines (src/helpers/spectrum.ts). */

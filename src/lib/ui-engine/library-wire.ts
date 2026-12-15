@@ -6,7 +6,7 @@
 
 import type { Levels } from "../../helpers/levels";
 import type { OutputKind } from "../../helpers/output";
-import type { AudioProps, Density, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Density, Look, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
@@ -305,6 +305,7 @@ export type Settings = {
  * keep. `language` is "" for the browser's.
  */
 export type Preferences = {
+  look: Look;
   tone: Theme | "auto";
   language: string;
   density: Density;

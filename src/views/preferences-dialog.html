@@ -26,7 +26,7 @@
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
-  const { LANGUAGES, preferences, setArticlesLast, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
+  const { LANGUAGES, preferences, setLook, setArticlesLast, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
   const { CROSSFADE_MAX, CROSSFADE_MIN, TRANSITIONS, transitionOf } = await import("../helpers/transition")
   const { DENSITIES, densityOf } = await import("../helpers/density")
   const { PEAK_FALLS, SPECTRUM_LOOKS, peakFallOf, spectrumLookOf } = await import("../helpers/spectrum")
@@ -110,6 +110,8 @@
     dark: "M13.25 9.75A5.75 5.75 0 0 1 6.25 2.75a5.75 5.75 0 1 0 7 7z"
   } as const
   const tones = () => (["auto", "light", "dark"] as const).map((tone) => ({ value: tone, label: t(`preferences.tone.${tone}`), icon: TONE_ICONS[tone] }))
+  // The look: Deck or Colibrí (theme/colibri/), beside the tone.
+  const interfaceLooks = () => (["deck", "colibri"] as const).map((look) => ({ value: look, label: t(`preferences.look.${look}`) }))
   const toneOf = (value: string) => (value === "light" || value === "dark" ? value : "auto")
   const toneText = (): string =>
     preferences.themeChoice === "auto" ? t("preferences.toneAutoOn") : preferences.theme === "dark" ? t("preferences.darkOn") : t("preferences.lightOn")
@@ -184,6 +186,14 @@
           <p>{{ toneText() }}</p>
         </div>
         <Choice icons :label="t('preferences.appearance')" :model="preferences.themeChoice" :options="tones()" @change="setThemeChoice(toneOf($event.detail))" />
+      </section>
+      <!-- The look: Deck's hardware, or Colibrí, flat and grey (theme/colibri/). -->
+      <section class="pref density">
+        <div class="text">
+          <h3 class="mm-legend is-ink">{{ t("preferences.look") }}</h3>
+          <p>{{ t("preferences.lookHint") }}</p>
+        </div>
+        <Choice :label="t('preferences.look')" :model="preferences.look" :options="interfaceLooks()" @change="setLook($event.detail === 'colibri' ? 'colibri' : 'deck')" />
       </section>
       <!-- How tall the lists' rows are (helpers/density.ts). -->
       <section class="pref density">

@@ -1514,6 +1514,15 @@ enum ListKind {
   playlist,
 }
 
+/// The interface's look: Deck, or Colibrí (the page's for now; Flutter keeps Deck).
+enum Look {
+  /// Deck.
+  deck,
+
+  /// Colibrí.
+  colibri,
+}
+
 /// What is being asked.
 enum LookupBusy {
   /// The releases.
@@ -2482,6 +2491,9 @@ enum PlaylistMode {
 
 /// The person's preferences, as every interface shows and keeps them.
 class Preferences {
+  /// The look.
+  final Look look;
+
   /// The tone.
   final Tone tone;
 
@@ -2549,6 +2561,7 @@ class Preferences {
   final List<LookupSource> lookupSources;
 
   const Preferences({
+    required this.look,
     required this.tone,
     required this.language,
     required this.density,
@@ -2575,6 +2588,7 @@ class Preferences {
 
   @override
   int get hashCode =>
+      look.hashCode ^
       tone.hashCode ^
       language.hashCode ^
       density.hashCode ^
@@ -2603,6 +2617,7 @@ class Preferences {
       identical(this, other) ||
       other is Preferences &&
           runtimeType == other.runtimeType &&
+          look == other.look &&
           tone == other.tone &&
           language == other.language &&
           density == other.density &&
@@ -2629,6 +2644,8 @@ class Preferences {
 
 /// What `prefer` changes: the fields given.
 class PreferencesChange {
+  /// The look.
+  final Look? look;
   final Tone? tone;
   final String? language;
   final Density? density;
@@ -2654,6 +2671,7 @@ class PreferencesChange {
   final List<LookupSource>? lookupSources;
 
   const PreferencesChange({
+    this.look,
     this.tone,
     this.language,
     this.density,
@@ -2681,6 +2699,7 @@ class PreferencesChange {
 
   @override
   int get hashCode =>
+      look.hashCode ^
       tone.hashCode ^
       language.hashCode ^
       density.hashCode ^
@@ -2710,6 +2729,7 @@ class PreferencesChange {
       identical(this, other) ||
       other is PreferencesChange &&
           runtimeType == other.runtimeType &&
+          look == other.look &&
           tone == other.tone &&
           language == other.language &&
           density == other.density &&

@@ -71,6 +71,7 @@ pub use jackbird_ui_engine::library::InstanceSettings;
 pub use jackbird_ui_engine::library::JobState;
 pub use jackbird_ui_engine::library::KeyInfo;
 pub use jackbird_ui_engine::library::LayerSuggestion;
+pub use jackbird_ui_engine::library::Look;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
 pub use jackbird_ui_engine::library::LookupView;
@@ -1953,6 +1954,15 @@ pub enum _Tone {
     Dark,
 }
 
+/// The interface's look: Deck, or Colibrí (the page's for now; Flutter keeps Deck).
+#[frb(mirror(Look))]
+pub enum _Look {
+    /// Deck.
+    Deck,
+    /// Colibrí.
+    Colibri,
+}
+
 /// How tall the lists' rows are.
 #[frb(mirror(Density))]
 pub enum _Density {
@@ -2009,6 +2019,8 @@ pub struct _ShowView {
 /// The person's preferences, as every interface shows and keeps them.
 #[frb(mirror(Preferences))]
 pub struct _Preferences {
+    /// The look.
+    pub look: Look,
     /// The tone.
     pub tone: Tone,
     /// The language ("en", "es"), or "" for the system's.
@@ -2058,6 +2070,8 @@ pub struct _Preferences {
 /// What `prefer` changes: the fields given.
 #[frb(mirror(PreferencesChange))]
 pub struct _PreferencesChange {
+    /// The look.
+    pub look: Option<Look>,
     pub tone: Option<Tone>,
     pub language: Option<String>,
     pub density: Option<Density>,

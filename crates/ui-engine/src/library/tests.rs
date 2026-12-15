@@ -4298,6 +4298,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     // Kept by the web page: each field leniently, the ones not understood at their default.
     let output = library.input(intent(Intent::RestorePreferences {
         saved: serde_json::json!({
+            "look": "colibri",
             "tone": "dark",
             "language": "ES",
             "density": "spacious",
@@ -4315,6 +4316,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         }),
     }));
     let sent = preferences_sent(&output).expect("sent once restored").clone();
+    assert_eq!(sent.look, Look::Colibri);
     assert_eq!(sent.tone, Tone::Dark);
     assert_eq!(sent.language, "es");
     assert_eq!(sent.density, Density::Spacious);
@@ -4355,6 +4357,14 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         ..PreferencesChange::default()
     })));
     assert!(!preferences_sent(&output).expect("changed").own_player);
+
+    // Deck again; a look not understood is Deck's.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        look: Some(Look::Deck),
+        ..PreferencesChange::default()
+    })));
+    assert_eq!(preferences_sent(&output).expect("changed").look, Look::Deck);
+    assert_eq!(preferences_of(&serde_json::json!({ "look": "neon" })).look, Look::Deck);
 
     // The old ways change them too; one view and one source stay.
     let output = library.input(intent(Intent::RenamePattern { pattern: String::new() }));

@@ -1,6 +1,6 @@
 // The user's preferences: theme and language. Each starts from what was
 // saved, else from the system (colour scheme, browser languages), is saved
-// once chosen, and is applied to <html> (data-theme, lang). The theme follows
+// once chosen, and is applied to <html> (data-theme, lang; the look as data-look). The theme follows
 // the system until one is chosen. And whether the library's tree shows the
 // songs (crates/ui-engine's domain/folders.rs), in Files and in the other views apart, off until turned on. And how tall the lists' rows
 // are (helpers/density.ts), applied to <html> as data-density. And the display spectrum's look
@@ -20,7 +20,7 @@ import { pickLanguage } from "../helpers/i18n";
 import { peakFallOf, spectrumLookOf } from "../helpers/spectrum";
 import { crossfadeSecondsOf, transitionOf } from "../helpers/transition";
 import { shownViewsOf, toggledView } from "../helpers/shown-views";
-import type { Density, Language, LibraryView, PeakFall, SpectrumLook, Theme, Transition } from "../types";
+import type { Density, Language, Look, LibraryView, PeakFall, SpectrumLook, Theme, Transition } from "../types";
 import type { Preferences, PreferencesChange } from "./ui-engine/library-wire";
 import { isEmbed } from "./platform";
 import { STORAGE_KEYS, readStored, removeStored, writeStored } from "./storage";
@@ -32,6 +32,11 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 function storedTheme(): Theme | null {
   const value = readStored(STORAGE_KEYS.theme);
   return value === "light" || value === "dark" ? value : null;
+}
+
+/** The look kept: Colibrí, else Deck's. */
+function lookOf(value: unknown): Look {
+  return value === "colibri" ? "colibri" : "deck";
 }
 
 function systemTheme(): Theme {
@@ -70,6 +75,8 @@ function songsShown(key: string): boolean {
 export type ThemeChoice = Theme | "auto";
 
 export const preferences = $reactive({
+  /** Deck's or Colibrí's; the landing page's demo shows its own (`&look=`), Deck's unless told. */
+  look: isEmbed ? lookOf(embedded?.get("look")) : lookOf(readStored(STORAGE_KEYS.look)),
   theme: embeddedTheme() ?? storedTheme() ?? systemTheme(),
   themeChoice: (storedTheme() ?? "auto") as ThemeChoice,
   language: embeddedLanguage() ?? storedLanguage() ?? browserLanguage(),
@@ -90,6 +97,7 @@ export const preferences = $reactive({
 
 function apply(): void {
   document.documentElement.dataset.theme = preferences.theme;
+  document.documentElement.dataset.look = preferences.look;
   document.documentElement.lang = preferences.language;
   document.documentElement.dataset.density = preferences.density;
 }
@@ -128,6 +136,7 @@ export function tellPreference(change: PreferencesChange): void {
 /** What this browser kept, as the engine reads it (`restorePreferences`; leniently: a value missing or not understood takes its default). */
 export function preferencesKept(): Record<string, unknown> {
   return {
+    look: lookOf(readStored(STORAGE_KEYS.look)),
     tone: storedTheme() ?? "auto",
     language: storedLanguage() ?? "",
     density: readStored(STORAGE_KEYS.density),
@@ -162,6 +171,7 @@ function keep(key: string, value: string): void {
 
 /** The preferences the engine sent: this store follows them, and this browser keeps them. */
 export function followPreferences(sent: Preferences): void {
+  if (!isEmbed) preferences.look = lookOf(sent.look);
   preferences.themeChoice = sent.tone;
   if (!isEmbed) preferences.theme = sent.tone === "auto" ? systemTheme() : sent.tone;
   preferences.language = embeddedLanguage() ?? LANGUAGES.find((language) => language === sent.language) ?? browserLanguage();
@@ -177,6 +187,7 @@ export function followPreferences(sent: Preferences): void {
   preferences.crossfadeSeconds = sent.crossfadeSeconds;
   if (isEmbed) return;
   const onOff = (on: boolean): string => (on ? "on" : "off");
+  keep(STORAGE_KEYS.look, sent.look === "colibri" ? "colibri" : "");
   keep(STORAGE_KEYS.theme, sent.tone === "auto" ? "" : sent.tone);
   keep(STORAGE_KEYS.language, sent.language);
   keep(STORAGE_KEYS.density, sent.density);
@@ -199,6 +210,12 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.dropReadPattern, sent.dropReadPattern);
   keep(STORAGE_KEYS.dropCompilationPattern, sent.dropCompilationPattern);
   keep(STORAGE_KEYS.lookupSources, sent.lookupSources.join(","));
+}
+
+/** Deck's look, or Colibrí's. */
+export function setLook(look: Look): void {
+  preferences.look = look;
+  prefer({ look });
 }
 
 export function setTheme(theme: Theme): void {

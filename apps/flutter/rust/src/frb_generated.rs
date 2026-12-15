@@ -2042,6 +2042,7 @@ const _: fn() = || {
     }
     {
         let Preferences = None::<crate::api::library_wire::Preferences>.unwrap();
+        let _: crate::api::library_wire::Look = Preferences.look;
         let _: crate::api::library_wire::Tone = Preferences.tone;
         let _: String = Preferences.language;
         let _: crate::api::library_wire::Density = Preferences.density;
@@ -2067,6 +2068,7 @@ const _: fn() = || {
     }
     {
         let PreferencesChange = None::<crate::api::library_wire::PreferencesChange>.unwrap();
+        let _: Option<crate::api::library_wire::Look> = PreferencesChange.look;
         let _: Option<crate::api::library_wire::Tone> = PreferencesChange.tone;
         let _: Option<String> = PreferencesChange.language;
         let _: Option<crate::api::library_wire::Density> = PreferencesChange.density;
@@ -5060,6 +5062,18 @@ impl SseDecode for crate::api::texts::Lit {
     }
 }
 
+impl SseDecode for crate::api::library_wire::Look {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library_wire::Look::Deck,
+            1 => crate::api::library_wire::Look::Colibri,
+            _ => unreachable!("Invalid variant for Look: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::library_wire::LookupBusy {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5654,6 +5668,17 @@ impl SseDecode for Option<crate::api::library_wire::LibraryView> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::library_wire::LibraryView>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::library_wire::Look> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library_wire::Look>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -6665,6 +6690,7 @@ impl SseDecode for crate::api::library_wire::PlaylistMode {
 impl SseDecode for crate::api::library_wire::Preferences {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_look = <crate::api::library_wire::Look>::sse_decode(deserializer);
         let mut var_tone = <crate::api::library_wire::Tone>::sse_decode(deserializer);
         let mut var_language = <String>::sse_decode(deserializer);
         let mut var_density = <crate::api::library_wire::Density>::sse_decode(deserializer);
@@ -6688,6 +6714,7 @@ impl SseDecode for crate::api::library_wire::Preferences {
         let mut var_dropCompilationPattern = <String>::sse_decode(deserializer);
         let mut var_lookupSources = <Vec<crate::api::library_wire::LookupSource>>::sse_decode(deserializer);
         return crate::api::library_wire::Preferences {
+            look: var_look,
             tone: var_tone,
             language: var_language,
             density: var_density,
@@ -6717,6 +6744,7 @@ impl SseDecode for crate::api::library_wire::Preferences {
 impl SseDecode for crate::api::library_wire::PreferencesChange {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_look = <Option<crate::api::library_wire::Look>>::sse_decode(deserializer);
         let mut var_tone = <Option<crate::api::library_wire::Tone>>::sse_decode(deserializer);
         let mut var_language = <Option<String>>::sse_decode(deserializer);
         let mut var_density = <Option<crate::api::library_wire::Density>>::sse_decode(deserializer);
@@ -6741,6 +6769,7 @@ impl SseDecode for crate::api::library_wire::PreferencesChange {
         let mut var_dropCompilationPattern = <Option<String>>::sse_decode(deserializer);
         let mut var_lookupSources = <Option<Vec<crate::api::library_wire::LookupSource>>>::sse_decode(deserializer);
         return crate::api::library_wire::PreferencesChange {
+            look: var_look,
             tone: var_tone,
             language: var_language,
             density: var_density,
@@ -9640,6 +9669,22 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::texts::Lit> for crate::api::t
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Look> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::library_wire::Look::Deck => 0.into_dart(),
+            crate::api::library_wire::Look::Colibri => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::library_wire::Look> {}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Look>> for crate::api::library_wire::Look {
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::Look> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::LookupBusy> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -10698,6 +10743,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Play
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Preferences> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
+            self.0.look.into_into_dart().into_dart(),
             self.0.tone.into_into_dart().into_dart(),
             self.0.language.into_into_dart().into_dart(),
             self.0.density.into_into_dart().into_dart(),
@@ -10736,6 +10782,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Pref
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::PreferencesChange> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
+            self.0.look.into_into_dart().into_dart(),
             self.0.tone.into_into_dart().into_dart(),
             self.0.language.into_into_dart().into_dart(),
             self.0.density.into_into_dart().into_dart(),
@@ -13947,6 +13994,22 @@ impl SseEncode for crate::api::texts::Lit {
     }
 }
 
+impl SseEncode for crate::api::library_wire::Look {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library_wire::Look::Deck => 0,
+                crate::api::library_wire::Look::Colibri => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::library_wire::LookupBusy {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14438,6 +14501,16 @@ impl SseEncode for Option<crate::api::library_wire::LibraryView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::library_wire::LibraryView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::library_wire::Look> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library_wire::Look>::sse_encode(value, serializer);
         }
     }
 }
@@ -15301,6 +15374,7 @@ impl SseEncode for crate::api::library_wire::PlaylistMode {
 impl SseEncode for crate::api::library_wire::Preferences {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::library_wire::Look>::sse_encode(self.look, serializer);
         <crate::api::library_wire::Tone>::sse_encode(self.tone, serializer);
         <String>::sse_encode(self.language, serializer);
         <crate::api::library_wire::Density>::sse_encode(self.density, serializer);
@@ -15329,6 +15403,7 @@ impl SseEncode for crate::api::library_wire::Preferences {
 impl SseEncode for crate::api::library_wire::PreferencesChange {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::library_wire::Look>>::sse_encode(self.look, serializer);
         <Option<crate::api::library_wire::Tone>>::sse_encode(self.tone, serializer);
         <Option<String>>::sse_encode(self.language, serializer);
         <Option<crate::api::library_wire::Density>>::sse_encode(self.density, serializer);

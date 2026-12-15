@@ -49,7 +49,7 @@ pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleV
 pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use preferences::{
-    Density, PeakFall, Preferences, PreferencesChange, ShowView, SpectrumLook, Tone, preferences_of,
+    Density, Look, PeakFall, Preferences, PreferencesChange, ShowView, SpectrumLook, Tone, preferences_of,
 };
 pub use rename::{Direction, Moved, RenameView};
 pub use save::{SaveItem, Scope, Writing};

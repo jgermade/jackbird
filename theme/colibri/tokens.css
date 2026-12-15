@@ -1,0 +1,99 @@
+/* Colibrí: jackbird's second look, flat and grey (RECORD/2026-12-15.colibri-theme.WIP.md). Deck's
+   tokens (theme/default/tokens.css) re-pointed under `data-look="colibri"` on <html>, the same
+   names, so every component draws with it unchanged; loaded after Deck's. What is not here is
+   Deck's.
+
+   T0, the mechanism: the grounds, the ink, the signal and the keys made flat, light and dark. The
+   components' own flat rules (a key's faces, the lamp, the reel) and the hummingbird are T1's. */
+
+/* ---- light: the greys sampled from the owner's image -------------------------------------- */
+
+:root[data-look="colibri"] {
+  /* The page and its sheet; what sits on it (cards, lists) frosted white; a well; a field. */
+  --mm-bg: #dddddd;
+  --mm-sheet: #e4e4e4;
+  --mm-chassis: #d6d6d6;
+  --mm-chassis-hi: #e8e8e8;
+  --mm-chassis-lo: #c4c4c4;
+  --mm-surface: #f7f7f7;
+  --mm-sunken: #e6e6e6;
+  --mm-field: #ffffff;
+  --mm-hover: #eeeeee;
+
+  --mm-border: #d2d2d2;
+  --mm-border-strong: #a9abab;
+
+  /* A key flat: one face, a touch darker held down. */
+  --mm-key-top: #f2f2f2;
+  --mm-key-bottom: #f2f2f2;
+  --mm-key-down: #e2e2e2;
+
+  /* Ink near black; muted for artists, lengths, the tabs not in view. */
+  --mm-fg: #1c1c1d;
+  --mm-fg-muted: #6e7073;
+  --mm-fg-subtle: #898b8b;
+
+  /* The orange: play, the tab in view, progress; the row playing on its soft ground. */
+  --mm-accent: #eb6019;
+  --mm-accent-hover: #d9530f;
+  --mm-accent-ink: #b8460c;
+  --mm-on-accent: #1a1410;
+  --mm-on-accent-key: #ffffff;
+  --mm-accent-soft: #fad7c5;
+
+  /* Soft shadows, no bevels. */
+  --mm-key-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  --mm-key-pressed: inset 0 1px 2px rgba(0, 0, 0, .12);
+  --mm-key-shadow-signal: 0 1px 3px rgba(235, 96, 25, .35);
+  --mm-key-pressed-signal: inset 0 1px 2px rgba(0, 0, 0, .18);
+  --mm-well-shade: rgba(0, 0, 0, .08);
+  --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .16), 0 4px 12px rgba(0, 0, 0, .08);
+  --mm-brush: transparent;
+
+  /* Larger radii: cards and keys rounder, round icon keys. */
+  --mm-radius-key: .625rem;
+  --mm-radius-md: .75rem;
+  --mm-radius-lg: 1.25rem;
+}
+
+/* ---- dark: the same greys turned graphite, the orange kept ------------------------------- */
+
+:root[data-look="colibri"][data-theme="dark"] {
+  --mm-bg: #1b1c1d;
+  --mm-sheet: #222324;
+  --mm-chassis: #242526;
+  --mm-chassis-hi: #2e2f31;
+  --mm-chassis-lo: #131415;
+  --mm-surface: #2a2b2d;
+  --mm-sunken: #1f2021;
+  --mm-field: #161718;
+  --mm-hover: #323335;
+
+  --mm-border: #3a3b3e;
+  --mm-border-strong: #56585c;
+
+  --mm-key-top: #323335;
+  --mm-key-bottom: #323335;
+  --mm-key-down: #28292b;
+
+  --mm-fg: #ececec;
+  --mm-fg-muted: #a4a6a9;
+  --mm-fg-subtle: #7b7d80;
+
+  --mm-accent: #f06a26;
+  --mm-accent-hover: #ff7d3d;
+  --mm-accent-ink: #ff8f57;
+  --mm-on-accent: #140c08;
+  --mm-on-accent-key: #ffffff;
+  --mm-accent-soft: #4a2716;
+
+  --mm-key-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --mm-key-pressed: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --mm-key-shadow-signal: 0 1px 3px rgba(240, 106, 38, .4);
+  --mm-key-pressed-signal: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --mm-well-shade: rgba(0, 0, 0, .35);
+  --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35);
+  --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .6), 0 4px 12px rgba(0, 0, 0, .35);
+  --mm-brush: transparent;
+}

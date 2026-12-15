@@ -272,7 +272,7 @@ function mirrorStyles(target: Document): () => void {
     }
     const root = document.documentElement;
     const theirs = target.documentElement;
-    for (const name of ["data-theme", "lang"]) {
+    for (const name of ["data-theme", "data-look", "lang"]) {
       const value = root.getAttribute(name);
       if (value !== null && theirs.getAttribute(name) !== value) theirs.setAttribute(name, value);
     }

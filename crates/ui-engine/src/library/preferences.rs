@@ -11,7 +11,7 @@
 //!
 //! The engine applies its own parts: the songs shown in the library's tree, how one song follows
 //! another, the rename tab's pattern and way, the drop's patterns and where the lookup looks. The
-//! rest (the tone, the language, the rows' height, the spectrum, the mini player, the output) is
+//! rest (the look, the tone, the language, the rows' height, the spectrum, the mini player, the output) is
 //! the interface's to apply.
 
 use super::lookup::SOURCES;
@@ -44,6 +44,18 @@ pub enum Tone {
     Dark,
 }
 
+/// The interface's look: Deck, its hardware, or Colibrí, flat and grey
+/// (RECORD/2026-12-15.colibri-theme.WIP.md). Deck until Colibrí is whole.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Look {
+    /// Deck: keys, LEDs and a display.
+    #[default]
+    Deck,
+    /// Colibrí.
+    Colibri,
+}
+
 /// How tall the lists' rows are.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +73,8 @@ pub enum Density {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
+    /// The look.
+    pub look: Look,
     /// The tone.
     pub tone: Tone,
     /// The language ("en", "es"), or "" for the system's.
@@ -112,6 +126,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Preferences {
+            look: Look::default(),
             tone: Tone::default(),
             language: String::new(),
             density: Density::default(),
@@ -153,6 +168,8 @@ pub struct ShowView {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PreferencesChange {
+    /// The look.
+    pub look: Option<Look>,
     /// The tone.
     pub tone: Option<Tone>,
     /// The language, or "" for the system's.
@@ -240,6 +257,7 @@ fn text(saved: &Value, key: &str) -> Option<String> {
 pub fn preferences_of(saved: &Value) -> Preferences {
     let default = Preferences::default();
     Preferences {
+        look: field(saved, "look").unwrap_or(default.look),
         tone: field(saved, "tone").unwrap_or(default.tone),
         language: field::<String>(saved, "language")
             .map(|language| language.trim().to_lowercase())
@@ -274,6 +292,7 @@ impl Preferences {
     /// of range) leaves the one there was.
     fn changed(mut self, change: PreferencesChange) -> Preferences {
         let PreferencesChange {
+            look,
             tone,
             language,
             density,
@@ -303,6 +322,9 @@ impl Preferences {
                 *now = given;
             }
         };
+        if let Some(look) = look {
+            self.look = look;
+        }
         if let Some(tone) = tone {
             self.tone = tone;
         }
