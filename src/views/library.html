@@ -15,7 +15,7 @@
   const ServerFoot = await import("./server-foot.html")
 
   const { rowHeights, rowPixels } = await import("../helpers/density")
-  const { levelAbove } = await import("../helpers/levels")
+  const { levelPanels } = await import("../helpers/levels")
   const { viewShown } = await import("../helpers/shown-views")
   type LibraryView = Parameters<typeof viewShown>[0]
   const ViewGlyph = await import("../components/view-glyph.html")
@@ -90,9 +90,11 @@
   // nothing else, drawn a window at a time (jq79's `:window`), its rows all songRow() rem tall, as
   // the density says (helpers/density.ts). `:window` takes the height in pixels.
   const songRow = (): number => rowHeights(preferences.density).song
-  const windowed = (): boolean => phone && !!levels().at(-1)?.allSongs
+  // On a phone, per panel (below): the panel `at` lists what level `at` holds, "All songs" or not.
+  const windowedAt = (at: number): boolean => phone && at > 0 && !!levels()[at - 1]?.allSongs
+  const windowed = (): boolean => windowedAt(levels().length)
   // A whole number of pixels where the stylesheet rounds the rows too (tokens.css, list-row.html).
-  const rowPx = (): number => (windowed() ? rowPixels(songRow(), parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, ROUNDS) : 0)
+  const rowPxAt = (at: number): number => (windowedAt(at) ? rowPixels(songRow(), parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, ROUNDS) : 0)
   // The line under a row's name is the one its view gives it (`sub`, helpers/views.ts): a song's
   // "Artist - Album", an album's artist or year. A track's row ends with its menu alone (the owner,
   // 2026-11-16); a group's meta shows where it has no line under its name. A cover goes in place of
@@ -150,6 +152,22 @@
   // What is listed: a computer's tree, or a phone's level; and, on a phone, the open levels above it.
   const listed = (): Row[] => (phone ? treeLevels.value.data.rows : rows())
   const levels = (): Row[] => (phone ? treeLevels.value.data.open : [])
+  // What the pages hold: a computer's one, the tree; a phone's, one per level (`levelPanels`), the
+  // last the level in view. Worked out once per change of the rows.
+  type Panel = { parentKey: string | null; rows: Row[] }
+  const panels = (() => {
+    let seen: { rows: Row[]; phone: boolean; panels: Panel[] } | null = null
+    return (): Panel[] => {
+      const now = rows()
+      if (seen?.rows !== now || seen.phone !== phone) {
+        seen = { rows: now, phone, panels: phone ? (levelPanels(now) as Panel[]) : [{ parentKey: null, rows: now }] }
+      }
+      return seen.panels
+    }
+  })()
+  const isLast = (at: number): boolean => at === panels().length - 1
+  // A row's id in the panel in view; in a panel left behind, one of that panel's (an id is the page's once).
+  const rowIdAt = (at: number, rowKey: string): string => (isLast(at) ? rowDomId(rowKey) : `panel-${at}-${rowDomId(rowKey)}`)
 
   const open = (row: Row, event: MouseEvent) => {
     if (event?.detail > 1) return
@@ -185,7 +203,7 @@
     return (count: number): number => {
       if (seen !== null && count !== seen) {
         requestAnimationFrame(() => requestAnimationFrame(() => {
-          const tree = $self(".tree") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
+          const tree = $self(".page.current .tree") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
           const at = listed().findIndex((row) => row.key === root()?.activeRowKey)
           if (windowed() && tree?.$scrollTo && at >= 0) tree.$scrollTo(at, { block: "center" })
           const id = activeId()
@@ -203,7 +221,7 @@
     event.preventDefault()
     requestAnimationFrame(() => {
       // A windowed list draws the current row on the way (it may not be drawn yet).
-      const tree = $self(".tree") as (HTMLElement & { $scrollTo?: (index: number) => void }) | null
+      const tree = $self(".page.current .tree") as (HTMLElement & { $scrollTo?: (index: number) => void }) | null
       const at = listed().findIndex((row) => row.key === root()?.activeRowKey)
       if (windowed() && tree?.$scrollTo && at >= 0) tree.$scrollTo(at)
       const id = activeId()
@@ -211,73 +229,84 @@
     })
   }
 
-  // A phone, a level open: the level and the one above it are two pages in a row that snaps, as the
-  // library and Details are (views/workspace.html). The row runs right to left, so the level is its
-  // start, in view as levels open and close, and the level above (helpers/levels.ts `levelAbove`)
-  // waits at its left: a swipe to the right brings it in, and once the row comes to rest on it the
-  // level is left, the row back at its start showing the same rows. A swipe to the left, from the
-  // row's start, is the panes' own (to Details).
-  const above = (): Row[] => levelAbove(rows())
-  // The levels shown above the level above's rows: the open ones but the last.
-  const aboveLevels = (): Row[] => levels().slice(0, -1)
+  // A phone: each level in a page of its own (the owner, 2026-12-15), in a row that snaps, as the
+  // library and Details are (views/workspace.html), left to right from the top level to the level
+  // in view, the last. A page left behind is not drawn again while it exists: it stays where it was
+  // scrolled, inert (nothing in it scrolls or takes a tap) until it is come back to. Entering a
+  // folder adds its page and slides to it; a bar's ‹, or a swipe to the right, slides back, and once
+  // the row comes to rest on a page the levels under it are left and the pages at its right go.
+  // A swipe to the left from the last page is the panes' own (to Details).
+  const pager = (): HTMLElement | null => $self(".pages.paging") as HTMLElement | null
+  const reduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+  const slideTo = (at: number, smooth: boolean) => {
+    const row = pager()
+    if (!row) return
+    row.scrollTo({ left: at * row.clientWidth, behavior: smooth && !reduced() ? "smooth" : "instant" })
+  }
+  // The row at rest on page `at`: the levels from the one entered there down are left.
+  const settleOn = (at: number) => {
+    const entered = levels()[at]
+    if (entered) leaveLevel(entered.key)
+  }
   const settle = (event: Event) => {
     const row = event.currentTarget as HTMLElement
-    const width = row.clientWidth
-    if (width === 0 || Math.abs(row.scrollLeft) < width / 2) return
-    const last = levels().at(-1)
-    if (!last) return
-    // Its row, in the page that came in, at the height of the level's own row (`alignAbove`): once
-    // left, the list keeps it there (`alignLeft`).
-    const level = $self(".page.current .levels .level:last-child") as HTMLElement | null
-    leaving = level ? { key: last.key, top: level.getBoundingClientRect().top } : null
-    leaveLevel(last.key)
-    row.scrollLeft = 0
+    if (!phone || event.target !== row || row.clientWidth === 0) return
+    settleOn(Math.round(row.scrollLeft / row.clientWidth))
+  }
+  // The ‹ of the bar of `row`, an open level: back to the page that lists it.
+  const leave = (row: Row) => {
+    const at = levels().findIndex((level) => level.key === row.key)
+    const paging = pager()
+    if (at < 0 || !paging) return
+    const left = at * paging.clientWidth
+    if (reduced() || Math.abs(paging.scrollLeft - left) < 1) {
+      paging.scrollLeft = left
+      settleOn(at)
+    } else slideTo(at, true)
   }
 
-  // The level and the level above side by side (the owner, 2026-11-26): the level left is a row of
-  // the level above, kept at the height of its own row at the level's top, so a swipe brings the
-  // same row in beside it; and once it is left (by its ‹ or that swipe), the list scrolls so its
-  // row is where that one was.
-  let leaving: { key: string; top: number } | null = null
   // The level left last and the row current once it was: its row framed until another is current.
   let cameFrom: { key: string; active: string | null } | null = null
-  const leave = (row: Row, event: MouseEvent) => {
-    const level = (event.currentTarget as HTMLElement | null)?.closest(".level")
-    leaving = level ? { key: row.key, top: level.getBoundingClientRect().top } : null
-    leaveLevel(row.key)
-  }
-  const aboveId = (rowKey: string): string => `above-${rowDomId(rowKey)}`
-  const alignAbove = () => {
-    const page = $self(".page.above") as HTMLElement | null
-    const current = $self(".page.current .levels .level:last-child") as HTMLElement | null
-    const last = levels().at(-1)
-    const row = last ? document.getElementById(aboveId(last.key)) : null
-    if (!page || !current || !row) return
-    page.scrollTop += row.getBoundingClientRect().top - current.getBoundingClientRect().top
-  }
-  const alignLeft = (key: string) => {
-    const page = $self(".page.current") as HTMLElement | null
-    const row = document.getElementById(rowDomId(key))
+  // A page left behind that was never seen (the session restored, a computer narrowed to a phone,
+  // several levels opened at once): scrolled so the folder entered from it is in view.
+  const showEntered = (at: number) => {
+    const page = $self(`.pages.paging > .page:nth-child(${at + 1})`) as HTMLElement | null
+    const entered = levels()[at]
+    const row = entered ? document.getElementById(rowIdAt(at, entered.key)) : null
     if (!page || !row) return
-    if (leaving?.key === key) page.scrollTop += row.getBoundingClientRect().top - leaving.top
-    else row.scrollIntoView({ block: "nearest" })
+    const box = page.getBoundingClientRect()
+    const shown = row.getBoundingClientRect()
+    if (shown.top < box.top || shown.bottom > box.bottom) page.scrollTop += shown.top - box.top - box.height / 2
   }
   const alignOnLevels = (() => {
-    let before: string[] = []
-    return (keys: string[]): number => {
-      // The shallowest level closed, whose row the list now shows.
-      const left = before.find((key) => !keys.includes(key))
-      before = keys
+    let before: string[] | null = null
+    return (keys: string[], isPhone: boolean): number => {
+      const was = before
+      before = isPhone ? keys : null
+      // The shallowest level closed, whose row the page come back to shows.
+      const left = was?.find((key) => !keys.includes(key))
       cameFrom = left ? { key: left, active: root()?.activeRowKey ?? null } : null
+      if (!isPhone) return keys.length
+      // The levels kept from before, from the top: the pages up to theirs are as they were.
+      let kept = 0
+      while (was && kept < Math.min(was.length, keys.length) && was[kept] === keys[kept]) kept += 1
+      // One level more, entered from the page in view: slide to it. Else (the first drawing, levels
+      // left, or changed some other way) the row goes to the last page at once, and each page whose
+      // folder entered is new shows it.
+      const entered = was !== null && kept === was.length && keys.length === was.length + 1
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (left) alignLeft(left)
-        leaving = null
-        alignAbove()
+        if (entered) {
+          slideTo(keys.length, true)
+          return
+        }
+        for (let at = kept; at < keys.length; at += 1) showEntered(at)
+        const paging = pager()
+        if (paging && Math.round(paging.scrollLeft / (paging.clientWidth || 1)) !== keys.length) slideTo(keys.length, false)
       }))
       return keys.length
     }
   })()
-  $: levelsTick = alignOnLevels(levels().map((row) => row.key))
+  $: levelsTick = alignOnLevels(levels().map((row) => row.key), phone)
 </script>
 
 <section class="library" :class.paged="phone" :aria-label="t('library.title')">
@@ -300,17 +329,22 @@
 
 
   <p :if="rows().length === 0 && (root() || !library.restoring)" class="no-tracks">{{ emptyText() }}</p>
-  <!-- The list in a page; on a phone with a level open, the level above in another page at its
-       left, to swipe to (see `settle`). On a computer the pages are no boxes. -->
+  <!-- The list in a page; on a phone, a page per level, the last in view (see `settle`). On a
+       computer the pages are no boxes. -->
   <div :else class="pages" :class.paging="phone" @scrollend="settle($event)">
-  <div class="page current">
-  <div class="tree" role="tree" tabindex="0" aria-multiselectable="true" :aria-label="t('tree.label')" :aria-activedescendant="activeId()" @keydown="onKey($event)">
-    <!-- A phone: the open levels, stacked from the first one down, each one's ‹ a step further in.
-         Two zones: its ‹ leaves it (back to the list that holds it, the ones under it closing
-         too), and the rest of it, its name, opens it in Details. -->
-    <div :if="levels().length > 0" class="levels" :style="`--levels: ${levels().length}`">
-      <div :each="(row, at) in levels()" :key="row.key" class="level" :style="`--at: ${at}`">
-        <button type="button" class="back" :aria-label="t('tree.leave', { title: rowLabel(row) })" :title="t('tree.leave', { title: rowLabel(row) })" @click="leave(row, $event)">
+  <div :each="(panel, at) in panels()"
+       :key="panel.parentKey ?? ''"
+       class="page"
+       :class.current="isLast(at)"
+       :inert="!isLast(at)"
+       :aria-hidden="isLast(at) ? null : 'true'">
+  <div class="tree" role="tree" tabindex="0" aria-multiselectable="true" :aria-label="t('tree.label')" :aria-activedescendant="isLast(at) ? activeId() : null" @keydown="onKey($event)">
+    <!-- A phone: the levels open above this page, stacked from the first one down, each one's ‹ a
+         step further in. Two zones: its ‹ goes back to the page that lists it (the levels under it
+         left too), and the rest of it, its name, opens it in Details. -->
+    <div :if="at > 0" class="levels" :style="`--levels: ${at}`">
+      <div :each="(row, depth) in levels().slice(0, at)" :key="row.key" class="level" :style="`--at: ${depth}`">
+        <button type="button" class="back" :aria-label="t('tree.leave', { title: rowLabel(row) })" :title="t('tree.leave', { title: rowLabel(row) })" @click="leave(row)">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
         </button>
         <ListRow kind="folder"
@@ -321,7 +355,7 @@
                  :meta="rowMeta(row)"
                  expanded
                  no-toggle
-                 :row-id="rowDomId(row.key)"
+                 :row-id="isLast(at) ? rowDomId(row.key) : null"
                  @select="openFolder(row)">
           <template :slot.action>
             <span class="row-keys" @click.stop="null">
@@ -331,10 +365,10 @@
         </ListRow>
       </div>
     </div>
-    <ListRow :each="row in listed()"
+    <ListRow :each="row in panel.rows"
              :key="row.key"
-             :window="rowPx()"
-             :height="windowed() ? songRow() : 0"
+             :window="rowPxAt(at)"
+             :height="windowedAt(at) ? songRow() : 0"
              :kind="row.kind === 'album' ? 'folder' : 'item'"
              :glyph="glyphOf(row)"
              :depth="phone ? 0 : row.depth"
@@ -347,12 +381,12 @@
              :round="!!row.round"
              :expanded="!!row.expanded"
              :chosen="isChosen(row)"
-             :current="isCurrent(row)"
+             :current="isLast(at) ? isCurrent(row) : row.key === levels()[at]?.key"
              :playing="row.kind === 'track' && row.trackId === playingId()"
              :holds-playing="holdsPlaying(row)"
              :playing-active="playback.playing"
              :playing-source="readRowSpectrum"
-             :row-id="rowDomId(row.key)"
+             :row-id="rowIdAt(at, row.key)"
              :selectable="row.kind === 'track' && !!row.trackId"
              :playable="row.kind === 'track' && !!row.trackId"
              :muted="!!row.missing"
@@ -367,38 +401,6 @@
       </template>
     </ListRow>
   </div>
-  </div>
-  <!-- The level above, only to be seen until it comes in: its levels (the open ones but the last)
-       and its rows, the level left among them closed. -->
-  <div :if="phone && levels().length > 0" class="page above" aria-hidden="true" inert>
-    <div class="tree">
-      <div :if="aboveLevels().length > 0" class="levels" :style="`--levels: ${aboveLevels().length}`">
-        <div :each="(row, at) in aboveLevels()" :key="row.key" class="level" :style="`--at: ${at}`">
-          <span class="back">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-          </span>
-          <ListRow kind="folder" :glyph="glyphOf(row)" :cover="rowCover(row)" :round="!!row.round" :label="rowLabel(row)" :meta="rowMeta(row)" expanded no-toggle />
-        </div>
-      </div>
-      <ListRow :each="row in above()"
-               :key="row.key"
-               :kind="row.kind === 'album' ? 'folder' : 'item'"
-               :glyph="glyphOf(row)"
-               :depth="0"
-               :label="rowLabel(row)"
-               :meta="rowMeta(row)"
-               :format="row.kind === 'track' ? (row.format ?? '') : ''"
-               :sub="rowSub(row)"
-               :cover="rowCover(row)"
-               :framed="!!row.framed"
-               :round="!!row.round"
-               :playing="row.kind === 'track' && row.trackId === playingId()"
-               :holds-playing="holdsPlaying(row)"
-               :muted="!!row.missing"
-               :current="row.key === levels().at(-1)?.key"
-               :row-id="aboveId(row.key)"
-               no-toggle />
-    </div>
   </div>
   </div>
 
@@ -501,14 +503,13 @@
   /* A computer: no pages, the tree in the library as it is. */
   .pages:not(.paging), .pages:not(.paging) > .page { display: contents; }
   /* A phone: the library as tall as its pane, its head on top, and under it the pages, each
-     scrolling on its own, in a row that snaps (as the panes do, views/workspace.html), right to
-     left: the level at its start, the level above at its left. */
+     scrolling on its own, in a row that snaps (as the panes do, views/workspace.html), left to
+     right: the top level first, the level in view last. */
   .library.paged { height: 100%; }
   .paging {
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
-    direction: rtl;
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
@@ -519,13 +520,14 @@
     flex: 0 0 100%;
     min-width: 0;
     overflow-y: auto;
-    direction: ltr;
     background: var(--mm-surface);
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
-  /* The line between the level above and the level, as between the panes. */
-  .paging > .above { border-right: var(--mm-border-width) solid var(--mm-border-strong); }
+  /* A page left behind keeps where it was scrolled, and does not move. */
+  .paging > .page:not(.current) { overflow-y: hidden; }
+  /* The line between a level and the next, as between the panes. */
+  .paging > .page:not(:last-child) { border-right: var(--mm-border-width) solid var(--mm-border-strong); }
   /* In a page the head is not over the levels: they stay at its top. */
   .paging .levels { top: 0; }
   /* A phone's open levels: they stay under the head while the level's list scrolls. */

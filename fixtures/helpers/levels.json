@@ -388,8 +388,8 @@
       ]
     },
     {
-      "name": "the level above the last open one: its rows, the folder left among them closed",
-      "fn": "levelAbove",
+      "name": "one panel per level: the top level, then what each open folder holds, the open folder among each panel's rows",
+      "fn": "levelPanels",
       "calls": [
         [
           [
@@ -470,102 +470,91 @@
           ],
           [
             {
-              "key": "folder:Jazz/Miles",
-              "kind": "album",
-              "album": "Jazz/Miles",
-              "label": "Miles",
-              "parentKey": "folder:Jazz",
-              "depth": 1,
-              "expanded": false
-            },
-            {
-              "key": "folder:Jazz/Monk",
-              "kind": "album",
-              "album": "Jazz/Monk",
-              "label": "Monk",
-              "parentKey": "folder:Jazz",
-              "depth": 1,
-              "expanded": false
-            },
-            {
-              "key": "track:jazz-intro",
-              "kind": "track",
-              "album": "",
-              "label": "jazz-intro",
-              "trackId": "jazz-intro",
-              "parentKey": "folder:Jazz",
-              "depth": 1
-            }
-          ]
-        ],
-        [
-          [
-            [
-              {
-                "key": "folder:Jazz",
-                "kind": "album",
-                "album": "Jazz",
-                "label": "Jazz",
-                "parentKey": null,
-                "depth": 0,
-                "expanded": true
-              },
-              {
-                "key": "track:jazz-intro",
-                "kind": "track",
-                "album": "",
-                "label": "jazz-intro",
-                "trackId": "jazz-intro",
-                "parentKey": "folder:Jazz",
-                "depth": 1
-              },
-              {
-                "key": "folder:Rock",
-                "kind": "album",
-                "album": "Rock",
-                "label": "Rock",
-                "parentKey": null,
-                "depth": 0,
-                "expanded": false
-              },
-              {
-                "key": "track:loose",
-                "kind": "track",
-                "album": "",
-                "label": "loose",
-                "trackId": "loose",
-                "parentKey": null,
-                "depth": 0
-              }
-            ]
-          ],
-          [
-            {
-              "key": "folder:Jazz",
-              "kind": "album",
-              "album": "Jazz",
-              "label": "Jazz",
               "parentKey": null,
-              "depth": 0,
-              "expanded": false
+              "rows": [
+                {
+                  "key": "folder:Jazz",
+                  "kind": "album",
+                  "album": "Jazz",
+                  "label": "Jazz",
+                  "parentKey": null,
+                  "depth": 0,
+                  "expanded": true
+                },
+                {
+                  "key": "folder:Rock",
+                  "kind": "album",
+                  "album": "Rock",
+                  "label": "Rock",
+                  "parentKey": null,
+                  "depth": 0,
+                  "expanded": false
+                },
+                {
+                  "key": "track:loose",
+                  "kind": "track",
+                  "album": "",
+                  "label": "loose",
+                  "trackId": "loose",
+                  "parentKey": null,
+                  "depth": 0
+                }
+              ]
             },
             {
-              "key": "folder:Rock",
-              "kind": "album",
-              "album": "Rock",
-              "label": "Rock",
-              "parentKey": null,
-              "depth": 0,
-              "expanded": false
+              "parentKey": "folder:Jazz",
+              "rows": [
+                {
+                  "key": "folder:Jazz/Miles",
+                  "kind": "album",
+                  "album": "Jazz/Miles",
+                  "label": "Miles",
+                  "parentKey": "folder:Jazz",
+                  "depth": 1,
+                  "expanded": true
+                },
+                {
+                  "key": "folder:Jazz/Monk",
+                  "kind": "album",
+                  "album": "Jazz/Monk",
+                  "label": "Monk",
+                  "parentKey": "folder:Jazz",
+                  "depth": 1,
+                  "expanded": false
+                },
+                {
+                  "key": "track:jazz-intro",
+                  "kind": "track",
+                  "album": "",
+                  "label": "jazz-intro",
+                  "trackId": "jazz-intro",
+                  "parentKey": "folder:Jazz",
+                  "depth": 1
+                }
+              ]
             },
             {
-              "key": "track:loose",
-              "kind": "track",
-              "album": "",
-              "label": "loose",
-              "trackId": "loose",
-              "parentKey": null,
-              "depth": 0
+              "parentKey": "folder:Jazz/Miles",
+              "rows": [
+                {
+                  "key": "track:so-what",
+                  "kind": "track",
+                  "album": "",
+                  "label": "so-what",
+                  "trackId": "so-what",
+                  "parentKey": "folder:Jazz/Miles",
+                  "depth": 2
+                },
+                {
+                  "key": "track:blue-in-green",
+                  "kind": "track",
+                  "album": "",
+                  "label": "blue-in-green",
+                  "trackId": "blue-in-green",
+                  "parentKey": "folder:Jazz/Miles",
+                  "depth": 2
+                }
+              ]
             }
           ]
         ],
@@ -592,7 +581,42 @@
               }
             ]
           ],
-          []
+          [
+            {
+              "parentKey": null,
+              "rows": [
+                {
+                  "key": "folder:Rock",
+                  "kind": "album",
+                  "album": "Rock",
+                  "label": "Rock",
+                  "parentKey": null,
+                  "depth": 0,
+                  "expanded": false
+                },
+                {
+                  "key": "track:loose",
+                  "kind": "track",
+                  "album": "",
+                  "label": "loose",
+                  "trackId": "loose",
+                  "parentKey": null,
+                  "depth": 0
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          [
+            []
+          ],
+          [
+            {
+              "parentKey": null,
+              "rows": []
+            }
+          ]
         ]
       ]
     }
