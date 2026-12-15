@@ -69,6 +69,10 @@ fn cases() -> Vec<Case> {
                     mb_recording_id: optional(case, "mbRecordingId"),
                     discogs_release_id: optional(case, "discogsReleaseId"),
                     jackbird_track_id: optional(case, "jackbirdTrackId"),
+                    key: optional(case, "key"),
+                    style: optional(case, "style"),
+                    replaygain_track_gain: optional(case, "replaygainTrackGain"),
+                    replaygain_track_peak: optional(case, "replaygainTrackPeak"),
                 },
                 cover: case["cover"].as_object().map(|cover| Cover {
                     data: fs::read(root().join(cover["file"].as_str().unwrap())).unwrap(),
@@ -181,6 +185,10 @@ fn every_field_at_once() {
         mb_recording_id: "4a7fea2e-545b-4c63-bc9a-9943cc3a29d7".into(),
         discogs_release_id: "1475007".into(),
         jackbird_track_id: "0f8e6c1a-2b3d-4e5f-8a9b-0c1d2e3f4a5b".into(),
+        key: "F#m".into(),
+        style: "Shoegaze; Dream Pop".into(),
+        replaygain_track_gain: "-7.25 dB".into(),
+        replaygain_track_peak: "0.988525".into(),
     };
     for case in writable() {
         let out = write(&case.bytes, &Edit::all(&wanted)).unwrap_or_else(|error| panic!("{}: {error}", case.name));

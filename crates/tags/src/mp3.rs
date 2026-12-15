@@ -28,6 +28,7 @@ fn reader_ids(version: Version, field: Field) -> &'static [&'static str] {
         (Version::V22, Field::Comment) => &["COM"],
         (Version::V22, Field::Lyrics) => &["ULT"],
         (Version::V22, Field::Bpm) => &["TBP"],
+        (Version::V22, Field::Key) => &["TKE"],
         (Version::V23, Field::Year) => &["TYER", "TDRC"],
         (Version::V24, Field::Year) => &["TDRC", "TYER"],
         (_, field) => &managed(field)[..1],
@@ -59,8 +60,12 @@ fn managed(field: Field) -> &'static [&'static str] {
         | Field::MbAlbumArtistId
         | Field::MbReleaseTrackId
         | Field::DiscogsReleaseId
-        | Field::JackbirdTrackId => &["TXXX"],
+        | Field::JackbirdTrackId
+        | Field::Style
+        | Field::ReplayGainTrackGain
+        | Field::ReplayGainTrackPeak => &["TXXX"],
         Field::MbRecordingId => &["UFID"],
+        Field::Key => &["TKEY"],
     }
 }
 
@@ -82,6 +87,10 @@ fn keyed(field: Field) -> Option<Key> {
         Field::MbRecordingId => Key::Owner("http://musicbrainz.org"),
         Field::DiscogsReleaseId => Key::Text("DISCOGS_RELEASE_ID"),
         Field::JackbirdTrackId => Key::Text("jackbird track_id"),
+        Field::Style => Key::Text("STYLE"),
+        // As foobar2000 and Picard write them (read without case: beets writes them lower).
+        Field::ReplayGainTrackGain => Key::Text("REPLAYGAIN_TRACK_GAIN"),
+        Field::ReplayGainTrackPeak => Key::Text("REPLAYGAIN_TRACK_PEAK"),
         _ => return None,
     })
 }
@@ -232,6 +241,10 @@ fn fields_of(version: Version, unsynchronised: bool, frames: &[Frame]) -> Fields
         mb_recording_id: text(Field::MbRecordingId),
         discogs_release_id: text(Field::DiscogsReleaseId),
         jackbird_track_id: text(Field::JackbirdTrackId),
+        key: text(Field::Key),
+        style: text(Field::Style),
+        replaygain_track_gain: text(Field::ReplayGainTrackGain),
+        replaygain_track_peak: text(Field::ReplayGainTrackPeak),
     }
 }
 

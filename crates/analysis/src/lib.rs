@@ -2,7 +2,7 @@
 //! (RECORD/2026-12-15.song-classification.WIP.md, 1b):
 //!
 //! - its **tempo** ([`tempo`]): the onsets' strength over time (spectral flux), its autocorrelation,
-//!   60 to 200 BPM, the tempo nearest 120 preferred when the half or the double fit as well;
+//!   60 to 200 BPM, the tempo nearest 135 preferred when the half or the double fit as well;
 //! - its **key** ([`key`]): a chromagram (the spectrum folded into 12 semitones), matched against
 //!   Krumhansl and Kessler's major and minor profiles, and its place on the Camelot wheel;
 //! - its **loudness**: EBU R128's integrated loudness, loudness range and true peak, and the
@@ -14,9 +14,12 @@
 //! and [`Analyser::finish`] gives the [`Analysis`]. The tempo and the key are read from its first
 //! [`ANALYSED_SECONDS`], the loudness from the whole song. With the `decode` feature,
 //! [`analyse_file`] decodes a file and analyses it.
+//!
+//! [`mirror`] keeps a folder's results in `.meta/analysis/`, and says what its songs' tags lack.
 
 mod decimate;
 mod key;
+pub mod mirror;
 mod spectrum;
 mod tempo;
 

@@ -735,6 +735,10 @@ fn fields_and_edits_by_field() {
         mb_recording_id: "mc".into(),
         discogs_release_id: "dr".into(),
         jackbird_track_id: "jt".into(),
+        key: "Am".into(),
+        style: "s".into(),
+        replaygain_track_gain: "-1.00 dB".into(),
+        replaygain_track_peak: "1.000000".into(),
     };
     let edit = Edit::all(&fields);
     for field in Field::ALL {

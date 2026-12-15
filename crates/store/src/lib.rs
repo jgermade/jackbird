@@ -183,6 +183,8 @@ impl From<&FieldsJson> for Fields {
             mb_recording_id: fields.mb_recording_id.clone(),
             discogs_release_id: fields.discogs_release_id.clone(),
             jackbird_track_id: fields.jackbird_track_id.clone(),
+            // Key, style and ReplayGain: not kept by the library yet (1d).
+            ..Fields::default()
         }
     }
 }
@@ -1299,6 +1301,11 @@ impl Library {
             mb_recording_id: layer.mb_recording_id.clone(),
             discogs_release_id: layer.discogs_release_id.clone(),
             jackbird_track_id: layer.jackbird_track_id.clone(),
+            // Key, style and ReplayGain: no layer has them yet (1d), left as the file has them.
+            key: None,
+            style: None,
+            replaygain_track_gain: None,
+            replaygain_track_peak: None,
             cover: match &layer.cover {
                 None => CoverEdit::Keep,
                 Some(CoverLayer::Remove) => CoverEdit::Remove,

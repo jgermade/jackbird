@@ -87,12 +87,21 @@ pub enum Field {
     DiscogsReleaseId,
     /// jackbird's own identity of the song, given once (`TXXX:jackbird track_id`, `JACKBIRD_TRACK_ID`).
     JackbirdTrackId,
+    /// The musical key, as DJ programs write it (`Am`, `F#`, or Camelot's `8A`): ID3's `TKEY`,
+    /// Vorbis' `INITIALKEY`, MP4's `----:com.apple.iTunes:initialkey`.
+    Key,
+    /// The styles, finer than the genres (Discogs' "Deep House"), several joined by `;`: one
+    /// `STYLE` each in FLAC, `TXXX:STYLE` and `----:com.apple.iTunes:STYLE` one text.
+    Style,
+    /// ReplayGain's track gain, `-7.25 dB`: `REPLAYGAIN_TRACK_GAIN` (`TXXX:` and `----:` alike).
+    ReplayGainTrackGain,
+    /// ReplayGain's track peak, `0.988525` (full scale 1): `REPLAYGAIN_TRACK_PEAK`.
+    ReplayGainTrackPeak,
 }
 
 impl Field {
-    /// Every field, in the wire's order (`crates/tags-wasm`): the six the
-    /// engine started with, then those added after them.
-    pub const ALL: [Field; 20] = [
+    /// Every field: the wire's ([`Field::WIRE`]), then those the web app does not edit.
+    pub const ALL: [Field; 24] = [
         Field::Title,
         Field::Artist,
         Field::Album,
@@ -113,7 +122,23 @@ impl Field {
         Field::MbRecordingId,
         Field::DiscogsReleaseId,
         Field::JackbirdTrackId,
+        Field::Key,
+        Field::Style,
+        Field::ReplayGainTrackGain,
+        Field::ReplayGainTrackPeak,
     ];
+
+    /// The fields on the wire (`crates/tags-wasm`), in its order: the six the engine started with,
+    /// then those added after them.
+    pub const WIRE: [Field; 20] = {
+        let mut wire = [Field::Title; 20];
+        let mut index = 0;
+        while index < 20 {
+            wire[index] = Field::ALL[index];
+            index += 1;
+        }
+        wire
+    };
 }
 
 /// The fields as text, as jackbird's `TrackMetadata` holds them. An
@@ -161,6 +186,14 @@ pub struct Fields {
     pub discogs_release_id: String,
     /// jackbird's own identity of the song, given once (`TXXX:jackbird track_id`, `JACKBIRD_TRACK_ID`).
     pub jackbird_track_id: String,
+    /// The musical key (`TKEY`, `INITIALKEY`, `----:com.apple.iTunes:initialkey`).
+    pub key: String,
+    /// The styles, several joined by [`GENRE_SEPARATOR`]: FLAC's every `STYLE`.
+    pub style: String,
+    /// ReplayGain's track gain (`REPLAYGAIN_TRACK_GAIN`).
+    pub replaygain_track_gain: String,
+    /// ReplayGain's track peak (`REPLAYGAIN_TRACK_PEAK`).
+    pub replaygain_track_peak: String,
 }
 
 impl Fields {
@@ -187,6 +220,10 @@ impl Fields {
             Field::MbRecordingId => &self.mb_recording_id,
             Field::DiscogsReleaseId => &self.discogs_release_id,
             Field::JackbirdTrackId => &self.jackbird_track_id,
+            Field::Key => &self.key,
+            Field::Style => &self.style,
+            Field::ReplayGainTrackGain => &self.replaygain_track_gain,
+            Field::ReplayGainTrackPeak => &self.replaygain_track_peak,
         }
     }
 
@@ -212,6 +249,10 @@ impl Fields {
             Field::MbRecordingId => self.mb_recording_id = value,
             Field::DiscogsReleaseId => self.discogs_release_id = value,
             Field::JackbirdTrackId => self.jackbird_track_id = value,
+            Field::Key => self.key = value,
+            Field::Style => self.style = value,
+            Field::ReplayGainTrackGain => self.replaygain_track_gain = value,
+            Field::ReplayGainTrackPeak => self.replaygain_track_peak = value,
         }
     }
 }
@@ -323,6 +364,14 @@ pub struct Edit {
     pub discogs_release_id: Option<String>,
     /// The new jackbird track id.
     pub jackbird_track_id: Option<String>,
+    /// The new key.
+    pub key: Option<String>,
+    /// The new styles, several joined by `;`.
+    pub style: Option<String>,
+    /// The new ReplayGain track gain.
+    pub replaygain_track_gain: Option<String>,
+    /// The new ReplayGain track peak.
+    pub replaygain_track_peak: Option<String>,
     /// What happens to the cover.
     pub cover: CoverEdit,
 }
@@ -351,6 +400,10 @@ impl Edit {
             mb_recording_id: Some(fields.mb_recording_id.clone()),
             discogs_release_id: Some(fields.discogs_release_id.clone()),
             jackbird_track_id: Some(fields.jackbird_track_id.clone()),
+            key: Some(fields.key.clone()),
+            style: Some(fields.style.clone()),
+            replaygain_track_gain: Some(fields.replaygain_track_gain.clone()),
+            replaygain_track_peak: Some(fields.replaygain_track_peak.clone()),
             cover: CoverEdit::Keep,
         }
     }
@@ -378,6 +431,10 @@ impl Edit {
             Field::MbRecordingId => self.mb_recording_id.as_deref(),
             Field::DiscogsReleaseId => self.discogs_release_id.as_deref(),
             Field::JackbirdTrackId => self.jackbird_track_id.as_deref(),
+            Field::Key => self.key.as_deref(),
+            Field::Style => self.style.as_deref(),
+            Field::ReplayGainTrackGain => self.replaygain_track_gain.as_deref(),
+            Field::ReplayGainTrackPeak => self.replaygain_track_peak.as_deref(),
         }
     }
 }
@@ -504,8 +561,8 @@ pub fn write_head(head: &[u8], layout: &FileLayout, edit: &Edit) -> Result<Splic
     let mut changes = Vec::new();
     for field in Field::ALL {
         if let Some(value) = edit.get(field).filter(|value| *value != current.fields.get(field)) {
-            // Genres as they read back: each trimmed, joined by `; `.
-            let value = if field == Field::Genre {
+            // Genres and styles as they read back: each trimmed, joined by `; `.
+            let value = if matches!(field, Field::Genre | Field::Style) {
                 genre::joined(value)
             } else {
                 value.to_owned()
