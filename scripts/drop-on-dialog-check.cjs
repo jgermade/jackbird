@@ -11,6 +11,9 @@
 // Needs the release service built with the page (`npm run build`, then `cargo build --release -p
 // jackbird-service`) and Playwright with its Chromium (`npm i --no-save playwright`, `npx playwright
 // install chromium`). A real drag from the desktop is the hand check.
+//
+// Its home (the service's data and the songs) goes once done; KEEP=1 keeps it, SHOTS=<folder> keeps the
+// screenshots elsewhere.
 
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -221,7 +224,7 @@ async function console_(method, route, body) {
 
     // A drag that leaves: the placeholder over the dialog, then gone; the list as it was.
     seen = await dropOn("dialog.modal[open]", files.more, { drop: false });
-    await page.screenshot({ path: path.join(home, "over-dialog.png") });
+    await page.screenshot({ path: path.join(shots, "over-dialog.png") });
     check("over the open dialog, the placeholder goes over it", seen.zone && seen.lifted, JSON.stringify(seen));
     await wait(300);
     check("left without a drop: gone", (await page.locator(".drop-zone").count()) === 0);
@@ -245,8 +248,13 @@ async function console_(method, route, body) {
     console.log(results.every(Boolean) ? "ALL OK" : `${results.filter((ok) => !ok).length} FAILED`);
   } finally {
     await browser.close();
+    const gone = new Promise((resolve) => (service.exitCode !== null ? resolve() : service.once("exit", resolve)));
     service.kill();
     sink.kill();
+    await Promise.race([gone, wait(5000)]);
+    // Its home goes (a library of songs, some 100 MB), unless kept to look into (KEEP).
+    if (process.env.KEEP) console.log(`kept: ${home}`);
+    else fs.rmSync(home, { recursive: true, force: true });
   }
 })().catch((error) => {
   console.error(error);
