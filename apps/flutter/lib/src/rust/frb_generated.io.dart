@@ -101,6 +101,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView dco_decode_box_autoadd_chosen_view(dynamic raw);
 
   @protected
+  Classification dco_decode_box_autoadd_classification(dynamic raw);
+
+  @protected
   CopyView dco_decode_box_autoadd_copy_view(dynamic raw);
 
   @protected
@@ -318,6 +321,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView dco_decode_chosen_view(dynamic raw);
+
+  @protected
+  Classification dco_decode_classification(dynamic raw);
 
   @protected
   ClosedRoot dco_decode_closed_root(dynamic raw);
@@ -729,6 +735,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView? dco_decode_opt_box_autoadd_chosen_view(dynamic raw);
+
+  @protected
+  Classification? dco_decode_opt_box_autoadd_classification(dynamic raw);
 
   @protected
   CoverState? dco_decode_opt_box_autoadd_cover_state(dynamic raw);
@@ -1199,6 +1208,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView sse_decode_box_autoadd_chosen_view(SseDeserializer deserializer);
 
   @protected
+  Classification sse_decode_box_autoadd_classification(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CopyView sse_decode_box_autoadd_copy_view(SseDeserializer deserializer);
 
   @protected
@@ -1444,6 +1458,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView sse_decode_chosen_view(SseDeserializer deserializer);
+
+  @protected
+  Classification sse_decode_classification(SseDeserializer deserializer);
 
   @protected
   ClosedRoot sse_decode_closed_root(SseDeserializer deserializer);
@@ -1893,6 +1910,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView? sse_decode_opt_box_autoadd_chosen_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Classification? sse_decode_opt_box_autoadd_classification(
     SseDeserializer deserializer,
   );
 
@@ -2447,6 +2469,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_classification(
+    Classification self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_copy_view(
     CopyView self,
     SseSerializer serializer,
@@ -2817,6 +2845,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_chosen_view(ChosenView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_classification(Classification self, SseSerializer serializer);
 
   @protected
   void sse_encode_closed_root(ClosedRoot self, SseSerializer serializer);
@@ -3370,6 +3401,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_chosen_view(
     ChosenView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_classification(
+    Classification? self,
     SseSerializer serializer,
   );
 

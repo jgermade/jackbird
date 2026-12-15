@@ -10,6 +10,7 @@
 //! root is closed.
 
 mod account;
+mod classify;
 mod delete;
 mod dialog;
 mod drops;
@@ -32,6 +33,7 @@ mod tests;
 mod verify;
 
 pub use account::{AccountAct, AccountView, KeyInfo, Me, Profile, SessionInfo, SignInStep, TokenUse};
+pub use classify::{ClassifiedFound, ToClassify};
 pub use delete::DeleteWay;
 pub use dialog::{DialogTab, DialogView};
 pub use drops::{
@@ -947,6 +949,15 @@ pub enum Effect {
         /// The files.
         paths: Vec<String>,
     },
+    /// These songs classified (RECORD/2026-12-15.song-classification.WIP.md, 1d): analysed where
+    /// `.meta/analysis/` has no analysis of their audio, the tags they lack filled.
+    /// [`Outcome::Classified`] in batches, the last one `done`.
+    Classify {
+        /// The root.
+        root: String,
+        /// The songs, with their audio's checksum.
+        songs: Vec<ToClassify>,
+    },
     /// The root is closed: nothing under it can be reached any more. No outcome is waited for.
     Release {
         /// The root.
@@ -1204,6 +1215,16 @@ pub enum Outcome {
         /// The files summed.
         sums: Vec<SumFound>,
         /// The files that could not be read (tried again one at a time).
+        #[serde(default)]
+        unread: Vec<Unread>,
+    },
+    /// A batch of the songs classified.
+    Classified {
+        /// The last batch.
+        done: bool,
+        /// The songs classified.
+        songs: Vec<ClassifiedFound>,
+        /// The songs that could not be (not read, not analysed, not written), and why.
         #[serde(default)]
         unread: Vec<Unread>,
     },
@@ -1628,6 +1649,10 @@ enum Kind {
         run: u64,
         step: verify::Step,
     },
+    /// The classifier's, for its run.
+    Classify {
+        run: u64,
+    },
     /// The account's, its server's address the wait's root.
     Account(account::Step, Option<u64>),
     /// The people panel's, its server's address the wait's root.
@@ -1699,6 +1724,9 @@ pub struct Library {
     duplicates: duplicates::Asked,
     /// The verifier's run on the root in front, the last run's id, and whether a save is under way.
     verifier: Option<verify::Run>,
+    /// The classifier's run, and the roots it has classified (by id and generation).
+    classifier: Option<classify::Run>,
+    classified: HashSet<(String, u32)>,
     next_run: u64,
     saving: bool,
     /// The save under way, and which of its files is being written.
@@ -1758,6 +1786,8 @@ impl Library {
             search_sent: None,
             duplicates: duplicates::Asked::default(),
             verifier: None,
+            classifier: None,
+            classified: HashSet::new(),
             next_run: 0,
             saving: false,
             save: None,
@@ -1810,6 +1840,7 @@ impl Library {
             Input::Done(done) => self.done(done, &mut requests),
         }
         self.check_verifier(&mut requests);
+        self.check_classifier(&mut requests);
         self.keep(&mut requests);
         Output {
             requests,
@@ -2175,7 +2206,9 @@ impl Library {
         // A bulk scan answers in batches: waited for until its last.
         let last = !matches!(
             done.outcome,
-            Outcome::Tags { done: false, .. } | Outcome::Sums { done: false, .. }
+            Outcome::Tags { done: false, .. }
+                | Outcome::Sums { done: false, .. }
+                | Outcome::Classified { done: false, .. }
         );
         let wait = if last {
             self.waiting.remove(&done.id)
@@ -2242,6 +2275,7 @@ impl Library {
             }
             (Kind::Resync, outcome) => self.resynced(&root, outcome, requests),
             (Kind::Verify { run, step }, outcome) => self.verifier_done(run, step, outcome, requests),
+            (Kind::Classify { run }, outcome) => self.classifier_done(run, outcome, requests),
             _ if stale => {}
             (Kind::Meta, Outcome::Meta { text, older }) => self.meta_read(&root, text, older, requests),
             (Kind::Walk, Outcome::Walked { files }) => {
@@ -2360,6 +2394,7 @@ impl Library {
                     metadata: stored.metadata.clone(),
                     audio: stored.audio.clone().flatten(),
                     pending: None,
+                    classification: None,
                 }
             })
             .collect();

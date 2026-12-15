@@ -2129,6 +2129,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Classification dco_decode_box_autoadd_classification(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_classification(raw);
+  }
+
+  @protected
   CopyView dco_decode_box_autoadd_copy_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_copy_view(raw);
@@ -2601,6 +2607,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       columns: dco_decode_list_lookup_field(arr[3]),
       ids: dco_decode_list_lookup_field(arr[4]),
       unpaired: dco_decode_u_32(arr[5]),
+    );
+  }
+
+  @protected
+  Classification dco_decode_classification(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return Classification(
+      bpm: dco_decode_opt_box_autoadd_f_64(arr[0]),
+      key: dco_decode_opt_String(arr[1]),
+      camelot: dco_decode_opt_String(arr[2]),
+      style: dco_decode_opt_String(arr[3]),
+      loudness: dco_decode_opt_box_autoadd_f_64(arr[4]),
+      replayGain: dco_decode_opt_box_autoadd_f_64(arr[5]),
+      truePeak: dco_decode_opt_box_autoadd_f_64(arr[6]),
+      energy: dco_decode_opt_box_autoadd_f_64(arr[7]),
+      brightness: dco_decode_opt_box_autoadd_f_64(arr[8]),
+      onsets: dco_decode_opt_box_autoadd_f_64(arr[9]),
     );
   }
 
@@ -4342,6 +4368,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Classification? dco_decode_opt_box_autoadd_classification(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_classification(raw);
+  }
+
+  @protected
   CoverState? dco_decode_opt_box_autoadd_cover_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_cover_state(raw);
@@ -5606,8 +5638,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Track dco_decode_track(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return Track(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -5621,6 +5653,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: dco_decode_track_metadata(arr[9]),
       audio: dco_decode_opt_box_autoadd_audio_props(arr[10]),
       pending: dco_decode_opt_box_autoadd_bool(arr[11]),
+      classification: dco_decode_opt_box_autoadd_classification(arr[12]),
     );
   }
 
@@ -6126,6 +6159,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChosenView sse_decode_box_autoadd_chosen_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_chosen_view(deserializer));
+  }
+
+  @protected
+  Classification sse_decode_box_autoadd_classification(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_classification(deserializer));
   }
 
   @protected
@@ -6638,6 +6679,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       columns: var_columns,
       ids: var_ids,
       unpaired: var_unpaired,
+    );
+  }
+
+  @protected
+  Classification sse_decode_classification(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_bpm = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_key = sse_decode_opt_String(deserializer);
+    var var_camelot = sse_decode_opt_String(deserializer);
+    var var_style = sse_decode_opt_String(deserializer);
+    var var_loudness = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_replayGain = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_truePeak = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_energy = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_brightness = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_onsets = sse_decode_opt_box_autoadd_f_64(deserializer);
+    return Classification(
+      bpm: var_bpm,
+      key: var_key,
+      camelot: var_camelot,
+      style: var_style,
+      loudness: var_loudness,
+      replayGain: var_replayGain,
+      truePeak: var_truePeak,
+      energy: var_energy,
+      brightness: var_brightness,
+      onsets: var_onsets,
     );
   }
 
@@ -8956,6 +9024,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Classification? sse_decode_opt_box_autoadd_classification(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_classification(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   CoverState? sse_decode_opt_box_autoadd_cover_state(
     SseDeserializer deserializer,
   ) {
@@ -10691,6 +10772,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_metadata = sse_decode_track_metadata(deserializer);
     var var_audio = sse_decode_opt_box_autoadd_audio_props(deserializer);
     var var_pending = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_classification = sse_decode_opt_box_autoadd_classification(
+      deserializer,
+    );
     return Track(
       id: var_id,
       name: var_name,
@@ -10704,6 +10788,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: var_metadata,
       audio: var_audio,
       pending: var_pending,
+      classification: var_classification,
     );
   }
 
@@ -11242,6 +11327,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_chosen_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_classification(
+    Classification self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_classification(self, serializer);
   }
 
   @protected
@@ -11854,6 +11948,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_lookup_field(self.columns, serializer);
     sse_encode_list_lookup_field(self.ids, serializer);
     sse_encode_u_32(self.unpaired, serializer);
+  }
+
+  @protected
+  void sse_encode_classification(
+    Classification self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_f_64(self.bpm, serializer);
+    sse_encode_opt_String(self.key, serializer);
+    sse_encode_opt_String(self.camelot, serializer);
+    sse_encode_opt_String(self.style, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.loudness, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.replayGain, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.truePeak, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.energy, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.brightness, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.onsets, serializer);
   }
 
   @protected
@@ -13845,6 +13957,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_classification(
+    Classification? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_classification(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_cover_state(
     CoverState? self,
     SseSerializer serializer,
@@ -15283,6 +15408,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_track_metadata(self.metadata, serializer);
     sse_encode_opt_box_autoadd_audio_props(self.audio, serializer);
     sse_encode_opt_box_autoadd_bool(self.pending, serializer);
+    sse_encode_opt_box_autoadd_classification(self.classification, serializer);
   }
 
   @protected

@@ -11,6 +11,9 @@ jackbird-ui-engine = { path = "../ui-engine" }
 jackbird-core = { path = "../core" }
 jackbird-api = { path = "../api" }
 jackbird-tags = { path = "../tags" }
+# A folder's songs classified (the `Classify` effect: RECORD/2026-12-15.song-classification.WIP.md,
+# 1d): decoded, analysed, mirrored in `.meta/analysis/` and their tags filled. Pure Rust.
+jackbird-analysis = { path = "../analysis", features = ["folder"] }
 getrandom = "=0.3.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "=1.0.145"

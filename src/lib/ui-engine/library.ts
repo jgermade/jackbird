@@ -28,14 +28,71 @@
 
 import { $batch, $reactive, $toRaw } from "jq79";
 import type { Levels } from "../../helpers/levels";
-import type { Crumb, GroupingMode, ListCard, LibraryView, MetaRecord, MetaSnapshot, RootSource, RootWorkspace, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type {
+  Crumb,
+  GroupingMode,
+  ListCard,
+  LibraryView,
+  MetaRecord,
+  MetaSnapshot,
+  RootSource,
+  RootWorkspace,
+  Track,
+  TrackMetadata,
+  WizardTreeRow,
+} from "../../types";
 import { Opaque } from "../opaque";
-import { coverAt, coverFrom, coversIn, internSnapshot, keepCover, writeCovers } from "../covers";
+import {
+  coverAt,
+  coverFrom,
+  coversIn,
+  internSnapshot,
+  keepCover,
+  writeCovers,
+} from "../covers";
 import { library } from "../library";
 import { readMetaSnapshot, writeMetaSnapshot } from "../meta";
 import { engineText } from "./text";
 import { say } from "./index";
-import type { AccountView, AlbumView, MineView, PeopleView, ServerView, Caps, Candidate, ChosenView, CoverState, LookupField, LookupSource, DeleteWay, DialogView, DropReport, DropSongView, DropTarget, TargetKind, Kept, PlaylistDialogView, ReadPlan, RenamePlan, LibraryEffect, LibraryInput, LibraryIntent, LibraryOutcome, LibraryOutput, LibraryPatch, Preferences, MenuAct, MenuItem, Notice, PlayerAct, QueueView, SaveItem, Scope, ScopeView, SearchView } from "./library-wire";
+import type {
+  AccountView,
+  AlbumView,
+  MineView,
+  PeopleView,
+  ServerView,
+  Caps,
+  Candidate,
+  ChosenView,
+  CoverState,
+  LookupField,
+  LookupSource,
+  DeleteWay,
+  DialogView,
+  DropReport,
+  DropSongView,
+  DropTarget,
+  TargetKind,
+  Kept,
+  PlaylistDialogView,
+  ReadPlan,
+  RenamePlan,
+  LibraryEffect,
+  LibraryInput,
+  LibraryIntent,
+  LibraryOutcome,
+  LibraryOutput,
+  LibraryPatch,
+  Preferences,
+  MenuAct,
+  MenuItem,
+  Notice,
+  PlayerAct,
+  QueueView,
+  SaveItem,
+  Scope,
+  ScopeView,
+  SearchView,
+} from "./library-wire";
 import { doneWriting, writingFile } from "../progress";
 import { showToast } from "../toast";
 import { ui } from "../ui";
@@ -79,13 +136,17 @@ let engine: Promise<Send> | null = null;
 let ready: Send | null = null;
 
 /** Keeps the sessions' tokens the desktop app's engine was given by a server. */
-let keepTokens: (tokens: { server: string; token: string | null }[]) => void = () => undefined;
+let keepTokens: (
+  tokens: { server: string; token: string | null }[],
+) => void = () => undefined;
 
 /** The roots whose effects the desktop app runs (desktop folders), by id. */
 const nativeRoots = new Set<string>();
 
 function started(): Promise<Send> {
-  engine ??= (native ? startNative() : startWasm()).then((send) => (ready = send));
+  engine ??= (native ? startNative() : startWasm()).then(
+    (send) => (ready = send),
+  );
   return engine;
 }
 
@@ -97,7 +158,10 @@ async function startWasm(): Promise<Send> {
 
 /** The desktop app's engine: emptied (a page started again has none of the sources it had), then listened to. */
 async function startNative(): Promise<Send> {
-  const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
+  const [{ invoke }, { listen }] = await Promise.all([
+    import("@tauri-apps/api/core"),
+    import("@tauri-apps/api/event"),
+  ]);
   let next = 1;
   const pending = new Map<number, { sent: Sent; done: () => void }>();
   const receive = (sent: Sent): Promise<void> =>
@@ -118,7 +182,10 @@ async function startNative(): Promise<Send> {
   keepTokens = (tokens) => {
     for (const { server, token } of tokens) serviceAt(server).setToken(token);
   };
-  await listen<Sent>("ui-engine://library", (event) => void receive(event.payload));
+  await listen<Sent>(
+    "ui-engine://library",
+    (event) => void receive(event.payload),
+  );
   // A listener may not write a folder's `.meta/` (S3).
   const { can } = await import("../account");
   let told: boolean | null = null;
@@ -127,7 +194,8 @@ async function startNative(): Promise<Send> {
     const may = can("editor");
     if (may !== told) void invoke("library_may_write", { may: (told = may) });
   });
-  return (input) => invoke<Sent>("library_input", { input: engineText(input) }).then(receive);
+  return (input) =>
+    invoke<Sent>("library_input", { input: engineText(input) }).then(receive);
 }
 
 /**
@@ -138,12 +206,23 @@ export const shelf = $reactive({
   root: null as string | null,
   rows: new Opaque<WizardTreeRow[]>([]),
   levels: new Opaque<Levels>({ open: [], rows: [] }),
-  scope: new Opaque<ScopeView>({ label: "", trackIds: [], ordered: false, whole: true }),
+  scope: new Opaque<ScopeView>({
+    label: "",
+    trackIds: [],
+    ordered: false,
+    whole: true,
+  }),
   crumbs: new Opaque<Crumb[]>([]),
   albums: new Opaque<AlbumView[]>([]),
   lists: new Opaque<ListCard[]>([]),
   /** What the search finds (library/find.rs). */
-  found: new Opaque<SearchView>({ query: "", artists: [], albums: [], results: [], total: 0 })
+  found: new Opaque<SearchView>({
+    query: "",
+    artists: [],
+    albums: [],
+    results: [],
+    total: 0,
+  }),
 });
 
 /**
@@ -160,7 +239,7 @@ export const editor = $reactive({
   bpms: {} as Record<string, string>,
   varied: [] as string[],
   /** How the Delete tab deletes them (library/delete.rs). */
-  way: "list" as DeleteWay
+  way: "list" as DeleteWay,
 });
 
 /** The selection dialog's Rename tab as the engine works it out (library/rename.rs), while it shows. */
@@ -171,7 +250,7 @@ export const renaming = $reactive({
   runnable: false,
   count: 0,
   readCount: 0,
-  example: ""
+  example: "",
 });
 
 /**
@@ -187,7 +266,7 @@ export const playlistForm = $reactive({
   hint: "",
   title: "",
   busy: false,
-  ready: false
+  ready: false,
 });
 
 /** The drop's placeholder and dialog as the engine keeps them (library/drops.rs); the patterns typed and the upload's bytes are the page's (lib/dropping.ts). */
@@ -209,14 +288,16 @@ export const drops = $reactive({
   bytesDone: 0,
   bytesTotal: 0,
   report: null as DropReport | null,
-  error: ""
+  error: "",
 });
 
 /** "Copy to…" as the engine keeps it: the other tabs, each with what it is or why it cannot take songs. */
 export const copying = $reactive({
   open: false,
   label: "",
-  tabs: new Opaque<{ id: string; label: string; kind: TargetKind | null; why: string }[]>([])
+  tabs: new Opaque<
+    { id: string; label: string; kind: TargetKind | null; why: string }[]
+  >([]),
 });
 
 /** The album lookup as the engine keeps it (library/lookup.rs); its requests are the page's (lib/lookup.ts). */
@@ -244,13 +325,17 @@ export const lookup = $reactive({
   chosen: null as Opaque<ChosenView> | null,
   fields: [] as LookupField[],
   cover: { state: null as CoverState | null, dataUrl: "", on: false },
-  count: 0
+  count: 0,
 });
 
 type Fetch = Extract<LibraryEffect, { type: "fetch" | "fetchCover" }>;
 
 /** Asks a database (or the Cover Art Archive): lib/lookup.ts. */
-let fetcher: (effect: Fetch) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+let fetcher: (effect: Fetch) => Promise<LibraryOutcome> = async () => ({
+  type: "failed",
+  code: "unsupported",
+  message: "",
+});
 
 export function onFetch(run: (effect: Fetch) => Promise<LibraryOutcome>): void {
   fetcher = run;
@@ -259,9 +344,15 @@ export function onFetch(run: (effect: Fetch) => Promise<LibraryOutcome>): void {
 type Service = Extract<LibraryEffect, { type: "service" | "passkey" }>;
 
 /** Speaks to a server's API through its client, which holds the session (or asks the browser for a passkey): lib/account.ts. */
-let servicer: (effect: Service) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+let servicer: (effect: Service) => Promise<LibraryOutcome> = async () => ({
+  type: "failed",
+  code: "unsupported",
+  message: "",
+});
 
-export function onService(run: (effect: Service) => Promise<LibraryOutcome>): void {
+export function onService(
+  run: (effect: Service) => Promise<LibraryOutcome>,
+): void {
   servicer = run;
 }
 
@@ -291,7 +382,11 @@ export function onPeople(follow: (view: PeopleView) => void): void {
   peopleFollower = follow;
 }
 
-export function onAccount(follow: (view: AccountView) => void, signedIn: (done: boolean) => void, reload?: () => void): void {
+export function onAccount(
+  follow: (view: AccountView) => void,
+  signedIn: (done: boolean) => void,
+  reload?: () => void,
+): void {
   accountFollower = follow;
   signInFollower = signedIn;
   if (reload) reloader = reload;
@@ -300,16 +395,25 @@ export function onAccount(follow: (view: AccountView) => void, signedIn: (done: 
 type Land = Extract<LibraryEffect, { type: "copyIn" | "sendStaged" }>;
 
 /** Lands a song (or sends an iPod what was staged): lib/dropping.ts, whose bytes and uploads they are. */
-let lander: (effect: Land) => Promise<LibraryOutcome> = async () => ({ type: "failed", code: "unsupported", message: "" });
+let lander: (effect: Land) => Promise<LibraryOutcome> = async () => ({
+  type: "failed",
+  code: "unsupported",
+  message: "",
+});
 
 export function onLand(run: (effect: Land) => Promise<LibraryOutcome>): void {
   lander = run;
 }
 
 /** Follows files renamed outside the engine's own state (the track the player holds: lib/rename.ts). */
-let follower: (root: string, renames: ReadonlyMap<string, string>) => void = () => undefined;
+let follower: (
+  root: string,
+  renames: ReadonlyMap<string, string>,
+) => void = () => undefined;
 
-export function onRenamed(follow: (root: string, renames: ReadonlyMap<string, string>) => void): void {
+export function onRenamed(
+  follow: (root: string, renames: ReadonlyMap<string, string>) => void,
+): void {
   follower = follow;
 }
 
@@ -335,14 +439,20 @@ export function onKeepPlayback(keep: (saved: string) => void): void {
 /** The preferences the engine says to keep and apply (lib/preferences.ts), each listener in turn. */
 const preferenceFollowers: ((preferences: Preferences) => void)[] = [];
 
-export function onPreferences(follow: (preferences: Preferences) => void): void {
+export function onPreferences(
+  follow: (preferences: Preferences) => void,
+): void {
   preferenceFollowers.push(follow);
 }
 
 /** Keeps the session where the host keeps it (lib/session.ts): each root with its handle and grouping. */
-let keeper: (session: Session<FileSystemDirectoryHandle | string>) => void = () => undefined;
+let keeper: (
+  session: Session<FileSystemDirectoryHandle | string>,
+) => void = () => undefined;
 
-export function onKeep(keep: (session: Session<FileSystemDirectoryHandle | string>) => void): void {
+export function onKeep(
+  keep: (session: Session<FileSystemDirectoryHandle | string>) => void,
+): void {
   keeper = keep;
 }
 
@@ -352,7 +462,11 @@ function keepSession(kept: Kept): void {
   for (const root of kept.roots) {
     const keep = held.get(root.id);
     if (!keep) continue;
-    roots.push({ ...root, handle: keep.source.saved, groupingMode: keep.groupingMode });
+    roots.push({
+      ...root,
+      handle: keep.source.saved,
+      groupingMode: keep.groupingMode,
+    });
   }
   keeper({ roots, activeRootId: kept.activeRootId });
 }
@@ -389,7 +503,8 @@ export function flushNow(): void {
   for (const done of after) done();
 }
 
-const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+const same = (left: unknown, right: unknown): boolean =>
+  JSON.stringify(left) === JSON.stringify(right);
 
 function apply(patch: LibraryPatch): void {
   switch (patch.part) {
@@ -417,7 +532,7 @@ function apply(patch: LibraryPatch): void {
           expandedDiscs: [],
           activeRowKey: view.activeRowKey,
           view: view.view,
-          playlists: []
+          playlists: [],
         };
         roots.push({
           ...base,
@@ -431,11 +546,15 @@ function apply(patch: LibraryPatch): void {
           // The engine's own; the same
           // arrays when nothing changed, so a view comparing them is not woken.
           view: view.view,
-          expandedAlbums: same(base.expandedAlbums, view.expandedAlbums) ? base.expandedAlbums : view.expandedAlbums,
+          expandedAlbums: same(base.expandedAlbums, view.expandedAlbums)
+            ? base.expandedAlbums
+            : view.expandedAlbums,
           activeRowKey: view.activeRowKey,
-          selectedTrackIds: same(base.selectedTrackIds, view.selected) ? base.selectedTrackIds : view.selected,
+          selectedTrackIds: same(base.selectedTrackIds, view.selected)
+            ? base.selectedTrackIds
+            : view.selected,
           selectedTrackId: view.selected.length === 1 ? view.selected[0] : null,
-          selectionAnchorTrackId: view.anchor
+          selectionAnchorTrackId: view.anchor,
         });
       }
       library.roots = roots;
@@ -455,21 +574,28 @@ function apply(patch: LibraryPatch): void {
         } else {
           const gone = new Set(patch.removed);
           const put = new Map(patch.put.map((track) => [track.id, track]));
-          tracks = root.tracks.filter((track) => !gone.has(track.id)).map((track) => put.get(track.id) ?? track);
+          tracks = root.tracks
+            .filter((track) => !gone.has(track.id))
+            .map((track) => put.get(track.id) ?? track);
           const known = new Set(tracks.map((track) => track.id));
-          for (const track of patch.put) if (!known.has(track.id)) tracks.push(track);
+          for (const track of patch.put)
+            if (!known.has(track.id)) tracks.push(track);
         }
         return { ...root, tracks };
       });
       break;
     }
     case "playlists":
-      library.roots = $toRaw(library).roots.map((root) => (root.id === patch.root ? { ...root, playlists: patch.playlists } : root));
+      library.roots = $toRaw(library).roots.map((root) =>
+        root.id === patch.root ? { ...root, playlists: patch.playlists } : root,
+      );
       break;
     case "notice": {
       const notice = { error: patch.error, info: patch.info };
-      if (!same(notice.error, toldNotice.error)) library.errorMessage = notice.error ? say(notice.error) : null;
-      if (!same(notice.info, toldNotice.info)) library.infoMessage = notice.info ? say(notice.info) : null;
+      if (!same(notice.error, toldNotice.error))
+        library.errorMessage = notice.error ? say(notice.error) : null;
+      if (!same(notice.info, toldNotice.info))
+        library.infoMessage = notice.info ? say(notice.info) : null;
       toldNotice = notice;
       break;
     }
@@ -496,8 +622,10 @@ function apply(patch: LibraryPatch): void {
       const view: DialogView = patch;
       if (ui.selectionOpen !== view.open) ui.selectionOpen = view.open;
       if (ui.selectionTab !== view.tab) ui.selectionTab = view.tab;
-      if (!same(ui.selectionTargets, view.targets)) ui.selectionTargets = view.targets;
-      if (!same(editor.confirmed, view.confirmed)) editor.confirmed = view.confirmed;
+      if (!same(ui.selectionTargets, view.targets))
+        ui.selectionTargets = view.targets;
+      if (!same(editor.confirmed, view.confirmed))
+        editor.confirmed = view.confirmed;
       if (editor.scope !== view.scope) editor.scope = view.scope;
       if (!same(editor.bpms, view.bpms)) editor.bpms = view.bpms;
       if (!same(editor.varied, view.varied)) editor.varied = view.varied;
@@ -510,8 +638,10 @@ function apply(patch: LibraryPatch): void {
       break;
     }
     case "rename": {
-      if (!same(renaming.plans.data, patch.plans)) renaming.plans = new Opaque(patch.plans);
-      if (!same(renaming.reads.data, patch.reads)) renaming.reads = new Opaque(patch.reads);
+      if (!same(renaming.plans.data, patch.plans))
+        renaming.plans = new Opaque(patch.plans);
+      if (!same(renaming.reads.data, patch.reads))
+        renaming.reads = new Opaque(patch.reads);
       if (!same(renaming.fields, patch.fields)) renaming.fields = patch.fields;
       renaming.runnable = patch.runnable;
       renaming.count = patch.count;
@@ -528,7 +658,9 @@ function apply(patch: LibraryPatch): void {
         if (root.id !== patch.root) return root;
         const tracks = root.tracks.map((track) => {
           const to = renames.get(track.id);
-          return to ? { ...track, id: to, relativePath: to, name: nameOf(to) } : track;
+          return to
+            ? { ...track, id: to, relativePath: to, name: nameOf(to) }
+            : track;
         });
         return { ...root, tracks };
       });
@@ -538,20 +670,29 @@ function apply(patch: LibraryPatch): void {
     case "drop": {
       const { part: _, songs, refusal, readNote, error, ...rest } = patch;
       if (!same(drops.songs.data, songs)) drops.songs = new Opaque(songs);
-      Object.assign(drops, { ...rest, refusal: refusal ? say(refusal) : "", readNote: readNote ? say(readNote) : "", error: error ? say(error) : "" });
+      Object.assign(drops, {
+        ...rest,
+        refusal: refusal ? say(refusal) : "",
+        readNote: readNote ? say(readNote) : "",
+        error: error ? say(error) : "",
+      });
       break;
     }
     case "lookup": {
       const { part: _, candidates, chosen, errors, ...rest } = patch;
-      if (!same(lookup.candidates.data, candidates)) lookup.candidates = new Opaque(candidates);
-      if (!same(lookup.chosen?.data ?? null, chosen)) lookup.chosen = chosen ? new Opaque(chosen) : null;
+      if (!same(lookup.candidates.data, candidates))
+        lookup.candidates = new Opaque(candidates);
+      if (!same(lookup.chosen?.data ?? null, chosen))
+        lookup.chosen = chosen ? new Opaque(chosen) : null;
       Object.assign(lookup, { ...rest, error: errors.map(say).join(" ") });
       break;
     }
     case "copy": {
       copying.open = patch.open;
       copying.label = say(patch.label);
-      copying.tabs = new Opaque(patch.tabs.map((tab) => ({ ...tab, why: tab.why ? say(tab.why) : "" })));
+      copying.tabs = new Opaque(
+        patch.tabs.map((tab) => ({ ...tab, why: tab.why ? say(tab.why) : "" })),
+      );
       break;
     }
     case "removed":
@@ -559,10 +700,21 @@ function apply(patch: LibraryPatch): void {
       break;
     case "playlistDialog": {
       const view: PlaylistDialogView = patch;
-      const shown = view.open ? { mode: view.mode, rootId: view.root ?? "", path: view.path ?? "", name: view.name, label: say(view.label), sub: view.sub } : null;
+      const shown = view.open
+        ? {
+            mode: view.mode,
+            rootId: view.root ?? "",
+            path: view.path ?? "",
+            name: view.name,
+            label: say(view.label),
+            sub: view.sub,
+          }
+        : null;
       if (!same(ui.playlist, shown)) ui.playlist = shown;
-      if (playlistForm.rootId !== (view.root ?? "")) playlistForm.rootId = view.root ?? "";
-      if (!same(playlistForm.choices.data, view.choices)) playlistForm.choices = new Opaque(view.choices);
+      if (playlistForm.rootId !== (view.root ?? ""))
+        playlistForm.rootId = view.root ?? "";
+      if (!same(playlistForm.choices.data, view.choices))
+        playlistForm.choices = new Opaque(view.choices);
       playlistForm.problem = view.problem ? say(view.problem) : "";
       playlistForm.error = view.error ? say(view.error) : "";
       playlistForm.hint = view.hint ? say(view.hint) : "";
@@ -579,7 +731,11 @@ function apply(patch: LibraryPatch): void {
     }
     case "artists": {
       const artists = patch.artists ?? undefined;
-      library.roots = library.roots.map((root) => (root.id === patch.root ? { ...root, artistPictures: artists ?? {} } : root));
+      library.roots = library.roots.map((root) =>
+        root.id === patch.root
+          ? { ...root, artistPictures: artists ?? {} }
+          : root,
+      );
       // A desktop folder's pictures are in its `.meta/covers/`: the one the page has is written there.
       const vfs = held.get(patch.root)?.source.vfs;
       if (nativeRoots.has(patch.root) && vfs) {
@@ -661,7 +817,11 @@ let nextJob = 1;
  * `.meta/` following. Resolves once the job ended (`ok`: every file written; `stale`: a song saved
  * by someone else meanwhile was read again), with what it changed in the store.
  */
-export function saveTags(root: string, items: SaveItem[], scope: Scope): Promise<{ ok: boolean; stale: boolean }> {
+export function saveTags(
+  root: string,
+  items: SaveItem[],
+  scope: Scope,
+): Promise<{ ok: boolean; stale: boolean }> {
   return job((id) => ({ type: "saveTags", job: id, root, items, scope }));
 }
 
@@ -686,7 +846,9 @@ export function readNames(): Promise<{ ok: boolean; stale: boolean }> {
 }
 
 /** Starts a job (its intent made with its number) and waits for its end. */
-export function job(intent: (id: number) => LibraryIntent): Promise<{ ok: boolean; stale: boolean }> {
+export function job(
+  intent: (id: number) => LibraryIntent,
+): Promise<{ ok: boolean; stale: boolean }> {
   const id = nextJob++;
   return new Promise((resolve) => {
     jobs.set(id, resolve);
@@ -704,7 +866,11 @@ function handle(sent: Sent): void {
     // what the player is asked (the queue is sent before it), unless patches wait before them (a
     // rename's new ids): then after those, in order, so the player never sees a track missing.
     if (patch.part === "writing") apply(patch);
-    else if ((patch.part === "queue" || patch.part === "player") && queued.length === 0) apply(patch);
+    else if (
+      (patch.part === "queue" || patch.part === "player") &&
+      queued.length === 0
+    )
+      apply(patch);
     else queued.push(patch);
     ended ||= patch.part === "jobDone";
     // A desktop folder's covers are in its `.meta/covers/`, where the app keeps them: read from there when shown.
@@ -732,7 +898,10 @@ function handle(sent: Sent): void {
     }
   }
   for (const request of sent.requests) {
-    void run(request.effect, (outcome) => void send({ done: { id: request.id, outcome } }));
+    void run(
+      request.effect,
+      (outcome) => void send({ done: { id: request.id, outcome } }),
+    );
   }
 }
 
@@ -743,7 +912,16 @@ function coversOf(patch: Extract<LibraryPatch, { part: "tracks" }>): void {
   // A picture the page has that the folder lacks (one the editor set): written there, as the page's
   // own writing of `.meta/` did.
   // (Its songs changed one by one: a whole root's come from the folder.)
-  if (!patch.reset && patch.put.length > 0) void writeCovers(vfs, { version: 1, tracks: Object.fromEntries(patch.put.map((track) => [track.relativePath, { metadata: track.metadata } as MetaRecord])) });
+  if (!patch.reset && patch.put.length > 0)
+    void writeCovers(vfs, {
+      version: 1,
+      tracks: Object.fromEntries(
+        patch.put.map((track) => [
+          track.relativePath,
+          { metadata: track.metadata } as MetaRecord,
+        ]),
+      ),
+    });
   for (const track of patch.put) {
     const name = refName(track.metadata.coverDataUrl);
     if (name) coverAt(name, vfs);
@@ -789,7 +967,10 @@ function settled(): Promise<void> {
 const shown = new Map<string, (() => void)[]>();
 
 /** Waiting writes of `.meta/`, by root: resolved by the next write the engine asks for. */
-const flushes = new Map<string, { resolve: () => void; reject: (error: unknown) => void }[]>();
+const flushes = new Map<
+  string,
+  { resolve: () => void; reject: (error: unknown) => void }[]
+>();
 
 /** What a source can do, as the engine is told. */
 function capsOf(source: RootSource): Caps {
@@ -800,10 +981,11 @@ function capsOf(source: RootSource): Caps {
     sums: !!source.scanSums,
     ipod: !!source.ipod,
     // An iPod's Apple library, in the desktop app: its songs can be taken off it.
-    ipodApple: !!source.ipod && !source.ipod.web && source.ipod.library === "apple",
+    ipodApple:
+      !!source.ipod && !source.ipod.web && source.ipod.library === "apple",
     allTracks: !!source.isTrack,
     family: source.kind === "library",
-    shared: source.shelf !== undefined
+    shared: source.shelf !== undefined,
   };
 }
 
@@ -815,19 +997,34 @@ function capsOf(source: RootSource): Caps {
 export async function addRoot(
   id: string,
   source: RootSource,
-  options: { label: string; groupingMode: GroupingMode; view?: LibraryView; expandedAlbums?: string[]; activeRowKey?: string | null; activate: boolean }
+  options: {
+    label: string;
+    groupingMode: GroupingMode;
+    view?: LibraryView;
+    expandedAlbums?: string[];
+    activeRowKey?: string | null;
+    activate: boolean;
+  },
 ): Promise<void> {
   // A root read from a new source (an iPod's other library) shares the old one's device: it is not
   // closed here.
   held.set(id, { source, groupingMode: options.groupingMode });
-  const ready = new Promise<void>((resolve) => shown.set(id, [...(shown.get(id) ?? []), resolve]));
+  const ready = new Promise<void>((resolve) =>
+    shown.set(id, [...(shown.get(id) ?? []), resolve]),
+  );
   // A desktop folder's effects run in the app (P2, step 7); a root read again from another source
   // (an iPod's other library) is no longer one.
   nativeRoots.delete(id);
   if (native && source.kind === "desktop" && typeof source.saved === "string") {
     const { invoke } = await import("@tauri-apps/api/core");
     await started();
-    if (await invoke("library_native", { id, path: source.saved }).then(() => true, () => false)) nativeRoots.add(id);
+    if (
+      await invoke("library_native", { id, path: source.saved }).then(
+        () => true,
+        () => false,
+      )
+    )
+      nativeRoots.add(id);
   }
   await dispatch({
     type: "addRoot",
@@ -837,10 +1034,16 @@ export async function addRoot(
     view: options.view ?? null,
     expandedAlbums: options.expandedAlbums ?? [],
     activeRowKey: options.activeRowKey ?? null,
-    activate: options.activate
+    activate: options.activate,
   });
   // A server's library: its plays are counted there, one's own acts on its songs asked there.
-  if (source.kind === "library" && source.server) void dispatch({ type: "rootOnServer", root: id, server: source.server.address, shelf: source.shelf ?? null });
+  if (source.kind === "library" && source.server)
+    void dispatch({
+      type: "rootOnServer",
+      root: id,
+      server: source.server.address,
+      shelf: source.shelf ?? null,
+    });
   await ready;
 }
 
@@ -888,18 +1091,27 @@ library.$effect(() => {
 });
 
 function failed(error: unknown): LibraryOutcome {
-  return { type: "failed", code: "source", message: error instanceof Error ? error.message : String(error) };
+  return {
+    type: "failed",
+    code: "source",
+    message: error instanceof Error ? error.message : String(error),
+  };
 }
 
 /** Runs one effect with its root's source, and gives its outcome (or outcomes: a bulk scan's batches). */
-async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => void): Promise<void> {
+async function run(
+  effect: LibraryEffect,
+  give: (outcome: LibraryOutcome) => void,
+): Promise<void> {
   if (effect.type === "keep") {
     keepSession(effect.session);
     return;
   }
   if (effect.type === "export") {
     // A file for the person to keep (an exported list).
-    const url = URL.createObjectURL(new Blob([effect.text], { type: "audio/x-mpegurl;charset=utf-8" }));
+    const url = URL.createObjectURL(
+      new Blob([effect.text], { type: "audio/x-mpegurl;charset=utf-8" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.download = effect.name;
@@ -932,7 +1144,9 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
     switch (effect.type) {
       case "readMeta": {
         // Its covers taken by reference, each picture kept once (lib/covers.ts).
-        const { snapshot, changed } = internSnapshot(await readMetaSnapshot(source.vfs));
+        const { snapshot, changed } = internSnapshot(
+          await readMetaSnapshot(source.vfs),
+        );
         give({ type: "meta", text: JSON.stringify(snapshot), older: changed });
         await settled();
         for (const resolve of shown.get(effect.root) ?? []) resolve();
@@ -941,15 +1155,28 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
       }
       case "walk": {
         const walked = await source.walk();
-        give({ type: "walked", files: walked.map((entry) => ({ path: entry.path, size: entry.stat.size, modified: entry.stat.mtime ?? 0 })) });
+        give({
+          type: "walked",
+          files: walked.map((entry) => ({
+            path: entry.path,
+            size: entry.stat.size,
+            modified: entry.stat.mtime ?? 0,
+          })),
+        });
         return;
       }
       case "missingCovers":
-        give({ type: "missing", names: [...(await coversIn(source.vfs, effect.names))] });
+        give({
+          type: "missing",
+          names: [...(await coversIn(source.vfs, effect.names))],
+        });
         return;
       case "listTracks": {
         const listed = await source.tracks?.().catch((error: unknown) => {
-          console.error(`jackbird: could not list the songs of ${effect.root}; each is read instead`, error);
+          console.error(
+            `jackbird: could not list the songs of ${effect.root}; each is read instead`,
+            error,
+          );
           return null;
         });
         // Their pictures, fetched from the server when shown.
@@ -973,31 +1200,64 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         let ended = false;
         await source.scanSums?.(effect.paths, (batch) => {
           ended ||= batch.done;
-          give({ type: "sums", done: batch.done, sums: batch.sums, unread: batch.unread });
+          give({
+            type: "sums",
+            done: batch.done,
+            sums: batch.sums,
+            unread: batch.unread,
+          });
         });
         if (!ended) give({ type: "sums", done: true, sums: [], unread: [] });
         return;
       }
+      case "classify":
+        // Classified by the desktop app's and the phones' own host (crates/ui-engine-host); a page
+        // has no decoder of its own for it: nothing classified here.
+        give({ type: "classified", done: true, songs: [], unread: [] });
+        return;
       case "inspect": {
-        const found = await source.inspect(effect.path, effect.known ?? undefined);
+        const found = await source.inspect(
+          effect.path,
+          effect.known ?? undefined,
+        );
         give({ type: "inspected", inspection: found });
         return;
       }
       case "scanTags": {
         let ended = false;
         await source.scanTags?.(effect.paths, [], (batch) => {
-          for (const unread of batch.unread) console.error(`jackbird: could not read ${unread.path}`, unread.message);
+          for (const unread of batch.unread)
+            console.error(
+              `jackbird: could not read ${unread.path}`,
+              unread.message,
+            );
           ended ||= batch.done;
-          give({ type: "tags", done: batch.done, tracks: batch.tracks, covered: batch.covered ?? [], unread: batch.unread });
+          give({
+            type: "tags",
+            done: batch.done,
+            tracks: batch.tracks,
+            covered: batch.covered ?? [],
+            unread: batch.unread,
+          });
         });
-        if (!ended) give({ type: "tags", done: true, tracks: [], covered: [], unread: [] });
+        if (!ended)
+          give({
+            type: "tags",
+            done: true,
+            tracks: [],
+            covered: [],
+            unread: [],
+          });
         return;
       }
       case "writeMeta": {
         const waiting = flushes.get(effect.root) ?? [];
         flushes.delete(effect.root);
         try {
-          await writeMetaSnapshot(source.vfs, JSON.parse(effect.text) as MetaSnapshot);
+          await writeMetaSnapshot(
+            source.vfs,
+            JSON.parse(effect.text) as MetaSnapshot,
+          );
           for (const waiter of waiting) waiter.resolve();
         } catch (error) {
           for (const waiter of waiting) waiter.reject(error);
@@ -1008,17 +1268,41 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
       }
       case "delete":
         for (const path of effect.paths) {
-          await source.vfs.delete(path).catch((error: unknown) => console.error(`jackbird: could not delete ${path} from the quarantine`, error));
+          await source.vfs
+            .delete(path)
+            .catch((error: unknown) =>
+              console.error(
+                `jackbird: could not delete ${path} from the quarantine`,
+                error,
+              ),
+            );
         }
         return;
       case "saveTags": {
         let outcome: LibraryOutcome;
         try {
-          const written = await source.save(effect.path, effect.previous, effect.metadata, effect.scope, effect.expected ?? undefined);
+          const written = await source.save(
+            effect.path,
+            effect.previous,
+            effect.metadata,
+            effect.scope,
+            effect.expected ?? undefined,
+          );
           const { size, lastModified, fullChecksum, audioChecksum } = written;
-          outcome = { type: "saved", inspection: { size, lastModified: lastModified ?? null, fullChecksum, audioChecksum } };
+          outcome = {
+            type: "saved",
+            inspection: {
+              size,
+              lastModified: lastModified ?? null,
+              fullChecksum,
+              audioChecksum,
+            },
+          };
         } catch (error) {
-          outcome = error instanceof TagError ? { type: "failed", code: error.code, message: error.message } : failed(error);
+          outcome =
+            error instanceof TagError
+              ? { type: "failed", code: error.code, message: error.message }
+              : failed(error);
         }
         give(outcome);
         return;
@@ -1044,16 +1328,25 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         const texts: { path: string; text: string }[] = [];
         for (const path of effect.paths) {
           try {
-            texts.push({ path, text: decodePlaylist(await source.vfs.read(path), path) });
+            texts.push({
+              path,
+              text: decodePlaylist(await source.vfs.read(path), path),
+            });
           } catch (error) {
-            console.error(`jackbird: could not read the playlist ${path}`, error);
+            console.error(
+              `jackbird: could not read the playlist ${path}`,
+              error,
+            );
           }
         }
         give({ type: "texts", texts });
         return;
       }
       case "writePlaylist":
-        await source.vfs.write(effect.path, new TextEncoder().encode(effect.text));
+        await source.vfs.write(
+          effect.path,
+          new TextEncoder().encode(effect.text),
+        );
         give({ type: "finished" });
         return;
       case "deletePlaylist":
@@ -1062,7 +1355,11 @@ async function run(effect: LibraryEffect, give: (outcome: LibraryOutcome) => voi
         return;
     }
   } catch (error) {
-    if (effect.type !== "writeMeta") console.error(`jackbird: ${effect.type} failed for ${effect.root}`, error);
+    if (effect.type !== "writeMeta")
+      console.error(
+        `jackbird: ${effect.type} failed for ${effect.root}`,
+        error,
+      );
     give(failed(error));
     if (effect.type === "readMeta") {
       for (const resolve of shown.get(effect.root) ?? []) resolve();

@@ -31,7 +31,14 @@ export type TrackMetadata = {
  * of the song (`TXXX:jackbird track_id`, `JACKBIRD_TRACK_ID`). Absent: as the file has it, untouched
  * by a save; "": removed.
  */
-export type IdField = "mbAlbumId" | "mbReleaseGroupId" | "mbAlbumArtistId" | "mbReleaseTrackId" | "mbRecordingId" | "discogsReleaseId" | "jackbirdTrackId";
+export type IdField =
+  | "mbAlbumId"
+  | "mbReleaseGroupId"
+  | "mbAlbumArtistId"
+  | "mbReleaseTrackId"
+  | "mbRecordingId"
+  | "discogsReleaseId"
+  | "jackbirdTrackId";
 
 export type Track = {
   id: string;
@@ -48,6 +55,36 @@ export type Track = {
   audio?: AudioProps | null;
   /** Its tags not read yet: what its name says shown meanwhile (a folder opened with no `.meta/`). */
   pending?: boolean;
+  /** What it sounds like and how it is classified, once its folder's songs are (the engine's). */
+  classification?: Classification;
+};
+
+/**
+ * What a song sounds like, and how it is classified (crates/ui-engine `Classification`): its tags'
+ * values where they have them, else what its analysis measured. See
+ * RECORD/2026-12-15.song-classification.WIP.md (1d).
+ */
+export type Classification = {
+  /** Beats a minute. */
+  bpm?: number;
+  /** As DJ programs write it: `Am`, `F#`. */
+  key?: string;
+  /** Its place on the Camelot wheel: `8A`. */
+  camelot?: string;
+  /** Its styles, several joined by `; `. */
+  style?: string;
+  /** EBU R128's integrated loudness, LUFS. */
+  loudness?: number;
+  /** ReplayGain 2.0's track gain, dB. */
+  replayGain?: number;
+  /** Its true peak, dBTP. */
+  truePeak?: number;
+  /** Its RMS level, dBFS. */
+  energy?: number;
+  /** Its spectral centroid, Hz. */
+  brightness?: number;
+  /** Notes started a second. */
+  onsets?: number;
 };
 
 export type EditableMetadata = TrackMetadata;
@@ -99,7 +136,13 @@ export type WizardTreeRow = {
 };
 
 /** How the library lists a root: its folders, or grouped by tags, or its playlists. */
-export type LibraryView = "files" | "playlists" | "artists" | "albumsByArtist" | "albums" | "compilations";
+export type LibraryView =
+  | "files"
+  | "playlists"
+  | "artists"
+  | "albumsByArtist"
+  | "albums"
+  | "compilations";
 
 /** One entry of a playlist: its path in the root when it resolves, and what the file said of it. */
 export type PlaylistEntry = {
@@ -270,7 +313,13 @@ export type Unread = { path: string; message: string };
 /** Tags read in bulk: the files (covers by reference, or after them in `covered`), the covers met for the first time (base64), the files not read. */
 export type TagsBatch = {
   done: boolean;
-  tracks: { path: string; size: number; lastModified: number; metadata: TrackMetadata; audio?: AudioProps | null }[];
+  tracks: {
+    path: string;
+    size: number;
+    lastModified: number;
+    metadata: TrackMetadata;
+    audio?: AudioProps | null;
+  }[];
   /** The desktop scan's second pass: each file's cover by reference (its tags came without one). */
   covered?: { path: string; cover: string }[];
   /** Each cover's bytes come as base64 (`data`), or as they are (`bytes`, the web's iPod: no round trip through text). */
@@ -281,7 +330,13 @@ export type TagsBatch = {
 /** Checksums worked out in bulk, with each file's size and date then, and the files not read. */
 export type SumsBatch = {
   done: boolean;
-  sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[];
+  sums: {
+    path: string;
+    size: number;
+    lastModified: number;
+    fullChecksum: string;
+    audioChecksum: string;
+  }[];
   unread: Unread[];
 };
 
@@ -331,7 +386,11 @@ export type RootSource = {
    * desktop app's (src-tauri/src/scan.rs). `knownCovers` are the covers' names the interface has,
    * not sent again. Where there is none, each file is inspected.
    */
-  scanTags?(paths: string[], knownCovers: string[], take: (batch: TagsBatch) => void): Promise<void>;
+  scanTags?(
+    paths: string[],
+    knownCovers: string[],
+    take: (batch: TagsBatch) => void,
+  ): Promise<void>;
   /** Many files' checksums at once, handed to `take` in batches; the desktop app's, as `scanTags`. */
   scanSums?(paths: string[], take: (batch: SumsBatch) => void): Promise<void>;
   /** One file's checksums, size and date; its tags too, unless its full checksum is still `known`. */
@@ -344,7 +403,13 @@ export type RootSource = {
   /** A song's picture as the person sees it (`name`, the one `tracks` gave); null when it cannot be had. */
   cover?(path: string, name: string): Promise<Uint8Array | null>;
   /** Writes `metadata` over the tags the library held (`previous`); the file as it is after. In the family library (F3), for everyone (`family`) or for oneself (`mine`), refused (`stale`, F4) when it changed since its full checksum was `expected`. */
-  save(path: string, previous: TrackMetadata, metadata: TrackMetadata, scope?: "family" | "mine", expected?: string): Promise<Inspection>;
+  save(
+    path: string,
+    previous: TrackMetadata,
+    metadata: TrackMetadata,
+    scope?: "family" | "mine",
+    expected?: string,
+  ): Promise<Inspection>;
   /** Opens a track's file for playing, without reading it into memory. */
   openMedia(path: string): Promise<MediaHandle>;
   /** The root was closed: on the desktop, nothing under it can be reached any more. */

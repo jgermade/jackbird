@@ -575,6 +575,81 @@ class ChosenView {
           unpaired == other.unpaired;
 }
 
+/// What a song sounds like and how it is classified (`Classification`).
+class Classification {
+  /// Beats a minute.
+  final double? bpm;
+
+  /// Its key, as DJ programs write it.
+  final String? key;
+
+  /// Its place on the Camelot wheel.
+  final String? camelot;
+
+  /// Its styles.
+  final String? style;
+
+  /// Its loudness, LUFS.
+  final double? loudness;
+
+  /// ReplayGain's track gain, dB.
+  final double? replayGain;
+
+  /// Its true peak, dBTP.
+  final double? truePeak;
+
+  /// Its RMS level, dBFS.
+  final double? energy;
+
+  /// Its spectral centroid, Hz.
+  final double? brightness;
+
+  /// Notes started a second.
+  final double? onsets;
+
+  const Classification({
+    this.bpm,
+    this.key,
+    this.camelot,
+    this.style,
+    this.loudness,
+    this.replayGain,
+    this.truePeak,
+    this.energy,
+    this.brightness,
+    this.onsets,
+  });
+
+  @override
+  int get hashCode =>
+      bpm.hashCode ^
+      key.hashCode ^
+      camelot.hashCode ^
+      style.hashCode ^
+      loudness.hashCode ^
+      replayGain.hashCode ^
+      truePeak.hashCode ^
+      energy.hashCode ^
+      brightness.hashCode ^
+      onsets.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Classification &&
+          runtimeType == other.runtimeType &&
+          bpm == other.bpm &&
+          key == other.key &&
+          camelot == other.camelot &&
+          style == other.style &&
+          loudness == other.loudness &&
+          replayGain == other.replayGain &&
+          truePeak == other.truePeak &&
+          energy == other.energy &&
+          brightness == other.brightness &&
+          onsets == other.onsets;
+}
+
 /// A tab "Copy to…" offers.
 class CopyTab {
   /// The root.
@@ -3942,6 +4017,9 @@ class Track {
   /// Its tags not read yet.
   final bool? pending;
 
+  /// How it is classified, once its folder's songs are.
+  final Classification? classification;
+
   const Track({
     required this.id,
     required this.name,
@@ -3955,6 +4033,7 @@ class Track {
     required this.metadata,
     this.audio,
     this.pending,
+    this.classification,
   });
 
   @override
@@ -3970,7 +4049,8 @@ class Track {
       lastVerifiedAt.hashCode ^
       metadata.hashCode ^
       audio.hashCode ^
-      pending.hashCode;
+      pending.hashCode ^
+      classification.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3988,7 +4068,8 @@ class Track {
           lastVerifiedAt == other.lastVerifiedAt &&
           metadata == other.metadata &&
           audio == other.audio &&
-          pending == other.pending;
+          pending == other.pending &&
+          classification == other.classification;
 }
 
 /// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.

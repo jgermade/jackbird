@@ -54,6 +54,8 @@ pub struct Report {
     pub path: String,
     /// What it is classified as now.
     pub classified: Classified,
+    /// Its analysis, from the mirror or made now.
+    pub analysis: Option<crate::Analysis>,
     /// Whether it was analysed now (not found in the mirror).
     pub analysed: bool,
     /// Whether its tags were written (its full checksum, size and date changed).
@@ -98,6 +100,7 @@ pub fn run(root: &Root, songs: &[Song], options: Options, stop: &AtomicBool, mut
             each(Report {
                 path: name.clone(),
                 classified: Classified::default(),
+                analysis: None,
                 analysed: false,
                 tagged: false,
                 error: Some(format!("{name} not written: {error}")),
@@ -110,6 +113,7 @@ fn failed(song: &Song, error: String) -> Report {
     Report {
         path: song.path.clone(),
         classified: Classified::default(),
+        analysis: None,
         analysed: false,
         tagged: false,
         error: Some(error),
@@ -138,6 +142,7 @@ fn classify(root: &Root, shard: &mut Shard, song: &Song, options: Options) -> Re
     let mut report = Report {
         path: song.path.clone(),
         classified: Classified::default(),
+        analysis: None,
         analysed: false,
         tagged: false,
         error: None,
@@ -170,6 +175,7 @@ fn classify(root: &Root, shard: &mut Shard, song: &Song, options: Options) -> Re
         }
     }
     report.classified = entry.classified();
+    report.analysis = entry.analysis.clone();
     report
 }
 

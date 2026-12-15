@@ -30,6 +30,7 @@ pub use jackbird_ui_engine::domain::roles::Role;
 pub use jackbird_ui_engine::domain::scope::Crumb;
 pub use jackbird_ui_engine::domain::transition::Transition;
 pub use jackbird_ui_engine::domain::types::AudioProps;
+pub use jackbird_ui_engine::domain::types::Classification;
 pub use jackbird_ui_engine::domain::types::LibraryView;
 pub use jackbird_ui_engine::domain::types::Playlist;
 pub use jackbird_ui_engine::domain::types::PlaylistEntry;
@@ -369,6 +370,33 @@ pub struct _Track {
     pub audio: Option<AudioProps>,
     /// Its tags not read yet.
     pub pending: Option<bool>,
+    /// How it is classified, once its folder's songs are.
+    pub classification: Option<Classification>,
+}
+
+/// What a song sounds like and how it is classified (`Classification`).
+#[frb(mirror(Classification))]
+pub struct _Classification {
+    /// Beats a minute.
+    pub bpm: Option<f64>,
+    /// Its key, as DJ programs write it.
+    pub key: Option<String>,
+    /// Its place on the Camelot wheel.
+    pub camelot: Option<String>,
+    /// Its styles.
+    pub style: Option<String>,
+    /// Its loudness, LUFS.
+    pub loudness: Option<f64>,
+    /// ReplayGain's track gain, dB.
+    pub replay_gain: Option<f64>,
+    /// Its true peak, dBTP.
+    pub true_peak: Option<f64>,
+    /// Its RMS level, dBFS.
+    pub energy: Option<f64>,
+    /// Its spectral centroid, Hz.
+    pub brightness: Option<f64>,
+    /// Notes started a second.
+    pub onsets: Option<f64>,
 }
 
 /// One entry of a playlist (`PlaylistEntry`).

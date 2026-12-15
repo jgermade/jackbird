@@ -1680,6 +1680,19 @@ const _: fn() = || {
         let _: u32 = ChosenView.unpaired;
     }
     {
+        let Classification = None::<crate::api::library_wire::Classification>.unwrap();
+        let _: Option<f64> = Classification.bpm;
+        let _: Option<String> = Classification.key;
+        let _: Option<String> = Classification.camelot;
+        let _: Option<String> = Classification.style;
+        let _: Option<f64> = Classification.loudness;
+        let _: Option<f64> = Classification.replay_gain;
+        let _: Option<f64> = Classification.true_peak;
+        let _: Option<f64> = Classification.energy;
+        let _: Option<f64> = Classification.brightness;
+        let _: Option<f64> = Classification.onsets;
+    }
+    {
         let CopyTab = None::<crate::api::library_wire::CopyTab>.unwrap();
         let _: String = CopyTab.id;
         let _: String = CopyTab.label;
@@ -2312,6 +2325,7 @@ const _: fn() = || {
         let _: crate::api::library_wire::TrackMetadata = Track.metadata;
         let _: Option<crate::api::library_wire::AudioProps> = Track.audio;
         let _: Option<bool> = Track.pending;
+        let _: Option<crate::api::library_wire::Classification> = Track.classification;
     }
     {
         let TrackMetadata = None::<crate::api::library_wire::TrackMetadata>.unwrap();
@@ -2794,6 +2808,34 @@ impl SseDecode for crate::api::library_wire::ChosenView {
             columns: var_columns,
             ids: var_ids,
             unpaired: var_unpaired,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library_wire::Classification {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_bpm = <Option<f64>>::sse_decode(deserializer);
+        let mut var_key = <Option<String>>::sse_decode(deserializer);
+        let mut var_camelot = <Option<String>>::sse_decode(deserializer);
+        let mut var_style = <Option<String>>::sse_decode(deserializer);
+        let mut var_loudness = <Option<f64>>::sse_decode(deserializer);
+        let mut var_replayGain = <Option<f64>>::sse_decode(deserializer);
+        let mut var_truePeak = <Option<f64>>::sse_decode(deserializer);
+        let mut var_energy = <Option<f64>>::sse_decode(deserializer);
+        let mut var_brightness = <Option<f64>>::sse_decode(deserializer);
+        let mut var_onsets = <Option<f64>>::sse_decode(deserializer);
+        return crate::api::library_wire::Classification {
+            bpm: var_bpm,
+            key: var_key,
+            camelot: var_camelot,
+            style: var_style,
+            loudness: var_loudness,
+            replay_gain: var_replayGain,
+            true_peak: var_truePeak,
+            energy: var_energy,
+            brightness: var_brightness,
+            onsets: var_onsets,
         };
     }
 }
@@ -5528,6 +5570,17 @@ impl SseDecode for Option<crate::api::library_wire::ChosenView> {
     }
 }
 
+impl SseDecode for Option<crate::api::library_wire::Classification> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library_wire::Classification>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::library_wire::CoverState> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7458,6 +7511,7 @@ impl SseDecode for crate::api::library_wire::Track {
         let mut var_metadata = <crate::api::library_wire::TrackMetadata>::sse_decode(deserializer);
         let mut var_audio = <Option<crate::api::library_wire::AudioProps>>::sse_decode(deserializer);
         let mut var_pending = <Option<bool>>::sse_decode(deserializer);
+        let mut var_classification = <Option<crate::api::library_wire::Classification>>::sse_decode(deserializer);
         return crate::api::library_wire::Track {
             id: var_id,
             name: var_name,
@@ -7471,6 +7525,7 @@ impl SseDecode for crate::api::library_wire::Track {
             metadata: var_metadata,
             audio: var_audio,
             pending: var_pending,
+            classification: var_classification,
         };
     }
 }
@@ -8142,6 +8197,35 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Chos
     for crate::api::library_wire::ChosenView
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::ChosenView> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Classification> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.bpm.into_into_dart().into_dart(),
+            self.0.key.into_into_dart().into_dart(),
+            self.0.camelot.into_into_dart().into_dart(),
+            self.0.style.into_into_dart().into_dart(),
+            self.0.loudness.into_into_dart().into_dart(),
+            self.0.replay_gain.into_into_dart().into_dart(),
+            self.0.true_peak.into_into_dart().into_dart(),
+            self.0.energy.into_into_dart().into_dart(),
+            self.0.brightness.into_into_dart().into_dart(),
+            self.0.onsets.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::library_wire::Classification>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::library_wire::Classification>>
+    for crate::api::library_wire::Classification
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::library_wire::Classification> {
         self.into()
     }
 }
@@ -11590,6 +11674,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Trac
             self.0.metadata.into_into_dart().into_dart(),
             self.0.audio.into_into_dart().into_dart(),
             self.0.pending.into_into_dart().into_dart(),
+            self.0.classification.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12125,6 +12210,22 @@ impl SseEncode for crate::api::library_wire::ChosenView {
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.columns, serializer);
         <Vec<crate::api::library_wire::LookupField>>::sse_encode(self.ids, serializer);
         <u32>::sse_encode(self.unpaired, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library_wire::Classification {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<f64>>::sse_encode(self.bpm, serializer);
+        <Option<String>>::sse_encode(self.key, serializer);
+        <Option<String>>::sse_encode(self.camelot, serializer);
+        <Option<String>>::sse_encode(self.style, serializer);
+        <Option<f64>>::sse_encode(self.loudness, serializer);
+        <Option<f64>>::sse_encode(self.replay_gain, serializer);
+        <Option<f64>>::sse_encode(self.true_peak, serializer);
+        <Option<f64>>::sse_encode(self.energy, serializer);
+        <Option<f64>>::sse_encode(self.brightness, serializer);
+        <Option<f64>>::sse_encode(self.onsets, serializer);
     }
 }
 
@@ -14322,6 +14423,16 @@ impl SseEncode for Option<crate::api::library_wire::ChosenView> {
     }
 }
 
+impl SseEncode for Option<crate::api::library_wire::Classification> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library_wire::Classification>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::library_wire::CoverState> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -15901,6 +16012,7 @@ impl SseEncode for crate::api::library_wire::Track {
         <crate::api::library_wire::TrackMetadata>::sse_encode(self.metadata, serializer);
         <Option<crate::api::library_wire::AudioProps>>::sse_encode(self.audio, serializer);
         <Option<bool>>::sse_encode(self.pending, serializer);
+        <Option<crate::api::library_wire::Classification>>::sse_encode(self.classification, serializer);
     }
 }
 

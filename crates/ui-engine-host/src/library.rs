@@ -25,6 +25,7 @@ use jackbird_ui_engine::text::Icu;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -99,6 +100,8 @@ struct State {
     /// The iPods' Apple libraries, answered here (`ipod_root`), by the root's id.
     #[cfg(feature = "ipod")]
     ipods: HashMap<String, crate::ipod_root::OnIpod>,
+    /// The folders being classified (`classify`), each with what stops it, by the root's id.
+    classifying: HashMap<String, Arc<AtomicBool>>,
 }
 
 /// One native effect, with its folder.
@@ -153,6 +156,7 @@ impl LibraryHost {
                 servers: HashMap::new(),
                 #[cfg(feature = "ipod")]
                 ipods: HashMap::new(),
+                classifying: HashMap::new(),
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
@@ -511,6 +515,9 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
+                        if let Some(stop) = state.classifying.remove(root) {
+                            stop.store(true, Ordering::Relaxed);
+                        }
                         #[cfg(feature = "ipod")]
                         state.ipods.remove(root);
                         // A folder of a server's machine is closed there too, as the page does.
@@ -682,6 +689,34 @@ impl LibraryHost {
                     self.give(id, outcome, Sent::default());
                 }
             }
+            // On a thread of its own: a folder's first can take an hour.
+            Effect::Classify { songs, .. } => {
+                let stop = Arc::new(AtomicBool::new(false));
+                if let Some(earlier) = lock(&self.shared.state)
+                    .classifying
+                    .insert(root_id.clone(), stop.clone())
+                {
+                    earlier.store(true, Ordering::Relaxed);
+                }
+                let host = self.clone();
+                thread::spawn(move || {
+                    let read = |path: &str| match inspect(&root, path, None, may_write).0 {
+                        Outcome::Inspected { inspection } => Some(inspection),
+                        _ => None,
+                    };
+                    crate::classify::classify(&root, songs, may_write, &stop, read, |outcome| {
+                        host.give(id, outcome, Sent::default())
+                    });
+                    let mut state = lock(&host.shared.state);
+                    if state
+                        .classifying
+                        .get(&root_id)
+                        .is_some_and(|current| Arc::ptr_eq(current, &stop))
+                    {
+                        state.classifying.remove(&root_id);
+                    }
+                });
+            }
             Effect::WriteMeta { text, .. } => {
                 // A listener may not write the folder (S3): not kept, read again next time.
                 let error = if may_write {
@@ -797,6 +832,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::DeletePlaylist { root, .. }
         | Effect::Wait { root, .. }
         | Effect::Sums { root, .. }
+        | Effect::Classify { root, .. }
         | Effect::SaveTags { root, .. }
         | Effect::Stat { root, .. }
         | Effect::Mkdir { root, .. }
@@ -1451,6 +1487,71 @@ mod tests {
             }
         }
         assert_eq!(count, files);
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_folders_songs_are_classified_here_and_the_library_takes_them() {
+        let at = folder("classify");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        // Read, checksummed, then classified: every song comes back with its classification.
+        let files = audio_files(&at);
+        let mut classified = std::collections::BTreeMap::new();
+        let mut next = Some(first);
+        let started = Instant::now();
+        while classified.len() < files {
+            assert!(
+                started.elapsed() < Duration::from_secs(120),
+                "{} of {files} classified",
+                classified.len()
+            );
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(60))
+                    .expect("the host stopped sending")
+            });
+            for request in one.requests {
+                let outcome = match request.effect {
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
+                    _ => Outcome::Finished,
+                };
+                next = Some(host.input(Input::Done(Done {
+                    id: request.id,
+                    outcome,
+                })));
+            }
+            for patch in one.patches {
+                if let Patch::Tracks { put, .. } = patch {
+                    for track in put {
+                        if let Some(found) = track.classification {
+                            classified.insert(track.relative_path.clone(), (found, track.metadata));
+                        }
+                    }
+                }
+            }
+        }
+        // Each analysed (the fixtures' audio is a short tone: a loudness, a gain), its tags filled
+        // where they lacked a gain, kept where they had one.
+        for (path, (found, _)) in &classified {
+            assert!(
+                found.loudness.is_some() && found.replay_gain.is_some(),
+                "{path}: {found:?}"
+            );
+        }
+        let fields = |path: &str| {
+            jackbird_core::read_tags(&Root::open(&at).unwrap(), path)
+                .unwrap()
+                .tags
+                .0
+        };
+        assert!(fields("flac-no-comments.flac").replaygain_track_gain.ends_with(" dB"));
+        assert_eq!(fields("flac-full.flac").replaygain_track_gain, "-6.50 dB");
+        // The mirror, beside `.meta/mp3-manager.json`.
+        assert!(std::fs::read_dir(at.join(".meta/analysis")).unwrap().count() > 0);
         let _ = std::fs::remove_dir_all(&at);
     }
 
