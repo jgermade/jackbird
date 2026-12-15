@@ -15,11 +15,14 @@
 //! [`ANALYSED_SECONDS`], the loudness from the whole song. With the `decode` feature,
 //! [`analyse_file`] decodes a file and analyses it.
 //!
-//! [`mirror`] keeps a folder's results in `.meta/analysis/`, and says what its songs' tags lack.
+//! [`mirror`] keeps a folder's results in `.meta/analysis/`, and says what its songs' tags lack;
+//! with the `folder` feature, [`pass`] classifies a folder's songs into it and into their tags.
 
 mod decimate;
 mod key;
 pub mod mirror;
+#[cfg(feature = "folder")]
+pub mod pass;
 mod spectrum;
 mod tempo;
 
@@ -177,7 +180,12 @@ impl Analyser {
 /// A file analysed whole: decoded by `jackbird-audio` (FLAC, MP3, AAC, ALAC).
 #[cfg(feature = "decode")]
 pub fn analyse_file(path: &std::path::Path) -> Result<Analysis, String> {
-    let mut source = jackbird_audio::Source::open(path)?;
+    analyse_source(jackbird_audio::Source::open(path)?)
+}
+
+/// A song analysed whole, as its source decodes it.
+#[cfg(feature = "decode")]
+pub fn analyse_source(mut source: jackbird_audio::Source) -> Result<Analysis, String> {
     let format = source.format();
     let mut analyser = Analyser::new(format.rate, format.channels)?;
     let scale = 1.0 / (1_i64 << (format.bits.clamp(1, 32) - 1)) as f32;

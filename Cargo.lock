@@ -2365,6 +2365,7 @@ version = "0.1.0"
 dependencies = [
  "ebur128",
  "jackbird-audio",
+ "jackbird-core",
  "jackbird-tags",
  "realfft",
  "serde",
