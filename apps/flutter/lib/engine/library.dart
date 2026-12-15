@@ -13,6 +13,7 @@ import '../src/rust/api/phone.dart' as phone;
 import '../src/rust/api/library.dart' as engine;
 import '../src/rust/api/player.dart' as player;
 import '../src/rust/api/library_wire.dart';
+import '../src/rust/api/texts.dart' as texts show say;
 import '../src/rust/api/wire.dart';
 import 'phone.dart' show PhoneOutput, phoneOutputInfo;
 
@@ -58,6 +59,45 @@ class LibraryModel extends ChangeNotifier {
 
   /// A query the search's field takes (a suggestion chosen under it): set, then emptied by it.
   final searchTaken = ValueNotifier<String?>(null);
+
+  /// The language the engine was last told its words in.
+  String _labelsLanguage = '';
+
+  /// The words the engine lays the shelf out with ("All songs", the automatic lists' names...), told
+  /// again when the language changes, as the web's `lib/workspace.ts` does.
+  void _tellLabels() {
+    final language = switch (chosenLanguage) {
+      'en' || 'es' => chosenLanguage,
+      _ => PlatformDispatcher.instance.locale.languageCode == 'es' ? 'es' : 'en',
+    };
+    if (language == _labelsLanguage) return;
+    _labelsLanguage = language;
+    String said(String key) => texts.say(
+      text: Text(key: key, params: const {}, texts: const {}),
+      language: language,
+    );
+    unawaited(
+      send(
+        engine.LibraryIntent.settings(
+          Settings(
+            labels: ViewLabels(
+              unknownArtist: said('album.unknownArtist'),
+              unknownAlbum: said('album.untitled'),
+              variousArtists: said('views.variousArtists'),
+              missing: said('playlist.missing'),
+              liked: said('likes.list'),
+              allSongs: said('lists.allSongs'),
+              locale: language,
+              byTempo: said('lists.byTempo'),
+              byKey: said('lists.byKey'),
+              unclassified: said('lists.unclassified'),
+            ),
+            untitled: said('album.untitled'),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// The root the shelf is of.
   String? shelfRoot;
@@ -779,6 +819,7 @@ class LibraryModel extends ChangeNotifier {
         case engine.LibraryPatch_Preferences(:final preferences, :final saved):
           this.preferences = preferences;
           chosenLanguage = preferences.language;
+          _tellLabels();
           renamePattern = preferences.renamePattern;
           renameDirection = preferences.renameDirection;
           dropPattern = preferences.dropPattern;

@@ -5853,8 +5853,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ViewLabels dco_decode_view_labels(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return ViewLabels(
       unknownArtist: dco_decode_String(arr[0]),
       unknownAlbum: dco_decode_String(arr[1]),
@@ -5863,6 +5863,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       liked: dco_decode_String(arr[4]),
       allSongs: dco_decode_String(arr[5]),
       locale: dco_decode_String(arr[6]),
+      byTempo: dco_decode_String(arr[7]),
+      byKey: dco_decode_String(arr[8]),
+      unclassified: dco_decode_String(arr[9]),
     );
   }
 
@@ -11083,6 +11086,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_liked = sse_decode_String(deserializer);
     var var_allSongs = sse_decode_String(deserializer);
     var var_locale = sse_decode_String(deserializer);
+    var var_byTempo = sse_decode_String(deserializer);
+    var var_byKey = sse_decode_String(deserializer);
+    var var_unclassified = sse_decode_String(deserializer);
     return ViewLabels(
       unknownArtist: var_unknownArtist,
       unknownAlbum: var_unknownAlbum,
@@ -11091,6 +11097,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       liked: var_liked,
       allSongs: var_allSongs,
       locale: var_locale,
+      byTempo: var_byTempo,
+      byKey: var_byKey,
+      unclassified: var_unclassified,
     );
   }
 
@@ -15665,6 +15674,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.liked, serializer);
     sse_encode_String(self.allSongs, serializer);
     sse_encode_String(self.locale, serializer);
+    sse_encode_String(self.byTempo, serializer);
+    sse_encode_String(self.byKey, serializer);
+    sse_encode_String(self.unclassified, serializer);
   }
 
   @protected

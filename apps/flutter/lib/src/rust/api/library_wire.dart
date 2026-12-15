@@ -4671,6 +4671,15 @@ class ViewLabels {
   /// The language.
   final String locale;
 
+  /// The automatic lists' "By tempo".
+  final String byTempo;
+
+  /// "By key".
+  final String byKey;
+
+  /// "Not classified yet".
+  final String unclassified;
+
   const ViewLabels({
     required this.unknownArtist,
     required this.unknownAlbum,
@@ -4679,6 +4688,9 @@ class ViewLabels {
     required this.liked,
     required this.allSongs,
     required this.locale,
+    required this.byTempo,
+    required this.byKey,
+    required this.unclassified,
   });
 
   @override
@@ -4689,7 +4701,10 @@ class ViewLabels {
       missing.hashCode ^
       liked.hashCode ^
       allSongs.hashCode ^
-      locale.hashCode;
+      locale.hashCode ^
+      byTempo.hashCode ^
+      byKey.hashCode ^
+      unclassified.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4702,7 +4717,10 @@ class ViewLabels {
           missing == other.missing &&
           liked == other.liked &&
           allSongs == other.allSongs &&
-          locale == other.locale;
+          locale == other.locale &&
+          byTempo == other.byTempo &&
+          byKey == other.byKey &&
+          unclassified == other.unclassified;
 }
 
 /// Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is.

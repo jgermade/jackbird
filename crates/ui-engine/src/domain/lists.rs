@@ -1,7 +1,14 @@
-//! A root's lists as the Lists view and Details show them: "All songs", the liked songs, then the
-//! playlists by name. From `src/helpers/lists.ts`.
+//! A root's lists as the Lists view and Details show them: "All songs", the automatic lists, the
+//! liked songs, then the playlists by name. From `src/helpers/lists.ts`.
+//!
+//! The automatic lists (RECORD/2026-12-15.song-classification.WIP.md, 1e) are made from the songs'
+//! classification, never written: by tempo (slowest first), by key (the Camelot wheel's order, then
+//! tempo), the five tempo bands, and the songs not classified yet. None while no song of the root
+//! is classified; an empty one is not listed.
 
+use super::filters::{bpm_of, camelot_of_track};
 use super::playlists::is_liked_path;
+use super::suggest::BANDS;
 use super::types::{Playlist, Track};
 use crate::text::Collator;
 use serde::{Deserialize, Serialize};
@@ -9,6 +16,93 @@ use std::collections::HashMap;
 
 /// The key of "All songs".
 pub const ALL_SONGS_KEY: &str = "@all-songs";
+
+/// The automatic lists' keys begin so.
+pub const AUTO_KEY: &str = "@auto:";
+
+/// The automatic lists' names, in the interface's language.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AutoLabels {
+    /// "By tempo".
+    pub by_tempo: String,
+    /// "By key".
+    pub by_key: String,
+    /// "Not classified yet".
+    pub unclassified: String,
+}
+
+/// An automatic list: its key, its name, its songs in its order.
+pub struct AutoList<'a> {
+    /// `@auto:…`.
+    pub key: String,
+    /// Its name.
+    pub name: String,
+    /// Its songs.
+    pub tracks: Vec<&'a Track>,
+}
+
+/// A root's automatic lists, those with songs; none while none of its songs is classified.
+pub fn auto_lists<'a>(tracks: &'a [Track], labels: &AutoLabels) -> Vec<AutoList<'a>> {
+    if !tracks.iter().any(|track| track.classification.is_some()) {
+        return Vec::new();
+    }
+    let path = |track: &Track| track.relative_path.clone();
+    let mut timed: Vec<(&Track, f64)> = tracks
+        .iter()
+        .filter_map(|track| bpm_of(track).map(|bpm| (track, bpm)))
+        .collect();
+    timed.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| path(a.0).cmp(&path(b.0))));
+    let mut keyed: Vec<(&Track, u32, String, f64)> = tracks
+        .iter()
+        .filter_map(|track| {
+            let camelot = camelot_of_track(track)?;
+            let (number, letter) = camelot.split_at(camelot.len() - 1);
+            Some((
+                track,
+                number.parse().ok()?,
+                letter.to_string(),
+                bpm_of(track).unwrap_or(0.0),
+            ))
+        })
+        .collect();
+    keyed.sort_by(|a, b| {
+        (a.1, &a.2)
+            .cmp(&(b.1, &b.2))
+            .then_with(|| a.3.total_cmp(&b.3))
+            .then_with(|| path(a.0).cmp(&path(b.0)))
+    });
+    let mut lists = vec![
+        AutoList {
+            key: format!("{AUTO_KEY}tempo"),
+            name: labels.by_tempo.clone(),
+            tracks: timed.iter().map(|(track, _)| *track).collect(),
+        },
+        AutoList {
+            key: format!("{AUTO_KEY}key"),
+            name: labels.by_key.clone(),
+            tracks: keyed.iter().map(|(track, ..)| *track).collect(),
+        },
+    ];
+    // Each band from its lower end, to its upper end left out: a song in one band alone.
+    for (text, label, from, to) in BANDS {
+        lists.push(AutoList {
+            key: format!("{AUTO_KEY}bpm:{text}"),
+            name: format!("{label} BPM"),
+            tracks: timed
+                .iter()
+                .filter(|(_, bpm)| *bpm >= from && *bpm < to)
+                .map(|(track, _)| *track)
+                .collect(),
+        });
+    }
+    lists.push(AutoList {
+        key: format!("{AUTO_KEY}unclassified"),
+        name: labels.unclassified.clone(),
+        tracks: tracks.iter().filter(|track| track.classification.is_none()).collect(),
+    });
+    lists.retain(|list| !list.tracks.is_empty());
+    lists
+}
 
 /// A playlist's key, in the library's rows and in Details.
 pub fn playlist_key(path: &str) -> String {
@@ -128,6 +222,9 @@ pub struct ListLabels {
     pub liked: String,
     /// The language.
     pub locale: String,
+    /// The automatic lists' names.
+    #[serde(skip)]
+    pub auto: AutoLabels,
 }
 
 fn by_whom(track: &Track) -> String {
@@ -194,8 +291,11 @@ pub fn list_cards(
     chosen: Option<&str>,
     collator: &dyn Collator,
 ) -> Vec<ListCard> {
+    let autos = auto_lists(tracks, &labels.auto);
     let known = chosen.is_none_or(|chosen| {
-        chosen == ALL_SONGS_KEY || playlists.iter().any(|playlist| playlist_key(&playlist.path) == chosen)
+        chosen == ALL_SONGS_KEY
+            || autos.iter().any(|list| list.key == chosen)
+            || playlists.iter().any(|playlist| playlist_key(&playlist.path) == chosen)
     });
     let want = |key: &str| !known || chosen.is_none_or(|chosen| chosen == key);
     let mut cards = Vec::new();
@@ -210,6 +310,20 @@ pub fn list_cards(
             &[],
             None,
         ));
+    }
+    // The automatic lists, as "All songs" is: theirs, never written.
+    for list in &autos {
+        if want(&list.key) {
+            let found: Vec<Option<&Track>> = list.tracks.iter().map(|track| Some(*track)).collect();
+            cards.push(card(
+                list.key.clone(),
+                list.name.clone(),
+                ListKind::All,
+                &found,
+                &[],
+                None,
+            ));
+        }
     }
     // A later track of one path wins, as a `Map` built in order keeps the last.
     let by_path: HashMap<&str, &Track> = tracks

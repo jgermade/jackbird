@@ -2426,6 +2426,9 @@ const _: fn() = || {
         let _: String = ViewLabels.liked;
         let _: String = ViewLabels.all_songs;
         let _: String = ViewLabels.locale;
+        let _: String = ViewLabels.by_tempo;
+        let _: String = ViewLabels.by_key;
+        let _: String = ViewLabels.unclassified;
     }
     {
         let Writing = None::<crate::api::library_wire::Writing>.unwrap();
@@ -7842,6 +7845,9 @@ impl SseDecode for crate::api::library_wire::ViewLabels {
         let mut var_liked = <String>::sse_decode(deserializer);
         let mut var_allSongs = <String>::sse_decode(deserializer);
         let mut var_locale = <String>::sse_decode(deserializer);
+        let mut var_byTempo = <String>::sse_decode(deserializer);
+        let mut var_byKey = <String>::sse_decode(deserializer);
+        let mut var_unclassified = <String>::sse_decode(deserializer);
         return crate::api::library_wire::ViewLabels {
             unknown_artist: var_unknownArtist,
             unknown_album: var_unknownAlbum,
@@ -7850,6 +7856,9 @@ impl SseDecode for crate::api::library_wire::ViewLabels {
             liked: var_liked,
             all_songs: var_allSongs,
             locale: var_locale,
+            by_tempo: var_byTempo,
+            by_key: var_byKey,
+            unclassified: var_unclassified,
         };
     }
 }
@@ -12012,6 +12021,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::View
             self.0.liked.into_into_dart().into_dart(),
             self.0.all_songs.into_into_dart().into_dart(),
             self.0.locale.into_into_dart().into_dart(),
+            self.0.by_tempo.into_into_dart().into_dart(),
+            self.0.by_key.into_into_dart().into_dart(),
+            self.0.unclassified.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -16355,6 +16367,9 @@ impl SseEncode for crate::api::library_wire::ViewLabels {
         <String>::sse_encode(self.liked, serializer);
         <String>::sse_encode(self.all_songs, serializer);
         <String>::sse_encode(self.locale, serializer);
+        <String>::sse_encode(self.by_tempo, serializer);
+        <String>::sse_encode(self.by_key, serializer);
+        <String>::sse_encode(self.unclassified, serializer);
     }
 }
 

@@ -51,7 +51,7 @@ pub struct SearchSuggestion {
 }
 
 /// The five tempo bands: what is written, what is shown, from and to.
-const BANDS: [(&str, &str, f64, f64); 5] = [
+pub(crate) const BANDS: [(&str, &str, f64, f64); 5] = [
     ("-90", "< 90", 0.0, 90.0),
     ("90-110", "90–110", 90.0, 110.0),
     ("110-125", "110–125", 110.0, 125.0),

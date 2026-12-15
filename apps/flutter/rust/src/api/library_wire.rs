@@ -508,6 +508,12 @@ pub struct _ViewLabels {
     pub all_songs: String,
     /// The language.
     pub locale: String,
+    /// The automatic lists' "By tempo".
+    pub by_tempo: String,
+    /// "By key".
+    pub by_key: String,
+    /// "Not classified yet".
+    pub unclassified: String,
 }
 
 /// What the shelf is laid out with: the interface's words and preferences.

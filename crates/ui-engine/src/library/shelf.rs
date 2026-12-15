@@ -357,6 +357,7 @@ impl Library {
                 all_songs: self.settings.labels.all_songs.clone(),
                 liked: self.settings.labels.liked.clone(),
                 locale: self.settings.labels.locale.clone(),
+                auto: self.settings.labels.auto(),
             };
             list_cards(
                 &root.tracks,

@@ -471,6 +471,9 @@ export type Settings = {
     liked: string;
     allSongs: string;
     locale: string;
+    byTempo: string;
+    byKey: string;
+    unclassified: string;
   };
   untitled: string;
 };

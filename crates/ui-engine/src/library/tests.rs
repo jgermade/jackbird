@@ -6,6 +6,7 @@ use crate::domain::order::Repeat;
 use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::roles::Role;
 use crate::domain::types::{Classification, Ordered, TreeRow};
+use crate::domain::views::ViewLabels;
 use std::sync::{Arc, Mutex};
 
 /// A clock the test moves.
@@ -1772,6 +1773,89 @@ fn the_lists_view_shows_its_cards() {
         row: Some(lists[0].key.clone()),
     }));
     assert!(shelf(&output).is_some());
+}
+
+#[test]
+fn the_lists_view_has_automatic_lists_once_songs_are_classified() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::Settings(Settings {
+        labels: ViewLabels {
+            all_songs: "All songs".into(),
+            by_tempo: "By tempo".into(),
+            by_key: "By key".into(),
+            unclassified: "Not classified yet".into(),
+            ..ViewLabels::default()
+        },
+        ..Settings::default()
+    })));
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let autos = |rows: &[TreeRow]| -> Vec<String> {
+        rows.iter()
+            .filter(|row| row.key.starts_with("@auto:") && row.depth == 0)
+            .map(|row| format!("{} {}", row.label, row.meta.clone().unwrap_or_default()))
+            .collect()
+    };
+    let rows = shelf(&output).unwrap().rows.clone().unwrap();
+    assert!(autos(&rows).is_empty(), "none while nothing is classified");
+    // A/a at 128 in 8A, B/c at 100 in 5A, A/b tagged 95 (not classified), top.mp3 nothing.
+    let mut tracks: Vec<Track> = library.tracks("r").unwrap().to_vec();
+    let classified = |bpm: f64, camelot: &str| {
+        Some(Classification {
+            bpm: Some(bpm),
+            camelot: Some(camelot.into()),
+            ..Classification::default()
+        })
+    };
+    tracks[0].classification = classified(128.0, "8A");
+    tracks[1].metadata.bpm = "95".into();
+    tracks[2].classification = classified(100.0, "5A");
+    put(&mut library, tracks);
+    library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let rows = shelf(&output).unwrap().rows.clone().unwrap();
+    assert_eq!(
+        autos(&rows),
+        vec![
+            "By tempo 3",
+            "By key 2",
+            "90–110 BPM 2",
+            "125–140 BPM 1",
+            "Not classified yet 2"
+        ]
+    );
+    assert!(
+        rows.iter()
+            .filter(|row| row.key.starts_with("@auto:"))
+            .all(|row| row.all_songs == Some(true))
+    );
+    // Their cards in Details, in their order: slowest first; the wheel's order.
+    let lists = shelf(&output).unwrap().lists.clone().unwrap();
+    let card = |key: &str| lists.iter().find(|card| card.key == key).unwrap().track_ids.clone();
+    assert_eq!(card("@auto:tempo"), vec!["A/b.mp3", "B/c.mp3", "A/a.mp3"]);
+    assert_eq!(card("@auto:key"), vec!["B/c.mp3", "A/a.mp3"]);
+    assert_eq!(card("@auto:unclassified"), vec!["A/b.mp3", "top.mp3"]);
+    assert!(
+        lists
+            .iter()
+            .filter(|card| card.key.starts_with("@auto:"))
+            .all(|card| card.kind == ListKind::All)
+    );
+    // One chosen: its card alone, and its rows keyed by it when open.
+    let output = library.input(intent(Intent::CurrentRow {
+        row: Some("@auto:key".into()),
+    }));
+    let lists = shelf(&output).unwrap().lists.clone().unwrap();
+    assert_eq!(
+        lists.iter().map(|card| card.key.as_str()).collect::<Vec<_>>(),
+        vec!["@auto:key"]
+    );
 }
 
 #[test]
