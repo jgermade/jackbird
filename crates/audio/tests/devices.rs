@@ -35,7 +35,13 @@ fn started_on(events: &Receiver<Event>) -> String {
 
 /// Silence at 44.1 kHz, stereo, 16 bits, `seconds` long, made by `ffmpeg` in the temporary folder.
 fn silence(seconds: u32) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("jackbird-silence-{seconds}.flac"));
+    silence_at(seconds, 44_100, 16)
+}
+
+/// Silence at `rate`, stereo, `bits` (16 or 24), `seconds` long, made by `ffmpeg`.
+fn silence_at(seconds: u32, rate: u32, bits: u32) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("jackbird-silence-{seconds}-{rate}-{bits}.flac"));
+    let sample = if bits > 16 { "s32" } else { "s16" };
     let made = std::process::Command::new("ffmpeg")
         .args([
             "-hide_banner",
@@ -45,9 +51,10 @@ fn silence(seconds: u32) -> std::path::PathBuf {
             "-f",
             "lavfi",
             "-i",
-            "anullsrc=r=44100:cl=stereo",
+            &format!("anullsrc=r={rate}:cl=stereo"),
         ])
-        .args(["-t", &seconds.to_string(), "-c:a", "flac", "-sample_fmt", "s16"])
+        .args(["-t", &seconds.to_string(), "-c:a", "flac", "-sample_fmt", sample])
+        .args(["-bits_per_raw_sample", &bits.to_string()])
         .arg(&path)
         .status()
         .expect("ffmpeg");
@@ -114,4 +121,55 @@ fn a_rate_the_default_device_does_not_list_is_resampled_to_its_own() {
         }
     }
     panic!("no start");
+}
+
+#[test]
+#[ignore = "opens this machine's devices"]
+fn an_integer_dac_is_set_to_carry_each_song() {
+    // The device whose name holds JACKBIRD_DEVICE (a DAC of integers, as the FiiO K3), shared: a
+    // 24-bit song at 96 kHz, then a 16-bit one at 44.1 kHz; its physical format after each.
+    let Ok(wanted) = std::env::var("JACKBIRD_DEVICE") else {
+        println!("JACKBIRD_DEVICE not set");
+        return;
+    };
+    let device = devices()
+        .into_iter()
+        .find(|device| device.name.contains(&wanted))
+        .expect("the device");
+    let settings = Settings {
+        mode: Mode::Shared,
+        device: Some(device.id.clone()),
+    };
+    let outputs = Box::new(|settings: &Settings| Box::new(DeviceOutput::new(settings)) as Box<dyn Output>);
+    let (sender, events) = channel();
+    let player = Player::new(outputs, settings, move |event| {
+        let _ = sender.send(event);
+    });
+    for (rate, bits) in [(96_000, 24), (44_100, 16)] {
+        player.load(&silence_at(4, rate, bits), &format!("silence-{rate}-{bits}"), 0.0, true);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let route = loop {
+            let left = deadline
+                .checked_duration_since(Instant::now())
+                .expect("a start in five seconds");
+            match events.recv_timeout(left) {
+                Ok(Event::Started { route, .. }) => break route,
+                Ok(Event::Failed { message, .. }) => panic!("failed: {message}"),
+                _ => {}
+            }
+        };
+        std::thread::sleep(Duration::from_millis(500));
+        let now = devices()
+            .into_iter()
+            .find(|one| one.id == device.id)
+            .and_then(|one| one.now);
+        println!(
+            "{bits}-bit song at {rate} Hz: {:?} at {} Hz, {:?}; the DAC at {now:?}",
+            route.sample, route.rate, route.fidelity
+        );
+        let now = now.expect("its physical format");
+        assert_eq!(now.rate, rate);
+        assert!(u32::from(now.bits) >= bits, "the DAC carries the song's {bits} bits");
+    }
+    drop(player);
 }
