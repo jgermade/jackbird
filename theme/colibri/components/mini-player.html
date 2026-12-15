@@ -1,21 +1,34 @@
-<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, labels = {} }: Props" lang="ts">
-  // The mini player above a phone's bottom bar: the cover, the title over the artist, play or
-  // pause and next, and a hairline of progress along its bottom. A tap on it (not on its keys)
-  // opens the player whole (`open`).
+<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, spectrum = null, labels = {} }: Props" lang="ts">
+  // The mini player of a phone, a panel across the screen's width over the bottom bar, its top
+  // corners round: the cover, the title over the artist, a spectrum of dots beside them (when one is
+  // given), previous, play or pause (the large orange key) and next; under the names, a bar of the
+  // song's progress. A tap on the cover or the names opens the player whole (`open`).
   //
-  //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing" :progress="at / length"
-  //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', next: 'Next' }"
-  //               @open="openPlayer()" @toggle="toggle()" @next="next()" />
+  //   <MiniPlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
+  //               :progress="at / length" :spectrum="readSpectrum"
+  //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', previous: 'Previous', next: 'Next' }"
+  //               @open="openPlayer()" @toggle="toggle()" @previous="previous()" @next="next()" />
   //
-  // `progress` from 0 to 1. Events: `open`, `toggle`, `next`.
+  // `progress` from 0 to 1. `spectrum` is the levels' source DotSpectrum reads (Deck's
+  // `readSpectrum`); without it there is none, nor under 19rem of the player's width (the names come
+  // first). Events: `open`, `toggle`, `previous`, `next`.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = { open?: string; play?: string; pause?: string; next?: string }
-  type Props = { title?: string; artist?: string; cover?: string; playing?: boolean | ""; progress?: number; labels?: Labels }
+  type Labels = { open?: string; play?: string; pause?: string; previous?: string; next?: string }
+  type Props = {
+    title?: string
+    artist?: string
+    cover?: string
+    playing?: boolean | ""
+    progress?: number
+    spectrum?: ((bands: number) => number[] | null) | null
+    labels?: Labels
+  }
 
   const Cover = await import("./cover.html")
+  const DotSpectrum = await import("./dot-spectrum.html")
   const IconKey = await import("./icon-key.html")
   const { ICONS } = await import("../icons")
 
@@ -26,39 +39,51 @@
 
 <div class="mini-player">
   <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="$emit('open')">
-    <Cover :src="cover" :name="title" size="sm" />
+    <Cover :src="cover" :name="title" />
     <span class="names">
       <span class="title">{{ title }}</span>
       <span class="artist">{{ artist }}</span>
     </span>
   </button>
-  <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
-  <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
+  <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
+  <span class="keys">
+    <IconKey :icon="ICONS.previous" filled :label="labels.previous ?? 'Previous'" @click="$emit('previous')" />
+    <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
+    <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
+  </span>
   <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
 </div>
 
 <style scoped>
   .mini-player {
-    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: var(--mm-space-1);
-    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-2);
-    overflow: hidden;
-    border: var(--mm-border-width) solid var(--mm-glass-rim);
-    border-radius: var(--mm-radius-lg);
+    column-gap: var(--mm-space-2);
+    row-gap: var(--mm-space-1);
+    padding: var(--mm-space-3) var(--mm-space-3) var(--mm-space-3);
+    border-width: var(--mm-border-width) var(--mm-border-width) 0;
+    border-style: solid;
+    border-color: var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
     background: var(--mm-glass);
     backdrop-filter: blur(var(--mm-glass-blur));
     -webkit-backdrop-filter: blur(var(--mm-glass-blur));
-    box-shadow: var(--mm-shadow-md);
+    box-shadow: var(--mm-shadow-up);
+    container-type: inline-size;
   }
-  .open { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .title { font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .progress { position: absolute; right: var(--mm-space-3); bottom: 0; left: var(--mm-space-3); height: 2px; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  .spectrum { grid-row: 1; grid-column: 2; width: 2.75rem; height: 1.75rem; }
+  .keys { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: var(--mm-space-1); }
+  /* Under the names, from where they start (past the cover, 3rem, and the gap) to the keys' end. */
+  .progress { grid-row: 2; grid-column: 1 / -1; margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  /* On a narrow phone the names come before the spectrum, which goes. */
+  @container (max-width: 19rem) { .spectrum { display: none; } }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
 </style>

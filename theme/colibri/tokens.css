@@ -55,6 +55,7 @@
   --mm-well-shade: rgba(0, 0, 0, .08);
   --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
   --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .16), 0 4px 12px rgba(0, 0, 0, .08);
+  --mm-shadow-up: 0 -8px 24px -16px rgba(0, 0, 0, .25);
   --mm-brush: transparent;
 
   /* Larger radii: cards and keys rounder, round icon keys. */
@@ -129,6 +130,7 @@
   --mm-well-shade: rgba(0, 0, 0, .35);
   --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35);
   --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .6), 0 4px 12px rgba(0, 0, 0, .35);
+  --mm-shadow-up: 0 -8px 24px -16px rgba(0, 0, 0, .6);
   --mm-brush: transparent;
 
   --mm-ground: linear-gradient(180deg, #252627 0%, #1d1e1f 45%, #151616 100%);

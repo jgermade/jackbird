@@ -94,6 +94,7 @@ class DeckTone {
     required this.wellShadow,
     required this.shadowMd,
     required this.shadowLg,
+    required this.shadowUp,
     required this.keyShadowSignal,
     required this.keyPressedSignal,
     required this.ledInset,
@@ -173,6 +174,7 @@ class DeckTone {
   final List<DeckShadow> wellShadow;
   final List<DeckShadow> shadowMd;
   final List<DeckShadow> shadowLg;
+  final List<DeckShadow> shadowUp;
   final List<DeckShadow> keyShadowSignal;
   final List<DeckShadow> keyPressedSignal;
   final List<DeckShadow> ledInset;
@@ -252,6 +254,7 @@ class DeckTone {
     wellShadow: [DeckShadow(x: 0, y: 1, blur: 3, spread: 0, color: Color(0x2E141818), inset: true)],
     shadowMd: [DeckShadow(x: 0, y: 6, blur: 18, spread: 0, color: Color(0x1A141818)), DeckShadow(x: 0, y: 1, blur: 3, spread: 0, color: Color(0x14141818))],
     shadowLg: [DeckShadow(x: 0, y: 24, blur: 60, spread: 0, color: Color(0x38141818)), DeckShadow(x: 0, y: 4, blur: 12, spread: 0, color: Color(0x1A141818))],
+    shadowUp: [DeckShadow(x: 0, y: -8, blur: 24, spread: -16, color: Color(0x40141818))],
     keyShadowSignal: [DeckShadow(x: 0, y: 1, blur: 0, spread: 0, color: Color(0x4DFFFFFF), inset: true), DeckShadow(x: 0, y: 1, blur: 0, spread: 0, color: Color(0xFFB4B9B8)), DeckShadow(x: 0, y: 2, blur: 4, spread: 0, color: Color(0x2E141818))],
     keyPressedSignal: [DeckShadow(x: 0, y: 2, blur: 4, spread: 0, color: Color(0x4D000000), inset: true)],
     ledInset: [DeckShadow(x: 0, y: 1, blur: 1, spread: 0, color: Color(0x59000000), inset: true)],
@@ -332,6 +335,7 @@ class DeckTone {
     wellShadow: [DeckShadow(x: 0, y: 1, blur: 3, spread: 0, color: Color(0x99000000), inset: true)],
     shadowMd: [DeckShadow(x: 0, y: 8, blur: 24, spread: 0, color: Color(0x80000000)), DeckShadow(x: 0, y: 1, blur: 3, spread: 0, color: Color(0x66000000))],
     shadowLg: [DeckShadow(x: 0, y: 24, blur: 60, spread: 0, color: Color(0xA6000000)), DeckShadow(x: 0, y: 4, blur: 12, spread: 0, color: Color(0x66000000))],
+    shadowUp: [DeckShadow(x: 0, y: -8, blur: 24, spread: -16, color: Color(0x99000000))],
     keyShadowSignal: [DeckShadow(x: 0, y: 1, blur: 0, spread: 0, color: Color(0x40FFFFFF), inset: true), DeckShadow(x: 0, y: 1, blur: 0, spread: 0, color: Color(0xFF000000)), DeckShadow(x: 0, y: 2, blur: 5, spread: 0, color: Color(0x80000000))],
     keyPressedSignal: [DeckShadow(x: 0, y: 2, blur: 5, spread: 0, color: Color(0x8C000000), inset: true)],
     ledInset: [DeckShadow(x: 0, y: 1, blur: 1, spread: 0, color: Color(0x59000000), inset: true)],
