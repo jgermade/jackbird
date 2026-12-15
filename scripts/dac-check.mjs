@@ -53,7 +53,7 @@ const rounds = Number(option("rounds", "0"));
 // A change of format drops a stream or two; more than these, and it goes on for ever.
 const mostDrops = 100 + rounds * 4 * 3;
 const volumeSeconds = 30;
-const bundle = "es.germade.jackbird";
+const bundle = "dev.germade.jackbird.flutter";
 const activity = `${bundle}/es.germade.jackbird.flutter.MainActivity`;
 
 const say = (text) => console.log(`dac-check: ${text}`);
