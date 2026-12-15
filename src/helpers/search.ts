@@ -11,7 +11,12 @@ export function foldText(text: string): string {
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/[ßæœøłđ]/g, (letter) => ({ ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d" })[letter] ?? letter)
+    .replace(
+      /[ßæœøłđ]/g,
+      (letter) =>
+        ({ ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d" })[letter] ??
+        letter,
+    )
     .replace(/['’`´]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -21,6 +26,17 @@ export function foldText(text: string): string {
 export function queryWords(query: string): string[] {
   const folded = foldText(query);
   return folded ? folded.split(" ") : [];
+}
+
+/**
+ * A query without its filters (`bpm:120-128`, `key:8A`, `genre:house`, `style:"deep house"`: the
+ * engine's `domain/filters.rs`), which no text lights.
+ */
+export function withoutFilters(query: string): string {
+  return query.replace(
+    /(^|\s)(bpm|tempo|key|genre|style):("[^"]*"?|\S+)/giu,
+    "$1",
+  );
 }
 
 /** A piece of a text, and whether it is where a word of the query is found. */
@@ -38,7 +54,7 @@ function foldChar(char: string): string {
  * capitals, accents or marks), to light them. Words run together ("acdc" in "AC/DC") are not lit.
  */
 export function highlightParts(text: string, query: string): Part[] {
-  const words = queryWords(query);
+  const words = queryWords(withoutFilters(query));
   if (!text) return [];
   if (words.length === 0) return [{ text, hit: false }];
   // The folded text, each of its letters knowing the character of `text` it comes from.
@@ -53,7 +69,11 @@ export function highlightParts(text: string, query: string): Part[] {
   });
   const lit = new Array<boolean>(chars.length).fill(false);
   for (const word of words) {
-    for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
+    for (
+      let at = folded.indexOf(word);
+      at >= 0;
+      at = folded.indexOf(word, at + 1)
+    ) {
       for (let i = at; i < at + word.length; i++) lit[from[i]] = true;
     }
   }
@@ -61,7 +81,9 @@ export function highlightParts(text: string, query: string): Part[] {
   // inside a word lit on both sides.
   chars.forEach((char, at) => {
     if (foldChar(char) !== "" || at === 0) return;
-    lit[at] = /^\p{M}+$/u.test(char) ? lit[at - 1] : lit[at - 1] && !!lit[at + 1];
+    lit[at] = /^\p{M}+$/u.test(char)
+      ? lit[at - 1]
+      : lit[at - 1] && !!lit[at + 1];
   });
   const parts: Part[] = [];
   chars.forEach((char, at) => {

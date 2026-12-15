@@ -257,6 +257,60 @@
           ]
         ]
       ]
+    },
+    {
+      "name": "highlightParts: a search's filters light nothing",
+      "fn": "highlightParts",
+      "calls": [
+        [
+          [
+            "128 Beats",
+            "bpm:120-128 beats"
+          ],
+          [
+            {
+              "text": "128 ",
+              "hit": false
+            },
+            {
+              "text": "Beats",
+              "hit": true
+            }
+          ]
+        ],
+        [
+          [
+            "Key Largo in Am",
+            "key:Am largo"
+          ],
+          [
+            {
+              "text": "Key ",
+              "hit": false
+            },
+            {
+              "text": "Largo",
+              "hit": true
+            },
+            {
+              "text": " in Am",
+              "hit": false
+            }
+          ]
+        ],
+        [
+          [
+            "Deep House",
+            "style:\"deep house\" GENRE:house"
+          ],
+          [
+            {
+              "text": "Deep House",
+              "hit": false
+            }
+          ]
+        ]
+      ]
     }
   ]
 }

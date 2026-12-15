@@ -8,6 +8,7 @@ pub mod bpm;
 pub mod cover;
 pub mod drop;
 pub mod duplicates;
+pub mod filters;
 pub mod folders;
 pub mod follow;
 pub mod format;

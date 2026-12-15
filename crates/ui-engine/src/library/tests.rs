@@ -1872,6 +1872,47 @@ fn the_search_finds_songs_artists_and_albums_in_the_active_root() {
 }
 
 #[test]
+fn the_search_filters_by_tempo_key_genre_and_style() {
+    let mut library = library();
+    shelf_root(&mut library);
+    // A/a: 124 BPM, A minor, deep house; A/b: tagged 90, not classified; the rest, neither.
+    let mut tracks: Vec<Track> = library.tracks("r").unwrap()[..2].to_vec();
+    tracks[0].metadata.genre = "Electronic; House".into();
+    tracks[0].classification = Some(Classification {
+        bpm: Some(124.0),
+        key: Some("Am".into()),
+        camelot: Some("8A".into()),
+        style: Some("Deep House".into()),
+        ..Classification::default()
+    });
+    tracks[1].metadata.bpm = "90".into();
+    put(&mut library, tracks);
+    let ids = |library: &mut Library, query: &str| -> (Vec<String>, u32, usize) {
+        let output = search(library, query);
+        let view = searched(&output).expect("what it finds");
+        (
+            view.results.iter().map(|found| found.id.clone()).collect(),
+            view.total,
+            view.artists.len() + view.albums.len(),
+        )
+    };
+    assert_eq!(ids(&mut library, "bpm:120-128"), (vec!["A/a.mp3".into()], 1, 0));
+    assert_eq!(ids(&mut library, "key:am").0, vec!["A/a.mp3".to_string()]);
+    assert_eq!(
+        ids(&mut library, "style:\"deep house\" genre:house").0,
+        vec!["A/a.mp3".to_string()]
+    );
+    assert_eq!(ids(&mut library, "bpm:-100").0, vec!["A/b.mp3".to_string()]);
+    // Words and filters: both.
+    assert_eq!(
+        ids(&mut library, "bpm:80- a").0,
+        vec!["A/a.mp3".to_string(), "A/b.mp3".into()]
+    );
+    assert_eq!(ids(&mut library, "bpm:80- top").1, 0);
+    assert_eq!(ids(&mut library, "key:9A").1, 0);
+}
+
+#[test]
 fn the_search_follows_the_roots_tracks() {
     let mut library = library();
     shelf_root(&mut library);

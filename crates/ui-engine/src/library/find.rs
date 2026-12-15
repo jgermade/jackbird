@@ -5,6 +5,7 @@
 //! is dropped when a patch says they changed, or a module records a change).
 
 use super::{Library, Patch, Root};
+use crate::domain::filters::{parse_query, passes};
 use crate::domain::format::format_duration;
 use crate::domain::formats::{codec_family, codec_label};
 use crate::domain::search::{Indexed, Searchable, query_words, rank_indexed, search_index};
@@ -194,12 +195,18 @@ fn index_of(root: &Root) -> Index {
     }
 }
 
-/// The places of those that answer `words`, best first (then in their order), at most `limit`,
-/// and how many answer.
-fn ranked<'a>(items: impl Iterator<Item = &'a Folded>, words: &[String], limit: usize) -> (Vec<usize>, usize) {
+/// The places of those that answer `words` and that `keep` keeps, best first (then in their
+/// order), at most `limit`, and how many answer. No words: every one kept answers, in its order.
+fn ranked<'a>(
+    items: impl Iterator<Item = &'a Folded>,
+    words: &[String],
+    keep: impl Fn(usize) -> bool,
+    limit: usize,
+) -> (Vec<usize>, usize) {
     let mut found: Vec<(u8, usize)> = items
         .enumerate()
-        .map(|(at, item)| (rank_indexed(item, words), at))
+        .filter(|(at, _)| keep(*at))
+        .map(|(at, item)| (if words.is_empty() { 1 } else { rank_indexed(item, words) }, at))
         .filter(|(rank, _)| *rank > 0)
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -227,14 +234,16 @@ impl Library {
     /// What the query finds in the active root, its index made (or kept) first.
     fn search_view(&mut self) -> SearchView {
         let query = self.query.clone();
-        let words = query_words(&query);
+        // `bpm:`, `key:`, `genre:`, `style:` (domain/filters.rs): the songs that are so; the rest, words.
+        let parsed = parse_query(&query);
+        let words = query_words(&parsed.words);
         let Some(id) = self.active.clone() else {
             return SearchView {
                 query,
                 ..SearchView::default()
             };
         };
-        if words.is_empty() || self.root(&id).is_none() {
+        if (words.is_empty() && parsed.filters.is_empty()) || self.root(&id).is_none() {
             return SearchView {
                 query,
                 ..SearchView::default()
@@ -247,9 +256,15 @@ impl Library {
         let (Some(root), Some(index)) = (self.root(&id), self.indexes.get(&id)) else {
             return SearchView::default();
         };
-        let (songs, total) = ranked(index.songs.iter(), &words, SEARCH_LIMIT);
+        let filters = &parsed.filters;
+        let keep = |at: usize| filters.is_empty() || passes(&root.tracks[at], filters);
+        let (songs, total) = ranked(index.songs.iter(), &words, keep, SEARCH_LIMIT);
+        // Artists and albums for words alone: a filter is the songs'.
         let groups = |groups: &[(SearchGroup, Folded)]| -> Vec<SearchGroup> {
-            ranked(groups.iter().map(|(_, folded)| folded), &words, GROUP_LIMIT)
+            if !filters.is_empty() {
+                return Vec::new();
+            }
+            ranked(groups.iter().map(|(_, folded)| folded), &words, |_| true, GROUP_LIMIT)
                 .0
                 .into_iter()
                 .map(|at| groups[at].0.clone())
