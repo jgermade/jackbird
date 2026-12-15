@@ -5,6 +5,9 @@
     "beforeBuildCommand": "npm run build"
   },
   "bundle": {
-    "externalBin": []
+    "externalBin": [],
+    "android": {
+      "minSdkVersion": 26
+    }
   }
 }

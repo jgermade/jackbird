@@ -113,6 +113,14 @@ class OutputArgs {
 }
 
 @InvokeArg
+class MixerArgs {
+  var rate: Int = 0
+  var channels: Int = 0
+  /** The samples by name, best first (BitPerfect.encodingOf); none: Android's own mixer again. */
+  var samples: List<String> = listOf()
+}
+
+@InvokeArg
 class TransitionArgs {
   /** The crossfade's length in seconds (0: none, as it always was, or gapless). */
   var crossfade: Double = 0.0
@@ -130,6 +138,8 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
   private val worker = Executors.newSingleThreadExecutor()
   /** Uploads, one at a time, on their own thread: a long one does not hold up the folders' work. */
   private val uploader = Executors.newSingleThreadExecutor()
+  /** jackbird's own player's mixer requests, apart from the folders' (a long walk does not hold them). */
+  private val mixing = Executors.newSingleThreadExecutor()
   /** The player (PhonePlayer, core/); what it says, the page hears as the plugin's events. */
   private val player = PhonePlayer(activity) { event, fields -> trigger(event, json(fields)) }
 
@@ -468,6 +478,44 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
       invoke.resolve()
     }
   }
+
+  /**
+   * jackbird's own player's mixer (crates/audio's phone output, through src-tauri/src/own.rs): the
+   * USB DAC's mixer set for a song's format, `{ rate, channels, samples }`, answered `{ taken,
+   * device, deviceId, usb, offered }` (BitPerfect.mixerFor, as the Flutter app's PlayerChannel).
+   * Called by Rust alone, as `folderDetach`; not among the plugin's permissions.
+   */
+  @Command
+  fun mixer(invoke: Invoke) {
+    val args = invoke.parseArgs(MixerArgs::class.java)
+    work(invoke, mixing) {
+      val answer = JSObject()
+      try {
+        val mixed = BitPerfect.mixerFor(activity, args.rate, args.channels, args.samples)
+        if (mixed.taken != null) answer.put("taken", mixed.taken)
+        answer.put("device", mixed.device)
+        answer.put("deviceId", mixed.deviceId)
+        answer.put("usb", mixed.usb)
+        answer.put("offered", mixed.offered)
+      } catch (error: Exception) {
+        // The mixer's preference is a nicety: the song goes through Android's mixer.
+        android.util.Log.w("jackbird", "bit-perfect (own player): could not set the mixer's format", error)
+        answer.put("device", "Android")
+        answer.put("deviceId", -1)
+        answer.put("usb", false)
+        answer.put("offered", "")
+      }
+      invoke.resolve(answer)
+    }
+  }
+
+  /**
+   * The gain jackbird's own player applies while a song goes bit-perfect: the phone's media volume
+   * on the DAC, as Volume.kt follows it (1 at its top, and when it follows nothing). Rust alone
+   * calls it.
+   */
+  @Command
+  fun gain(invoke: Invoke) = invoke.resolve(JSObject().apply { put("gain", Volume.gain.toDouble()) })
 
   @Command
   fun setOutput(invoke: Invoke) = player.setOutput(invoke.parseArgs(OutputArgs::class.java).bitPerfect, done(invoke))

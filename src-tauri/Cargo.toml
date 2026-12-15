@@ -41,3 +41,9 @@ jackbird-ipod-usb = { path = "../crates/ipod-usb" }
 tauri-plugin-jackbird-player = { path = "../crates/player" }
 # The descriptors its plugin opens for the folders the person chose (E6b-D9).
 jackbird-phone-fd = { path = "../crates/phone-fd" }
+
+# jackbird's own player on Android (src/own.rs): crates/audio through AAudio, bit-perfect to a USB
+# DAC; a server's song downloaded as it plays (ureq, as the engine's host asks servers).
+[target.'cfg(target_os = "android")'.dependencies]
+jackbird-audio = { path = "../crates/audio", features = ["aaudio"] }
+ureq = { version = "=3.2.1", default-features = false, features = ["rustls"] }

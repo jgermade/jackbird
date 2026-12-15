@@ -58,7 +58,7 @@
   const { clearHistory, mine, showOwnVersion } = await import("../lib/mine")
   const { importing } = await import("../lib/importing")
   const { loadSharing, shareWith, shareWithEveryone, sharing } = await import("../lib/sharing")
-  const { loadDevices, loadPhoneOutput, output, setBitPerfect, setOutputDevice, setOutputKind, soundingText } = await import("../lib/output")
+  const { loadDevices, loadPhoneOutput, output, setBitPerfect, setOutputDevice, setOutputKind, setOwnPlayer, soundingText } = await import("../lib/output")
   const { devicesFor, formatRate } = await import("../helpers/output")
   const { formatTable } = await import("../helpers/format-table")
 
@@ -334,6 +334,8 @@
         <p class="hint">{{ output.bitPerfectPossible ? t("output.bitPerfectHint") : t("output.bitPerfectOld") }}</p>
         <p :if="output.bitPerfectPossible" class="hint">{{ output.usb ? t("output.usb", { device: output.usb }) : t("output.noUsb") }}</p>
         <p :if="output.bitPerfect && output.offered" class="hint">{{ t("output.offered", { formats: output.offered }) }}</p>
+        <SlideSwitch :label="t('output.ownPlayer')" :model="output.ownPlayer" @change="setOwnPlayer($event.detail)" />
+        <p class="hint">{{ t("output.ownPlayerHint") }}</p>
       </section>
     </div>
     <div :if="section() === 'account'" class="prefs">
