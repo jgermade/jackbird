@@ -89,7 +89,9 @@ fn takes(device: &Device) -> (Vec<DeviceFormat>, Option<DeviceFormat>) {
     (formats, None)
 }
 
-/// A physical format a device lists: its depth, whether floats, its channels, and its rates.
+/// A physical format a device lists: its depth, whether floats, its channels, and its rates. Only
+/// macOS sets a device's physical format (`macos::carry`); elsewhere these serve the tests alone.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Physical {
     bits: u16,
@@ -98,6 +100,7 @@ struct Physical {
     rates: (f64, f64),
 }
 
+#[cfg(any(target_os = "macos", test))]
 impl Physical {
     /// The bits of a song it carries whole: an integer's own, a float's 24 (its mantissa).
     fn carries(self) -> u16 {
@@ -108,6 +111,7 @@ impl Physical {
 /// The physical format for a song of `bits` at `rate` and `channels`, among a device's: the
 /// integer one with the fewest bits that carries them all, else the integer one with the most;
 /// none when it lists no integer one there (a float one is left as the system has it).
+#[cfg(any(target_os = "macos", test))]
 fn pick_physical(listed: &[Physical], rate: u32, channels: u16, bits: u32) -> Option<usize> {
     let wanted = bits.max(16);
     let fits = |one: &Physical| {
