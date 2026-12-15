@@ -17,6 +17,8 @@
 //! - **Importing** copies (a folder of the machine) or moves (an upload, already in `tmp/`) a file
 //!   in; the same audio with other tags is kept beside the song as a suggestion, until F3.
 //!
+//! - **Analysed**: each blob's analysis (tempo, key, loudness), kept by its name (`analysed`).
+//!
 //! Like `jackbird-core`, it touches the file system (`AGENTS.md`); it adds SQLite
 //! (`catalogue.db`, in the library's folder, so the folder is the whole library).
 
@@ -32,12 +34,14 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod analysed;
 mod flatten;
 mod own;
 mod safety;
 #[cfg(test)]
 mod tests;
 
+pub use analysed::ToAnalyse;
 pub use own::{FAVOURITES, Layers, OWN, RECENT, Scope, Shares, Viewer, is_own};
 pub use safety::{Exported, Saved, Stale, TrashedSong, keep_backups, today};
 
@@ -644,6 +648,7 @@ impl Library {
         db.execute_batch("pragma foreign_keys = on; pragma journal_mode = wal;")
             .and_then(|()| db.execute_batch(SCHEMA))
             .and_then(|()| db.execute_batch(own::SCHEMA))
+            .and_then(|()| db.execute_batch(analysed::SCHEMA))
             .map_err(store_error)?;
         // F3: who brought a suggestion (added to F1's table).
         let _ = db.execute_batch("alter table suggestions add column person integer");

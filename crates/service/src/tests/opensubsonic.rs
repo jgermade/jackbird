@@ -44,6 +44,11 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     library
         .import_folder(&folder, "Music", "owner", None, |_, _| ())
         .unwrap();
+    // Analysed (the service's worker, `analyse.rs`): each blob once.
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&library, &mut failed, || false), 2);
+    assert!(failed.is_empty());
+    assert_eq!(crate::analyse::analyse_pending(&library, &mut failed, || false), 0);
     let (service, app, _, [_, _, _, listener]) = family_with(Some(library)).await;
 
     // The listener makes a key for the app; it is shown once.
@@ -136,6 +141,15 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
             json!(["Jazz", [{ "name": "Jazz" }, { "name": "Bebop" }]])
         ]
     );
+    // Each song's ReplayGain, from its analysis.
+    for song in everything["searchResult3"]["song"].as_array().unwrap() {
+        let gain = &song["replayGain"];
+        assert!(gain["trackGain"].is_f64(), "{song}");
+        assert!(
+            gain["trackPeak"].as_f64().is_some_and(|peak| peak > 0.0 && peak < 2.0),
+            "{song}"
+        );
+    }
     let listed = rest(&app, &with("getGenres", "")).await;
     assert_eq!(
         listed["genres"]["genre"],

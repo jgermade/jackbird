@@ -10,7 +10,7 @@
 //! made from their names, as the catalogue has no albums or artists of its own. Answers are JSON
 //! (`f=json`) or XML, the API's default.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -231,6 +231,8 @@ struct Catalogue {
     artists: BTreeMap<String, (String, Vec<String>)>,
     albums: BTreeMap<String, Album>,
     starred: HashSet<String>,
+    /// Each blob's analysis, by the blob's name (`analyse.rs`).
+    analyses: HashMap<String, jackbird_analysis::Analysis>,
 }
 
 fn catalogue(library: &Library, person: i64) -> Result<Catalogue, jackbird_core::Error> {
@@ -274,11 +276,13 @@ fn catalogue(library: &Library, person: i64) -> Result<Catalogue, jackbird_core:
         });
     }
     let starred = library.favourites(person)?.into_iter().collect();
+    let analyses = library.analyses()?;
     Ok(Catalogue {
         songs,
         artists,
         albums,
         starred,
+        analyses,
     })
 }
 
@@ -337,6 +341,34 @@ fn iso(milliseconds: u64) -> String {
     )
 }
 
+/// A song's tempo and gain, OpenSubsonic's `bpm` and `replayGain` (`trackGain`, `trackPeak`): the
+/// tag's tempo, else the analysis'; the gain and peak, the analysis' (`analyse.rs`).
+fn classified_into(value: &mut Value, bpm: &str, analysis: Option<&jackbird_analysis::Analysis>) {
+    let tagged = bpm
+        .trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|bpm| *bpm > 0.0);
+    let analysed = analysis
+        .and_then(|analysis| analysis.tempo.as_ref())
+        .map(|tempo| tempo.bpm);
+    if let Some(bpm) = tagged.or(analysed) {
+        value["bpm"] = json!(bpm.round() as u32);
+    }
+    let Some(analysis) = analysis else { return };
+    let mut gain = serde_json::Map::new();
+    if let Some(track) = analysis.replay_gain() {
+        gain.insert("trackGain".into(), json!((track * 100.0).round() / 100.0));
+    }
+    if let Some(peak) = analysis.true_peak {
+        gain.insert("trackPeak".into(), json!((10f64.powf(peak / 20.0) * 1e6).round() / 1e6));
+    }
+    if !gain.is_empty() {
+        value["replayGain"] = Value::Object(gain);
+    }
+}
+
 impl Catalogue {
     fn song_json(&self, at: usize) -> Value {
         let (song, fields) = &self.songs[at];
@@ -371,6 +403,7 @@ impl Catalogue {
             value["year"] = json!(year);
         }
         genres_into(&mut value, &fields.genre);
+        classified_into(&mut value, &fields.bpm, self.analyses.get(&song.blob));
         if self.starred.contains(&song.path) {
             value["starred"] = json!(iso(song.changed));
         }

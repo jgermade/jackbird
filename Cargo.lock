@@ -2490,6 +2490,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "if-addrs",
+ "jackbird-analysis",
  "jackbird-api",
  "jackbird-core",
  "jackbird-store",
@@ -2519,6 +2520,7 @@ dependencies = [
 name = "jackbird-store"
 version = "0.1.0"
 dependencies = [
+ "jackbird-analysis",
  "jackbird-core",
  "jackbird-tags",
  "rusqlite",
