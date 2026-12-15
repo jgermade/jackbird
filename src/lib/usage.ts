@@ -24,3 +24,19 @@ followServerView(({ usage: view }) => {
 export function loadUsage(client?: ServiceClient): void {
   tellServer({ type: "loadUsage", server: client ? client.address : null });
 }
+
+/**
+ * For what shows one root's usage (views/server-foot.html): asks its server when it shows, and
+ * again only when the root or its number of songs changes (an upload, a deletion). Whatever else
+ * changes the root (a group opened or closed, the current row) asks nothing: each did, as the foot
+ * reads the root whole.
+ */
+export function usageAsker(): (on: boolean, client: ServiceClient | undefined, rootId: string, songs: number) => void {
+  let asked: string | null = null;
+  return (on, client, rootId, songs) => {
+    const now = on ? JSON.stringify([client?.address ?? null, rootId, songs]) : null;
+    if (now === asked) return;
+    asked = now;
+    if (on) loadUsage(client);
+  };
+}

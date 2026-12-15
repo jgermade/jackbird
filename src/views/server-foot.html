@@ -12,7 +12,7 @@
   const { preferences } = await import("../lib/preferences")
   const { serverName } = await import("../lib/adding")
   const { openServerDetails, showsServerSheet } = await import("../lib/server-details")
-  const { loadUsage, usage } = await import("../lib/usage")
+  const { usage, usageAsker } = await import("../lib/usage")
   const { activeRoot } = await import("../lib/workspace")
 
   // Read through a function: the active root is boxed (lib/workspace.ts).
@@ -20,11 +20,10 @@
   // One's own music on a server (not someone's shared with one), whichever way it is listed.
   const shown = (): boolean => root()?.source.kind === "library" && root()?.source.shelf === undefined
   // Asked of the root's own server (not whichever the account speaks to yet: on a phone, restored,
-  // it follows a moment later) as it shows, and again as the songs change (an upload, a deletion).
-  const askFor = (on: boolean, _id: string, _count: number): void => {
-    if (on) void loadUsage(root()?.source.server)
-  }
-  $: askFor(shown(), root()?.id ?? "", root()?.tracks.length ?? 0)
+  // it follows a moment later) as it shows, and again as the songs change (an upload, a deletion);
+  // not for a group opened or closed, though this reads the root whole (lib/usage.ts).
+  const askFor = usageAsker()
+  $: askFor(shown(), root()?.source.server, root()?.id ?? "", root()?.tracks.length ?? 0)
 
   const size = (bytes: number): string => formatDriveSize(bytes, preferences.language)
   const spaceText = (): string =>
