@@ -269,7 +269,8 @@ jobs:
           IFS=. read -r major minor patch <<< "${version#v}"
           patch="${patch%%-*}"
           code=$((major * 1000000 + minor * 1000 + patch))
-          cargo makepad android --abi=aarch64 build -p jackbird-makepad --release --version-code="$code" --version-name="${version#v}"
+          # cargo-makepad's own options go before `build`; what follows it goes to cargo.
+          cargo makepad android --abi=aarch64 --version-code="$code" --version-name="${version#v}" build -p jackbird-makepad --release
           apk=target/android/makepad-android-apk/jackbird_makepad/apk/jackbirdmakepad.apk
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
