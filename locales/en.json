@@ -1004,5 +1004,7 @@
   "colibri.selected": "selected",
   "colibri.artist": "Artist",
   "colibri.upTo": "Back to {name}",
-  "colibri.folders": "Folders"
+  "colibri.folders": "Folders",
+  "colibri.asGrid": "Show as a grid",
+  "colibri.asList": "Show as a list"
 }

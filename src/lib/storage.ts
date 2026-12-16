@@ -53,7 +53,9 @@ export const STORAGE_KEYS = {
   /** Discogs' personal token, optional (lib/lookup.ts): sent to api.discogs.com alone. */
   discogsToken: "jackbird.discogsToken",
   /** The last session's tabs (id and name, a JSON list), read at once on start (src/lib/session.ts). */
-  sessionTabs: "jackbird.sessionTabs"
+  sessionTabs: "jackbird.sessionTabs",
+  /** Colibrí's albums of a whole catalogue as a grid of tiles ("on"), else as cards (src/views/colibri/albums.html). */
+  colibriGrid: "jackbird.colibriGrid"
 } as const;
 
 /**

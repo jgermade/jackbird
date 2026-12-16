@@ -1004,5 +1004,7 @@
   "colibri.selected": "seleccionada",
   "colibri.artist": "Artista",
   "colibri.upTo": "Volver a {name}",
-  "colibri.folders": "Carpetas"
+  "colibri.folders": "Carpetas",
+  "colibri.asGrid": "Ver en cuadrícula",
+  "colibri.asList": "Ver en lista"
 }

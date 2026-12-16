@@ -12,7 +12,9 @@
 
   const AlbumSheet = await import("../album-sheet.html")
   const Check = await import("../../../theme/colibri/components/check.html")
+  const AlbumTile = await import("../../../theme/colibri/components/album-tile.html")
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
+  const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
   const FolderRow = await import("../../../theme/colibri/components/folder-row.html")
   const Cover = await import("../../../theme/colibri/components/cover.html")
@@ -31,7 +33,8 @@
   const { artistName, artistOfKey } = await import("../../helpers/views")
   const { codecLabel } = await import("../../helpers/formats")
   const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { STORAGE_KEYS, readStored, writeStored } = await import("../../lib/storage")
   const { ui } = await import("../../lib/ui")
   const { preferences } = await import("../../lib/preferences")
   const { rowHeights, rowPixels } = await import("../../helpers/density")
@@ -221,6 +224,75 @@
   const upLabel = (): string => t("colibri.upTo", { name: crumbs().at(-2)?.label ?? "" })
   const goUp = () => goTo(crumbs().at(-2)?.key ?? null)
 
+  // A server (T3, step 4): its views as segmented tabs over the sheet (those Preferences shows, as
+  // Deck's keys in the library), and, as for any catalogue, its whole list of albums as a grid of
+  // tiles or as cards (the grid key, kept). A tile opens its album (the engine's "Go to album"); its
+  // ▶ plays it. The grid is drawn a row at a time (jq79's `:window`): its rows are one height, a
+  // tile's as measured at the grid's width.
+  const isServer = (): boolean => (root() as { source?: { kind?: string } } | null)?.source?.kind === "library"
+  const tabsShown = (): boolean => {
+    const shown = root()
+    return !!shown && isServer() && !showsServerSheet(shown) && !showsIpodSheet(shown)
+  }
+  const tabs = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files") }))
+  const choose = (name: string) => setView(name as Parameters<typeof setView>[0])
+  let grid = readStored(STORAGE_KEYS.colibriGrid) === "on"
+  const turnGrid = () => {
+    grid = !grid
+    writeStored(STORAGE_KEYS.colibriGrid, grid ? "on" : "off")
+  }
+  const gridable = (): boolean => !!scope().whole && (view() === "albums" || view() === "compilations")
+  const gridShown = (): boolean => grid && gridable()
+  // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
+  let gridWidth = 0
+  let tileHeight = 0
+  let gapPx = 16
+  const TILE_LEAST = 9.5
+  const columns = (): number => Math.max(2, Math.floor((gridWidth + gapPx) / (TILE_LEAST * rootPx() + gapPx)))
+  const gridRowPx = (): number => {
+    const across = columns()
+    const tile = tileHeight || (gridWidth - gapPx * (across - 1)) / across + 3.25 * rootPx()
+    return Math.max(1, Math.round(tile + gapPx))
+  }
+  const gridRows = () => {
+    const all = albums()
+    const across = columns()
+    const out: { key: string; albums: Album[] }[] = []
+    for (let at = 0; at < all.length; at += across) out.push({ key: all[at].key, albums: all.slice(at, at + across) })
+    return out
+  }
+  const measureGrid = (() => {
+    let watched: Element | null = null
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure())
+    $destroyed(() => resized?.disconnect())
+    const measure = () => {
+      const box = $self(".grid") as HTMLElement | null
+      if (!box) return
+      if (box !== watched) {
+        resized?.disconnect()
+        resized?.observe(box)
+        watched = box
+      }
+      const width = box.clientWidth
+      const row = box.querySelector(".grid-row") as HTMLElement | null
+      const gap = (row ? parseFloat(getComputedStyle(row).columnGap) : 0) || gapPx
+      const tile = box.querySelector(".album-tile") as HTMLElement | null
+      const height = tile ? tile.getBoundingClientRect().height : 0
+      if (Math.abs(width - gridWidth) >= 1 || gap !== gapPx) $batch(() => {
+        gridWidth = width
+        gapPx = gap
+        tileHeight = 0
+      })
+      else if (height && Math.abs(height - tileHeight) >= 0.5) tileHeight = height
+    }
+    return () => requestAnimationFrame(() => requestAnimationFrame(measure))
+  })()
+  $: gridMeasured = (gridShown(), gridWidth, measureGrid(), 0)
+  const openAlbum = (album: Album) => {
+    const first = album.discs[0]?.tracks[0]
+    if (first) goToGroup(first.id, "album")
+  }
+
   // On an artist's page, an album of theirs does not say their name again.
   const sameArtist = (album: Album): boolean => {
     const artist = shownArtist()
@@ -233,6 +305,8 @@
   const shuffleShown = () => shuffleTrackIds(detailPlayList().trackIds)
 </script>
 
+<!-- A server's views, as tabs over its sheet (Deck's while it draws the view). -->
+<div :if="tabsShown()" class="tabs"><Segmented :label="t('views.label')" :items="tabs()" :model="view()" @change="choose($event.detail)" /></div>
 <AlbumSheet :if="!ours()" />
 <section :else class="sheet">
   <div class="albums">
@@ -259,6 +333,7 @@
           <span>{{ t("lists.playAll") }}</span>
         </button>
         <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: sheetName() })" @click="shuffleShown()" />
+        <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
         <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </div>
     </header>
@@ -269,7 +344,15 @@
       <FolderRow :each="folder in foldersHere()" :key="folder.path" kind="folder" :name="folder.name" :meta="folderMeta(folder)" @open="openFolder(folder)" />
     </nav>
 
-    <div class="cards">
+    <!-- The whole list as a grid: a row of tiles at a time. -->
+    <div :if="gridShown()" class="grid">
+      <div :each="row in gridRows()" :key="row.key" :window="gridRowPx()" class="grid-row" :style="`grid-template-columns: repeat(${columns()}, minmax(0, 1fr)); height: ${gridRowPx()}px`">
+        <AlbumTile :each="album in row.albums" :key="album.key" :title="album.title" :artist="album.artist || t('album.unknownArtist')" :cover="coverSrc(album.coverDataUrl) ?? ''"
+                   :meta="album.year" :playLabel="t('lists.playLabel', { name: album.title })" @open="openAlbum(album)" @play="playTrackIds(idsOf(album), album.title)" />
+      </div>
+    </div>
+
+    <div :else class="cards">
       <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="windowed.near(at) ? null : `height: ${windowed.boxHeight(album)}px`">
         <article :if="windowed.near(at)" class="album" :aria-label="album.title">
@@ -326,6 +409,11 @@
     container-type: inline-size;
   }
   .cards { display: contents; }
+  /* A server's tabs, over the sheet, as wide as its content. */
+  .tabs { max-width: 60rem; margin-inline: auto; padding: var(--mm-space-5) var(--mm-space-5) 0; }
+  /* The grid: rows of tiles, each row one height (the window counts them), the gap under each. */
+  .grid { display: grid; min-width: 0; }
+  .grid-row { display: grid; column-gap: var(--mm-space-4); align-items: start; box-sizing: border-box; overflow: hidden; }
   /* A folder's folders: a glass card of rows, as an explorer's. */
   .folders { display: grid; gap: .125rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg); background: var(--mm-glass); box-shadow: var(--mm-shadow-md); }
   .slot { min-width: 0; }
