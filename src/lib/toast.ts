@@ -1,4 +1,4 @@
-// A short word that comes and goes by itself, over the app's bottom (views/toast.html): something
+// A short word that comes and goes by itself, at the app's right (views/toast.html): something
 // done that needs no answer, and belongs to no list (an iPod ejected: its tab is closed already, so
 // the library's message would sit over another root's). One at a time; a new one takes its place.
 // See RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-15).

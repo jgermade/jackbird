@@ -97,6 +97,22 @@
   }
   $: small = compact.mode === "window" || compact.mode === "page"
 
+  // The toasts (views/toast.html) hang under Deck's top (the faceplate and the roots' bar), at the
+  // right (the owner, 2026-12-17): how far down it ends, in --toast-top.
+  const headed = new ResizeObserver(([entry]) => {
+    const bottom = entry?.target.getBoundingClientRect().bottom ?? 0
+    document.documentElement.style.setProperty("--toast-top", `calc(${Math.ceil(bottom)}px + var(--mm-space-3))`)
+  })
+  void (async () => {
+    await $mounted()
+    const top = $self(".app > .top") as HTMLElement | null
+    if (top) headed.observe(top)
+  })()
+  $destroyed(() => {
+    headed.disconnect()
+    document.documentElement.style.removeProperty("--toast-top")
+  })
+
   // While the window or the page is compact, the root's size follows the window (tokens.css).
   const scaled = (on: boolean, list: boolean) => {
     if (on) document.documentElement.setAttribute("data-mm-compact", compactMarker(list))
@@ -146,7 +162,7 @@
   <DuplicatesDialog />
   <SearchDialog :if="!colibri" />
   <TrackInfoDialog />
-  <Toast :if="!small" />
+  <Toast :if="!small" :place="colibri ? 'bottom' : 'top'" />
 </main>
 <!-- Embedded: the compact player, outside the window (which turns and clips what it holds). -->
 <div :if="embed" class="mini" :class.listed="compact.list"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>
