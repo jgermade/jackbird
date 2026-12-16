@@ -4853,19 +4853,39 @@ fn ones_own_account() {
     ));
     assert_eq!(
         (asked[0].2.as_str(), &asked[0].3),
-        ("me/email", &Some(serde_json::json!({ "email": "ana@example.com", "lang": "es" })))
+        (
+            "me/email",
+            &Some(serde_json::json!({ "email": "ana@example.com", "lang": "es" }))
+        )
     );
-    let view = account_of(&done(&mut library, asked[0].0, answered(serde_json::json!({ "attempt": "a1" })))).unwrap();
+    let view = account_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "a1" })),
+    ))
+    .unwrap();
     assert_eq!(view.new_email, "ana@example.com");
     let asked = services(&act(&mut library, AccountAct::CheckEmailCode { code: "123456".into() }));
     assert_eq!(
         (asked[0].2.as_str(), &asked[0].3),
-        ("me/email/check", &Some(serde_json::json!({ "attempt": "a1", "code": "123456" })))
+        (
+            "me/email/check",
+            &Some(serde_json::json!({ "attempt": "a1", "code": "123456" }))
+        )
     );
-    let output = done(&mut library, asked[0].0, Outcome::Answered { json: serde_json::Value::Null });
+    let output = done(
+        &mut library,
+        asked[0].0,
+        Outcome::Answered {
+            json: serde_json::Value::Null,
+        },
+    );
     assert!(account_of(&output).is_some_and(|view| view.new_email.is_empty()));
     assert_eq!(
-        services(&output).iter().map(|asked| asked.2.as_str()).collect::<Vec<_>>(),
+        services(&output)
+            .iter()
+            .map(|asked| asked.2.as_str())
+            .collect::<Vec<_>>(),
         ["me", "me/keys"]
     );
     // Given up: the code's step goes.
@@ -4876,7 +4896,11 @@ fn ones_own_account() {
             lang: "en".into(),
         },
     ));
-    done(&mut library, asked[0].0, answered(serde_json::json!({ "attempt": "a2" })));
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "a2" })),
+    );
     assert!(account_of(&act(&mut library, AccountAct::KeepEmail)).is_some_and(|view| view.new_email.is_empty()));
 
     let asked = services(&act(&mut library, AccountAct::AddKey { name: "Phone".into() }));

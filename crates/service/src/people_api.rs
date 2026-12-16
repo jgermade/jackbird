@@ -340,12 +340,20 @@ async fn change_my_email(
 ) -> Answer<Response> {
     let email = normalize_email(&body.email);
     if !email.contains('@') {
-        return Err(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "email", "not an email address"));
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "email",
+            "not an email address",
+        ));
     }
     if person.email.as_deref() == Some(email.as_str()) {
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
-    if service.store.person_by_email(&email).is_some_and(|other| other.id != person.id) {
+    if service
+        .store
+        .person_by_email(&email)
+        .is_some_and(|other| other.id != person.id)
+    {
         return Err(refused(Refusal::Taken));
     }
     if !service.settings().signin {
@@ -362,7 +370,13 @@ async fn change_my_email(
     send(
         &service,
         &email,
-        compose(Kind::NewAddress, lang_or_english(&body.lang), &code, &site(&service), ""),
+        compose(
+            Kind::NewAddress,
+            lang_or_english(&body.lang),
+            &code,
+            &site(&service),
+            "",
+        ),
     )
     .await?;
     service.codes.add(&attempt.id, &code);
@@ -387,7 +401,10 @@ async fn check_my_email(
         .filter(|attempt: &NewAddress| attempt.person == person.id)
         .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "expired", "ask for a new code"))?;
     checked(&service, &attempt.id, &body.code)?;
-    service.store.set_email(person.id, Some(&attempt.email)).map_err(refused)?;
+    service
+        .store
+        .set_email(person.id, Some(&attempt.email))
+        .map_err(refused)?;
     service.store.confirm(person.id).map_err(refused)?;
     Ok(StatusCode::NO_CONTENT)
 }

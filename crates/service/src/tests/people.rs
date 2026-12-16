@@ -804,7 +804,10 @@ async fn ones_own_address_changes_at_once_when_open_and_by_a_code_to_it_with_sig
         .value(&app)
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert_eq!(service.store.people().unwrap()[0].email.as_deref(), Some("casa@example.com"));
+    assert_eq!(
+        service.store.people().unwrap()[0].email.as_deref(),
+        Some("casa@example.com")
+    );
     assert!(outbox.sent().is_empty());
 
     let owner = turn_signin_on(&app, &outbox, "owner@example.com").await;
@@ -815,7 +818,10 @@ async fn ones_own_address_changes_at_once_when_open_and_by_a_code_to_it_with_sig
         .await;
     assert_eq!(status, StatusCode::OK, "{added}");
     // Someone else's address: refused; not one: refused.
-    for (email, refused) in [("luis@example.com", StatusCode::CONFLICT), ("nope", StatusCode::UNPROCESSABLE_ENTITY)] {
+    for (email, refused) in [
+        ("luis@example.com", StatusCode::CONFLICT),
+        ("nope", StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
         let (status, _) = call(Method::POST, "/api/me/email")
             .header("cookie", &owner)
             .json(json!({ "email": email }))

@@ -627,8 +627,9 @@ impl Store {
     /// A person's passkeys.
     pub fn passkeys_of(&self, person: i64) -> Result<Vec<Passkey>, Refusal> {
         let db = self.db();
-        let mut query =
-            db.prepare("select id, name, created, used, credential, aaguid, agent from passkeys where person = ?1 order by id")?;
+        let mut query = db.prepare(
+            "select id, name, created, used, credential, aaguid, agent from passkeys where person = ?1 order by id",
+        )?;
         let passkeys = query
             .query_map([person], |row| {
                 Ok(Passkey {

@@ -681,7 +681,8 @@ impl Library {
                     Some(name) => {
                         // Who keeps it (helpers/passkeys.ts reads it beside the credential).
                         let aaguid = credential.get("aaguid").cloned().unwrap_or(Value::Null);
-                        let body = json!({ "ceremony": ceremony, "name": name, "credential": credential, "aaguid": aaguid });
+                        let body =
+                            json!({ "ceremony": ceremony, "name": name, "credential": credential, "aaguid": aaguid });
                         self.service(
                             Step::Change { key: false },
                             "me/passkeys",
