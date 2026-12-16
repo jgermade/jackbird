@@ -9,7 +9,9 @@
   // With neither `picture` nor `icon`, the name's initial on a tile (Cover's). `round` rounds the
   // picture (an artist). `closeLabel` adds × at its end, in the count's place while the pointer is
   // on the row or the focus in it (always, without a pointer that hovers), which emits `close`: an
-  // open catalogue closed (`data-keep`: a Dropdown holding the row stays open).
+  // open catalogue closed (`data-keep`: a Dropdown holding the row stays open). The `end` slot (a ⋮
+  // menu, the catalogue list's) sits there the same way: in the count's place while pointed at, held
+  // in focus or open; after the count, always, without a pointer that hovers.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -23,7 +25,7 @@
   $: isActive = flag(active)
 </script>
 
-<span class="nav" :class.closable="!!closeLabel">
+<span class="nav" :class.closable="!!closeLabel" :class.ended="!!$slots.end">
 <button type="button" class="nav-row" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('choose')">
   <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
   <Cover :else :src="picture" :name="label" size="sm" :round="flag(round)" />
@@ -33,6 +35,7 @@
 <button :if="closeLabel" type="button" class="close" data-keep :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
   <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
 </button>
+<span :if="$slots.end" class="end"><slot.end /></span>
 </span>
 
 <style scoped>
@@ -82,7 +85,14 @@
   .close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
   .close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
   .closable .nav-row { padding-right: 2.5rem; }
+  .end { position: absolute; top: 50%; right: var(--mm-space-1); display: flex; transform: translateY(-50%); }
+  .ended .nav-row { padding-right: 2.5rem; }
   @media (hover: hover) {
+    .end { opacity: 0; }
+    .ended .nav-row { padding-right: var(--mm-space-4); }
+    .nav:hover .end, .nav:focus-within .end, .nav:has(:popover-open) .end { opacity: 1; }
+    .ended:hover .nav-row, .ended:focus-within .nav-row, .ended:has(:popover-open) .nav-row { padding-right: 2.5rem; }
+    .ended:hover .meta, .ended:focus-within .meta, .ended:has(:popover-open) .meta { visibility: hidden; }
     .close { opacity: 0; }
     .closable .nav-row { padding-right: var(--mm-space-4); }
     .nav:hover .close, .nav:focus-within .close { opacity: 1; }

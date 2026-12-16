@@ -9,6 +9,8 @@
   // list, what Deck's pane held besides its tree: the library's notices (coming back, an error, a
   // word; until their ×) and the source's foot (source-foot.html: a server's or an iPod's space, a
   // key to its sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall.
+  // Each row's ⋮ (the owner, 2026-12-16): Deck's tree's menu for the row (lib/menus.ts, the engine's
+  // items: play, queue, send, show in…), the same both looks share.
   // `phone`: a row chosen also turns the panes to the sheet (Details), as Deck's tree does there.
   type Props = { phone?: boolean }
 
@@ -16,6 +18,8 @@
   const NavRow = await import("../../../theme/colibri/components/nav-row.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const SourceFoot = await import("./source-foot.html")
+  const Menu = await import("../../../theme/default/components/menu.html")
+  const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
   const { ICONS } = await import("../../../theme/colibri/icons")
 
   const { t } = await import("../../lib/i18n")
@@ -93,7 +97,11 @@
     <NavRow :if="shown()" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
     <div class="nav-list">
       <NavRow :each="row in navRows()" :key="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
-              :round="!!row.round" :active="row.key === litKey()" @choose="choose(row.key)" />
+              :round="!!row.round" :active="row.key === litKey()" @choose="choose(row.key)">
+        <template :slot.end>
+          <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
+        </template>
+      </NavRow>
     </div>
     <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
     <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
