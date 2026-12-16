@@ -348,7 +348,6 @@
     <div :else class="nest" aria-hidden="true" data-tauri-drag-region>
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     </div>
-    <NavRow :label="t('preferences.title')" :icon="ICONS.settings" @choose="ui.preferencesOpen = true" />
   </aside>
 
   <!-- Files dragged in from outside, dropped on the main area: added to the open catalogue
