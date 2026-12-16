@@ -206,8 +206,11 @@
   // Which pane is in view, once a swipe (or a scroll started here) ends: on
   // `scrollend`, so a smooth scroll does not set it back half-way. Phones
   // only; on wider screens the row does not scroll.
+  // The row's own scroll only: a scroll ending inside it (Colibrí's list's pages, views/colibri/
+  // catalogue-list.html) is not a pane coming to rest.
   const settle = (event: Event) => {
     const row = event.target as HTMLElement
+    if (row !== event.currentTarget) return
     if (row.clientWidth > 0) ui.pane = Math.round(row.scrollLeft / row.clientWidth) === 0 ? "library" : "details"
   }
 

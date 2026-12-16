@@ -34,7 +34,9 @@
   const { addTarget, openImport } = await import("../../lib/importing")
   const { ui } = await import("../../lib/ui")
   const { coverSrc } = await import("../../lib/covers")
-  const { activeRoot, detailCrumbs, setCurrentRow, setView, showWhole, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detailCrumbs, enterLevel, leaveLevel, setCurrentRow, setView, showWhole, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../../helpers/levels")
+  const { Opaque } = await import("../../lib/opaque")
   const { preferences } = await import("../../lib/preferences")
   const { artistName } = await import("../../helpers/views")
 
@@ -85,6 +87,102 @@
     showWhole()
     toSheet()
   }
+
+  // A phone: the list's levels as Deck's (the owner, 2026-12-17: "subpaneles como Deck";
+  // views/library.html): each group entered adds a page at the right and slides to it; over each
+  // page the levels open above it, stacked, each with its ‹ (back to the page that lists it) and its
+  // row (the group in the sheet). A swipe to the right goes back a page and leaves the levels under
+  // it; the pages left stay at the right, inert, and a swipe to one enters it again (until another
+  // group is entered). A group with nothing to enter (a leaf), and a song, show in the sheet.
+  type Panel = { parentKey: string | null; rows: Row[] }
+  type Ahead = { levels: Row[]; panels: Panel[] }
+  const levels = (): Row[] => (phone ? (treeLevels.value.data.open as Row[]) : [])
+  const panels = (() => {
+    let seen: { rows: Row[]; panels: Panel[] } | null = null
+    return (): Panel[] => {
+      const now = treeRows.value.data as Row[]
+      if (seen?.rows !== now) seen = { rows: now, panels: levelPanels(now as never) as unknown as Panel[] }
+      return seen.panels
+    }
+  })()
+  let ahead = new Opaque<Ahead>(NOTHING_AHEAD as unknown as Ahead)
+  const pages = (): Panel[] => (ahead.data.panels.length ? [...panels(), ...ahead.data.panels] : panels())
+  const allLevels = (): Row[] => (ahead.data.levels.length ? [...levels(), ...ahead.data.levels] : levels())
+  const isLast = (at: number): boolean => at === panels().length - 1
+  // What the sheet shows, or holds what it shows: lit (its trail's steps).
+  const isLit = (row: Row): boolean => (detailCrumbs.value.data as { key?: string | null }[]).some((crumb) => crumb.key === row.key)
+  const tap = (row: Row) => {
+    if (row.kind === "album" && !row.leaf) enterLevel(row.key)
+    else choose(row.key)
+  }
+  const pager = (): HTMLElement | null => $self(".pages") as HTMLElement | null
+  const reduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+  const slideTo = (at: number, smooth: boolean) => {
+    const row = pager()
+    if (row) row.scrollTo({ left: at * row.clientWidth, behavior: smooth && !reduced() ? "smooth" : "instant" })
+  }
+  const settleOn = (at: number) => {
+    const open = levels().length
+    const entered = levels()[at]
+    if (entered) leaveLevel(entered.key)
+    for (const level of ahead.data.levels.slice(0, Math.max(0, at - open))) enterLevel(level.key)
+  }
+  // Only while the list is in view: with the sheet in view the pages follow it (its folders open
+  // levels too), and a slide of ours ending then is no swipe.
+  const settle = (event: Event) => {
+    const row = event.currentTarget as HTMLElement
+    if (event.target !== row || row.clientWidth === 0 || ui.pane === "details") return
+    settleOn(Math.round(row.scrollLeft / row.clientWidth))
+  }
+  const leave = (row: Row) => {
+    const at = levels().findIndex((level) => level.key === row.key)
+    const paging = pager()
+    if (at < 0 || !paging) return
+    const left = at * paging.clientWidth
+    if (reduced() || Math.abs(paging.scrollLeft - left) < 1) {
+      paging.scrollLeft = left
+      settleOn(at)
+    } else slideTo(at, true)
+  }
+  // A page never seen (the session restored, several levels opened at once): the group entered from
+  // it brought into view.
+  const showEntered = (at: number) => {
+    const page = $self(`.pages > .page:nth-child(${at + 1})`) as HTMLElement | null
+    const entered = levels()[at]
+    const shown = entered ? (page?.querySelector(`.nav-list [data-key="${CSS.escape(entered.key)}"]`) as HTMLElement | null) : null
+    if (!page || !shown) return
+    const box = page.getBoundingClientRect()
+    const at2 = shown.getBoundingClientRect()
+    if (at2.top < box.top || at2.bottom > box.bottom) page.scrollTop += at2.top - box.top - box.height / 2
+  }
+  const alignOnLevels = (() => {
+    let before: string[] | null = null
+    let trail: { open: Row[]; panels: Panel[]; list: string; ahead: Ahead } = { open: [], panels: [], list: "", ahead: NOTHING_AHEAD as unknown as Ahead }
+    return (open: Row[], shownPanels: Panel[], list: string, isPhone: boolean): number => {
+      if (!isPhone) return 0
+      const keys = open.map((row) => row.key)
+      const was = before
+      before = keys
+      const next = aheadAfter(trail.open as never, trail.panels as never, open as never, trail.ahead as never, list === trail.list) as unknown as Ahead
+      if (next !== trail.ahead) ahead = new Opaque(next)
+      trail = { open, panels: shownPanels, list, ahead: next }
+      if (was && was.length === keys.length && was.every((key, at) => key === keys[at])) return keys.length
+      let kept = 0
+      while (was && kept < Math.min(was.length, keys.length) && was[kept] === keys[kept]) kept += 1
+      const entered = was !== null && kept === was.length && keys.length === was.length + 1
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (entered && ui.pane !== "details") {
+          slideTo(keys.length, true)
+          return
+        }
+        for (let at = kept; at < keys.length; at += 1) showEntered(at)
+        const paging = pager()
+        if (paging && Math.round(paging.scrollLeft / (paging.clientWidth || 1)) !== keys.length) slideTo(keys.length, false)
+      }))
+      return keys.length
+    }
+  })()
+  $: levelsTick = alignOnLevels(levels(), panels(), `${shown()?.id ?? ""}\n${view()}`, phone)
   const footed = (): boolean => !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
   // A song found, or "Show in library": its first-level row brought into view.
   const showLit = (() => {
@@ -153,7 +251,30 @@
     <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
     <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
   </div>
-  <div class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
+  <!-- A phone: a page per level, the last in view (see `settle`). -->
+  <div :if="phone" class="pages" :aria-label="t('library.title')" @scrollend="settle($event)">
+    <div :each="(panel, at) in pages()" :key="panel.parentKey ?? ''" class="page" :class.current="isLast(at)" :inert="!isLast(at)" :aria-hidden="isLast(at) ? null : 'true'">
+      <div :if="at > 0" class="levels">
+        <div :each="(row, depth) in allLevels().slice(0, at)" :key="row.key" class="level" :style="`--at: ${depth}`">
+          <button type="button" class="back" :aria-label="t('tree.leave', { title: row.label || '—' })" :title="t('tree.leave', { title: row.label || '—' })" @click="leave(row)">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
+          </button>
+          <NavRow :rowKey="row.key" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)" :round="!!row.round" :active="isLit(row)" @choose="choose(row.key)" />
+        </div>
+      </div>
+      <NavRow :if="at === 0 && shown()" :rowKey="WHOLE" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+      <div class="nav-list">
+        <NavRow :each="row in panel.rows" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
+                :round="!!row.round" :active="isLit(row) || row.key === allLevels()[at]?.key" @choose="tap(row)">
+          <template :slot.end>
+            <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
+          </template>
+        </NavRow>
+      </div>
+      <p :if="at === 0 && shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+    </div>
+  </div>
+  <div :else class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
     <NavRow :if="shown()" :rowKey="WHOLE" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
     <div class="nav-list">
       <NavRow :each="row in navRows()" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
@@ -195,4 +316,39 @@
     background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
   }
   .nav-empty { margin: var(--mm-space-3) var(--mm-space-2); color: var(--mm-fg-muted); }
+  /* A phone's levels (as Deck's, views/library.html): the pages in a row that snaps, each scrolling
+     on its own, the top level first; a page left behind keeps where it was and does not move. */
+  .pages {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 calc(var(--mm-space-4) * -1);
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-top: var(--mm-border-width) solid var(--mm-border);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .pages::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  .page:not(.current) { overflow-y: hidden; }
+  .page:not(:last-child) { border-right: var(--mm-border-width) solid var(--mm-border); }
+  /* The levels open above a page: they stay at its top while its rows scroll, under a line. */
+  .levels {
+    position: sticky;
+    top: calc(-1 * var(--mm-space-2));
+    z-index: 1;
+    display: grid;
+    gap: var(--mm-space-1);
+    margin: calc(-1 * var(--mm-space-2)) calc(-1 * var(--mm-space-4)) var(--mm-space-2);
+    padding: var(--mm-space-2) var(--mm-space-4);
+    border-bottom: var(--mm-border-width) solid var(--mm-border);
+    background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground);
+  }
+  /* An open level: its ‹ (the way back), each a step further in, then its row (to the sheet). */
+  .level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-1); padding-left: calc(var(--at) * var(--mm-space-3)); }
+  .back { display: grid; place-items: center; width: var(--mm-control-md); height: var(--mm-control-md); padding: 0; border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-accent); cursor: pointer; }
+  .back svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .back:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  @media (hover: hover) { .back:hover { background: color-mix(in srgb, var(--mm-fg) 8%, transparent); } }
 </style>

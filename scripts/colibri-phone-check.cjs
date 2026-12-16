@@ -6,7 +6,9 @@
 // (the logo, the catalogue picker, Preferences; My music's tab again goes back to the cards); a row of
 // the list turns the panes to the sheet, the top going with the list (the sheet's trail says where one
 // is); folders are entered in the sheet (the trail and an "up" row), not as pages; the trail's ‹ and a
-// swipe go back to the list; a reload keeps the sheet and its folder.
+// swipe go back to the list; a reload keeps the sheet and its folder. The list's levels are pages, as
+// Deck's: a group entered adds one (its levels stacked over it, each with its ‹), a ‹ or a swipe goes
+// back, a swipe forward enters again, a level's row opens it in the sheet.
 // Exits non-zero if any check fails.
 //
 //   node scripts/colibri-phone-check.cjs target/release/jackbird-service
@@ -169,7 +171,12 @@ async function console_(method, route, body) {
         const panes = document.querySelector(".colibri-phone .work .panes");
         panes.scrollTo({ left: at * panes.clientWidth, behavior: "smooth" });
       }, at).then(() => wait(600)); // the pane in view is taken on scrollend, a moment after the scroll stops
-    const folder = (name) => page.locator(".sheet-pane c79-folder-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
+    // A folder of the sheet opened, and the sheet come to show it (its trail ends with it).
+    const shows = (name) => page.waitForFunction((name) => document.querySelector(".colibri-phone .sheet-pane .sheet .trail .here")?.textContent.trim() === name, name, { timeout: 10000 }).catch(() => {});
+    const folder = async (name) => {
+      await page.locator(".sheet-pane c79-folder-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
+      await shows(name);
+    };
 
     let now = await settled();
     check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
@@ -180,7 +187,7 @@ async function console_(method, route, body) {
     // The view as Files (the list's Segmented), then its whole row (the first NavRow).
     await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
     await settled();
-    await page.locator(".colibri-phone .catalogue .list c79-nav-row").first().locator("button").first().click();
+    await page.locator(".colibri-phone .catalogue .page.current > c79-nav-row").first().locator("button").first().click();
     now = await settled();
     check("the list's row turns to the sheet; the list's top goes with the list", now.panes === 1 && now.header === 0 && !now.topInView, JSON.stringify(now));
     await folder("Music");
@@ -218,6 +225,71 @@ async function console_(method, route, body) {
     now = await settled();
     check("a reload keeps the sheet and its folder", now.panes === 1 && now.here === "F33" && !now.topInView, JSON.stringify(now));
     await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
+    await swipeTo(0);
+    await settled();
+    // The list's levels, as Deck's: a group entered adds a page at the right, the levels open stacked
+    // over it, each with its ‹.
+    const levels = () =>
+      page.evaluate(() => {
+        const pager = document.querySelector(".colibri-phone .tree-pane .pages");
+        const pages = [...pager.querySelectorAll(":scope > .page")];
+        const panes = document.querySelector(".colibri-phone .work .panes");
+        return {
+          panes: Math.round(panes.scrollLeft / panes.clientWidth),
+          at: Math.round(pager.scrollLeft / pager.clientWidth),
+          pages: pages.length,
+          current: pages.findIndex((one) => one.classList.contains("current")),
+          bars: pages.map((one) => one.querySelectorAll(".level").length),
+          rows: pages.map((one) => one.querySelectorAll(".nav-list c79-nav-row").length),
+          inert: pages.map((one) => one.inert)
+        };
+      });
+    // A ‹ slides back and the levels are left once the slide comes to rest (scrollend): a moment.
+    const levelsSettled = async () => {
+      await wait(700);
+      let last = "";
+      for (let step = 0; step < 40; step += 1) {
+        await wait(150);
+        const now = JSON.stringify(await levels());
+        if (now === last) return JSON.parse(now);
+        last = now;
+      }
+      return JSON.parse(last);
+    };
+    const enter = (name) =>
+      page.locator(".colibri-phone .tree-pane .page.current .nav-list c79-nav-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
+    // The list follows the sheet: F33 is open in it, so its levels are (Music, F33).
+    let deep = await levelsSettled();
+    check("the list followed the sheet: Music and F33 open, the last page in view", deep.at === 2 && deep.current === 2 && deep.bars[2] === 2, JSON.stringify(deep));
+    // The first level's ‹: back to the top page.
+    await page.locator(".colibri-phone .tree-pane .page.current .level").first().locator(".back").click();
+    deep = await levelsSettled();
+    check("the first level's ‹: the top page, the levels left ahead", deep.at === 0 && deep.current === 0 && deep.rows[0] >= 1, JSON.stringify(deep));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-library.png") });
+    await enter("Music");
+    deep = await levelsSettled();
+    check("Music entered: a second page in view, its level over it, its folders listed", deep.at === 1 && deep.current === 1 && deep.bars[1] === 1 && deep.rows[1] >= 20 && deep.inert[0], JSON.stringify(deep));
+    now = await settled();
+    check("still the list in view (the sheet not taken)", now.panes === 0, JSON.stringify(now));
+    await enter("F20");
+    deep = await levelsSettled();
+    check("F20 entered (another than the one ahead): a third page, two levels over it, nothing ahead", deep.pages === 3 && deep.at === 2 && deep.bars[2] === 2, JSON.stringify(deep));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-sublevel.png") });
+    await page.locator(".colibri-phone .tree-pane .page.current .level").nth(1).locator(".back").click();
+    deep = await levelsSettled();
+    check("the last level's ‹ goes back a page, the one left still ahead", deep.at === 1 && deep.current === 1 && deep.pages === 3 && deep.inert[2], JSON.stringify(deep));
+    await page.evaluate(() => {
+      const pager = document.querySelector(".colibri-phone .tree-pane .pages");
+      pager.scrollTo({ left: 2 * pager.clientWidth, behavior: "smooth" });
+    });
+    await wait(600);
+    deep = await levelsSettled();
+    check("a swipe forward enters it again", deep.at === 2 && deep.current === 2 && deep.bars[2] === 2, JSON.stringify(deep));
+    // A level's row opens it in the sheet.
+    await page.locator(".colibri-phone .tree-pane .page.current .level").nth(1).locator("c79-nav-row button").first().click();
+    now = await settled();
+    check("a level's row shows it in the sheet", now.panes === 1 && now.here === "F20", JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-details.png") });
     await swipeTo(0);
     await settled();
     // My music's tab again: back to the cards.
