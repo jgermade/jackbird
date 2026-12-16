@@ -17,7 +17,6 @@
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
-  const FolderRow = await import("../../../theme/colibri/components/folder-row.html")
   const Cover = await import("../../../theme/colibri/components/cover.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
   const ActionRow = await import("../../components/action-row.html")
@@ -36,7 +35,7 @@
   const { codecFamily, codecLabel } = await import("../../helpers/formats")
   const { rescanRoot } = await import("../../lib/roots")
   const { openAdding } = await import("../../lib/adding")
-  const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
+  const { cleanTrackNumber, formatDuration } = await import("../../helpers/format")
   const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, playFromList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../../lib/storage")
   const { ui } = await import("../../lib/ui")
@@ -182,10 +181,9 @@
       ...genres
     ].filter(Boolean)
   }
-  // A folder (T3, step 3): in Files, over its albums, the folder above ("Back to …") and the
-  // folders in it, each with its songs and size, as an explorer's rows. Its folders are worked out
-  // from the root's paths; one is entered as the tree's levels enter it (lib/workspace.ts
-  // `enterLevel`), the folder shown opened first when its rows are not in the tree yet.
+  // A folder's folders (T3, step 3), worked out from the root's paths: no longer drawn over its
+  // albums (the owner, 2026-12-17: the library's list enters them), only for saying whether a
+  // folder with no songs of its own holds any.
   type Folder = { name: string; path: string; count: number; size: number }
   const rows = () => treeRows.value.data
   // The trail scrolled to its end (where the sheet is) as it changes.
@@ -216,27 +214,6 @@
     }
     return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
   }
-  const folderMeta = (folder: Folder): string => [tn("tracks.count", folder.count), folder.size > 0 ? formatBytes(folder.size) : ""].filter(Boolean).join(" · ")
-  // The folder asked for, entered once its row is in the tree.
-  let wanted: string | null = null
-  const enterWanted = (): number => {
-    if (!wanted) return 0
-    const row = rows().find((one) => one.kind === "album" && one.album === wanted)
-    if (row) {
-      wanted = null
-      enterLevel(row.key)
-    }
-    return 0
-  }
-  $: entering = (rows(), enterWanted())
-  const openFolder = (folder: Folder) => {
-    wanted = folder.path
-    const here = hereKey()
-    if (!rows().some((one) => one.kind === "album" && one.album === folder.path) && here) enterLevel(here)
-    enterWanted()
-  }
-  const upLabel = (): string => t("colibri.upTo", { name: crumbs().at(-2)?.label ?? "" })
-  const goUp = () => goTo(crumbs().at(-2)?.key ?? null)
 
   // A server (T3, step 4): its views as segmented tabs over the sheet (those Preferences shows, as
   // Deck's keys in the library), and, as for any catalogue, its whole list of albums as a grid of
@@ -396,7 +373,7 @@
         <div :if="!shownArtist() && !nothingHere()" class="keys">
           <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
-            <span>{{ t("lists.playAll") }}</span>
+            <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
           </button>
           <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
           <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseShown($event.detail)" />
@@ -410,12 +387,6 @@
       </ArtistHead>
     </header>
 
-    <!-- A folder's folders, in Files: the one above, and those in it. Not on a phone (the owner,
-         2026-12-17), whose library's levels list them. -->
-    <nav :if="!phone && view() === 'files' && (crumbs().length > 1 || foldersHere().length > 0)" class="folders" :aria-label="t('colibri.folders')">
-      <FolderRow :if="crumbs().length > 1" kind="up" :upLabel="upLabel()" @open="goUp()" />
-      <FolderRow :each="folder in foldersHere()" :key="folder.path" kind="folder" :name="folder.name" :meta="folderMeta(folder)" @open="openFolder(folder)" />
-    </nav>
 
     <!-- Nothing to show: an empty catalogue, or a view or a folder with nothing in it. -->
     <div :if="nothingHere()" class="empty">
@@ -533,7 +504,6 @@
   .grid { display: grid; min-width: 0; }
   .grid-row { display: grid; column-gap: var(--mm-space-4); align-items: start; box-sizing: border-box; overflow: hidden; }
   /* A folder's folders: a glass card of rows, as an explorer's. */
-  .folders { display: grid; gap: var(--mm-space-1); padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg); background: var(--mm-glass); box-shadow: var(--mm-shadow-md); }
   .slot { min-width: 0; }
 
   /* The head: the trail, the scope's name large, its keys. */

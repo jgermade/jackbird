@@ -315,6 +315,9 @@
     border-top: var(--mm-border-width) solid var(--mm-glass-rim);
     background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
   }
+  /* The whole view's row apart from the rows under it (the owner, 2026-12-17: "hay dos filas
+     pegadas"): both lit, they met edge to edge. */
+  .nav-list { margin-top: var(--mm-space-1); }
   .nav-empty { margin: var(--mm-space-3) var(--mm-space-2); color: var(--mm-fg-muted); }
   /* A phone's levels (as Deck's, views/library.html): the pages in a row that snaps, each scrolling
      on its own, the top level first; a page left behind keeps where it was and does not move. */

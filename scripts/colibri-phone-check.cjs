@@ -301,19 +301,20 @@ async function console_(method, route, body) {
           const glyph = document.querySelector(".sheet-pane .trail .view-step");
           return !!steps && !!glyph && steps.getBoundingClientRect().height < 40 && steps.scrollLeft + steps.clientWidth >= steps.scrollWidth - 1 && glyph.getBoundingClientRect().right <= steps.getBoundingClientRect().left;
         })(),
-        tabs: !!document.querySelector(".sheet-pane .tabs"), headKeys: (() => { const keys = document.querySelector(".sheet-pane .head .keys"); const trail = document.querySelector(".sheet-pane .head .trail"); return !!keys && !!trail && Math.abs(keys.getBoundingClientRect().top + keys.getBoundingClientRect().height / 2 - (trail.getBoundingClientRect().top + trail.getBoundingClientRect().height / 2)) < 4; })(),
+        tabs: !!document.querySelector(".sheet-pane .tabs"),
+        playAll: document.querySelector(".sheet-pane .head .play-all")?.textContent.trim() ?? "", headKeys: (() => { const keys = document.querySelector(".sheet-pane .head .keys"); const trail = document.querySelector(".sheet-pane .head .trail"); return !!keys && !!trail && Math.abs(keys.getBoundingClientRect().top + keys.getBoundingClientRect().height / 2 - (trail.getBoundingClientRect().top + trail.getBoundingClientRect().height / 2)) < 4; })(),
         corner: keys.length, rowKeys: !!album?.querySelector(".album-keys"),
         topRight: keys.length === 2 && box ? Math.round(box.right - keys[0].right) <= 24 && Math.round(keys[0].top - box.top) <= 24 && keys[1].top > keys[0].bottom - 1 : false,
       };
     });
-    check("the sheet: its trail one line, its steps at their end beside the fixed glyph; no views over it, Play all and ⋮ beside it; an album's ▶ at its top right, its ⋮ under it", sheet.trail && !sheet.tabs && sheet.headKeys && sheet.corner === 2 && !sheet.rowKeys && sheet.topRight, JSON.stringify(sheet));
+    check("the sheet: its trail one line, its steps at their end beside the fixed glyph; no views over it, All and ⋮ beside it; an album's ▶ at its top right, its ⋮ under it", sheet.trail && !sheet.tabs && sheet.headKeys && sheet.playAll === "All" && sheet.corner === 2 && !sheet.rowKeys && sheet.topRight, JSON.stringify(sheet));
     await page.screenshot({ path: path.join(shots, "colibri-phone-details.png") });
-    // The same sheet on a desktop's width: there it lists its folders (its list is one level).
+    // The same sheet on a desktop's width: no folders there either (the owner, 2026-12-17).
     await page.setViewportSize({ width: 1280, height: 800 });
     await wait(1500);
     const deskFolders = await page.evaluate(() => document.querySelectorAll(".sheet c79-folder-row").length);
-    check("on a desktop's width the sheet lists its folders", deskFolders >= 3, String(deskFolders));
-    await page.screenshot({ path: path.join(shots, "colibri-desktop-folders.png") });
+    check("on a desktop's width the sheet lists no folders either", deskFolders === 0, String(deskFolders));
+    await page.screenshot({ path: path.join(shots, "colibri-desktop-sheet.png") });
     await page.setViewportSize({ width: 390, height: 844 });
     await wait(1500);
     await page.locator(".sheet-pane .album:not(.list) .corner-keys button").last().click();
