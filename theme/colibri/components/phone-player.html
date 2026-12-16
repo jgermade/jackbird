@@ -19,8 +19,8 @@
   // - `queue`: dropped up, opaque, as tall as `--phone-queue-height` (60vh): the next songs (the
   //   slot) under the song, the played ones (`<template :slot.played>`) above it, scrolled past
   //   until the list is scrolled back.
-  // - `details`: the song's details, dropped up as the queue is, opaque, always as tall as
-  //   `--phone-details-height` (the queue's height by default), whatever they hold: the song rises
+  // - `details`: the song's details, dropped up as the queue is, opaque, at least as tall as the
+  //   queue and growing with what they hold up to `--phone-details-height` (80vh): the song rises
   //   to the top, its details under it (`<template :slot.details>`: the song's facts and artist, or
   //   its lyrics; its owner's), scrolling when they do not fit, and at the bottom, kept in view, its keys (`<template :slot.actions>`:
   //   ♥, the lyrics, the queue). Not a second player: the transport stays the song's.
@@ -216,10 +216,10 @@
      whole; the details scroll between the song and their keys. */
   .list { min-height: 0; }
   .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overscroll-behavior: contain; }
-  .view-details .list { display: flex; flex-direction: column; height: var(--phone-details-height, var(--phone-queue-height, 60vh)); }
+  .view-details .list { display: flex; flex-direction: column; min-height: var(--phone-queue-height, 60vh); max-height: var(--phone-details-height, 80vh); }
   .played { padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
-  .details { flex: 1 1 0; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
+  .details { flex: 1 1 auto; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
   .actions { flex: none; margin-top: var(--mm-space-3); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
 
   .song {
