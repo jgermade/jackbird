@@ -200,7 +200,7 @@
   </ScreenHeader>
 
   <div class="screen">
-    <div :if="panes" class="work"><Workspace :footbar="false" /></div>
+    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" /></div>
     <div :elseif="place === 'mine'" class="home">
       <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
       <div class="cards">
@@ -208,7 +208,7 @@
                        :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId"
                        :closeLabel="t('roots.close', { name: root.label })" @open="choose(root.id)" @close="closeRoot(root.id)" />
       </div>
-      <div :if="library.roots.length === 0" class="nothing"><Workspace :footbar="false" /></div>
+      <div :if="library.roots.length === 0" class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
     </div>
     <div :elseif="place === 'search'" class="search" role="search">
       <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"

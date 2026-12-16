@@ -246,7 +246,7 @@
     </section>
     <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     <div :if="split" class="work pane sheet-pane" :class.away="looking"><AlbumSheet /></div>
-    <div :else class="work" :class.away="looking"><Workspace /></div>
+    <div :else class="work" :class.away="looking"><Workspace :footbar="false" :sourceTabs="true" /></div>
     <div class="selection"><SelectionBar /></div>
     <DropZone :if="split" />
   </main>
