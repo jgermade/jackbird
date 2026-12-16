@@ -1,0 +1,82 @@
+<script :setup="{ label = '', sub = '', icon = '', parts = [], max = 0, meterLabel = '', active = false, title = '' }: Props" lang="ts">
+  // A source and how full it is: a server's space, an iPod's drive. A row as a NavRow is (its icon on
+  // a tile, its name), with what it holds under the name (the space used, the songs) and, when there
+  // is a whole to fill, a bar split by what fills it under that. The whole row is a key (`choose`):
+  // the source's own sheet. The one shown is lit as a NavRow's. What it is given (the slot) goes at
+  // its right: an iPod's eject key.
+  //
+  //   <UsageRow label="this server" sub="7.3 MB of 1 GB · 780 songs" :icon="ICONS.server"
+  //             :parts="[{ label: 'Music', amount: 7.3e6, tone: 'accent' }]" :max="1e9" meterLabel="Space used" @choose="open()" />
+  //
+  // A part is `{ label, amount, tone, caption? }`; `tone` one of `accent`, `stripe-1`, `stripe-2`,
+  // `info`, `muted`. With no `max` (or no parts) there is no bar. `meterLabel` names the bar for a
+  // screen reader, which reads each part's label and caption; `title` is the row's tooltip.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Part = { label: string; amount: number; tone: "accent" | "stripe-1" | "stripe-2" | "info" | "muted"; caption?: string }
+  type Props = { label?: string; sub?: string; icon?: string; parts?: Part[]; max?: number; meterLabel?: string; active?: boolean | ""; title?: string }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isActive = flag(active)
+  $: metered = Number(max) > 0 && parts.length > 0
+  const share = (amount: number): string => `${Math.max(0, Math.min(100, (Number(amount) / Number(max)) * 100))}%`
+  const spoken = (): string => [meterLabel, ...parts.map((part: Part) => `${part.label}${part.caption ? `: ${part.caption}` : ""}`)].filter(Boolean).join(", ")
+</script>
+
+<span class="usage">
+<button type="button" class="usage-row" :class.active="isActive" :aria-current="isActive ? 'true' : null" :title="title || null" @click="$emit('choose')">
+  <span class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
+  <span class="words">
+    <span class="label">{{ label }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+    <span :if="metered" class="meter" role="img" :aria-label="spoken()">
+      <span :each="part in parts" :key="part.label" class="part" :class="`tone-${part.tone}`" :style="`width: ${share(part.amount)}`"></span>
+    </span>
+  </span>
+</button>
+<span class="end"><slot></slot></span>
+</span>
+
+<style scoped>
+  .usage { display: flex; align-items: center; gap: var(--mm-space-1); min-width: 0; }
+  /* On the grid, as NavRow: the tile .25rem in, the words' end 1rem from the right. */
+  .usage-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--mm-space-3);
+    flex: 1;
+    min-width: 0;
+    padding: var(--mm-space-1) var(--mm-space-4) var(--mm-space-1) var(--mm-space-1);
+    border: 0;
+    border-radius: var(--mm-radius-md);
+    background: transparent;
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  @media (hover: hover) { .usage-row:hover:not(.active) { background: var(--mm-hover); } }
+  .usage-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .active { background: var(--mm-chip); }
+  .active .label { color: var(--mm-accent-ink); }
+  .glyph { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); color: var(--mm-fg-muted); }
+  .glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .words { display: grid; gap: var(--mm-space-1); min-width: 0; }
+  .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  /* The bar: a quarter rem, rounded, its rest the chip's grey. */
+  .meter { display: flex; height: var(--mm-space-1); overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  .active .meter { background: color-mix(in srgb, var(--mm-fg) 12%, transparent); }
+  .part { height: 100%; }
+  .part + .part { box-shadow: inset 1px 0 0 var(--mm-surface); }
+  .tone-accent { background: var(--mm-accent); }
+  .tone-stripe-1 { background: var(--mm-stripe-1); }
+  .tone-stripe-2 { background: var(--mm-stripe-2); }
+  .tone-info { background: var(--mm-info-led); }
+  .tone-muted { background: var(--mm-fg-subtle); }
+  .end { display: flex; align-items: center; flex: none; }
+  .end:empty { display: none; }
+</style>

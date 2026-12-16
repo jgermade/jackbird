@@ -21,8 +21,7 @@
   const QueueMenu = await import("./queue-menu.html")
   const SelectionBar = await import("./selection-bar.html")
   const DropZone = await import("../drop-zone.html")
-  const IpodFoot = await import("../ipod-foot.html")
-  const ServerFoot = await import("../server-foot.html")
+  const SourceFoot = await import("./source-foot.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   // The logo at the top of the sidebar: the metal bird on its jack (the owner, 2026-12-16).
   const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
@@ -94,8 +93,8 @@
   // A row opens what it names in the sheet (the engine's current row, as Deck's tree does); the one
   // the sheet shows, or holds what it shows, is lit. Deeper levels are the sheet's (its folders, its
   // trail). Under the list, what Deck's pane held besides its tree: the library's notices (coming
-  // back, an error, a word; until their ×) and an iPod's or a server's foot (Deck's, a key to its
-  // sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall (NavRow's).
+  // back, an error, a word; until their ×) and the source's foot (views/colibri/source-foot.html: a server's
+  // or an iPod's space, a key to its sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall (NavRow's).
   type Row = { key: string; kind: string; label: string; depth: number; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.album }
@@ -344,7 +343,7 @@
       <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span>
         <IconKey :icon="ICONS.close" size="sm" :label="t('library.dismiss')" @click="library.infoMessage = null" /></p>
     </div>
-    <div :if="split && (shown()?.source?.ipod || shown()?.source?.kind === 'library')" class="feet"><IpodFoot /><ServerFoot /></div>
+    <div :if="split && (shown()?.source?.ipod || shown()?.source?.kind === 'library')" class="feet"><SourceFoot /></div>
     <div :else class="nest" aria-hidden="true" data-tauri-drag-region>
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     </div>

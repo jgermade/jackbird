@@ -163,7 +163,7 @@ async function console_(method, route, body) {
     console.log("import:", await page.getByText(/\d+ added, \d+ already there/).textContent());
     await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
     for (let step = 0; ; step += 1) {
-      const foot = (await page.locator(".server-foot").textContent().catch(() => "")) ?? "";
+      const foot = (await page.locator(".server-foot, .source-foot").first().textContent().catch(() => "")) ?? "";
       if (step % 10 === 0) console.log("foot:", foot.replace(/\s+/g, " ").trim());
       if (foot.replace(/[,.\s]/g, "").includes(`${total}tracks`) || foot.replace(/[,.\s]/g, "").includes(`${total}songs`)) break;
       if (step > 300) fail("not all read");

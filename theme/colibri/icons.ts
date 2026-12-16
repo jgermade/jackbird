@@ -28,6 +28,8 @@ export const ICONS = {
   refresh: "M13 8a5 5 0 1 1-1.5-3.55M13 2.5v3h-3",
   // Two sheets, one over the other: the same song twice (the duplicates).
   copies: "M2.5 2.5h7v7h-7zM6.5 6.5h7v7h-7z",
+  // A drive ejected: the triangle over its bar.
+  eject: "M8 3.25 12.75 9h-9.5zM3.25 12.25h9.5",
   plus: "M8 3v10M3 8h10",
   // The mini player's mode: back to the full view (out of the small window), and always on top (a pin).
   expand: "M9 2.5h4.5V7M13.5 2.5 8 8M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9",
