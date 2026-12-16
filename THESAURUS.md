@@ -155,3 +155,10 @@ browser's Document Picture-in-Picture window, the desktop app's compact window (
 adds the always-on-top key) and a compact page; outside the browser's PiP it has a key
 back to desktop. Not to be confused with the **phone player**, the mobile layout's
 panel above the tab bar.
+
+### Phone player
+The mobile layout's panel above the tab bar, in three views of the same pieces: the **bar**
+(cover, names, spectrum, transport, progress), the **queue** (dropped up: the song at the top,
+the played songs above, the next ones below) and the **full player** (the whole screen: the cover
+large, the seek bar, shuffle and repeat, the queue and lyrics keys). Its pieces glide between
+views.
