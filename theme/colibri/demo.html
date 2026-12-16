@@ -15,6 +15,7 @@
   const Hummingbird = await import("./components/hummingbird.html")
   const IconKey = await import("./components/icon-key.html")
   const MiniPlayer = await import("./components/mini-player.html")
+  const FullPlayer = await import("./components/full-player.html")
   const PhonePlayer = await import("./components/phone-player.html")
   const NavRow = await import("./components/nav-row.html")
   const PlayerBar = await import("./components/player-bar.html")
@@ -174,6 +175,7 @@
   ]
   let queueShut: boolean = false
   let queueOpen: boolean = true
+  let fullShown: boolean = false
   $: shutPlace = queueShut ? "queue" : "mine"
   $: openPlace = queueOpen ? "queue" : "mine"
   const PLACES = [
@@ -603,7 +605,7 @@
           <span class="device-scrim" @click="queueShut = false"></span>
           <div class="device-foot">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
-                         :listed="queueShut" @toggle="paused = !paused" @queue="queueShut = !queueShut">
+                         :listed="queueShut" @toggle="paused = !paused" @queue="queueShut = !queueShut" @open="fullShown = true">
               <template :slot.played>
                 <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
                 <div class="tracks">
@@ -621,8 +623,13 @@
             </PhonePlayer>
             <TabBar label="jackbird" :items="PLACES" :model="shutPlace" @change="queueShut = $event.detail === 'queue'" @again="queueShut = false" />
           </div>
+          <div class="device-full" :class.shown="fullShown">
+            <FullPlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
+                        :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
+                        @close="fullShown = false" @like="brewLiked = !brewLiked" @toggle="paused = !paused" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()" @seek="position = $event.detail" />
+          </div>
         </div>
-        <figcaption class="mm-legend">The queue · shut: a grip crowns the player; pull it up, or tap the grip or the Queue tab</figcaption>
+        <figcaption class="mm-legend">The queue · shut: a grip crowns the player; pull it up, or tap the grip or the Queue tab. A tap on the song opens the full player</figcaption>
       </figure>
 
       <figure class="screen">
@@ -658,6 +665,15 @@
           </div>
         </div>
         <figcaption class="mm-legend">The queue · open: it drops up from the player, the song rising to the top where it stands in the queue; pull down, the grip or the scrim put it away</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device device-plain">
+          <FullPlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
+                        :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
+                        @close="fullShown = true" @like="brewLiked = !brewLiked" @toggle="paused = !paused" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()" @seek="position = $event.detail" />
+        </div>
+        <figcaption class="mm-legend">The full player · over everything, the tab bar too; ⌄ or pulling it down puts it away</figcaption>
       </figure>
 
       <figure class="screen">
@@ -883,6 +899,10 @@
   .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
   .device.queue-open > .device-scrim { opacity: 1; pointer-events: auto; }
   .device { --phone-queue-height: 27rem; }
+  .device.device-plain { grid-template-rows: minmax(0, 1fr); }
+  .device > .device-full { position: absolute; inset: 0; z-index: 2; transform: translateY(100%); visibility: hidden; transition: transform .35s ease, visibility 0s linear .35s; }
+  .device > .device-full.shown { transform: none; visibility: visible; transition: transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { .device > .device-full, .device > .device-full.shown { transition: none; } }
   .queue-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 0 var(--mm-space-1); }
   .queue-head .queue-label { flex: 1; margin: 0; }
   .found { display: grid; align-content: start; gap: var(--mm-space-3); }
