@@ -46,6 +46,8 @@
   let place: Exclude<Place, "queue"> = "mine"
   let inside = false
   let view: View = "bar"
+  // Whether the player's details show the song's lyrics in place of its facts (their key, by ♥).
+  let lyricsShown = false
   // The open catalogue's way of listing before Lists showed its playlists: My music goes back to it.
   let listedBefore: string = "files"
 
@@ -130,6 +132,13 @@
     const root = library.roots.find((one) => one.id === song.rootId)
     return !!root && isLiked(root.playlists ?? [], song.relativePath)
   }
+  // The song playing's lyrics, as its file holds them (unsynchronised), from its catalogue's songs.
+  const lyrics = (): string => {
+    const song = current
+    if (!song) return ""
+    const root = library.roots.find((one) => one.id === song.rootId)
+    return root?.tracks.find((track) => track.id === song.trackId)?.metadata.lyrics?.trim() ?? ""
+  }
   const like = () => {
     if (current) void toggleLike(current.rootId, current.trackId)
   }
@@ -201,7 +210,9 @@
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>
-        <dl class="facts">
+        <p :if="lyricsShown && !lyrics()" class="words empty-words">{{ t("colibri.noLyrics") }}</p>
+        <p :elseif="lyricsShown" class="words">{{ lyrics() }}</p>
+        <dl :else class="facts">
           <dt>{{ t("colibri.fact.title") }}</dt><dd>{{ current.title }}</dd>
           <dt :if="current.artist">{{ t("colibri.fact.artist") }}</dt><dd :if="current.artist">{{ current.artist }}</dd>
           <dt :if="playing && playing.album">{{ t("colibri.fact.album") }}</dt><dd :if="playing && playing.album">{{ playing.album }}</dd>
@@ -210,6 +221,7 @@
         </dl>
       </template>
       <template :slot.actions>
+        <IconKey :icon="ICONS.lyrics" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
         <IconKey :if="liked() !== null" :icon="ICONS.heart" :label="t('likes.like', { title: current.title })" :pressed="!!liked()" @click="like()" />
         <IconKey :icon="ICONS.queue" :label="t('colibri.showQueue')" @click="view = 'queue'" />
       </template>
@@ -241,6 +253,8 @@
   .rows { display: grid; gap: .125rem; }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
+  .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
+  .empty-words { color: var(--mm-fg-muted); }
   .facts dt { color: var(--mm-fg-muted); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
 </style>

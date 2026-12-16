@@ -31,10 +31,31 @@
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
 
-  // The panel beside the page: the queue, the song playing, or none.
+  // The panel beside the page: the queue, the song playing (its details, or its lyrics in their
+  // place), or none. The lyrics key opens the details on the lyrics, and turns them back to the
+  // details while they show; the song's names open the details as they are.
   let side: "none" | "queue" | "details" = "none"
+  let lyricsShown = false
   const turn = (to: "queue" | "details") => {
     side = side === to ? "none" : to
+  }
+  const openDetails = () => {
+    if (side === "details" && lyricsShown) lyricsShown = false
+    else turn("details")
+  }
+  const turnLyrics = () => {
+    if (side === "details" && lyricsShown) side = "none"
+    else {
+      side = "details"
+      lyricsShown = true
+    }
+  }
+  // The song playing's lyrics, as its file holds them (unsynchronised), from its catalogue's songs.
+  const lyrics = (): string => {
+    const song = current
+    if (!song) return ""
+    const root = library.roots.find((one) => one.id === song.rootId)
+    return root?.tracks.find((track) => track.id === song.trackId)?.metadata.lyrics?.trim() ?? ""
   }
 
   $: current = nowPlaying.value
@@ -90,7 +111,8 @@
     get shuffle() { return t("faceplate.shuffleQueue") },
     get repeat() { return t("faceplate.modes") },
     get position() { return t("faceplate.position") },
-    get queue() { return t("queue.title") }
+    get queue() { return t("queue.title") },
+    get lyrics() { return t("colibri.lyrics") }
   }
 
   // The queue's rows: a click plays one; its grip, or Alt with an arrow, moves it among those to come.
@@ -137,7 +159,8 @@
 
   <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
     <div class="panel-head">
-      <span class="panel-title">{{ side === "queue" ? t("queue.title") : t("colibri.song") }}</span>
+      <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
+      <IconKey :if="side === 'details'" :icon="ICONS.lyrics" size="sm" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
       <IconKey :if="side === 'queue'" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
       <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closePanel')" @click="side = 'none'" />
     </div>
@@ -154,7 +177,12 @@
         </div>
         <p :if="entries.length === 0" class="empty">{{ t("colibri.queueEmpty") }}</p>
       </div>
-      <div :if="side === 'details'" class="details">
+      <div :if="side === 'details' && lyricsShown" class="lyrics">
+        <p :if="!current" class="empty">{{ t("colibri.nothingPlaying") }}</p>
+        <p :elseif="!lyrics()" class="empty">{{ t("colibri.noLyrics") }}</p>
+        <p :else class="words">{{ lyrics() }}</p>
+      </div>
+      <div :if="side === 'details' && !lyricsShown" class="details">
         <p :if="!current" class="empty">{{ t("colibri.nothingPlaying") }}</p>
         <dl :if="current" class="facts">
           <dt>{{ t("colibri.fact.title") }}</dt><dd>{{ current.title }}</dd>
@@ -170,9 +198,9 @@
   <div class="bar">
     <PlayerBar :title="current?.title ?? ''" :artist="current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : ''" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
-               :volume="null" :fullscreen="false" :side="side" :labels="LABELS"
+               :volume="null" :fullscreen="false" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
-               @seek="seekTo($event.detail)" @open="turn('details')" @queue="turn('queue')" @lyrics="turn('details')" />
+               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" />
   </div>
 </div>
 
@@ -217,6 +245,7 @@
   .queue > .mm-legend { margin: var(--mm-space-3) 0 var(--mm-space-1); }
   .empty { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
+  .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
   .facts dt { color: var(--mm-fg-muted); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
   .bar { grid-column: 1 / -1; }
