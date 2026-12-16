@@ -5,7 +5,8 @@
   // - My music: the catalogues as cards (the hummingbird hovers under them); a tap on one opens it,
   //   the library's panes (Deck's, under Colibrí's tokens, until T3 puts its own there), with ‹ back.
   // - Lists: the open catalogue's playlists, in the same panes.
-  // - Search: the search of the panes (what a pull down opens on Deck's phone).
+  // - Search: its own screen: the field, then the artists and albums found (a tap shows the group in
+  //   the panes, in Artists or Albums) and the songs (a tap shows the song in Details).
   // - Queue: drops the queue up from the player; the place under it stays.
   // The same stores as Deck's and the desktop's: only the pieces are placed otherwise. app.html
   // fetches it only when the look is Colibrí on a screen as narrow as a phone's.
@@ -14,8 +15,10 @@
   const Hummingbird = await import("../../../theme/colibri/components/hummingbird.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
   const PhonePlayer = await import("../../../theme/colibri/components/phone-player.html")
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
   const ScreenHeader = await import("../../../theme/colibri/components/screen-header.html")
+  const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
@@ -26,7 +29,7 @@
   const { library } = await import("../../lib/library")
   const { selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
-  const { closeSearch, openSearch, search } = await import("../../lib/search")
+  const { chooseGroup, chooseResult, search, searchResults, setQuery, SEARCH_LIMIT } = await import("../../lib/search")
   const { setView } = await import("../../lib/workspace")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
@@ -55,7 +58,7 @@
   // The tab lit: the queue's while it is dropped up, else the place's.
   $: lit = view === "queue" ? "queue" : place
   // The panes show on My music once a catalogue is open, on Lists, and on Search (its own layer).
-  $: panes = (place === "mine" && inside && !!active) || ((place === "lists" || place === "search") && !!active)
+  $: panes = (place === "mine" && inside && !!active) || (place === "lists" && !!active)
 
   const PLACES = [
     { id: "mine", get label() { return t("colibri.place.mine") }, icon: ICONS.library },
@@ -74,29 +77,38 @@
       return
     }
     view = "bar"
-    if (place === "search" && to !== "search") closeSearch()
     if (place === "lists" && to !== "lists") listAs(listedBefore)
     if (to === "lists" && place !== "lists") {
       listedBefore = active?.view && active.view !== "playlists" ? active.view : "files"
       listAs("playlists")
     }
-    if (to === "search") openSearch()
     place = to
   }
   // A second tap on the place shown: My music goes back to the cards; Search opens again if closed.
   const again = (to: Place) => {
     if (to === "queue") return go("queue")
     if (to === "mine") inside = false
-    if (to === "search") openSearch()
+    if (to === "search") focusKey += 1
     view = "bar"
   }
-  // The search, closed from its own layer (its ✕ or a result chosen): the panes stay, as Lists'.
-  const searchClosed = (open: boolean) => {
-    if (open || place !== "search") return
+  // The search: a second tap on its tab puts the focus in the field; what it finds is read
+  // through functions (the results are boxed: see Opaque). A result chosen shows it in the panes,
+  // on My music.
+  let focusKey = 0
+  const found = () => searchResults.value.data
+  const groupsOf = () => [
+    { id: "artist", label: t("search.artists"), groups: found().artists },
+    { id: "album", label: t("search.albums"), groups: found().albums }
+  ]
+  const groupSub = (group: ReturnType<typeof found>["artists"][number]): string =>
+    group.kind === "artist" ? tn("tracks.count", group.count) : group.sub || t("album.unknownArtist")
+  const resultSub = (result: ReturnType<typeof found>["results"][number]): string =>
+    [result.artist || t("album.unknownArtist"), result.album].filter(Boolean).join(" · ")
+  const shown = (how: () => void) => {
+    how()
     place = "mine"
-    inside = !!active
+    inside = true
   }
-  $: searchClosed(search.open)
 
   const choose = (id: string) => {
     selectRoot(id)
@@ -151,7 +163,7 @@
 </script>
 
 <div class="colibri-phone" :class.with-song="!!current">
-  <ScreenHeader :if="place !== 'search'" :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
+  <ScreenHeader :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
     <IconKey :if="place === 'mine' && !inside && canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
     <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
   </ScreenHeader>
@@ -165,6 +177,27 @@
                        :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId" @open="choose(root.id)" />
       </div>
       <div :if="library.roots.length === 0" class="nothing"><Workspace :footbar="false" /></div>
+    </div>
+    <div :elseif="place === 'search'" class="search" role="search">
+      <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"
+                   @input="setQuery($event.detail)" @clear="setQuery('')" />
+      <p :if="!active" class="empty">{{ t("colibri.noCatalogue") }}</p>
+      <p :elseif="search.query.trim() && found().total === 0" class="empty">{{ t("search.none") }}</p>
+      <div :each="section in groupsOf()" :key="section.id" class="found">
+        <span :if="section.groups.length > 0" class="mm-legend">{{ section.label }}</span>
+        <div class="rows">
+          <NavRow :each="group in section.groups" :key="group.key" :label="group.title" :meta="groupSub(group)" :picture="coverSrc(group.cover) ?? ''"
+                  :icon="group.kind === 'artist' ? ICONS.artist : ICONS.album" :round="group.kind === 'artist'" @choose="shown(() => chooseGroup(group.trackId, group.kind))" />
+        </div>
+      </div>
+      <div :if="found().results.length > 0" class="found">
+        <span class="mm-legend">{{ t("search.songs") }}</span>
+        <div class="rows">
+          <QueueRow :each="result in found().results" :key="result.id" :title="result.title" :sub="resultSub(result)" :length="result.duration" :cover="coverSrc(result.cover) ?? ''"
+                    @play="shown(() => chooseResult(result.id))" />
+        </div>
+      </div>
+      <p :if="found().total > SEARCH_LIMIT" class="empty">{{ tn("search.more", found().total - SEARCH_LIMIT) }}</p>
     </div>
     <p :else class="empty">{{ t("colibri.noCatalogue") }}</p>
   </div>
@@ -222,6 +255,9 @@
   .home-bird { position: absolute; z-index: -1; right: var(--mm-space-4); bottom: var(--mm-space-6); width: 55%; pointer-events: none; }
   .cards { display: grid; gap: var(--mm-space-3); }
   .nothing { height: 100%; }
+  .search { display: grid; align-content: start; gap: var(--mm-space-3); height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
+  .found { display: grid; gap: var(--mm-space-1); }
+  .search .empty { margin: var(--mm-space-2) 0; }
   .empty { margin: var(--mm-space-6) var(--mm-space-4); color: var(--mm-fg-muted); }
   .foot { position: relative; z-index: 1; display: grid; align-content: end; }
   .rows { display: grid; gap: .125rem; }

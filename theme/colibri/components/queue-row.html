@@ -10,7 +10,8 @@
   // A click on the row plays it (`play`). A press on the grip goes up as `grab` with the pointer
   // event (the owner moves the song; the grip does not scroll the list under a finger: see
   // theme/colibri/reorder.ts); Alt with Up or Down, on the row, as `nudge` with -1 or 1 (the
-  // keyboard's way to move it, as Deck's queue). ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed.
+  // keyboard's way to move it, as Deck's queue). Without `gripLabel` there is no grip (a song that is not
+  // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -46,9 +47,10 @@
 
 <div class="queue-row" :class.played="isPlayed" role="button" tabindex="0" @click="play()" @keydown="key($event)">
   <span class="lead">
-    <span class="grip" :title="gripLabel || null" aria-hidden="true" @pointerdown="grab($event)" @click="$event.stopPropagation()">
+    <span :if="gripLabel" class="grip" :title="gripLabel" aria-hidden="true" @pointerdown="grab($event)" @click="$event.stopPropagation()">
       <svg viewBox="0 0 6 16"><circle cx="1.5" cy="4" r="1" /><circle cx="4.5" cy="4" r="1" /><circle cx="1.5" cy="8" r="1" /><circle cx="4.5" cy="8" r="1" /><circle cx="1.5" cy="12" r="1" /><circle cx="4.5" cy="12" r="1" /></svg>
     </span>
+    <span :else></span>
     <Cover :src="cover" :name="title" size="sm" />
   </span>
   <span class="names">
