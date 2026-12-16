@@ -69,15 +69,15 @@ if (flag("help")) {
 const APPS = {
   makepad: {
     name: "makepad",
-    id: "es.germade.jackbird.makepad",
-    activity: "es.germade.jackbird.makepad/.MakepadApp",
+    id: "dev.germade.jackbird.makepad",
+    activity: "dev.germade.jackbird.makepad/.MakepadApp",
     workflow: "makepad.yml",
     artifact: "makepad-apk",
   },
   flutter: {
     name: "flutter",
-    id: "es.germade.jackbird",
-    activity: "es.germade.jackbird/es.germade.jackbird.flutter.MainActivity",
+    id: "dev.germade.jackbird.flutter",
+    activity: "dev.germade.jackbird.flutter/es.germade.jackbird.flutter.MainActivity",
     workflow: "phone-release.yml",
     artifact: "phone-apk-flutter",
   },

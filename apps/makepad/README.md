@@ -60,7 +60,7 @@ cargo makepad android --abi=aarch64 build -p jackbird-makepad --release
 cargo makepad android --abi=aarch64 run -p jackbird-makepad --release   # built, installed and started on a phone
 ```
 
-The APK is `es.germade.jackbird.makepad`, "jackbird Makepad" on the phone, so it installs beside the Flutter app. It is
+The APK is `dev.germade.jackbird.makepad`, "jackbird Makepad" on the phone, so it installs beside the Tauri and Flutter apps. It is
 signed with `cargo-makepad`'s debug key. CI builds it by hand, or for a push that says `[ci makepad]`
 (`.github/workflows/makepad.yml`: the APK as `makepad-apk`, and a run in Android's emulator by
 `scripts/makepad-check.mjs`).

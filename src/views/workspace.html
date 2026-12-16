@@ -473,6 +473,8 @@
       border-top: var(--mm-border-width) solid var(--mm-chassis-lo);
       background: linear-gradient(var(--mm-chassis-hi), var(--mm-chassis));
     }
+    /* The keyboard up (lib/keyboard.ts): the keys go under it, not on it. */
+    html.keyboard-up .footbar { display: none; }
     .panes {
       display: flex;
       overflow-x: auto;

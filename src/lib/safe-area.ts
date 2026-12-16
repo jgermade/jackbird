@@ -11,6 +11,7 @@
 // server's email) was left under it.
 
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
+import { setKeyboardUp } from "./keyboard";
 
 type Edges = { top: number; right: number; bottom: number; left: number; keyboard?: number };
 
@@ -23,6 +24,7 @@ function apply(edges: Edges): void {
   const keyboard = `${Math.max(0, edges.keyboard ?? 0)}px`;
   root.setProperty("--mm-keyboard", keyboard);
   root.setProperty("--mm-app-keyboard", keyboard);
+  setKeyboardUp((edges.keyboard ?? 0) > 0);
   document.dispatchEvent(new Event("mm-keyboard"));
 }
 

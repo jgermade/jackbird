@@ -255,6 +255,8 @@ class _LibraryFrameState extends State<LibraryFrame> {
             ),
           );
     final player = widget.player;
+    // The keyboard up: the footer's keys go under it, not on it (the owner, 2026-12-15).
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     // Out of the keyboard's way.
     return KeyboardRoom(
       child: DialogHost(
@@ -358,7 +360,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
                         ),
                 ),
               ),
-              if (phone)
+              if (phone && !keyboardUp)
                 FooterKeys(
                   model: model,
                   player: player,
