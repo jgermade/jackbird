@@ -81,6 +81,7 @@
      the sidebar on the ground, the main area lighter and its cards darker than it. */
   --mm-sidebar: var(--mm-glass);
   --mm-main: transparent;
+  --mm-main-mid: transparent;
   --mm-main-fine: transparent;
   --mm-main-card: var(--mm-glass);
   --mm-main-card-shadow: var(--mm-shadow-md);
@@ -171,6 +172,11 @@
      it sits on a pixel's centre (the owner, 2026-12-16). */
   --mm-main:
     radial-gradient(circle at 75% 75%, rgba(255, 255, 255, .055) 1px, transparent 1.5px) 0 0 / 1rem 1rem,
+    linear-gradient(150deg, #37383a 0%, #424345 55%, #505154 100%);
+  /* The same at three quarters of the scale, for the bird at medium widths: dots .75rem apart and
+     three quarters as big (the owner, 2026-12-17). */
+  --mm-main-mid:
+    radial-gradient(circle at 75% 75%, rgba(255, 255, 255, .055) .75px, transparent 1.125px) 0 0 / .75rem .75rem,
     linear-gradient(150deg, #37383a 0%, #424345 55%, #505154 100%);
   /* The same at half the scale, for the narrow desktop's half-size bird: dots .5rem apart and half as
      big (the owner, 2026-12-16). */

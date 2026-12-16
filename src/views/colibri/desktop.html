@@ -429,6 +429,14 @@
   .bar { grid-area: 1 / 1 / 2 / -1; align-self: end; z-index: 4; }
   /* Narrower, the panel floats over the main area's right side (the sheet keeps its width under it),
      and under 960px the sidebar narrows. */
+  /* Medium widths (the owner, 2026-12-17: a little smaller at 1200px): the bird three quarters as wide,
+     its pixels .375rem, over the dots at the same scale (`--mm-main-mid`), still one every second
+     pixel's centre. */
+  @media (max-width: 1280px) {
+    .main-bird { width: 11.25rem; }
+    .main { background: var(--mm-main-mid); }
+    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
+  }
   @media (max-width: 1100px) {
     .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr); }
     .panel { grid-area: 1 / 2; justify-self: end; z-index: 3; width: min(20rem, 85%); box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .14); }
