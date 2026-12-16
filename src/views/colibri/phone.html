@@ -220,7 +220,7 @@
 
   <div class="foot">
     <div :if="view === 'bar'" class="selection"><SelectionBar /></div>
-    <PhonePlayer :if="current" :title="current.title" :artist="current.artist ?? ''" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
+    <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
                  :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" place="bar" :view="view" :labels="LABELS"
                  @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
       <template :slot.played>

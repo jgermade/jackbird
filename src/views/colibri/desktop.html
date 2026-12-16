@@ -292,7 +292,7 @@
   </aside>
 
   <div class="bar">
-    <PlayerBar :title="current?.title ?? ''" :artist="current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : ''" :cover="coverSrc(playing?.cover) ?? ''"
+    <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
                :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"

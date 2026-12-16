@@ -58,7 +58,7 @@
 </script>
 
 <section class="colibri-compact" :class.window="compact.mode === 'window'" :aria-label="t('compact.label')" @pointerdown="dragWindow($event)">
-  <MiniPlayer :title="current?.title ?? ''" :artist="current?.artist ?? ''" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
+  <MiniPlayer :title="current?.title ?? ''" :artist="playback.error || (current?.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
               :progress="playback.duration > 0 ? playback.position / playback.duration : 0" :spectrum="readSpectrum" :liked="liked()"
               :listed="compact.list" :back="back" :onTop="compact.mode === 'window' ? compact.onTop : null" :labels="LABELS"
               @open="goBack()" @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()"
