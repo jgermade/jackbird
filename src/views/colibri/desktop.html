@@ -17,6 +17,7 @@
   const Library = await import("../library.html")
   const AlbumSheet = await import("../album-sheet.html")
   const Found = await import("./found.html")
+  const SelectionBar = await import("./selection-bar.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
 
@@ -30,6 +31,8 @@
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
+  const { addTarget, openImport } = await import("../../lib/importing")
+  const { locatePlaying } = await import("../../lib/ipod-info")
   const { compactKeys, compactPlace, toggleCompact } = await import("../../lib/compact")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
@@ -150,6 +153,7 @@
     <div class="head-row">
       <span class="mm-legend">{{ t("colibri.catalogues") }}</span>
       <span class="gap"></span>
+      <IconKey :if="addTarget() !== null" :icon="ICONS.addSongs" size="sm" :label="t('import.open')" @click="openImport()" />
       <IconKey :if="canOpen()" :icon="ICONS.plus" size="sm" :label="t('picker.addRoot')" @click="openAdding()" />
     </div>
     <div class="rows">
@@ -172,11 +176,13 @@
     <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     <div :if="split" class="work pane sheet-pane" :class.away="looking"><AlbumSheet /></div>
     <div :else class="work" :class.away="looking"><Workspace /></div>
+    <div class="selection"><SelectionBar /></div>
   </main>
 
   <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
     <div class="panel-head">
       <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
+      <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
       <IconKey :if="side === 'details'" :icon="ICONS.lyrics" size="sm" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
       <IconKey :if="side === 'queue'" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
       <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closePanel')" @click="side = 'none'" />
@@ -258,6 +264,9 @@
   .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: var(--mm-space-5); width: min(14rem, 28%); pointer-events: none; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work.away { display: none; }
+  /* The tracks chosen: a pill over the bottom of the main area, its middle. */
+  .selection { position: absolute; z-index: 2; left: 50%; bottom: var(--mm-space-4); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
+  .selection > * { pointer-events: auto; }
   .results { height: 100%; padding: var(--mm-space-5) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
   .results-title { margin: 0 0 var(--mm-space-3); color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
   .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }

@@ -21,6 +21,7 @@
   const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
   const Found = await import("./found.html")
+  const SelectionBar = await import("./selection-bar.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
 
@@ -193,6 +194,7 @@
   </div>
 
   <div class="foot">
+    <div :if="view === 'bar'" class="selection"><SelectionBar /></div>
     <PhonePlayer :if="current" :title="current.title" :artist="current.artist ?? ''" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
                  :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" place="bar" :view="view" :labels="LABELS"
                  @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
@@ -251,6 +253,9 @@
   .search { display: grid; align-content: start; gap: var(--mm-space-3); height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
   .empty { margin: var(--mm-space-6) var(--mm-space-4); color: var(--mm-fg-muted); }
   .foot { position: relative; z-index: 1; display: grid; align-content: end; }
+  /* The tracks chosen: a pill floating over the player, its middle. */
+  .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
+  .selection > * { pointer-events: auto; }
   .rows { display: grid; gap: .125rem; }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
