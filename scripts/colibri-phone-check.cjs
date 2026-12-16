@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Colibrí's phone, its panes checked unattended (RECORD/2026-12-15.colibri-theme.WIP.md, 2026-12-17): the
 // same service and Music as phone-panels-check.cjs (40 folders, each with two of two folders of songs),
-// imported in Deck's look, then the page in Colibrí's at a phone's size. My music shows the catalogues as
-// cards; one opens the library's panes at the catalogue's list, under the screen's header (its ‹ back to
-// the cards); a row of the list turns the panes to the sheet and the header folds away (the sheet's trail
-// says where one is); folders are entered in the sheet (the trail and an "up" row), not as pages; the
-// trail's ‹ and a swipe go back to the list, the header back; a reload keeps the sheet and its folder.
+// signed in and imported in Colibrí's look, then at a phone's size. My music shows the catalogues as
+// cards; one opens the library's panes at the catalogue's list, under the logo, the catalogue picker and
+// Preferences (My music's tab again goes back to the cards); a row of the list turns the panes to the
+// sheet and that top folds away (the sheet's trail says where one is); folders are entered in the sheet
+// (the trail and an "up" row), not as pages; the trail's ‹ and a swipe go back to the list, the top back;
+// a reload keeps the sheet and its folder.
 // Exits non-zero if any check fails.
 //
 //   node scripts/colibri-phone-check.cjs target/release/jackbird-service
@@ -136,13 +137,14 @@ async function console_(method, route, body) {
     await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
     const state = () =>
       page.evaluate(() => {
-        const head = document.querySelector(".colibri-phone > .head");
+        // The screen's header, or in a catalogue its top (the picker) in the screen's first row.
+        const head = document.querySelector(".colibri-phone > .head, .colibri-phone .screen > .lid");
         const panes = document.querySelector(".colibri-phone .work .panes");
         const sheet = document.querySelector(".colibri-phone .sheet-pane .sheet");
         return {
           header: Math.round(head.getBoundingClientRect().height),
           inert: head.inert,
-          back: !!head.querySelector("button[aria-label]") && [...head.querySelectorAll("button")].some((one) => one.getBoundingClientRect().left < 80),
+          picker: !!head.querySelector(".picker"),
           cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
           panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
           steps: sheet ? sheet.querySelectorAll(".trail > .step:not(.view-step)").length : 0,
@@ -168,10 +170,10 @@ async function console_(method, route, body) {
     const folder = (name) => page.locator(".sheet-pane c79-folder-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
 
     let now = await settled();
-    check("My music: the catalogues as cards, the header without ‹", now.cards >= 1 && now.header > 0 && now.panes === null, JSON.stringify(now));
+    check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
     await page.locator("c79-catalogue-card").first().click();
     now = await settled();
-    check("a card opens the panes at the list, under the header with its ‹", now.panes === 0 && now.header > 0 && !now.inert && now.back, JSON.stringify(now));
+    check("a card opens the panes at the list, under the logo, the catalogue picker and Preferences", now.panes === 0 && now.header > 0 && !now.inert && now.picker, JSON.stringify(now));
     await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
     // The view as Files (the list's Segmented), then its whole row (the first NavRow).
     await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
@@ -216,9 +218,10 @@ async function console_(method, route, body) {
     await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
     await swipeTo(0);
     await settled();
-    await page.locator(".colibri-phone > .head button").first().click();
+    // My music's tab again: back to the cards.
+    await page.locator(".colibri-phone c79-tab-bar button").first().click();
     now = await settled();
-    check("the header's ‹ goes back to the cards", now.cards >= 1 && now.panes === null, JSON.stringify(now));
+    check("My music's tab again goes back to the cards", now.cards >= 1 && now.panes === null, JSON.stringify(now));
     console.log(checks.every(Boolean) ? "all checks passed" : "some checks failed");
     if (!checks.every(Boolean)) process.exitCode = 1;
   } finally {

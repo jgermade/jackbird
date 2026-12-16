@@ -17,6 +17,9 @@
   const PhonePlayer = await import("../../../theme/colibri/components/phone-player.html")
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
   const ScreenHeader = await import("../../../theme/colibri/components/screen-header.html")
+  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
@@ -33,6 +36,7 @@
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
   const { closeRoot, selectRoot } = await import("../../lib/roots")
+  const { addTarget, openImport } = await import("../../lib/importing")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { setView } = await import("../../lib/workspace")
@@ -79,6 +83,8 @@
   $: lit = view === "queue" ? "queue" : place
   // The panes show on My music once a catalogue is open, on Lists, and on Search (its own layer).
   $: panes = (place === "mine" && inside && !!active) || (place === "lists" && !!active)
+  // In a catalogue on My music, the screen's header gives way to the catalogue's top (its picker).
+  const catalogueTop = (): boolean => place === "mine" && inside && panes
 
   const PLACES = [
     { id: "mine", get label() { return t("colibri.place.mine") }, icon: ICONS.library },
@@ -140,6 +146,8 @@
 
   const kindOf = (root: (typeof library.roots)[number]): "library" | "server" | "folder" | "device" =>
     root.source?.ipod ? "device" : root.source?.kind === "library" ? "server" : "folder"
+  // A catalogue's icon in the picker, as the desktop's: an iPod, a server's library, a folder.
+  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
   const countOf = (root: (typeof library.roots)[number]): string =>
     root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : tn("tracks.count", root.tracks.length)
   const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
@@ -209,7 +217,7 @@
 </script>
 
 <div class="colibri-phone" :class.with-song="!!current">
-  <div class="head" :class.gone="panes && ui.pane === 'details'" :inert="panes && ui.pane === 'details'"><div class="fold">
+  <div :if="!catalogueTop()" class="head" :class.gone="panes && ui.pane === 'details'" :inert="panes && ui.pane === 'details'"><div class="fold">
     <ScreenHeader :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
       <IconKey :if="place === 'mine' && !inside && canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
       <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
@@ -217,6 +225,25 @@
   </div></div>
 
   <div class="screen">
+      <!-- In a catalogue's list (the owner, 2026-12-17), the desktop sidebar's top in the title's place: the
+           logo, the catalogue picker (the catalogues, a song import, another catalogue), Preferences; on the
+           screen's own ground, as the sidebar's at 900px ("no le pondría un fondo diferente"). -->
+      <div :if="catalogueTop()" class="lid" :class.gone="ui.pane === 'details'" :inert="ui.pane === 'details'"><div class="fold"><div class="top">
+        <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
+        <span class="picker"><Dropdown :label="active?.label ?? t('colibri.catalogues')" :meta="active ? countOf(active) : ''"
+                  :icon="active ? iconOf(active) : ICONS.library" :title="t('colibri.catalogues')">
+          <div class="rows">
+            <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
+                    :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+                    @choose="choose(root.id)" @close="closeRoot(root.id)" />
+          </div>
+          <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
+            <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
+            <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
+          </div>
+        </Dropdown></span>
+        <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+      </div></div></div>
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" /></div>
     <div :elseif="place === 'mine'" class="home">
       <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="2" /></span>
@@ -300,6 +327,18 @@
      the name, Preferences) comes back. It folds away rather than jumping. */
   .head { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--mm-duration) var(--mm-ease); }
   .fold { min-height: 0; overflow: hidden; }
+  /* The catalogue's top, in the screen's first row, on its ground (no bar of its own), and folding away
+     as the header does while the sheet is in view. */
+  .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .screen > :not(.lid) { grid-row: 2; }
+  .lid { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--mm-duration) var(--mm-ease); }
+  .lid.gone { grid-template-rows: 0fr; }
+  @media (prefers-reduced-motion: reduce) { .lid { transition: none; } }
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); padding: var(--mm-space-3) var(--mm-space-3) 0 var(--mm-space-4); }
+  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
+  .picker { flex: 1; min-width: 0; }
+  .rows { display: grid; gap: var(--mm-space-1); }
+  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
   .head.gone { grid-template-rows: 0fr; }
   @media (prefers-reduced-motion: reduce) { .head { transition: none; } }
   .screen { position: relative; min-height: 0; overflow: hidden; background: var(--mm-main); }
