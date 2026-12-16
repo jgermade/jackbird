@@ -421,7 +421,7 @@
   "preferences.songsInFoldersOn": "Archivos muestra las carpetas y sus canciones.",
   "preferences.songsInFoldersOff": "Archivos muestra solo las carpetas: sus canciones se ven en Detalle. En el móvil, una carpeta se abre en Detalle y la ruta de arriba vuelve a la biblioteca.",
   "preferences.views": "Vistas",
-  "preferences.viewsHint": "Las formas de ver la biblioteca, como teclas en su parte superior. Se muestran las que están pulsadas.",
+  "preferences.viewsHint": "Las formas de ver la biblioteca, como teclas en su parte superior. Se muestran las marcadas.",
   "preferences.songsInViews": "Canciones en el resto de vistas",
   "preferences.autoMini": "Reproductor flotante al salir",
   "preferences.autoMiniOn": "Al dejar la pestaña mientras suena música el reproductor flota en su propia ventana; al volver se cierra.",

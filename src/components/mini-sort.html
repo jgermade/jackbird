@@ -1,0 +1,54 @@
+<script :setup="{ last = false }: Props" lang="ts">
+  // Artists sorted, drawn small, for Preferences' "\"The\" at the end": four names under their
+  // initials; with `last` on, "The Beatles" becomes "Beatles, The" and "The Cure" "Cure, The", and
+  // they glide to their new places among the B's and the C's. At once with reduced motion. In the
+  // tokens of the look and tone in use.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { last?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  type Artist = { id: string; tagged: string; moved: string }
+  const ARTISTS: Artist[] = [
+    { id: "aphex", tagged: "Aphex Twin", moved: "Aphex Twin" },
+    { id: "beatles", tagged: "The Beatles", moved: "Beatles, The" },
+    { id: "blur", tagged: "Blur", moved: "Blur" },
+    { id: "cure", tagged: "The Cure", moved: "Cure, The" }
+  ]
+  $: on = flag(last)
+  const nameOf = (artist: Artist): string => (on ? artist.moved : artist.tagged)
+  $: order = [...ARTISTS].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+  const at = (artist: Artist): number => order.indexOf(artist)
+</script>
+
+<span class="mini-sort" aria-hidden="true">
+  <span :each="artist in ARTISTS" :key="artist.id" class="artist" :class.moved="on && artist.tagged !== artist.moved" :style="`--at: ${at(artist)}`">
+    <span class="initial">{{ nameOf(artist).charAt(0) }}</span>
+    <span class="name">{{ nameOf(artist) }}</span>
+  </span>
+</span>
+
+<style scoped>
+  .mini-sort { position: relative; display: block; height: 100%; overflow: hidden; background: var(--mm-surface); font-size: .6875rem; }
+  .artist {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    top: 8%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 21%;
+    color: var(--mm-fg-muted);
+    transform: translateY(calc(var(--at) * 100%));
+    transition: transform var(--mm-duration-slow) var(--mm-ease), color var(--mm-duration-slow) var(--mm-ease);
+  }
+  .artist.moved { color: var(--mm-accent-ink); }
+  .initial { flex: none; width: 1.25em; color: var(--mm-fg-subtle); font-weight: 700; text-align: center; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) {
+    .artist { transition: none; }
+  }
+</style>

@@ -21,7 +21,6 @@
   const SlideSwitch = await import("./look-switch.html")
   const Checkbox = await import("../../theme/default/components/checkbox.html")
   const Key = await import("../../theme/default/components/key.html")
-  const KeyBank = await import("../../theme/default/components/key-bank.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
   const Choice = await import("./look-choice.html")
   const Tabs = await import("../../theme/default/components/tabs.html")
@@ -30,6 +29,9 @@
   const MiniWindow = await import("../components/mini-window.html")
   const MiniRows = await import("../components/mini-rows.html")
   const MiniTransition = await import("../components/mini-transition.html")
+  const ToggleCard = await import("../components/toggle-card.html")
+  const MiniTree = await import("../components/mini-tree.html")
+  const MiniSort = await import("../components/mini-sort.html")
   const Spectrum = await import("../../theme/default/components/spectrum.html")
 
   const { languageName, t, tn } = await import("../lib/i18n")
@@ -41,8 +43,8 @@
   const { ui } = await import("../lib/ui")
   const ViewGlyph = await import("../components/view-glyph.html")
   const { VIEW_ORDER } = await import("../helpers/shown-views")
-  // The library's views, each a latching key: down, its key is in the library's head. The last one
-  // down cannot be raised: the library shows at least one.
+  // The library's views, each a card on or off: on, its key is in the library's head. The last one
+  // on cannot go off: the library shows at least one.
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const isShown = (view: string): boolean => preferences.shownViews.includes(view as never)
   const lastShown = (view: string): boolean => isShown(view) && preferences.shownViews.length === 1
@@ -301,7 +303,7 @@
            only where it floats in a window of its own (Chromium's desktop browsers). -->
       <section :if="compactPlace === 'pip'" class="pref inline">
         <div class="text toggles" @click="setAutoMini(!preferences.autoMini)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.autoMini") }}</h3>
+          <h4 class="caps">{{ t("preferences.autoMini") }}</h4>
           <p>{{ preferences.autoMini ? t("preferences.autoMiniOn") : t("preferences.autoMiniOff") }}</p>
         </div>
         <SlideSwitch :label="t('preferences.autoMini')" :model="preferences.autoMini" @change="setAutoMini($event.detail)" />
@@ -313,49 +315,48 @@
       </section>
     </div>
     <div :if="section() === 'library'" class="prefs">
-      <!-- Which views have their key in the library's head (helpers/shown-views.ts). -->
-      <section class="pref">
+      <!-- Which views have their key in the library's head (helpers/shown-views.ts): a card each,
+           on or off; the last one on cannot go (the library shows at least one). -->
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.views") }}</h3>
+          <h4 class="caps">{{ t("preferences.views") }}</h4>
           <p>{{ t("preferences.viewsHint") }}</p>
         </div>
-        <!-- One bank of keys, icons alone (each named for a screen reader and on hover); one down,
-             its view shown, has its glyph lit, as the library's head lights the view in use. -->
-        <div class="view-keys">
-          <KeyBank :label="t('preferences.views')">
-            <Key :each="name in VIEW_ORDER" :key="name" square :pressed="isShown(name)" :disabled="lastShown(name)" :label="t(VIEW_LABELS[name])" :title="t(VIEW_LABELS[name])" @click="showView(name, !isShown(name))">
-              <ViewGlyph :view="name" :lit="isShown(name)" />
-            </Key>
-          </KeyBank>
+        <div class="view-cards" role="group" :aria-label="t('preferences.views')">
+          <ToggleCard :each="name in VIEW_ORDER" :key="name" :label="t(VIEW_LABELS[name])" :on="isShown(name)" :disabled="lastShown(name)" @toggle="showView(name, !isShown(name))">
+            <ViewGlyph :view="name" />
+          </ToggleCard>
         </div>
       </section>
-      <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views. -->
-      <section class="pref inline">
-        <!-- Its heading and text flip the switch too, as a label would. -->
+      <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views; each beside the tree drawn small, which follows it. -->
+      <section class="pref pictured">
         <div class="text toggles" @click="setSongsInFolders(!preferences.songsInFolders)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.songsInFolders") }}</h3>
+          <h4 class="caps">{{ t("preferences.songsInFolders") }}</h4>
           <p>{{ preferences.songsInFolders ? t("preferences.songsInFoldersOn") : t("preferences.songsInFoldersOff") }}</p>
         </div>
+        <span class="picture" @click="setSongsInFolders(!preferences.songsInFolders)"><MiniTree kind="files" :songs="preferences.songsInFolders" /></span>
         <SlideSwitch :label="t('preferences.songsInFolders')" :model="preferences.songsInFolders" @change="setSongsInFolders($event.detail)" />
       </section>
-      <section class="pref inline">
+      <section class="pref pictured">
         <div class="text toggles" @click="setSongsInViews(!preferences.songsInViews)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.songsInViews") }}</h3>
+          <h4 class="caps">{{ t("preferences.songsInViews") }}</h4>
           <p>{{ preferences.songsInViews ? t("preferences.songsInViewsOn") : t("preferences.songsInViewsOff") }}</p>
         </div>
+        <span class="picture" @click="setSongsInViews(!preferences.songsInViews)"><MiniTree kind="groups" :songs="preferences.songsInViews" /></span>
         <SlideSwitch :label="t('preferences.songsInViews')" :model="preferences.songsInViews" @change="setSongsInViews($event.detail)" />
       </section>
       <!-- "The Beatles" as "Beatles, The" in the artists' groups, sorted so; no tag changes. -->
-      <section class="pref inline">
+      <section class="pref pictured">
         <div class="text toggles" @click="setArticlesLast(!preferences.articlesLast)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.articlesLast") }}</h3>
+          <h4 class="caps">{{ t("preferences.articlesLast") }}</h4>
           <p>{{ preferences.articlesLast ? t("preferences.articlesLastOn") : t("preferences.articlesLastOff") }}</p>
         </div>
+        <span class="picture" @click="setArticlesLast(!preferences.articlesLast)"><MiniSort :last="preferences.articlesLast" /></span>
         <SlideSwitch :label="t('preferences.articlesLast')" :model="preferences.articlesLast" @change="setArticlesLast($event.detail)" />
       </section>
       <section class="pref discogs">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.discogs") }}</h3>
+          <h4 class="caps">{{ t("preferences.discogs") }}</h4>
           <p>{{ t("preferences.discogsAbout") }}</p>
         </div>
         <div class="row">
@@ -387,7 +388,7 @@
       </section>
       <section :if="output.available" class="pref output">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("output.title") }}</h3>
+          <h4 class="caps">{{ t("output.title") }}</h4>
           <p>{{ t("output.about") }}</p>
           <p :if="soundingText()" class="state">{{ soundingText() }}</p>
         </div>
@@ -419,7 +420,7 @@
       </section>
       <section :if="output.phone" class="pref output">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("output.title") }}</h3>
+          <h4 class="caps">{{ t("output.title") }}</h4>
           <p>{{ t("output.phoneAbout") }}</p>
           <p :if="soundingText()" class="state">{{ soundingText() }}</p>
         </div>
@@ -435,7 +436,7 @@
       <section class="pref account">
         <div class="account-head">
           <div class="text">
-            <h3 class="mm-legend is-ink">{{ t("account.title") }}</h3>
+            <h4 class="caps">{{ t("account.title") }}</h4>
             <p class="state">{{ t("account.as", { name: account.me?.name ?? "", role: role(account.me?.role ?? "listener") }) }}<span :if="account.me?.email"> · {{ account.me?.email }}</span></p>
           </div>
           <Key :if="account.signin" size="sm" square popup="dialog" :label="t('account.sessionsOpen', { count: String(account.sessions.length) })" :title="t('account.sessionsOpen', { count: String(account.sessions.length) })" @click="sessionsOpen = true">
@@ -535,7 +536,7 @@
     <div :if="section() === 'service'" class="prefs">
       <section class="pref service">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("service.title") }}</h3>
+          <h4 class="caps">{{ t("service.title") }}</h4>
           <p>{{ t("service.about") }}</p>
           <p class="state">{{ stateText() }}</p>
         </div>
@@ -575,8 +576,6 @@
   /* A choice under its own caption (the spectrum's look, its peaks' fall). */
   .transition { display: grid; gap: var(--mm-space-3); justify-items: start; }
   .transition > .text { justify-self: stretch; }
-  /* The views' bank, under the text, as wide as its keys. */
-  .view-keys { display: flex; margin-top: var(--mm-space-3); }
   .choice { display: grid; gap: var(--mm-space-1); justify-items: start; }
   .caption { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
   .service, .output { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
@@ -670,6 +669,17 @@
   .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
   .cards-pref { display: grid; gap: var(--mm-space-2); }
   /* Between songs' pictures as wide as the owner's mock-up has them (2.4 : 1). */
+  /* Library's views: a card each, three to a row. */
+  .view-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mm-space-2); }
+  /* A switch with its picture: the text, the setting drawn small (which follows it and flips it
+     too), the switch, level with the heading. */
+  .pictured { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: start; gap: var(--mm-space-3); }
+  .picture { display: block; height: 4.5rem; overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); cursor: pointer; }
+  @media (max-width: 560px) {
+    .view-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pictured { grid-template-columns: minmax(0, 1fr) auto; }
+    .pictured .picture { grid-column: 1 / -1; grid-row: 2; }
+  }
   .transition > .cards { justify-self: stretch; --frame-ratio: 2.4; }
   /* Appearance's spectrum: Deck's display drawn small, its look and fall chosen beside it. */
   .spectrum-preview {
