@@ -164,6 +164,10 @@
   $: foundSongs = needle ? SONGS.filter((one) => one.title.toLowerCase().includes(needle)).slice(0, 6) : []
   $: nothingFound = needle && !foundArtists.length && !foundAlbums.length && !foundSongs.length
   // The queue drops up from the phone player: what plays (the player itself), then what comes next.
+  const QUEUE_PLAYED = [
+    ...BLUE_DISCS[0].tracks.slice(4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue })),
+    ...BREW_DISCS[0].tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew }))
+  ]
   const QUEUE_NEXT = [
     ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew })),
     ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue }))
@@ -600,6 +604,12 @@
           <div class="device-foot">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
                          :listed="queueShut" @toggle="paused = !paused" @queue="queueShut = !queueShut">
+              <template :slot.played>
+                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </template>
               <div class="queue-head">
                 <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
                 <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
@@ -629,6 +639,12 @@
           <div class="device-foot">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
                          :listed="queueOpen" @toggle="paused = !paused" @queue="queueOpen = !queueOpen">
+              <template :slot.played>
+                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </template>
               <div class="queue-head">
                 <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
                 <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />

@@ -13,8 +13,10 @@
   // **The queue drops up from it.** A grip line crowns it; a tap on the grip, or pulling the player
   // up, asks for the queue (`queue`), and pulling it down (or the grip again) puts it away. While
   // `listed`, the slot (the queue's next songs, its owner's) opens under the song, which rises
-  // with it to the top, where the song playing stands in the queue; the ground turns opaque. How
-  // tall the list grows is `--phone-queue-height` (60vh unless its owner sets it).
+  // with it to the top, where the song playing stands in the queue; the ground turns opaque. The
+  // songs already played (the `played` slot, `<template :slot.played>`) are above it, out of
+  // sight until the list is scrolled back: it opens on the song playing. How tall the list grows
+  // is `--phone-queue-height` (60vh unless its owner sets it).
   //
   //   <PhonePlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
   //               :progress="at / length" :spectrum="readSpectrum"
@@ -83,6 +85,16 @@
     }
     $emit("open")
   }
+  // Open, the list starts at the song playing: the played ones above it are scrolled past.
+  const toSong = (open: boolean) => {
+    if (!open) return
+    requestAnimationFrame(() => {
+      const list = $self(".list") as HTMLElement | null
+      const song = $self(".song") as HTMLElement | null
+      if (list && song) list.scrollTop = song.offsetTop - list.offsetTop
+    })
+  }
+  $: toSong(isListed)
   const grip = () => {
     if (pulled) {
       pulled = false
@@ -94,6 +106,8 @@
 
 <div class="phone-player" :class="`place-${place}`" :class.listed="isListed">
   <button type="button" class="grip" :aria-label="isListed ? labels.hideQueue ?? 'Hide the queue' : labels.queue ?? 'Show the queue'" :aria-expanded="isListed ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
+  <div class="list">
+  <div class="played"><slot.played></slot.played></div>
   <div class="song" @pointerdown="pull($event)">
     <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="open()">
       <Cover :src="cover" :name="title" />
@@ -111,12 +125,13 @@
     <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
   </div>
   <div class="queue"><slot></slot></div>
+  </div>
 </div>
 
 <style scoped>
   .phone-player {
     display: grid;
-    grid-template-rows: auto auto minmax(0, auto);
+    grid-template-rows: auto minmax(0, auto);
     padding: 0 var(--mm-space-3) var(--mm-space-3);
     border-width: var(--mm-border-width) var(--mm-border-width) 0;
     border-style: solid;
@@ -162,14 +177,19 @@
   @container (max-width: 19rem) { .spectrum { display: none; } }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
 
-  /* The queue under the song: shut, nothing; open, it grows and the song rises with it. Hidden
-     once shut, so nothing in it takes the focus. */
-  .queue {
-    max-height: 0;
-    overflow: auto;
-    visibility: hidden;
-    transition: max-height .3s ease, visibility 0s linear .3s;
+  /* The list: the played songs, the song playing, the next ones. Shut, only the song; open, it
+     grows to --phone-queue-height and scrolls, the song rising with it. The next ones are hidden
+     once shut, so nothing in them takes the focus; the played ones are not there at all. */
+  .list {
+    position: relative;
+    max-height: 5rem;
+    overflow: hidden;
+    transition: max-height .3s ease;
   }
-  .listed .queue { max-height: var(--phone-queue-height, 60vh); margin-top: var(--mm-space-3); visibility: visible; transition: max-height .3s ease; }
-  @media (prefers-reduced-motion: reduce) { .phone-player, .queue, .listed .queue { transition: none; } }
+  .listed .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overscroll-behavior: contain; }
+  .played { display: none; }
+  .listed .played { display: block; padding-bottom: var(--mm-space-3); }
+  .queue { visibility: hidden; transition: visibility 0s linear .3s; }
+  .listed .queue { margin-top: var(--mm-space-3); visibility: visible; transition: none; }
+  @media (prefers-reduced-motion: reduce) { .phone-player, .list, .queue { transition: none; } }
 </style>
