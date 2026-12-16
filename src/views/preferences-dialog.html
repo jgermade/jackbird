@@ -381,8 +381,8 @@
           <Field :label="t('preferences.discogsField')" control="discogs-token">
             <TextInput id="discogs-token" type="password" autocomplete="off" :model="discogsDraft" @input="discogsDraft = $event.detail" />
           </Field>
-          <Key size="sm" :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
-          <Key :if="discogs.token" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
+          <Key :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
+          <Key :if="discogs.token" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
         </div>
       </section>
     </div>
@@ -471,7 +471,7 @@
             <Field :label="t('account.name')" control="account-name">
               <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
             </Field>
-            <Key size="sm" :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
+            <Key :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
           </div>
         </div>
         <p :if="account.error" class="failure">{{ account.error }}</p>
@@ -495,7 +495,7 @@
             <Field :label="t('account.passkeyName')" control="passkey-name">
               <TextInput id="passkey-name" :model="passkeyName" @input="passkeyName = $event.detail" />
             </Field>
-            <Key size="sm" :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
+            <Key :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
           </div>
           <p :else class="hint">{{ t("account.passkeySecure") }}</p>
         </div>
@@ -529,7 +529,7 @@
             <Field :label="t('account.keyName')" control="key-name">
               <TextInput id="key-name" :model="keyName" @input="keyName = $event.detail" />
             </Field>
-            <Key size="sm" :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
+            <Key :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
           </div>
         </div>
         <div class="keys">
@@ -627,6 +627,9 @@
   .secret { overflow-wrap: anywhere; user-select: all; }
   .own { justify-content: space-between; align-items: center; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--mm-space-2); }
+  /* A field and its keys: the field as wide in every row (16rem, less when it must), its keys after
+     it as tall and on its line, so the keys of one row under another line up. */
+  .row:not(.own) { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 16rem); grid-auto-columns: auto; justify-content: start; }
   .items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--mm-text-sm); }
   .items li { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
   .items .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
