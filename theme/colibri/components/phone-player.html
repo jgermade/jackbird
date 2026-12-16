@@ -37,7 +37,8 @@
   //
   // **What moves it** goes up as `view` with the view asked for: a tap on the song (cover or names)
   // asks for `details` (and, from the details, for `bar`); the grip, or pulling the panel up, for
-  // `queue`; pulling it down, or the grip while open, for `bar`. A pull is not a tap: the click that
+  // `queue`; pulling it down (the panel follows the finger until the song is back in its place),
+  // or the grip while open, for `bar`. A change of what it holds moves its height too. A pull is not a tap: the click that
   // ends it does nothing more. Other events: `toggle`, `previous`, `next`. `spectrum` is the levels'
   // source DotSpectrum reads (Deck's `readSpectrum`); it goes under 19rem of width (the names come
   // first). `labels` names the keys (`{ open, close, play, pause, previous, next, queue, hideQueue }`).
@@ -76,29 +77,104 @@
 
   const ask = (next: View) => $emit("view", next)
 
-  // Pulling the panel: up past PULL from the bar asks for the queue; down past it, open, for the bar.
-  // A pull inside the open list is the list's scroll.
+  // Pulling the panel. From the bar, up past PULL asks for the queue. Open, down, the panel follows
+  // the finger: the song moves with it, back to its place in the bar. Above the song, the played
+  // songs scroll back into view first (the panel's top stays), then the top comes down with it,
+  // and the played ones slip under it again, so the song lands where the bar has it and the
+  // panel is the bar's height. Let go past a third of the way (or flicked down), it closes;
+  // short of it, it goes back.
   const PULL = 24
   let pulled = false
+  let dragging = false
+  let landed = false
+  let tall = 0 // the panel's height last seen, to move from
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3)
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
     const from = event.clientY
     pulled = false
-    const move = (moved: PointerEvent) => {
-      const by = moved.clientY - from
-      if (Math.abs(by) > 6) pulled = true
-      if (by < -PULL && shown === "bar") {
-        ask("queue")
-        done()
-      } else if (by > PULL && shown !== "bar") {
-        ask("bar")
-        done()
+    if (shown === "bar") {
+      const move = (moved: PointerEvent) => {
+        const by = moved.clientY - from
+        if (Math.abs(by) > 6) pulled = true
+        if (by < -PULL) {
+          ask("queue")
+          done()
+        }
       }
+      const done = () => {
+        removeEventListener("pointermove", move)
+        removeEventListener("pointerup", done)
+        removeEventListener("pointercancel", done)
+      }
+      addEventListener("pointermove", move)
+      addEventListener("pointerup", done)
+      addEventListener("pointercancel", done)
+      return
+    }
+    const root = $self(".phone-player") as HTMLElement | null
+    const list = $self(".list") as HTMLElement | null
+    const at = $self(".song") as HTMLElement | null
+    const handle = $self(".grip") as HTMLElement | null
+    if (!root || !list || !at || !handle) return
+    const style = getComputedStyle(root)
+    const rim = parseFloat(style.borderTopWidth) || 0
+    const top = rim + handle.offsetHeight // the song's top in the bar
+    const bar = top + at.offsetHeight + (parseFloat(style.paddingBottom) || 0)
+    const box = root.getBoundingClientRect()
+    const high = box.height
+    const u0 = at.getBoundingClientRect().top - box.top
+    const q0 = shown === "queue" ? list.scrollTop : 0
+    const most = u0 + q0 // the song's offset with every played song in view
+    const way = high - bar + top - u0 // how far the song travels to its place
+    if (way <= 0) return
+    let by = 0
+    let last = from
+    let lastAt = event.timeStamp
+    let speed = 0
+    const place = (d: number) => {
+      d = Math.min(way, Math.max(0, d))
+      const u = Math.max(u0, Math.min(u0 + d, most, top + way - d))
+      root.style.height = `${high - u0 - d + u}px`
+      if (shown === "queue") list.scrollTop = most - u
+    }
+    const move = (moved: PointerEvent) => {
+      by = moved.clientY - from
+      if (!pulled && Math.abs(by) > 6) {
+        pulled = true
+        dragging = true
+      }
+      if (!pulled) return
+      const dt = moved.timeStamp - lastAt
+      if (dt > 0) speed = (moved.clientY - last) / dt
+      last = moved.clientY
+      lastAt = moved.timeStamp
+      place(by)
     }
     const done = () => {
       removeEventListener("pointermove", move)
       removeEventListener("pointerup", done)
       removeEventListener("pointercancel", done)
+      if (!dragging) return
+      const d0 = Math.min(way, Math.max(0, by))
+      const closing = d0 > way / 3 || speed > 0.5
+      const d1 = closing ? way : 0
+      const span = still() ? 0 : 120 + 200 * Math.abs(d1 - d0) / way
+      const t0 = performance.now()
+      const step = (now: number) => {
+        const t = span ? Math.min(1, (now - t0) / span) : 1
+        place(d0 + (d1 - d0) * ease(t))
+        if (t < 1) return void requestAnimationFrame(step)
+        dragging = false
+        if (closing) {
+          landed = true
+          ask("bar")
+        } else {
+          root.style.height = ""
+          if (shown === "queue") list.scrollTop = q0
+        }
+      }
+      requestAnimationFrame(step)
     }
     addEventListener("pointermove", move)
     addEventListener("pointerup", done)
@@ -143,7 +219,15 @@
     shown = next
     if (!root) return
     await drawn(root, next)
+    root.style.height = ""
     toSong()
+    watch()
+    tall = root.getBoundingClientRect().height
+    // A pull that closed it already brought it here.
+    if (landed) {
+      landed = false
+      return
+    }
     if (still()) return
     // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
     root.animate({ height: [`${fromHeight}px`, `${root.getBoundingClientRect().height}px`] }, GLIDE)
@@ -152,6 +236,24 @@
     }
   }
   $: go(view)
+
+  // When what the panel holds changes in place (the details swapped for the lyrics), its height
+  // moves from the old to the new, as between views.
+  const seen = new ResizeObserver(() => {
+    const root = $self(".phone-player") as HTMLElement | null
+    if (!root || dragging) return
+    const now = root.getBoundingClientRect().height
+    const was = tall
+    tall = now
+    if (!was || Math.abs(now - was) < 1 || still() || root.getAnimations().length) return
+    root.animate({ height: [`${was}px`, `${now}px`] }, GLIDE)
+  })
+  const watch = () => {
+    seen.disconnect()
+    for (const part of $$self(".song, .played, .queue, .details-in, .actions")) seen.observe(part as Element)
+  }
+  requestAnimationFrame(() => watch())
+  $destroyed(() => seen.disconnect())
 </script>
 
 <div class="phone-player" :class="`view-${shown} place-${place}`">
@@ -177,7 +279,7 @@
       <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
     </div>
     <div :if="shown === 'queue'" class="queue"><slot></slot></div>
-    <div :if="shown === 'details'" class="details"><slot.details></slot.details></div>
+    <div :if="shown === 'details'" class="details"><div class="details-in"><slot.details></slot.details></div></div>
     <div :if="shown === 'details'" class="actions"><slot.actions></slot.actions></div>
   </div>
 </div>

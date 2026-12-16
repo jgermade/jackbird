@@ -162,4 +162,6 @@ transport, progress) never changes: the **bar**; the **queue** (dropped up: the 
 the played songs above, the next ones below); and the **song's details** (dropped up, at least as
 tall as the queue: the song at the top, its facts and the artist under it, swapped for the lyrics
 by the lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle). Not a full player: there
-is no second transport.
+is no second transport. Pulled down, the open panel follows the finger: the song moves with it
+(the played songs scrolling back into view first) and the panel is closed when the song is back
+in its place.
