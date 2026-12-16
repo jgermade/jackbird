@@ -68,6 +68,12 @@
   --mm-glass: rgba(247, 247, 247, .78);
   --mm-glass-blur: 18px;
   --mm-glass-rim: rgba(255, 255, 255, .7);
+  /* The desktop's sidebar, its main area and the cards in it (views/colibri/desktop.html): in light,
+     the sidebar of glass over the ground and the cards of glass; in dark (the owner, 2026-12-16),
+     the sidebar on the ground, the main area lighter and its cards darker than it. */
+  --mm-sidebar: var(--mm-glass);
+  --mm-main: transparent;
+  --mm-main-card: var(--mm-glass);
   /* Thinner, so what scrolls under the mini player shows through its blur. */
   --mm-glass-thin: rgba(247, 247, 247, .55);
   /* The tab bar: white, a little darker towards the bottom. */
@@ -146,6 +152,9 @@
   --mm-ground: linear-gradient(180deg, #252627 0%, #1d1e1f 45%, #151616 100%);
   --mm-glass: rgba(42, 43, 45, .78);
   --mm-glass-rim: rgba(255, 255, 255, .06);
+  --mm-sidebar: transparent;
+  --mm-main: #323335;
+  --mm-main-card: var(--mm-sunken);
   --mm-glass-thin: rgba(42, 43, 45, .55);
   /* The desktop's player bar, dark in either tone (its own `data-tone="dark"`): smoked glass, thin
      enough that the page scrolling under it shows through its blur. */
