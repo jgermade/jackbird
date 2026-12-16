@@ -22,9 +22,8 @@
   // - `details`: the song's details, grown to the top of its box (`--phone-details-height`, else
   //   all of it; its owner lets it grow, the tab bar kept under it): the song stays where it was,
   //   its keys too, and above it `<template :slot.details>` (its owner's: ♥, the lyrics, the queue,
-  //   the song's facts, the artist), on the
-  //   cover itself, a little out of focus under a glass that keeps the text readable. Not a second
-  //   player: the transport stays the song's.
+  //   the song's facts, the artist), on the queue's ground. Not a second player: the transport
+  //   stays the song's.
   // Between views only the panel's height moves (and what opens fades in): to the queue the song
   // rides up with the panel's top edge; to the details it stays put. None of it under reduced motion.
   //
@@ -147,7 +146,7 @@
     if (still()) return
     // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
     root.animate({ height: [`${fromHeight}px`, `${root.getBoundingClientRect().height}px`] }, GLIDE)
-    for (const opened of $$self(".played, .queue, .details, .backdrop")) {
+    for (const opened of $$self(".played, .queue, .details")) {
       ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
   }
@@ -155,7 +154,6 @@
 </script>
 
 <div class="phone-player" :class="`view-${shown} place-${place}`">
-  <span :if="shown === 'details' && cover" class="backdrop" aria-hidden="true"><img :src="cover" alt="" /></span>
   <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
           :aria-expanded="shown === 'queue' ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
   <div class="list">
@@ -207,12 +205,6 @@
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
   .view-queue { background: var(--mm-surface); }
   .view-details { height: var(--phone-details-height, 100%); background: var(--mm-surface); }
-
-  /* The details' ground: the cover, a little out of focus, under the glass. */
-  .backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  .backdrop img { position: absolute; inset: -5%; width: 110%; height: 110%; object-fit: cover; filter: blur(calc(var(--mm-glass-blur) / 3)); }
-  .backdrop::after { content: ""; position: absolute; inset: 0; background: var(--mm-glass-thin); }
-  .phone-player > :not(.backdrop) { position: relative; }
 
   /* The grip: the line that says it can be pulled. */
   .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
