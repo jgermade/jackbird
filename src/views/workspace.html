@@ -265,7 +265,7 @@
   stage?.addEventListener("touchcancel", pull.end)
 </script>
 
-<div class="workspace">
+<div class="workspace" :class.bare="sourceTabs && welcome()">
   <div class="stage">
     <!-- While no folder is open (and none is coming back), one space, not the two panes: what the
          roots' bar's tab offers, a folder or a server (views/sources-panel.html). -->
@@ -282,14 +282,14 @@
         </ul>
       </div>
     </section>
-    <section :elseif="welcome()" class="welcome" :aria-label="t('sources.eyebrow')">
+    <section :elseif="welcome()" class="welcome" :class.colibri="sourceTabs" :aria-label="t('sources.eyebrow')">
       <div class="welcome-body">
         <img class="welcome-logo" :src="logoUrl" alt="" width="1152" height="1061" />
         <p class="welcome-lead">{{ t("sources.welcome") }}</p>
         <div :if="sourceTabs && tabsHere().length > 1" class="welcome-tabs">
           <Choice :label="t('sources.tabs')" :options="tabChoices()" :model="shownTab()" @change="chooseTab($event.detail)" />
         </div>
-        <SourcesPanel />
+        <SourcesPanel :rows="sourceTabs" />
       </div>
     </section>
     <!-- Files dropped on the panes are added to the active root (lib/dropping.ts, plan H). -->
@@ -355,6 +355,12 @@
   @media (max-width: 480px) {
     .welcome-logo { width: 6.5rem; margin-bottom: var(--mm-space-2); }
   }
+  /* Colibrí's welcome (`sourceTabs`): on the page's own ground, one narrow column; the bird smaller,
+     the question a heading over the tabs and the rows of what to open (the owner, 2026-12-16). */
+  .welcome.colibri, .workspace.bare { background: transparent; }
+  .welcome.colibri .welcome-body { max-width: 30rem; gap: var(--mm-space-4); }
+  .welcome.colibri .welcome-logo { width: 6rem; margin-bottom: 0; }
+  .welcome.colibri .welcome-lead { padding: 0; font-size: var(--mm-text-lg); font-weight: var(--mm-weight-medium); line-height: 1.35; text-align: center; text-wrap: balance; }
   /* The last session coming back: in the welcome's place, its tabs listed, each ticked as it opens. */
   .opening { display: flex; flex: 1 1 auto; justify-content: center; min-height: 0; overflow: auto; padding: var(--mm-space-6) var(--mm-space-4); background: var(--mm-sheet); }
   .opening-body { display: grid; justify-items: center; align-content: start; gap: var(--mm-space-3); width: 100%; max-width: 20rem; padding-top: var(--mm-space-6); color: var(--mm-fg-muted); }

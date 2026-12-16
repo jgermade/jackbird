@@ -1,0 +1,63 @@
+<script :setup="{ label = '', sub = '', primary = false, disabled = false }: Props" lang="ts">
+  // Something to do, as a row: its glyph on a tile (the slot), its name and under it what it does,
+  // a chevron on the right. A button: `click` is emitted. `primary` is the one a screen asks for
+  // first (its tile in the orange). Colibrí's welcome draws its sources so (Choose a folder, Try the
+  // sample music, a folder closed lately; the owner, 2026-12-16), as ChoiceRow draws a choice.
+  //
+  //   <ActionRow label="Choose a folder…" sub="Your device's own dialog opens" primary @click="pick()"><svg …/></ActionRow>
+  //
+  // Both looks': imports nothing, draws only with the tokens they share. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; sub?: string; primary?: boolean | ""; disabled?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPrimary = flag(primary)
+  $: isDisabled = flag(disabled)
+  const press = (event: MouseEvent) => {
+    if (!isDisabled) $emit("click", event)
+  }
+</script>
+
+<button type="button" class="action-row" :class.primary="isPrimary" :disabled="isDisabled" @click="press($event)">
+  <span class="tile" aria-hidden="true"><slot></slot></span>
+  <span class="words">
+    <span class="label">{{ label }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+  </span>
+  <svg class="chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+</button>
+
+<style scoped>
+  .action-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    width: 100%;
+    min-width: 0;
+    padding: var(--mm-space-3) var(--mm-space-4) var(--mm-space-3) var(--mm-space-3);
+    border: var(--mm-border-width) solid var(--mm-border);
+    border-radius: var(--mm-radius-md);
+    background: var(--mm-surface);
+    color: var(--mm-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), border-color var(--mm-duration) var(--mm-ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .action-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .action-row:active:not(:disabled) { background: var(--mm-sunken); }
+  .action-row:disabled { opacity: .45; cursor: default; }
+  .tile { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .primary .tile { background: var(--mm-accent); color: #fff; }
+  .words { display: grid; gap: var(--mm-space-1); min-width: 0; line-height: 1.3; }
+  .label { overflow: hidden; font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .chevron { width: 1rem; height: 1rem; color: var(--mm-fg-subtle); }
+  @media (hover: hover) {
+    .action-row:hover:not(:disabled) { border-color: var(--mm-border-strong); }
+    .action-row:hover:not(:disabled) .chevron { color: var(--mm-fg-muted); }
+  }
+</style>
