@@ -33,7 +33,7 @@
   const { showsIpodSheet } = await import("../../lib/ipod-info")
   const { showsServerSheet } = await import("../../lib/server-details")
   const { artistName, artistOfKey } = await import("../../helpers/views")
-  const { codecLabel } = await import("../../helpers/formats")
+  const { codecFamily, codecLabel } = await import("../../helpers/formats")
   const { rescanRoot } = await import("../../lib/roots")
   const { openAdding } = await import("../../lib/adding")
   const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
@@ -440,6 +440,7 @@
                       :playing="!!entry.trackId && entry.trackId === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
                       :chosen="entry.missing ? null : isChosen(trackById(entry.trackId))" :chosenLabel="t('colibri.selected')" :found="!!entry.trackId && entry.trackId === found"
                       :infoLabel="entry.missing ? '' : t('trackInfo.open', { title: entry.title })" :infoTitle="entry.missing ? '' : codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio)"
+                      :codec="entry.missing ? '' : codecFamily(codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio))"
                       @play="entry.trackId && playFromList(list.trackIds, entry.trackId, list.name)" @pick="pick(trackById(entry.trackId), $event.detail)" @info="info(trackById(entry.trackId))">
               <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
             </TrackRow>
@@ -476,7 +477,7 @@
                 <TrackRow :each="(track, at) in disc.tracks" :key="track.id" :window="rowPx()" :number="numberOf(track) || String(at + 1)" :title="titleOf(track)" :length="lengthOf(track)"
                           :playing="track.id === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
                           :chosen="isChosen(track)" :chosenLabel="t('colibri.selected')" :found="track.id === found"
-                          :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)"
+                          :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)" :codec="codecFamily(codecLabel(track.relativePath, track.audio))"
                           @play="playFromDetail(track.id)" @pick="pick(track, $event.detail)" @info="info(track)">
                   <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
                 </TrackRow>
