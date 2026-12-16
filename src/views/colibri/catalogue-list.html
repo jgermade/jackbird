@@ -58,18 +58,27 @@
   // The desktop's list: the tree, nested as Deck's (the owner, 2026-12-17: "en el aside de desktop
   // prefiero un árbol anidado como Deck"): a group opened lists what it holds under it, a step in.
   const navRows = (): Row[] => treeRows.value.data as Row[]
-  const navIcon = (row: Row): string => {
-    if (row.liked) return ICONS.heart
-    if (row.allSongs) return ICONS.song
-    if (row.cover) return ""
-    if (row.inView === "playlists") return ICONS.lists
-    if (row.kind === "track") return ICONS.song
-    return row.inView ? "" : row.expanded ? ICONS.folderOpen : ICONS.folder
-  }
-  const navPicture = (row: Row): string => {
-    if (row.cover) return coverSrc(row.cover) ?? ""
+  // A row's tile as Deck's tree draws it (the owner, 2026-12-17: "con los iconos y carátulas"): its
+  // cover where it has one, an artist's picture where there is one; else the icon of what it is: in
+  // Artists an artist, in Albums and Compilations an album, in Albums by artist an artist and under
+  // it its albums, in Playlists a list, a song a note; else a folder (open while open).
+  const artistPicture = (row: Row): string => {
     const pictures = (shown() as { artistPictures?: Record<string, string> } | null)?.artistPictures
     return row.round ? (coverSrc(pictures?.[artistName(row.label)]) ?? "") : ""
+  }
+  const navPicture = (row: Row): string => (row.cover ? (coverSrc(row.cover) ?? "") : artistPicture(row))
+  const navIcon = (row: Row): string => {
+    if (navPicture(row)) return ""
+    if (row.liked) return ICONS.heart
+    if (row.allSongs || row.kind === "track") return ICONS.song
+    switch (row.inView) {
+      case "artists": return ICONS.artist
+      case "albums": return ICONS.album
+      case "compilations": return ICONS.compilation
+      case "albumsByArtist": return row.depth === 0 ? ICONS.artist : ICONS.album
+      case "playlists": return ICONS.lists
+      default: return row.expanded ? ICONS.folderOpen : ICONS.folder
+    }
   }
   // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
   // album's artist) shows nothing in its place.
