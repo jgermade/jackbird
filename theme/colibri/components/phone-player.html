@@ -251,11 +251,24 @@
     if (root.classList.contains(`view-${next}`)) return
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
   }
-  // On the queue, the list starts at the song playing: the played ones above it scrolled past.
+  // On the queue, the list starts at the song playing, the played ones above it scrolled past but
+  // for half of the last one, peeking over the song: there is more to pull down to. The panel is
+  // that much taller (`--phone-peek-now`), so from the details the song stays where it was.
+  const peekOf = (): number => {
+    const played = $self(".played") as HTMLElement | null
+    if (!played || !played.offsetHeight) return 0
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const pad = parseFloat(getComputedStyle(played).paddingBottom) || 0
+    return Math.round(Math.min(played.offsetHeight, pad + 1.6 * rem))
+  }
+  let peek = 0
   const toSong = () => {
+    const root = $self(".phone-player") as HTMLElement | null
     const list = $self(".list") as HTMLElement | null
     const at = $self(".song") as HTMLElement | null
-    if (list && at && shown === "queue") list.scrollTop = at.offsetTop - list.offsetTop
+    peek = shown === "queue" ? peekOf() : 0
+    root?.style.setProperty("--phone-peek-now", `${peek}px`)
+    if (list && at && shown === "queue") list.scrollTop = at.offsetTop - list.offsetTop - peek
   }
   const go = async (next: View) => {
     if (next !== "bar" && next !== "queue" && next !== "details") next = "bar"
@@ -267,22 +280,51 @@
     const fromHeight = root?.getBoundingClientRect().height ?? 0
     shown = next
     if (!root) return
+    // Held at its height, the played songs kept out, until what the view holds is drawn (its slots
+    // may come a frame later): the song does not jump down and back before the list is scrolled.
+    root.style.height = `${fromHeight}px`
+    root.style.setProperty("--phone-played-shown", "none")
     await drawn(root, next)
+    await new Promise<void>((done) => requestAnimationFrame(() => done()))
     root.style.height = ""
+    root.style.removeProperty("--phone-played-shown")
     toSong()
     watch()
-    tall = root.getBoundingClientRect().height
+    const toHeight = root.getBoundingClientRect().height
+    tall = toHeight
     // A pull that closed it already brought it here.
     if (landed) {
       landed = false
       return
     }
     if (still()) return
-    // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
-    root.animate({ height: [`${fromHeight}px`, `${root.getBoundingClientRect().height}px`] }, GLIDE)
     for (const opened of $$self(".played, .queue, .details, .actions")) {
       ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
+    const list = $self(".list") as HTMLElement | null
+    if (next === "queue" && peek && list) {
+      // The panel grows from its bottom edge, and the played song peeking over the song comes in
+      // as its top rises: from the details (the panel as tall but for the peek) the song stays put.
+      const end = list.scrollTop
+      const t0 = performance.now()
+      dragging = true
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / GLIDE.duration)
+        const k = ease(t)
+        root.style.height = `${fromHeight + (toHeight - fromHeight) * k}px`
+        list.scrollTop = end + peek * (1 - k)
+        if (t < 1) return void requestAnimationFrame(step)
+        root.style.height = ""
+        list.scrollTop = end
+        dragging = false
+      }
+      root.style.height = `${fromHeight}px`
+      list.scrollTop = end + peek
+      requestAnimationFrame(step)
+      return
+    }
+    // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
+    root.animate({ height: [`${fromHeight}px`, `${toHeight}px`] }, GLIDE)
   }
   $: go(view)
 
@@ -372,9 +414,9 @@
   /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
      whole; the details scroll between the song and their keys. */
   .list { min-height: 0; }
-  .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
+  .view-queue .list { max-height: calc(var(--phone-queue-height, 60vh) + var(--phone-peek-now, 0px)); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
   .view-details .list { display: flex; flex-direction: column; min-height: var(--phone-queue-height, 60vh); max-height: var(--phone-details-height, 80vh); }
-  .played { padding-bottom: var(--mm-space-3); }
+  .played { display: var(--phone-played-shown, block); padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
   .details { flex: 1 1 auto; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
   .actions { flex: none; margin-top: var(--mm-space-3); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }

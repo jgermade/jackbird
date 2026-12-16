@@ -158,10 +158,11 @@ panel above the tab bar.
 
 ### Phone player
 The mobile layout's panel above the tab bar, in three views whose song (cover, names, spectrum,
-transport, progress) never changes: the **bar**; the **queue** (dropped up: the song at the top,
-the played songs above, the next ones below); and the **song's details** (dropped up, at least as
-tall as the queue: the song at the top, its facts and the artist under it, swapped for the lyrics
-by the lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle). Not a full player: there
-is no second transport. Pulled down, from the grip, the song or the queue's rows, the open panel
-follows the finger: the song moves with it (the played songs scrolling back into view first) and
-the panel is closed when the song is back in its place.
+transport, progress) never changes: the **bar**; the **queue** (dropped up: the song near the
+top, half of the last played song peeking over it, the rest above, the next ones below; from the
+details the song stays put and the panel grows at the top); and the **song's details** (dropped
+up, at least as tall as the queue: the song at the top, its facts and the artist under it,
+swapped for the lyrics by the lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle).
+Not a full player: there is no second transport. Pulled down, from the grip, the song or the
+queue's rows, the open panel follows the finger: the song moves with it (the played songs
+scrolling back into view first) and the panel is closed when the song is back in its place.
