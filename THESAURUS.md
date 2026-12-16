@@ -177,6 +177,13 @@ A setting that takes effect at once, on or off. In Colibrí a rounded track whos
 slides right as the track fills with the accent (theme/colibri/components/switch.html); in
 Deck the **slide switch**, a hold switch with printed legends either side.
 
+### Choice
+One value of a setting picked among a few side by side (Preferences' tone, look, density). In
+Deck the **choice**, keys joined in a row, the chosen one down (theme/default/components/choice.html);
+in Colibrí the segmented control with `choice` (theme/colibri/components/segmented.html), the
+chosen value a raised pill. Either is a radio group. The same Segmented without `choice` is a row
+of tabs (a server's views).
+
 ### Busy indicator
 Says work is going on. In Colibrí eight square dots on a ring, the light running round them
 (theme/colibri/components/busy.html); in Deck the **reel**, a turning cassette hub. Both run

@@ -12,7 +12,6 @@
   const DeckMenu = await import("../default/components/menu.html")
   const DeckCodeInput = await import("../default/components/code-input.html")
   const DeckUsageBar = await import("../default/components/usage-bar.html")
-  const DeckChoice = await import("../default/components/choice.html")
   const DeckKey = await import("../default/components/key.html")
   const DeckModal = await import("../default/components/modal.html")
   const AlbumCard = await import("./components/album-card.html")
@@ -244,7 +243,17 @@
   let sharedCheck: boolean = true
   let gapless: boolean = true
   let lockEdits: boolean = false
-  let sharedTone: string = "light"
+  let sharedTone: string = "auto"
+  let sharedLook: string = "colibri"
+  let sharedDensity: string = "comfortable"
+  // Preferences' choices as Colibrí draws them: Segmented with `choice` (Deck's Choice in Deck).
+  const PREF_TONES = [
+    { id: "auto", label: "As the system", icon: "M2 2.75h12v8.5H2zM5.5 14h5M8 11.25V14" },
+    { id: "light", label: "Light", icon: "M8 5.25a2.75 2.75 0 1 0 0 5.5a2.75 2.75 0 1 0 0-5.5M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.05 1.05M11.75 11.75l1.05 1.05M3.2 12.8l1.05-1.05M11.75 4.25l1.05-1.05" },
+    { id: "dark", label: "Dark", icon: "M13.25 9.75A5.75 5.75 0 0 1 6.25 2.75a5.75 5.75 0 1 0 7 7z" }
+  ]
+  const LOOKS = [{ id: "deck", label: "Deck" }, { id: "colibri", label: "Colibrí" }]
+  const DENSITIES = [{ id: "compact", label: "Compact" }, { id: "comfortable", label: "Comfortable" }, { id: "roomy", label: "Roomy" }]
   let sharedModal: boolean = false
   // The queue, reordered by the rows' grips (reorder.ts): the next songs among themselves, the
   // played ones among themselves.
@@ -584,10 +593,9 @@
           <DeckCheckbox :model="sharedCheck" @change="sharedCheck = $event.detail">Rename files from tags</DeckCheckbox>
         </div>
       </Card>
-      <Card label="Keys, choice, menu, bar, modal">
+      <Card label="Keys, menu, bar, modal">
         <div class="specimen shared">
           <div class="row"><DeckKey variant="primary">Save</DeckKey><DeckKey>Read again</DeckKey><DeckKey variant="ghost">Cancel</DeckKey></div>
-          <DeckChoice label="Tone" :model="sharedTone" :options="[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]" @change="sharedTone = $event.detail" />
           <div class="row"><DeckMenu label="More for So What" :items="[{ id: 'next', label: 'Play next' }, { id: 'queue', label: 'Add to queue' }, { id: 'remove', label: 'Remove…', danger: true, rule: true }]" /><span class="mm-legend">Menu</span></div>
           <DeckUsageBar :parts="[{ label: 'Music', amount: 12, caption: '12 GB', tone: 'accent' }, { label: 'Other', amount: 2, caption: '2 GB' }]" :max="16" label="Space used" legend />
           <div class="row"><DeckKey @click="sharedModal = true">Open a modal</DeckKey></div>
@@ -597,9 +605,12 @@
           </DeckModal>
         </div>
       </Card>
-      <Card label="Colibrí's own in their place: switch and busy">
+      <Card label="Colibrí's own in their place: choice, switch and busy">
         <div class="specimen shared">
-          <p class="mm-legend">Deck's SlideSwitch and Reel are Deck's hardware; Colibrí has its own.</p>
+          <p class="mm-legend">Deck's Choice, SlideSwitch and Reel are Deck's hardware; Colibrí has its own.</p>
+          <Segmented choice icons label="Appearance" :items="PREF_TONES" :model="sharedTone" @change="sharedTone = $event.detail" />
+          <Segmented choice label="Look" :items="LOOKS" :model="sharedLook" @change="sharedLook = $event.detail" />
+          <Segmented choice label="Density" :items="DENSITIES" :model="sharedDensity" @change="sharedDensity = $event.detail" />
           <Switch label="Gapless playback" hint="No silence between the songs of an album" :model="gapless" @change="gapless = $event.detail" />
           <Switch label="Lock editing" :model="lockEdits" @change="lockEdits = $event.detail" />
           <Switch label="Scrobble" hint="Needs an account" disabled />
