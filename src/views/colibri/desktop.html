@@ -14,6 +14,8 @@
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const Wordmark = await import("../../../theme/colibri/components/wordmark.html")
   const Workspace = await import("../workspace.html")
+  const Library = await import("../library.html")
+  const AlbumSheet = await import("../album-sheet.html")
   const Found = await import("./found.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
@@ -58,6 +60,11 @@
     const root = library.roots.find((one) => one.id === song.rootId)
     return root?.tracks.find((track) => track.id === song.trackId)?.metadata.lyrics?.trim() ?? ""
   }
+
+  // With a catalogue open, its list (the view keys over the view's list: Deck's library pane) in
+  // the sidebar and its sheet (Deck's, until T3) the main area; before that, the workspace's own
+  // opening and welcome.
+  $: split = !!library.activeRootId
 
   $: current = nowPlaying.value
   $: entries = queueEntries.value.data
@@ -149,7 +156,8 @@
       <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
               :active="root.id === library.activeRootId" @choose="selectRoot(root.id)" />
     </div>
-    <div class="nest" aria-hidden="true">
+    <div :if="split" class="pane tree-pane list"><Library /></div>
+    <div :else class="nest" aria-hidden="true">
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     </div>
     <NavRow :label="t('preferences.title')" :icon="ICONS.settings" @choose="ui.preferencesOpen = true" />
@@ -160,7 +168,9 @@
       <h2 class="results-title">{{ t("search.title") }}</h2>
       <Found @chosen="looking = false" />
     </section>
-    <div class="work" :class.away="looking"><Workspace /></div>
+    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
+    <div :if="split" class="work pane sheet-pane" :class.away="looking"><AlbumSheet /></div>
+    <div :else class="work" :class.away="looking"><Workspace /></div>
   </main>
 
   <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
@@ -214,13 +224,13 @@
   .colibri-desktop {
     position: relative;
     display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: 18rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
     background: var(--mm-ground);
   }
-  .colibri-desktop.side-open { grid-template-columns: 15rem minmax(0, 1fr) 20rem; }
+  .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr) 20rem; }
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -238,7 +248,13 @@
   .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
   .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
   .rows { display: grid; gap: .125rem; }
-  .main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; }
+  /* The catalogue's list: Deck's library pane, the sidebar's room below the catalogues. */
+  .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
+     the hummingbird behind its bottom right, in the room an album leaves. */
+  .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; }
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: var(--mm-space-5); width: min(14rem, 28%); pointer-events: none; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work.away { display: none; }
   .results { height: 100%; padding: var(--mm-space-5) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
