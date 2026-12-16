@@ -387,9 +387,10 @@
   .rows { display: grid; gap: var(--mm-space-1); }
   /* The sidebar, the main area and the cards in it, as the scheme has them (tokens.css: in dark the
      sidebar on the ground, the main area lighter, its cards darker): the glass the sheet's and the
-     search's cards are drawn with is `--mm-main-card` there; the selection's pill keeps the glass. */
+     search's cards are drawn with is `--mm-main-card` there, their shadow `--mm-main-card-shadow`; the
+     selection's pill keeps the glass. */
   .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; background: var(--mm-main); }
-  .work, .results { --mm-glass: var(--mm-main-card); }
+  .work, .results { --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
   /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
      the hummingbird behind its bottom right, in the room an album leaves. */
   .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
