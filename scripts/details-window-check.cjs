@@ -173,8 +173,10 @@ async function console_(method, route, body) {
     const results = [];
     const check = (what, ok, detail = "") => { results.push(ok); console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail ? ` (${detail})` : ""}`); };
     // Colibrí's desktop: its views are the sidebar's Segmented, tabs of icons named by their label.
-    if (COLIBRI) await page.getByRole("tab", { name: "Albums", exact: true }).click();
-    else await page.getByRole("button", { name: "Albums", exact: true }).click();
+    // The whole library as album cards: Files with no folder chosen (in Albums, "All albums" is a
+    // grid of covers since 2026-12-17).
+    if (COLIBRI) await page.getByRole("tab", { name: "Files", exact: true }).click();
+    else await page.getByRole("button", { name: "Files", exact: true }).click();
     await wait(2000);
     const sheet = page.locator(".sheet-pane");
     const look = () => page.evaluate(() => {

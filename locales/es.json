@@ -244,6 +244,8 @@
   "views.albumsByArtist": "Álbumes por artista",
   "views.albums": "Álbumes",
   "views.compilations": "Recopilaciones",
+  "views.allAlbums": "Todos los álbumes",
+  "views.allArtists": "Todos los artistas",
   "views.variousArtists": "Varios artistas",
   "views.empty.playlists": "Aún no hay listas de reproducción en esta carpeta.",
   "views.empty.compilations": "Sin recopilaciones: ningún álbum de aquí tiene más de un artista.",

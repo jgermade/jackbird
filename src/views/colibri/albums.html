@@ -36,7 +36,7 @@
   const { rescanRoot } = await import("../../lib/roots")
   const { openAdding } = await import("../../lib/adding")
   const { cleanTrackNumber, formatDuration } = await import("../../helpers/format")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, playFromList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, playFromList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, followRow, setView, treeLevels, treeRows } = await import("../../lib/workspace")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../../lib/storage")
   const { ui } = await import("../../lib/ui")
   const { preferences } = await import("../../lib/preferences")
@@ -230,13 +230,24 @@
   }
   const tabItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files") }))
   const choose = (name: string) => setView(name as Parameters<typeof setView>[0])
-  let grid = readStored(STORAGE_KEYS.colibriGrid) === "on"
+  // A grid unless turned to cards (the owner, 2026-12-17: "All albums" opens a grid of covers).
+  let grid = readStored(STORAGE_KEYS.colibriGrid) !== "off"
   const turnGrid = () => {
     grid = !grid
     writeStored(STORAGE_KEYS.colibriGrid, grid ? "on" : "off")
   }
   const gridable = (): boolean => !!scope().whole && (view() === "albums" || view() === "compilations")
-  const gridShown = (): boolean => grid && gridable()
+  // "All artists" (the owner, 2026-12-17): the whole Artists (or Albums by artist) view as a grid of its artists, each
+  // with their picture (round), their songs under their name; a tile opens the artist (on a
+  // computer, as a click on its row: it opens in the tree too). Always a grid, no key to turn it.
+  type ArtistTile = { key: string; name: string; picture: string; meta: string }
+  const artistsWhole = (): boolean => !!scope().whole && (view() === "artists" || view() === "albumsByArtist")
+  const artistTiles = (): ArtistTile[] =>
+    (rows() as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
+      .filter((row) => row.depth === 0 && row.kind === "album")
+      .map((row) => ({ key: row.key, name: row.label || "—", picture: pictureOf(row.label) || (coverSrc(row.cover ?? null) ?? ""), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
+  const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
+  const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
   let gridWidth = 0
   let tileHeight = 0
@@ -253,6 +264,13 @@
     const across = columns()
     const out: { key: string; albums: Album[] }[] = []
     for (let at = 0; at < all.length; at += across) out.push({ key: all[at].key, albums: all.slice(at, at + across) })
+    return out
+  }
+  const artistRows = () => {
+    const all = artistTiles()
+    const across = columns()
+    const out: { key: string; artists: ArtistTile[] }[] = []
+    for (let at = 0; at < all.length; at += across) out.push({ key: all[at].key, artists: all.slice(at, at + across) })
     return out
   }
   const measureGrid = (() => {
@@ -397,6 +415,13 @@
         <ActionRow :if="emptyRoot()" :label="t('library.rescan')" :sub="t('colibri.rescanSub')" primary @click="rescanRoot(root().id)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.6" /><path d="M20 5v6h-6" /></svg></ActionRow>
         <ActionRow :if="emptyRoot()" :label="t('colibri.openCatalogue')" :sub="t('colibri.openSub')" @click="openAdding()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg></ActionRow>
         <ActionRow :if="!emptyRoot()" :label="t('colibri.wholeCatalogue')" :sub="root()?.label ?? ''" primary @click="showWhole()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10" /></svg></ActionRow>
+      </div>
+    </div>
+
+    <!-- All artists: a grid of them, a row of tiles at a time. -->
+    <div :elseif="artistsWhole()" class="grid">
+      <div :each="row in artistRows()" :key="row.key" :window="gridRowPx()" class="grid-row" :style="`grid-template-columns: repeat(${columns()}, minmax(0, 1fr)); height: ${gridRowPx()}px`">
+        <AlbumTile :each="artist in row.artists" :key="artist.key" round :title="artist.name" :artist="artist.meta" :cover="artist.picture" @open="openArtist(artist)" />
       </div>
     </div>
 

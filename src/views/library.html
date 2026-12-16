@@ -40,6 +40,7 @@
     selectTrack,
     setCurrentRow,
     setView,
+    showWhole,
     toggleFolder,
     treeLevels,
     treeRows
@@ -199,6 +200,14 @@
     if (!row.trackId) return
     setCurrentRow(row.key)
     selectTrack(row.trackId, event?.shiftKey ? "range" : "toggle")
+  }
+  // Over Albums', Artists' and Albums by artist's rows, their whole view (the owner, 2026-12-17, as Colibrí's): "All
+  // albums", "All artists"; a click shows it in Details, a grid of covers or of artists.
+  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : "")
+  const openWhole = () => {
+    showWhole()
+    if (phone) ui.pane = "details"
   }
   const openFolder = (row: Row) => {
     setCurrentRow(row.key)
@@ -386,6 +395,14 @@
         </ListRow>
       </div>
     </div>
+    <ListRow :if="at === 0 && wholeLabel()"
+             kind="folder"
+             :glyph="byArtist() ? 'artist' : 'album'"
+             :label="wholeLabel()"
+             :meta="String(root()?.tracks.length ?? '')"
+             :current="!root()?.activeRowKey"
+             no-toggle
+             @select="openWhole()" />
     <ListRow :each="row in panel.rows"
              :key="row.key"
              :window="rowPxAt(at)"

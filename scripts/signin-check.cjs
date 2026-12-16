@@ -105,6 +105,16 @@ async function openPreferences(page, section = "Account") {
   await page.getByRole("tab", { name: section, exact: true }).click();
 }
 
+
+// The folder's songs in Details: Files (Albums by artist, the first view, shows its artists as a grid
+// since 2026-12-17), then a song of it.
+async function songsShown(page, title = "Before") {
+  const files = page.getByRole("button", { name: "Files", exact: true }).first();
+  await files.waitFor({ timeout: 30000 });
+  await files.click();
+  await page.getByText(title).first().waitFor({ timeout: 30000 });
+}
+
 (async () => {
   const sink = spawn(process.execPath, [path.resolve("scripts/smtp-sink.mjs"), String(smtpPort), mailbox], { stdio: "inherit" });
   let service = start();
@@ -125,7 +135,7 @@ async function openPreferences(page, section = "Account") {
     if (await chooser.first().isVisible({ timeout: 2000 }).catch(() => false)) await chooser.first().click();
     await page.getByRole("button", { name: /^Music/ }).click();
     await page.getByRole("button", { name: "Open this folder" }).click();
-    await page.getByText("Before").first().waitFor({ timeout: 30000 });
+    await songsShown(page);
     console.log("owner: the folder is open");
 
     // People and sign-in: tabs of Preferences, Server.
@@ -158,7 +168,7 @@ async function openPreferences(page, section = "Account") {
     await page.getByRole("button", { name: "Send the code" }).click();
     await page.locator("#setup-code").fill(await codeFor("owner@example.com", before));
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Turn sign-in on" }).click()]);
-    await page.getByText("Before").first().waitFor({ timeout: 30000 });
+    await songsShown(page);
     const invited = mails().filter((mail) => /invited/.test(mail.subject)).flatMap((mail) => mail.to);
     console.log("owner: sign-in is on, still in; invitations to", invited.join(", "));
     if (!invited.includes("editor@example.com") || !invited.includes("kids@example.com")) fail("the invitations were not sent");
@@ -175,7 +185,7 @@ async function openPreferences(page, section = "Account") {
     });
     await editing.goto(base);
     await signInByCode(editing, "editor@example.com");
-    await editing.getByText("Before").first().waitFor({ timeout: 30000 });
+    await songsShown(editing);
     console.log("editor: signed in with the code, and sees the owner's folder");
 
     await openPreferences(editing);
@@ -204,7 +214,7 @@ async function openPreferences(page, section = "Account") {
     await editing.screenshot({ path: path.join(home, "account.png") });
     await Promise.all([editing.waitForEvent("load"), editing.getByRole("button", { name: "Sign out", exact: true }).click()]);
     await editing.getByRole("button", { name: "Sign in with a passkey" }).click();
-    await editing.getByText("Before").first().waitFor({ timeout: 30000 });
+    await songsShown(editing);
     console.log("editor: a passkey added, signed out, and back in with it");
 
     await editing.getByRole("button", { name: "More for Before" }).first().click();
@@ -220,7 +230,7 @@ async function openPreferences(page, section = "Account") {
     pages.push(listening);
     await listening.goto(base);
     await signInByCode(listening, "kids@example.com");
-    await listening.getByText("Saved by the editor").first().waitFor({ timeout: 30000 });
+    await songsShown(listening, "Saved by the editor");
     await listening.getByRole("button", { name: "More for Saved by the editor" }).first().click();
     const offered = await listening.getByRole("menuitem", { name: "Edit tags…" }).count();
     await listening.keyboard.press("Escape");
@@ -246,7 +256,7 @@ async function openPreferences(page, section = "Account") {
     service = start();
     await ready();
     await editing.reload();
-    await editing.getByText("Saved by the editor").first().waitFor({ timeout: 30000 });
+    await songsShown(editing, "Saved by the editor");
     if (await editing.getByRole("dialog", { name: "Sign in" }).isVisible()) fail("the editor was signed out by the restart");
     console.log("after a restart: the editor is still in, with the folder");
     await editing.screenshot({ path: path.join(home, "signin.png") });

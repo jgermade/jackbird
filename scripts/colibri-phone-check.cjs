@@ -342,6 +342,14 @@ async function console_(method, route, body) {
     const albumTiles = await tiles();
     await page.screenshot({ path: path.join(shots, "colibri-desktop-albums.png") });
     check("the tree's tiles as Deck's: icons in Files, covers in Albums", filesTiles.every((one) => one === "icon") && albumTiles.length > 0 && albumTiles.every((one) => one === "cover"), JSON.stringify({ filesTiles, albumTiles }));
+    // "All albums" (the whole view's row in Albums): a grid of covers in the sheet.
+    const whole = page.locator(".tree-list > c79-nav-row").first();
+    const wholeLabel = (await whole.locator(".label").textContent()).trim();
+    await whole.locator("button.nav-row").click();
+    await wait(1200);
+    const gridTiles = await page.evaluate(() => document.querySelectorAll(".sheet .grid .album-tile").length);
+    await page.screenshot({ path: path.join(shots, "colibri-desktop-all-albums.png") });
+    check("Albums' first row is All albums, and shows a grid of covers", wholeLabel === "All albums" && gridTiles >= 1, JSON.stringify({ wholeLabel, gridTiles }));
     await page.locator(".tree-list").locator("xpath=..").getByRole("tab", { name: "Files", exact: true }).click();
     await wait(1200);
     await page.setViewportSize({ width: 390, height: 844 });

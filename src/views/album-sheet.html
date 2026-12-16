@@ -26,7 +26,7 @@
   const { openFolder } = await import("../lib/roots")
   const { artistName, artistOfKey } = await import("../helpers/views")
   const { codecFamily, codecLabel } = await import("../helpers/formats")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels, treeRows, followRow, goToGroup } = await import("../lib/workspace")
   const { ui } = await import("../lib/ui")
   const { preferences } = await import("../lib/preferences")
   const { rowHeights, rowPixels } = await import("../helpers/density")
@@ -176,6 +176,21 @@
     const artist = shownArtist()
     return artist ? coverSrc(root()?.artistPictures[artistName(artist.label)] ?? null) : null
   }
+  // "All albums" and "All artists" (the owner, 2026-12-17: the library's first row in Albums and
+  // Artists): the whole view as a grid, of covers (a tile opens its album, as "Go to album") or of
+  // artists, each with their picture (else their first album's cover, as the tree's row; a tile opens
+  // the artist, on a computer as a click on its row).
+  type ArtistTile = { key: string; name: string; picture: string | null; meta: string }
+  const wholeGrid = (): "albums" | "artists" | null => (!scope().whole ? null : view() === "albums" ? "albums" : view() === "artists" || view() === "albumsByArtist" ? "artists" : null)
+  const artistTiles = (): ArtistTile[] =>
+    (treeRows.value.data as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
+      .filter((row) => row.depth === 0 && row.kind === "album")
+      .map((row) => ({ key: row.key, name: row.label || "—", picture: coverSrc(root()?.artistPictures[artistName(row.label)] ?? null) ?? coverSrc(row.cover ?? null), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
+  const openAlbumTile = (album: { discs: { tracks: Track[] }[] }) => {
+    const first = album.discs[0]?.tracks[0]
+    if (first) goToGroup(first.id, "album")
+  }
+  const openArtistTile = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   // What it shows, played: Play, Shuffle and its ⋮ (lib/workspace.ts `detailPlayList`).
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
   const playShown = () => {
@@ -373,6 +388,28 @@
         </div>
       </article>
       </div>
+      <!-- All albums: a grid of covers. -->
+      <div :elseif="wholeGrid() === 'albums'" class="tiles">
+        <button :each="album in albums()" :key="album.key" type="button" class="tile" @click="openAlbumTile(album)">
+          <span class="tile-cover">
+            <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" alt="" loading="lazy" draggable="false" />
+            <span :else class="no-cover" aria-hidden="true"><span class="band"><Stripes variant="band" /></span></span>
+          </span>
+          <span class="tile-title">{{ album.title }}</span>
+          <span class="tile-line">{{ [album.artist || t("album.unknownArtist"), album.year].filter(Boolean).join(" · ") }}</span>
+        </button>
+      </div>
+      <!-- All artists: a grid of them, each with their picture. -->
+      <div :elseif="wholeGrid() === 'artists'" class="tiles">
+        <button :each="artist in artistTiles()" :key="artist.key" type="button" class="tile artist-tile" @click="openArtistTile(artist)">
+          <span class="tile-cover round">
+            <img :if="artist.picture" :src="artist.picture" alt="" loading="lazy" draggable="false" />
+            <span :else class="initial" aria-hidden="true">{{ artist.name.slice(0, 1).toUpperCase() }}</span>
+          </span>
+          <span class="tile-title">{{ artist.name }}</span>
+          <span class="tile-line">{{ artist.meta }}</span>
+        </button>
+      </div>
       <div :else class="cards">
       <!-- An album near the view drawn; the others an empty box as tall as they would be (`near`). -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="near(at) ? null : `height: ${boxHeight(album)}px`">
@@ -546,6 +583,21 @@
   .cover { position: sticky; top: var(--mm-space-4); align-self: start; }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .no-cover { position: relative; height: 100%; background: var(--mm-display-bezel); }
+  /* All albums, all artists: a grid of tiles, each a cover (a circle for an artist) as wide as its
+     column, the name and a muted line under it. A tile out of view is not laid out. */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--mm-space-5) var(--mm-space-4); padding-top: var(--mm-space-2); }
+  .tile { display: grid; align-content: start; gap: var(--mm-space-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 13rem; }
+  .tile:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: var(--mm-radius-key); }
+  .tile-cover { display: block; aspect-ratio: 1; overflow: hidden; margin-bottom: var(--mm-space-1); border-radius: var(--mm-radius-key); background: var(--mm-display-bezel); box-shadow: var(--mm-shadow-md); }
+  .tile-cover.round { border-radius: 50%; }
+  .tile-cover .no-cover { display: block; }
+  .tile-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tile-cover .initial { display: grid; place-items: center; height: 100%; color: var(--mm-fg-muted); font-weight: 600; font-size: 2.5rem; }
+  .tile-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--mm-text-md); }
+  .tile-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .artist-tile { justify-items: center; text-align: center; }
+  .artist-tile .tile-cover { width: 100%; }
+  @media (hover: hover) { .tile:hover .tile-title { color: var(--mm-accent); } }
   .no-cover .band { position: absolute; top: 30%; right: 0; left: 0; height: 14%; }
   .album-head { grid-area: head; display: grid; align-content: start; gap: var(--mm-space-2); min-width: 0; padding-right: var(--mm-space-6); }
   /* Its ⋮ in the card's top right corner, the title kept clear of it (above). */

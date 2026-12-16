@@ -118,9 +118,14 @@ async function openShared(page) {
   await page.getByRole("button", { name: "Open", exact: true }).first().click();
   await page.getByRole("button", { name: "Owner's music", exact: true }).click();
   await page.getByRole("button", { name: "Close Owner's music" }).waitFor({ timeout: 15000 });
+  // Its songs in Details: Files (Albums by artist, its first view, shows all its artists as a grid
+  // since 2026-12-17).
+  await page.getByRole("button", { name: "Files", exact: true }).first().click();
 }
 
 async function retitle(page, from, to) {
+  // Its songs in Details (Albums by artist, the first view, shows all its artists as a grid).
+  await page.getByRole("button", { name: "Files", exact: true }).first().click();
   await page.getByRole("button", { name: `More for ${from}` }).first().click();
   await page.getByRole("menuitem", { name: "Edit tags…" }).first().click();
   await page.getByLabel("Title", { exact: true }).fill(to);

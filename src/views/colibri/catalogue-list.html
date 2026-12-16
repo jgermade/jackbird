@@ -226,6 +226,11 @@
   // first), Home and End to the ends; Enter or Space opens the one in focus (its key's own). A row
   // out of the window is scrolled in, then given the focus once drawn.
   const WHOLE = "@whole"
+  // The whole view's row: in Albums "All albums", in Artists and Albums by artist "All artists" (the owner, 2026-12-17:
+  // each opens a grid in the sheet, of covers or of artists), with the view's icon; else the view's name.
+  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : t(VIEW_LABELS[view()] ?? "views.files"))
+  const wholeIcon = (): string => (view() === "albums" ? ICONS.album : byArtist() ? ICONS.artist : ICONS.library)
   const keyed = (key: string) => $self(`.list [data-key="${CSS.escape(key)}"]`) as HTMLElement | null
   const focusRow = (key: string, at: number) => {
     const shown = keyed(key)
@@ -285,7 +290,7 @@
           <NavRow :rowKey="row.key" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)" :round="!!row.round" :active="isLit(row)" @choose="choose(row.key)" />
         </div>
       </div>
-      <NavRow :if="at === 0 && shown()" :rowKey="WHOLE" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+      <NavRow :if="at === 0 && shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
       <div class="nav-list">
         <NavRow :each="row in panel.rows" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
                 :round="!!row.round" :active="isLit(row) || row.key === allLevels()[at]?.key" @choose="tap(row)">
@@ -298,7 +303,7 @@
     </div>
   </div>
   <div :else class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
-    <NavRow :if="shown()" :rowKey="WHOLE" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+    <NavRow :if="shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
     <div class="nav-list">
       <NavRow :each="row in navRows()" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
               :round="!!row.round" :depth="row.depth" :active="row.key === currentKey()" @choose="follow(row)">

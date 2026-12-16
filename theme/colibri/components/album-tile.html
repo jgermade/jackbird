@@ -1,4 +1,4 @@
-<script :setup="{ title = '', artist = '', cover = '', meta = '', playLabel = '' }: Props" lang="ts">
+<script :setup="{ title = '', artist = '', cover = '', meta = '', playLabel = '', round = false }: Props" lang="ts">
   // An album in a grid (a server's albums, a search's): its cover as wide as the tile, the title
   // and the artist under it, a muted line after (a year, a count of songs). The tile opens the album
   // (`open`); ▶ on the cover plays it (`play`), shown while pointed at, always on a touch screen.
@@ -6,12 +6,13 @@
   //   <AlbumTile :title="album.title" :artist="album.artist" :cover="album.cover" :meta="album.year"
   //              :playLabel="`Play ${album.title}`" @open="show(album.id)" @play="play(album.id)" />
   //
-  // Without `playLabel` there is no ▶.
+  // Without `playLabel` there is no ▶. `round`: an artist's tile, the picture a circle, the line
+  // under the name (`artist`) what they have (their songs).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { title?: string; artist?: string; cover?: string; meta?: string | number; playLabel?: string }
+  type Props = { title?: string; artist?: string; cover?: string; meta?: string | number; playLabel?: string; round?: boolean | "" }
 
   const Cover = await import("./cover.html")
   const IconKey = await import("./icon-key.html")
@@ -22,7 +23,7 @@
 
 <div class="album-tile">
   <button type="button" class="open" @click="$emit('open')">
-    <Cover :src="cover" :name="title" size="fill" />
+    <Cover :src="cover" :name="title" size="fill" :round="round === '' || round === true" />
     <span class="title">{{ title }}</span>
     <span class="artist">{{ line }}</span>
   </button>
