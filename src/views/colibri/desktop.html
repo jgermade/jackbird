@@ -34,6 +34,11 @@
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
   const { clearSelection } = await import("../../lib/workspace")
+  const { isDesktop, isPhone } = await import("../../lib/platform")
+  // The desktop app on macOS: its title bar is see-through (src-tauri/src/lib.rs), the window's keys
+  // over the sidebar's top left. The sidebar keeps a strip for them, and its bare ground (with the
+  // wordmark's row and the hummingbird's room) moves the window, as Deck's faceplate does.
+  const macWindow: boolean = isDesktop && !isPhone && /Mac/.test(navigator.userAgent)
   const { dragEntered, dragExited, dragMoved, dropped } = await import("../../lib/dropping")
   const { addTarget, openImport } = await import("../../lib/importing")
   const { locatePlaying } = await import("../../lib/ipod-info")
@@ -176,8 +181,8 @@
 </script>
 
 <div class="colibri-desktop" :class.side-open="side !== 'none'">
-  <aside class="sidebar" :aria-label="t('colibri.sidebar')">
-    <Wordmark :name="t('app.name')" />
+  <aside class="sidebar" :class.mac-window="macWindow" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><Wordmark :name="t('app.name')" /></div>
     <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
                  @input="typed($event.detail)" @clear="cleared()" @focusin="looking = !!search.query.trim()" />
     <div class="head-row">
@@ -192,7 +197,7 @@
               @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
     </div>
     <div :if="split" class="pane tree-pane list"><Library /></div>
-    <div :else class="nest" aria-hidden="true">
+    <div :else class="nest" aria-hidden="true" data-tauri-drag-region>
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     </div>
     <NavRow :label="t('preferences.title')" :icon="ICONS.settings" @choose="ui.preferencesOpen = true" />
@@ -283,6 +288,7 @@
     background: var(--mm-glass);
     backdrop-filter: blur(var(--mm-glass-blur));
   }
+  .sidebar.mac-window { padding-top: calc(var(--mm-space-5) + 1.75rem); }
   .head-row { display: flex; align-items: center; gap: var(--mm-space-1); margin-top: var(--mm-space-2); padding-left: var(--mm-space-2); }
   .gap { flex: 1; }
   /* The empty room under the catalogues: the bird hovers there and darts about it. */
