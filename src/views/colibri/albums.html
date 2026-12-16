@@ -34,7 +34,7 @@
   const { artistName, artistOfKey } = await import("../../helpers/views")
   const { codecLabel } = await import("../../helpers/formats")
   const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, playFromList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../../lib/storage")
   const { ui } = await import("../../lib/ui")
   const { preferences } = await import("../../lib/preferences")
@@ -55,9 +55,10 @@
   const crumbs = () => detailCrumbs.value.data
   const view = (): string => root()?.view ?? "files"
   // What this draws: a root's albums. The rest is Deck's sheet's, for now.
+  const listing = (): boolean => (root()?.view ?? "files") === "playlists"
   const ours = (): boolean => {
     const shown = root()
-    return !!shown && !showsIpodSheet(shown) && !showsServerSheet(shown) && view() !== "playlists" && scope().tracks.length > 0
+    return !!shown && !showsIpodSheet(shown) && !showsServerSheet(shown) && (listing() || scope().tracks.length > 0)
   }
 
   const isChosen = (track: Track): boolean => !!root()?.selectedTrackIds.includes(track.id)
@@ -301,6 +302,25 @@
     const artist = shownArtist()
     return !!artist && artistName(album.artist) === artistName(artist)
   }
+  // The Lists view (lib/workspace.ts `detailLists`, as Deck's sheet draws it): a card per list, its
+  // glyph on a tile where an album has its cover (all songs, liked, a list), its name, how many songs
+  // and how long, Play, Shuffle and its ⋮; its songs in the list's order as TrackRows, the artist
+  // under each title, its place for a number; one not in the library, greyed and said so.
+  type ListCard = { key: string; name: string; kind: "all" | "liked" | "playlist"; path?: string; entries: { key: string; index: number; trackId?: string; title: string; sub: string; cover?: string; missing: boolean }[]; trackIds: string[]; durationMs: number }
+  const lists = (): ListCard[] => detailLists.value.data as unknown as ListCard[]
+  // One list opened (its crumb the last): the head over the sheet already names and plays it, so
+  // its card holds its songs alone.
+  const oneList = (): boolean => listing() && crumbs().length > 1 && lists().length === 1
+  const listLine = (list: ListCard): string => [tn("tracks.count", list.trackIds.length), formatDuration(list.durationMs)].filter(Boolean).join(" · ")
+  const listIcon = (list: ListCard): string => (list.kind === "liked" ? ICONS.heart : list.kind === "all" ? ICONS.library : ICONS.lists)
+  const trackById = (() => {
+    let seen: { tracks: Track[]; byId: Map<string, Track> } | null = null
+    return (id: string | undefined): Track | undefined => {
+      const tracks = (root()?.tracks ?? []) as Track[]
+      if (!seen || seen.tracks !== tracks) seen = { tracks, byId: new Map(tracks.map((track) => [track.id, track])) }
+      return id ? seen.byId.get(id) : undefined
+    }
+  })()
   const playShown = () => {
     const shown = detailPlayList()
     playTrackIds(shown.trackIds, shown.label)
@@ -354,6 +374,35 @@
         <AlbumTile :each="album in row.albums" :key="album.key" :title="album.title" :artist="album.artist || t('album.unknownArtist')" :cover="coverSrc(album.coverDataUrl) ?? ''"
                    :meta="album.year" :playLabel="t('lists.playLabel', { name: album.title })" @open="openAlbum(album)" @play="playTrackIds(idsOf(album), album.title)" />
       </div>
+    </div>
+
+    <!-- The Lists view: a card per list. -->
+    <div :elseif="listing()" class="cards">
+      <article :each="list in lists()" :key="list.key" class="album list" :class.alone="oneList()" :aria-label="list.name">
+        <span :if="!oneList()" class="list-tile" :class.liked="list.kind === 'liked'" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path :d="listIcon(list)" /></svg></span>
+        <div :if="!oneList()" class="who">
+          <h3>{{ list.name }}</h3>
+          <p class="artist">{{ listLine(list) }}</p>
+          <div class="album-keys">
+            <IconKey :icon="ICONS.play" filled variant="signal" :disabled="list.trackIds.length === 0" :label="t('lists.playLabel', { name: list.name })" @click="playTrackIds(list.trackIds, list.name)" />
+            <IconKey :icon="ICONS.shuffle" :disabled="list.trackIds.length === 0" :label="t('lists.shuffleLabel', { name: list.name })" @click="shuffleTrackIds(list.trackIds)" />
+            <Menu :label="t('menu.folder', { title: list.name })" :items="menuItems" @open="openMenu({ type: 'list', kind: list.kind, name: list.name, path: list.path ?? null, tracks: [...list.trackIds] })" @select="chooseMenu($event.detail)" />
+          </div>
+        </div>
+        <div class="discs">
+          <p :if="list.entries.length === 0" class="list-empty">{{ t("lists.empty") }}</p>
+          <div :else class="tracks" :data-rows="`list:${list.key}`">
+            <TrackRow :each="entry in list.entries" :key="entry.key" :window="rowPx()" :number="String(entry.index + 1)" :title="entry.title"
+                      :sub="entry.missing ? t('lists.missing') : entry.sub" :length="entry.missing ? '' : lengthOf(trackById(entry.trackId))"
+                      :playing="!!entry.trackId && entry.trackId === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
+                      :chosen="entry.missing ? null : isChosen(trackById(entry.trackId))" :chosenLabel="t('colibri.selected')" :found="!!entry.trackId && entry.trackId === found"
+                      :infoLabel="entry.missing ? '' : t('trackInfo.open', { title: entry.title })" :infoTitle="entry.missing ? '' : codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio)"
+                      @play="entry.trackId && playFromList(list.trackIds, entry.trackId, list.name)" @pick="pick(trackById(entry.trackId), $event.detail)" @info="info(trackById(entry.trackId))">
+              <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
+            </TrackRow>
+          </div>
+        </div>
+      </article>
     </div>
 
     <div :else class="cards">
@@ -460,6 +509,12 @@
     box-shadow: var(--mm-shadow-md);
   }
   .cover { grid-area: cover; width: 7rem; }
+  /* A list's tile, where an album has its cover: its glyph on the sunken ground; Liked's in the orange. */
+  .list-tile { grid-area: cover; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .list-tile svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .list-tile.liked { background: var(--mm-accent-soft); color: var(--mm-accent); }
+  .album.list.alone { grid-template-columns: minmax(0, 1fr); grid-template-areas: "discs"; }
+  .list-empty { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   .who { grid-area: who; display: grid; gap: var(--mm-space-2); min-width: 0; }
   h3 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
   .artist { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); }
