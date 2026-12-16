@@ -370,8 +370,6 @@
     padding: calc(var(--mm-space-5) + var(--mm-safe-top, 0px)) var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px));
     overflow: auto;
     border-right: var(--mm-border-width) solid var(--mm-glass-rim);
-    background: var(--mm-glass);
-    backdrop-filter: blur(var(--mm-glass-blur));
   }
   /* The top line; on macOS from the window's top, the window's keys (about 4.5rem) at its left. */
   .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
@@ -385,7 +383,9 @@
   .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
   .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
   .rows { display: grid; gap: var(--mm-space-1); }
-  .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; }
+  /* The sidebar on the page's ground, the main area on the glass's tone over it (the owner,
+     2026-12-16: the two swapped). */
+  .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; background: var(--mm-glass); }
   /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
      the hummingbird behind its bottom right, in the room an album leaves. */
   .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
