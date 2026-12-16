@@ -11,6 +11,7 @@
   // See RECORD/2026-12-15.colibri-theme.WIP.md (T3).
 
   const AlbumSheet = await import("../album-sheet.html")
+  const IpodSheet = await import("./ipod-sheet.html")
   const Check = await import("../../../theme/colibri/components/check.html")
   const AlbumTile = await import("../../../theme/colibri/components/album-tile.html")
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
@@ -309,7 +310,8 @@
 
 <!-- A server's views, as tabs over its sheet (Deck's while it draws the view). -->
 <div :if="tabsShown()" class="tabs"><Segmented :label="t('views.label')" :items="tabItems()" :model="view()" @change="choose($event.detail)" /></div>
-<AlbumSheet :if="!ours()" />
+<IpodSheet :if="showsIpodSheet(root())" />
+<AlbumSheet :elseif="!ours()" />
 <section :else class="sheet">
   <div class="albums">
     <header class="head">
