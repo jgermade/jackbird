@@ -39,6 +39,7 @@
   const { coverSrc } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
+  const { locatePlaying } = await import("../../lib/ipod-info")
 
   type Place = "mine" | "lists" | "search" | "queue"
   type View = "bar" | "queue" | "details"
@@ -108,6 +109,13 @@
   const shown = () => {
     place = "mine"
     inside = true
+  }
+
+  // The song playing, shown in its catalogue: the player folds down over My music, open on it.
+  const locate = () => {
+    go("mine")
+    inside = true
+    void locatePlaying()
   }
 
   const choose = (id: string) => {
@@ -233,6 +241,9 @@
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>
+        <div :if="!lyricsShown" class="details-head">
+          <IconKey :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="locate()" />
+        </div>
         <p :if="lyricsShown && !lyrics()" class="words empty-words">{{ t("colibri.noLyrics") }}</p>
         <p :elseif="lyricsShown" class="words">{{ lyrics() }}</p>
         <dl :else class="facts">
@@ -279,6 +290,7 @@
   .rows { display: grid; gap: .125rem; }
   .queue-keys { display: inline-flex; align-items: center; gap: var(--mm-space-1); }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
+  .details-head { display: flex; justify-content: flex-end; }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
   .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
   .empty-words { color: var(--mm-fg-muted); }
