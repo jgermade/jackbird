@@ -142,6 +142,9 @@
   --mm-glass: rgba(42, 43, 45, .78);
   --mm-glass-rim: rgba(255, 255, 255, .06);
   --mm-glass-thin: rgba(42, 43, 45, .55);
+  /* The desktop's player bar, dark in either tone (its own `data-tone="dark"`): smoked glass, thin
+     enough that the page scrolling under it shows through its blur. */
+  --mm-glass-deep: rgba(12, 13, 14, .72);
   --mm-bar: linear-gradient(180deg, #2c2d2f 0%, #232426 100%);
   --mm-chip: #3a3b3e;
   --mm-bird: #2b2c2e;

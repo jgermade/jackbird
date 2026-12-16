@@ -1,4 +1,4 @@
-<script :setup lang="ts">
+<script :setup="{ tabs = true }: Props" lang="ts">
   // Colibrí's albums (T3, step 1): what the library's row scopes, as album cards drawn with
   // Colibrí's components, in place of Deck's album sheet. Over the same data and actions as Deck's
   // (lib/workspace.ts): where it comes from (the trail), Play all, Shuffle and the scope's ⋮; each
@@ -228,13 +228,15 @@
   // Deck's keys in the library), and, as for any catalogue, its whole list of albums as a grid of
   // tiles or as cards (the grid key, kept). A tile opens its album (the engine's "Go to album"); its
   // ▶ plays it. The grid is drawn a row at a time (jq79's `:window`): its rows are one height, a
-  // tile's as measured at the grid's width.
+  // tile's as measured at the grid's width. With `tabs` false (the desktop, whose sidebar holds the
+  // view keys, T3), no tabs.
+  type Props = { tabs?: boolean }
   const isServer = (): boolean => (root() as { source?: { kind?: string } } | null)?.source?.kind === "library"
   const tabsShown = (): boolean => {
     const shown = root()
-    return !!shown && isServer() && !showsServerSheet(shown) && !showsIpodSheet(shown)
+    return tabs !== false && !!shown && isServer() && !showsServerSheet(shown) && !showsIpodSheet(shown)
   }
-  const tabs = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files") }))
+  const tabItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files") }))
   const choose = (name: string) => setView(name as Parameters<typeof setView>[0])
   let grid = readStored(STORAGE_KEYS.colibriGrid) === "on"
   const turnGrid = () => {
@@ -306,7 +308,7 @@
 </script>
 
 <!-- A server's views, as tabs over its sheet (Deck's while it draws the view). -->
-<div :if="tabsShown()" class="tabs"><Segmented :label="t('views.label')" :items="tabs()" :model="view()" @change="choose($event.detail)" /></div>
+<div :if="tabsShown()" class="tabs"><Segmented :label="t('views.label')" :items="tabItems()" :model="view()" @change="choose($event.detail)" /></div>
 <AlbumSheet :if="!ours()" />
 <section :else class="sheet">
   <div class="albums">

@@ -170,7 +170,9 @@ async function console_(method, route, body) {
 
     const results = [];
     const check = (what, ok, detail = "") => { results.push(ok); console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail ? ` (${detail})` : ""}`); };
-    await page.getByRole("button", { name: "Albums", exact: true }).click();
+    // Colibrí's desktop: its views are the sidebar's Segmented, tabs of icons named by their label.
+    if (COLIBRI) await page.getByRole("tab", { name: "Albums", exact: true }).click();
+    else await page.getByRole("button", { name: "Albums", exact: true }).click();
     await wait(2000);
     const sheet = page.locator(".sheet-pane");
     const look = () => page.evaluate(() => {

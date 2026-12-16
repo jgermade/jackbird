@@ -26,6 +26,8 @@ export const ICONS = {
   grid: "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z",
   list: "M2.5 4h11M2.5 8h11M2.5 12h11",
   refresh: "M13 8a5 5 0 1 1-1.5-3.55M13 2.5v3h-3",
+  // Two sheets, one over the other: the same song twice (the duplicates).
+  copies: "M2.5 2.5h7v7h-7zM6.5 6.5h7v7h-7z",
   plus: "M8 3v10M3 8h10",
   // The mini player's mode: back to the full view (out of the small window), and always on top (a pin).
   expand: "M9 2.5h4.5V7M13.5 2.5 8 8M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9",
