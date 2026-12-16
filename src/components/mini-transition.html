@@ -29,9 +29,10 @@
     return shape[low] + (shape[high] - shape[low]) * (x - low)
   }
   // One grid of bars across the picture, in whole pixels so every gap is the same: a step of 2% of
-  // the width (at least 3px), each bar 60% of it. Each step belongs to a song: the first one's up to
-  // where it ends, the next one's from where it starts; in a crossfade's overlap they take every
-  // other step, interleaved. Where the songs lie, as shares of the width.
+  // the width (an even number of pixels, at least 4), each bar half of it, as wide as the gap after
+  // it. The first song's bars stand on the grid up to where it ends, the next one's from where it
+  // starts; in a crossfade the next one's stand in the first one's gaps, half a step over, so in
+  // their overlap both keep every bar, crossed. Where the songs lie, as shares of the width.
   type Layout = { ends: number; starts: number }
   const LAYOUT: Record<string, Layout> = {
     normal: { ends: 0.46, starts: 0.565 },
@@ -44,28 +45,32 @@
   type Picture = { bars: Bar[]; step: number; bar: number; seam: number; gap: [number, number] }
   const draw = (one: string, px: number): Picture => {
     const layout = LAYOUT[one] ?? LAYOUT.gapless
-    const step = Math.max(3, Math.round(px * 0.02))
-    const bar = Math.max(2, Math.round(step * 0.6))
+    const crossing = layout.starts < layout.ends
+    const step = Math.max(4, Math.round(px * 0.01) * 2)
+    const bar = step / 2
     const first = Math.round(px * FROM)
     const count = px > 0 ? Math.floor((px * TO - first) / step) + 1 : 0
+    // How far into the overlap a place is, from 0 to 1 (0 outside a crossfade).
+    const into = (x: number): number => (crossing ? Math.min(1, Math.max(0, (x - layout.starts) / (layout.ends - layout.starts))) : 0)
     const bars: Bar[] = []
     let lastEnding = first
     let firstStarting = 0
     for (let at = 0; at < count; at++) {
       const left = first + at * step
       const x = left / px
-      const ending = x < Math.min(layout.ends, layout.starts) || (x <= layout.ends && (x < layout.starts || at % 2 === 0))
-      const starting = !ending && x >= layout.starts
-      if (!ending && !starting) continue
-      const overlap = layout.starts < layout.ends ? Math.min(1, Math.max(0, (x - layout.starts) / (layout.ends - layout.starts))) : 0
-      if (ending) {
+      if (x < layout.ends || (!crossing && x < layout.starts && x <= layout.ends)) {
+        if (x >= layout.ends) continue
         lastEnding = left
-        const height = loud(ENDING_SHAPE, (x - FROM) / (layout.ends - FROM)) * 37 * Math.max(0.12, Math.cos((overlap * Math.PI) / 2))
+        const height = loud(ENDING_SHAPE, (x - FROM) / (layout.ends - FROM)) * 37 * Math.max(0.12, Math.cos((into(x) * Math.PI) / 2))
         bars.push({ id: `e${at}`, left, height, song: "ending" })
-      } else {
-        if (!firstStarting) firstStarting = left
-        const height = loud(STARTING_SHAPE, (x - layout.starts) / (TO - layout.starts)) * 37 * (layout.starts < layout.ends ? Math.max(0.12, Math.sin((overlap * Math.PI) / 2)) : 1)
-        bars.push({ id: `s${at}`, left, height, song: "starting" })
+      }
+      // The next song: on the grid, or in its gaps when the two cross.
+      const place = crossing ? left + bar : left
+      const y = place / px
+      if (y >= layout.starts && (crossing || x >= layout.ends) && place <= px * TO) {
+        if (!firstStarting) firstStarting = place
+        const height = loud(STARTING_SHAPE, (y - layout.starts) / (TO - layout.starts)) * 37 * (crossing ? Math.max(0.12, Math.sin((into(y) * Math.PI) / 2)) : 1)
+        bars.push({ id: `s${at}`, left: place, height, song: "starting" })
       }
     }
     // The seam between the songs (gapless' tick), and the pause's stretch (standard's bracket),
