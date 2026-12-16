@@ -85,6 +85,9 @@
   // Not installed: whether it is to start with the system (else at logon), chosen before installing.
   let withSystem: boolean = false
   const opened = (open: boolean) => {
+    // The dialog gives its first tab the focus (General, whatever section is open): the open
+    // section's tab takes it instead, so its ring is not left on another.
+    if (open) requestAnimationFrame(() => document.querySelector<HTMLElement>(".side-list [aria-selected='true']")?.focus({ preventScroll: true }))
     if (open && isDesktop) void refreshServiceStatus()
     if (open && output.available) void loadDevices()
     if (open && output.phone) void loadPhoneOutput()
