@@ -315,6 +315,25 @@ async function console_(method, route, body) {
     const deskFolders = await page.evaluate(() => document.querySelectorAll(".sheet c79-folder-row").length);
     check("on a desktop's width the sheet lists no folders either", deskFolders === 0, String(deskFolders));
     await page.screenshot({ path: path.join(shots, "colibri-desktop-sheet.png") });
+    // The desktop's list: the tree, nested as Deck's; the sheet's folder open in it, a step in a level.
+    const tree = () => page.evaluate(() => [...document.querySelectorAll(".tree-list .nav-list c79-nav-row")].map((host) => {
+      const button = host.querySelector("button.nav-row");
+      return { label: host.querySelector(".label")?.textContent.trim(), pad: parseFloat(getComputedStyle(button).paddingLeft), active: button.classList.contains("active") };
+    }));
+    let rows = await tree();
+    const at = (label) => rows.find((row) => row.label === label);
+    check("the desktop's tree: Music open, F20 a step in and current, A under it a step further",
+      !!at("Music") && !!at("F20") && !!at("A") && at("F20").pad > at("Music").pad && at("A").pad > at("F20").pad && at("F20").active,
+      JSON.stringify(rows.slice(0, 6)));
+    await page.screenshot({ path: path.join(shots, "colibri-desktop-tree.png") });
+    await page.locator(".tree-list .nav-list c79-nav-row").filter({ hasText: /^\s*Music(\s|$)/ }).first().locator("button.nav-row").click();
+    await wait(800);
+    rows = await tree();
+    check("a click on Music closes it (its folders gone) and shows it", !at("F20") && !!at("Music")?.active, JSON.stringify(rows.slice(0, 4)));
+    await page.locator(".tree-list .nav-list c79-nav-row").filter({ hasText: /^\s*Music(\s|$)/ }).first().locator("button.nav-row").click();
+    await wait(800);
+    rows = await tree();
+    check("and again opens it", !!at("F00") && !!at("F01") && at("F00").pad > at("Music").pad, JSON.stringify(rows.slice(0, 3)));
     await page.setViewportSize({ width: 390, height: 844 });
     await wait(1500);
     await page.locator(".sheet-pane .album:not(.list) .corner-keys button").last().click();

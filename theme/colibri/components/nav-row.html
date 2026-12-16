@@ -1,4 +1,4 @@
-<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false, closeLabel = '', rowKey = '' }: Props" lang="ts">
+<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false, closeLabel = '', rowKey = '', depth = 0 }: Props" lang="ts">
   // A row of the desktop's sidebar: an artist with their picture (round), an album with its cover,
   // a list with its icon; its count after it, muted. The one in view on the chip's grey, its name in
   // the orange. It opens what it names (`choose`).
@@ -12,12 +12,13 @@
   // open catalogue closed (`data-keep`: a Dropdown holding the row stays open). The `end` slot (a ⋮
   // menu, the catalogue list's) sits there the same way: in the count's place while pointed at, held
   // in focus or open; after the count, always, without a pointer that hovers. `rowKey` is set on its
-  // key as `data-key`, for a list that moves the focus by its rows' keys (the arrows).
+  // key as `data-key`, for a list that moves the focus by its rows' keys (the arrows). `depth` sets
+  // it in by a step a level (a tree's, the desktop's catalogue list, as Deck's).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | ""; closeLabel?: string; rowKey?: string }
+  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | ""; closeLabel?: string; rowKey?: string; depth?: number }
 
   const Cover = await import("./cover.html")
   const { ICONS } = await import("../icons")
@@ -26,7 +27,7 @@
   $: isActive = flag(active)
 </script>
 
-<span class="nav" :class.closable="!!closeLabel" :class.ended="!!$slots.end">
+<span class="nav" :class.closable="!!closeLabel" :class.ended="!!$slots.end" :style="Number(depth) > 0 ? `--depth: ${Number(depth)}` : null">
 <button type="button" class="nav-row" :data-key="rowKey || null" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('choose')">
   <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
   <Cover :else :src="picture" :name="label" size="sm" :round="flag(round)" />
@@ -49,7 +50,7 @@
     width: 100%;
     /* On the grid (tokens.css): the tile .25rem from the row's top, bottom and left; the end as far
        from the row's right as the tile's icon is from its left (.25 + .75 = 1rem). */
-    padding: var(--mm-space-1) var(--mm-space-4) var(--mm-space-1) var(--mm-space-1);
+    padding: var(--mm-space-1) var(--mm-space-4) var(--mm-space-1) calc(var(--mm-space-1) + var(--depth, 0) * var(--mm-space-4));
     border: 0;
     border-radius: var(--mm-radius-md);
     background: transparent;

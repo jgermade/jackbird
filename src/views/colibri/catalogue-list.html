@@ -34,13 +34,13 @@
   const { addTarget, openImport } = await import("../../lib/importing")
   const { ui } = await import("../../lib/ui")
   const { coverSrc } = await import("../../lib/covers")
-  const { activeRoot, detailCrumbs, enterLevel, leaveLevel, setCurrentRow, setView, showWhole, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detailCrumbs, enterLevel, followRow, leaveLevel, playFromTree, setCurrentRow, setView, showWhole, toggleFolder, treeLevels, treeRows } = await import("../../lib/workspace")
   const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../../helpers/levels")
   const { Opaque } = await import("../../lib/opaque")
   const { preferences } = await import("../../lib/preferences")
   const { artistName } = await import("../../helpers/views")
 
-  type Row = { key: string; kind: string; label: string; depth: number; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
+  type Row = { key: string; kind: string; label: string; depth: number; album?: string; expanded?: boolean; leaf?: boolean; trackId?: string; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const shown = () => activeRoot.value.data
@@ -55,14 +55,16 @@
   const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
   const chooseView = (name: string) => setView(name as Parameters<typeof setView>[0])
   const busy = (): boolean => !!shown()?.loadingMetadata
-  const navRows = (): Row[] => (treeRows.value.data as Row[]).filter((row) => row.depth === 0)
+  // The desktop's list: the tree, nested as Deck's (the owner, 2026-12-17: "en el aside de desktop
+  // prefiero un árbol anidado como Deck"): a group opened lists what it holds under it, a step in.
+  const navRows = (): Row[] => treeRows.value.data as Row[]
   const navIcon = (row: Row): string => {
     if (row.liked) return ICONS.heart
     if (row.allSongs) return ICONS.song
     if (row.cover) return ""
     if (row.inView === "playlists") return ICONS.lists
     if (row.kind === "track") return ICONS.song
-    return row.inView ? "" : ICONS.folder
+    return row.inView ? "" : row.expanded ? ICONS.folderOpen : ICONS.folder
   }
   const navPicture = (row: Row): string => {
     if (row.cover) return coverSrc(row.cover) ?? ""
@@ -83,6 +85,18 @@
     setCurrentRow(key)
     toSheet()
   }
+  // A row of the desktop's tree, as Deck's on a computer: a group becomes current and opens or
+  // closes (a leaf, with nothing to open, only becomes current); a song's row is followed and plays.
+  const follow = (row: Row) => {
+    if (row.kind === "album") {
+      setCurrentRow(row.key)
+      if (!row.leaf && row.album !== undefined) toggleFolder(row.album)
+      return
+    }
+    followRow(row.key)
+    if (row.kind === "track" && row.trackId) playFromTree(row.key)
+  }
+  const currentKey = (): string | null => (shown() as { activeRowKey?: string | null } | null)?.activeRowKey ?? null
   const chooseWhole = () => {
     showWhole()
     toSheet()
@@ -190,7 +204,7 @@
     return (count: number): number => {
       if (seen !== null && count !== seen) requestAnimationFrame(() => requestAnimationFrame(() => {
         const list = $self(".nav-list") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
-        const at = navRows().findIndex((row) => row.key === litKey())
+        const at = navRows().findIndex((row) => row.key === (currentKey() ?? litKey()))
         if (list?.$scrollTo && at >= 0) list.$scrollTo(at, { block: "center" })
       }))
       seen = count
@@ -278,7 +292,7 @@
     <NavRow :if="shown()" :rowKey="WHOLE" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
     <div class="nav-list">
       <NavRow :each="row in navRows()" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
-              :round="!!row.round" :active="row.key === litKey()" @choose="choose(row.key)">
+              :round="!!row.round" :depth="row.depth" :active="row.key === currentKey()" @choose="follow(row)">
         <template :slot.end>
           <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
         </template>

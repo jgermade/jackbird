@@ -43,6 +43,7 @@ export const ICONS = {
   addSongs: "M5.5 12.25V3.75l6-1.5v3.5M5.5 12.25a1.75 1.75 0 1 1-3.5 0 1.75 1.75 0 0 1 3.5 0zM12 9v5M9.5 11.5h5",
   // What a row or a card is.
   folder: "M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z",
+  folderOpen: "M1.75 12.75v-8.5H6l1.5 1.5h5.25v1.75M1.75 12.75l2-5.25h10.5l-2 5.25z",
   song: "M6 12.25V3.5l7-1.5v8.5M6 12.25a1.75 1.75 0 1 1-3.5 0a1.75 1.75 0 1 1 3.5 0M13 10.5a1.75 1.75 0 1 1-3.5 0a1.75 1.75 0 1 1 3.5 0",
   album: "M8 2a6 6 0 1 0 0 12A6 6 0 1 0 8 2M8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
   // A compilation: a disc before the edges of two more (Deck's glyph, in Colibrí's stroke).
