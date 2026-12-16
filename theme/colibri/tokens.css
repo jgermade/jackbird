@@ -157,10 +157,9 @@
   --mm-glass: rgba(42, 43, 45, .78);
   --mm-glass-rim: rgba(255, 255, 255, .06);
   --mm-sidebar: transparent;
-  /* Lighter toward the bottom right, under a faint grid of 1.5rem (the owner, 2026-12-16). */
+  /* Lighter toward the bottom right, under a faint grid of dots 1.5rem apart (the owner, 2026-12-16). */
   --mm-main:
-    linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
-    linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
+    radial-gradient(circle, rgba(255, 255, 255, .09) 1px, transparent 1.5px) 0 0 / 1.5rem 1.5rem,
     linear-gradient(150deg, #37383a 0%, #424345 55%, #505154 100%);
   --mm-main-card: var(--mm-sunken);
   --mm-main-card-shadow: 0 2px 8px rgba(0, 0, 0, .18), 0 1px 2px rgba(0, 0, 0, .14);
