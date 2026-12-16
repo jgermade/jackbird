@@ -5,8 +5,8 @@
 // cards; one opens the library's panes at the catalogue's list, with no screen header: the list's own top
 // (the logo, the catalogue picker, Preferences; My music's tab again goes back to the cards); a row of
 // the list turns the panes to the sheet, the top going with the list (the sheet's trail says where one
-// is); folders are entered in the sheet (the trail and an "up" row), not as pages; the trail's ‹ and a
-// swipe go back to the list; a reload keeps the sheet and its folder. The list's levels are pages, as
+// is); folders are entered in the list's levels, not in the sheet (it lists none on a phone); the
+// trail's ‹ and a swipe go back to the list; a reload keeps the sheet and its folder. The list's levels are pages, as
 // Deck's: a group entered adds one (its levels stacked over it, each with its ‹), a ‹ or a swipe goes
 // back, a swipe forward enters again, a level's row opens it in the sheet.
 // Exits non-zero if any check fails.
@@ -151,7 +151,7 @@ async function console_(method, route, body) {
           topInView: !!top && top.getBoundingClientRect().left >= 0 && top.getBoundingClientRect().right <= innerWidth + 1,
           cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
           panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
-          steps: sheet ? sheet.querySelectorAll(".trail > .step:not(.view-step)").length : 0,
+          steps: sheet ? sheet.querySelectorAll(".trail .steps > .step").length : 0,
           here: sheet?.querySelector(".trail .here")?.textContent.trim() ?? "",
           folders: sheet ? sheet.querySelectorAll("c79-folder-row").length : 0
         };
@@ -171,62 +171,9 @@ async function console_(method, route, body) {
         const panes = document.querySelector(".colibri-phone .work .panes");
         panes.scrollTo({ left: at * panes.clientWidth, behavior: "smooth" });
       }, at).then(() => wait(600)); // the pane in view is taken on scrollend, a moment after the scroll stops
-    // A folder of the sheet opened, and the sheet come to show it (its trail ends with it).
+    // The sheet come to show a folder (its trail ends with it).
     const shows = (name) => page.waitForFunction((name) => document.querySelector(".colibri-phone .sheet-pane .sheet .trail .here")?.textContent.trim() === name, name, { timeout: 10000 }).catch(() => {});
-    const folder = async (name) => {
-      await page.locator(".sheet-pane c79-folder-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
-      await shows(name);
-    };
 
-    let now = await settled();
-    check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
-    await page.locator("c79-catalogue-card").first().click();
-    now = await settled();
-    check("a card opens the panes at the list: no screen header, the list's top (logo, picker, Preferences) in view", now.panes === 0 && now.header === 0 && now.picker && now.topInView, JSON.stringify(now));
-    await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
-    // The view as Files (the list's Segmented), then its whole row (the first NavRow).
-    await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
-    await settled();
-    await page.locator(".colibri-phone .catalogue .page.current > c79-nav-row").first().locator("button").first().click();
-    now = await settled();
-    check("the list's row turns to the sheet; the list's top goes with the list", now.panes === 1 && now.header === 0 && !now.topInView, JSON.stringify(now));
-    await folder("Music");
-    now = await settled();
-    check("a folder is entered in the sheet: its trail grows, its folders listed", now.panes === 1 && now.here === "Music" && now.folders >= 40, JSON.stringify(now));
-    const musicSteps = now.steps;
-    await folder("F20");
-    now = await settled();
-    check("and another: one step more", now.panes === 1 && now.here === "F20" && now.steps === musicSteps + 1, JSON.stringify(now));
-    await page.screenshot({ path: path.join(shots, "colibri-phone-2.png") });
-    await page.locator(".sheet-pane c79-folder-row").first().locator("button").first().click();
-    now = await settled();
-    check("the up row goes back one level, still in the sheet", now.panes === 1 && now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
-    await folder("F20");
-    await settled();
-    await page.locator(".sheet-pane .trail").getByRole("button", { name: "Music", exact: true }).click();
-    now = await settled();
-    check("a step of the trail goes back to it", now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
-    await page.locator(".sheet-pane .trail .back").click();
-    now = await settled();
-    check("the trail's ‹ goes back to the list, its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
-    await swipeTo(1);
-    now = await settled();
-    check("a swipe to the sheet: the sheet as it was", now.panes === 1 && !now.topInView && now.here === "Music", JSON.stringify(now));
-    await swipeTo(0);
-    now = await settled();
-    check("a swipe back to the list: its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
-    await swipeTo(1);
-    await settled();
-    await folder("F33");
-    await settled();
-    await page.reload();
-    await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
-    await wait(1500);
-    now = await settled();
-    check("a reload keeps the sheet and its folder", now.panes === 1 && now.here === "F33" && !now.topInView, JSON.stringify(now));
-    await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
-    await swipeTo(0);
-    await settled();
     // The list's levels, as Deck's: a group entered adds a page at the right, the levels open stacked
     // over it, each with its ‹.
     const levels = () =>
@@ -258,6 +205,60 @@ async function console_(method, route, body) {
     };
     const enter = (name) =>
       page.locator(".colibri-phone .tree-pane .page.current .nav-list c79-nav-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
+    // A folder shown in the sheet from the list: entered (its page), then its level's row.
+    const open = async (name) => {
+      await enter(name);
+      await levelsSettled();
+      await page.locator(".colibri-phone .tree-pane .page.current .level").last().locator("c79-nav-row button").first().click();
+      await shows(name);
+    };
+    let now = await settled();
+    check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
+    await page.locator("c79-catalogue-card").first().click();
+    now = await settled();
+    check("a card opens the panes at the list: no screen header, the list's top (logo, picker, Preferences) in view", now.panes === 0 && now.header === 0 && now.picker && now.topInView, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
+    // The view as Files (the list's Segmented), then its whole row (the first NavRow).
+    await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
+    await settled();
+    await page.locator(".colibri-phone .catalogue .page.current > c79-nav-row").first().locator("button").first().click();
+    now = await settled();
+    check("the list's row turns to the sheet; the list's top goes with the list", now.panes === 1 && now.header === 0 && !now.topInView, JSON.stringify(now));
+    check("no folders in the sheet (the list's levels list them)", now.folders === 0, JSON.stringify(now));
+    await swipeTo(0);
+    await settled();
+    await open("Music");
+    now = await settled();
+    check("a folder entered in the list and its level's row: the sheet shows it", now.panes === 1 && now.here === "Music" && now.folders === 0, JSON.stringify(now));
+    const musicSteps = now.steps;
+    await swipeTo(0);
+    await settled();
+    await open("F20");
+    now = await settled();
+    check("and another: one step more", now.panes === 1 && now.here === "F20" && now.steps === musicSteps + 1, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-2.png") });
+    await page.locator(".sheet-pane .trail").getByRole("button", { name: "Music", exact: true }).click();
+    now = await settled();
+    check("a step of the trail goes back to it", now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
+    await page.locator(".sheet-pane .trail .back").click();
+    now = await settled();
+    check("the trail's ‹ goes back to the list, its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
+    await swipeTo(1);
+    now = await settled();
+    check("a swipe to the sheet: the sheet as it was", now.panes === 1 && !now.topInView && now.here === "Music", JSON.stringify(now));
+    await swipeTo(0);
+    now = await settled();
+    check("a swipe back to the list: its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
+    await open("F33"); // from Music's page, the list following the sheet
+    await settled();
+    await page.reload();
+    await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
+    await wait(1500);
+    now = await settled();
+    check("a reload keeps the sheet and its folder", now.panes === 1 && now.here === "F33" && !now.topInView, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
+    await swipeTo(0);
+    await settled();
     // The list follows the sheet: F33 is open in it, so its levels are (Music, F33).
     let deep = await levelsSettled();
     check("the list followed the sheet: Music and F33 open, the last page in view", deep.at === 2 && deep.current === 2 && deep.bars[2] === 2, JSON.stringify(deep));
@@ -289,7 +290,36 @@ async function console_(method, route, body) {
     await page.locator(".colibri-phone .tree-pane .page.current .level").nth(1).locator("c79-nav-row button").first().click();
     now = await settled();
     check("a level's row shows it in the sheet", now.panes === 1 && now.here === "F20", JSON.stringify(now));
+    const sheet = await page.evaluate(() => {
+      const album = document.querySelector(".sheet-pane .album:not(.list)");
+      const corner = album?.querySelector(".corner-keys");
+      const box = album?.getBoundingClientRect();
+      const keys = corner ? [...corner.querySelectorAll("button")].map((el) => el.getBoundingClientRect()) : [];
+      return {
+        trail: (() => {
+          const steps = document.querySelector(".sheet-pane .trail .steps");
+          const glyph = document.querySelector(".sheet-pane .trail .view-step");
+          return !!steps && !!glyph && steps.getBoundingClientRect().height < 40 && steps.scrollLeft + steps.clientWidth >= steps.scrollWidth - 1 && glyph.getBoundingClientRect().right <= steps.getBoundingClientRect().left;
+        })(),
+        tabs: !!document.querySelector(".sheet-pane .tabs"), headKeys: (() => { const keys = document.querySelector(".sheet-pane .head .keys"); const trail = document.querySelector(".sheet-pane .head .trail"); return !!keys && !!trail && Math.abs(keys.getBoundingClientRect().top + keys.getBoundingClientRect().height / 2 - (trail.getBoundingClientRect().top + trail.getBoundingClientRect().height / 2)) < 4; })(),
+        corner: keys.length, rowKeys: !!album?.querySelector(".album-keys"),
+        topRight: keys.length === 2 && box ? Math.round(box.right - keys[0].right) <= 24 && Math.round(keys[0].top - box.top) <= 24 && keys[1].top > keys[0].bottom - 1 : false,
+      };
+    });
+    check("the sheet: its trail one line, its steps at their end beside the fixed glyph; no views over it, Play all and ⋮ beside it; an album's ▶ at its top right, its ⋮ under it", sheet.trail && !sheet.tabs && sheet.headKeys && sheet.corner === 2 && !sheet.rowKeys && sheet.topRight, JSON.stringify(sheet));
     await page.screenshot({ path: path.join(shots, "colibri-phone-details.png") });
+    // The same sheet on a desktop's width: there it lists its folders (its list is one level).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await wait(1500);
+    const deskFolders = await page.evaluate(() => document.querySelectorAll(".sheet c79-folder-row").length);
+    check("on a desktop's width the sheet lists its folders", deskFolders >= 3, String(deskFolders));
+    await page.screenshot({ path: path.join(shots, "colibri-desktop-folders.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await wait(1500);
+    await page.locator(".sheet-pane .album:not(.list) .corner-keys button").last().click();
+    const shuffleItem = page.getByRole("menuitem", { name: /shuffle|aleatorio/i });
+    check("the album's ⋮ holds Shuffle", (await shuffleItem.count()) === 1, String(await shuffleItem.count()));
+    await page.keyboard.press("Escape");
     await swipeTo(0);
     await settled();
     // My music's tab again: back to the cards.

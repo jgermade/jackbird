@@ -188,6 +188,12 @@
   // `enterLevel`), the folder shown opened first when its rows are not in the tree yet.
   type Folder = { name: string; path: string; count: number; size: number }
   const rows = () => treeRows.value.data
+  // The trail scrolled to its end (where the sheet is) as it changes.
+  const trailToEnd = (_steps: string) => requestAnimationFrame(() => {
+    const steps = $self(".trail .steps") as HTMLElement | null
+    if (steps) steps.scrollLeft = steps.scrollWidth
+  })
+  $: trailTick = trailToEnd(crumbs().map((crumb) => crumb.key ?? "").join("/"))
   const hereKey = (): string | null => crumbs().at(-1)?.key ?? null
   const herePath = (): string => {
     const key = hereKey()
@@ -237,12 +243,13 @@
   // tiles or as cards (the grid key, kept). A tile opens its album (the engine's "Go to album"); its
   // ▶ plays it. The grid is drawn a row at a time (jq79's `:window`): its rows are one height, a
   // tile's as measured at the grid's width. With `tabs` false (the desktop, whose sidebar holds the
-  // view keys, T3), no tabs.
+  // view keys, T3), no tabs; nor on a phone, whose library list has them over its levels (the owner,
+  // 2026-12-17: "El selector que hay en detalles encima del breadcrumb, no hace falta").
   type Props = { tabs?: boolean }
   const isServer = (): boolean => (root() as { source?: { kind?: string } } | null)?.source?.kind === "library"
   const tabsShown = (): boolean => {
     const shown = root()
-    return tabs !== false && !!shown && isServer() && !showsServerSheet(shown) && !showsIpodSheet(shown)
+    return tabs !== false && !phone && !!shown && isServer() && !showsServerSheet(shown) && !showsIpodSheet(shown)
   }
   const tabItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files") }))
   const choose = (name: string) => setView(name as Parameters<typeof setView>[0])
@@ -346,6 +353,14 @@
     return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: ICONS.shuffle }, ...items.slice(at)]
   }
   const chooseShown = (id: string) => (id === SHUFFLE_ID ? shuffleShown() : chooseMenu(id))
+  // An album's keys on a phone (the owner, 2026-12-17): ▶ at the card's top right, its ⋮ under it,
+  // Shuffle in the ⋮ (after Play, as the head's) in place of its key.
+  const albumItems = () => {
+    const items = menuItems()
+    const at = items.findIndex((item) => item.id === "play") + 1
+    return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: ICONS.shuffle }, ...items.slice(at)]
+  }
+  const chooseAlbum = (id: string, album: Album) => (id === SHUFFLE_ID ? shuffleTrackIds(idsOf(album)) : chooseMenu(id))
 </script>
 
 <!-- A server's views, as tabs over its sheet (Deck's while it draws the view). -->
@@ -370,10 +385,12 @@
               <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="VIEW_ICONS[view()] ?? ICONS.folder" /></svg>
             </span>
           </span>
-          <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
-          <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
-            <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
-            <span :else aria-current="location">{{ crumb.label }}</span>
+          <span class="steps">
+            <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
+            <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
+              <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
+              <span :else aria-current="location">{{ crumb.label }}</span>
+            </span>
           </span>
         </nav>
         <div :if="!shownArtist() && !nothingHere()" class="keys">
@@ -393,8 +410,9 @@
       </ArtistHead>
     </header>
 
-    <!-- A folder's folders, in Files: the one above, and those in it. -->
-    <nav :if="view() === 'files' && (crumbs().length > 1 || foldersHere().length > 0)" class="folders" :aria-label="t('colibri.folders')">
+    <!-- A folder's folders, in Files: the one above, and those in it. Not on a phone (the owner,
+         2026-12-17), whose library's levels list them. -->
+    <nav :if="!phone && view() === 'files' && (crumbs().length > 1 || foldersHere().length > 0)" class="folders" :aria-label="t('colibri.folders')">
       <FolderRow :if="crumbs().length > 1" kind="up" :upLabel="upLabel()" @open="goUp()" />
       <FolderRow :each="folder in foldersHere()" :key="folder.path" kind="folder" :name="folder.name" :meta="folderMeta(folder)" @open="openFolder(folder)" />
     </nav>
@@ -452,17 +470,21 @@
     <div :else class="cards">
       <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="windowed.near(at) ? null : `height: ${windowed.boxHeight(album)}px`">
-        <article :if="windowed.near(at)" class="album" :aria-label="album.title">
+        <article :if="windowed.near(at)" class="album" :class.corner="phone" :aria-label="album.title">
           <span class="cover"><Cover :src="coverSrc(album.coverDataUrl) ?? ''" :name="album.title" size="fill" /></span>
           <div class="who">
             <h3>{{ album.title }}</h3>
             <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
             <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip">{{ chip }}</Chip></div>
-            <div class="album-keys">
+            <div :if="!phone" class="album-keys">
               <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />
               <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: album.title })" @click="shuffleTrackIds(idsOf(album))" />
               <Menu :label="t('menu.folder', { title: album.title })" :items="menuItems" @open="openMenu({ type: 'album', title: album.title, tracks: idsOf(album) })" @select="chooseMenu($event.detail)" />
             </div>
+          </div>
+          <div :if="phone" class="corner-keys">
+            <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />
+            <Menu :label="t('menu.folder', { title: album.title })" :items="albumItems" @open="openMenu({ type: 'album', title: album.title, tracks: idsOf(album) })" @select="chooseAlbum($event.detail, album)" />
           </div>
           <div class="discs">
             <section :each="disc in album.discs" :key="disc.number" class="disc">
@@ -516,11 +538,21 @@
 
   /* The head: the trail, the scope's name large, its keys. */
   .head { display: grid; gap: var(--mm-space-2); min-width: 0; }
-  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
-  .line .keys { margin-left: auto; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
+  .line .keys { flex: none; margin-left: auto; }
   .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .trail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .step { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; overflow-wrap: anywhere; }
+  /* The trail on one line, the keys kept beside it (the owner, 2026-12-17): its start (‹ and the
+     view's glyph) fixed, its steps scrolled sideways where they do not fit; no scroll bar drawn, its
+     end (where the sheet is) in view as it changes. */
+  .trail { display: flex; flex: 1 1 auto; align-items: center; gap: var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); white-space: nowrap; }
+  .trail > .back, .trail > .view-step { flex: none; }
+  .steps {
+    display: flex; flex: 1 1 auto; align-items: center; gap: var(--mm-space-2); min-width: 0; padding-block: var(--mm-space-1);
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  }
+  .steps::-webkit-scrollbar { display: none; }
+  .steps > .step:first-child::before { content: "›"; color: var(--mm-fg-subtle); }
+  .step { display: inline-flex; flex: none; align-items: center; gap: var(--mm-space-2); }
   .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
   .step.here { color: var(--mm-fg); }
   .view-glyph { display: inline-grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin-left: calc(-1 * var(--mm-space-1)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); }
@@ -610,6 +642,11 @@
     pointer-events: none;
   }
   .disc-head.lone .disc-pick { pointer-events: auto; }
+  /* A phone's album (the owner, 2026-12-17): its ▶ at the card's top right, its ⋮ under it; the lone
+     disc's head on a line of its own then (no keys' line beside the title to share). */
+  .album.corner { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cover who keys" "discs discs discs"; }
+  .corner-keys { grid-area: keys; align-self: start; display: grid; justify-items: center; gap: var(--mm-space-1); }
+  .album.corner .disc-head.lone { margin-top: 0; }
 
   @container (min-width: 40rem) {
     .album {
