@@ -34,6 +34,8 @@
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
   const { clearSelection } = await import("../../lib/workspace")
+  const { SESSION_KEYS, readSession, writeSession } = await import("../../lib/storage")
+  const { parseViewState } = await import("../../helpers/session")
   const { isDesktop, isPhone } = await import("../../lib/platform")
   // The desktop app on macOS: its title bar is see-through (src-tauri/src/lib.rs), the window's keys
   // over the sidebar's top left. The sidebar keeps a strip for them, and its bare ground (with the
@@ -87,6 +89,38 @@
   }
   window.addEventListener("keydown", escape)
   $destroyed(() => window.removeEventListener("keydown", escape))
+
+  // Across a reload, as Deck's workspace keeps them (which is not here while the catalogue is split):
+  // the list's and the sheet's scroll, kept as the page goes, put back once the catalogues are open
+  // and drawn (two frames, then once more for covers that took longer).
+  const keepView = () => {
+    if (!split) return
+    const list = $self(".tree-pane") as HTMLElement | null
+    const sheet = $self(".sheet-pane") as HTMLElement | null
+    writeSession(SESSION_KEYS.view, JSON.stringify({ panel: ui.pane, treeScroll: list?.scrollTop ?? 0, sheetScroll: sheet?.scrollTop ?? 0 }))
+  }
+  window.addEventListener("pagehide", keepView)
+  $destroyed(() => window.removeEventListener("pagehide", keepView))
+  const kept = parseViewState(readSession(SESSION_KEYS.view))
+  const putBack = () => {
+    const list = $self(".tree-pane") as HTMLElement | null
+    const sheet = $self(".sheet-pane") as HTMLElement | null
+    if (list && list.scrollTop < kept.treeScroll) list.scrollTop = kept.treeScroll
+    if (sheet && sheet.scrollTop < kept.sheetScroll) sheet.scrollTop = kept.sheetScroll
+  }
+  // Once, in a closure: a top-level flag would be a store field, woken again by the `$:` writing it.
+  const comeBack = (() => {
+    let done = false
+    return (restoring: boolean) => {
+      if (restoring || done) return
+      done = true
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        putBack()
+        window.setTimeout(putBack, 300)
+      }))
+    }
+  })()
+  $: comeBack(library.restoring)
 
   $: current = nowPlaying.value
   $: entries = queueEntries.value.data
