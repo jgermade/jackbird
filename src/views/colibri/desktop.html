@@ -166,20 +166,12 @@
 
   // The app's menu (the owner, 2026-12-16), ⋮ at the player bar's right end: Preferences and
   // Find duplicates, each its dialog (the duplicates are a catalogue's: none open, not offered).
-  // Narrow (960px or less), Preferences is beside the catalogue picker and the search, which leaves
-  // that place, comes here in its stead (the owner, 2026-12-17).
-  const narrowQuery = matchMedia("(max-width: 960px)")
-  let narrow = narrowQuery.matches
-  const narrowed = () => (narrow = narrowQuery.matches)
-  narrowQuery.addEventListener("change", narrowed)
-  $destroyed(() => narrowQuery.removeEventListener("change", narrowed))
   const appItems = () => [
-    narrow ? { id: "search", label: t("search.title"), icon: ICONS.search } : { id: "preferences", label: t("preferences.title"), icon: ICONS.settings },
+    { id: "preferences", label: t("preferences.title"), icon: ICONS.settings },
     { id: "duplicates", label: t("duplicates.find"), icon: ICONS.copies, disabled: !split || busy() }
   ]
   const chooseApp = (id: string) => {
     if (id === "preferences") ui.preferencesOpen = true
-    else if (id === "search") turnSearch()
     else if (id === "duplicates") ui.duplicatesOpen = true
   }
 
@@ -281,10 +273,7 @@
           <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
         </div>
       </Dropdown></span>
-      <!-- Narrow (a phone across, a small window: the owner, 2026-12-17), Preferences takes the search's
-           place beside the picker, and the search takes Preferences' in the player bar's ⋮. -->
-      <span class="wide-key"><IconKey :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="turnSearch()" /></span>
-      <span class="narrow-key"><IconKey :icon="ICONS.settings" size="sm" :label="t('preferences.title')" @click="ui.preferencesOpen = true" /></span>
+      <IconKey :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="turnSearch()" />
     </div>
     <CatalogueList :if="split" />
     <div :if="!(split && footed())" class="nest" aria-hidden="true" data-tauri-drag-region>
@@ -391,8 +380,6 @@
   .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
   .sidebar.mac-window { padding-top: var(--mm-space-2); }
   .sidebar.mac-window .top { padding-left: 4.5rem; }
-  .wide-key, .narrow-key { display: contents; }
-  .narrow-key { display: none; }
   .picker { flex: 1; min-width: 0; }
   /* The logo: the metal bird, as wide as the dropdown is tall. */
   .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
@@ -454,8 +441,6 @@
     /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
        name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
     .logo { display: none; }
-    .wide-key { display: none; }
-    .narrow-key { display: contents; }
     /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and two thirds as big),
        every second pixel's centre still, anchored at the bird's corner as above. */
     .main-bird { width: 7.5rem; }
