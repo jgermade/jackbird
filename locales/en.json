@@ -494,6 +494,7 @@
   "preferences.about.sound": "How songs follow each other, and where the sound goes.",
   "preferences.about.account": "Who you are here: your name, passkeys and keys.",
   "preferences.about.sharing": "Your own version of the library, and who hears your music.",
+  "preferences.about.server": "This server: its address, its space and its music.",
   "preferences.about.service": "The background service that keeps the library served.",
   "message.noFsa": "Your browser does not support the File System Access API.",
   "message.readOnlyOpened": "Opened read-only: this browser cannot save changes to the folder.",
