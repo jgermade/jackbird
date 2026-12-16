@@ -1,0 +1,100 @@
+<script :setup="{ mine = false }: Props" lang="ts">
+  // Whose tags one sees, drawn small, for Preferences' Sharing (ChoiceCard's picture): three songs,
+  // the middle one changed by someone only for themselves. The family's: its title as everyone has
+  // it, the family beside it (three people). One's own: the title one wrote, in the orange, a pencil
+  // at its end and oneself beside it. While ChoiceCard says so (`--play`), the family's people light
+  // one after another, or the pencil writes the title again; still with reduced motion. In the
+  // tokens of the look and tone in use.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { mine?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: own = flag(mine)
+  const ROWS = [
+    { id: 0, y: 14, title: "M28 14H70" },
+    { id: 2, y: 46, title: "M28 46H62" }
+  ]
+  const FAMILY = [
+    { id: 0, x: 81 },
+    { id: 1, x: 89 },
+    { id: 2, x: 97 }
+  ]
+</script>
+
+<span class="mini-version" :class.own="own" aria-hidden="true">
+  <svg viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet">
+    <!-- The songs around it, as everyone has them. -->
+    <g :each="row in ROWS" :key="row.id">
+      <rect x="12" :y="row.y - 4.5" width="9" height="9" rx="1.5" class="cover" />
+      <path :d="row.title" class="title" />
+    </g>
+    <!-- The song changed. -->
+    <rect x="12" y="25.5" width="9" height="9" rx="1.5" class="cover changed" />
+    <path :if="!own" d="M28 30H70" class="title" />
+    <path :if="own" d="M28 30H66" class="title mine" />
+    <g :if="own" class="pencil"><path d="M68 33.5l1-3.25 6-6 2.25 2.25-6 6z" /></g>
+    <!-- Whose: the family, or oneself. -->
+    <g :if="!own">
+      <g :each="person in FAMILY" :key="person.id" class="person family">
+        <circle :cx="person.x" cy="30" r="5" class="person-disc stacked" />
+        <circle :cx="person.x" cy="28.8" r="1.6" class="person-mark" />
+      </g>
+    </g>
+    <g :if="own" class="person you">
+      <circle cx="88" cy="30" r="5.5" class="person-disc" />
+      <circle cx="88" cy="28.5" r="1.9" class="person-mark" />
+      <path d="M84.5 33.6a3.5 3.5 0 0 1 7 0" class="person-line" />
+    </g>
+  </svg>
+</span>
+
+<style scoped>
+  .mini-version { display: block; height: 100%; background: var(--mm-surface); }
+  svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .cover { fill: var(--mm-sunken); stroke: var(--mm-border-strong); stroke-width: 1; }
+  .title { stroke: var(--mm-fg-subtle); stroke-width: 2.5; opacity: .7; }
+  .cover.changed { stroke: var(--mm-fg-muted); }
+  .title.mine {
+    stroke: var(--mm-accent);
+    opacity: 1;
+    stroke-dasharray: 40;
+    stroke-dashoffset: 0;
+    animation-name: write;
+    animation-duration: 2.4s;
+    animation-timing-function: var(--mm-ease);
+    animation-iteration-count: infinite;
+    animation-play-state: var(--play, paused);
+  }
+  .pencil { fill: var(--mm-accent-soft); stroke: var(--mm-accent); stroke-width: 1; }
+  @keyframes write {
+    0% { stroke-dashoffset: 40; }
+    55%, 100% { stroke-dashoffset: 0; }
+  }
+  .person-disc { fill: var(--mm-sunken); stroke: var(--mm-border-strong); stroke-width: 1; }
+  /* The family as a stack: each disc cut out of the one under it. */
+  .person-disc.stacked { fill: var(--mm-border-strong); stroke: var(--mm-surface); stroke-width: 1.5; }
+  .family .person-mark { fill: var(--mm-surface); }
+  .person-mark { fill: var(--mm-fg-muted); }
+  .person-line { stroke: var(--mm-accent-ink); stroke-width: 1.2; }
+  .family {
+    animation-name: light;
+    animation-duration: 2.4s;
+    animation-timing-function: var(--mm-ease);
+    animation-iteration-count: infinite;
+    animation-play-state: var(--play, paused);
+  }
+  .family:nth-child(2) { animation-delay: .3s; }
+  .family:nth-child(3) { animation-delay: .6s; }
+  @keyframes light {
+    0%, 100% { opacity: 1; }
+    30%, 60% { opacity: .5; }
+  }
+  .you .person-disc { fill: var(--mm-accent-soft); stroke: var(--mm-accent); }
+  .you .person-mark { fill: var(--mm-accent-ink); }
+  @media (prefers-reduced-motion: reduce) {
+    .title.mine, .family { animation: none; }
+  }
+</style>
