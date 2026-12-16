@@ -9,7 +9,7 @@
   // With neither `picture` nor `icon`, the name's initial on a tile (Cover's). `round` rounds the
   // picture (an artist). `closeLabel` adds × at its end, in the count's place while the pointer is
   // on the row or the focus in it (always, without a pointer that hovers), which emits `close`: an
-  // open catalogue closed.
+  // open catalogue closed (`data-keep`: a Dropdown holding the row stays open).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -30,7 +30,7 @@
   <span class="label">{{ label }}</span>
   <span :if="meta !== '' && meta !== null && meta !== undefined" class="meta">{{ meta }}</span>
 </button>
-<button :if="closeLabel" type="button" class="close" :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
+<button :if="closeLabel" type="button" class="close" data-keep :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
   <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
 </button>
 </span>

@@ -974,6 +974,8 @@
   "message.openFailed": "No se pudo abrir la carpeta: {reason}.",
   "colibri.sidebar": "Tu música",
   "colibri.catalogues": "Catálogos",
+  "colibri.closeSearch": "Cerrar la búsqueda",
+  "colibri.openCatalogue": "Abrir otro catálogo…",
   "colibri.clear": "Borrar la búsqueda",
   "colibri.song": "La canción que suena",
   "colibri.closeSong": "Cerrar los detalles de la canción",

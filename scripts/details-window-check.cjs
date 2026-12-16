@@ -152,6 +152,8 @@ async function console_(method, route, body) {
     await page.getByRole("button", { name: "Send me a code" }).click();
     await page.locator("#signin-code").fill(await codeFor("owner@example.com", sent));
     await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "hidden", timeout: 15000 });
+    // Colibrí's desktop: "Add music" is in the sidebar's catalogue dropdown.
+    if (COLIBRI) await page.locator(".sidebar .top .face").click();
     await page.getByRole("button", { name: "Add music" }).first().click();
     await page.getByRole("dialog", { name: "Add music" }).waitFor();
     await page.getByRole("button", { name: "Import a folder of the server…" }).click();
@@ -220,7 +222,11 @@ async function console_(method, route, body) {
     await wait(800);
     await page.evaluate(() => (document.querySelector(".sheet-pane").scrollTop = 0));
     await wait(800);
-    if (COLIBRI) await page.locator(".sidebar input").fill("Song 3");
+    // Colibrí's desktop: the player bar's search key opens the field in the main area.
+    if (COLIBRI) {
+      await page.locator(".player-bar button[aria-label^='Search']").click();
+      await page.locator(".results input").fill("Song 3");
+    }
     else {
       await page.keyboard.press("/");
       await page.locator('input[type="search"]').fill("Song 3");

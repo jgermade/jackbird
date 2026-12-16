@@ -974,6 +974,8 @@
   "message.openFailed": "Could not open the folder: {reason}.",
   "colibri.sidebar": "Your music",
   "colibri.catalogues": "Catalogues",
+  "colibri.closeSearch": "Close the search",
+  "colibri.openCatalogue": "Open another catalogue…",
   "colibri.clear": "Clear the search",
   "colibri.song": "The song playing",
   "colibri.closeSong": "Close the song's details",

@@ -1,9 +1,9 @@
 <script :setup lang="ts">
-  // Colibrí's desktop (T2, RECORD/2026-12-15.colibri-theme.WIP.md): the sidebar (the wordmark, the
-  // search (what it finds shows in the main area), the catalogues: the open sources, and opening another), the main area (the library's
-  // panes, Deck's under Colibrí's tokens until T3 puts its own views there), the panel beside it
-  // (the queue or the song playing) and the player bar along the bottom, in place of Deck's
-  // faceplate. The same stores as Deck's (lib/player.ts, lib/playback.ts, lib/library.ts): only
+  // Colibrí's desktop (T2 and T3, RECORD/2026-12-15.colibri-theme.WIP.md): the sidebar (a line with
+  // the window's keys, the logo and the catalogue chosen as a dropdown; the catalogue's
+  // views and list), the main area (the catalogue's sheet, or the search the player bar's key opens),
+  // the panel beside it (the queue or the song playing) and the player bar over the bottom, in place
+  // of Deck's faceplate. The same stores as Deck's (lib/player.ts, lib/playback.ts, lib/library.ts): only
   // the pieces are placed otherwise. app.html fetches it only when the look is Colibrí.
 
   const Hummingbird = await import("../../../theme/colibri/components/hummingbird.html")
@@ -13,7 +13,7 @@
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
-  const Wordmark = await import("../../../theme/colibri/components/wordmark.html")
+  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
   const Workspace = await import("../workspace.html")
   const Albums = await import("./albums.html")
   const Found = await import("./found.html")
@@ -23,6 +23,8 @@
   const IpodFoot = await import("../ipod-foot.html")
   const ServerFoot = await import("../server-foot.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
+  // The logo at the top of the sidebar: the metal bird on its jack (the owner, 2026-12-16).
+  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
   const { dragRow } = await import("../../../theme/colibri/reorder")
 
   const { t, tn } = await import("../../lib/i18n")
@@ -140,7 +142,8 @@
   // workspace does, which is not here while the catalogue is split between the sidebar and the main).
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], :popover-open")) return
-    if (side !== "none") side = "none"
+    if (looking) looking = false
+    else if (side !== "none") side = "none"
     else if (split) clearSelection()
   }
   window.addEventListener("keydown", escape)
@@ -190,24 +193,28 @@
     root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
   const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
 
-  // The search: while the sidebar's field holds text, the main area shows what it finds in place of
-  // the panes (kept as they were, hidden); a result chosen, or the field cleared, brings them back.
+  // The search (the owner, 2026-12-16: a key in the player bar, not a field in the sidebar): open, the
+  // main area shows its field and what it finds in place of the panes (kept as they were, hidden); a
+  // result chosen, the key again, its × or Escape brings them back. Deck's way in (Ctrl or ⌘ with F,
+  // "/") opens it too. The field keeps what was typed while closed.
   let looking = false
-  const typed = (query: string) => {
-    setQuery(query)
-    looking = !!query.trim()
+  const typed = (query: string) => setQuery(query)
+  const cleared = () => setQuery("")
+  const focusSearch = () => requestAnimationFrame(() => ($self(".results input") as HTMLInputElement | null)?.focus())
+  const openSearch = () => {
+    looking = true
+    focusSearch()
   }
-  const cleared = () => {
-    setQuery("")
-    looking = false
-  }
-  // Deck's way in to its search (Ctrl or ⌘ with F, "/"): here, the focus in the sidebar's field.
+  const turnSearch = () => (looking ? (looking = false) : openSearch())
   const asked = (open: boolean) => {
     if (!open) return
     closeSearch()
-    ;($self(".sidebar input") as HTMLInputElement | null)?.focus()
+    openSearch()
   }
   $: asked(search.open)
+
+  // The catalogue chosen, as the sidebar's dropdown names it (none open: "Catalogues").
+  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
 
   // The heart: whether the song playing is in its folder's liked songs; only for one who may write.
   const liked = (): boolean | null => {
@@ -253,7 +260,8 @@
     get repeat() { return t("faceplate.modes") },
     get position() { return t("faceplate.position") },
     get queue() { return t("queue.title") },
-    get lyrics() { return t("colibri.lyrics") }
+    get lyrics() { return t("colibri.lyrics") },
+    get search() { return t("search.openKeys") }
   }
 
   // The queue's rows: a click plays one; its grip, or Alt with an arrow, moves it among those to come.
@@ -287,19 +295,22 @@
 
 <div class="colibri-desktop" :class.side-open="side !== 'none'">
   <aside class="sidebar" :class.mac-window="macWindow" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><Wordmark :name="t('app.name')" /></div>
-    <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
-                 @input="typed($event.detail)" @clear="cleared()" @focusin="looking = !!search.query.trim()" />
-    <div class="head-row">
-      <span class="mm-legend">{{ t("colibri.catalogues") }}</span>
-      <span class="gap"></span>
-      <IconKey :if="addTarget() !== null" :icon="ICONS.addSongs" size="sm" :label="t('import.open')" @click="openImport()" />
-      <IconKey :if="canOpen()" :icon="ICONS.plus" size="sm" :label="t('picker.addRoot')" @click="openAdding()" />
-    </div>
-    <div class="rows">
-      <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
-              :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
-              @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
+    <!-- One line (the owner, 2026-12-16): the window's keys (macOS), the logo (the metal bird), the
+         catalogue chosen as a dropdown of the open ones and the ways to open another. -->
+    <div class="top" data-tauri-drag-region>
+      <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
+      <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
+                :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
+        <div class="rows">
+          <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
+                  :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+                  @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
+        </div>
+        <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
+          <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
+          <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
+        </div>
+      </Dropdown></span>
     </div>
     <div :if="split && shown()" class="views">
       <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
@@ -332,7 +343,14 @@
        (lib/dropping.ts), as on Deck's panes; the placeholder over the main area says where. -->
   <main class="main" @dragenter="split && dragEntered($event)" @dragover="split && dragMoved($event)" @dragleave="split && dragExited($event)" @drop="split && dropped($event)">
     <section :if="looking" class="results" :aria-label="t('search.results')">
-      <h2 class="results-title">{{ t("search.title") }}</h2>
+      <div class="results-head">
+        <h2 class="results-title">{{ t("search.title") }}</h2>
+        <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closeSearch')" @click="looking = false" />
+      </div>
+      <div class="results-field">
+        <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
+                     @input="typed($event.detail)" @clear="cleared()" />
+      </div>
       <Found @chosen="looking = false" />
     </section>
     <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
@@ -385,9 +403,9 @@
   <div class="bar">
     <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
-               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
+               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :searching="looking" :labels="LABELS"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
-               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()" />
+               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()" @search="turnSearch()" />
   </div>
 </div>
 
@@ -413,9 +431,14 @@
     background: var(--mm-glass);
     backdrop-filter: blur(var(--mm-glass-blur));
   }
-  .sidebar.mac-window { padding-top: calc(var(--mm-space-5) + 1.75rem); }
-  .head-row { display: flex; align-items: center; gap: var(--mm-space-1); margin-top: var(--mm-space-2); padding-left: var(--mm-space-2); }
-  .gap { flex: 1; }
+  /* The top line; on macOS from the window's top, the window's keys (about 4.5rem) at its left. */
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: 2.25rem; }
+  .sidebar.mac-window { padding-top: var(--mm-space-2); }
+  .sidebar.mac-window .top { padding-left: 4.5rem; }
+  .picker { flex: 1; min-width: 0; }
+  /* The logo: the metal bird, as wide as the dropdown is tall. */
+  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
+  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
   /* The empty room under the catalogues: the bird hovers there and darts about it. */
   .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
   .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
@@ -442,7 +465,9 @@
   .selection { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--mm-space-4) + var(--bar-h, 0px)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }
   .results { height: 100%; padding: var(--mm-space-5) var(--mm-space-6) calc(var(--mm-space-5) + var(--bar-h, 0px)); overflow: auto; overscroll-behavior: contain; }
-  .results-title { margin: 0 0 var(--mm-space-3); color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
+  .results-field { max-width: 32rem; margin: var(--mm-space-2) 0 var(--mm-space-4); }
+  .results-title { margin: 0; color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
   .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
   .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }

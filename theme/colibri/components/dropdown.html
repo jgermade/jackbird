@@ -1,0 +1,146 @@
+<script :setup="{ label = '', meta = '', icon = '', title = '' }: Props" lang="ts">
+  // A dropdown: a key that names what is chosen (its icon, its name, a count, a chevron) and opens,
+  // under it, a panel with what it holds (the slot): the desktop's catalogue picker, its catalogues
+  // as NavRows and the ways to open another. A press outside, Escape or Tab closes it; so does a
+  // click on a button inside, unless the button carries `data-keep` (NavRow's ×, which closes a
+  // catalogue and leaves the list open). Arrow keys move between the panel's buttons.
+  //
+  //   <Dropdown :label="root.label" :meta="count" :icon="ICONS.folder" title="Catalogues">
+  //     <NavRow :each="root in roots" … />
+  //   </Dropdown>
+  //
+  // `title` names the panel for a screen reader and is the key's tooltip. The panel is a popover
+  // (the top layer), at least as wide as the key and 16rem, kept inside the window.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; meta?: string | number; icon?: string; title?: string }
+
+  const { ICONS } = await import("../icons")
+
+  const GAP = 6
+  const MARGIN = 8
+  let open = false
+  const panel = (): HTMLElement | null => $self(".panel") as HTMLElement | null
+  const key = (): HTMLButtonElement | null => $self(".face") as HTMLButtonElement | null
+  const buttons = (): HTMLButtonElement[] => Array.from(panel()?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])
+
+  const place = () => {
+    const element = panel()
+    const anchor = key()
+    if (!element || !anchor) return
+    const box = anchor.getBoundingClientRect()
+    element.style.minWidth = `${Math.max(box.width, 16 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))}px`
+    const width = element.offsetWidth
+    const height = element.offsetHeight
+    const left = Math.max(MARGIN, Math.min(box.left, innerWidth - width - MARGIN))
+    const below = box.bottom + GAP
+    const top = below + height <= innerHeight - MARGIN ? below : Math.max(MARGIN, box.top - GAP - height)
+    element.style.left = `${left}px`
+    element.style.top = `${top}px`
+  }
+  const outside = (event: PointerEvent) => {
+    const target = event.target as Node
+    if (panel()?.contains(target) || key()?.contains(target)) return
+    close(false)
+  }
+  const show = () => {
+    const element = panel()
+    if (!element || open) return
+    open = true
+    element.showPopover()
+    place()
+    document.addEventListener("pointerdown", outside, true)
+    addEventListener("resize", place)
+    requestAnimationFrame(() => (buttons().find((one) => one.getAttribute("aria-current") === "true") ?? buttons()[0])?.focus())
+  }
+  const close = (giveFocusBack = true) => {
+    if (!open) return
+    open = false
+    document.removeEventListener("pointerdown", outside, true)
+    removeEventListener("resize", place)
+    const element = panel()
+    if (element?.matches(":popover-open")) element.hidePopover()
+    if (giveFocusBack) key()?.focus()
+  }
+  $destroyed(() => close(false))
+  const toggle = () => (open ? close() : show())
+
+  const clicked = (event: MouseEvent) => {
+    const button = (event.target as HTMLElement).closest("button")
+    if (!button || button.hasAttribute("data-keep")) {
+      // What it closed may have gone (a catalogue): the panel shrinks, kept in place.
+      requestAnimationFrame(place)
+      return
+    }
+    close(false)
+  }
+  const onKey = (event: KeyboardEvent) => {
+    if (!open) return
+    const all = buttons()
+    const at = all.indexOf(document.activeElement as HTMLButtonElement)
+    const go = (index: number) => all[(index + all.length) % all.length]?.focus()
+    if (event.key === "ArrowDown") go(at + 1)
+    else if (event.key === "ArrowUp") go(at < 0 ? all.length - 1 : at - 1)
+    else if (event.key === "Home") go(0)
+    else if (event.key === "End") go(all.length - 1)
+    else if (event.key === "Escape") close()
+    else if (event.key === "Tab") close(false)
+    else return
+    if (event.key !== "Tab") event.preventDefault()
+    event.stopPropagation()
+  }
+</script>
+
+<span class="dropdown" @keydown="onKey($event)">
+  <button type="button" class="face" aria-haspopup="true" :aria-expanded="open ? 'true' : 'false'" :title="title || null" @click="toggle()">
+    <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
+    <span class="label">{{ label }}</span>
+    <span :if="meta !== '' && meta !== null && meta !== undefined" class="meta">{{ meta }}</span>
+    <svg class="chevron" :class.up="open" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.down" /></svg>
+  </button>
+  <div class="panel" popover="manual" role="group" :aria-label="title || null" @click="clicked($event)">
+    <slot></slot>
+  </div>
+</span>
+
+<style scoped>
+  .dropdown { display: block; min-width: 0; }
+  .face {
+    display: flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    width: 100%;
+    min-height: 2.25rem;
+    padding: var(--mm-space-1) var(--mm-space-2) var(--mm-space-1) var(--mm-space-3);
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  @media (hover: hover) { .face:hover { background: color-mix(in srgb, var(--mm-chip) 80%, var(--mm-fg)); } }
+  .face:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .glyph { display: grid; place-items: center; color: var(--mm-fg-muted); }
+  .glyph svg, .chevron { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  .chevron { flex: none; color: var(--mm-fg-muted); transition: transform var(--mm-duration) var(--mm-ease); }
+  .chevron.up { transform: rotate(180deg); }
+  .panel {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-height: min(28rem, calc(100vh - 2rem));
+    padding: var(--mm-space-2);
+    overflow: auto;
+    border: var(--mm-border-width) solid var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg);
+    background: var(--mm-surface);
+    box-shadow: var(--mm-shadow-md);
+    color: var(--mm-fg);
+  }
+</style>

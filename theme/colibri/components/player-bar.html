@@ -13,7 +13,7 @@
   mini = '',
   side = 'none',
   lyricsShown = false,
-  labels = {}
+  searching = null, labels = {}
 }: Props" lang="ts">
   // The player bar along the bottom of Colibrí's desktop: on the left the cover, the title over the
   // artist and ♥; in the middle shuffle, previous, play or pause, next and repeat between both
@@ -31,7 +31,8 @@
   // `open` (the cover or the names: the song's details), `toggle`, `previous`, `next`, `like`
   // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1;
   // `:volume="null"` drops the slider, for a player without its own volume), `queue`, `lyrics`,
-  // `fullscreen` (`:fullscreen="false"` drops its key), `mini` (into the mini player: only with
+  // `search` (only with `searching` given, whether the search is open: the desktop's way into it,
+  // the owner, 2026-12-16), `fullscreen` (`:fullscreen="false"` drops its key), `mini` (into the mini player: only with
   // `mini`, the key's words, given; the place it opens in, a floating window, a compact window or
   // page, is the owner's). `labels` holds the words for its keys (`{ open, close, play,
   // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
@@ -40,7 +41,7 @@
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen", string>>
+  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen" | "search", string>>
   type Props = {
     title?: string
     artist?: string
@@ -56,6 +57,7 @@
     mini?: string
     side?: "none" | "queue" | "details"
     lyricsShown?: boolean | ""
+    searching?: boolean | "" | null
     labels?: Labels
   }
 
@@ -106,6 +108,7 @@
   <span class="seek"><Slider edge :model="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" /></span>
 
   <div class="side">
+    <IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" size="sm" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" />
     <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="side === 'queue'" @click="$emit('queue')" />
     <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" :pressed="lyricsOn" @click="$emit('lyrics')" /></span>
     <span :if="volume !== null && volume !== undefined" class="volume wide-only">
