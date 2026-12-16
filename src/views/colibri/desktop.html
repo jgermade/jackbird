@@ -78,14 +78,6 @@
     return root?.tracks.find((track) => track.id === song.trackId)?.metadata.lyrics?.trim() ?? ""
   }
 
-  // The main area's bird on the dark ground's dots (1.5rem apart): its pixels .5rem, the dots every 3;
-  // under 960px (the bird half as wide) .25rem, every 6. Its darts go so many pixels at a time.
-  const narrowing = matchMedia("(max-width: 960px)")
-  let birdStep = narrowing.matches ? 6 : 3
-  const narrowed = () => (birdStep = narrowing.matches ? 6 : 3)
-  narrowing.addEventListener("change", narrowed)
-  $destroyed(() => narrowing.removeEventListener("change", narrowed))
-
   // With a catalogue open, its list in the sidebar and its sheet (views/colibri/albums.html) the
   // main area; before that, the workspace's own opening and welcome.
   $: split = !!library.activeRootId
@@ -301,7 +293,7 @@
       </div>
       <Found @chosen="looking = false" />
     </section>
-    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="birdStep" /></span>
+    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="3" /></span>
     <div :if="split" class="work pane sheet-pane" :class.away="looking"><Albums :tabs="false" /></div>
     <div :else class="work" :class.away="looking"><Workspace :footbar="false" :sourceTabs="true" /></div>
     <div class="selection"><SelectionBar /></div>
@@ -443,8 +435,10 @@
   @media (max-width: 960px) {
     .colibri-desktop, .colibri-desktop.side-open { grid-template-columns: 15rem minmax(0, 1fr); }
     /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
-       name (the bird is in the main area), and the main area's bird is half as wide, on the dots still. */
+       name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
     .logo { display: none; }
+    /* Its pixels .25rem: the dark ground's dots .75rem apart, every third pixel's centre still. */
     .main-bird { width: 7.5rem; }
+    .main { background-size: .75rem .75rem, 100% 100%; }
   }
 </style>
