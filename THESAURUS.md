@@ -160,5 +160,5 @@ panel above the tab bar.
 The mobile layout's panel above the tab bar, in three views whose song (cover, names, spectrum,
 transport, progress) never changes: the **bar**; the **queue** (dropped up: the song at the top,
 the played songs above, the next ones below); and the **song's details** (dropped up as far as
-they need: the song at the top, its facts, the artist and the lyrics under it, ♥, lyrics and queue
-at the bottom). Not a full player: there is no second transport.
+they need: the song at the top, its facts and the artist under it, swapped for the lyrics by the
+lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle). Not a full player: there is no second transport.
