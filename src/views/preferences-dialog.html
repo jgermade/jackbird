@@ -70,7 +70,7 @@
   const { loadSharing, shareWith, shareWithEveryone, sharing } = await import("../lib/sharing")
   const { loadDevices, loadPhoneOutput, output, setBitPerfect, setOutputDevice, setOutputKind, setOwnPlayer, soundingText } = await import("../lib/output")
   const { devicesFor, formatRate } = await import("../helpers/output")
-  const { formatTable } = await import("../helpers/format-table")
+  const { formatTable, offeredDevice } = await import("../helpers/format-table")
 
   // On Windows, starting with the system runs the service as the person: Windows asks for their password.
   const onWindows = /Windows/.test(navigator.userAgent)
@@ -197,7 +197,22 @@
   const chosenDevice = (): string => output.device ?? ""
   // What the device chosen takes, rate by depth, and where it is now (helpers/format-table.ts).
   const shownDevice = () => output.devices.find((device) => (output.device ? device.id === output.device : device.default))
-  const table = () => (output.kind === "embedded" ? null : formatTable(shownDevice(), output.sounding?.route ?? null))
+  // On a phone, the USB DAC: what Android says it takes bit-perfect, marked only while a song goes
+  // to it so (not through Android's mixer).
+  const phoneRoute = () => {
+    const route = output.sounding?.route ?? null
+    return route && (route.fidelity === "bit-perfect" || route.fidelity === "volume") ? route : null
+  }
+  const tableDevice = () => (output.phone ? (output.usb ? offeredDevice(output.offered, output.usb) : undefined) : shownDevice())
+  const table = () => {
+    if (output.phone) return formatTable(tableDevice(), phoneRoute())
+    return output.available && output.kind !== "embedded" ? formatTable(shownDevice(), output.sounding?.route ?? null) : null
+  }
+  const formatsHint = (): string => {
+    const at = table()?.at
+    if (at) return at.bits === null ? t("output.formatsAtRate") : t("output.formatsAt")
+    return output.phone && output.sounding ? t("output.formatsMixer") : t("output.formatsIdle")
+  }
   // What it is at changes as songs change it: read again while Sound is open, once per change.
   const followSounding = (() => {
     let last = ""
@@ -402,10 +417,24 @@
         <Field :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
           <Select id="output-device" :model="chosenDevice()" :options="deviceOptions()" @change="setOutputDevice($event.detail || null)" />
         </Field>
-        <!-- What it takes: each rate (a row) with each depth (a column); the one it is at now marked. -->
-        <div :if="table()" class="formats">
+        <p :if="output.fallback" class="hint">{{ t("output.fallback", { reason: output.fallback }) }}</p>
+      </section>
+      <section :if="output.phone" class="pref output">
+        <div class="text">
+          <h4 class="caps">{{ t("output.title") }}</h4>
+          <p>{{ t("output.phoneAbout") }}</p>
+          <p :if="soundingText()" class="state">{{ soundingText() }}</p>
+        </div>
+        <SlideSwitch :label="t('output.bitPerfect')" :model="output.bitPerfect" :disabled="!output.bitPerfectPossible" @change="setBitPerfect($event.detail)" />
+        <p class="hint">{{ output.bitPerfectPossible ? t("output.bitPerfectHint") : t("output.bitPerfectOld") }}</p>
+        <p :if="output.bitPerfectPossible" class="hint">{{ output.usb ? t("output.usb", { device: output.usb }) : t("output.noUsb") }}</p>
+        <SlideSwitch :label="t('output.ownPlayer')" :model="output.ownPlayer" @change="setOwnPlayer($event.detail)" />
+        <p class="hint">{{ t("output.ownPlayerHint") }}</p>
+      </section>
+        <!-- What the device takes (the desktop's chosen one, or the phone's USB DAC): each rate (a row) with each depth (a column); the one it is at now marked. -->
+        <section :if="table()" class="pref formats">
           <table>
-            <caption>{{ t("output.formats", { device: shownDevice()?.name.trim() ?? "" }) }}</caption>
+            <caption>{{ t("output.formats", { device: tableDevice()?.name.trim() ?? "" }) }}</caption>
             <thead><tr><th scope="col">{{ t("output.formatsRate") }}</th><th :each="bits in table().bits" :key="bits" scope="col" :class.now="isNow(table().at?.rate ?? -1, bits)">{{ t("output.formatsBits", { bits: String(bits) }) }}</th></tr></thead>
             <tbody>
               <tr :each="rate in table().rates" :key="rate" :class.now="isNow(rate, null)">
@@ -418,23 +447,8 @@
               </tr>
             </tbody>
           </table>
-          <p class="hint">{{ table().at ? (table().at.bits === null ? t("output.formatsAtRate") : t("output.formatsAt")) : t("output.formatsIdle") }}</p>
-        </div>
-        <p :if="output.fallback" class="hint">{{ t("output.fallback", { reason: output.fallback }) }}</p>
-      </section>
-      <section :if="output.phone" class="pref output">
-        <div class="text">
-          <h4 class="caps">{{ t("output.title") }}</h4>
-          <p>{{ t("output.phoneAbout") }}</p>
-          <p :if="soundingText()" class="state">{{ soundingText() }}</p>
-        </div>
-        <SlideSwitch :label="t('output.bitPerfect')" :model="output.bitPerfect" :disabled="!output.bitPerfectPossible" @change="setBitPerfect($event.detail)" />
-        <p class="hint">{{ output.bitPerfectPossible ? t("output.bitPerfectHint") : t("output.bitPerfectOld") }}</p>
-        <p :if="output.bitPerfectPossible" class="hint">{{ output.usb ? t("output.usb", { device: output.usb }) : t("output.noUsb") }}</p>
-        <p :if="output.bitPerfect && output.offered" class="hint">{{ t("output.offered", { formats: output.offered }) }}</p>
-        <SlideSwitch :label="t('output.ownPlayer')" :model="output.ownPlayer" @change="setOwnPlayer($event.detail)" />
-        <p class="hint">{{ t("output.ownPlayerHint") }}</p>
-      </section>
+          <p class="hint">{{ formatsHint() }}</p>
+        </section>
     </div>
     <div :if="section() === 'account'" class="prefs">
       <section class="pref account">

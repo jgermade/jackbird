@@ -35,3 +35,17 @@ export function formatTable(device: DeviceInfo | undefined, route: Route | null)
   const at = device.now ? { rate: device.now.rate, bits: device.now.bits } : playing;
   return { rates, bits, takes: (rate, depth) => taken.has(`${rate}/${depth}`), at: at && rates.includes(at.rate) ? at : null };
 }
+
+/**
+ * The USB DAC on a phone as a device of the table: what Android says it takes bit-perfect
+ * (`output.offered`, BitPerfect.kt's "24-bit/96.0, 16-bit/44.1, …": the sample and the rate in kHz).
+ * Floats are left out: Android's own, not the DAC's. Undefined when it says nothing of any depth.
+ */
+export function offeredDevice(offered: string, name: string): DeviceInfo | undefined {
+  const formats = offered
+    .split(",")
+    .map((one) => /^\s*(.+?)\s*\/\s*([\d.]+)\s*$/.exec(one))
+    .map((parts) => (parts ? { bits: sampleBits(parts[1]), rate: Math.round(Number(parts[2]) * 1000) } : null))
+    .filter((one): one is { bits: number; rate: number } => !!one && one.bits !== null && one.rate > 0);
+  return formats.length ? { id: name, name, default: true, modes: ["exclusive"], formats } : undefined;
+}
