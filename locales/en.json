@@ -991,5 +991,11 @@
   "colibri.fact.album": "Album",
   "colibri.fact.file": "File",
   "colibri.fact.place": "In the queue",
-  "colibri.ofQueue": "{position} of {total}"
+  "colibri.ofQueue": "{position} of {total}",
+  "colibri.place.mine": "My music",
+  "colibri.place.lists": "Lists",
+  "colibri.place.search": "Search",
+  "colibri.place.queue": "Queue",
+  "colibri.showQueue": "Show the queue",
+  "colibri.noCatalogue": "Open a catalogue in My music to see its lists."
 }

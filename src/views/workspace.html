@@ -1,4 +1,4 @@
-<script :setup lang="ts">
+<script :setup="{ footbar = true }: Props" lang="ts">
   // The body under the faceplate: the library pane and the album sheet. Side
   // by side on wider screens, each scrolling on its own. On phones each pane
   // fills the screen below the faceplate and they sit in a row that snaps:
@@ -6,11 +6,15 @@
   // faceplate (`ui.pane`) shows which one is in view and jumps to the other.
   // A footer, always at the bottom, holds the deck's keys (DeckKeys); on
   // phones the queue opens as a panel over the panes (QueuePanel), above it.
+  // `footbar` false leaves the footer out: Colibrí's layouts have their own
+  // player and keys.
   // Escape closes that panel, or else clears the selection when no dialog is
   // open. The panel
   // in view and both panes' scroll positions are kept for this tab when the
   // page goes away, and come back once a reload has reopened the roots. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (step 5).
+
+  type Props = { footbar?: boolean }
 
   const Library = await import("./library.html")
   const AlbumSheet = await import("./album-sheet.html")
@@ -305,7 +309,7 @@
     </div>
     <div :if="narrow && search.open" class="search-layer"><SearchPanel sheet /></div>
   </div>
-  <div class="footbar"><DeckKeys place="footer" /></div>
+  <div :if="footbar" class="footbar"><DeckKeys place="footer" /></div>
 </div>
 
 <style scoped>

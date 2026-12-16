@@ -34,19 +34,21 @@
   const { embedKind } = await import("../lib/platform")
   const { preferences } = await import("../lib/preferences")
   const { watchMedia } = await import("../lib/media")
-  // Colibrí's desktop (T2: views/colibri/desktop.html) in place of the faceplate and the workspace,
-  // on a screen wider than a phone's; fetched the first time the look is Colibrí there, so Deck's
-  // people never download it. A phone keeps Deck's layout, under Colibrí's tokens, until its own.
+  // Colibrí's layouts (T2: views/colibri/desktop.html, and views/colibri/phone.html on a screen as
+  // narrow as a phone's) in place of the faceplate and the workspace; each fetched the first time the
+  // look is Colibrí on such a screen, so Deck's people never download them.
   let wide: boolean = !matchMedia("(max-width: 720px)").matches
   $destroyed(watchMedia("(max-width: 720px)", (matches) => {
     wide = !matches
   }))
   let ColibriDesktop: unknown = null
-  const fetchColibri = (wanted: boolean) => {
-    if (wanted && !ColibriDesktop) void import("./colibri/desktop.html").then((one) => (ColibriDesktop = one))
+  let ColibriPhone: unknown = null
+  const fetchColibri = (wanted: boolean, desktop: boolean) => {
+    if (wanted && desktop && !ColibriDesktop) void import("./colibri/desktop.html").then((one) => (ColibriDesktop = one))
+    if (wanted && !desktop && !ColibriPhone) void import("./colibri/phone.html").then((one) => (ColibriPhone = one))
   }
-  $: colibri = preferences.look === "colibri" && wide
-  $: fetchColibri(colibri)
+  $: colibri = preferences.look === "colibri"
+  $: fetchColibri(colibri, wide)
   // Embedded in the landing page: the app in a window, its compact player in front of it over the
   // window's bottom left corner, one player behind both; the page itself see-through. As the
   // landing page's phone (`?embed=phone`), the app alone, as a phone draws it, filling the frame.
@@ -120,7 +122,8 @@
   <div :if="small" class="body"><Compact /></div>
   <!-- Hidden, not dropped, while compact: the library keeps its place and its scroll. -->
   <div :if="embed" class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-  <div :if="colibri && ColibriDesktop" class="body colibri" :class.gone="small"><ColibriDesktop /></div>
+  <div :if="colibri && wide && ColibriDesktop" class="body colibri" :class.gone="small"><ColibriDesktop /></div>
+  <div :if="colibri && !wide && ColibriPhone" class="body colibri" :class.gone="small"><ColibriPhone /></div>
   <div :if="!colibri" class="top" :class.gone="small"><Faceplate /></div>
   <div :if="!colibri" class="body" :class.gone="small"><Workspace /></div>
   <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip'" /></div>
