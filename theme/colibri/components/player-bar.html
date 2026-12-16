@@ -93,7 +93,7 @@
   <div class="now">
     <button type="button" class="open" :aria-label="side === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
             :aria-expanded="side === 'details' ? 'true' : 'false'" @click="$emit('open')">
-      <Cover :src="cover" :name="title" size="md" />
+      <Cover :src="cover" :name="title" size="md" flat />
       <span class="names">
         <span class="title">{{ title }}</span>
         <span class="artist">{{ artist }}</span>

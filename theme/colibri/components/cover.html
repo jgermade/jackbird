@@ -1,4 +1,4 @@
-<script :setup="{ src = '', name = '', size = 'md', round = false }: Props" lang="ts">
+<script :setup="{ src = '', name = '', size = 'md', round = false, flat = false }: Props" lang="ts">
   // A cover (or an artist's picture): the image when there is one, else a tile of the name's
   // initial on the chip's grey, never an empty box. Square with rounded corners, or a circle
   // (`round`, an artist). `size`: `sm` (a row, the mini player), `md` (the player bar), `lg` (an
@@ -6,18 +6,20 @@
   //
   //   <Cover :src="album.cover" :name="album.title" size="lg" />
   //
+  // `flat` drops its shadow (the desktop's player bar, the owner, 2026-12-17).
+  //
   // Decorative: the title beside it says what it is (`alt` is empty).
   //
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { src?: string; name?: string; size?: "sm" | "md" | "lg" | "fill"; round?: boolean | "" }
+  type Props = { src?: string; name?: string; size?: "sm" | "md" | "lg" | "fill"; round?: boolean | ""; flat?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "♪").toUpperCase()
 </script>
 
-<span class="cover" :class="`size-${size}`" :class.round="flag(round)">
+<span class="cover" :class="`size-${size}`" :class.round="flag(round)" :class.flat="flag(flat)">
   <img :if="src" :src="src" alt="" loading="lazy" decoding="async" />
   <span :else class="initial" aria-hidden="true">{{ initial }}</span>
 </span>
@@ -37,6 +39,7 @@
   }
   .size-sm { --side: 2.5rem; border-radius: var(--mm-radius-key); box-shadow: none; }
   .size-lg { --side: 9rem; border-radius: var(--mm-radius-lg); }
+  .flat { box-shadow: none; }
   .size-fill { --side: 100%; border-radius: var(--mm-radius-lg); }
   .round { border-radius: var(--mm-radius-full); }
   img { width: 100%; height: 100%; object-fit: cover; }

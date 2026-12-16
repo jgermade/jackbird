@@ -80,8 +80,15 @@
      the sidebar of glass over the ground and the cards of glass; in dark (the owner, 2026-12-16),
      the sidebar on the ground, the main area lighter and its cards darker than it. */
   --mm-sidebar: var(--mm-glass);
-  --mm-main: transparent;
-  --mm-main-fine: transparent;
+  /* The same grid of dots as in dark, in a faint dark over the ground (the owner, 2026-12-17: tried in
+     light): one every second pixel of the bird, .75rem apart (.5rem, smaller, under 960px). The
+     second layer is empty: the main area positions two. */
+  --mm-main:
+    radial-gradient(circle at 75% 75%, rgba(0, 0, 0, .09) .75px, transparent 1.125px) 0 0 / .75rem .75rem,
+    linear-gradient(transparent, transparent);
+  --mm-main-fine:
+    radial-gradient(circle at 75% 75%, rgba(0, 0, 0, .09) .5px, transparent .75px) 0 0 / .5rem .5rem,
+    linear-gradient(transparent, transparent);
   --mm-main-card: var(--mm-glass);
   --mm-main-card-shadow: var(--mm-shadow-md);
   /* Thinner, so what scrolls under the mini player shows through its blur. */
