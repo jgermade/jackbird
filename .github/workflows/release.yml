@@ -174,9 +174,9 @@ jobs:
   # page (scripts/build-landing.mjs) with screenshots taken on the build (scripts/screenshots.cjs),
   # the build as its demo in demo/ with the sample music beside it (samples/), and the design
   # systems, Deck's at theme/default/ (design/ leads there too) and Colibrí's at theme/colibri/
-  # (scripts/place-design.mjs). Attached as <repo>-vX.Y.Z-pages.zip, for deploy.yml to publish as it is; the screenshots also on their own
-  # (screenshot-*.png), for the README (releases/latest/download/…). After the release, so a
-  # failure here never holds it back.
+  # (scripts/place-design.mjs). Attached as <repo>-vX.Y.Z-pages.zip, for deploy.yml to publish as
+  # it is; the screenshots also on their own (screenshot-*.png), for the README
+  # (releases/latest/download/…). After the release, so a failure here never holds it back.
   pages:
     name: Pages site
     needs: [version, release]
