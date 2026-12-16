@@ -206,7 +206,7 @@
   <div class="screen">
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" /></div>
     <div :elseif="place === 'mine'" class="home">
-      <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
+      <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="2" /></span>
       <div class="cards">
         <CatalogueCard :each="root in library.roots" :key="root.id" :kind="kindOf(root)" :name="root.label" :count="countOf(root)"
                        :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId"
@@ -278,11 +278,18 @@
     padding-top: var(--mm-safe-top, 0px);
     background: var(--mm-ground);
   }
-  .screen { position: relative; min-height: 0; overflow: hidden; }
+  /* The screen's room as the desktop's main area (the owner, 2026-12-17): its ground (`--mm-main`,
+     in dark lighter toward the bottom right under the dots) and its cards (`--mm-main-card`, their
+     shadow). The dots anchored at the home bird's corner, one on every second pixel's centre; the
+     workspace's own grounds give way to it. */
+  .screen { position: relative; min-height: 0; overflow: hidden; background: var(--mm-main); }
+  .screen { background-position: right var(--mm-space-4) bottom var(--mm-space-6), 0 0; --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
+  .work { --mm-bg: transparent; --mm-sheet: transparent; }
   .work { height: 100%; min-height: 0; }
   /* The catalogues, and the bird hovering under them, darting about the screen's room. */
   .home { position: relative; isolation: isolate; height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
-  .home-bird { position: absolute; z-index: -1; right: var(--mm-space-4); bottom: var(--mm-space-6); width: 55%; pointer-events: none; }
+  /* 30 pixels of .375rem, as the desktop's: on the dots. */
+  .home-bird { position: absolute; z-index: -1; right: var(--mm-space-4); bottom: var(--mm-space-6); width: 11.25rem; pointer-events: none; }
   .cards { display: grid; gap: var(--mm-space-3); }
   .nothing { height: 100%; }
   .search { display: grid; align-content: start; gap: var(--mm-space-3); height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }

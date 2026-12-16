@@ -412,6 +412,8 @@
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
     transition: background-color .3s ease;
+    /* It rises from the bottom when it first appears, a song begun (the owner, 2026-12-17). */
+    animation: player-in .32s var(--mm-ease);
     /* A surface pulled and scrolled by hand: a drag does not select its text. */
     user-select: none;
     -webkit-user-select: none;
@@ -459,5 +461,6 @@
   /* On a narrow phone the names come before the spectrum, which goes. */
   @container (max-width: 19rem) { .spectrum { display: none; } }
 
-  @media (prefers-reduced-motion: reduce) { .phone-player { transition: none; } }
+  @keyframes player-in { from { transform: translateY(100%); } }
+  @media (prefers-reduced-motion: reduce) { .phone-player { transition: none; animation: none; } }
 </style>

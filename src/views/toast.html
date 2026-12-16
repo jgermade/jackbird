@@ -4,9 +4,9 @@
   //
   // Over it, floating as it does, in either look, the library's notices (the owner, 2026-12-17:
   // always floating, never in a list's room): the session coming back, an error and a word
-  // (lib/library.ts), each until the next one or its ×.
+  // (lib/library.ts): an error until the next one or its ×, a word for a while (or its ×).
   //
-  // At the right and as wide always (20rem, less on a phone): `place` "top" under Deck's top (how
+  // At the right and as wide always (20rem; on a phone across it, within the app's margin): `place` "top" under Deck's top (how
   // far down it ends in --toast-top, views/app.html), "bottom" over Colibrí's player (--toast-lift)
   // (the owner, 2026-12-17).
   type Props = { place?: "top" | "bottom" }
@@ -14,6 +14,16 @@
   const { library } = await import("../lib/library")
   const { t } = await import("../lib/i18n")
   const Reel = await import("./look-busy.html")
+  // A word (not an error) goes by itself after a while, as a toast does, so it does not stay over
+  // the keys under it (the owner, 2026-12-17: the notices float now); an error stays until its ×.
+  const WORD_MS = 8000
+  let wordTimer = 0
+  const keepWord = (word: string | null): void => {
+    clearTimeout(wordTimer)
+    if (word) wordTimer = window.setTimeout(() => { if (library.infoMessage === word) library.infoMessage = null }, WORD_MS)
+  }
+  $: keepWord(library.infoMessage)
+  $destroyed(() => clearTimeout(wordTimer))
 </script>
 
 <div class="toasts" :class="place === 'top' ? 'at-top' : 'at-bottom'">
@@ -72,5 +82,7 @@
   @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   /* A phone's keys are at the bottom: over them. */
+  /* On a phone, across it within the app's margin (the owner, 2026-12-17). */
+  @media (max-width: 720px) { .toasts { left: var(--mm-space-4); width: auto; } }
   @media (max-width: 720px) { .at-bottom { bottom: calc(var(--toast-lift, 5.5rem) + env(safe-area-inset-bottom, 0px)); } }
 </style>
