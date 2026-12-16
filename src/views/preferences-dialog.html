@@ -434,11 +434,11 @@
           <p>{{ t("preferences.discogsAbout") }}</p>
         </div>
         <div class="row">
-          <Field :label="t('preferences.discogsField')" control="discogs-token">
+          <Field caps :label="t('preferences.discogsField')" control="discogs-token">
             <TextInput id="discogs-token" type="password" autocomplete="off" :model="discogsDraft" @input="discogsDraft = $event.detail" />
           </Field>
-          <Key :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
-          <Key :if="discogs.token" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
+          <Key flat :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
+          <Key flat :if="discogs.token" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
         </div>
       </section>
     </div>
@@ -454,7 +454,7 @@
             <MiniTransition :way="item.value" :mark="item.value === 'normal' ? t('transition.pauseMark') : item.value === 'gapless' ? t('transition.seamMark') : ''" />
           </ChoiceCard>
         </div>
-        <Field :if="preferences.transition === 'crossfade'" :label="t('transition.seconds')" control="crossfade-seconds">
+        <Field caps :if="preferences.transition === 'crossfade'" :label="t('transition.seconds')" control="crossfade-seconds">
           <Select id="crossfade-seconds" :model="fadeLength()" :options="fadeLengths()" @change="setCrossfadeSeconds(Number($event.detail))" />
         </Field>
         <p :if="preferences.transition !== 'normal' && output.available && output.kind !== 'embedded'" class="hint">{{ t("transition.nativeLimits") }}</p>
@@ -475,7 +475,7 @@
           </div>
           <p class="hint">{{ t("output.kindHint") }}</p>
         </div>
-        <Field :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
+        <Field caps :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
           <Select id="output-device" :model="chosenDevice()" :options="deviceOptions()" @change="setOutputDevice($event.detail || null)" />
         </Field>
         <p :if="output.fallback" class="hint">{{ t("output.fallback", { reason: output.fallback }) }}</p>
@@ -522,11 +522,11 @@
             <p class="who-meta"><span class="role-pill">{{ role(account.me?.role ?? "listener") }}</span><span :if="account.me?.email" class="who-email">{{ account.me?.email }}</span></p>
           </div>
           <div class="who-keys">
-            <Key size="sm" :pressed="editing" @click="toggleEditing()">
+            <Key flat size="sm" :pressed="editing" @click="toggleEditing()">
               <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" /></svg>
               <span>{{ t("account.edit") }}</span>
             </Key>
-            <Key :if="account.signin" size="sm" popup="dialog" @click="sessionsOpen = true">
+            <Key flat :if="account.signin" size="sm" popup="dialog" @click="sessionsOpen = true">
               <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
               <span>{{ t("account.sessionsShort", { count: String(account.sessions.length) }) }}</span>
             </Key>
@@ -534,28 +534,28 @@
           <!-- Editing: the name and the address; a new address, with sign-in on, waits for the code sent to it. -->
           <div :if="editing && !account.newEmail" class="who-edit">
             <div class="row">
-              <Field :label="t('account.name')" control="account-name">
+              <Field caps :label="t('account.name')" control="account-name">
                 <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
               </Field>
             </div>
             <div class="row">
-              <Field :label="t('account.emailField')" control="account-email">
+              <Field caps :label="t('account.emailField')" control="account-email">
                 <TextInput id="account-email" type="email" autocomplete="email" :model="myEmail" @input="myEmail = $event.detail" />
               </Field>
             </div>
             <div class="keys-row">
-              <Key :disabled="account.busy || !editChanged()" @click="saveEdit()">{{ t("account.saveName") }}</Key>
-              <Key variant="ghost" @click="toggleEditing()">{{ t("account.cancel") }}</Key>
+              <Key flat :disabled="account.busy || !editChanged()" @click="saveEdit()">{{ t("account.saveName") }}</Key>
+              <Key flat variant="ghost" @click="toggleEditing()">{{ t("account.cancel") }}</Key>
             </div>
           </div>
           <div :if="account.newEmail" class="who-edit">
             <p class="hint">{{ t("account.emailCodeSent", { email: account.newEmail }) }}</p>
             <div class="row">
-              <Field :label="t('account.code')" control="account-email-code">
+              <Field caps :label="t('account.code')" control="account-email-code">
                 <TextInput id="account-email-code" inputmode="numeric" autocomplete="one-time-code" :model="emailCode" @input="emailCode = $event.detail" />
               </Field>
-              <Key :disabled="account.busy || emailCode.trim().length < 6" @click="confirmEmail()">{{ t("account.confirmEmail") }}</Key>
-              <Key variant="ghost" @click="giveUpEmail()">{{ t("account.cancel") }}</Key>
+              <Key flat :disabled="account.busy || emailCode.trim().length < 6" @click="confirmEmail()">{{ t("account.confirmEmail") }}</Key>
+              <Key flat variant="ghost" @click="giveUpEmail()">{{ t("account.cancel") }}</Key>
             </div>
           </div>
         </div>
@@ -573,14 +573,14 @@
             <li :each="passkey in account.passkeys" :key="passkey.id">
               <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8a2.5 2.5 0 0 1 5 0M3.5 9V8a4.5 4.5 0 0 1 9 0v1.5M7 10V8a1 1 0 0 1 2 0v3.5M8 8v5" /></svg>
               <span class="label">{{ passkey.name }}<small :if="passkeyAbout(passkey)"> · {{ passkeyAbout(passkey) }}</small></span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
             </li>
           </ul>
           <div :if="passkeysHere()" class="row">
-            <Field :label="t('account.passkeyName')" control="passkey-name">
+            <Field caps :label="t('account.passkeyName')" control="passkey-name">
               <TextInput id="passkey-name" :model="passkeyName" @input="passkeyName = $event.detail" />
             </Field>
-            <Key :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
+            <Key flat :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
           </div>
           <p :else class="hint">{{ t("account.passkeySecure") }}</p>
         </div>
@@ -588,7 +588,7 @@
           <ul class="items">
             <li :each="session in account.sessions" :key="session.id">
               <span class="label" :title="session.agent">{{ describeAgent(session.agent, t("account.on")) || "—" }}<small> · {{ t("account.sessionSeen", { date: when(session.seen) }) }}</small></span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="endSession(session.id)">{{ t("account.endSession") }}</Key>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="endSession(session.id)">{{ t("account.endSession") }}</Key>
             </li>
           </ul>
         </SubModal>
@@ -606,19 +606,19 @@
             <li :each="key in account.keys" :key="key.id">
               <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="8" r="2.75" /><path d="M7.75 8H14M12 8v2.25M14 8v1.75" /></svg>
               <span class="label">{{ key.name }}<small :if="key.used"> · {{ t("account.sessionSeen", { date: when(key.used ?? 0) }) }}</small></span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="removeKey(key.id)">{{ t("account.remove") }}</Key>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="removeKey(key.id)">{{ t("account.remove") }}</Key>
             </li>
           </ul>
           <p :if="account.newKey" class="state secret">{{ t("account.newKey", { key: account.newKey }) }}</p>
           <div class="row">
-            <Field :label="t('account.keyName')" control="key-name">
+            <Field caps :label="t('account.keyName')" control="key-name">
               <TextInput id="key-name" :model="keyName" @input="keyName = $event.detail" />
             </Field>
-            <Key :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
+            <Key flat :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
           </div>
         </div>
         <div :if="account.signin || (account.profiles?.length ?? 0) > 1" class="keys sign-out">
-          <Key variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
+          <Key flat variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
         </div>
       </section>
     </div>
@@ -682,9 +682,9 @@
             <p class="svc-meta">{{ stateText() }}</p>
           </div>
           <div :if="serviceState.status?.installed" class="svc-keys">
-            <Key :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.updateTo", { version: serviceState.status?.binaryVersion ?? "" }) }}</Key>
-            <Key :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
-            <Key variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
+            <Key flat :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.updateTo", { version: serviceState.status?.binaryVersion ?? "" }) }}</Key>
+            <Key flat :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
+            <Key flat variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
           </div>
         </div>
         <p :if="serviceState.error" class="failure">{{ serviceState.error }}</p>
@@ -699,10 +699,10 @@
             </ChoiceRow>
           </div>
           <p :if="withSystem" class="hint">{{ t("service.adminOnce") }}</p>
-          <Field :if="withSystem && onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
+          <Field caps :if="withSystem && onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
             <TextInput id="service-password" type="password" autocomplete="current-password" :model="password" @input="password = $event.detail" />
           </Field>
-          <div class="keys-row"><Key variant="primary" :disabled="serviceState.busy || (withSystem && onWindows && !password)" @click="installService(withSystem, withSystem ? password : undefined)">{{ t("service.install") }}</Key></div>
+          <div class="keys-row"><Key flat variant="primary" :disabled="serviceState.busy || (withSystem && onWindows && !password)" @click="installService(withSystem, withSystem ? password : undefined)">{{ t("service.install") }}</Key></div>
         </div>
       </section>
     </div>
