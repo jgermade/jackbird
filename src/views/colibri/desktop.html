@@ -33,6 +33,7 @@
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
+  const { clearSelection } = await import("../../lib/workspace")
   const { dragEntered, dragExited, dragMoved, dropped } = await import("../../lib/dropping")
   const { addTarget, openImport } = await import("../../lib/importing")
   const { locatePlaying } = await import("../../lib/ipod-info")
@@ -71,6 +72,16 @@
   // the sidebar and its sheet (Deck's, until T3) the main area; before that, the workspace's own
   // opening and welcome.
   $: split = !!library.activeRootId
+
+  // Escape, no dialog open: the side panel closes, or else the tracks chosen are let go (as Deck's
+  // workspace does, which is not here while the catalogue is split between the sidebar and the main).
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], :popover-open")) return
+    if (side !== "none") side = "none"
+    else if (split) clearSelection()
+  }
+  window.addEventListener("keydown", escape)
+  $destroyed(() => window.removeEventListener("keydown", escape))
 
   $: current = nowPlaying.value
   $: entries = queueEntries.value.data
