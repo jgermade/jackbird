@@ -5,9 +5,8 @@
   // tick at the seam; crossfade: they overlap, the first fading out as the next fades in. `mark`
   // names the pause or the seam over it ("Pause", "Seamless"); crossfade has none.
   //
-  // While ChoiceCard says so (`--play`) a playhead crosses it, what it has played full and what is
-  // ahead of it pale; at rest it stands halfway (on gapless' seam). Still, and all full, with
-  // reduced motion. In the tokens of the look and tone in use.
+  // Still, as the owner's mock-up draws it (2026-12-16: no playhead). In the tokens of the look and
+  // tone in use.
   //
   // Both looks' Preferences show it (src/components/: imports nothing). See
   // RECORD/2026-12-15.colibri-theme.WIP.md (the owner's mock-up, 2026-12-16).
@@ -25,11 +24,10 @@
     <span :if="mark" class="mark-word">{{ mark }}</span>
     <i class="mark-sign"></i>
   </span>
-  <span class="lane">
+  <span class="lane"><span class="songs">
     <span class="song ending"><i :each="bar in ENDING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
     <span class="song starting"><i :each="bar in STARTING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
-    <i class="ahead"></i>
-  </span>
+  </span></span>
 </span>
 
 <style scoped>
@@ -53,12 +51,13 @@
   .gapless .mark-sign { width: 1px; height: 22%; background: var(--mm-fg-subtle); }
   .crossfade .mark-sign { display: none; }
 
-  /* The lane: the songs standing on its line. */
-  .lane { position: relative; border-bottom: 1px solid var(--mm-fg); }
+  /* The lane: the songs standing on its line, which runs a little past them at both ends. */
+  .lane { position: relative; margin: 0 -4%; border-bottom: 1px solid var(--mm-fg); }
+  .songs { position: absolute; inset: 0 4%; }
   .song { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; }
-  .song i { width: 3px; border-radius: 1px 1px 0 0; background: var(--ink); }
+  .song i { width: calc(100% / 17 * .5); border-radius: 2px 2px 0 0; background: var(--ink); }
   .ending { --ink: var(--mm-accent); left: 0; }
-  .starting { --ink: var(--mm-fg-muted); right: 0; }
+  .starting { --ink: color-mix(in srgb, var(--mm-fg) 70%, var(--mm-surface)); right: 0; }
   .normal .ending { width: 42%; }
   .normal .starting { width: 42%; }
   .gapless .ending { width: 49%; }
@@ -66,24 +65,4 @@
   .crossfade .ending { width: 62%; -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent); mask-image: linear-gradient(90deg, #000 62%, transparent); }
   .crossfade .starting { width: 62%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%); }
 
-  /* What is still ahead of the playhead, paled; its left edge is the playhead. */
-  .ahead {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 50%;
-    border-left: 1px solid var(--mm-fg);
-    background: color-mix(in srgb, var(--mm-surface) 60%, transparent);
-    animation-name: cross;
-    animation-duration: 6s;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-    animation-delay: -3s;
-    animation-play-state: var(--play, paused);
-  }
-  @keyframes cross { from { left: 0; } to { left: 100%; } }
-  @media (prefers-reduced-motion: reduce) {
-    .ahead { display: none; }
-  }
 </style>
