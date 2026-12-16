@@ -1061,5 +1061,12 @@
   "colibri.upTo": "Back to {name}",
   "colibri.folders": "Folders",
   "colibri.asGrid": "Show as a grid",
+  "colibri.emptyRoot": "No songs here yet",
+  "colibri.emptyRootBody": "jackbird found no music in {name}. Look again once it has some, or open another catalogue.",
+  "colibri.rescanSub": "Read the catalogue again",
+  "colibri.openSub": "A folder, an iPod or a server",
+  "colibri.emptyView": "Nothing to show here",
+  "colibri.emptyViewBody": "This view, or this folder, has no songs.",
+  "colibri.wholeCatalogue": "Show the whole catalogue",
   "colibri.asList": "Show as a list"
 }

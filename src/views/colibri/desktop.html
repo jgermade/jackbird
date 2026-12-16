@@ -334,7 +334,8 @@
         <NavRow :each="row in navRows()" :key="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
                 :round="!!row.round" :active="row.key === litKey()" @choose="setCurrentRow(row.key)" />
       </div>
-      <p :if="shown() && shown().tracks.length === 0" class="nav-empty">{{ busy() ? t("tree.loadingLibrary") : t("tree.empty") }}</p>
+      <!-- Empty and read: the sheet says so (and what to do); the sidebar only says while it reads. -->
+      <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
     </div>
     <div :if="split && (library.restoring || library.errorMessage || library.infoMessage)" class="notices">
       <p :if="library.restoring" class="notice" role="status">{{ t("library.restoring") }}</p>

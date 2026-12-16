@@ -20,6 +20,7 @@
   const FolderRow = await import("../../../theme/colibri/components/folder-row.html")
   const Cover = await import("../../../theme/colibri/components/cover.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const ActionRow = await import("../../components/action-row.html")
   const TrackRow = await import("../../../theme/colibri/components/track-row.html")
   const Menu = await import("../../../theme/default/components/menu.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
@@ -33,6 +34,8 @@
   const { showsServerSheet } = await import("../../lib/server-details")
   const { artistName, artistOfKey } = await import("../../helpers/views")
   const { codecLabel } = await import("../../helpers/formats")
+  const { rescanRoot } = await import("../../lib/roots")
+  const { openAdding } = await import("../../lib/adding")
   const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
   const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, playFromList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, goToGroup, setView, treeLevels, treeRows } = await import("../../lib/workspace")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../../lib/storage")
@@ -58,7 +61,7 @@
   const listing = (): boolean => (root()?.view ?? "files") === "playlists"
   const ours = (): boolean => {
     const shown = root()
-    return !!shown && !showsIpodSheet(shown) && !showsServerSheet(shown) && (listing() || scope().tracks.length > 0)
+    return !!shown && !showsIpodSheet(shown) && !showsServerSheet(shown)
   }
 
   const isChosen = (track: Track): boolean => !!root()?.selectedTrackIds.includes(track.id)
@@ -321,6 +324,11 @@
       return id ? seen.byId.get(id) : undefined
     }
   })()
+  // Nothing to show (Deck's sheet asked to pick something in its tree): a catalogue with no songs
+  // at all says so, with a key to look again and one to open another; a view or a folder with
+  // nothing in it (and no folders under it), a key to the whole catalogue.
+  const emptyRoot = (): boolean => (root()?.tracks.length ?? 0) === 0
+  const nothingHere = (): boolean => !listing() && scope().tracks.length === 0 && !(view() === "files" && foldersHere().length > 0)
   const playShown = () => {
     const shown = detailPlayList()
     playTrackIds(shown.trackIds, shown.label)
@@ -351,7 +359,7 @@
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </ArtistHead>
       <h2 :if="!shownArtist()">{{ sheetName() }}</h2>
-      <div :if="!shownArtist()" class="keys">
+      <div :if="!shownArtist() && !nothingHere()" class="keys">
         <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
           <span>{{ t("lists.playAll") }}</span>
@@ -368,8 +376,20 @@
       <FolderRow :each="folder in foldersHere()" :key="folder.path" kind="folder" :name="folder.name" :meta="folderMeta(folder)" @open="openFolder(folder)" />
     </nav>
 
+    <!-- Nothing to show: an empty catalogue, or a view or a folder with nothing in it. -->
+    <div :if="nothingHere()" class="empty">
+      <span class="empty-tile" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path :d="emptyRoot() ? ICONS.library : ICONS.song" /></svg></span>
+      <h3>{{ emptyRoot() ? t("colibri.emptyRoot") : t("colibri.emptyView") }}</h3>
+      <p>{{ emptyRoot() ? t("colibri.emptyRootBody", { name: root()?.label ?? "" }) : t("colibri.emptyViewBody") }}</p>
+      <div class="empty-actions">
+        <ActionRow :if="emptyRoot()" :label="t('library.rescan')" :sub="t('colibri.rescanSub')" primary @click="rescanRoot(root().id)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.6" /><path d="M20 5v6h-6" /></svg></ActionRow>
+        <ActionRow :if="emptyRoot()" :label="t('colibri.openCatalogue')" :sub="t('colibri.openSub')" @click="openAdding()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg></ActionRow>
+        <ActionRow :if="!emptyRoot()" :label="t('colibri.wholeCatalogue')" :sub="root()?.label ?? ''" primary @click="showWhole()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10" /></svg></ActionRow>
+      </div>
+    </div>
+
     <!-- The whole list as a grid: a row of tiles at a time. -->
-    <div :if="gridShown()" class="grid">
+    <div :elseif="gridShown()" class="grid">
       <div :each="row in gridRows()" :key="row.key" :window="gridRowPx()" class="grid-row" :style="`grid-template-columns: repeat(${columns()}, minmax(0, 1fr)); height: ${gridRowPx()}px`">
         <AlbumTile :each="album in row.albums" :key="album.key" :title="album.title" :artist="album.artist || t('album.unknownArtist')" :cover="coverSrc(album.coverDataUrl) ?? ''"
                    :meta="album.year" :playLabel="t('lists.playLabel', { name: album.title })" @open="openAlbum(album)" @play="playTrackIds(idsOf(album), album.title)" />
@@ -513,6 +533,13 @@
   .list-tile { grid-area: cover; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
   .list-tile svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
   .list-tile.liked { background: var(--mm-accent-soft); color: var(--mm-accent); }
+  /* Nothing to show: a tile, a heading, a line, and the rows of what to do, in a narrow column. */
+  .empty { display: grid; justify-items: center; gap: var(--mm-space-3); width: 100%; max-width: 28rem; margin: var(--mm-space-6) auto 0; text-align: center; }
+  .empty-tile { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: var(--mm-radius-lg); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .empty-tile svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .empty h3 { font-size: var(--mm-text-lg); }
+  .empty p { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); text-wrap: balance; }
+  .empty-actions { display: grid; gap: var(--mm-space-2); justify-self: stretch; margin-top: var(--mm-space-2); text-align: left; }
   .album.list.alone { grid-template-columns: minmax(0, 1fr); grid-template-areas: "discs"; }
   .list-empty { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   .who { grid-area: who; display: grid; gap: var(--mm-space-2); min-width: 0; }

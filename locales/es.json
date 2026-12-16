@@ -1061,5 +1061,12 @@
   "colibri.upTo": "Volver a {name}",
   "colibri.folders": "Carpetas",
   "colibri.asGrid": "Ver en cuadrícula",
+  "colibri.emptyRoot": "Aún no hay canciones",
+  "colibri.emptyRootBody": "jackbird no ha encontrado música en {name}. Vuelve a mirar cuando tenga, o abre otro catálogo.",
+  "colibri.rescanSub": "Volver a leer el catálogo",
+  "colibri.openSub": "Una carpeta, un iPod o un servidor",
+  "colibri.emptyView": "Aquí no hay nada que mostrar",
+  "colibri.emptyViewBody": "Esta vista, o esta carpeta, no tiene canciones.",
+  "colibri.wholeCatalogue": "Ver todo el catálogo",
   "colibri.asList": "Ver en lista"
 }
