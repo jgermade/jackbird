@@ -6,6 +6,8 @@
   position = 0,
   duration = 0,
   spectrum = null,
+  spectrumLook = 'segments',
+  peaks = null,
   place = 'bar',
   view = 'bar',
   labels = {}
@@ -57,6 +59,8 @@
     position?: number
     duration?: number
     spectrum?: ((bands: number) => number[] | null) | null
+    spectrumLook?: "segments" | "lines"
+    peaks?: { hold: number; speed: number } | null
     place?: "bar" | "edge"
     view?: View
     labels?: Labels
@@ -375,7 +379,7 @@
           <span class="artist">{{ artist }}</span>
         </span>
       </button>
-      <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
+      <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" :look="spectrumLook" :peaks="peaks" /></span>
       <span class="keys">
         <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
         <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />

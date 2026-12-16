@@ -29,6 +29,8 @@
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
   const { library } = await import("../../lib/library")
+  const { peakMotion } = await import("../../helpers/spectrum")
+  const { preferences } = await import("../../lib/preferences")
   const { closeRoot, selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
@@ -222,7 +224,7 @@
   <div class="foot">
     <div :if="view === 'bar'" class="selection"><SelectionBar /></div>
     <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
-                 :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" place="bar" :view="view" :labels="LABELS"
+                 :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" place="bar" :view="view" :labels="LABELS"
                  @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
       <template :slot.played>
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>

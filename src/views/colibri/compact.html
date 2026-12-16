@@ -14,6 +14,8 @@
   const { can } = await import("../../lib/account")
   const { compact, compactKeys, dragWindow, leaveCompact, setCompactList, setOnTop } = await import("../../lib/compact")
   const { library } = await import("../../lib/library")
+  const { peakMotion } = await import("../../helpers/spectrum")
+  const { preferences } = await import("../../lib/preferences")
   const { playback } = await import("../../lib/playback")
   const { isEmbed } = await import("../../lib/platform")
   const { next, nowPlaying, playAt, previous, queueEntries, readSpectrum, togglePlay } = await import("../../lib/player")
@@ -59,7 +61,7 @@
 
 <section class="colibri-compact" :class.window="compact.mode === 'window'" :aria-label="t('compact.label')" @pointerdown="dragWindow($event)">
   <MiniPlayer :title="current?.title ?? ''" :artist="playback.error || (current?.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
-              :progress="playback.duration > 0 ? playback.position / playback.duration : 0" :spectrum="readSpectrum" :liked="liked()"
+              :progress="playback.duration > 0 ? playback.position / playback.duration : 0" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" :liked="liked()"
               :listed="compact.list" :back="back" :onTop="compact.mode === 'window' ? compact.onTop : null" :labels="LABELS"
               @open="goBack()" @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()"
               @queue="setCompactList(!compact.list)" @back="goBack()" @onTop="setOnTop(!compact.onTop)">

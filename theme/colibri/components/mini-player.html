@@ -5,6 +5,8 @@
   playing = false,
   progress = 0,
   spectrum = null,
+  spectrumLook = 'segments',
+  peaks = null,
   liked = null,
   listed = false,
   back = false,
@@ -47,6 +49,8 @@
     playing?: boolean | ""
     progress?: number
     spectrum?: ((bands: number) => number[] | null) | null
+    spectrumLook?: "segments" | "lines"
+    peaks?: { hold: number; speed: number } | null
     liked?: boolean | "" | null
     listed?: boolean | ""
     back?: boolean | ""
@@ -105,7 +109,7 @@
       <IconKey :if="flag(back)" :icon="ICONS.expand" size="sm" :label="say('back', 'Back to the full view')" @click="$emit('back')" />
       <IconKey :if="pins" :icon="ICONS.pin" size="sm" :label="say('onTop', 'Always on top')" :pressed="flag(onTop)" @click="$emit('onTop')" />
     </span>
-    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="12" :rows="6" /></span>
+    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="12" :rows="6" :look="spectrumLook" :peaks="peaks" /></span>
     <span class="side end">
       <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
       <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="isListed" @click="$emit('queue')" />

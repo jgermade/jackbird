@@ -38,6 +38,7 @@
   const MiniFloat = await import("../components/mini-float.html")
   const MiniOutput = await import("../components/mini-output.html")
   const Spectrum = await import("../../theme/default/components/spectrum.html")
+  const DotSpectrum = await import("../../theme/colibri/components/dot-spectrum.html")
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
@@ -338,15 +339,19 @@
           </ChoiceCard>
         </div>
       </section>
-      <!-- The display spectrum's look and how its peaks fall (helpers/spectrum.ts). -->
+      <!-- The spectrum's look and how its peaks fall (helpers/spectrum.ts): Deck's display, Colibrí's dots. -->
       <section class="pref density">
         <div class="text">
           <h4 class="caps">{{ t("preferences.spectrum") }}</h4>
           <p>{{ t("preferences.spectrumHint") }}</p>
         </div>
         <!-- The display, small, playing a made-up song with the look and the fall chosen. -->
-        <div class="spectrum-preview" aria-hidden="true">
+        <div :if="preferences.look !== 'colibri'" class="spectrum-preview" aria-hidden="true">
           <Spectrum :source="madeUpSong" :bands="PREVIEW_BANDS" :active="previewing" :look="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" />
+        </div>
+        <!-- In Colibrí, its spectrum of dots (the players'), on a card as they are. -->
+        <div :else class="spectrum-preview dots" aria-hidden="true">
+          <DotSpectrum :source="madeUpSong" :bands="36" :rows="8" :active="previewing" :look="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" />
         </div>
         <div class="spectrum-keys">
         <div class="choice">
@@ -879,6 +884,7 @@
     box-shadow: var(--mm-display-inset);
     box-sizing: border-box;
   }
+  .spectrum-preview.dots { height: 5rem; padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); box-shadow: none; }
   .spectrum-keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-3) var(--mm-space-5); }
   .cards { display: grid; gap: var(--mm-space-2); }
   .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
