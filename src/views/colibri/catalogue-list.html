@@ -33,7 +33,7 @@
 
   type Row = { key: string; kind: string; label: string; depth: number; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
-  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.album }
+  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const shown = () => activeRoot.value.data
   const view = (): string => shown()?.view ?? "files"
   const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
