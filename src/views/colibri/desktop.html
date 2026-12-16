@@ -36,6 +36,8 @@
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
+  const { peakMotion } = await import("../../helpers/spectrum")
+  const { preferences } = await import("../../lib/preferences")
   const { activeRoot, clearSelection } = await import("../../lib/workspace")
   const { SESSION_KEYS, readSession, writeSession } = await import("../../lib/storage")
   const { parseViewState } = await import("../../helpers/session")
@@ -344,6 +346,7 @@
     <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
                :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
+               :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
                @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()">
       <Menu :label="t('colibri.appMenu')" :items="appItems" @select="chooseApp($event.detail)" />
