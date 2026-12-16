@@ -168,3 +168,5 @@ swapped for the lyrics by the lyrics key; lyrics, ♥ and queue at the bottom, �
 Not a full player: there is no second transport. Pulled down, from the grip, the song or the
 queue's rows, the open panel follows the finger: the song moves with it (the played songs
 scrolling back into view first) and the panel is closed when the song is back in its place.
+A queue row's grip (⠿) drags it to another place, the rows it passes making room for it
+(theme/colibri/reorder.ts); Alt with Up or Down moves it from the keyboard.

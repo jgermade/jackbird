@@ -27,6 +27,7 @@
   const QueueRow = await import("./components/queue-row.html")
   const Wordmark = await import("./components/wordmark.html")
   const { ICONS } = await import("./icons")
+  const { dragRow, moveItem } = await import("./reorder")
 
   const TONE_KEY = "jackbird.colibri-demo.tone"
 
@@ -227,6 +228,15 @@
   // The mini player's window: as the browser's floating window, the desktop app's or a page.
   let pipMode: string = "window"
   let pipListed: boolean = false
+  // The queue, reordered by the rows' grips (reorder.ts): the next songs among themselves, the
+  // played ones among themselves.
+  let nextSongs = [...QUEUE_NEXT]
+  let playedSongs = [...QUEUE_PLAYED]
+  const moveNext = (event: CustomEvent<PointerEvent>) => dragRow(event.detail, (from, to) => (nextSongs = moveItem(nextSongs, from, to)))
+  const movePlayed = (event: CustomEvent<PointerEvent>) => dragRow(event.detail, (from, to) => (playedSongs = moveItem(playedSongs, from, to)))
+  const nudged = <T>(items: T[], at: number, by: number): T[] => (at + by < 0 || at + by >= items.length ? items : moveItem(items, at, at + by))
+  const nudgeNext = (at: number, by: number) => (nextSongs = nudged(nextSongs, at, by))
+  const nudgePlayed = (at: number, by: number) => (playedSongs = nudged(playedSongs, at, by))
   // The desktop's panel beside the page: the queue, or the song's details (the lyrics in their place).
   let deskSide: "none" | "queue" | "details" = "none"
   let deskLyrics: boolean = false
@@ -655,18 +665,18 @@
                 </div>
               </template>
               <template :slot.played>
-                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
               </template>
               <div class="queue-head">
-                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -722,18 +732,18 @@
                 </div>
               </template>
               <template :slot.played>
-                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
               </template>
               <div class="queue-head">
-                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -789,18 +799,18 @@
                 </div>
               </template>
               <template :slot.played>
-                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
               </template>
               <div class="queue-head">
-                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
                 <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
               <div class="tracks">
-                <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
             <div class="device-tabs">
@@ -878,16 +888,16 @@
                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @queue="pipListed = !pipListed" @onTop="onTop = !onTop">
           <template :slot.played>
             <div class="pip-queue">
-                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
             </div>
           </template>
           <div class="pip-queue">
-                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
           </div>
         </MiniPlayer></div>
@@ -930,14 +940,14 @@
           <div class="desk-side-body">
             <div :if="deskSide === 'queue'" class="desk-queue">
               <div class="desk-played">
-                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
               </div>
-                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
                 <div class="tracks">
-                  <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
                 </div>
             </div>
             <div :if="deskSide === 'details' && deskLyrics" class="details-lyrics">

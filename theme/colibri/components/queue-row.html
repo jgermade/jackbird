@@ -8,8 +8,9 @@
   //             :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" @play="playAt(at)" @grab="drag(at, $event.detail)" @more="menu($event.detail)" />
   //
   // A click on the row plays it (`play`). A press on the grip goes up as `grab` with the pointer
-  // event (the owner moves the song; the grip does not scroll the list under a finger); ⋮ emits
-  // `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed.
+  // event (the owner moves the song; the grip does not scroll the list under a finger: see
+  // theme/colibri/reorder.ts); Alt with Up or Down, on the row, as `nudge` with -1 or 1 (the
+  // keyboard's way to move it, as Deck's queue). ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -32,6 +33,11 @@
     $emit("more", event)
   }
   const key = (event: KeyboardEvent) => {
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault()
+      $emit("nudge", event.key === "ArrowUp" ? -1 : 1)
+      return
+    }
     if (event.key !== "Enter" && event.key !== " ") return
     event.preventDefault()
     play()
