@@ -27,7 +27,7 @@
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
   const { library } = await import("../../lib/library")
-  const { selectRoot } = await import("../../lib/roots")
+  const { closeRoot, selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { setView } = await import("../../lib/workspace")
@@ -116,7 +116,7 @@
   const kindOf = (root: (typeof library.roots)[number]): "library" | "server" | "folder" | "device" =>
     root.source?.ipod ? "device" : root.source?.kind === "library" ? "server" : "folder"
   const countOf = (root: (typeof library.roots)[number]): string =>
-    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
+    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : tn("tracks.count", root.tracks.length)
   const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
 
   const title = (): string => {
@@ -179,7 +179,8 @@
       <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
       <div class="cards">
         <CatalogueCard :each="root in library.roots" :key="root.id" :kind="kindOf(root)" :name="root.label" :count="countOf(root)"
-                       :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId" @open="choose(root.id)" />
+                       :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId"
+                       :closeLabel="t('roots.close', { name: root.label })" @open="choose(root.id)" @close="closeRoot(root.id)" />
       </div>
       <div :if="library.roots.length === 0" class="nothing"><Workspace :footbar="false" /></div>
     </div>

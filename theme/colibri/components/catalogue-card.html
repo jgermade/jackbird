@@ -1,4 +1,4 @@
-<script :setup="{ kind = 'folder', name = '', count = '', state = '', status = 'ok', active = false }: Props" lang="ts">
+<script :setup="{ kind = 'folder', name = '', count = '', state = '', status = 'ok', active = false, closeLabel = '' }: Props" lang="ts">
   // A catalogue: one source of music, as Colibrí's Catálogos list them (the family's library, a
   // server, a folder, an iPod). Its kind's icon, its name, how many songs, and its state in words
   // (online, reading 120 of 400, not connected); the one in view is marked in the orange. The whole
@@ -7,7 +7,8 @@
   //   <CatalogueCard kind="server" name="Casa" count="4 210 songs" state="Online" :active="at === 'casa'" @open="show('casa')" />
   //
   // `kind`: `library`, `server`, `folder`, `device`. `status` colours the dot before the state:
-  // `ok` (green), `busy` (the orange), `off` (muted).
+  // `ok` (green), `busy` (the orange), `off` (muted). `closeLabel` adds × at its top right corner,
+  // which emits `close`: the catalogue closed.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -19,6 +20,7 @@
     state?: string
     status?: "ok" | "busy" | "off"
     active?: boolean | ""
+    closeLabel?: string
   }
 
   const { ICONS } = await import("../icons")
@@ -28,6 +30,7 @@
   $: icon = ICONS[kind] ?? ICONS.folder
 </script>
 
+<span class="card" :class.closable="!!closeLabel">
 <button type="button" class="catalogue" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('open')">
   <span class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
   <span class="names">
@@ -36,8 +39,32 @@
   </span>
   <span :if="state" class="state" :class="`status-${status}`"><i aria-hidden="true"></i>{{ state }}</span>
 </button>
+<button :if="closeLabel" type="button" class="close" :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
+</button>
+</span>
 
 <style scoped>
+  .card { position: relative; display: block; }
+  .closable .catalogue { padding-right: 3rem; }
+  .close {
+    position: absolute;
+    top: var(--mm-space-2);
+    right: var(--mm-space-2);
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg-muted);
+    cursor: pointer;
+  }
+  .close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  @media (hover: hover) { .close:hover { background: var(--mm-hover); color: var(--mm-fg); } }
   .catalogue {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

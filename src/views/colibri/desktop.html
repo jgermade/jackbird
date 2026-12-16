@@ -23,7 +23,7 @@
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
   const { library } = await import("../../lib/library")
-  const { selectRoot } = await import("../../lib/roots")
+  const { closeRoot, selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
@@ -154,7 +154,8 @@
     </div>
     <div class="rows">
       <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
-              :active="root.id === library.activeRootId" @choose="selectRoot(root.id)" />
+              :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+              @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
     </div>
     <div :if="split" class="pane tree-pane list"><Library /></div>
     <div :else class="nest" aria-hidden="true">

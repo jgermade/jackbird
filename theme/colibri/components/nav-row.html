@@ -1,4 +1,4 @@
-<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false }: Props" lang="ts">
+<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false, closeLabel = '' }: Props" lang="ts">
   // A row of the desktop's sidebar: an artist with their picture (round), an album with its cover,
   // a list with its icon; its count after it, muted. The one in view on the chip's grey, its name in
   // the orange. It opens what it names (`choose`).
@@ -7,27 +7,36 @@
   //   <NavRow label="Liked songs" :icon="ICONS.heart" :meta="31" @choose="…" />
   //
   // With neither `picture` nor `icon`, the name's initial on a tile (Cover's). `round` rounds the
-  // picture (an artist).
+  // picture (an artist). `closeLabel` adds × at its end, in the count's place while the pointer is
+  // on the row or the focus in it (always, without a pointer that hovers), which emits `close`: an
+  // open catalogue closed.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | "" }
+  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | ""; closeLabel?: string }
 
   const Cover = await import("./cover.html")
+  const { ICONS } = await import("../icons")
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: isActive = flag(active)
 </script>
 
+<span class="nav" :class.closable="!!closeLabel">
 <button type="button" class="nav-row" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('choose')">
   <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
   <Cover :else :src="picture" :name="label" size="sm" :round="flag(round)" />
   <span class="label">{{ label }}</span>
   <span :if="meta !== '' && meta !== null && meta !== undefined" class="meta">{{ meta }}</span>
 </button>
+<button :if="closeLabel" type="button" class="close" :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
+</button>
+</span>
 
 <style scoped>
+  .nav { position: relative; display: block; }
   .nav-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -51,4 +60,32 @@
   .glyph svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mm-text-md); }
   .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  /* × in the count's place: shown while the row is pointed at or holds the focus; always where no pointer hovers. */
+  .close {
+    position: absolute;
+    top: 50%;
+    right: var(--mm-space-1);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+  }
+  .close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .closable .nav-row { padding-right: 2.5rem; }
+  @media (hover: hover) {
+    .close { opacity: 0; }
+    .closable .nav-row { padding-right: var(--mm-space-2); }
+    .nav:hover .close, .nav:focus-within .close { opacity: 1; }
+    .nav:hover .nav-row, .nav:focus-within .nav-row { padding-right: 2.5rem; }
+    .nav:hover .meta, .nav:focus-within .meta { visibility: hidden; }
+    .close:hover { background: var(--mm-hover); color: var(--mm-fg); }
+  }
 </style>
