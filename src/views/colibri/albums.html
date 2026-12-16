@@ -12,6 +12,7 @@
 
   const AlbumSheet = await import("../album-sheet.html")
   const Check = await import("../../../theme/colibri/components/check.html")
+  const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
   const Cover = await import("../../../theme/colibri/components/cover.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
@@ -26,7 +27,7 @@
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
   const { showsIpodSheet } = await import("../../lib/ipod-info")
   const { showsServerSheet } = await import("../../lib/server-details")
-  const { artistOfKey } = await import("../../helpers/views")
+  const { artistName, artistOfKey } = await import("../../helpers/views")
   const { codecLabel } = await import("../../helpers/formats")
   const { cleanTrackNumber, formatDuration } = await import("../../helpers/format")
   const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../../lib/workspace")
@@ -72,7 +73,7 @@
   const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
 
   // The albums, a window at a time.
-  const windowed = albumWindow({ list: () => $self(".albums") as HTMLElement | null, slots: ".cards > .slot", disc: ".disc", albums, rowPx, rootPx })
+  const windowed = albumWindow({ list: () => $self(".albums") as HTMLElement | null, slots: ".cards > .slot", disc: ".disc", albums, rowPx, rootPx, scope: () => `${root()?.id ?? ""}|${view()}|${crumbs().map((crumb) => crumb.key ?? "").join("/")}` })
   $destroyed(() => windowed.stop())
   // A new list (another scope), or this view taking over from Deck's sheet: its window before the
   // frame is painted, and again once drawn (the list is not in the page on the first pass).
@@ -152,6 +153,28 @@
     const last = crumbs().at(-1)
     return last?.key && artistOfKey(last.key) ? last.label : null
   }
+  // An artist's page (T3, step 2): the scope is an artist's group. Their picture, else a mosaic of
+  // their albums' covers; what jackbird knows of them: albums, songs, years, genres.
+  const pictureOf = (name: string): string => coverSrc(root()?.artistPictures[artistName(name)] ?? null) ?? ""
+  const coversOf = (): string[] => [...new Set(albums().map((album) => coverSrc(album.coverDataUrl) ?? "").filter(Boolean))].slice(0, 4)
+  const factsOf = (): string[] => {
+    const all = albums()
+    const years = all.map((album) => parseInt(album.year, 10)).filter((year) => year > 0)
+    const first = years.length > 0 ? Math.min(...years) : 0
+    const last = years.length > 0 ? Math.max(...years) : 0
+    const genres = [...new Set(all.map((album) => album.genre).filter(Boolean))].slice(0, 3)
+    return [
+      tn("album.count", all.length),
+      tn("tracks.count", scope().tracks.length),
+      first ? (first === last ? String(first) : `${first}–${last}`) : "",
+      ...genres
+    ].filter(Boolean)
+  }
+  // On an artist's page, an album of theirs does not say their name again.
+  const sameArtist = (album: Album): boolean => {
+    const artist = shownArtist()
+    return !!artist && artistName(album.artist) === artistName(artist)
+  }
   const playShown = () => {
     const shown = detailPlayList()
     playTrackIds(shown.trackIds, shown.label)
@@ -173,8 +196,13 @@
           <span :else aria-current="location">{{ crumb.label }}</span>
         </span>
       </nav>
-      <h2>{{ sheetName() }}</h2>
-      <div class="keys">
+      <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
+                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }"
+                  @play="playShown()" @shuffle="shuffleShown()">
+        <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
+      </ArtistHead>
+      <h2 :if="!shownArtist()">{{ sheetName() }}</h2>
+      <div :if="!shownArtist()" class="keys">
         <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
           <span>{{ t("lists.playAll") }}</span>
@@ -191,7 +219,7 @@
           <span class="cover"><Cover :src="coverSrc(album.coverDataUrl) ?? ''" :name="album.title" size="fill" /></span>
           <div class="who">
             <h3>{{ album.title }}</h3>
-            <p class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
+            <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
             <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip">{{ chip }}</Chip></div>
             <div class="album-keys">
               <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />

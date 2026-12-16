@@ -27,6 +27,8 @@ export type AlbumWindowOptions = {
   rowPx: () => number;
   /** The root's font size, in pixels. */
   rootPx: () => number;
+  /** What the albums are of (the scope): another one is a new list, its view not held to the last one's albums. */
+  scope?: () => string;
 };
 
 export type AlbumWindow = {
@@ -90,19 +92,31 @@ export function albumWindow(options: AlbumWindowOptions): AlbumWindow {
   // painted (ResizeObserver: on the list and on each album's box), so the view does not jump. Not
   // held at once after the window changes: a card's parts may not be drawn yet, and a correction
   // made then would be wrong by the time they are.
-  let pin: { slot: HTMLElement; top: number } | null = null;
+  let pin: { slot: HTMLElement; top: number; scope: string } | null = null;
+  const scopeNow = (): string => options.scope?.() ?? "";
   const pinTop = () => {
     if (!scroller) return;
+    // At the list's top, the top is what is held: what grows over the albums (a head drawn a moment
+    // later) pushes them down, as a page's would.
+    if (scroller.scrollTop < 1) {
+      pin = null;
+      return;
+    }
     // The first album that starts in the view: one cut by its top may still be growing (its parts
     // drawn a moment later), and pinned, it would push all under it down as it grows. Else the
     // album the view is in.
     const viewTop = scroller.getBoundingClientRect().top;
     const all = slots();
     const slot = all.find((one) => one.getBoundingClientRect().top >= viewTop) ?? all.find((one) => one.getBoundingClientRect().bottom > viewTop);
-    pin = slot ? { slot, top: slot.getBoundingClientRect().top } : null;
+    pin = slot ? { slot, top: slot.getBoundingClientRect().top, scope: scopeNow() } : null;
   };
   const hold = () => {
     if (!scroller || !pin?.slot.isConnected) return;
+    // Another scope: its albums are another list (an album of the same key may be in both).
+    if (pin.scope !== scopeNow()) {
+      pinTop();
+      return;
+    }
     const moved = pin.slot.getBoundingClientRect().top - pin.top;
     if (Math.abs(moved) >= 0.5) scroller.scrollTop += moved;
   };

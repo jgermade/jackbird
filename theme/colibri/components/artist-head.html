@@ -1,4 +1,4 @@
-<script :setup="{ name = '', picture = '', facts = [], liked = null, labels = {} }: Props" lang="ts">
+<script :setup="{ name = '', picture = '', covers = [], facts = [], liked = null, labels = {} }: Props" lang="ts">
   // The head of an artist's page: their picture (round; their initial without one), "Artist" over
   // their name, what jackbird knows of them as chips (albums, songs, years, genres), and ▶ plays them
   // all, ♥, ⋮. Nothing a streaming service counts (listeners): jackbird has no source for it.
@@ -7,13 +7,16 @@
   //               :liked="liked" :labels="{ eyebrow: 'Artist', play: 'Play all', like: 'Like', more: 'More' }"
   //               @play="playAll()" @like="like()" @more="menu($event.detail)" />
   //
-  // Events: `play`, `like` (only when `liked` is given), `more` (the ⋮'s native event).
+  // Without a picture, `covers` (their albums' covers) make a round mosaic of up to four; with
+  // fewer than two, their initial. Events: `play`, `shuffle` (only with `labels.shuffle`), `like`
+  // (only when `liked` is given), `more` (the ⋮'s native event, only with `labels.more`; without
+  // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = { eyebrow?: string; play?: string; like?: string; more?: string }
-  type Props = { name?: string; picture?: string; facts?: string[]; liked?: boolean | "" | null; labels?: Labels }
+  type Labels = { eyebrow?: string; play?: string; shuffle?: string; like?: string; more?: string }
+  type Props = { name?: string; picture?: string; covers?: string[]; facts?: string[]; liked?: boolean | "" | null; labels?: Labels }
 
   const Chip = await import("./chip.html")
   const Cover = await import("./cover.html")
@@ -22,10 +25,13 @@
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: likes = liked !== null && liked !== undefined
+  // The mosaic's four tiles: the covers given, repeated to fill four (two make a checkerboard).
+  $: tiles = !picture && covers.length >= 2 ? [0, 1, 2, 3].map((at) => covers[(at === 3 && covers.length === 2 ? 0 : at === 2 && covers.length === 2 ? 1 : at) % covers.length]) : []
 </script>
 
 <header class="artist-head">
-  <Cover :src="picture" :name="name" size="lg" round />
+  <span :if="tiles.length > 0" class="mosaic" aria-hidden="true"><img :each="(tile, at) in tiles" :key="at" :src="tile" alt="" draggable="false" /></span>
+  <Cover :else :src="picture" :name="name" size="lg" round />
   <div class="who">
     <span :if="labels.eyebrow" class="eyebrow">{{ labels.eyebrow }}</span>
     <h2>{{ name }}</h2>
@@ -33,13 +39,18 @@
     <div class="keys">
       <IconKey :icon="ICONS.play" filled variant="signal" size="lg" :label="labels.play ?? 'Play all'" @click="$emit('play')" />
       <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />
-      <IconKey :icon="ICONS.more" :label="labels.more ?? 'More'" popup="menu" @click="$emit('more', $event.detail)" />
+      <IconKey :if="labels.shuffle" :icon="ICONS.shuffle" :label="labels.shuffle" @click="$emit('shuffle')" />
+      <IconKey :if="labels.more" :icon="ICONS.more" :label="labels.more" popup="menu" @click="$emit('more', $event.detail)" />
+      <span :else class="slot"><slot></slot></span>
     </div>
   </div>
 </header>
 
 <style scoped>
   .artist-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--mm-space-5); color: var(--mm-fg); }
+  .slot { display: contents; }
+  .mosaic { display: grid; grid-template-columns: 1fr 1fr; width: 9rem; height: 9rem; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); box-shadow: var(--mm-shadow-md); }
+  .mosaic img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .who { display: grid; gap: var(--mm-space-2); min-width: 0; }
   .eyebrow { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   h2 { margin: 0; overflow-wrap: anywhere; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); }
