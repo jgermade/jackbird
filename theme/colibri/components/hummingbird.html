@@ -1,4 +1,4 @@
-<script :setup="{ label = '', flying = false, source = null }: Props" lang="ts">
+<script :setup="{ label = '', flying = false, source = null, step = 1 }: Props" lang="ts">
   // The hummingbird behind Colibrí's screens: square pixels, as a display's dots, drawn for
   // jackbird (no image traced). It fills its box's width and keeps its shape; its colour is the
   // `--mm-bird` token, faint on the ground, so it stays behind what is read. Decorative unless a
@@ -14,12 +14,13 @@
   // still, as a real one's does, and every 10 to 30 seconds it darts to another place in the top
   // of what holds its box (the nearest positioned box around that box), near its own height, on its
   // own pixels' grid, and hovers there. Still, the wing is up and it stays where it is. Under reduced motion it
-  // neither beats nor darts.
+  // neither beats nor darts. `step`: its darts go so many of its pixels at a time (a ground's dots
+  // every third pixel: 3, so it lands on them again).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { label?: string; flying?: boolean | ""; source?: ((bands: number) => number[] | null) | null }
+  type Props = { label?: string; flying?: boolean | ""; source?: ((bands: number) => number[] | null) | null; step?: number }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
 
@@ -128,7 +129,7 @@
         const box = node.getBoundingClientRect()
         const room = area.getBoundingClientRect()
         const home = { left: box.left - at.x, top: box.top - at.y, right: box.right - at.x, bottom: box.bottom - at.y }
-        const pixel = box.width / WIDTH
+        const pixel = (box.width / WIDTH) * Math.max(1, Math.round(Number(step) || 1))
         const left = room.left - home.left
         const right = Math.max(left, room.right - home.right + box.width * 0.2)
         // Up and down, near its own height: the top of a screen, not the foot of a long page.

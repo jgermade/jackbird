@@ -293,7 +293,7 @@
       </div>
       <Found @chosen="looking = false" />
     </section>
-    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
+    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="3" /></span>
     <div :if="split" class="work pane sheet-pane" :class.away="looking"><Albums :tabs="false" /></div>
     <div :else class="work" :class.away="looking"><Workspace :footbar="false" :sourceTabs="true" /></div>
     <div class="selection"><SelectionBar /></div>
@@ -394,7 +394,11 @@
   /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
      the hummingbird behind its bottom right, in the room an album leaves. */
   .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
-  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: min(14rem, 28%); pointer-events: none; }
+  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every 1.5rem; the owner, 2026-12-16):
+     its 30 pixels .5rem each, the dots anchored at its own corner, so one falls on every third pixel's
+     centre; its darts go three pixels at a time and land on them again. */
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 15rem; pointer-events: none; }
+  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)); }
   .work { position: relative; height: 100%; min-height: 0; }
   .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
   .work.away { display: none; }
