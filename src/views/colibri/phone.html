@@ -37,6 +37,7 @@
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { setView } = await import("../../lib/workspace")
   const { ui } = await import("../../lib/ui")
+  const { readSession, SESSION_KEYS, writeSession } = await import("../../lib/storage")
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, shuffleQueue, togglePlay } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
@@ -50,8 +51,18 @@
 
   // Where the screen is (never "queue": that one only drops the player's queue up), whether My
   // music shows the open catalogue (else the cards), and the player's view.
-  let place: Exclude<Place, "queue"> = "mine"
-  let inside = false
+  // Both kept across a reload (the session's, as the panes' own place is: views/workspace.html), so a
+  // reload inside a catalogue stays there, as Deck's does.
+  const kept = ((): { place?: string; inside?: boolean } => {
+    try {
+      return JSON.parse(readSession(SESSION_KEYS.colibriPhone) ?? "{}")
+    } catch {
+      return {}
+    }
+  })()
+  let place: Exclude<Place, "queue"> = kept.place === "lists" || kept.place === "search" ? kept.place : "mine"
+  let inside = kept.inside === true
+  $: writeSession(SESSION_KEYS.colibriPhone, JSON.stringify({ place, inside }))
   let view: View = "bar"
   // Whether the player's details show the song's lyrics in place of its facts (their key, by ♥).
   let lyricsShown = false
@@ -198,10 +209,12 @@
 </script>
 
 <div class="colibri-phone" :class.with-song="!!current">
-  <ScreenHeader :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
-    <IconKey :if="place === 'mine' && !inside && canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
-    <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
-  </ScreenHeader>
+  <div class="head" :class.gone="panes && ui.pane === 'details'" :inert="panes && ui.pane === 'details'"><div class="fold">
+    <ScreenHeader :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
+      <IconKey :if="place === 'mine' && !inside && canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
+      <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+    </ScreenHeader>
+  </div></div>
 
   <div class="screen">
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" /></div>
@@ -282,6 +295,13 @@
      in dark lighter toward the bottom right under the dots) and its cards (`--mm-main-card`, their
      shadow). The dots anchored at the home bird's corner, one on every second pixel's centre; the
      workspace's own grounds give way to it. */
+  /* The screen's header goes while the panes show the sheet (the owner, 2026-12-17): the sheet's
+     trail says where one is and its ‹ goes back to the list, where the header (‹ to the catalogues,
+     the name, Preferences) comes back. It folds away rather than jumping. */
+  .head { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--mm-duration) var(--mm-ease); }
+  .fold { min-height: 0; overflow: hidden; }
+  .head.gone { grid-template-rows: 0fr; }
+  @media (prefers-reduced-motion: reduce) { .head { transition: none; } }
   .screen { position: relative; min-height: 0; overflow: hidden; background: var(--mm-main); }
   .screen { background-position: right var(--mm-space-4) bottom var(--mm-space-6), 0 0; --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
   .work { --mm-bg: transparent; --mm-sheet: transparent; }

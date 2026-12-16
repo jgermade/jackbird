@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+// Colibrí's phone, its panes checked unattended (RECORD/2026-12-15.colibri-theme.WIP.md, 2026-12-17): the
+// same service and Music as phone-panels-check.cjs (40 folders, each with two of two folders of songs),
+// imported in Deck's look, then the page in Colibrí's at a phone's size. My music shows the catalogues as
+// cards; one opens the library's panes at the catalogue's list, under the screen's header (its ‹ back to
+// the cards); a row of the list turns the panes to the sheet and the header folds away (the sheet's trail
+// says where one is); folders are entered in the sheet (the trail and an "up" row), not as pages; the
+// trail's ‹ and a swipe go back to the list, the header back; a reload keeps the sheet and its folder.
+// Exits non-zero if any check fails.
+//
+//   node scripts/colibri-phone-check.cjs target/release/jackbird-service
+//
+// Needs what phone-panels-check.cjs needs (the release service built with the page, Playwright's
+// Chromium). The swipe is the row scrolled by script, not a finger. KEEP=1 keeps its home, SHOTS=<folder>
+// the screenshots elsewhere.
+
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const repo = path.resolve(__dirname, "..");
+const binary = path.resolve(process.argv[2] ?? "target/release/jackbird-service");
+const { freePort } = require(path.join(repo, "scripts/free-port.cjs"));
+const port = freePort();
+const smtpPort = freePort();
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "jackbird-colibri-phone-"));
+const music = path.join(home, "Music");
+fs.mkdirSync(music);
+const fixtures = path.join(repo, "fixtures/tags");
+const songs = ["mp3-v24-padded.mp3", "flac-full.flac"];
+for (let folder = 0; folder < 40; folder += 1) {
+  for (const sub of ["A/X", "A/Y", "B/X", "B/Y"]) {
+    const at = path.join(music, `F${String(folder).padStart(2, "0")}`, sub);
+    fs.mkdirSync(at, { recursive: true });
+    for (const name of songs) {
+      // Each copy its own bytes (the library keeps one of the same song): a different tail.
+      const bytes = fs.readFileSync(path.join(fixtures, "mp3-v24-padded.mp3"));
+      fs.writeFileSync(path.join(at, name.replace(/\.flac$/, ".mp3")), Buffer.concat([bytes, Buffer.from(`${folder}-${sub}-${name}`.repeat(64))]));
+    }
+  }
+}
+const config = path.join(home, "service.json");
+const mailbox = path.join(home, "mail.jsonl");
+const base = `http://localhost:${port}/`;
+
+const fail = (why) => {
+  throw new Error(why);
+};
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const env = {
+  ...process.env,
+  HOME: home,
+  USERPROFILE: home,
+  XDG_DATA_HOME: path.join(home, "data"),
+  LOCALAPPDATA: path.join(home, "data"),
+  JACKBIRD_SERVICE_CONFIG: config
+};
+
+async function ready() {
+  for (let step = 0; step < 100; step += 1) {
+    try {
+      if ((await fetch(`${base}api/info`)).ok) return;
+    } catch {}
+    await wait(100);
+  }
+  fail("the service did not start");
+}
+const mails = () => {
+  const text = fs.existsSync(mailbox) ? fs.readFileSync(mailbox, "utf8") : "";
+  return text.slice(0, text.lastIndexOf("\n") + 1).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+};
+async function codeFor(to, after) {
+  for (let step = 0; step < 300; step += 1) {
+    const found = mails().slice(after).reverse().find((mail) => mail.to.includes(to) && /^\d{6} /.test(mail.subject));
+    if (found) return found.subject.slice(0, 6);
+    await wait(100);
+  }
+  fail(`no code reached ${to}`);
+}
+async function console_(method, route, body) {
+  const key = fs.readFileSync(path.join(home, "service.key"), "utf8");
+  const response = await fetch(`${base}api/${route}`, {
+    method,
+    headers: { authorization: `Console ${key}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const answer = await response.json().catch(() => null);
+  if (!response.ok) fail(`${route}: ${JSON.stringify(answer)}`);
+  return answer;
+}
+
+(async () => {
+  const sink = spawn(process.execPath, [path.join(repo, "scripts/smtp-sink.mjs"), String(smtpPort), mailbox], { stdio: "ignore" });
+  const service = spawn(binary, ["--port", String(port)], { env, stdio: ["ignore", "ignore", "inherit"] });
+  const browser = await chromium.launch();
+  const shots = process.env.SHOTS ?? home;
+  const checks = [];
+  const check = (what, ok, detail = "") => {
+    checks.push(ok);
+    console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail ? ` (${detail})` : ""}`);
+  };
+  try {
+    await ready();
+    await console_("POST", "smtp", { host: "127.0.0.1", port: smtpPort, security: "none", from: "jackbird@example.com" });
+    const owners = (await console_("GET", "people")).filter((one) => one.role === "owner");
+    let sent = mails().length;
+    const attempt = await console_("POST", "setup/email", { email: "owner@example.com", person: owners[0].id });
+    await console_("POST", "setup/code", { attempt: attempt.attempt, code: await codeFor("owner@example.com", sent) });
+
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    // Colibrí's look from the first page (as details-window-check.cjs with LOOK=colibri).
+    await context.addInitScript(() => localStorage.setItem("jackbird.look", "colibri"));
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log("pageerror:", error.message));
+    await page.goto(base);
+    sent = mails().length;
+    await page.locator("#signin-email").fill("owner@example.com");
+    await page.getByRole("button", { name: "Send me a code" }).click();
+    await page.locator("#signin-code").fill(await codeFor("owner@example.com", sent));
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "hidden", timeout: 15000 });
+    // Colibrí's desktop: "Add music" is in the sidebar's catalogue dropdown.
+    await page.locator(".sidebar .top .face").click();
+    await page.getByRole("button", { name: "Add music" }).first().click();
+    await page.getByRole("dialog", { name: "Add music" }).waitFor();
+    await page.getByRole("button", { name: "Import a folder of the server…" }).click();
+    await page.getByRole("button", { name: /^Music/ }).click();
+    await page.getByRole("button", { name: "Open this folder" }).click();
+    await page.getByText(/\d+ added, \d+ already there/).waitFor({ timeout: 120000 });
+    await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
+    await page.locator(".source-foot, .server-foot").getByText(/320 (tracks|songs)/).first().waitFor({ timeout: 180000 });
+
+    // Colibrí, at a phone's size.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
+    const state = () =>
+      page.evaluate(() => {
+        const head = document.querySelector(".colibri-phone > .head");
+        const panes = document.querySelector(".colibri-phone .work .panes");
+        const sheet = document.querySelector(".colibri-phone .sheet-pane .sheet");
+        return {
+          header: Math.round(head.getBoundingClientRect().height),
+          inert: head.inert,
+          back: !!head.querySelector("button[aria-label]") && [...head.querySelectorAll("button")].some((one) => one.getBoundingClientRect().left < 80),
+          cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
+          panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
+          steps: sheet ? sheet.querySelectorAll(".trail > .step:not(.view-step)").length : 0,
+          here: sheet?.querySelector(".trail .here")?.textContent.trim() ?? "",
+          folders: sheet ? sheet.querySelectorAll("c79-folder-row").length : 0
+        };
+      });
+    const settled = async () => {
+      let last = "";
+      for (let step = 0; step < 40; step += 1) {
+        await wait(150);
+        const now = JSON.stringify(await state());
+        if (now === last) return JSON.parse(now);
+        last = now;
+      }
+      return JSON.parse(last);
+    };
+    const swipeTo = (at) =>
+      page.evaluate((at) => {
+        const panes = document.querySelector(".colibri-phone .work .panes");
+        panes.scrollTo({ left: at * panes.clientWidth, behavior: "smooth" });
+      }, at).then(() => wait(600)); // the pane in view is taken on scrollend, a moment after the scroll stops
+    const folder = (name) => page.locator(".sheet-pane c79-folder-row").filter({ hasText: new RegExp(`^\\s*${name}(\\s|$)`) }).first().locator("button").first().click();
+
+    let now = await settled();
+    check("My music: the catalogues as cards, the header without ‹", now.cards >= 1 && now.header > 0 && now.panes === null, JSON.stringify(now));
+    await page.locator("c79-catalogue-card").first().click();
+    now = await settled();
+    check("a card opens the panes at the list, under the header with its ‹", now.panes === 0 && now.header > 0 && !now.inert && now.back, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
+    // The view as Files (the list's Segmented), then its whole row (the first NavRow).
+    await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
+    await settled();
+    await page.locator(".colibri-phone .catalogue c79-nav-row").first().locator("button").first().click();
+    now = await settled();
+    check("the list's row turns to the sheet; the header folds away, inert", now.panes === 1 && now.header === 0 && now.inert, JSON.stringify(now));
+    await folder("Music");
+    now = await settled();
+    check("a folder is entered in the sheet: its trail grows, its folders listed", now.panes === 1 && now.here === "Music" && now.folders >= 40, JSON.stringify(now));
+    const musicSteps = now.steps;
+    await folder("F20");
+    now = await settled();
+    check("and another: one step more", now.panes === 1 && now.here === "F20" && now.steps === musicSteps + 1, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-2.png") });
+    await page.locator(".sheet-pane c79-folder-row").first().locator("button").first().click();
+    now = await settled();
+    check("the up row goes back one level, still in the sheet", now.panes === 1 && now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
+    await folder("F20");
+    await settled();
+    await page.locator(".sheet-pane .trail").getByRole("button", { name: "Music", exact: true }).click();
+    now = await settled();
+    check("a step of the trail goes back to it", now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
+    await page.locator(".sheet-pane .trail .back").click();
+    now = await settled();
+    check("the trail's ‹ goes back to the list, the header back", now.panes === 0 && now.header > 0 && !now.inert, JSON.stringify(now));
+    await swipeTo(1);
+    now = await settled();
+    check("a swipe to the sheet: the header folds, the sheet as it was", now.panes === 1 && now.header === 0 && now.here === "Music", JSON.stringify(now));
+    await swipeTo(0);
+    now = await settled();
+    check("a swipe back to the list: the header back", now.panes === 0 && now.header > 0, JSON.stringify(now));
+    await swipeTo(1);
+    await settled();
+    await folder("F33");
+    await settled();
+    await page.reload();
+    await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
+    await wait(1500);
+    now = await settled();
+    check("a reload keeps the sheet and its folder, the header folded", now.panes === 1 && now.here === "F33" && now.header === 0, JSON.stringify(now));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
+    await swipeTo(0);
+    await settled();
+    await page.locator(".colibri-phone > .head button").first().click();
+    now = await settled();
+    check("the header's ‹ goes back to the cards", now.cards >= 1 && now.panes === null, JSON.stringify(now));
+    console.log(checks.every(Boolean) ? "all checks passed" : "some checks failed");
+    if (!checks.every(Boolean)) process.exitCode = 1;
+  } finally {
+    await browser.close();
+    const gone = new Promise((resolve) => (service.exitCode !== null ? resolve() : service.once("exit", resolve)));
+    service.kill();
+    sink.kill();
+    await Promise.race([gone, wait(5000)]);
+    // Its home goes (a library of songs, some 100 MB), unless kept to look into (KEEP).
+    if (process.env.KEEP) console.log(`kept: ${home}`);
+    else fs.rmSync(home, { recursive: true, force: true });
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+

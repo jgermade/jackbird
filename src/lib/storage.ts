@@ -64,7 +64,9 @@ export const STORAGE_KEYS = {
  */
 export const SESSION_KEYS = {
   playback: "mp3-manager.playback",
-  view: "mp3-manager.view"
+  view: "mp3-manager.view",
+  /** Colibrí's phone: its place and whether My music shows the open catalogue (views/colibri/phone.html). */
+  colibriPhone: "jackbird.colibri.phone"
 } as const;
 
 /** The stored value, or null when there is none or storage is unavailable. */
