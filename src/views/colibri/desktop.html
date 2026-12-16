@@ -1,6 +1,6 @@
 <script :setup lang="ts">
   // Colibrí's desktop (T2, RECORD/2026-12-15.colibri-theme.WIP.md): the sidebar (the wordmark, the
-  // search, the catalogues: the open sources, and opening another), the main area (the library's
+  // search (what it finds shows in the main area), the catalogues: the open sources, and opening another), the main area (the library's
   // panes, Deck's under Colibrí's tokens until T3 puts its own views there), the panel beside it
   // (the queue or the song playing) and the player bar along the bottom, in place of Deck's
   // faceplate. The same stores as Deck's (lib/player.ts, lib/playback.ts, lib/library.ts): only
@@ -14,6 +14,7 @@
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const Wordmark = await import("../../../theme/colibri/components/wordmark.html")
   const Workspace = await import("../workspace.html")
+  const Found = await import("./found.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
 
@@ -22,7 +23,7 @@
   const { library } = await import("../../lib/library")
   const { selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
-  const { openSearch, search, setQuery } = await import("../../lib/search")
+  const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
@@ -48,11 +49,24 @@
     root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
   const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
 
-  // The search: typing in the sidebar's field opens the search's dialog on what is typed.
+  // The search: while the sidebar's field holds text, the main area shows what it finds in place of
+  // the panes (kept as they were, hidden); a result chosen, or the field cleared, brings them back.
+  let looking = false
   const typed = (query: string) => {
     setQuery(query)
-    if (query.trim()) openSearch()
+    looking = !!query.trim()
   }
+  const cleared = () => {
+    setQuery("")
+    looking = false
+  }
+  // Deck's way in to its search (Ctrl or ⌘ with F, "/"): here, the focus in the sidebar's field.
+  const asked = (open: boolean) => {
+    if (!open) return
+    closeSearch()
+    ;($self(".sidebar input") as HTMLInputElement | null)?.focus()
+  }
+  $: asked(search.open)
 
   // The heart: whether the song playing is in its folder's liked songs; only for one who may write.
   const liked = (): boolean | null => {
@@ -96,8 +110,8 @@
 <div class="colibri-desktop" :class.side-open="side !== 'none'">
   <aside class="sidebar" :aria-label="t('colibri.sidebar')">
     <Wordmark :name="t('app.name')" />
-    <SearchField :label="t('search.title')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
-                 @input="typed($event.detail)" @clear="setQuery('')" />
+    <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
+                 @input="typed($event.detail)" @clear="cleared()" @focusin="looking = !!search.query.trim()" />
     <div class="head-row">
       <span class="mm-legend">{{ t("colibri.catalogues") }}</span>
       <span class="gap"></span>
@@ -114,7 +128,11 @@
   </aside>
 
   <main class="main">
-    <div class="work"><Workspace /></div>
+    <section :if="looking" class="results" :aria-label="t('search.results')">
+      <h2 class="results-title">{{ t("search.title") }}</h2>
+      <Found @chosen="looking = false" />
+    </section>
+    <div class="work" :class.away="looking"><Workspace /></div>
   </main>
 
   <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
@@ -188,6 +206,9 @@
   .rows { display: grid; gap: .125rem; }
   .main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   .work { position: relative; height: 100%; min-height: 0; }
+  .work.away { display: none; }
+  .results { height: 100%; padding: var(--mm-space-5) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
+  .results-title { margin: 0 0 var(--mm-space-3); color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
   .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
   .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }

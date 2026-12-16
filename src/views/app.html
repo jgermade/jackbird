@@ -141,7 +141,7 @@
   <SourcesDialog />
   <PictureDialog />
   <DuplicatesDialog />
-  <SearchDialog />
+  <SearchDialog :if="!colibri" />
   <TrackInfoDialog />
   <Toast :if="!small" />
 </main>

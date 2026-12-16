@@ -1,0 +1,59 @@
+<script :setup lang="ts">
+  // What the search finds, in Colibrí's rows: the artists and the albums (NavRows, round for an
+  // artist; a tap shows the group in the panes, in Artists or Albums), then the songs (QueueRows; a
+  // tap shows the song in Details, lit). The engine's search of the open catalogue, as Deck's
+  // (lib/search.ts): the phone's Search screen and the desktop's main area while its sidebar's
+  // field holds text both show it. `chosen` goes up once a result is shown, for the owner to bring
+  // the panes forward.
+
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { t, tn } = await import("../../lib/i18n")
+  const { library } = await import("../../lib/library")
+  const { chooseGroup, chooseResult, search, searchResults, SEARCH_LIMIT } = await import("../../lib/search")
+  const { coverSrc } = await import("../../lib/covers")
+
+  // Read through functions: the results are boxed (see Opaque).
+  const found = () => searchResults.value.data
+  type Group = ReturnType<typeof found>["artists"][number]
+  type Result = ReturnType<typeof found>["results"][number]
+  const sections = () => [
+    { id: "artist", label: t("search.artists"), groups: found().artists },
+    { id: "album", label: t("search.albums"), groups: found().albums }
+  ]
+  const groupSub = (group: Group): string => (group.kind === "artist" ? tn("tracks.count", group.count) : group.sub || t("album.unknownArtist"))
+  const resultSub = (result: Result): string => [result.artist || t("album.unknownArtist"), result.album].filter(Boolean).join(" · ")
+  const show = (how: () => void) => {
+    how()
+    $emit("chosen")
+  }
+</script>
+
+<div class="found">
+  <p :if="!library.activeRootId" class="note">{{ t("colibri.noCatalogue") }}</p>
+  <p :elseif="search.query.trim() && found().total === 0" class="note">{{ t("search.none") }}</p>
+  <div :each="section in sections()" :key="section.id" class="part">
+    <span :if="section.groups.length > 0" class="mm-legend">{{ section.label }}</span>
+    <div class="rows">
+      <NavRow :each="group in section.groups" :key="group.key" :label="group.title" :meta="groupSub(group)" :picture="coverSrc(group.cover) ?? ''"
+              :icon="group.kind === 'artist' ? ICONS.artist : ICONS.album" :round="group.kind === 'artist'" @choose="show(() => chooseGroup(group.trackId, group.kind))" />
+    </div>
+  </div>
+  <div :if="found().results.length > 0" class="part">
+    <span class="mm-legend">{{ t("search.songs") }}</span>
+    <div class="rows">
+      <QueueRow :each="result in found().results" :key="result.id" :title="result.title" :sub="resultSub(result)" :length="result.duration" :cover="coverSrc(result.cover) ?? ''"
+                @play="show(() => chooseResult(result.id))" />
+    </div>
+  </div>
+  <p :if="found().total > SEARCH_LIMIT" class="note">{{ tn("search.more", found().total - SEARCH_LIMIT) }}</p>
+</div>
+
+<style scoped>
+  .found { display: grid; align-content: start; gap: var(--mm-space-3); }
+  .part { display: grid; gap: var(--mm-space-1); }
+  .rows { display: grid; gap: .125rem; }
+  .note { margin: var(--mm-space-2) 0; color: var(--mm-fg-muted); }
+</style>
