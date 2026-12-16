@@ -48,7 +48,9 @@ export const account = $reactive({
   passkeys: [] as PasskeyInfo[],
   /** Keys for other apps (OpenSubsonic, E6's spike), and the one just made, shown once. */
   keys: [] as AppKey[],
-  newKey: ""
+  newKey: "",
+  /** The new address a code was sent to, while it is typed (empty: none). */
+  newEmail: ""
 });
 
 /** Whether the person may do what `role` may: always, with no service behind the page. */
@@ -194,6 +196,15 @@ export const loadMine = (): void => tell({ type: "loadMine" });
 
 /** Changes one's own name. */
 export const renameMe = (name: string): Promise<unknown> => settle({ type: "renameMe", name });
+
+/** Changes one's own address: at once when open; with sign-in on, a code goes to it first (`account.newEmail`). */
+export const changeEmail = (email: string): Promise<unknown> => settle({ type: "changeEmail", email, lang: preferences.language });
+
+/** The code sent to one's new address, typed: it is one's own then. */
+export const checkEmailCode = (code: string): Promise<unknown> => settle({ type: "checkEmailCode", code });
+
+/** The new address given up. */
+export const keepEmail = (): Promise<unknown> => settle({ type: "keepEmail" });
 
 /** Ends one of one's sessions (another device). */
 export const endSession = (id: number): Promise<unknown> => settle({ type: "endSession", id });

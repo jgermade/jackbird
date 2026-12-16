@@ -139,6 +139,9 @@ pub struct AccountView {
     pub keys: Vec<KeyInfo>,
     /// The key just made, shown once.
     pub new_key: String,
+    /// The new address a code was sent to, to make it one's own once typed (empty: none).
+    #[serde(default)]
+    pub new_email: String,
 }
 
 /// What the person (or the interface) does with the account.
@@ -233,6 +236,21 @@ pub enum AccountAct {
         /// The key.
         id: u64,
     },
+    /// One's own address changed: at once on an open instance; with sign-in on, a code is sent to
+    /// it first (`newEmail`), typed with [`AccountAct::CheckEmailCode`].
+    ChangeEmail {
+        /// The new address.
+        email: String,
+        /// The language the email is written in.
+        lang: String,
+    },
+    /// The code sent to the new address, typed.
+    CheckEmailCode {
+        /// The code.
+        code: String,
+    },
+    /// The new address given up: one's own stays.
+    KeepEmail,
 }
 crate::tag_first::tag_first!(AccountAct);
 
@@ -285,6 +303,12 @@ pub(super) enum Step {
     Change {
         key: bool,
     },
+    /// A new address asked for: `{ attempt }` with sign-in on (a code was sent), nothing if done.
+    NewEmail {
+        email: String,
+    },
+    /// The new address's code typed: it is one's own now.
+    EmailChecked,
 }
 
 /// The account's state.
@@ -298,6 +322,8 @@ pub(super) struct Account {
     view: AccountView,
     /// The code asked for, while it is typed.
     attempt: String,
+    /// The code sent to a new address of one's own, while it is typed.
+    email_attempt: String,
     /// The job of the act (or answer) at hand, ended when its last request is answered.
     job: Option<u64>,
 }
@@ -527,6 +553,19 @@ impl Library {
                 TokenUse::Send,
                 requests,
             ),
+            AccountAct::ChangeEmail { email, lang } => {
+                let body = json!({ "email": email, "lang": lang });
+                self.ask_busy(Step::NewEmail { email }, "me/email", body, TokenUse::Send, requests);
+            }
+            AccountAct::CheckEmailCode { code } => {
+                let body = json!({ "attempt": account.email_attempt, "code": code });
+                self.ask_busy(Step::EmailChecked, "me/email/check", body, TokenUse::Send, requests);
+            }
+            AccountAct::KeepEmail => {
+                account.view.new_email.clear();
+                account.view.error = None;
+                account.email_attempt.clear();
+            }
             AccountAct::RemoveKey { id } => {
                 self.account.view.new_key.clear();
                 self.change("me/keys/remove", json!({ "id": id }), requests)
@@ -671,6 +710,33 @@ impl Library {
                 view.keys = answer
                     .and_then(|keys| serde_json::from_value(keys).ok())
                     .unwrap_or_default()
+            }
+            Step::NewEmail { email } => {
+                view.busy = false;
+                view.error = said(&outcome);
+                match answer.as_ref().and_then(|answer| parsed::<String>(answer, "attempt")) {
+                    Some(attempt) => {
+                        view.new_email = email;
+                        self.account.email_attempt = attempt;
+                    }
+                    None => {
+                        if !matches!(outcome, Outcome::Failed { .. }) {
+                            self.load_mine(requests);
+                        }
+                    }
+                }
+                self.end_job(!matches!(outcome, Outcome::Failed { .. }));
+            }
+            Step::EmailChecked => {
+                view.busy = false;
+                view.error = said(&outcome);
+                let done = !matches!(outcome, Outcome::Failed { .. });
+                if done {
+                    view.new_email.clear();
+                    self.account.email_attempt.clear();
+                    self.load_mine(requests);
+                }
+                self.end_job(done);
             }
             Step::Change { key } => {
                 view.busy = false;

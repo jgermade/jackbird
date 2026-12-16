@@ -4843,6 +4843,42 @@ fn ones_own_account() {
         "read again"
     );
 
+    // A new address: with sign-in on, a code goes to it; typed, it is one's own and all is read again.
+    let asked = services(&act(
+        &mut library,
+        AccountAct::ChangeEmail {
+            email: "ana@example.com".into(),
+            lang: "es".into(),
+        },
+    ));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        ("me/email", &Some(serde_json::json!({ "email": "ana@example.com", "lang": "es" })))
+    );
+    let view = account_of(&done(&mut library, asked[0].0, answered(serde_json::json!({ "attempt": "a1" })))).unwrap();
+    assert_eq!(view.new_email, "ana@example.com");
+    let asked = services(&act(&mut library, AccountAct::CheckEmailCode { code: "123456".into() }));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        ("me/email/check", &Some(serde_json::json!({ "attempt": "a1", "code": "123456" })))
+    );
+    let output = done(&mut library, asked[0].0, Outcome::Answered { json: serde_json::Value::Null });
+    assert!(account_of(&output).is_some_and(|view| view.new_email.is_empty()));
+    assert_eq!(
+        services(&output).iter().map(|asked| asked.2.as_str()).collect::<Vec<_>>(),
+        ["me", "me/keys"]
+    );
+    // Given up: the code's step goes.
+    let asked = services(&act(
+        &mut library,
+        AccountAct::ChangeEmail {
+            email: "other@example.com".into(),
+            lang: "en".into(),
+        },
+    ));
+    done(&mut library, asked[0].0, answered(serde_json::json!({ "attempt": "a2" })));
+    assert!(account_of(&act(&mut library, AccountAct::KeepEmail)).is_some_and(|view| view.new_email.is_empty()));
+
     let asked = services(&act(&mut library, AccountAct::AddKey { name: "Phone".into() }));
     let view = account_of(&done(
         &mut library,

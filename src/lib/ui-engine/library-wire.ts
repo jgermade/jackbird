@@ -580,6 +580,7 @@ export type AccountView = {
   passkeys: KeyInfo[];
   keys: KeyInfo[];
   newKey: string;
+  newEmail?: string;
 };
 /** How a request to the service treats the session's token (`ask`: a sign-in; `keep`: one answered kept; `forget`: a sign-out). */
 export type TokenUse = "send" | "ask" | "keep" | "forget";
@@ -602,7 +603,10 @@ export type AccountAct =
   | { type: "renamePasskey"; id: number; name: string }
   | { type: "removePasskey"; id: number }
   | { type: "addKey"; name: string }
-  | { type: "removeKey"; id: number };
+  | { type: "removeKey"; id: number }
+  | { type: "changeEmail"; email: string; lang: string }
+  | { type: "checkEmailCode"; code: string }
+  | { type: "keepEmail" };
 
 /** The people panel (library/people.rs). */
 export type Change = { at: number; person: string; action: string; root: string; path: string };

@@ -794,3 +794,58 @@ async fn the_console_acts_as_an_owner_and_media_tokens_reach_media() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+#[tokio::test]
+async fn ones_own_address_changes_at_once_when_open_and_by_a_code_to_it_with_sign_in_on() {
+    let (service, app, outbox) = instance();
+    // Open: at once, with no email.
+    let (status, _) = call(Method::POST, "/api/me/email")
+        .json(json!({ "email": "Casa@Example.com" }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(service.store.people().unwrap()[0].email.as_deref(), Some("casa@example.com"));
+    assert!(outbox.sent().is_empty());
+
+    let owner = turn_signin_on(&app, &outbox, "owner@example.com").await;
+    let (status, added) = call(Method::POST, "/api/people")
+        .header("cookie", &owner)
+        .json(json!({ "name": "Luis", "email": "luis@example.com", "role": "editor" }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    // Someone else's address: refused; not one: refused.
+    for (email, refused) in [("luis@example.com", StatusCode::CONFLICT), ("nope", StatusCode::UNPROCESSABLE_ENTITY)] {
+        let (status, _) = call(Method::POST, "/api/me/email")
+            .header("cookie", &owner)
+            .json(json!({ "email": email }))
+            .value(&app)
+            .await;
+        assert_eq!(status, refused, "{email}");
+    }
+    // A new one: a code goes there, and the address is the old one until it is typed.
+    let (status, asked) = call(Method::POST, "/api/me/email")
+        .header("cookie", &owner)
+        .json(json!({ "email": "new@example.com", "lang": "es" }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{asked}");
+    let (_, me) = call(Method::GET, "/api/me").header("cookie", &owner).value(&app).await;
+    assert_eq!(me["me"]["email"], "owner@example.com", "{me}");
+    let (status, _) = call(Method::POST, "/api/me/email/check")
+        .header("cookie", &owner)
+        .json(json!({ "attempt": asked["attempt"], "code": "000000" }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = call(Method::POST, "/api/me/email/check")
+        .header("cookie", &owner)
+        .json(json!({ "attempt": asked["attempt"], "code": outbox.code_for("new@example.com") }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, me) = call(Method::GET, "/api/me").header("cookie", &owner).value(&app).await;
+    assert_eq!(me["me"]["email"], "new@example.com", "{me}");
+    // Signing in goes by the new one.
+    sign_in(&app, &outbox, "new@example.com").await;
+}

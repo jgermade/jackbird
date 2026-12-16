@@ -54,7 +54,7 @@
   const lastShown = (view: string): boolean => isShown(view) && preferences.shownViews.length === 1
   const { isDesktop, isPhone } = await import("../lib/platform")
   const { installService, refreshServiceStatus, serviceState, startService, uninstallService, updateService } = await import("../lib/desktop-service")
-  const { account, addKey, addPasskey, can, endSession, loadMine, passkeysHere, removeKey, removePasskey, renameMe, signOut } = await import("../lib/account")
+  const { account, addKey, addPasskey, can, changeEmail, checkEmailCode, endSession, keepEmail, loadMine, passkeysHere, removeKey, removePasskey, renameMe, signOut } = await import("../lib/account")
   const { serverName } = await import("../lib/adding")
   const ServerDetails = await import("./server-details.html")
   const { onOwnServer } = await import("../lib/server-details")
@@ -91,6 +91,33 @@
     }
   }
   let myName: string = ""
+  // Editing one's name and address (the head's key): the drafts, and the code sent to a new address.
+  let editing = false
+  let myEmail: string = ""
+  let emailCode: string = ""
+  const toggleEditing = () => {
+    editing = !editing
+    myName = account.me?.name ?? ""
+    myEmail = account.me?.email ?? ""
+  }
+  const editChanged = (): boolean =>
+    (!!myName.trim() && myName.trim() !== account.me?.name) || (!!myEmail.trim() && myEmail.trim().toLowerCase() !== (account.me?.email ?? ""))
+  const saveEdit = async () => {
+    if (myName.trim() && myName.trim() !== account.me?.name) await renameMe(myName.trim())
+    if (myEmail.trim() && myEmail.trim().toLowerCase() !== (account.me?.email ?? "")) await changeEmail(myEmail.trim())
+    if (!account.error && !account.newEmail) editing = false
+  }
+  const confirmEmail = async () => {
+    await checkEmailCode(emailCode.trim())
+    if (!account.error) {
+      emailCode = ""
+      editing = false
+    }
+  }
+  const giveUpEmail = () => {
+    emailCode = ""
+    void keepEmail()
+  }
   let passkeyName: string = ""
   let keyName: string = ""
   const newKey = async () => {
@@ -467,21 +494,50 @@
     </div>
     <div :if="section() === 'account'" class="prefs">
       <section class="pref account">
-        <!-- Who: an initial on a disc, the name (renamed in place), the role and the address. -->
+        <!-- Who: an initial on a disc, the name, the role and the address; on the right, a key to
+             edit the name and the address (the owner, 2026-12-16) and, signed in, the sessions open. -->
         <div class="who">
           <span class="avatar" aria-hidden="true">{{ initials(account.me?.name ?? "") }}</span>
           <div class="who-text">
             <h4 class="who-name">{{ account.me?.name ?? "" }}</h4>
             <p class="who-meta"><span class="role-pill">{{ role(account.me?.role ?? "listener") }}</span><span :if="account.me?.email" class="who-email">{{ account.me?.email }}</span></p>
           </div>
-          <Key :if="account.signin" size="sm" square popup="dialog" :label="t('account.sessionsOpen', { count: String(account.sessions.length) })" :title="t('account.sessionsOpen', { count: String(account.sessions.length) })" @click="sessionsOpen = true">
-            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
-          </Key>
-          <div class="row who-rename">
-            <Field :label="t('account.name')" control="account-name">
-              <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
-            </Field>
-            <Key :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
+          <div class="who-keys">
+            <Key size="sm" :pressed="editing" @click="toggleEditing()">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" /></svg>
+              <span>{{ t("account.edit") }}</span>
+            </Key>
+            <Key :if="account.signin" size="sm" popup="dialog" @click="sessionsOpen = true">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
+              <span>{{ t("account.sessionsShort", { count: String(account.sessions.length) }) }}</span>
+            </Key>
+          </div>
+          <!-- Editing: the name and the address; a new address, with sign-in on, waits for the code sent to it. -->
+          <div :if="editing && !account.newEmail" class="who-edit">
+            <div class="row">
+              <Field :label="t('account.name')" control="account-name">
+                <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
+              </Field>
+            </div>
+            <div class="row">
+              <Field :label="t('account.emailField')" control="account-email">
+                <TextInput id="account-email" type="email" autocomplete="email" :model="myEmail" @input="myEmail = $event.detail" />
+              </Field>
+            </div>
+            <div class="keys-row">
+              <Key :disabled="account.busy || !editChanged()" @click="saveEdit()">{{ t("account.saveName") }}</Key>
+              <Key variant="ghost" @click="toggleEditing()">{{ t("account.cancel") }}</Key>
+            </div>
+          </div>
+          <div :if="account.newEmail" class="who-edit">
+            <p class="hint">{{ t("account.emailCodeSent", { email: account.newEmail }) }}</p>
+            <div class="row">
+              <Field :label="t('account.code')" control="account-email-code">
+                <TextInput id="account-email-code" inputmode="numeric" autocomplete="one-time-code" :model="emailCode" @input="emailCode = $event.detail" />
+              </Field>
+              <Key :disabled="account.busy || emailCode.trim().length < 6" @click="confirmEmail()">{{ t("account.confirmEmail") }}</Key>
+              <Key variant="ghost" @click="giveUpEmail()">{{ t("account.cancel") }}</Key>
+            </div>
           </div>
         </div>
         <p :if="account.error" class="failure">{{ account.error }}</p>
@@ -731,10 +787,14 @@
   .who-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); margin: var(--mm-space-1) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   .role-pill { padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-accent); color: #fff; font-size: var(--mm-text-xs); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
   .who-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who-rename { grid-column: 1 / -1; padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .who-keys { display: grid; gap: var(--mm-space-1); align-self: start; }
+  .who-keys .icon { width: .875rem; height: .875rem; margin-right: var(--mm-space-1); }
+  .who-edit { display: grid; grid-column: 1 / -1; gap: var(--mm-space-2); padding-top: var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .who-edit .hint { margin: 0; }
+  .keys-row { display: flex; gap: var(--mm-space-2); }
   /* Account's: a small picture beside the text, on a phone too. */
   .pictured.two { grid-template-columns: minmax(0, 1fr) 5rem; }
-  .pictured.two .picture { height: 2.5rem; }
+  .pictured.two .picture { height: 2.5rem; border-color: transparent; }
   .picture.still { cursor: default; }
   .chips li { padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-1) var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); background: var(--mm-surface); }
   .chip-glyph { flex: none; width: 1rem; height: 1rem; color: var(--mm-accent); }

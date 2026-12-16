@@ -184,13 +184,23 @@ async function openPreferences(page, section = "Account") {
     await editing.getByText("Laptop").waitFor({ timeout: 15000 });
     await editing.waitForTimeout(500);
     // The sessions open: a key of the account's head, over the section (2026-11-25).
-    await editing.getByRole("button", { name: /^Sessions open \(\d+\)$/ }).click();
+    await editing.getByRole("button", { name: /^Sessions \(\d+\)$/ }).click();
     await editing.getByRole("button", { name: "Sign out there" }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
     await editing.screenshot({ path: path.join(home, "sessions.png") });
     const sessions = await editing.getByRole("button", { name: "Sign out there" }).count();
     console.log("editor: the sessions key lists", sessions, "session(s)");
     if (sessions < 1) fail("the sessions key lists none");
     await editing.keyboard.press("Escape");
+    // A new address of one's own (2026-12-16): Edit, the address, a code sent to it, typed.
+    await editing.getByRole("button", { name: "Edit", exact: true }).click();
+    await editing.locator("#account-email").fill("luis@example.com");
+    const beforeEmail = mails().length;
+    await editing.getByRole("button", { name: "Save", exact: true }).click();
+    await editing.locator("#account-email-code").fill(await codeFor("luis@example.com", beforeEmail));
+    await editing.screenshot({ path: path.join(home, "account-email.png") });
+    await editing.getByRole("button", { name: "Confirm", exact: true }).click();
+    await editing.getByText("luis@example.com", { exact: true }).first().waitFor({ timeout: 10000 });
+    console.log("editor: a new address of their own, confirmed by a code sent to it");
     await editing.screenshot({ path: path.join(home, "account.png") });
     await Promise.all([editing.waitForEvent("load"), editing.getByRole("button", { name: "Sign out", exact: true }).click()]);
     await editing.getByRole("button", { name: "Sign in with a passkey" }).click();
