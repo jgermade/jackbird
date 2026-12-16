@@ -2,8 +2,9 @@
   // How one song follows another, drawn small, for Preferences' Sound (ChoiceCard's picture): two
   // songs as waveforms standing on one line, the one ending in the orange, the next in a dark grey.
   // Standard: a pause between them, bracketed; gapless: the next starts where the first ends, a
-  // tick at the seam; crossfade: they overlap, their bars between each other's, the first fading
-  // out as the next fades in. `mark` names the pause or the seam over it ("Pause", "Seamless");
+  // tick at the seam; crossfade: they overlap, their bars between each other's, crossing: the
+  // first one's bars sinking as the next one's rise (heights, not transparency), on an
+  // equal-power curve as a crossfade's levels. `mark` names the pause or the seam over it ("Pause", "Seamless");
   // crossfade has none.
   //
   // Drawn to the owner's mock-up (2026-12-16), every place a share of the picture's width (the
@@ -15,7 +16,7 @@
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Props = { way?: "normal" | "gapless" | "crossfade" | string; mark?: string }
-  type Bar = { id: string; left: number; height: number; fade: number; song: "ending" | "starting" }
+  type Bar = { id: string; left: number; height: number; song: "ending" | "starting" }
 
   // A song's loudness along it, from 0 to 1 of the way: in at a third, up to a verse, a dip, its
   // chorus the loudest a little past the middle, settling to the end.
@@ -30,7 +31,7 @@
   // One grid of bars across the picture, in whole pixels so every gap is the same: a step of 2% of
   // the width (at least 3px), each bar 60% of it. Each step belongs to a song: the first one's up to
   // where it ends, the next one's from where it starts; in a crossfade's overlap they take every
-  // other step, interleaved. Where the songs lie, as shares of the width, and the overlap's fades.
+  // other step, interleaved. Where the songs lie, as shares of the width.
   type Layout = { ends: number; starts: number }
   const LAYOUT: Record<string, Layout> = {
     normal: { ends: 0.46, starts: 0.565 },
@@ -59,12 +60,12 @@
       const overlap = layout.starts < layout.ends ? Math.min(1, Math.max(0, (x - layout.starts) / (layout.ends - layout.starts))) : 0
       if (ending) {
         lastEnding = left
-        const height = loud(ENDING_SHAPE, (x - FROM) / (layout.ends - FROM)) * 37
-        bars.push({ id: `e${at}`, left, height, fade: 1 - overlap * 0.8, song: "ending" })
+        const height = loud(ENDING_SHAPE, (x - FROM) / (layout.ends - FROM)) * 37 * Math.max(0.12, Math.cos((overlap * Math.PI) / 2))
+        bars.push({ id: `e${at}`, left, height, song: "ending" })
       } else {
         if (!firstStarting) firstStarting = left
-        const height = loud(STARTING_SHAPE, (x - layout.starts) / (TO - layout.starts)) * 37
-        bars.push({ id: `s${at}`, left, height, fade: layout.starts < layout.ends ? 0.2 + overlap * 0.8 : 1, song: "starting" })
+        const height = loud(STARTING_SHAPE, (x - layout.starts) / (TO - layout.starts)) * 37 * (layout.starts < layout.ends ? Math.max(0.12, Math.sin((overlap * Math.PI) / 2)) : 1)
+        bars.push({ id: `s${at}`, left, height, song: "starting" })
       }
     }
     // The seam between the songs (gapless' tick), and the pause's stretch (standard's bracket),
@@ -86,7 +87,7 @@
 <span class="mini-transition" :class="way" :style="`--bar: ${picture.bar}px; --seam: ${picture.seam}px; --gap-from: ${picture.gap[0]}px; --gap-to: ${picture.gap[1]}px`" aria-hidden="true">
   <span :if="mark" class="mark-word">{{ mark }}</span>
   <i class="mark-sign"></i>
-  <i :each="one in picture.bars" :key="one.id" class="bar" :class="one.song" :style="`left: ${one.left}px; height: ${one.height}%; opacity: ${one.fade}`"></i>
+  <i :each="one in picture.bars" :key="one.id" class="bar" :class="one.song" :style="`left: ${one.left}px; height: ${one.height}%`"></i>
   <i class="line"></i>
 </span>
 
