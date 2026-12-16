@@ -81,6 +81,8 @@
   // On Windows, starting with the system runs the service as the person: Windows asks for their password.
   const onWindows = /Windows/.test(navigator.userAgent)
   let password: string = ""
+  // Not installed: whether it is to start with the system (else at logon), chosen before installing.
+  let withSystem: boolean = false
   const opened = (open: boolean) => {
     if (open && isDesktop) void refreshServiceStatus()
     if (open && output.available) void loadDevices()
@@ -142,7 +144,12 @@
   const stateText = (): string => {
     const status = serviceState.status
     if (!status?.installed) return t("service.none")
-    return status.running ? t("service.running", { way: way(), address: `http://localhost:${status.port}` }) : t("service.stopped", { way: way() })
+    const version = status.version ? ` · ${t("service.version", { version: status.version })}` : ""
+    return (status.running ? t("service.running", { way: way(), address: `localhost:${status.port}` }) : t("service.stopped", { way: way() })) + version
+  }
+  const pill = (): string => {
+    const status = serviceState.status
+    return !status?.installed ? t("service.pillNone") : status.running ? t("service.pillRunning") : t("service.pillStopped")
   }
 
   const kinds = () => (["shared", "exclusive", "embedded"] as const).map((kind) => ({ value: kind, label: t(`output.${kind}`) }))
@@ -649,25 +656,42 @@
       </section>
     </div>
     <div :if="section() === 'service'" class="prefs">
+      <!-- The service on a card: a box with a lit dot (running, stopped, not there), its state and
+           where it answers; its keys at the right. Not installed, how it is to start, as rows, and
+           the key to install it under them. -->
       <section class="pref service">
-        <div class="text">
-          <h4 class="caps">{{ t("service.title") }}</h4>
-          <p>{{ t("service.about") }}</p>
-          <p class="state">{{ stateText() }}</p>
+        <p class="hint">{{ t("service.about") }}</p>
+        <div class="svc">
+          <span class="svc-box" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5M11 16.5h5" /></svg>
+            <span class="svc-led" :class.on="!!serviceState.status?.running" :class.off="!!serviceState.status?.installed && !serviceState.status?.running"></span>
+          </span>
+          <div class="svc-text">
+            <h4 class="svc-name">{{ t("service.name") }}<span class="svc-pill" :class.on="!!serviceState.status?.running" :class.off="!!serviceState.status?.installed && !serviceState.status?.running">{{ pill() }}</span></h4>
+            <p class="svc-meta">{{ stateText() }}</p>
+          </div>
+          <div :if="serviceState.status?.installed" class="svc-keys">
+            <Key :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.updateTo", { version: serviceState.status?.binaryVersion ?? "" }) }}</Key>
+            <Key :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
+            <Key variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
+          </div>
         </div>
         <p :if="serviceState.error" class="failure">{{ serviceState.error }}</p>
         <div :if="!serviceState.status?.installed" class="install">
-          <Key :disabled="serviceState.busy" @click="installService(false)">{{ t("service.install") }}</Key>
-          <Field :if="onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
+          <h4 class="caps">{{ t("service.startsHow") }}</h4>
+          <div class="rows" role="radiogroup" :aria-label="t('service.startsHow')">
+            <ChoiceRow :label="t('service.logon')" :sub="t('service.logonSub')" :chosen="!withSystem" @choose="withSystem = false">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.25" /><path d="M3.5 19.5a6.5 6.5 0 0 1 10-5.5" /><path d="M16 15.5h5.5M19 13l2.5 2.5L19 18" /></svg>
+            </ChoiceRow>
+            <ChoiceRow :label="t('service.system')" :sub="t('service.systemSub')" :chosen="withSystem" @choose="withSystem = true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v7" /><path d="M7.2 6.2a7.5 7.5 0 1 0 9.6 0" /></svg>
+            </ChoiceRow>
+          </div>
+          <p :if="withSystem" class="hint">{{ t("service.adminOnce") }}</p>
+          <Field :if="withSystem && onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
             <TextInput id="service-password" type="password" autocomplete="current-password" :model="password" @input="password = $event.detail" />
           </Field>
-          <Key variant="ghost" :disabled="serviceState.busy || (onWindows && !password)" :title="t('service.systemHint')" @click="installService(true, password)">{{ t("service.installSystem") }}</Key>
-          <p class="hint">{{ t("service.systemHint") }}</p>
-        </div>
-        <div :else class="keys">
-          <Key :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.update") }}</Key>
-          <Key :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
-          <Key variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
+          <div class="keys-row"><Key variant="primary" :disabled="serviceState.busy || (withSystem && onWindows && !password)" @click="installService(withSystem, withSystem ? password : undefined)">{{ t("service.install") }}</Key></div>
         </div>
       </section>
     </div>
@@ -695,7 +719,23 @@
   .caption { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
   .service, .output { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
   .output .state { color: var(--mm-fg); }
-  .service .state { color: var(--mm-fg); }
+  .install { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
+  .install .caps, .install .hint { margin: 0; }
+  /* The keys at the right while they fit, under the box and the words when not. */
+  .svc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-3); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .svc-box { position: relative; flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .svc-box svg { width: 1.75rem; height: 1.75rem; }
+  .svc-led { position: absolute; right: .25rem; bottom: .25rem; width: .625rem; height: .625rem; border: 2px solid var(--mm-surface); border-radius: 50%; background: var(--mm-border-strong); }
+  .svc-led.on { background: var(--mm-ok-led); box-shadow: 0 0 .375rem var(--mm-ok-led); }
+  .svc-led.off { background: var(--mm-accent); }
+  .svc-text { flex: 1 1 12rem; min-width: 0; }
+  .svc-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); margin: 0; color: var(--mm-fg); font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); }
+  .svc-pill { padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-regular); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
+  .svc-pill.on { background: var(--mm-ok-soft); color: var(--mm-ok); }
+  .svc-pill.off { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
+  .svc-meta { margin: var(--mm-space-1) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .svc-keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); margin-left: auto; }
+  .service > .hint { margin: 0; }
   .account, .sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
   .prefs > * { min-width: 0; }
   .account .state { color: var(--mm-fg); }
@@ -712,7 +752,6 @@
   .items li { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
   .items .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .items small { color: var(--mm-fg-subtle); }
-  .install { display: grid; gap: var(--mm-space-2); justify-items: start; }
   .keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
   .hint { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
   /* What the device takes: a compact table, the rate it is at now (its row) and its depth there (its cell) marked. */
