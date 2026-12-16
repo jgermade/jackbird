@@ -1,4 +1,4 @@
-<script :setup="{ footbar = true, sourceTabs = false, sheet = null, tree = null }: Props" lang="ts">
+<script :setup="{ footbar = true, sourceTabs = false, sheet = null, tree = null, treeTop = false }: Props" lang="ts">
   // The body under the faceplate: the library pane and the album sheet. Side
   // by side on wider screens, each scrolling on its own. On phones each pane
   // fills the screen below the faceplate and they sit in a row that snaps:
@@ -10,14 +10,15 @@
   // player and keys. `sourceTabs` puts the welcome's sources as tabs over it (folder, server,
   // iPod), where Deck has them in its faceplate: Colibrí's layouts have no faceplate. `sheet`, a
   // component, is drawn in the sheet's pane in place of Deck's AlbumSheet (Colibrí's albums); `tree`,
-  // one, in the library's pane in place of Deck's Library (Colibrí's catalogue list, drawn with `phone`).
+  // one, in the library's pane in place of Deck's Library (Colibrí's catalogue list, drawn with `phone`,
+  // and with `top` when `treeTop`: its own top over it, the logo, the catalogue picker, Preferences).
   // Escape closes that panel, or else clears the selection when no dialog is
   // open. The panel
   // in view and both panes' scroll positions are kept for this tab when the
   // page goes away, and come back once a reload has reopened the roots. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (step 5).
 
-  type Props = { footbar?: boolean; sourceTabs?: boolean; sheet?: unknown; tree?: unknown }
+  type Props = { footbar?: boolean; sourceTabs?: boolean; sheet?: unknown; tree?: unknown; treeTop?: boolean }
 
   const Library = await import("./library.html")
   const AlbumSheet = await import("./album-sheet.html")
@@ -297,7 +298,7 @@
     <!-- Files dropped on the panes are added to the active root (lib/dropping.ts, plan H). -->
     <div :else class="panes" :class.splitting="splitting" :style="`grid-template-columns: ${splitColumns(splitWidth)}${pullFade(pulled)}`" @scrollend="settle($event)"
          @dragenter="dragEntered($event)" @dragover="dragMoved($event)" @dragleave="dragExited($event)" @drop="dropped($event)">
-      <div class="pane tree-pane" :class.own="!!tree"><Tree :if="tree" :phone="true" /><Library :else /></div>
+      <div class="pane tree-pane" :class.own="!!tree"><Tree :if="tree" :phone="true" :top="treeTop" /><Library :else /></div>
       <div class="pane sheet-pane"><Sheet /></div>
       <!-- The separator between them, wider screens only: drag it, or move it with its keys. -->
       <div :if="!narrow" class="splitter" :class.dragging="splitting" :style="`left: ${splitterLeft(splitWidth)}`" role="separator" tabindex="0"

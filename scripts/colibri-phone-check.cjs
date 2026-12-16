@@ -2,11 +2,11 @@
 // Colibrí's phone, its panes checked unattended (RECORD/2026-12-15.colibri-theme.WIP.md, 2026-12-17): the
 // same service and Music as phone-panels-check.cjs (40 folders, each with two of two folders of songs),
 // signed in and imported in Colibrí's look, then at a phone's size. My music shows the catalogues as
-// cards; one opens the library's panes at the catalogue's list, under the logo, the catalogue picker and
-// Preferences (My music's tab again goes back to the cards); a row of the list turns the panes to the
-// sheet and that top folds away (the sheet's trail says where one is); folders are entered in the sheet
-// (the trail and an "up" row), not as pages; the trail's ‹ and a swipe go back to the list, the top back;
-// a reload keeps the sheet and its folder.
+// cards; one opens the library's panes at the catalogue's list, with no screen header: the list's own top
+// (the logo, the catalogue picker, Preferences; My music's tab again goes back to the cards); a row of
+// the list turns the panes to the sheet, the top going with the list (the sheet's trail says where one
+// is); folders are entered in the sheet (the trail and an "up" row), not as pages; the trail's ‹ and a
+// swipe go back to the list; a reload keeps the sheet and its folder.
 // Exits non-zero if any check fails.
 //
 //   node scripts/colibri-phone-check.cjs target/release/jackbird-service
@@ -137,14 +137,16 @@ async function console_(method, route, body) {
     await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
     const state = () =>
       page.evaluate(() => {
-        // The screen's header, or in a catalogue its top (the picker) in the screen's first row.
-        const head = document.querySelector(".colibri-phone > .head, .colibri-phone .screen > .lid");
+        // The screen's header (none in a catalogue on My music: the list's own top holds the picker).
+        const head = document.querySelector(".colibri-phone > .head");
+        const top = document.querySelector(".colibri-phone .tree-pane .top");
         const panes = document.querySelector(".colibri-phone .work .panes");
         const sheet = document.querySelector(".colibri-phone .sheet-pane .sheet");
         return {
-          header: Math.round(head.getBoundingClientRect().height),
-          inert: head.inert,
-          picker: !!head.querySelector(".picker"),
+          header: head ? Math.round(head.getBoundingClientRect().height) : 0,
+          picker: !!top?.querySelector(".picker"),
+          // The list's top on the screen (its pane in view), not slid away with it.
+          topInView: !!top && top.getBoundingClientRect().left >= 0 && top.getBoundingClientRect().right <= innerWidth + 1,
           cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
           panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
           steps: sheet ? sheet.querySelectorAll(".trail > .step:not(.view-step)").length : 0,
@@ -173,14 +175,14 @@ async function console_(method, route, body) {
     check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
     await page.locator("c79-catalogue-card").first().click();
     now = await settled();
-    check("a card opens the panes at the list, under the logo, the catalogue picker and Preferences", now.panes === 0 && now.header > 0 && !now.inert && now.picker, JSON.stringify(now));
+    check("a card opens the panes at the list: no screen header, the list's top (logo, picker, Preferences) in view", now.panes === 0 && now.header === 0 && now.picker && now.topInView, JSON.stringify(now));
     await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
     // The view as Files (the list's Segmented), then its whole row (the first NavRow).
     await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
     await settled();
-    await page.locator(".colibri-phone .catalogue c79-nav-row").first().locator("button").first().click();
+    await page.locator(".colibri-phone .catalogue .list c79-nav-row").first().locator("button").first().click();
     now = await settled();
-    check("the list's row turns to the sheet; the header folds away, inert", now.panes === 1 && now.header === 0 && now.inert, JSON.stringify(now));
+    check("the list's row turns to the sheet; the list's top goes with the list", now.panes === 1 && now.header === 0 && !now.topInView, JSON.stringify(now));
     await folder("Music");
     now = await settled();
     check("a folder is entered in the sheet: its trail grows, its folders listed", now.panes === 1 && now.here === "Music" && now.folders >= 40, JSON.stringify(now));
@@ -199,13 +201,13 @@ async function console_(method, route, body) {
     check("a step of the trail goes back to it", now.here === "Music" && now.steps === musicSteps, JSON.stringify(now));
     await page.locator(".sheet-pane .trail .back").click();
     now = await settled();
-    check("the trail's ‹ goes back to the list, the header back", now.panes === 0 && now.header > 0 && !now.inert, JSON.stringify(now));
+    check("the trail's ‹ goes back to the list, its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
     await swipeTo(1);
     now = await settled();
-    check("a swipe to the sheet: the header folds, the sheet as it was", now.panes === 1 && now.header === 0 && now.here === "Music", JSON.stringify(now));
+    check("a swipe to the sheet: the sheet as it was", now.panes === 1 && !now.topInView && now.here === "Music", JSON.stringify(now));
     await swipeTo(0);
     now = await settled();
-    check("a swipe back to the list: the header back", now.panes === 0 && now.header > 0, JSON.stringify(now));
+    check("a swipe back to the list: its top back", now.panes === 0 && now.topInView, JSON.stringify(now));
     await swipeTo(1);
     await settled();
     await folder("F33");
@@ -214,7 +216,7 @@ async function console_(method, route, body) {
     await page.locator(".colibri-phone").waitFor({ timeout: 30000 });
     await wait(1500);
     now = await settled();
-    check("a reload keeps the sheet and its folder, the header folded", now.panes === 1 && now.here === "F33" && now.header === 0, JSON.stringify(now));
+    check("a reload keeps the sheet and its folder", now.panes === 1 && now.here === "F33" && !now.topInView, JSON.stringify(now));
     await page.screenshot({ path: path.join(shots, "colibri-phone-3.png") });
     await swipeTo(0);
     await settled();
