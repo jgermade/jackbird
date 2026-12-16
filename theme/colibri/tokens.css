@@ -80,6 +80,7 @@
   --mm-stretch-label: 100%;
   --mm-stretch-heading: 100%;
   --mm-tracking-label: 0;
+  --mm-tracking-key: 0;
   --mm-label-case: none;
   --mm-text-label-sm: .6875rem;
   --mm-text-label: .75rem;

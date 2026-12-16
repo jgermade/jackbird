@@ -420,6 +420,8 @@ abstract final class DeckType {
   static const double stretchHeading = 112;
   /// In em.
   static const double trackingLabel = 0.14;
+  /// In em.
+  static const double trackingKey = 0.12;
   /// A factor.
   static const double leading = 1.5;
   /// A factor.

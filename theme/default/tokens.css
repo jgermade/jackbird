@@ -193,6 +193,8 @@
   --mm-stretch-label: 125%;
   --mm-stretch-heading: 112%;
   --mm-tracking-label: .14em;
+  /* A key's legend (Key, Choice, Lamp): a little tighter than a printed label. */
+  --mm-tracking-key: .12em;
   /* Printed labels in capitals (Deck), or as written (Colibrí). */
   --mm-label-case: uppercase;
   --mm-leading: 1.5;

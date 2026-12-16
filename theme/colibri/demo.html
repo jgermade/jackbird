@@ -4,6 +4,18 @@
   // by demo.ts, served at /theme/colibri/. It imports the theme and nothing of the app's.
   // See RECORD/2026-12-15.colibri-theme.WIP.md.
 
+  // Deck's, looked at under Colibrí's tokens (the "Deck's components under Colibrí's tokens" section).
+  const DeckField = await import("../default/components/field.html")
+  const DeckTextInput = await import("../default/components/text-input.html")
+  const DeckSelect = await import("../default/components/select.html")
+  const DeckCheckbox = await import("../default/components/checkbox.html")
+  const DeckSlideSwitch = await import("../default/components/slide-switch.html")
+  const DeckMenu = await import("../default/components/menu.html")
+  const DeckCodeInput = await import("../default/components/code-input.html")
+  const DeckUsageBar = await import("../default/components/usage-bar.html")
+  const DeckChoice = await import("../default/components/choice.html")
+  const DeckKey = await import("../default/components/key.html")
+  const DeckModal = await import("../default/components/modal.html")
   const AlbumCard = await import("./components/album-card.html")
   const AlbumTile = await import("./components/album-tile.html")
   const ArtistHead = await import("./components/artist-head.html")
@@ -228,6 +240,10 @@
   // The mini player's window: as the browser's floating window, the desktop app's or a page.
   let pipMode: string = "window"
   let pipListed: boolean = false
+  let sharedCheck: boolean = true
+  let sharedSwitch: boolean = false
+  let sharedTone: string = "light"
+  let sharedModal: boolean = false
   // The queue, reordered by the rows' grips (reorder.ts): the next songs among themselves, the
   // played ones among themselves.
   let nextSongs = [...QUEUE_NEXT]
@@ -549,6 +565,38 @@
         </div>
       </div>
     </Card>
+  </section>
+
+  <section class="section" aria-labelledby="h-shared">
+    <div class="head">
+      <h2 id="h-shared">Deck's components under Colibrí's tokens</h2>
+      <p>Deck's own files (theme/default/components/), unchanged, as the views both looks share would draw them in Colibrí: to see which are shared as they are and which need one of Colibrí's own.</p>
+    </div>
+    <div class="grid-2">
+      <Card label="Forms">
+        <div class="specimen shared">
+          <DeckField label="Title" control="s-title" hint="Leave it empty to keep each one."><DeckTextInput id="s-title" model="So What" describedby="s-title-note" /></DeckField>
+          <DeckField label="Year" control="s-year" error="Four digits, like 1959."><DeckTextInput id="s-year" numeric model="19" invalid describedby="s-year-note" /></DeckField>
+          <DeckField label="Genre" control="s-genre"><DeckSelect id="s-genre" model="Jazz" :options="['Jazz', 'Jazz fusion', 'Modal jazz']" /></DeckField>
+          <DeckField label="Code" control="s-code"><DeckCodeInput id="s-code" /></DeckField>
+          <DeckCheckbox :model="sharedCheck" @change="sharedCheck = $event.detail">Rename files from tags</DeckCheckbox>
+          <DeckSlideSwitch label="Lock editing" off-legend="Edit" on-legend="Hold" :model="sharedSwitch" @change="sharedSwitch = $event.detail" />
+        </div>
+      </Card>
+      <Card label="Keys, choice, menu, bar, modal">
+        <div class="specimen shared">
+          <div class="row"><DeckKey variant="primary">Save</DeckKey><DeckKey>Read again</DeckKey><DeckKey variant="ghost">Cancel</DeckKey></div>
+          <DeckChoice label="Tone" :model="sharedTone" :options="[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]" @change="sharedTone = $event.detail" />
+          <div class="row"><DeckMenu label="More for So What" :items="[{ id: 'next', label: 'Play next' }, { id: 'queue', label: 'Add to queue' }, { id: 'remove', label: 'Remove…', danger: true, rule: true }]" /><span class="mm-legend">Menu</span></div>
+          <DeckUsageBar :parts="[{ label: 'Music', amount: 12, caption: '12 GB', tone: 'accent' }, { label: 'Other', amount: 2, caption: '2 GB' }]" :max="16" label="Space used" legend />
+          <div class="row"><DeckKey @click="sharedModal = true">Open a modal</DeckKey></div>
+          <DeckModal :open="sharedModal" eyebrow="Track info" title="So What" @close="sharedModal = false">
+            <p>Jazz/Miles Davis/1959 - Kind of Blue/01 - So What.flac</p>
+            <template :slot.foot><DeckKey variant="primary" @click="sharedModal = false">Done</DeckKey></template>
+          </DeckModal>
+        </div>
+      </Card>
+    </div>
   </section>
 
   <section class="section" aria-labelledby="h-screens">
@@ -1061,6 +1109,7 @@
 
   .specimen { display: grid; gap: var(--mm-space-3); }
   .specimen + .specimen { margin-top: var(--mm-space-4); }
+  .specimen.shared { gap: var(--mm-space-4); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); }
   .tracks { display: grid; gap: .125rem; }
   .covers { align-items: end; }
