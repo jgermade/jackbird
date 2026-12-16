@@ -84,8 +84,8 @@
     <span class="title">{{ title }}<span :if="isChosen && chosenLabel" class="said">, {{ chosenLabel }}</span></span>
     <span :if="sub" class="sub">{{ sub }}</span>
   </span>
-  <button :if="infoLabel" type="button" class="length info" :data-codec="codec || null" :aria-label="infoLabel" :title="infoTitle || null" @click="info($event)" @keydown="infoKey($event)"><EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" /><span :else>{{ length }}</span></button>
-  <span :else class="length" :data-codec="codec || null"><EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" /><span :else>{{ length }}</span></span>
+  <button :if="infoLabel" type="button" class="length info" :data-codec="codec || null" :aria-label="infoLabel" :title="infoTitle || null" @click="info($event)" @keydown="infoKey($event)"><span :if="isPlaying" class="bars"><EqBars :active="!isPaused" :source="spectrum" /></span><span :else>{{ length }}</span></button>
+  <span :else class="length" :data-codec="codec || null"><span :if="isPlaying" class="bars"><EqBars :active="!isPaused" :source="spectrum" /></span><span :else>{{ length }}</span></span>
   <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
   </button>
@@ -130,6 +130,9 @@
   .length[data-codec="alac"] { color: var(--mm-codec-alac-ink); }
   .length[data-codec="pcm"] { color: var(--mm-codec-pcm-ink); }
   .length[data-codec="ogg"] { color: var(--mm-codec-ogg-ink); }
+  /* The bars in a box as wide as a length ("3:01", 1.5rem), their middle under the lengths' middle
+     in the rows around (the owner, 2026-12-17). */
+  .bars { display: grid; justify-items: center; width: 1.5rem; }
   /* The length as a key (the song's details). */
   .info { margin: 0; padding: var(--mm-space-1) var(--mm-space-2); border: 0; border-radius: var(--mm-radius-full); background: transparent; cursor: pointer; }
   @media (hover: hover) { .info:hover { background: var(--mm-hover); color: var(--mm-fg); } }
