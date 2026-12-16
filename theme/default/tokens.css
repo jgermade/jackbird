@@ -325,6 +325,9 @@
    viewport's width, and with it every size in rem, so the whole interface shrinks linearly from
    the size it has at 421px: 18px × width / 421px (17.96px at 420px, 15.39px at 360px). */
 :root { --mm-root-phone: calc(100vw * 18 / 421); }
+/* How wide a details sheet's content is at most, in the middle of its pane: 960px at the 18px root.
+   Deck's and Colibrí's sheets share it (the owner, 2026-12-17). */
+:root { --mm-sheet-max: 53.33rem; }
 html { font-size: 18px; }
 /* How tall the lists' rows are (lib/preferences.ts sets `data-density` on <html>): a tree row (one
    line), a songs view row (a line under its title) and a queue row (its cover beside two lines);
