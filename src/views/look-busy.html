@@ -1,0 +1,28 @@
+<script :setup="{ size = 24, speed = 'slow', label = '' }: Props" lang="ts">
+  // Something being done, as the look draws it: Deck's Reel (a tape reel turning), or Colibrí's
+  // Busy (a ring of dots) while the look is Colibrí (fetched then). Deck's props: `size` in pixels
+  // (Colibrí's nearest: up to 16 its small one, up to 28 its middle one, past that its large one),
+  // `speed` and `label`. See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { size?: number; speed?: "slow" | "fast"; label?: string }
+
+  const Reel = await import("../../theme/default/components/reel.html")
+  const { preferences } = await import("../lib/preferences")
+
+  let Busy: unknown = null
+  const fetchBusy = (wanted: boolean) => {
+    if (wanted && !Busy) void import("../../theme/colibri/components/busy.html").then((one) => (Busy = one))
+  }
+  $: colibri = preferences.look === "colibri"
+  $: fetchBusy(colibri)
+  $: dots = Number(size) <= 16 ? "sm" : Number(size) <= 28 ? "md" : "lg"
+</script>
+
+<span class="look-busy">
+  <Busy :if="colibri && Busy" :size="dots" :speed="speed" :label="label" />
+  <Reel :if="!colibri" :size="size" :speed="speed" :label="label" />
+</span>
+
+<style scoped>
+  .look-busy { display: contents; }
+</style>
