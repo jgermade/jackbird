@@ -1,68 +1,116 @@
 <script :setup="{ way = 'gapless', mark = '' }: Props" lang="ts">
   // How one song follows another, drawn small, for Preferences' Sound (ChoiceCard's picture): two
-  // songs as waveforms standing on one line, the one ending in the orange, the next in the ink.
+  // songs as waveforms standing on one line, the one ending in the orange, the next in a dark grey.
   // Standard: a pause between them, bracketed; gapless: the next starts where the first ends, a
-  // tick at the seam; crossfade: they overlap, the first fading out as the next fades in. `mark`
-  // names the pause or the seam over it ("Pause", "Seamless"); crossfade has none.
+  // tick at the seam; crossfade: they overlap, their bars between each other's, the first fading
+  // out as the next fades in. `mark` names the pause or the seam over it ("Pause", "Seamless");
+  // crossfade has none.
   //
-  // Still, as the owner's mock-up draws it (2026-12-16: no playhead). In the tokens of the look and
-  // tone in use.
+  // Drawn to the owner's mock-up (2026-12-16), every place a share of the picture's width (the
+  // line from 5% to 95%, a bar every 2%, the tallest 37% of its height), the bars on a grid of
+  // whole pixels so they are evenly spaced: still, no playhead. In the
+  // tokens of the look and tone in use.
   //
   // Both looks' Preferences show it (src/components/: imports nothing). See
-  // RECORD/2026-12-15.colibri-theme.WIP.md (the owner's mock-up, 2026-12-16).
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Props = { way?: "normal" | "gapless" | "crossfade" | string; mark?: string }
+  type Bar = { id: string; left: number; height: number; fade: number; song: "ending" | "starting" }
 
-  // A song's bars, as heights in %: rising to a chorus and settling; the next one its own shape.
-  const bars = (heights: number[]) => heights.map((h, id) => ({ id, h }))
-  const ENDING = bars([46, 58, 66, 70, 68, 62, 58, 66, 78, 90, 98, 92, 80, 70, 64, 58, 52])
-  const STARTING = bars([50, 62, 68, 64, 58, 56, 66, 80, 92, 100, 94, 84, 74, 66, 60, 54, 48])
+  // A song's loudness along it, from 0 to 1 of the way: in at a third, up to a verse, a dip, its
+  // chorus the loudest a little past the middle, settling to the end.
+  const ENDING_SHAPE = [0.36, 0.62, 0.78, 0.82, 0.8, 0.76, 0.72, 0.68, 0.78, 0.9, 1, 0.94, 0.86, 0.78, 0.7, 0.64, 0.6]
+  const STARTING_SHAPE = [0.46, 0.66, 0.76, 0.8, 0.78, 0.74, 0.76, 0.72, 0.82, 0.94, 1, 0.96, 0.9, 0.82, 0.74, 0.68, 0.62]
+  const loud = (shape: number[], at: number): number => {
+    const x = Math.min(1, Math.max(0, at)) * (shape.length - 1)
+    const low = Math.floor(x)
+    const high = Math.min(shape.length - 1, low + 1)
+    return shape[low] + (shape[high] - shape[low]) * (x - low)
+  }
+  // One grid of bars across the picture, in whole pixels so every gap is the same: a step of 2% of
+  // the width (at least 3px), each bar 60% of it. Each step belongs to a song: the first one's up to
+  // where it ends, the next one's from where it starts; in a crossfade's overlap they take every
+  // other step, interleaved. Where the songs lie, as shares of the width, and the overlap's fades.
+  type Layout = { ends: number; starts: number }
+  const LAYOUT: Record<string, Layout> = {
+    normal: { ends: 0.46, starts: 0.565 },
+    gapless: { ends: 0.51, starts: 0.51 },
+    crossfade: { ends: 0.62, starts: 0.4 }
+  }
+  const FROM = 0.085
+  const TO = 0.91
+  let width = 0
+  type Picture = { bars: Bar[]; step: number; bar: number; seam: number; gap: [number, number] }
+  const draw = (one: string, px: number): Picture => {
+    const layout = LAYOUT[one] ?? LAYOUT.gapless
+    const step = Math.max(3, Math.round(px * 0.02))
+    const bar = Math.max(2, Math.round(step * 0.6))
+    const first = Math.round(px * FROM)
+    const count = px > 0 ? Math.floor((px * TO - first) / step) + 1 : 0
+    const bars: Bar[] = []
+    let lastEnding = first
+    let firstStarting = 0
+    for (let at = 0; at < count; at++) {
+      const left = first + at * step
+      const x = left / px
+      const ending = x < Math.min(layout.ends, layout.starts) || (x <= layout.ends && (x < layout.starts || at % 2 === 0))
+      const starting = !ending && x >= layout.starts
+      if (!ending && !starting) continue
+      const overlap = layout.starts < layout.ends ? Math.min(1, Math.max(0, (x - layout.starts) / (layout.ends - layout.starts))) : 0
+      if (ending) {
+        lastEnding = left
+        const height = loud(ENDING_SHAPE, (x - FROM) / (layout.ends - FROM)) * 37
+        bars.push({ id: `e${at}`, left, height, fade: 1 - overlap * 0.8, song: "ending" })
+      } else {
+        if (!firstStarting) firstStarting = left
+        const height = loud(STARTING_SHAPE, (x - layout.starts) / (TO - layout.starts)) * 37
+        bars.push({ id: `s${at}`, left, height, fade: layout.starts < layout.ends ? 0.2 + overlap * 0.8 : 1, song: "starting" })
+      }
+    }
+    // The seam between the songs (gapless' tick), and the pause's stretch (standard's bracket),
+    // edge to edge of the bars around it.
+    const seam = Math.round((lastEnding + bar + firstStarting) / 2)
+    return { bars, step, bar, seam, gap: [lastEnding + bar + 1, firstStarting - 1] }
+  }
+  $: picture = draw(way, width)
+
+  await $mounted()
+  const root = $self(".mini-transition") as HTMLElement | null
+  if (root) {
+    const sized = new ResizeObserver(([entry]) => (width = Math.round(entry.contentRect.width)))
+    sized.observe(root)
+    $destroyed(() => sized.disconnect())
+  }
 </script>
 
-<span class="mini-transition" :class="way" aria-hidden="true">
-  <span class="mark">
-    <span :if="mark" class="mark-word">{{ mark }}</span>
-    <i class="mark-sign"></i>
-  </span>
-  <span class="lane"><span class="songs">
-    <span class="song ending"><i :each="bar in ENDING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
-    <span class="song starting"><i :each="bar in STARTING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
-  </span></span>
+<span class="mini-transition" :class="way" :style="`--bar: ${picture.bar}px; --seam: ${picture.seam}px; --gap-from: ${picture.gap[0]}px; --gap-to: ${picture.gap[1]}px`" aria-hidden="true">
+  <span :if="mark" class="mark-word">{{ mark }}</span>
+  <i class="mark-sign"></i>
+  <i :each="one in picture.bars" :key="one.id" class="bar" :class="one.song" :style="`left: ${one.left}px; height: ${one.height}%; opacity: ${one.fade}`"></i>
+  <i class="line"></i>
 </span>
 
 <style scoped>
   .mini-transition {
     position: relative;
-    display: grid;
-    grid-template-rows: 1fr 58%;
+    display: block;
     height: 100%;
-    padding: 0 7% 8%;
+    container-type: size;
     background: var(--mm-surface);
-    box-sizing: border-box;
-    --seam: 50%;
   }
   i { display: block; font-style: normal; }
+  /* The line the songs stand on, 94% of the way down. */
+  .line { position: absolute; left: 5%; right: 5%; top: 94%; height: 1.5px; background: var(--mm-fg); }
+  .bar { position: absolute; bottom: 6%; width: var(--bar); border-radius: 99px 99px 0 0; }
+  .bar.ending { background: var(--mm-accent); }
+  .bar.starting { background: color-mix(in srgb, var(--mm-fg) 72%, var(--mm-surface)); }
 
-  /* What is between the songs, named over the lane. */
-  .mark { position: relative; }
-  .mark-word { position: absolute; left: var(--seam); bottom: 45%; transform: translateX(-50%); color: var(--mm-fg-muted); font-size: .625rem; line-height: 1; white-space: nowrap; }
-  .mark-sign { position: absolute; left: var(--seam); bottom: 0; transform: translateX(-50%); }
-  .normal .mark-sign { width: 12%; height: 22%; border-style: dashed dashed none; border-width: 1px 1px 0; border-color: var(--mm-fg-subtle); }
-  .gapless .mark-sign { width: 1px; height: 22%; background: var(--mm-fg-subtle); }
+  /* What is between the songs: its name over a bracket (the pause) or a tick (the seam). */
+  .mark-word { position: absolute; top: 41%; transform: translate(-50%, -50%); color: var(--mm-fg-muted); font-size: max(4.4cqw, .625rem); line-height: 1; white-space: nowrap; }
+  .normal .mark-word { left: calc((var(--gap-from) + var(--gap-to)) / 2); }
+  .gapless .mark-word { left: var(--seam); }
+  .mark-sign { position: absolute; }
+  .normal .mark-sign { left: var(--gap-from); width: calc(var(--gap-to) - var(--gap-from)); top: 54.5%; box-sizing: border-box; height: 6.5%; border-style: dashed dashed none; border-width: 1px 1px 0; border-color: var(--mm-fg-subtle); }
+  .gapless .mark-sign { left: var(--seam); width: 1px; top: 53%; height: 8%; background: var(--mm-fg-subtle); }
   .crossfade .mark-sign { display: none; }
-
-  /* The lane: the songs standing on its line, which runs a little past them at both ends. */
-  .lane { position: relative; margin: 0 -4%; border-bottom: 1px solid var(--mm-fg); }
-  .songs { position: absolute; inset: 0 4%; }
-  .song { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; }
-  .song i { width: calc(100% / 17 * .5); border-radius: 2px 2px 0 0; background: var(--ink); }
-  .ending { --ink: var(--mm-accent); left: 0; }
-  .starting { --ink: color-mix(in srgb, var(--mm-fg) 70%, var(--mm-surface)); right: 0; }
-  .normal .ending { width: 42%; }
-  .normal .starting { width: 42%; }
-  .gapless .ending { width: 49%; }
-  .gapless .starting { width: 49%; }
-  .crossfade .ending { width: 62%; -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent); mask-image: linear-gradient(90deg, #000 62%, transparent); }
-  .crossfade .starting { width: 62%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%); }
-
 </style>

@@ -10,7 +10,8 @@
   //     </ChoiceCard>
   //   </div>
   //
-  // The picture is its slot, on the sunken ground, in a 16:10 frame; the card lifts a little under
+  // The picture is its slot, on the sunken ground, in a frame twice as wide as tall (or as
+  // `--frame-ratio` says); the card lifts a little under
   // the pointer and the picture's own motion (if any) plays there and while it is chosen
   // (`--play`, `running` there and `paused` elsewhere: a picture's animations take
   // `animation-play-state: var(--play, paused)`).
@@ -70,7 +71,7 @@
   .frame {
     display: block;
     overflow: hidden;
-    aspect-ratio: 2 / 1;
+    aspect-ratio: var(--frame-ratio, 2);
     border-radius: calc(var(--mm-radius-md) - var(--mm-space-1));
     background: var(--mm-sunken);
   }

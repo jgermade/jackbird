@@ -669,7 +669,8 @@
   /* A setting's name in capitals over it (Appearance), and its choices in cards. */
   .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
   .cards-pref { display: grid; gap: var(--mm-space-2); }
-  .transition > .cards { justify-self: stretch; }
+  /* Between songs' pictures as wide as the owner's mock-up has them (2.4 : 1). */
+  .transition > .cards { justify-self: stretch; --frame-ratio: 2.4; }
   /* Appearance's spectrum: Deck's display drawn small, its look and fall chosen beside it. */
   .spectrum-preview {
     justify-self: stretch;
