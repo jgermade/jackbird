@@ -222,9 +222,9 @@ async function console_(method, route, body) {
     await wait(800);
     await page.evaluate(() => (document.querySelector(".sheet-pane").scrollTop = 0));
     await wait(800);
-    // Colibrí's desktop: the player bar's search key opens the field in the main area.
+    // Colibrí's desktop: the sidebar's search key opens the field in the main area.
     if (COLIBRI) {
-      await page.locator(".player-bar button[aria-label^='Search']").click();
+      await page.locator(".sidebar .top button[aria-label^='Search']").click();
       await page.locator(".results input").fill("Song 3");
     }
     else {

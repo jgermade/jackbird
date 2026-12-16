@@ -36,7 +36,8 @@
   // `mini`, the key's words, given; the place it opens in, a floating window, a compact window or
   // page, is the owner's). `labels` holds the words for its keys (`{ open, close, play,
   // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
-  // English when not given.
+  // English when not given. What it is given (the slot) goes at the right end, after its keys: the
+  // desktop's app menu (the owner, 2026-12-16).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -98,7 +99,7 @@
       <span class="time">{{ time(position) }}</span>
       <IconKey :icon="ICONS.shuffle" size="sm" :label="say('shuffle', 'Shuffle')" :pressed="flag(shuffle)" @click="$emit('shuffle')" />
       <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
-      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
+      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
       <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
       <span class="repeat"><IconKey :icon="ICONS.repeat" size="sm" :label="say('repeat', 'Repeat')" :pressed="repeat !== 'off'" @click="$emit('repeat')" /><b :if="repeat === 'one'" aria-hidden="true">1</b></span>
       <span class="time">{{ time(duration) }}</span>
@@ -117,6 +118,7 @@
     </span>
     <span :if="mini" class="wide-only"><IconKey :icon="ICONS.mini" size="sm" :label="mini" @click="$emit('mini')" /></span>
     <span :if="flag(fullscreen)" class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
+    <slot></slot>
   </div>
 </div>
 

@@ -14,6 +14,7 @@
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
+  const Menu = await import("../../../theme/default/components/menu.html")
   const Workspace = await import("../workspace.html")
   const Albums = await import("./albums.html")
   const Found = await import("./found.html")
@@ -87,7 +88,7 @@
   $: split = !!library.activeRootId
 
   // The catalogue's list (T3, the last step): Colibrí's, in place of Deck's tree. Its views as a
-  // Segmented of icons (those Preferences shows), its rescan and its duplicates beside them; under
+  // Segmented of icons (those Preferences shows), its rescan beside it; under
   // them a row for the whole view, then the view's first level as NavRows: artists with their
   // picture (round), albums with their cover, folders and lists with their icon, each with its count.
   // A row opens what it names in the sheet (the engine's current row, as Deck's tree does); the one
@@ -213,6 +214,17 @@
   }
   $: asked(search.open)
 
+  // The app's menu (the owner, 2026-12-16), ⋮ at the player bar's right end: Preferences and
+  // Find duplicates, each its dialog (the duplicates are a catalogue's: none open, not offered).
+  const appItems = () => [
+    { id: "preferences", label: t("preferences.title"), icon: ICONS.settings },
+    { id: "duplicates", label: t("duplicates.find"), icon: ICONS.copies, disabled: !split || busy() }
+  ]
+  const chooseApp = (id: string) => {
+    if (id === "preferences") ui.preferencesOpen = true
+    else if (id === "duplicates") ui.duplicatesOpen = true
+  }
+
   // The catalogue chosen, as the sidebar's dropdown names it (none open: "Catalogues").
   const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
 
@@ -311,10 +323,10 @@
           <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
         </div>
       </Dropdown></span>
+      <IconKey :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="turnSearch()" />
     </div>
     <div :if="split && shown()" class="views">
       <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
-      <IconKey :icon="ICONS.copies" size="sm" :label="t('duplicates.find')" :disabled="busy()" @click="ui.duplicatesOpen = true" />
       <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
     </div>
     <div :if="split" class="pane tree-pane list" :aria-label="t('library.title')">
@@ -403,9 +415,11 @@
   <div class="bar">
     <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
-               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :searching="looking" :labels="LABELS"
+               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
-               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()" @search="turnSearch()" />
+               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()">
+      <Menu :label="t('colibri.appMenu')" :items="appItems" @select="chooseApp($event.detail)" />
+    </PlayerBar>
   </div>
 </div>
 
@@ -446,7 +460,7 @@
   .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; }
   /* The catalogue's views (its Segmented as wide as there is room) and its list, the sidebar's room
      below the catalogues. */
-  .views { display: flex; align-items: center; gap: var(--mm-space-1); }
+  .views { display: flex; align-items: center; gap: var(--mm-space-2); }
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
   .notices { display: grid; gap: var(--mm-space-1); }
