@@ -27,14 +27,14 @@ gantt
   section The theme
     T0 The look's preference, its tokens      :done, t0, 2026-12-15, 1d
     T1 Tokens whole, its demo                 :done, t1a, 2026-12-15, 1d
-    T1 Its own components, the hummingbird    :active, t1c, 2026-12-16, 3d
-    T1 The concept's screens, in its demo     :t1, after t1c, 1d
+    T1 Its own components, the hummingbird    :done, t1c, 2026-12-16, 3d
+    T1 The concept's screens, in its demo     :done, t1, after t1c, 1d
   section The layout
-    T2 Desktop: sidebar, player bar           :t2a, after t1, 2d
-    T2 Phone: bottom bar, mini player         :t2b, after t2a, 2d
-    T2 Catálogos                              :t2c, after t2b, 1d
+    T2 Desktop: sidebar, player bar           :done, t2a, after t1, 2d
+    T2 Phone: bottom bar, mini player         :done, t2b, after t2a, 2d
+    T2 Catálogos                              :done, t2c, after t2b, 1d
   section The views
-    T3 Artist, album, folder, server          :t3, after t2c, 3d
+    T3 Artist, album, folder, server          :done, t3, after t2c, 3d
     T4 Explorar (the classification's views)  :t4, after t3, 2d
   section After
     Flutter's Colibrí                         :f, after t4, 5d
