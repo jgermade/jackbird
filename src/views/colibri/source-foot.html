@@ -57,11 +57,11 @@
 </script>
 
 <div :if="isServer() && usage.loaded" class="source-foot">
-  <UsageRow :label="serverName()" :sub="serverSub()" :icon="ICONS.server" :parts="serverParts()" :max="usage.quota ?? 0"
+  <UsageRow compact :label="serverName()" :sub="serverSub()" :icon="ICONS.server" :parts="serverParts()" :max="usage.quota ?? 0"
             :meterLabel="t('usage.meter')" :title="t('usage.open', { name: serverName() })" :active="showsServerSheet(root())" @choose="openServerDetails()" />
 </div>
 <div :if="isIpod()" class="source-foot">
-  <UsageRow :label="root().label" :sub="ipodSub()" :icon="ICONS.device" :parts="spaceBar(root())?.parts ?? []" :max="spaceBar(root())?.max ?? 0"
+  <UsageRow compact :label="root().label" :sub="ipodSub()" :icon="ICONS.device" :parts="spaceBar(root())?.parts ?? []" :max="spaceBar(root())?.max ?? 0"
             :meterLabel="t('ipod.foot.meter')" :title="t('ipod.foot.open', { name: root().label })" :active="showsIpodSheet(root())" @choose="showIpodSheet()">
     <IconKey :if="canEject()" :icon="ICONS.eject" size="sm" :disabled="ipods.busy" :label="t('ipod.ejectLabel', { name: root().label })" @click="ejectIpod(root().source.ipod.path)" />
   </UsageRow>

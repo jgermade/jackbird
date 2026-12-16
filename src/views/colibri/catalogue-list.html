@@ -6,8 +6,8 @@
   // albums with their cover, folders and lists with their icon, each with its count. A row opens what
   // it names in the sheet (the engine's current row, as Deck's tree does); the one the sheet shows,
   // or holds what it shows, is lit. Deeper levels are the sheet's (its folders, its trail). Under the
-  // list, what Deck's pane held besides its tree: the library's notices (coming back, an error, a
-  // word; until their ×) and the source's foot (source-foot.html: a server's or an iPod's space, a
+  // list, what Deck's pane held besides its tree: the source's foot (the library's notices float over
+  // the app's bottom, views/toast.html) (source-foot.html: a server's or an iPod's space, a
   // key to its sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall.
   // Each row's ⋮ (the owner, 2026-12-16): Deck's tree's menu for the row (lib/menus.ts, the engine's
   // items: play, queue, send, show in…), the same both looks share.
@@ -136,13 +136,6 @@
     <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
     <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
   </div>
-  <div :if="library.restoring || library.errorMessage || library.infoMessage" class="notices">
-    <p :if="library.restoring" class="notice" role="status">{{ t("library.restoring") }}</p>
-    <p :if="library.errorMessage" class="notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span>
-      <IconKey :icon="ICONS.close" size="sm" :label="t('library.dismiss')" @click="library.errorMessage = null" /></p>
-    <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span>
-      <IconKey :icon="ICONS.close" size="sm" :label="t('library.dismiss')" @click="library.infoMessage = null" /></p>
-  </div>
   <div :if="footed()" class="feet"><SourceFoot /></div>
 </div>
 
@@ -155,9 +148,13 @@
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
   .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
-  .notices { display: grid; gap: var(--mm-space-1); }
-  .notice { display: flex; align-items: center; gap: var(--mm-space-2); margin: 0; padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-3); border-radius: var(--mm-radius-md); background: var(--mm-chip); color: var(--mm-fg); font-size: var(--mm-text-sm); }
-  .notice.bad { background: var(--mm-bad-soft); color: var(--mm-bad); }
-  .notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
+     under a line, its row compact (the owner, 2026-12-17). */
+  .catalogue:not(.phone) .feet {
+    margin: 0 calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
+    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
+    border-top: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
+  }
   .nav-empty { margin: var(--mm-space-3) var(--mm-space-2); color: var(--mm-fg-muted); }
 </style>

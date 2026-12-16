@@ -1,4 +1,4 @@
-<script :setup="{ label = '', sub = '', icon = '', parts = [], max = 0, meterLabel = '', active = false, title = '' }: Props" lang="ts">
+<script :setup="{ label = '', sub = '', icon = '', parts = [], max = 0, meterLabel = '', active = false, title = '', compact = false }: Props" lang="ts">
   // A source and how full it is: a server's space, an iPod's drive. A row as a NavRow is (its icon on
   // a tile, its name), with what it holds under the name (the space used, the songs) and, when there
   // is a whole to fill, a bar split by what fills it under that. The whole row is a key (`choose`):
@@ -16,7 +16,7 @@
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Part = { label: string; amount: number; tone: "accent" | "stripe-1" | "stripe-2" | "info" | "muted"; caption?: string }
-  type Props = { label?: string; sub?: string; icon?: string; parts?: Part[]; max?: number; meterLabel?: string; active?: boolean | ""; title?: string }
+  type Props = { label?: string; sub?: string; icon?: string; parts?: Part[]; max?: number; meterLabel?: string; active?: boolean | ""; title?: string; compact?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: isActive = flag(active)
@@ -26,7 +26,7 @@
 </script>
 
 <span class="usage">
-<button type="button" class="usage-row" :class.active="isActive" :aria-current="isActive ? 'true' : null" :title="title || null" @click="$emit('choose')">
+<button type="button" class="usage-row" :class.active="isActive" :class.compact="flag(compact)" :aria-current="isActive ? 'true' : null" :title="title || null" @click="$emit('choose')">
   <span class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
   <span class="words">
     <span class="label">{{ label }}</span>
@@ -67,6 +67,9 @@
   .words { display: grid; gap: var(--mm-space-1); min-width: 0; }
   .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
   .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  /* Compact (a sidebar's foot, the owner, 2026-12-17): a smaller tile, the lines closer. */
+  .compact .glyph { width: 2rem; height: 2rem; }
+  .compact .words { gap: 0; }
   /* The bar: a quarter rem, rounded, its rest the chip's grey. */
   .meter { display: flex; height: var(--mm-space-1); overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
   .active .meter { background: color-mix(in srgb, var(--mm-fg) 12%, transparent); }
