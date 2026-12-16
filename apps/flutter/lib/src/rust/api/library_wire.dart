@@ -123,6 +123,25 @@ sealed class AccountAct with _$AccountAct {
     /// The key.
     required BigInt id,
   }) = AccountAct_RemoveKey;
+
+  /// One's own address changed: at once on an open instance; with sign-in on, a code is sent to
+  /// it first (`newEmail`), typed with `CheckEmailCode`.
+  const factory AccountAct.changeEmail({
+    /// The new address.
+    required String email,
+
+    /// The language the email is written in.
+    required String lang,
+  }) = AccountAct_ChangeEmail;
+
+  /// The code sent to the new address, typed.
+  const factory AccountAct.checkEmailCode({
+    /// The code.
+    required String code,
+  }) = AccountAct_CheckEmailCode;
+
+  /// The new address given up: one's own stays.
+  const factory AccountAct.keepEmail() = AccountAct_KeepEmail;
 }
 
 /// The account as the interfaces show it: the sign-in dialog, the preferences' "Account".
@@ -175,6 +194,9 @@ class AccountView {
   /// The key just made, shown once.
   final String newKey;
 
+  /// The new address a code was sent to, to make it one's own once typed (empty: none).
+  final String newEmail;
+
   const AccountView({
     required this.active,
     required this.signin,
@@ -192,6 +214,7 @@ class AccountView {
     required this.passkeys,
     required this.keys,
     required this.newKey,
+    required this.newEmail,
   });
 
   @override
@@ -211,7 +234,8 @@ class AccountView {
       sessions.hashCode ^
       passkeys.hashCode ^
       keys.hashCode ^
-      newKey.hashCode;
+      newKey.hashCode ^
+      newEmail.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -233,7 +257,8 @@ class AccountView {
           sessions == other.sessions &&
           passkeys == other.passkeys &&
           keys == other.keys &&
-          newKey == other.newKey;
+          newKey == other.newKey &&
+          newEmail == other.newEmail;
 }
 
 /// An album of Details.
@@ -1272,16 +1297,29 @@ class KeyInfo {
   /// When it was last used (ms).
   final double? used;
 
+  /// A passkey's: its authenticator's AAGUID (who keeps it), when the browser said it.
+  final String? aaguid;
+
+  /// A passkey's: the User-Agent of the browser it was added in.
+  final String? agent;
+
   const KeyInfo({
     required this.id,
     required this.name,
     required this.created,
     this.used,
+    this.aaguid,
+    this.agent,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ created.hashCode ^ used.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      created.hashCode ^
+      used.hashCode ^
+      aaguid.hashCode ^
+      agent.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1291,7 +1329,9 @@ class KeyInfo {
           id == other.id &&
           name == other.name &&
           created == other.created &&
-          used == other.used;
+          used == other.used &&
+          aaguid == other.aaguid &&
+          agent == other.agent;
 }
 
 /// Other tags brought with a song's audio.

@@ -585,6 +585,7 @@
   "output.bitPerfectOld": "Bit-perfect output needs Android 14 or later.",
   "output.usb": "USB DAC: {device}",
   "output.noUsb": "No USB DAC connected.",
+  "output.offered": "The DAC takes bit-perfect: {formats}",
   "output.formats": "What {device} takes",
   "output.formatsRate": "Rate",
   "output.formatsBits": "{bits} bit",

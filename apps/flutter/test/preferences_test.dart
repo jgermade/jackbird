@@ -88,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('open-preferences')));
     await tester.pumpAndSettle();
-    expect(find.text('DISPLAY SPECTRUM'), findsOneWidget, reason: 'its legend, as a label prints it');
+    expect(find.text('SPECTRUM'), findsOneWidget, reason: 'its legend, as a label prints it');
     expect(find.text('Fine lines'), findsOneWidget);
     expect(find.text('Very slow'), findsOneWidget, reason: "the page's words for each fall");
 

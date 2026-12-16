@@ -1461,6 +1461,10 @@ pub struct _KeyInfo {
     pub created: f64,
     /// When it was last used (ms).
     pub used: Option<f64>,
+    /// A passkey's: its authenticator's AAGUID (who keeps it), when the browser said it.
+    pub aaguid: Option<String>,
+    /// A passkey's: the User-Agent of the browser it was added in.
+    pub agent: Option<String>,
 }
 
 /// The sign-in's step: the address, or the code sent to it.
@@ -1507,6 +1511,8 @@ pub struct _AccountView {
     pub keys: Vec<KeyInfo>,
     /// The key just made, shown once.
     pub new_key: String,
+    /// The new address a code was sent to, to make it one's own once typed (empty: none).
+    pub new_email: String,
 }
 
 /// What the person (or the interface) does with the account.
@@ -1599,6 +1605,21 @@ pub enum _AccountAct {
         /// The key.
         id: u64,
     },
+    /// One's own address changed: at once on an open instance; with sign-in on, a code is sent to
+    /// it first (`newEmail`), typed with `CheckEmailCode`.
+    ChangeEmail {
+        /// The new address.
+        email: String,
+        /// The language the email is written in.
+        lang: String,
+    },
+    /// The code sent to the new address, typed.
+    CheckEmailCode {
+        /// The code.
+        code: String,
+    },
+    /// The new address given up: one's own stays.
+    KeepEmail,
 }
 
 /// A change in the log.

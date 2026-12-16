@@ -1957,6 +1957,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return AccountAct_AddKey(name: dco_decode_String(raw[1]));
       case 18:
         return AccountAct_RemoveKey(id: dco_decode_u_64(raw[1]));
+      case 19:
+        return AccountAct_ChangeEmail(
+          email: dco_decode_String(raw[1]),
+          lang: dco_decode_String(raw[2]),
+        );
+      case 20:
+        return AccountAct_CheckEmailCode(code: dco_decode_String(raw[1]));
+      case 21:
+        return AccountAct_KeepEmail();
       default:
         throw Exception("unreachable");
     }
@@ -1966,8 +1975,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AccountView dco_decode_account_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 16)
-      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
     return AccountView(
       active: dco_decode_bool(arr[0]),
       signin: dco_decode_bool(arr[1]),
@@ -1985,6 +1994,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       passkeys: dco_decode_list_key_info(arr[13]),
       keys: dco_decode_list_key_info(arr[14]),
       newKey: dco_decode_String(arr[15]),
+      newEmail: dco_decode_String(arr[16]),
     );
   }
 
@@ -3091,13 +3101,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   KeyInfo dco_decode_key_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return KeyInfo(
       id: dco_decode_u_64(arr[0]),
       name: dco_decode_String(arr[1]),
       created: dco_decode_f_64(arr[2]),
       used: dco_decode_opt_box_autoadd_f_64(arr[3]),
+      aaguid: dco_decode_opt_String(arr[4]),
+      agent: dco_decode_opt_String(arr[5]),
     );
   }
 
@@ -5952,6 +5964,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 18:
         var var_id = sse_decode_u_64(deserializer);
         return AccountAct_RemoveKey(id: var_id);
+      case 19:
+        var var_email = sse_decode_String(deserializer);
+        var var_lang = sse_decode_String(deserializer);
+        return AccountAct_ChangeEmail(email: var_email, lang: var_lang);
+      case 20:
+        var var_code = sse_decode_String(deserializer);
+        return AccountAct_CheckEmailCode(code: var_code);
+      case 21:
+        return AccountAct_KeepEmail();
       default:
         throw UnimplementedError('');
     }
@@ -5976,6 +5997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_passkeys = sse_decode_list_key_info(deserializer);
     var var_keys = sse_decode_list_key_info(deserializer);
     var var_newKey = sse_decode_String(deserializer);
+    var var_newEmail = sse_decode_String(deserializer);
     return AccountView(
       active: var_active,
       signin: var_signin,
@@ -5993,6 +6015,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       passkeys: var_passkeys,
       keys: var_keys,
       newKey: var_newKey,
+      newEmail: var_newEmail,
     );
   }
 
@@ -7177,11 +7200,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_name = sse_decode_String(deserializer);
     var var_created = sse_decode_f_64(deserializer);
     var var_used = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_aaguid = sse_decode_opt_String(deserializer);
+    var var_agent = sse_decode_opt_String(deserializer);
     return KeyInfo(
       id: var_id,
       name: var_name,
       created: var_created,
       used: var_used,
+      aaguid: var_aaguid,
+      agent: var_agent,
     );
   }
 
@@ -11143,6 +11170,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case AccountAct_RemoveKey(id: final id):
         sse_encode_i_32(18, serializer);
         sse_encode_u_64(id, serializer);
+      case AccountAct_ChangeEmail(email: final email, lang: final lang):
+        sse_encode_i_32(19, serializer);
+        sse_encode_String(email, serializer);
+        sse_encode_String(lang, serializer);
+      case AccountAct_CheckEmailCode(code: final code):
+        sse_encode_i_32(20, serializer);
+        sse_encode_String(code, serializer);
+      case AccountAct_KeepEmail():
+        sse_encode_i_32(21, serializer);
     }
   }
 
@@ -11165,6 +11201,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_key_info(self.passkeys, serializer);
     sse_encode_list_key_info(self.keys, serializer);
     sse_encode_String(self.newKey, serializer);
+    sse_encode_String(self.newEmail, serializer);
   }
 
   @protected
@@ -12263,6 +12300,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.name, serializer);
     sse_encode_f_64(self.created, serializer);
     sse_encode_opt_box_autoadd_f_64(self.used, serializer);
+    sse_encode_opt_String(self.aaguid, serializer);
+    sse_encode_opt_String(self.agent, serializer);
   }
 
   @protected

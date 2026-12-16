@@ -56,7 +56,7 @@ extension AccountActPatterns on AccountAct {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AccountAct_Start value)?  start,TResult Function( AccountAct_FollowServer value)?  followServer,TResult Function( AccountAct_AskSignIn value)?  askSignIn,TResult Function( AccountAct_CancelSignIn value)?  cancelSignIn,TResult Function( AccountAct_Unauthorized value)?  unauthorized,TResult Function( AccountAct_PickProfile value)?  pickProfile,TResult Function( AccountAct_AskCode value)?  askCode,TResult Function( AccountAct_CheckCode value)?  checkCode,TResult Function( AccountAct_OtherAddress value)?  otherAddress,TResult Function( AccountAct_PasskeySignIn value)?  passkeySignIn,TResult Function( AccountAct_SignOut value)?  signOut,TResult Function( AccountAct_LoadMine value)?  loadMine,TResult Function( AccountAct_RenameMe value)?  renameMe,TResult Function( AccountAct_EndSession value)?  endSession,TResult Function( AccountAct_AddPasskey value)?  addPasskey,TResult Function( AccountAct_RenamePasskey value)?  renamePasskey,TResult Function( AccountAct_RemovePasskey value)?  removePasskey,TResult Function( AccountAct_AddKey value)?  addKey,TResult Function( AccountAct_RemoveKey value)?  removeKey,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AccountAct_Start value)?  start,TResult Function( AccountAct_FollowServer value)?  followServer,TResult Function( AccountAct_AskSignIn value)?  askSignIn,TResult Function( AccountAct_CancelSignIn value)?  cancelSignIn,TResult Function( AccountAct_Unauthorized value)?  unauthorized,TResult Function( AccountAct_PickProfile value)?  pickProfile,TResult Function( AccountAct_AskCode value)?  askCode,TResult Function( AccountAct_CheckCode value)?  checkCode,TResult Function( AccountAct_OtherAddress value)?  otherAddress,TResult Function( AccountAct_PasskeySignIn value)?  passkeySignIn,TResult Function( AccountAct_SignOut value)?  signOut,TResult Function( AccountAct_LoadMine value)?  loadMine,TResult Function( AccountAct_RenameMe value)?  renameMe,TResult Function( AccountAct_EndSession value)?  endSession,TResult Function( AccountAct_AddPasskey value)?  addPasskey,TResult Function( AccountAct_RenamePasskey value)?  renamePasskey,TResult Function( AccountAct_RemovePasskey value)?  removePasskey,TResult Function( AccountAct_AddKey value)?  addKey,TResult Function( AccountAct_RemoveKey value)?  removeKey,TResult Function( AccountAct_ChangeEmail value)?  changeEmail,TResult Function( AccountAct_CheckEmailCode value)?  checkEmailCode,TResult Function( AccountAct_KeepEmail value)?  keepEmail,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case AccountAct_Start() when start != null:
@@ -78,7 +78,10 @@ return addPasskey(_that);case AccountAct_RenamePasskey() when renamePasskey != n
 return renamePasskey(_that);case AccountAct_RemovePasskey() when removePasskey != null:
 return removePasskey(_that);case AccountAct_AddKey() when addKey != null:
 return addKey(_that);case AccountAct_RemoveKey() when removeKey != null:
-return removeKey(_that);case _:
+return removeKey(_that);case AccountAct_ChangeEmail() when changeEmail != null:
+return changeEmail(_that);case AccountAct_CheckEmailCode() when checkEmailCode != null:
+return checkEmailCode(_that);case AccountAct_KeepEmail() when keepEmail != null:
+return keepEmail(_that);case _:
   return orElse();
 
 }
@@ -96,7 +99,7 @@ return removeKey(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AccountAct_Start value)  start,required TResult Function( AccountAct_FollowServer value)  followServer,required TResult Function( AccountAct_AskSignIn value)  askSignIn,required TResult Function( AccountAct_CancelSignIn value)  cancelSignIn,required TResult Function( AccountAct_Unauthorized value)  unauthorized,required TResult Function( AccountAct_PickProfile value)  pickProfile,required TResult Function( AccountAct_AskCode value)  askCode,required TResult Function( AccountAct_CheckCode value)  checkCode,required TResult Function( AccountAct_OtherAddress value)  otherAddress,required TResult Function( AccountAct_PasskeySignIn value)  passkeySignIn,required TResult Function( AccountAct_SignOut value)  signOut,required TResult Function( AccountAct_LoadMine value)  loadMine,required TResult Function( AccountAct_RenameMe value)  renameMe,required TResult Function( AccountAct_EndSession value)  endSession,required TResult Function( AccountAct_AddPasskey value)  addPasskey,required TResult Function( AccountAct_RenamePasskey value)  renamePasskey,required TResult Function( AccountAct_RemovePasskey value)  removePasskey,required TResult Function( AccountAct_AddKey value)  addKey,required TResult Function( AccountAct_RemoveKey value)  removeKey,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AccountAct_Start value)  start,required TResult Function( AccountAct_FollowServer value)  followServer,required TResult Function( AccountAct_AskSignIn value)  askSignIn,required TResult Function( AccountAct_CancelSignIn value)  cancelSignIn,required TResult Function( AccountAct_Unauthorized value)  unauthorized,required TResult Function( AccountAct_PickProfile value)  pickProfile,required TResult Function( AccountAct_AskCode value)  askCode,required TResult Function( AccountAct_CheckCode value)  checkCode,required TResult Function( AccountAct_OtherAddress value)  otherAddress,required TResult Function( AccountAct_PasskeySignIn value)  passkeySignIn,required TResult Function( AccountAct_SignOut value)  signOut,required TResult Function( AccountAct_LoadMine value)  loadMine,required TResult Function( AccountAct_RenameMe value)  renameMe,required TResult Function( AccountAct_EndSession value)  endSession,required TResult Function( AccountAct_AddPasskey value)  addPasskey,required TResult Function( AccountAct_RenamePasskey value)  renamePasskey,required TResult Function( AccountAct_RemovePasskey value)  removePasskey,required TResult Function( AccountAct_AddKey value)  addKey,required TResult Function( AccountAct_RemoveKey value)  removeKey,required TResult Function( AccountAct_ChangeEmail value)  changeEmail,required TResult Function( AccountAct_CheckEmailCode value)  checkEmailCode,required TResult Function( AccountAct_KeepEmail value)  keepEmail,}){
 final _that = this;
 switch (_that) {
 case AccountAct_Start():
@@ -118,7 +121,10 @@ return addPasskey(_that);case AccountAct_RenamePasskey():
 return renamePasskey(_that);case AccountAct_RemovePasskey():
 return removePasskey(_that);case AccountAct_AddKey():
 return addKey(_that);case AccountAct_RemoveKey():
-return removeKey(_that);}
+return removeKey(_that);case AccountAct_ChangeEmail():
+return changeEmail(_that);case AccountAct_CheckEmailCode():
+return checkEmailCode(_that);case AccountAct_KeepEmail():
+return keepEmail(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -132,7 +138,7 @@ return removeKey(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AccountAct_Start value)?  start,TResult? Function( AccountAct_FollowServer value)?  followServer,TResult? Function( AccountAct_AskSignIn value)?  askSignIn,TResult? Function( AccountAct_CancelSignIn value)?  cancelSignIn,TResult? Function( AccountAct_Unauthorized value)?  unauthorized,TResult? Function( AccountAct_PickProfile value)?  pickProfile,TResult? Function( AccountAct_AskCode value)?  askCode,TResult? Function( AccountAct_CheckCode value)?  checkCode,TResult? Function( AccountAct_OtherAddress value)?  otherAddress,TResult? Function( AccountAct_PasskeySignIn value)?  passkeySignIn,TResult? Function( AccountAct_SignOut value)?  signOut,TResult? Function( AccountAct_LoadMine value)?  loadMine,TResult? Function( AccountAct_RenameMe value)?  renameMe,TResult? Function( AccountAct_EndSession value)?  endSession,TResult? Function( AccountAct_AddPasskey value)?  addPasskey,TResult? Function( AccountAct_RenamePasskey value)?  renamePasskey,TResult? Function( AccountAct_RemovePasskey value)?  removePasskey,TResult? Function( AccountAct_AddKey value)?  addKey,TResult? Function( AccountAct_RemoveKey value)?  removeKey,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AccountAct_Start value)?  start,TResult? Function( AccountAct_FollowServer value)?  followServer,TResult? Function( AccountAct_AskSignIn value)?  askSignIn,TResult? Function( AccountAct_CancelSignIn value)?  cancelSignIn,TResult? Function( AccountAct_Unauthorized value)?  unauthorized,TResult? Function( AccountAct_PickProfile value)?  pickProfile,TResult? Function( AccountAct_AskCode value)?  askCode,TResult? Function( AccountAct_CheckCode value)?  checkCode,TResult? Function( AccountAct_OtherAddress value)?  otherAddress,TResult? Function( AccountAct_PasskeySignIn value)?  passkeySignIn,TResult? Function( AccountAct_SignOut value)?  signOut,TResult? Function( AccountAct_LoadMine value)?  loadMine,TResult? Function( AccountAct_RenameMe value)?  renameMe,TResult? Function( AccountAct_EndSession value)?  endSession,TResult? Function( AccountAct_AddPasskey value)?  addPasskey,TResult? Function( AccountAct_RenamePasskey value)?  renamePasskey,TResult? Function( AccountAct_RemovePasskey value)?  removePasskey,TResult? Function( AccountAct_AddKey value)?  addKey,TResult? Function( AccountAct_RemoveKey value)?  removeKey,TResult? Function( AccountAct_ChangeEmail value)?  changeEmail,TResult? Function( AccountAct_CheckEmailCode value)?  checkEmailCode,TResult? Function( AccountAct_KeepEmail value)?  keepEmail,}){
 final _that = this;
 switch (_that) {
 case AccountAct_Start() when start != null:
@@ -154,7 +160,10 @@ return addPasskey(_that);case AccountAct_RenamePasskey() when renamePasskey != n
 return renamePasskey(_that);case AccountAct_RemovePasskey() when removePasskey != null:
 return removePasskey(_that);case AccountAct_AddKey() when addKey != null:
 return addKey(_that);case AccountAct_RemoveKey() when removeKey != null:
-return removeKey(_that);case _:
+return removeKey(_that);case AccountAct_ChangeEmail() when changeEmail != null:
+return changeEmail(_that);case AccountAct_CheckEmailCode() when checkEmailCode != null:
+return checkEmailCode(_that);case AccountAct_KeepEmail() when keepEmail != null:
+return keepEmail(_that);case _:
   return null;
 
 }
@@ -171,7 +180,7 @@ return removeKey(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String home)?  start,TResult Function( String? server,  bool quiet)?  followServer,TResult Function()?  askSignIn,TResult Function()?  cancelSignIn,TResult Function( String server)?  unauthorized,TResult Function( BigInt id)?  pickProfile,TResult Function( String email,  String lang)?  askCode,TResult Function( String code)?  checkCode,TResult Function()?  otherAddress,TResult Function()?  passkeySignIn,TResult Function()?  signOut,TResult Function()?  loadMine,TResult Function( String name)?  renameMe,TResult Function( BigInt id)?  endSession,TResult Function( String name)?  addPasskey,TResult Function( BigInt id,  String name)?  renamePasskey,TResult Function( BigInt id)?  removePasskey,TResult Function( String name)?  addKey,TResult Function( BigInt id)?  removeKey,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String home)?  start,TResult Function( String? server,  bool quiet)?  followServer,TResult Function()?  askSignIn,TResult Function()?  cancelSignIn,TResult Function( String server)?  unauthorized,TResult Function( BigInt id)?  pickProfile,TResult Function( String email,  String lang)?  askCode,TResult Function( String code)?  checkCode,TResult Function()?  otherAddress,TResult Function()?  passkeySignIn,TResult Function()?  signOut,TResult Function()?  loadMine,TResult Function( String name)?  renameMe,TResult Function( BigInt id)?  endSession,TResult Function( String name)?  addPasskey,TResult Function( BigInt id,  String name)?  renamePasskey,TResult Function( BigInt id)?  removePasskey,TResult Function( String name)?  addKey,TResult Function( BigInt id)?  removeKey,TResult Function( String email,  String lang)?  changeEmail,TResult Function( String code)?  checkEmailCode,TResult Function()?  keepEmail,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case AccountAct_Start() when start != null:
 return start(_that.home);case AccountAct_FollowServer() when followServer != null:
@@ -192,7 +201,10 @@ return addPasskey(_that.name);case AccountAct_RenamePasskey() when renamePasskey
 return renamePasskey(_that.id,_that.name);case AccountAct_RemovePasskey() when removePasskey != null:
 return removePasskey(_that.id);case AccountAct_AddKey() when addKey != null:
 return addKey(_that.name);case AccountAct_RemoveKey() when removeKey != null:
-return removeKey(_that.id);case _:
+return removeKey(_that.id);case AccountAct_ChangeEmail() when changeEmail != null:
+return changeEmail(_that.email,_that.lang);case AccountAct_CheckEmailCode() when checkEmailCode != null:
+return checkEmailCode(_that.code);case AccountAct_KeepEmail() when keepEmail != null:
+return keepEmail();case _:
   return orElse();
 
 }
@@ -210,7 +222,7 @@ return removeKey(_that.id);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String home)  start,required TResult Function( String? server,  bool quiet)  followServer,required TResult Function()  askSignIn,required TResult Function()  cancelSignIn,required TResult Function( String server)  unauthorized,required TResult Function( BigInt id)  pickProfile,required TResult Function( String email,  String lang)  askCode,required TResult Function( String code)  checkCode,required TResult Function()  otherAddress,required TResult Function()  passkeySignIn,required TResult Function()  signOut,required TResult Function()  loadMine,required TResult Function( String name)  renameMe,required TResult Function( BigInt id)  endSession,required TResult Function( String name)  addPasskey,required TResult Function( BigInt id,  String name)  renamePasskey,required TResult Function( BigInt id)  removePasskey,required TResult Function( String name)  addKey,required TResult Function( BigInt id)  removeKey,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String home)  start,required TResult Function( String? server,  bool quiet)  followServer,required TResult Function()  askSignIn,required TResult Function()  cancelSignIn,required TResult Function( String server)  unauthorized,required TResult Function( BigInt id)  pickProfile,required TResult Function( String email,  String lang)  askCode,required TResult Function( String code)  checkCode,required TResult Function()  otherAddress,required TResult Function()  passkeySignIn,required TResult Function()  signOut,required TResult Function()  loadMine,required TResult Function( String name)  renameMe,required TResult Function( BigInt id)  endSession,required TResult Function( String name)  addPasskey,required TResult Function( BigInt id,  String name)  renamePasskey,required TResult Function( BigInt id)  removePasskey,required TResult Function( String name)  addKey,required TResult Function( BigInt id)  removeKey,required TResult Function( String email,  String lang)  changeEmail,required TResult Function( String code)  checkEmailCode,required TResult Function()  keepEmail,}) {final _that = this;
 switch (_that) {
 case AccountAct_Start():
 return start(_that.home);case AccountAct_FollowServer():
@@ -231,7 +243,10 @@ return addPasskey(_that.name);case AccountAct_RenamePasskey():
 return renamePasskey(_that.id,_that.name);case AccountAct_RemovePasskey():
 return removePasskey(_that.id);case AccountAct_AddKey():
 return addKey(_that.name);case AccountAct_RemoveKey():
-return removeKey(_that.id);}
+return removeKey(_that.id);case AccountAct_ChangeEmail():
+return changeEmail(_that.email,_that.lang);case AccountAct_CheckEmailCode():
+return checkEmailCode(_that.code);case AccountAct_KeepEmail():
+return keepEmail();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -245,7 +260,7 @@ return removeKey(_that.id);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String home)?  start,TResult? Function( String? server,  bool quiet)?  followServer,TResult? Function()?  askSignIn,TResult? Function()?  cancelSignIn,TResult? Function( String server)?  unauthorized,TResult? Function( BigInt id)?  pickProfile,TResult? Function( String email,  String lang)?  askCode,TResult? Function( String code)?  checkCode,TResult? Function()?  otherAddress,TResult? Function()?  passkeySignIn,TResult? Function()?  signOut,TResult? Function()?  loadMine,TResult? Function( String name)?  renameMe,TResult? Function( BigInt id)?  endSession,TResult? Function( String name)?  addPasskey,TResult? Function( BigInt id,  String name)?  renamePasskey,TResult? Function( BigInt id)?  removePasskey,TResult? Function( String name)?  addKey,TResult? Function( BigInt id)?  removeKey,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String home)?  start,TResult? Function( String? server,  bool quiet)?  followServer,TResult? Function()?  askSignIn,TResult? Function()?  cancelSignIn,TResult? Function( String server)?  unauthorized,TResult? Function( BigInt id)?  pickProfile,TResult? Function( String email,  String lang)?  askCode,TResult? Function( String code)?  checkCode,TResult? Function()?  otherAddress,TResult? Function()?  passkeySignIn,TResult? Function()?  signOut,TResult? Function()?  loadMine,TResult? Function( String name)?  renameMe,TResult? Function( BigInt id)?  endSession,TResult? Function( String name)?  addPasskey,TResult? Function( BigInt id,  String name)?  renamePasskey,TResult? Function( BigInt id)?  removePasskey,TResult? Function( String name)?  addKey,TResult? Function( BigInt id)?  removeKey,TResult? Function( String email,  String lang)?  changeEmail,TResult? Function( String code)?  checkEmailCode,TResult? Function()?  keepEmail,}) {final _that = this;
 switch (_that) {
 case AccountAct_Start() when start != null:
 return start(_that.home);case AccountAct_FollowServer() when followServer != null:
@@ -266,7 +281,10 @@ return addPasskey(_that.name);case AccountAct_RenamePasskey() when renamePasskey
 return renamePasskey(_that.id,_that.name);case AccountAct_RemovePasskey() when removePasskey != null:
 return removePasskey(_that.id);case AccountAct_AddKey() when addKey != null:
 return addKey(_that.name);case AccountAct_RemoveKey() when removeKey != null:
-return removeKey(_that.id);case _:
+return removeKey(_that.id);case AccountAct_ChangeEmail() when changeEmail != null:
+return changeEmail(_that.email,_that.lang);case AccountAct_CheckEmailCode() when checkEmailCode != null:
+return checkEmailCode(_that.code);case AccountAct_KeepEmail() when keepEmail != null:
+return keepEmail();case _:
   return null;
 
 }
@@ -1371,6 +1389,179 @@ as BigInt,
 
 
 }
+
+/// @nodoc
+
+
+class AccountAct_ChangeEmail extends AccountAct {
+  const AccountAct_ChangeEmail({required this.email, required this.lang}): super._();
+  
+
+/// The new address.
+ final  String email;
+/// The language the email is written in.
+ final  String lang;
+
+/// Create a copy of AccountAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AccountAct_ChangeEmailCopyWith<AccountAct_ChangeEmail> get copyWith => _$AccountAct_ChangeEmailCopyWithImpl<AccountAct_ChangeEmail>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountAct_ChangeEmail&&(identical(other.email, email) || other.email == email)&&(identical(other.lang, lang) || other.lang == lang));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,email,lang);
+}
+
+@override
+String toString() {
+    return 'AccountAct.changeEmail(email: $email, lang: $lang)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AccountAct_ChangeEmailCopyWith<$Res> implements $AccountActCopyWith<$Res> {
+  factory $AccountAct_ChangeEmailCopyWith(AccountAct_ChangeEmail value, $Res Function(AccountAct_ChangeEmail) _then) = _$AccountAct_ChangeEmailCopyWithImpl;
+@useResult
+$Res call({
+ String email, String lang
+});
+
+
+
+
+}
+/// @nodoc
+class _$AccountAct_ChangeEmailCopyWithImpl<$Res>
+    implements $AccountAct_ChangeEmailCopyWith<$Res> {
+  _$AccountAct_ChangeEmailCopyWithImpl(this._self, this._then);
+
+  final AccountAct_ChangeEmail _self;
+  final $Res Function(AccountAct_ChangeEmail) _then;
+
+/// Create a copy of AccountAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? email = null,Object? lang = null,}) {
+  return _then(AccountAct_ChangeEmail(
+email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class AccountAct_CheckEmailCode extends AccountAct {
+  const AccountAct_CheckEmailCode({required this.code}): super._();
+  
+
+/// The code.
+ final  String code;
+
+/// Create a copy of AccountAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AccountAct_CheckEmailCodeCopyWith<AccountAct_CheckEmailCode> get copyWith => _$AccountAct_CheckEmailCodeCopyWithImpl<AccountAct_CheckEmailCode>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountAct_CheckEmailCode&&(identical(other.code, code) || other.code == code));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,code);
+}
+
+@override
+String toString() {
+    return 'AccountAct.checkEmailCode(code: $code)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AccountAct_CheckEmailCodeCopyWith<$Res> implements $AccountActCopyWith<$Res> {
+  factory $AccountAct_CheckEmailCodeCopyWith(AccountAct_CheckEmailCode value, $Res Function(AccountAct_CheckEmailCode) _then) = _$AccountAct_CheckEmailCodeCopyWithImpl;
+@useResult
+$Res call({
+ String code
+});
+
+
+
+
+}
+/// @nodoc
+class _$AccountAct_CheckEmailCodeCopyWithImpl<$Res>
+    implements $AccountAct_CheckEmailCodeCopyWith<$Res> {
+  _$AccountAct_CheckEmailCodeCopyWithImpl(this._self, this._then);
+
+  final AccountAct_CheckEmailCode _self;
+  final $Res Function(AccountAct_CheckEmailCode) _then;
+
+/// Create a copy of AccountAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? code = null,}) {
+  return _then(AccountAct_CheckEmailCode(
+code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class AccountAct_KeepEmail extends AccountAct {
+  const AccountAct_KeepEmail(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountAct_KeepEmail);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'AccountAct.keepEmail()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 mixin _$MenuAct {

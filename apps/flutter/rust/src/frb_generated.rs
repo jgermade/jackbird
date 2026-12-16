@@ -1598,6 +1598,14 @@ const _: fn() = || {
         crate::api::library_wire::AccountAct::RemoveKey { id } => {
             let _: u64 = id;
         }
+        crate::api::library_wire::AccountAct::ChangeEmail { email, lang } => {
+            let _: String = email;
+            let _: String = lang;
+        }
+        crate::api::library_wire::AccountAct::CheckEmailCode { code } => {
+            let _: String = code;
+        }
+        crate::api::library_wire::AccountAct::KeepEmail => {}
     }
     {
         let AccountView = None::<crate::api::library_wire::AccountView>.unwrap();
@@ -1617,6 +1625,7 @@ const _: fn() = || {
         let _: Vec<crate::api::library_wire::KeyInfo> = AccountView.passkeys;
         let _: Vec<crate::api::library_wire::KeyInfo> = AccountView.keys;
         let _: String = AccountView.new_key;
+        let _: String = AccountView.new_email;
     }
     {
         let AlbumView = None::<crate::api::library_wire::AlbumView>.unwrap();
@@ -1798,6 +1807,8 @@ const _: fn() = || {
         let _: String = KeyInfo.name;
         let _: f64 = KeyInfo.created;
         let _: Option<f64> = KeyInfo.used;
+        let _: Option<String> = KeyInfo.aaguid;
+        let _: Option<String> = KeyInfo.agent;
     }
     {
         let LayerSuggestion = None::<crate::api::library_wire::LayerSuggestion>.unwrap();
@@ -2558,6 +2569,21 @@ impl SseDecode for crate::api::library_wire::AccountAct {
                 let mut var_id = <u64>::sse_decode(deserializer);
                 return crate::api::library_wire::AccountAct::RemoveKey { id: var_id };
             }
+            19 => {
+                let mut var_email = <String>::sse_decode(deserializer);
+                let mut var_lang = <String>::sse_decode(deserializer);
+                return crate::api::library_wire::AccountAct::ChangeEmail {
+                    email: var_email,
+                    lang: var_lang,
+                };
+            }
+            20 => {
+                let mut var_code = <String>::sse_decode(deserializer);
+                return crate::api::library_wire::AccountAct::CheckEmailCode { code: var_code };
+            }
+            21 => {
+                return crate::api::library_wire::AccountAct::KeepEmail;
+            }
             _ => {
                 unimplemented!("");
             }
@@ -2584,6 +2610,7 @@ impl SseDecode for crate::api::library_wire::AccountView {
         let mut var_passkeys = <Vec<crate::api::library_wire::KeyInfo>>::sse_decode(deserializer);
         let mut var_keys = <Vec<crate::api::library_wire::KeyInfo>>::sse_decode(deserializer);
         let mut var_newKey = <String>::sse_decode(deserializer);
+        let mut var_newEmail = <String>::sse_decode(deserializer);
         return crate::api::library_wire::AccountView {
             active: var_active,
             signin: var_signin,
@@ -2601,6 +2628,7 @@ impl SseDecode for crate::api::library_wire::AccountView {
             passkeys: var_passkeys,
             keys: var_keys,
             new_key: var_newKey,
+            new_email: var_newEmail,
         };
     }
 }
@@ -3426,11 +3454,15 @@ impl SseDecode for crate::api::library_wire::KeyInfo {
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_created = <f64>::sse_decode(deserializer);
         let mut var_used = <Option<f64>>::sse_decode(deserializer);
+        let mut var_aaguid = <Option<String>>::sse_decode(deserializer);
+        let mut var_agent = <Option<String>>::sse_decode(deserializer);
         return crate::api::library_wire::KeyInfo {
             id: var_id,
             name: var_name,
             created: var_created,
             used: var_used,
+            aaguid: var_aaguid,
+            agent: var_agent,
         };
     }
 }
@@ -7922,6 +7954,16 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Acco
             crate::api::library_wire::AccountAct::RemoveKey { id } => {
                 [18.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library_wire::AccountAct::ChangeEmail { email, lang } => [
+                19.into_dart(),
+                email.into_into_dart().into_dart(),
+                lang.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::library_wire::AccountAct::CheckEmailCode { code } => {
+                [20.into_dart(), code.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::library_wire::AccountAct::KeepEmail => [21.into_dart()].into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -7956,6 +7998,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Acco
             self.0.passkeys.into_into_dart().into_dart(),
             self.0.keys.into_into_dart().into_dart(),
             self.0.new_key.into_into_dart().into_dart(),
+            self.0.new_email.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8903,6 +8946,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::KeyI
             self.0.name.into_into_dart().into_dart(),
             self.0.created.into_into_dart().into_dart(),
             self.0.used.into_into_dart().into_dart(),
+            self.0.aaguid.into_into_dart().into_dart(),
+            self.0.agent.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12025,6 +12070,18 @@ impl SseEncode for crate::api::library_wire::AccountAct {
                 <i32>::sse_encode(18, serializer);
                 <u64>::sse_encode(id, serializer);
             }
+            crate::api::library_wire::AccountAct::ChangeEmail { email, lang } => {
+                <i32>::sse_encode(19, serializer);
+                <String>::sse_encode(email, serializer);
+                <String>::sse_encode(lang, serializer);
+            }
+            crate::api::library_wire::AccountAct::CheckEmailCode { code } => {
+                <i32>::sse_encode(20, serializer);
+                <String>::sse_encode(code, serializer);
+            }
+            crate::api::library_wire::AccountAct::KeepEmail => {
+                <i32>::sse_encode(21, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -12051,6 +12108,7 @@ impl SseEncode for crate::api::library_wire::AccountView {
         <Vec<crate::api::library_wire::KeyInfo>>::sse_encode(self.passkeys, serializer);
         <Vec<crate::api::library_wire::KeyInfo>>::sse_encode(self.keys, serializer);
         <String>::sse_encode(self.new_key, serializer);
+        <String>::sse_encode(self.new_email, serializer);
     }
 }
 
@@ -12643,6 +12701,8 @@ impl SseEncode for crate::api::library_wire::KeyInfo {
         <String>::sse_encode(self.name, serializer);
         <f64>::sse_encode(self.created, serializer);
         <Option<f64>>::sse_encode(self.used, serializer);
+        <Option<String>>::sse_encode(self.aaguid, serializer);
+        <Option<String>>::sse_encode(self.agent, serializer);
     }
 }
 
