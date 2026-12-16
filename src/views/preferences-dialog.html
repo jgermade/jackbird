@@ -6,7 +6,10 @@
   // lib/desktop-service.ts. With the service's people (S3), the account: who
   // is in, their name, their passkeys and sessions (with sign-in on), signing
   // out or switching profile, and, for admins and owners, "People and
-  // sign-in". In sections, a bar of them at the top: General (the tone, the
+  // sign-in". Since 2026-12-16, in both looks, the sections in a column at the left (as a sheet,
+  // a bar at its bottom), each opened under a card that says what it holds, and Appearance its
+  // own section: the tone and the look chosen on pictures of the app (ChoiceCard, MiniWindow).
+  // Before, in sections, a bar of them at the top: General (the tone, the
   // rows' density, the display spectrum's look and peaks, the language), Library, Sound, Account, Sharing, Service,
   // each only where it applies (2026-11-14). See
   // RECORD/2026-11-03.deck-design-system.WIP.md (steps 6 and 7)
@@ -23,6 +26,8 @@
   const Choice = await import("./look-choice.html")
   const Tabs = await import("../../theme/default/components/tabs.html")
   const SubModal = await import("../../theme/default/components/sub-modal.html")
+  const ChoiceCard = await import("../components/choice-card.html")
+  const MiniWindow = await import("../components/mini-window.html")
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
@@ -103,21 +108,16 @@
   ]
   const pickKind = (kind: string) => setOutputKind(kind === "exclusive" || kind === "embedded" ? kind : "shared")
 
-  // The tone: automatic (the system's), light or dark, as icons.
-  const TONE_ICONS = {
-    auto: "M2 2.75h12v8.5H2zM5.5 14h5M8 11.25V14",
-    light: "M8 5.25a2.75 2.75 0 1 0 0 5.5a2.75 2.75 0 1 0 0-5.5M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.05 1.05M11.75 11.75l1.05 1.05M3.2 12.8l1.05-1.05M11.75 4.25l1.05-1.05",
-    dark: "M13.25 9.75A5.75 5.75 0 0 1 6.25 2.75a5.75 5.75 0 1 0 7 7z"
-  } as const
-  const tones = () => (["auto", "light", "dark"] as const).map((tone) => ({ value: tone, label: t(`preferences.tone.${tone}`), icon: TONE_ICONS[tone] }))
-  // The look: Deck or Colibrí (theme/colibri/), beside the tone.
-  const interfaceLooks = () => (["deck", "colibri"] as const).map((look) => ({ value: look, label: t(`preferences.look.${look}`) }))
-  const toneOf = (value: string) => (value === "light" || value === "dark" ? value : "auto")
+  // The tone and the look, each a card with the app drawn small in it: the tones in the look in
+  // use, the looks in the tone in use.
+  const TONES = ["auto", "light", "dark"] as const
+  const LOOKS = ["deck", "colibri"] as const
   const toneText = (): string =>
     preferences.themeChoice === "auto" ? t("preferences.toneAutoOn") : preferences.theme === "dark" ? t("preferences.darkOn") : t("preferences.lightOn")
   // The sections, each in the bar where it applies (an SVG path on a 16 × 16 grid for its icon);
   // the open one is ui.preferencesSection, General when it does not apply (signed out).
   const ICONS = {
+    appearance: "M8 2a6 6 0 1 0 0 12c.8 0 1.25-.6 1.25-1.25 0-.75-.5-1-.5-1.75s.6-1.25 1.25-1.25h1.5A2.5 2.5 0 0 0 14 7.25C14 4.3 11.3 2 8 2zM4.75 7.5h.01M6.5 4.75h.01M9.75 4.75h.01",
     general: "M2 4h7M12 4h2M2 8h2M7 8h7M2 12h9M10.5 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M5.5 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12.5 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
     library: "M1.75 3.25h4.5l1.5 1.5h6.5v8H1.75z",
     sound: "M2 6h2.5L8 3v10L4.5 10H2zM10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.25 6.25 0 0 1 0 9",
@@ -129,7 +129,7 @@
   type Section = keyof typeof ICONS
   const shown = (): Section[] => {
     const signedIn = !!(account.active && account.me)
-    return (Object.keys(ICONS) as Section[]).filter((id) =>
+    return (["general", "appearance", "library", "sound", "account", "sharing", "server", "service"] as Section[]).filter((id) =>
       id === "account" ? signedIn :
       id === "sharing" ? signedIn && importing.available :
       // The server's details, on its own page only (the web it serves): connected to one by its
@@ -151,6 +151,24 @@
   const fadeLengths = () =>
     Array.from({ length: CROSSFADE_MAX - CROSSFADE_MIN + 1 }, (_, at) => String(CROSSFADE_MIN + at)).map((seconds) => ({ value: seconds, label: t("transition.secondsValue", { seconds }) }))
   const fadeLength = (): string => String(preferences.crossfadeSeconds)
+  // At 720px and below the dialog is a sheet, its sections a bar at its bottom (Tabs); wider, a
+  // column of them at its left.
+  const SHEET = matchMedia("(max-width: 720px)")
+  let sheet: boolean = SHEET.matches
+  SHEET.addEventListener("change", (event) => (sheet = event.matches))
+  const sectionLabel = (id: Section): string => t(`preferences.section.${id}` as "preferences.section.general")
+  const sectionAbout = (id: Section): string => t(`preferences.about.${id}` as "preferences.about.general")
+  // The column's sections are vertical tabs: Up and Down (Home, End) go to another and open it.
+  const sideKey = (event: KeyboardEvent) => {
+    const ids = shown()
+    const at = ids.indexOf(section())
+    const to = event.key === "ArrowDown" ? (at + 1) % ids.length : event.key === "ArrowUp" ? (at - 1 + ids.length) % ids.length : event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1 : -1
+    if (to < 0) return
+    event.preventDefault()
+    ui.preferencesSection = ids[to]
+    const list = event.currentTarget as HTMLElement
+    requestAnimationFrame(() => list.querySelector<HTMLElement>("[aria-selected='true']")?.focus())
+  }
   const languages = () => LANGUAGES.map((language) => ({ value: language, label: languageName(language) }))
   // Read through a function: `:model` binds both ways and `a ?? b` is no assignment target; the
   // choice comes back through `change`.
@@ -175,30 +193,56 @@
 </script>
 
 <div class="preferences-dialog">
-  <Modal sections :open="ui.preferencesOpen" :eyebrow="t('app.name')" :title="t('preferences.title')" :close-label="t('preferences.close')" @close="ui.preferencesOpen = false">
+  <Modal sections aside :open="ui.preferencesOpen" :eyebrow="t('app.name')" :title="t('preferences.title')" :close-label="t('preferences.close')" @close="ui.preferencesOpen = false">
     <template :slot.nav>
-      <Tabs plain bar :label="t('preferences.sections')" :items="sections()" :model="section()" @change="ui.preferencesSection = $event.detail" />
+      <Tabs :if="sheet" plain bar :label="t('preferences.sections')" :items="sections()" :model="section()" @change="ui.preferencesSection = $event.detail" />
+      <div :else class="side-nav">
+        <p class="side-title" aria-hidden="true">{{ t("preferences.title") }}</p>
+        <div class="side-list" role="tablist" aria-orientation="vertical" :aria-label="t('preferences.sections')" @keydown="sideKey($event)">
+        <button :each="item in sections()" :key="item.id" type="button" role="tab" class="side-item" :class.on="item.id === section()" :aria-selected="item.id === section() ? 'true' : 'false'" :tabindex="item.id === section() ? 0 : -1" @click="ui.preferencesSection = item.id">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="item.icon" /></svg>
+          <span>{{ item.label }}</span>
+        </button>
+        </div>
+      </div>
     </template>
-    <div :if="section() === 'general'" class="prefs">
-      <section class="pref inline">
+    <!-- What the section open holds, on a card over it: its icon on a tile, its name, a line. -->
+    <header class="lead">
+      <span class="lead-tile"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS[section()]" /></svg></span>
+      <span class="lead-words">
+        <h3 class="lead-title">{{ sectionLabel(section()) }}</h3>
+        <span class="lead-about" :title="sectionAbout(section())">{{ sectionAbout(section()) }}</span>
+      </span>
+    </header>
+    <div :if="section() === 'appearance'" class="prefs">
+      <!-- The tone: automatic, light or dark, each the app drawn small in it. -->
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.appearance") }}</h3>
+          <h4 class="caps">{{ t("preferences.toneTitle") }}</h4>
           <p>{{ toneText() }}</p>
         </div>
-        <Choice icons :label="t('preferences.appearance')" :model="preferences.themeChoice" :options="tones()" @change="setThemeChoice(toneOf($event.detail))" />
+        <div class="cards three" role="radiogroup" :aria-label="t('preferences.toneTitle')">
+          <ChoiceCard :each="tone in TONES" :key="tone" :label="t(`preferences.toneShort.${tone}`)" :sub="t(`preferences.toneSub.${tone}`)" :chosen="preferences.themeChoice === tone" :badge="t('preferences.inUse')" @choose="setThemeChoice(tone)">
+            <MiniWindow :look="preferences.look" :tone="tone" />
+          </ChoiceCard>
+        </div>
       </section>
       <!-- The look: Deck's hardware, or Colibrí, flat and grey (theme/colibri/). -->
-      <section class="pref density">
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.look") }}</h3>
+          <h4 class="caps">{{ t("preferences.look") }}</h4>
           <p>{{ t("preferences.lookHint") }}</p>
         </div>
-        <Choice :label="t('preferences.look')" :model="preferences.look" :options="interfaceLooks()" @change="setLook($event.detail === 'colibri' ? 'colibri' : 'deck')" />
+        <div class="cards two" role="radiogroup" :aria-label="t('preferences.look')">
+          <ChoiceCard :each="look in LOOKS" :key="look" :label="t(`preferences.look.${look}`)" :sub="t(`preferences.lookSub.${look}`)" :chosen="preferences.look === look" :badge="t('preferences.inUse')" @choose="setLook(look)">
+            <MiniWindow :look="look" :tone="preferences.theme" />
+          </ChoiceCard>
+        </div>
       </section>
       <!-- How tall the lists' rows are (helpers/density.ts). -->
       <section class="pref density">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.density") }}</h3>
+          <h4 class="caps">{{ t("preferences.density") }}</h4>
           <p>{{ t("preferences.densityHint") }}</p>
         </div>
         <Choice :label="t('preferences.density')" :model="preferences.density" :options="densities()" @change="setDensity(densityOf($event.detail))" />
@@ -206,7 +250,7 @@
       <!-- The display spectrum's look and how its peaks fall (helpers/spectrum.ts). -->
       <section class="pref density">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.spectrum") }}</h3>
+          <h4 class="caps">{{ t("preferences.spectrum") }}</h4>
           <p>{{ t("preferences.spectrumHint") }}</p>
         </div>
         <div class="choice">
@@ -218,6 +262,8 @@
           <Choice :label="t('preferences.peakFall')" :model="preferences.peakFall" :options="peakFalls()" @change="setPeakFall(peakFallOf($event.detail))" />
         </div>
       </section>
+    </div>
+    <div :if="section() === 'general'" class="prefs">
       <!-- The mini player opened by itself when the tab is left while playing (lib/compact.ts):
            only where it floats in a window of its own (Chromium's desktop browsers). -->
       <section :if="compactPlace === 'pip'" class="pref inline">
@@ -477,8 +523,8 @@
 
 <style scoped>
   .preferences-dialog { display: contents; }
-  .prefs { display: grid; gap: var(--mm-space-5); }
-  .pref + .pref { padding-top: var(--mm-space-5); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .prefs { display: grid; gap: var(--mm-space-4); }
+  .pref + .pref { padding-top: var(--mm-space-4); border-top: var(--mm-border-width) solid var(--mm-border); }
   .pref.discogs { display: grid; gap: var(--mm-space-3); }
   /* The text beside its switch, the switch level with the heading: a text that changes with the
      switch (Library) grows downwards and never moves it. */
@@ -531,4 +577,51 @@
   .formats tr.now th[scope="row"], .formats thead th.now { color: var(--mm-accent); }
   .formats td.now { background: var(--mm-accent); color: var(--mm-on-accent, #fff); font-weight: var(--mm-weight-medium); border-radius: var(--mm-radius-key); }
   .failure { margin: 0; padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
+  /* The sections in the column at the dialog's left (Modal's `aside`), the one open lit. */
+  .side-nav, .side-list { display: grid; gap: var(--mm-space-1); }
+  .side-title { margin: 0 0 var(--mm-space-2); padding: var(--mm-space-1) var(--mm-space-2) 0; color: var(--mm-fg); font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: 700; font-size: var(--mm-text-lg); }
+  .side-item {
+    display: flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    min-height: 2rem;
+    padding: 0 var(--mm-space-2);
+    border: 0;
+    border-radius: var(--mm-radius-key);
+    background: none;
+    color: var(--mm-fg-muted);
+    font: inherit;
+    font-size: var(--mm-text-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease);
+  }
+  .side-item svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .side-item.on { background: var(--mm-surface); color: var(--mm-fg); font-weight: var(--mm-weight-medium); box-shadow: var(--mm-key-shadow); }
+  .side-item.on svg { color: var(--mm-accent); }
+  .side-item:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  @media (hover: hover) {
+    .side-item:hover { color: var(--mm-fg); }
+    .side-item:not(.on):hover { background: var(--mm-hover); }
+  }
+  /* The header over the section, one line level with the close key: its icon, its name, and
+     after it, muted, what it holds (cut short if the line is too narrow). */
+  .lead { display: flex; align-items: center; gap: var(--mm-space-2); min-height: 2.25rem; margin: 0 0 var(--mm-space-4); padding: 0 var(--mm-space-8) var(--mm-space-3) 0; border-bottom: var(--mm-border-width) solid var(--mm-border); box-sizing: content-box; }
+  .lead-tile { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--mm-radius-key); background: var(--mm-accent-soft); color: var(--mm-accent-ink); animation: lead-in var(--mm-duration-slow) var(--mm-ease); }
+  .lead-tile svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* As a sheet there is no close key beside it. */
+  @media (max-width: 720px) { .lead { padding-right: 0; } }
+  @keyframes lead-in { from { opacity: 0; transform: scale(.8) rotate(-8deg); } }
+  .lead-words { display: flex; align-items: baseline; gap: var(--mm-space-2); min-width: 0; }
+  .lead-title { flex: none; margin: 0; font-size: 1rem; font-weight: 700; }
+  .lead-about { min-width: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  /* A setting's name in capitals over it (Appearance), and its choices in cards. */
+  .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
+  .cards-pref { display: grid; gap: var(--mm-space-2); }
+  .cards { display: grid; gap: var(--mm-space-2); }
+  .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Two looks, each as wide as a tone's card. */
+  .cards.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 480px) { .cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .lead-tile { animation: none; } }
 </style>
