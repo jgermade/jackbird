@@ -145,6 +145,22 @@
     if (current) void toggleLike(current.rootId, current.trackId)
   }
 
+  // The toasts (views/toast.html) rise over what this layout keeps along the bottom, as tall as it is
+  // (the phone's grows with its player), a space above it.
+  const lift = new ResizeObserver(([entry]) => {
+    const height = entry?.target.getBoundingClientRect().height ?? 0
+    document.documentElement.style.setProperty("--toast-lift", `calc(${Math.ceil(height)}px + var(--mm-space-3))`)
+  })
+  void (async () => {
+    await $mounted()
+    const foot = $self(".foot") as HTMLElement | null
+    if (foot) lift.observe(foot)
+  })()
+  $destroyed(() => {
+    lift.disconnect()
+    document.documentElement.style.removeProperty("--toast-lift")
+  })
+
   const LABELS = {
     get open() { return t("colibri.song") },
     get close() { return t("colibri.closeSong") },
