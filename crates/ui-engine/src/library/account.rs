@@ -84,6 +84,12 @@ pub struct KeyInfo {
     /// When it was last used (ms).
     #[serde(default)]
     pub used: Option<f64>,
+    /// A passkey's: its authenticator's AAGUID (who keeps it), when the browser said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aaguid: Option<String>,
+    /// A passkey's: the User-Agent of the browser it was added in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// The sign-in's step: the address, or the code sent to it.
@@ -634,7 +640,9 @@ impl Library {
                 };
                 match add {
                     Some(name) => {
-                        let body = json!({ "ceremony": ceremony, "name": name, "credential": credential });
+                        // Who keeps it (helpers/passkeys.ts reads it beside the credential).
+                        let aaguid = credential.get("aaguid").cloned().unwrap_or(Value::Null);
+                        let body = json!({ "ceremony": ceremony, "name": name, "credential": credential, "aaguid": aaguid });
                         self.service(
                             Step::Change { key: false },
                             "me/passkeys",

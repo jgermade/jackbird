@@ -562,7 +562,7 @@ export type Me = { id: number; name: string; email: string | null; confirmed: bo
 export type Profile = { id: number; name: string; role: Role };
 export type SessionInfo = { id: number; agent: string; created: number; seen: number };
 /** One of one's passkeys, or a key another app signs in with. */
-export type KeyInfo = { id: number; name: string; created: number; used: number | null };
+export type KeyInfo = { id: number; name: string; created: number; used: number | null; aaguid?: string; agent?: string };
 export type AccountView = {
   active: boolean;
   signin: boolean;

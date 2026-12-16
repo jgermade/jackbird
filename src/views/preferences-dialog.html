@@ -59,6 +59,7 @@
   const ServerDetails = await import("./server-details.html")
   const { onOwnServer } = await import("../lib/server-details")
   const { describeAgent } = await import("../helpers/agent")
+  const { passkeyProvider } = await import("../helpers/passkey-providers")
   // The sessions open on one's account: a key of the account's head opens them over the section
   // (the owner, 2026-11-25), not a list under the passkeys.
   let sessionsOpen = false
@@ -97,6 +98,9 @@
     keyName = ""
   }
   const role = (name: string): string => t(`role.${name}` as "role.owner")
+  // A passkey's line: who keeps it (helpers/passkey-providers.ts) and the browser it was added in.
+  const passkeyAbout = (passkey: { aaguid?: string; agent?: string }): string =>
+    [passkeyProvider(passkey.aaguid), passkey.agent ? describeAgent(passkey.agent, t("account.on")) : ""].filter(Boolean).join(" · ")
   // The disc of Account's head: the first letters of the first two words of the name.
   const initials = (name: string): string =>
     name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "?"
@@ -493,7 +497,7 @@
           <ul :if="account.passkeys.length > 0" class="items chips">
             <li :each="passkey in account.passkeys" :key="passkey.id">
               <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8a2.5 2.5 0 0 1 5 0M3.5 9V8a4.5 4.5 0 0 1 9 0v1.5M7 10V8a1 1 0 0 1 2 0v3.5M8 8v5" /></svg>
-              <span class="label">{{ passkey.name }}</span>
+              <span class="label">{{ passkey.name }}<small :if="passkeyAbout(passkey)"> · {{ passkeyAbout(passkey) }}</small></span>
               <Key size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
             </li>
           </ul>

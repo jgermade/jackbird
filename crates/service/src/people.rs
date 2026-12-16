@@ -129,6 +129,11 @@ pub struct Passkey {
     pub created: i64,
     /// When it was last used, if it was.
     pub used: Option<i64>,
+    /// Its authenticator's AAGUID (who keeps it: a password manager, a platform, a key), as the
+    /// browser said it at registration; none when it did not (or said only zeros).
+    pub aaguid: Option<String>,
+    /// The User-Agent of the browser it was added in.
+    pub agent: Option<String>,
     /// The credential, as `webauthn-rs` serialises it.
     #[serde(skip)]
     pub credential: String,
@@ -314,6 +319,10 @@ impl Store {
         let _ = db.execute_batch("alter table people add column settings text not null default '{}'");
         // Quotas (2026-11-19): how much a person's music may take; none by default.
         let _ = db.execute_batch("alter table people add column quota integer");
+        // Passkeys (2026-12-16): who keeps one (its authenticator's AAGUID) and where it was added
+        // (the browser's User-Agent), for "My account" to tell them apart.
+        let _ = db.execute_batch("alter table passkeys add column aaguid text");
+        let _ = db.execute_batch("alter table passkeys add column agent text");
         let store = Store { db: Mutex::new(db) };
         if store.people().map_err(|error| format!("{error:?}"))?.is_empty() {
             store
@@ -590,12 +599,14 @@ impl Store {
         name: &str,
         credential_id: &[u8],
         credential: &str,
+        aaguid: Option<&str>,
+        agent: Option<&str>,
     ) -> Result<Passkey, Refusal> {
         let id = {
             let db = self.db();
             let added = db.execute(
-                "insert into passkeys (person, name, credential_id, credential, created) values (?1, ?2, ?3, ?4, ?5)",
-                params![person, name, credential_id, credential, now()],
+                "insert into passkeys (person, name, credential_id, credential, created, aaguid, agent) values (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![person, name, credential_id, credential, now(), aaguid, agent],
             );
             match added {
                 Err(rusqlite::Error::SqliteFailure(failure, _))
@@ -617,7 +628,7 @@ impl Store {
     pub fn passkeys_of(&self, person: i64) -> Result<Vec<Passkey>, Refusal> {
         let db = self.db();
         let mut query =
-            db.prepare("select id, name, created, used, credential from passkeys where person = ?1 order by id")?;
+            db.prepare("select id, name, created, used, credential, aaguid, agent from passkeys where person = ?1 order by id")?;
         let passkeys = query
             .query_map([person], |row| {
                 Ok(Passkey {
@@ -626,6 +637,8 @@ impl Store {
                     created: row.get(2)?,
                     used: row.get(3)?,
                     credential: row.get(4)?,
+                    aaguid: row.get(5)?,
+                    agent: row.get(6)?,
                 })
             })?
             .collect::<Result<_, _>>()?;

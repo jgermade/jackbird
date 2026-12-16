@@ -4789,7 +4789,7 @@ fn passkeys_sign_in_and_are_added() {
     assert_eq!(asked[0].2, "me/passkeys");
     assert_eq!(
         asked[0].3,
-        Some(serde_json::json!({ "ceremony": "c4", "name": "Phone", "credential": credential }))
+        Some(serde_json::json!({ "ceremony": "c4", "name": "Phone", "credential": credential, "aaguid": null }))
     );
 }
 

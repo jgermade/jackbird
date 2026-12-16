@@ -62,6 +62,7 @@ export type BrowserCredential = {
     clientDataJSON: ArrayBuffer;
     attestationObject?: ArrayBuffer;
     getTransports?: () => string[];
+    getAuthenticatorData?: () => ArrayBuffer;
     authenticatorData?: ArrayBuffer;
     signature?: ArrayBuffer;
     userHandle?: ArrayBuffer | null;
@@ -81,13 +82,29 @@ export function credentialJson(credential: BrowserCredential): Record<string, un
     if (answer.signature) response.signature = toBase64Url(answer.signature);
     if (answer.userHandle) response.userHandle = toBase64Url(answer.userHandle);
   }
-  return {
+  const made: Record<string, unknown> = {
     id: credential.id,
     rawId: toBase64Url(credential.rawId),
     type: credential.type,
     response,
     extensions: credential.getClientExtensionResults?.() ?? {}
   };
+  // A new one: who keeps it, beside the credential (the engine sends it on, the service keeps it).
+  const aaguid = answer.attestationObject && answer.getAuthenticatorData ? aaguidOf(answer.getAuthenticatorData()) : null;
+  if (aaguid) made.aaguid = aaguid;
+  return made;
+}
+
+/**
+ * The AAGUID in a new credential's authenticator data (bytes 37 to 53: after the RP ID's hash, the
+ * flags and the sign count), as a UUID; null when it is not there (no attested data) or all zeros.
+ */
+export function aaguidOf(data: ArrayBuffer | ArrayBufferView): string | null {
+  const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (bytes.length < 53 || !(bytes[32] & 0x40)) return null;
+  const hex = Array.from(bytes.subarray(37, 53), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (/^0+$/.test(hex)) return null;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** Why a passkey ceremony failed, as a message key; "" when the person cancelled it. */
