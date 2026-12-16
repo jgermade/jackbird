@@ -1,4 +1,4 @@
-<script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '' }: Props" lang="ts">
+<script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '', chosen = null, chosenLabel = '', found = false, infoLabel = '', infoTitle = '', spectrum = null }: Props" lang="ts">
   // A song in a list: its number, its title (an artist under it when the list mixes them), its
   // length, and ⋮. The one playing sits on the orange's soft ground, its title in the orange and
   // its number turned into moving bars (still while paused). A click on the row plays it (`play`);
@@ -6,8 +6,17 @@
   //
   //   <TrackRow number="2" title="Freddie Freeloader" length="9:46" :playing="at === 1" @play="play(1)" moreLabel="More: Freddie Freeloader" @more="menu($event.detail)" />
   //
-  // `moreLabel` names ⋮ for a screen reader; without it there is no ⋮. Deck's bars (EqBars) mark
-  // the song playing: they are drawn by tokens alone, the same in both looks.
+  // `moreLabel` names ⋮ for a screen reader; without it there is no ⋮, and the slot takes its
+  // place (a menu of the owner's own, as Deck's Menu). Deck's bars (EqBars) mark the song playing:
+  // they are drawn by tokens alone, the same in both looks; `spectrum` is their source (EqBars').
+  //
+  // In a sheet whose songs can be selected (T3), `chosen` (true or false; null, the default, for
+  // a list without selection) puts a Check where the number is: shown on the row pointed at, chosen
+  // or with the focus, and always on a touch screen. A click on it emits `pick` with the native
+  // event (its Shift key); Space on the row does too, Enter plays. `chosenLabel` is said after the
+  // title while chosen ("selected"). `infoLabel` makes the length a key that emits `info` (the
+  // song's details), `infoTitle` its tooltip (the codec). `found` marks the row a moment (a song
+  // shown from the search).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -20,40 +29,69 @@
     playing?: boolean | ""
     paused?: boolean | ""
     moreLabel?: string
+    chosen?: boolean | "" | null
+    chosenLabel?: string
+    found?: boolean | ""
+    infoLabel?: string
+    infoTitle?: string
+    spectrum?: ((bars: number) => number[] | null) | null
   }
 
   const EqBars = await import("../../default/components/eq-bars.html")
+  const Check = await import("./check.html")
   const { ICONS } = await import("../icons")
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: isPlaying = flag(playing)
   $: isPaused = flag(paused)
+  $: picks = chosen !== null && chosen !== undefined
+  $: isChosen = picks && flag(chosen)
 
   const play = () => $emit("play")
   const more = (event: MouseEvent) => {
     event.stopPropagation()
     $emit("more", event)
   }
+  const pick = (event: Event) => $emit("pick", event)
+  const info = (event: MouseEvent) => {
+    event.stopPropagation()
+    $emit("info", event)
+  }
+  // The length's own Enter and Space, not the row's.
+  const infoKey = (event: KeyboardEvent) => {
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation()
+  }
   const key = (event: KeyboardEvent) => {
     if (event.key !== "Enter" && event.key !== " ") return
     event.preventDefault()
-    play()
+    if (event.key === " " && picks) pick(event)
+    else play()
+  }
+  // The second click of a double click is not another play.
+  const click = (event: MouseEvent) => {
+    if (event.detail <= 1) play()
   }
 </script>
 
-<div class="track-row" :class.playing="isPlaying" role="button" tabindex="0" :aria-current="isPlaying ? 'true' : null" @click="play()" @keydown="key($event)">
-  <span class="number" aria-hidden="true">
-    <EqBars :if="isPlaying" :active="!isPaused" />
-    <span :else>{{ number }}</span>
+<div class="track-row" :class.playing="isPlaying" :class.picks="picks" :class.chosen="isChosen" :class.found="flag(found)" role="button" tabindex="0"
+     :aria-current="isPlaying ? 'true' : null" @click="click($event)" @keydown="key($event)">
+  <span class="number">
+    <span :if="picks" class="pick"><Check :chosen="isChosen" @pick="pick($event.detail)" /></span>
+    <span class="shown" aria-hidden="true">
+      <EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" />
+      <span :else>{{ number }}</span>
+    </span>
   </span>
   <span class="names">
-    <span class="title">{{ title }}</span>
+    <span class="title">{{ title }}<span :if="isChosen && chosenLabel" class="said">, {{ chosenLabel }}</span></span>
     <span :if="sub" class="sub">{{ sub }}</span>
   </span>
-  <span class="length">{{ length }}</span>
+  <button :if="infoLabel" type="button" class="length info" :aria-label="infoLabel" :title="infoTitle || null" @click="info($event)" @keydown="infoKey($event)">{{ length }}</button>
+  <span :else class="length">{{ length }}</span>
   <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
   </button>
+  <span :else class="slot"><slot></slot></span>
 </div>
 
 <style scoped>
@@ -84,6 +122,32 @@
   .more svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
   @media (hover: hover) { .more:hover { background: var(--mm-hover); color: var(--mm-fg); } }
   .more:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+
+  /* The length as a key (the song's details). */
+  .info { margin: 0; padding: var(--mm-space-1) var(--mm-space-2); border: 0; border-radius: var(--mm-radius-full); background: transparent; cursor: pointer; }
+  @media (hover: hover) { .info:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .info:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .slot { display: contents; line-height: 0; }
+  /* The number's place: the number (or the bars), and in a sheet that selects, the Check over it,
+     shown on the row pointed at, chosen or with the focus; always on a touch screen. */
+  .number { position: relative; min-height: 1.25rem; }
+  .pick { position: absolute; inset: 0; display: none; place-items: center; }
+  .picks.chosen .pick, .picks:focus-visible .pick { display: grid; }
+  .picks.chosen .shown, .picks:focus-visible .shown { visibility: hidden; }
+  @media (hover: hover) {
+    .picks:hover .pick { display: grid; }
+    .picks:hover .shown { visibility: hidden; }
+  }
+  @media (hover: none) {
+    .picks .pick { display: grid; }
+    .picks .shown { visibility: hidden; }
+  }
+  /* Said, not seen: the row's state after its title. */
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chosen:not(.playing) { background: var(--mm-hover); }
+  /* A song shown from the search, marked a moment. */
+  .found { animation: found 1.6s var(--mm-ease); }
+  @keyframes found { from, 40% { background: var(--mm-accent-soft); } }
 
   .playing { background: var(--mm-accent-soft); }
   .playing .title { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }

@@ -10,6 +10,9 @@
 //
 //   node scripts/details-window-check.cjs target/release/jackbird-service
 //
+// LOOK=colibri checks Colibrí's albums (src/views/colibri/albums.html) in its layouts instead of
+// Deck's sheet: the same window, the search's song, and no timing of Deck's tree.
+//
 // ARTISTS (300), ALBUMS (2) and VARIED (on; "" for SONGS songs each, 1) shape the library. Needs the
 // release service built with the page (`npm run build`, then `cargo build --release -p jackbird-service`)
 // and Playwright with its Chromium (`npm i --no-save playwright`, `npx playwright install chromium`).
@@ -35,6 +38,7 @@ const ARTISTS = Number(process.env.ARTISTS ?? 300);
 const ALBUMS = Number(process.env.ALBUMS ?? 2);
 const SONGS = Number(process.env.SONGS ?? 1);
 const VARIED = (process.env.VARIED ?? "on") !== "";
+const COLIBRI = process.env.LOOK === "colibri";
 // The fixture's MPEG frames without its own tag, under a tag of ours: each song its artist, album, title.
 const raw = fs.readFileSync(path.join(repo, "fixtures/tags/mp3-v24-padded.mp3"));
 const tagSize = (b) => (b.toString("latin1", 0, 3) === "ID3" ? 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]) + (b[5] & 0x10 ? 10 : 0) : 0);
@@ -139,6 +143,7 @@ async function console_(method, route, body) {
     await console_("POST", "setup/code", { attempt: attempt.attempt, code: await codeFor("owner@example.com", sent) });
 
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    if (COLIBRI) await context.addInitScript(() => localStorage.setItem("jackbird.look", "colibri"));
     const page = await context.newPage();
     page.on("pageerror", (error) => console.log("pageerror:", error.message));
     await page.goto(base);
@@ -180,6 +185,8 @@ async function console_(method, route, body) {
     const settle = async () => { let last = ""; for (let step = 0; step < 30; step += 1) { await wait(120); const now = JSON.stringify(await look()); if (now === last) return JSON.parse(now); last = now; } return JSON.parse(last); };
     for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
+      // Colibrí's phone opens on its catalogues' cards: the one open, then its panes.
+      if (size.width < 700 && COLIBRI) { await wait(800); await page.locator("c79-catalogue-card").first().click(); await wait(800); }
       if (size.width < 700) { await page.evaluate(() => { const row = document.querySelector(".panes"); row.scrollTo({ left: row.clientWidth }); }); }
       await wait(1500);
       let now = await settle();
@@ -211,10 +218,13 @@ async function console_(method, route, body) {
     await wait(800);
     await page.evaluate(() => (document.querySelector(".sheet-pane").scrollTop = 0));
     await wait(800);
-    await page.keyboard.press("/");
-    await page.locator('input[type="search"]').fill("Song 3");
+    if (COLIBRI) await page.locator(".sidebar input").fill("Song 3");
+    else {
+      await page.keyboard.press("/");
+      await page.locator('input[type="search"]').fill("Song 3");
+    }
     await wait(1200);
-    const songs = page.locator('.results [role="option"]');
+    const songs = page.locator(COLIBRI ? ".results c79-queue-row .queue-row" : '.results [role="option"]');
     console.log("results:", await songs.count());
     const last = songs.last();
     console.log("chosen:", (await last.textContent()).replace(/\s+/g, " ").trim());
@@ -223,13 +233,18 @@ async function console_(method, route, body) {
     const shown = await page.evaluate(() => {
       const pane = document.querySelector(".sheet-pane");
       const view = pane.getBoundingClientRect();
-      const rows = [...pane.querySelectorAll("tr[data-track]")];
+      const rows = [...pane.querySelectorAll("tr[data-track], .track-row")];
       const found = rows.find((row) => row.classList.contains("found")) ?? null;
       const box = found?.getBoundingClientRect();
-      return { scope: [...pane.querySelectorAll(".crumb")].map((one) => one.textContent.trim()).join(" › "), slots: pane.querySelectorAll(".cards > .slot").length, found: found?.dataset.track ?? null, inView: !!box && box.top >= view.top && box.bottom <= view.bottom, scrollTop: Math.round(pane.scrollTop) };
+      return { scope: [...pane.querySelectorAll(".crumb, .step")].map((one) => one.textContent.trim()).join(" › "), slots: pane.querySelectorAll(".cards > .slot").length, found: found ? (found.dataset.track ?? found.querySelector(".title")?.textContent.trim() ?? "") : null, inView: !!box && box.top >= view.top && box.bottom <= view.bottom, scrollTop: Math.round(pane.scrollTop) };
     });
     check("a song chosen in the search: its row drawn, in view", shown.found !== null && shown.inView, JSON.stringify(shown));
-    // Albums by artist at a phone's size: entering an artist, timed.
+    // Albums by artist at a phone's size: entering an artist, timed (Deck's tree; not Colibrí's).
+    if (COLIBRI) {
+      if (!results.every(Boolean)) process.exitCode = 1;
+      console.log(results.every(Boolean) ? "ALL OK" : `${results.filter((ok) => !ok).length} FAILED`);
+      return;
+    }
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".pages.paging").waitFor({ timeout: 15000 });

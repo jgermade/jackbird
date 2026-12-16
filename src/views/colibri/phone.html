@@ -40,6 +40,7 @@
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
   const { locatePlaying } = await import("../../lib/ipod-info")
+  const Albums = await import("./albums.html")
 
   type Place = "mine" | "lists" | "search" | "queue"
   type View = "bar" | "queue" | "details"
@@ -200,7 +201,7 @@
   </ScreenHeader>
 
   <div class="screen">
-    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" /></div>
+    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" /></div>
     <div :elseif="place === 'mine'" class="home">
       <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
       <div class="cards">

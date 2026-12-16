@@ -1,0 +1,324 @@
+<script :setup lang="ts">
+  // Colibrí's albums (T3, step 1): what the library's row scopes, as album cards drawn with
+  // Colibrí's components, in place of Deck's album sheet. Over the same data and actions as Deck's
+  // (lib/workspace.ts): where it comes from (the trail), Play all, Shuffle and the scope's ⋮; each
+  // album its cover, title, artist, chips (year, genre), Play, Shuffle and ⋮; its discs folding
+  // when there are several, each with a box for all its songs; each song a TrackRow: a click plays
+  // the sheet from it, its Check (or Space) selects it, Shift a range, its length opens its
+  // details, its ⋮ the song's menu. Albums are drawn a window at a time (lib/album-window.ts), a
+  // disc's songs too (jq79's `:window`). What this does not draw yet stays Deck's: the landing, an
+  // iPod's or a server's sheet, the Lists view and the prompt of an empty scope.
+  // See RECORD/2026-12-15.colibri-theme.WIP.md (T3).
+
+  const AlbumSheet = await import("../album-sheet.html")
+  const Check = await import("../../../theme/colibri/components/check.html")
+  const Chip = await import("../../../theme/colibri/components/chip.html")
+  const Cover = await import("../../../theme/colibri/components/cover.html")
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const TrackRow = await import("../../../theme/colibri/components/track-row.html")
+  const Menu = await import("../../../theme/default/components/menu.html")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { t, tn } = await import("../../lib/i18n")
+  const { coverSrc } = await import("../../lib/covers")
+  const { playback } = await import("../../lib/playback")
+  const { nowPlaying, readRowSpectrum } = await import("../../lib/player")
+  const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
+  const { showsIpodSheet } = await import("../../lib/ipod-info")
+  const { showsServerSheet } = await import("../../lib/server-details")
+  const { artistOfKey } = await import("../../helpers/views")
+  const { codecLabel } = await import("../../helpers/formats")
+  const { cleanTrackNumber, formatDuration } = await import("../../helpers/format")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../../lib/workspace")
+  const { ui } = await import("../../lib/ui")
+  const { preferences } = await import("../../lib/preferences")
+  const { rowHeights, rowPixels } = await import("../../helpers/density")
+  const { chosenState } = await import("../../helpers/selection")
+  const { albumWindow } = await import("../../lib/album-window")
+  const { watchMedia } = await import("../../lib/media")
+
+  type Track = { id: string; name: string; relativePath: string; audio?: { durationMs?: number }; metadata: { title: string; trackNumber: string } }
+  type Disc = { number: number; tracks: Track[] }
+  type Album = { key: string; title: string; artist: string; year: string; genre: string; coverDataUrl: string | null; discs: Disc[] }
+
+  // Read through functions, not `$:` copies: the derived values are boxed (see Opaque in
+  // lib/workspace.ts) and must not land in this store.
+  const root = () => activeRoot.value.data
+  const scope = () => detail.value.data
+  const albums = (): Album[] => detailAlbums.value.data as unknown as Album[]
+  const crumbs = () => detailCrumbs.value.data
+  const view = (): string => root()?.view ?? "files"
+  // What this draws: a root's albums. The rest is Deck's sheet's, for now.
+  const ours = (): boolean => {
+    const shown = root()
+    return !!shown && !showsIpodSheet(shown) && !showsServerSheet(shown) && view() !== "playlists" && scope().tracks.length > 0
+  }
+
+  const isChosen = (track: Track): boolean => !!root()?.selectedTrackIds.includes(track.id)
+  const playingId = (): string | null => {
+    const playing = nowPlaying.value
+    const current = root()
+    return playing && current && playing.rootId === current.id ? playing.trackId : null
+  }
+  const titleOf = (track: Track): string => track.metadata.title || track.name
+  const numberOf = (track: Track): string => cleanTrackNumber(track.metadata.trackNumber)
+  const lengthOf = (track: Track): string => formatDuration(track.audio?.durationMs)
+  const idsOf = (album: Album): string[] => album.discs.flatMap((disc) => disc.tracks.map((track) => track.id))
+  const chipsOf = (album: Album): string[] => [album.year, album.genre].filter(Boolean)
+
+  // A disc's songs are drawn a window at a time: rows of one height, as the density says.
+  const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const rounds = (): boolean => typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)")
+  const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
+
+  // The albums, a window at a time.
+  const windowed = albumWindow({ list: () => $self(".albums") as HTMLElement | null, slots: ".cards > .slot", disc: ".disc", albums, rowPx, rootPx })
+  $destroyed(() => windowed.stop())
+  // A new list (another scope), or this view taking over from Deck's sheet: its window before the
+  // frame is painted, and again once drawn (the list is not in the page on the first pass).
+  $: listed = (albums(), ours(), windowed.soon(), windowed.schedule(), 0)
+
+  // The discs folded, by `album|disc`: none at first. A fold changes the album's height: measured again.
+  let folded: string[] = []
+  const discKey = (album: Album, disc: Disc): string => `${album.key}|${disc.number}`
+  const isFolded = (album: Album, disc: Disc): boolean => folded.includes(discKey(album, disc))
+  const fold = (album: Album, disc: Disc) => {
+    const key = discKey(album, disc)
+    folded = folded.includes(key) ? folded.filter((one) => one !== key) : [...folded, key]
+    windowed.schedule()
+  }
+
+  // A disc's box: ticked when all its songs are selected, a dash when some are; a click selects
+  // them all, or, when all are, none.
+  const discIds = (disc: Disc): string[] => disc.tracks.map((track) => track.id)
+  const discState = (disc: Disc) => chosenState(root()?.selectedTrackIds ?? [], discIds(disc))
+  const pickDisc = (disc: Disc) => selectTracks(discIds(disc), discState(disc) !== "all")
+  const pick = (track: Track, event: Event | null) => selectTrack(track.id, (event as MouseEvent | null)?.shiftKey ? "range" : "toggle")
+  const info = (track: Track) => {
+    ui.trackInfo = track.id
+  }
+
+  // A song shown here from the search (lib/workspace.ts `revealTrack`): its album drawn, the row
+  // brought to the middle of the pane and marked a moment.
+  let found: string | null = null
+  const reveal = (() => {
+    let seen = 0
+    return (count: number): number => {
+      if (count !== seen && ui.shownTrack) {
+        const id = ui.shownTrack
+        found = id
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const all = albums()
+          const at = all.findIndex((album) => album.discs.some((disc) => disc.tracks.some((track) => track.id === id)))
+          windowed.show(at)
+          requestAnimationFrame(() => {
+            const album = all[at]
+            const disc = album?.discs.find((one) => one.tracks.some((track) => track.id === id))
+            if (album && disc && isFolded(album, disc)) fold(album, disc)
+            const rows = [...($self(".albums")?.querySelectorAll<HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }>(".tracks") ?? [])]
+              .find((one) => one.dataset.rows === (album && disc ? discKey(album, disc) : ""))
+            rows?.$scrollTo?.(disc ? disc.tracks.findIndex((track) => track.id === id) : 0, { block: "center" })
+          })
+          window.setTimeout(() => {
+            if (found === id) found = null
+          }, 1600)
+        }))
+      }
+      seen = count
+      return count
+    }
+  })()
+  $: shownTick = reveal(ui.shown)
+
+  // The trail over the albums: where the scope comes from; a step before the last goes back to it.
+  // On a phone that step is entered in the library's levels too, so its back goes there.
+  let phone: boolean = matchMedia("(max-width: 720px)").matches
+  $destroyed(watchMedia("(max-width: 720px)", (matches) => {
+    phone = matches
+  }))
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
+  const goTo = (key: string | null) => {
+    if (!phone) return key === null ? showWhole() : setCurrentRow(key)
+    const top = treeLevels.value.data.open[0]
+    if (key !== null) enterLevel(key)
+    else if (top) leaveLevel(top.key)
+    else showWhole()
+  }
+  const toLibrary = () => {
+    ui.pane = "library"
+  }
+  const shownArtist = (): string | null => {
+    const last = crumbs().at(-1)
+    return last?.key && artistOfKey(last.key) ? last.label : null
+  }
+  const playShown = () => {
+    const shown = detailPlayList()
+    playTrackIds(shown.trackIds, shown.label)
+  }
+  const shuffleShown = () => shuffleTrackIds(detailPlayList().trackIds)
+</script>
+
+<AlbumSheet :if="!ours()" />
+<section :else class="sheet">
+  <div class="albums">
+    <header class="head">
+      <nav class="trail" :aria-label="t('crumbs.label')">
+        <button :if="phone" type="button" class="back" :aria-label="t('library.title')" @click="toLibrary()">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
+        </button>
+        <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
+        <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
+          <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
+          <span :else aria-current="location">{{ crumb.label }}</span>
+        </span>
+      </nav>
+      <h2>{{ sheetName() }}</h2>
+      <div class="keys">
+        <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
+          <span>{{ t("lists.playAll") }}</span>
+        </button>
+        <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: sheetName() })" @click="shuffleShown()" />
+        <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
+      </div>
+    </header>
+
+    <div class="cards">
+      <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
+      <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="windowed.near(at) ? null : `height: ${windowed.boxHeight(album)}px`">
+        <article :if="windowed.near(at)" class="album" :aria-label="album.title">
+          <span class="cover"><Cover :src="coverSrc(album.coverDataUrl) ?? ''" :name="album.title" size="fill" /></span>
+          <div class="who">
+            <h3>{{ album.title }}</h3>
+            <p class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
+            <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip">{{ chip }}</Chip></div>
+            <div class="album-keys">
+              <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />
+              <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: album.title })" @click="shuffleTrackIds(idsOf(album))" />
+              <Menu :label="t('menu.folder', { title: album.title })" :items="menuItems" @open="openMenu({ type: 'album', title: album.title, tracks: idsOf(album) })" @select="chooseMenu($event.detail)" />
+            </div>
+          </div>
+          <div class="discs">
+            <section :each="disc in album.discs" :key="disc.number" class="disc">
+              <div class="disc-head" :class.lone="album.discs.length === 1">
+                <button :if="album.discs.length > 1" type="button" class="fold" :aria-expanded="String(!isFolded(album, disc))" @click="fold(album, disc)">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" :class.closed="isFolded(album, disc)"><path :d="ICONS.down" /></svg>
+                  <span>{{ t("album.disc", { number: disc.number }) }} · {{ tn("tracks.count", disc.tracks.length) }}</span>
+                </button>
+                <span :else class="count">{{ tn("tracks.count", disc.tracks.length) }}</span>
+                <Check :chosen="discState(disc) === 'all'" :mixed="discState(disc) === 'some'" :label="t('album.selectDisc', { number: disc.number })" @pick="pickDisc(disc)" />
+              </div>
+              <div :if="!isFolded(album, disc)" class="tracks" :data-rows="discKey(album, disc)">
+                <TrackRow :each="track in disc.tracks" :key="track.id" :window="rowPx()" :number="numberOf(track)" :title="titleOf(track)" :length="lengthOf(track)"
+                          :playing="track.id === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
+                          :chosen="isChosen(track)" :chosenLabel="t('colibri.selected')" :found="track.id === found"
+                          :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)"
+                          @play="playFromDetail(track.id)" @pick="pick(track, $event.detail)" @info="info(track)">
+                  <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
+                </TrackRow>
+              </div>
+            </section>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style scoped>
+  /* At most 60rem wide, in the middle of its pane; a narrower pane (a phone's) is not limited by it. */
+  .sheet { max-width: 60rem; margin-inline: auto; color: var(--mm-fg); }
+  /* Its one column declared, as wide as the sheet and no wider (WebKit kept an implicit one as wide
+     as before after the pane narrowed). The window keeps the view where it is as albums are drawn
+     or taken down, so the browser's own anchoring is left out of it. */
+  .albums {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mm-space-5);
+    padding: var(--mm-space-5) var(--mm-space-5) calc(var(--mm-space-8) + var(--mm-space-6));
+    overflow-anchor: none;
+    container-type: inline-size;
+  }
+  .cards { display: contents; }
+  .slot { min-width: 0; }
+
+  /* The head: the trail, the scope's name large, its keys. */
+  .head { display: grid; gap: var(--mm-space-2); min-width: 0; }
+  .trail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .step { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; overflow-wrap: anywhere; }
+  .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
+  .step.here { color: var(--mm-fg); }
+  .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .link:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 2px; }
+  @media (hover: hover) { .link:hover { color: var(--mm-fg); text-decoration: underline; } }
+  .back { display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin: 0 0 0 calc(-1 * var(--mm-space-2)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-accent-ink); cursor: pointer; }
+  .back svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .back:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  h2 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
+  .keys { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .play-all {
+    display: inline-flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-md); padding: 0 var(--mm-space-4) 0 var(--mm-space-3);
+    border: 0; border-radius: var(--mm-radius-full); background: var(--mm-accent); color: var(--mm-on-accent-key);
+    font: var(--mm-weight-bold) var(--mm-text-sm) var(--mm-font-label); cursor: pointer;
+  }
+  .play-all svg { width: 1rem; height: 1rem; fill: currentColor; }
+  @media (hover: hover) { .play-all:hover { background: var(--mm-accent-hover); } }
+  .play-all:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+
+  /* An album: a glass card, as Colibrí's AlbumCard. Its cover beside the title, the discs under
+     both; in a wide sheet the cover in a column of its own, kept in view while its songs scroll. */
+  .album {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "cover who" "discs discs";
+    align-items: end;
+    gap: var(--mm-space-4);
+    padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass);
+    box-shadow: var(--mm-shadow-md);
+  }
+  .cover { grid-area: cover; width: 7rem; }
+  .who { grid-area: who; display: grid; gap: var(--mm-space-2); min-width: 0; }
+  h3 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
+  .artist { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-1); }
+  .album-keys { display: flex; align-items: center; gap: var(--mm-space-1); margin-top: var(--mm-space-1); }
+  .discs { grid-area: discs; display: grid; gap: var(--mm-space-3); min-width: 0; }
+  .disc { display: grid; gap: var(--mm-space-1); }
+  /* A disc's head: its fold (the disc and its songs), or with one disc only the count; its box at
+     the right, over the songs' ⋮. */
+  .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); padding-right: calc(var(--mm-space-2) + (var(--mm-control-sm) - 1.125rem) / 2); }
+  .fold {
+    display: inline-flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-sm); padding: 0 var(--mm-space-3) 0 var(--mm-space-2);
+    border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-fg-muted);
+    font: var(--mm-weight-bold) var(--mm-text-label) var(--mm-font-label); cursor: pointer;
+  }
+  @media (hover: hover) { .fold:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .fold:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .fold svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--mm-duration) var(--mm-ease); }
+  .fold svg.closed { transform: rotate(-90deg); }
+  .count { padding-left: var(--mm-space-3); color: var(--mm-fg-muted); font: var(--mm-weight-bold) var(--mm-text-label) var(--mm-font-label); }
+  /* The songs: rows of one height and no gap, as the window counts them. Cut sideways, not
+     scrolled: a box that scrolls sideways scrolls up and down too, and the window would take it
+     for the pane. */
+  .tracks { display: grid; overflow-x: clip; user-select: none; }
+
+  @container (min-width: 40rem) {
+    .album {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "cover who" "cover discs";
+      align-items: start;
+      column-gap: var(--mm-space-6);
+    }
+    .cover { position: sticky; top: var(--mm-space-4); width: 100%; }
+  }
+  @container (max-width: 30rem) {
+    .albums { padding: var(--mm-space-4) var(--mm-space-3) calc(var(--mm-space-8) + var(--mm-space-6)); }
+    .album { padding: var(--mm-space-3); gap: var(--mm-space-3); }
+    .cover { width: 5.5rem; }
+  }
+</style>

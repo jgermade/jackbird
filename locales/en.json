@@ -1000,5 +1000,6 @@
   "colibri.noCatalogue": "Open a catalogue in My music to see its lists.",
   "colibri.lyrics": "Lyrics",
   "colibri.noLyrics": "This song's file holds no lyrics.",
-  "colibri.edit": "Edit"
+  "colibri.edit": "Edit",
+  "colibri.selected": "selected"
 }

@@ -62,140 +62,14 @@
   const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
   const entryPx = (): number => rowPixels(rowHeights(preferences.density).song, rootPx(), rounds())
 
-  // The albums drawn a window at a time too (helpers/album-window.ts): those within a screen of
-  // the view, the others an empty box as tall as they would be, so the pane scrolls as far. A
-  // whole root is thousands of albums, each card dozens of elements: drawing them all, and taking
-  // them all down when Details shows something else, took seconds on a phone (2026-12-15).
-  const { albumHeight, albumTops, albumsBetween, sizesFrom } = await import("../helpers/album-window")
-  type CardMeasure = import("../helpers/album-window").CardMeasure
-  type Album = { key: string; discs: { tracks: unknown[] }[] }
-  // The albums drawn: [drawnFrom, drawnTo). The first ones until the view is measured.
-  let drawnFrom = 0
-  let drawnTo = 8
-  // What a card's height is made of: in rem until cards are drawn, then as they measure.
-  let sizes = { card: 7 * rootPx(), disc: 2.5 * rootPx(), row: rowPx(), least: 8 * rootPx() }
-  const near = (at: number): boolean => at >= drawnFrom && at < drawnTo
-  const songCounts = (album: Album): number[] => album.discs.map((disc) => disc.tracks.length)
-  // Each album drawn, as it measured, at the sheet's width (another width lays them out anew): its
-  // height, and the sizes all the cards measured give (`sizesFrom`), worked out again only when one
-  // more is, so they settle as the person scrolls instead of following the few drawn.
-  const measures = (() => {
-    const byKey = new Map<string, CardMeasure>()
-    let width = 0
-    let learned: typeof sizes | null = null
-    return {
-      get: (key: string): number | undefined => byKey.get(key)?.height,
-      set: (key: string, card: CardMeasure) => {
-        const was = byKey.get(key)
-        if (was && Math.abs(was.height - card.height) < 0.5) return
-        byKey.set(key, card)
-        learned = null
-      },
-      at: (now: number) => {
-        if (now !== width) {
-          byKey.clear()
-          learned = null
-        }
-        width = now
-      },
-      sizes: (row: number, before: typeof sizes): typeof sizes => (learned ??= sizesFrom([...byKey.values()], row, before))
-    }
-  })()
-  const boxHeight = (album: Album): number => albumHeight(songCounts(album), sizes, measures.get(album.key))
-  const windowed = (() => {
-    let scroller: HTMLElement | null = null
-    let frame = 0
-    const list = (): HTMLElement | null => $self(".albums") as HTMLElement | null
-    const slots = (): HTMLElement[] => [...(list()?.querySelectorAll<HTMLElement>(".cards > .slot") ?? [])]
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule)
-    $destroyed(() => {
-      scroller?.removeEventListener("scroll", schedule)
-      resized?.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-    })
-    // The scroller the sheet is in: its pane.
-    const connect = (box: HTMLElement): HTMLElement | null => {
-      const pane = box.closest(".pane") as HTMLElement | null
-      if (pane && pane !== scroller) {
-        scroller?.removeEventListener("scroll", schedule)
-        resized?.disconnect()
-        scroller = pane
-        pane.addEventListener("scroll", schedule, { passive: true })
-        resized?.observe(box)
-      }
-      return scroller
-    }
-    // The cards drawn, measured; the sizes they give.
-    const measure = (box: HTMLElement, all: Album[]) => {
-      measures.at(box.clientWidth)
-      const byKey = new Map(all.map((album) => [album.key, album]))
-      for (const slot of slots()) {
-        const card = slot.firstElementChild as HTMLElement | null
-        const album = byKey.get(slot.dataset.album ?? "")
-        if (!card || !album) continue
-        const discs = [...card.querySelectorAll<HTMLElement>(".disc")].map((disc, at) => ({
-          height: disc.getBoundingClientRect().height + (parseFloat(getComputedStyle(disc).marginTop) || 0),
-          songs: album.discs[at]?.tracks.length ?? 0
-        }))
-        measures.set(album.key, { height: slot.getBoundingClientRect().height, discs })
-      }
-      return measures.sizes(rowPx(), sizes)
-    }
-    const same = (left: typeof sizes, right: typeof sizes) =>
-      Math.abs(left.card - right.card) < 1 && Math.abs(left.disc - right.disc) < 1 && left.row === right.row && Math.abs(left.least - right.least) < 1
-    // Where the albums are, by their heights: the first one's top in the scroller's content, and each one's from it.
-    const layout = (box: HTMLElement, all: Album[], next: typeof sizes) => {
-      const first = slots()[0]
-      const view = scroller!.getBoundingClientRect()
-      const heights = all.map((album) => albumHeight(songCounts(album), next, measures.get(album.key)))
-      const gap = parseFloat(getComputedStyle(box).rowGap) || 0
-      const top = first ? first.getBoundingClientRect().top - view.top + scroller!.scrollTop : 0
-      return { heights, tops: albumTops(heights, gap), top }
-    }
-    // The window to the view, a screen over and under it; the album at the view's top kept where it
-    // is when those around it are drawn or taken down (their heights as measured, not as guessed).
-    const update = () => {
-      frame = 0
-      const box = list()
-      if (!box || !connect(box)) return
-      const all = albums() as Album[]
-      const next = measure(box, all)
-      // The boxes as they are laid out now: the sizes learned move them only below.
-      const { heights, tops, top } = layout(box, all, sizes)
-      const screen = scroller!.clientHeight || window.innerHeight
-      const from = scroller!.scrollTop - top - screen
-      const [start, end] = albumsBetween(tops, heights, from, from + 3 * screen)
-      if (start === drawnFrom && end === drawnTo && same(next, sizes)) return
-      const viewTop = scroller!.getBoundingClientRect().top
-      const anchor = slots().find((slot) => slot.getBoundingClientRect().bottom > viewTop)
-      const before = anchor?.getBoundingClientRect().top
-      $batch(() => {
-        if (!same(next, sizes)) sizes = next
-        drawnFrom = start
-        drawnTo = end
-      })
-      if (anchor?.isConnected && before !== undefined) scroller!.scrollTop += anchor.getBoundingClientRect().top - before
-      // The cards just drawn are measured on the next frame, and the window drawn again.
-      schedule()
-    }
-    return {
-      schedule,
-      // Before the frame is painted: the window for a new list, now.
-      soon: () => queueMicrotask(update),
-      // An album brought into view and drawn, at its top (a track shown from the search).
-      show: (at: number) => {
-        const box = list()
-        if (!box || !connect(box) || near(at)) return
-        const all = albums() as Album[]
-        const { tops, top } = layout(box, all, sizes)
-        scroller!.scrollTop = top + (tops[at] ?? 0)
-        update()
-      }
-    }
-  })()
+  // The albums drawn a window at a time too (lib/album-window.ts): those within a screen of the
+  // view, the others an empty box as tall as they would be, so the pane scrolls as far.
+  const { albumWindow } = await import("../lib/album-window")
+  type Album = import("../lib/album-window").WindowAlbum
+  const windowed = albumWindow({ list: () => $self(".albums") as HTMLElement | null, slots: ".cards > .slot", disc: ".disc", albums: () => albums() as Album[], rowPx, rootPx })
+  $destroyed(() => windowed.stop())
+  const near = (at: number): boolean => windowed.near(at)
+  const boxHeight = (album: Album): number => windowed.boxHeight(album)
   // A new list (another scope): its window before the frame is painted.
   $: albumsListed = (albums(), windowed.soon(), 0)
   // Where a track's row is: its rows' body (`data-rows`) and its place in them.
