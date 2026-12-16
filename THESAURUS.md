@@ -165,8 +165,9 @@ top, half of the last played song peeking over it, the rest above, the next ones
 details the song stays put and the panel grows at the top); and the **song's details** (dropped
 up, at least as tall as the queue: the song at the top, its facts and the artist under it,
 swapped for the lyrics by the lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle).
-Not a full player: there is no second transport. Pulled down, from the grip, the song or the
-queue's rows, the open panel follows the finger: the song moves with it (the played songs
-scrolling back into view first) and the panel is closed when the song is back in its place.
-A queue row's grip (⠿) drags it to another place, the rows it passes making room for it
-(theme/colibri/reorder.ts); Alt with Up or Down moves it from the keyboard.
+Not a full player: there is no second transport. Pulled down, from anywhere on it (the grip,
+the song, the queue's rows, the details), the open panel follows the finger: the song moves with
+it (the played songs, or the details, scrolling back to their top first) and the panel is
+closed when the song is back in its place. A queue row's grip (⠿) drags it to another place, the
+rows it passes making room for it (theme/colibri/reorder.ts); Alt with Up or Down moves it from
+the keyboard.
