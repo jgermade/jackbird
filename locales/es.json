@@ -635,6 +635,7 @@
   "account.switch": "Cambiar de perfil",
   "account.passkeys": "Passkeys",
   "account.passkeysNone": "Aún no hay passkeys: añade una para entrar sin código.",
+  "account.passkeysAbout": "Entra con la huella, la cara o el bloqueo del dispositivo, sin código.",
   "account.passkeyName": "Un nombre para la nueva passkey",
   "account.addPasskey": "Añadir una passkey en este dispositivo",
   "account.remove": "Quitar",

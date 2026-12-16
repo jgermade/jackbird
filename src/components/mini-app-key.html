@@ -1,0 +1,76 @@
+<script :setup="{}: Props" lang="ts">
+  // A key for another app, drawn small, for Preferences' Account: an app on a phone (a note on a
+  // tile) sends its key along to this instance (a server, its lights), which lights up and lets it
+  // in: the songs come back (dots). It loops (4s); with reduced motion, still, the server lit. In
+  // the tokens of the look and tone in use.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = Record<string, never>
+</script>
+
+<span class="mini-app-key" aria-hidden="true">
+  <svg viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet">
+    <!-- The way between them, and the songs coming back. -->
+    <path d="M30 21H70" class="way" />
+    <path d="M70 30H30" class="songs" />
+    <!-- The app: a tile with a note. -->
+    <rect x="8" y="14" width="20" height="22" rx="4" class="app" />
+    <path d="M16.5 29.5V21l5-1.25v8.25" class="app-mark" />
+    <circle cx="15" cy="29.5" r="1.75" class="app-dot" />
+    <circle cx="20" cy="28" r="1.75" class="app-dot" />
+    <!-- The key, on its way. -->
+    <g class="key">
+      <circle cx="35" cy="21" r="3.25" />
+      <path d="M38.25 21H46M43.5 21v3M46 21v2.25" />
+    </g>
+    <!-- The instance: a server, its lights. -->
+    <g class="server">
+      <rect x="72" y="10" width="20" height="9" rx="2" />
+      <rect x="72" y="20.5" width="20" height="9" rx="2" />
+      <rect x="72" y="31" width="20" height="9" rx="2" />
+    </g>
+    <circle cx="87.5" cy="14.5" r="1.4" class="light" />
+    <circle cx="87.5" cy="25" r="1.4" class="light" />
+    <circle cx="87.5" cy="35.5" r="1.4" class="light" />
+  </svg>
+</span>
+
+<style scoped>
+  .mini-app-key { display: block; height: 100%; background: var(--mm-surface); }
+  svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .way { stroke: var(--mm-fg-subtle); stroke-width: 1.25; stroke-dasharray: 2 2.5; }
+  .app { fill: var(--mm-accent-soft); stroke: var(--mm-accent); stroke-width: 1.25; }
+  .app-mark { stroke: var(--mm-accent-ink); stroke-width: 1.25; }
+  .app-dot { fill: var(--mm-accent-ink); }
+  .key { stroke: var(--mm-accent); stroke-width: 1.6; animation: carry 4s var(--mm-ease) infinite; }
+  .server { fill: var(--mm-sunken); stroke: var(--mm-border-strong); stroke-width: 1.25; }
+  .light { fill: var(--mm-fg-subtle); animation: lit 4s var(--mm-ease) infinite; }
+  .songs { stroke: var(--mm-accent); stroke-width: 2.25; stroke-dasharray: 0 6; opacity: 0; animation: songs 4s linear infinite; }
+
+  /* 0–40%: the key goes; 45%: the server lights; 50–90%: the songs come back; 95%: again. */
+  @keyframes carry {
+    0%, 5% { opacity: 0; transform: translateX(-4px); }
+    12% { opacity: 1; transform: translateX(0); }
+    40% { opacity: 1; transform: translateX(24px); }
+    46%, 100% { opacity: 0; transform: translateX(26px); }
+  }
+  @keyframes lit {
+    0%, 42% { fill: var(--mm-fg-subtle); }
+    48%, 92% { fill: var(--mm-accent); }
+    100% { fill: var(--mm-fg-subtle); }
+  }
+  @keyframes songs {
+    0%, 48% { opacity: 0; stroke-dashoffset: 0; }
+    52% { opacity: 1; }
+    88% { opacity: 1; stroke-dashoffset: -24; }
+    92%, 100% { opacity: 0; stroke-dashoffset: -24; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .key, .light, .songs { animation: none; }
+    .key { opacity: 0; }
+    .light { fill: var(--mm-accent); }
+    .songs { opacity: 1; }
+  }
+</style>

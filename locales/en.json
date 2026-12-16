@@ -635,6 +635,7 @@
   "account.switch": "Switch profile",
   "account.passkeys": "Passkeys",
   "account.passkeysNone": "No passkeys yet: add one to sign in without a code.",
+  "account.passkeysAbout": "Sign in with this device's fingerprint, face or lock, without a code.",
   "account.passkeyName": "A name for the new passkey",
   "account.addPasskey": "Add a passkey on this device",
   "account.remove": "Remove",

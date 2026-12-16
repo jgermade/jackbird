@@ -32,6 +32,8 @@
   const ToggleCard = await import("../components/toggle-card.html")
   const MiniTree = await import("../components/mini-tree.html")
   const MiniSort = await import("../components/mini-sort.html")
+  const MiniPasskey = await import("../components/mini-passkey.html")
+  const MiniAppKey = await import("../components/mini-app-key.html")
   const MiniFloat = await import("../components/mini-float.html")
   const MiniOutput = await import("../components/mini-output.html")
   const Spectrum = await import("../../theme/default/components/spectrum.html")
@@ -93,6 +95,9 @@
     keyName = ""
   }
   const role = (name: string): string => t(`role.${name}` as "role.owner")
+  // The disc of Account's head: the first letters of the first two words of the name.
+  const initials = (name: string): string =>
+    name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "?"
   const newPasskey = async () => {
     await addPasskey(passkeyName.trim())
     passkeyName = ""
@@ -452,27 +457,36 @@
     </div>
     <div :if="section() === 'account'" class="prefs">
       <section class="pref account">
-        <div class="account-head">
-          <div class="text">
-            <h4 class="caps">{{ t("account.title") }}</h4>
-            <p class="state">{{ t("account.as", { name: account.me?.name ?? "", role: role(account.me?.role ?? "listener") }) }}<span :if="account.me?.email"> · {{ account.me?.email }}</span></p>
+        <!-- Who: an initial on a disc, the name (renamed in place), the role and the address. -->
+        <div class="who">
+          <span class="avatar" aria-hidden="true">{{ initials(account.me?.name ?? "") }}</span>
+          <div class="who-text">
+            <h4 class="who-name">{{ account.me?.name ?? "" }}</h4>
+            <p class="who-meta"><span class="role-pill">{{ role(account.me?.role ?? "listener") }}</span><span :if="account.me?.email" class="who-email">{{ account.me?.email }}</span></p>
           </div>
           <Key :if="account.signin" size="sm" square popup="dialog" :label="t('account.sessionsOpen', { count: String(account.sessions.length) })" :title="t('account.sessionsOpen', { count: String(account.sessions.length) })" @click="sessionsOpen = true">
             <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
           </Key>
+          <div class="row who-rename">
+            <Field :label="t('account.name')" control="account-name">
+              <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
+            </Field>
+            <Key size="sm" :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
+          </div>
         </div>
         <p :if="account.error" class="failure">{{ account.error }}</p>
-        <div class="row">
-          <Field :label="t('account.name')" control="account-name">
-            <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
-          </Field>
-          <Key size="sm" :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
-        </div>
+        <!-- Passkeys: beside the text, a phone reading a fingerprint and a padlock opening. -->
         <div :if="account.signin" class="sub">
-          <h4 class="mm-legend">{{ t("account.passkeys") }}</h4>
-          <p :if="account.passkeys.length === 0" class="hint">{{ t("account.passkeysNone") }}</p>
-          <ul :else class="items">
+          <div class="pictured two">
+            <div class="text">
+              <h4 class="caps">{{ t("account.passkeys") }}</h4>
+              <p class="hint">{{ account.passkeys.length === 0 ? t("account.passkeysNone") : t("account.passkeysAbout") }}</p>
+            </div>
+            <span class="picture still"><MiniPasskey /></span>
+          </div>
+          <ul :if="account.passkeys.length > 0" class="items chips">
             <li :each="passkey in account.passkeys" :key="passkey.id">
+              <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8a2.5 2.5 0 0 1 5 0M3.5 9V8a4.5 4.5 0 0 1 9 0v1.5M7 10V8a1 1 0 0 1 2 0v3.5M8 8v5" /></svg>
               <span class="label">{{ passkey.name }}</span>
               <Key size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
             </li>
@@ -493,12 +507,19 @@
             </li>
           </ul>
         </SubModal>
+        <!-- Keys for other apps: beside the text, an app sending its key to this instance, the songs coming back. -->
         <div class="sub">
-          <h4 class="mm-legend">{{ t("account.keys") }}</h4>
-          <p class="hint">{{ t("account.keysHint") }}</p>
+          <div class="pictured two">
+            <div class="text">
+              <h4 class="caps">{{ t("account.keys") }}</h4>
+              <p class="hint">{{ t("account.keysHint") }}</p>
+            </div>
+            <span class="picture still"><MiniAppKey /></span>
+          </div>
           <p :if="account.keys.length === 0" class="hint">{{ t("account.keysNone") }}</p>
-          <ul :else class="items">
+          <ul :else class="items chips">
             <li :each="key in account.keys" :key="key.id">
+              <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="8" r="2.75" /><path d="M7.75 8H14M12 8v2.25M14 8v1.75" /></svg>
               <span class="label">{{ key.name }}<small :if="key.used"> · {{ t("account.sessionSeen", { date: when(key.used ?? 0) }) }}</small></span>
               <Key size="sm" variant="ghost" :disabled="account.busy" @click="removeKey(key.id)">{{ t("account.remove") }}</Key>
             </li>
@@ -599,8 +620,7 @@
   .prefs > * { min-width: 0; }
   .account .state { color: var(--mm-fg); }
   /* The account, and at its right the key to the sessions open on it (a SubModal). */
-  .account-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--mm-space-3); }
-  .account-head .icon { width: .875rem; height: .875rem; }
+  .who .icon { width: .875rem; height: .875rem; }
   .sub h4 { margin: 0; }
   /* The people one may share one's music with, a box each. */
   .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--mm-space-2); margin: 0; padding: 0; list-style: none; }
@@ -687,10 +707,23 @@
   .view-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mm-space-2); }
   /* A switch with its picture: the text, the setting drawn small (which follows it and flips it
      too), the switch, level with the heading. */
+  .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-1) var(--mm-space-3); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .avatar { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--mm-accent-soft); color: var(--mm-accent-ink); font-size: var(--mm-text-lg); font-weight: var(--mm-weight-medium); letter-spacing: .02em; }
+  .who-text { min-width: 0; }
+  .who-name { margin: 0; overflow: hidden; color: var(--mm-fg); font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .who-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); margin: var(--mm-space-1) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .role-pill { padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-accent); color: #fff; font-size: var(--mm-text-xs); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
+  .who-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-rename { grid-column: 1 / -1; padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .pictured.two { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .picture.still { cursor: default; }
+  .chips li { padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-1) var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); background: var(--mm-surface); }
+  .chip-glyph { flex: none; width: 1rem; height: 1rem; color: var(--mm-accent); }
   .pictured { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: start; gap: var(--mm-space-3); }
   .picture { display: block; height: 4.5rem; overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); cursor: pointer; }
   @media (max-width: 560px) {
     .view-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pictured.two { grid-template-columns: minmax(0, 1fr); }
     .pictured { grid-template-columns: minmax(0, 1fr) auto; }
     .pictured .picture { grid-column: 1 / -1; grid-row: 2; }
   }
