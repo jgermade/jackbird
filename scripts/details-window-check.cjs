@@ -247,6 +247,37 @@ async function console_(method, route, body) {
       return { scope: [...pane.querySelectorAll(".crumb, .step")].map((one) => one.textContent.trim()).join(" › "), slots: pane.querySelectorAll(".cards > .slot").length, found: found ? (found.dataset.track ?? found.querySelector(".title")?.textContent.trim() ?? "") : null, inView: !!box && box.top >= view.top && box.bottom <= view.bottom, scrollTop: Math.round(pane.scrollTop) };
     });
     check("a song chosen in the search: its row drawn, in view", shown.found !== null && shown.inView, JSON.stringify(shown));
+    // Colibrí's catalogue list (views/colibri/catalogue-list.html): the arrows move the focus along its
+    // rows, a window of them drawn at a time: End reaches the last, drawn and in view; Home the
+    // whole view's row.
+    if (COLIBRI) {
+      await page.keyboard.press("Escape");
+      await wait(500);
+      await page.locator('.list [data-key="@whole"]').focus();
+      const focused = () => page.evaluate(() => {
+        const one = document.activeElement;
+        const list = document.querySelector(".list");
+        const box = one?.getBoundingClientRect();
+        const room = list?.getBoundingClientRect();
+        return { key: one?.dataset?.key ?? null, label: one?.querySelector(".label")?.textContent.trim() ?? "", inView: !!box && !!room && box.top >= room.top - 1 && box.bottom <= room.bottom + 1, scrollTop: Math.round(list?.scrollTop ?? 0) };
+      });
+      await page.keyboard.press("ArrowDown");
+      await wait(300);
+      const second = await focused();
+      check("the list's ↓: the focus on the first row", second.key !== null && second.key !== "@whole" && second.inView, JSON.stringify(second));
+      await page.keyboard.press("End");
+      await wait(800);
+      const end = await focused();
+      check("the list's End: the last row drawn, in focus and in view", end.key !== null && end.key !== "@whole" && end.inView && end.scrollTop > 0, JSON.stringify(end));
+      await page.keyboard.press("ArrowUp");
+      await wait(300);
+      const up = await focused();
+      check("the list's ↑ from the last: the row before it", up.key !== null && up.key !== end.key && up.inView, JSON.stringify(up));
+      await page.keyboard.press("Home");
+      await wait(800);
+      const home = await focused();
+      check("the list's Home: the whole view's row", home.key === "@whole" && home.inView, JSON.stringify(home));
+    }
     // Albums by artist at a phone's size: entering an artist, timed (Deck's tree; not Colibrí's).
     if (COLIBRI) {
       if (!results.every(Boolean)) process.exitCode = 1;
