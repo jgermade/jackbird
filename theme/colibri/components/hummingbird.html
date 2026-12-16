@@ -1,25 +1,33 @@
-<script :setup="{ label = '' }: Props" lang="ts">
+<script :setup="{ label = '', flying = false }: Props" lang="ts">
   // The hummingbird behind Colibrí's screens: square pixels, as a display's dots, drawn for
   // jackbird (no image traced). It fills its box's width and keeps its shape; its colour is the
   // `--mm-bird` token, faint on the ground, so it stays behind what is read. Decorative unless a
   // `label` is given.
   //
-  //   <span class="bird"><Hummingbird /></span>
+  //   <span class="bird"><Hummingbird :flying="playing" /></span>
+  //
+  // `flying` (while music plays): its wing beats in three frames, up, level, down and back, a
+  // pixel's jumps as a display's, and it hovers a pixel up and down, slower. Still, the wing is
+  // up. Both scale `--mm-duration-slow`, so reduced motion stills it.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { label?: string }
+  type Props = { label?: string; flying?: boolean | "" }
 
-  // Hovering, facing left: the beak, the head, a wing raised behind, the body, the forked tail.
-  const ROWS = [
-    "..................##..........",
-    ".................####.........",
-    "................#####.........",
-    "...............######.........",
-    "..............######..........",
-    ".............######...........",
-    "............######............",
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isFlying = flag(flying)
+
+  // Hovering, facing left: the beak, the head, the body, the forked tail; the wing apart, in
+  // three frames over the same grid. A row's spare line under it is the room it hovers in.
+  const BODY = [
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
     "......###...#####.............",
     ".....#####.#####..............",
     "####.###########..............",
@@ -32,16 +40,75 @@
     "..........##.......##.........",
     "...........#........#........."
   ]
-  const WIDTH = ROWS[0].length
-  const HEIGHT = ROWS.length
-  // Each pixel a square a little smaller than its cell, so the grid shows.
-  const PIXELS = ROWS.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+  const WINGS = {
+    // Raised behind the head: the bird's drawing as it was first made, and its frame at rest.
+    up: [
+      "..................##..........",
+      ".................####.........",
+      "................#####.........",
+      "...............######.........",
+      "..............######..........",
+      ".............######...........",
+      "............######............"
+    ],
+    // Level, back over the body.
+    level: [
+      "..............................",
+      "..............................",
+      "..............................",
+      "......................###.....",
+      "..................#######.....",
+      "..............#########.......",
+      "............######............"
+    ],
+    // Lowered, sweeping back past the body.
+    down: [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "................###...........",
+      "................#####.........",
+      ".................######.......",
+      "...................######.....",
+      ".....................#####....",
+      ".......................####..."
+    ]
+  }
+  const WIDTH = BODY[0].length
+  const HEIGHT = BODY.length + 1
+  const pixelsOf = (rows: string[]) => rows.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+  const BODY_PIXELS = pixelsOf(BODY)
+  const FRAMES = (Object.keys(WINGS) as (keyof typeof WINGS)[]).map((id) => ({ id, pixels: pixelsOf(WINGS[id]) }))
 </script>
 
-<svg class="hummingbird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
-  <rect :each="pixel in PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+<svg class="hummingbird" :class.flying="isFlying" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
+  <g class="hover">
+    <rect :each="pixel in BODY_PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+    <g :each="frame in FRAMES" :key="frame.id" :class="`wing wing-${frame.id}`">
+      <rect :each="pixel in frame.pixels" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+    </g>
+  </g>
 </svg>
 
 <style scoped>
-  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); }
+  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); --beat: calc(var(--mm-duration-slow) * 1.5); --hover: calc(var(--mm-duration-slow) * 7.5); }
+  .wing { opacity: 0; }
+  .wing-up { opacity: 1; }
+  .flying .wing, .flying .hover { animation-iteration-count: infinite; animation-timing-function: linear; }
+  .flying .wing { animation-duration: var(--beat); }
+  .flying .wing-up { animation-name: wing-up; }
+  .flying .wing-level { animation-name: wing-level; }
+  .flying .wing-down { animation-name: wing-down; }
+  /* Up, level, down, level: each a quarter of the beat, switched at once. */
+  @keyframes wing-up { 0%, 24.9% { opacity: 1; } 25%, 100% { opacity: 0; } }
+  @keyframes wing-level { 0%, 24.9% { opacity: 0; } 25%, 49.9% { opacity: 1; } 50%, 74.9% { opacity: 0; } 75%, 100% { opacity: 1; } }
+  @keyframes wing-down { 0%, 49.9% { opacity: 0; } 50%, 74.9% { opacity: 1; } 75%, 100% { opacity: 0; } }
+  /* A pixel down and back, in jumps. */
+  .flying .hover { animation-name: bird-hover; animation-duration: var(--hover); }
+  @keyframes bird-hover { 0%, 49.9% { transform: translateY(0); } 50%, 100% { transform: translateY(1px); } }
 </style>
