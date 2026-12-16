@@ -604,7 +604,7 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
           <span class="device-scrim" @click="playerBar = 'bar'"></span>
-          <div class="device-foot">
+          <div class="device-foot" :class.full="playerBar === 'full'">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
                          :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
                          :view="playerBar" @view="playerBar = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
@@ -624,7 +624,7 @@
                 <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
-            <div class="device-tabs" :class.gone="playerBar === 'full'">
+            <div class="device-tabs">
               <TabBar label="jackbird" :items="PLACES" :model="playerBarPlace" @change="playerBar = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerBar = 'bar'" />
             </div>
           </div>
@@ -643,7 +643,7 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
           <span class="device-scrim" @click="playerQueue = 'bar'"></span>
-          <div class="device-foot">
+          <div class="device-foot" :class.full="playerQueue === 'full'">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
                          :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
                          :view="playerQueue" @view="playerQueue = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
@@ -663,7 +663,7 @@
                 <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
-            <div class="device-tabs" :class.gone="playerQueue === 'full'">
+            <div class="device-tabs">
               <TabBar label="jackbird" :items="PLACES" :model="playerQueuePlace" @change="playerQueue = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerQueue = 'bar'" />
             </div>
           </div>
@@ -682,7 +682,7 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
           <span class="device-scrim" @click="playerFull = 'bar'"></span>
-          <div class="device-foot">
+          <div class="device-foot" :class.full="playerFull === 'full'">
             <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
                          :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
                          :view="playerFull" @view="playerFull = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
@@ -702,7 +702,7 @@
                 <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
             </PhonePlayer>
-            <div class="device-tabs" :class.gone="playerFull === 'full'">
+            <div class="device-tabs">
               <TabBar label="jackbird" :items="PLACES" :model="playerFullPlace" @change="playerFull = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerFull = 'bar'" />
             </div>
           </div>
@@ -933,9 +933,8 @@
   .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
   .device.queue-open > .device-scrim { opacity: 1; pointer-events: auto; }
   .device { --phone-queue-height: 27rem; }
-  /* The full player covers the screen: the tab bar goes from under it. */
-  .device { --phone-full-height: 45.875rem; }
-  .device-tabs.gone { display: none; }
+  /* The full player grows to the top of the screen; the player's place and the tab bar stay. */
+  .device > .device-foot.full { top: 0; grid-template-rows: minmax(0, 1fr) auto; }
   .queue-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 0 var(--mm-space-1); }
   .queue-head .queue-label { flex: 1; margin: 0; }
   .found { display: grid; align-content: start; gap: var(--mm-space-3); }

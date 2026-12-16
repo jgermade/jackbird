@@ -159,6 +159,7 @@ panel above the tab bar.
 ### Phone player
 The mobile layout's panel above the tab bar, in three views of the same pieces: the **bar**
 (cover, names, spectrum, transport, progress), the **queue** (dropped up: the song at the top,
-the played songs above, the next ones below) and the **full player** (the whole screen: the cover
-large, the seek bar, shuffle and repeat, the queue and lyrics keys). Its pieces glide between
+the played songs above, the next ones below) and the **full player** (up to the top of the screen,
+the tab bar kept and the transport in the bar's place: the cover large, the seek bar, shuffle and
+repeat, the queue and lyrics keys). Its pieces glide between
 views.

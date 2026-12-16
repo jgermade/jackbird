@@ -25,11 +25,13 @@
   // - `queue`: it drops up, opaque: the song rises to the top, where it stands in the queue, the
   //   next songs (the slot) open under it and the played ones (`<template :slot.played>`) are above
   //   it, scrolled past until the list is scrolled back. As tall as `--phone-queue-height` (60vh).
-  // - `full`: the whole screen (`--phone-full-height`, 100dvh), the tab bar under it hidden by its
-  //   owner: ⌄, "Playing from" the album, ⋮; the cover as wide as the screen, the ground washed with
-  //   its colours; the title large over the artist, ♥; the format as a chip; the seek bar between
-  //   the time gone and the time left; shuffle, previous, play, next, repeat; at the foot the queue,
-  //   the spectrum across, the lyrics (when there are any).
+  // - `full`: it rises to the top of the screen and stays where it was at the bottom, over the tab
+  //   bar, which stays too: the transport keeps the bar's place (shuffle and repeat join it), and
+  //   above it come ⌄, "Playing from" the album, ⋮; the cover as wide as the screen, the ground
+  //   washed with its colours; the title large over the artist, ♥; the format as a chip; the seek
+  //   bar between the time gone and the time left; the queue, the spectrum across, the lyrics (when
+  //   there are any). Its height is `--phone-full-height`, else all its box gives it (its owner lets
+  //   it grow to the top: the demo's foot does).
   // Between views each piece (the cover, the names, the spectrum, the progress, the keys) glides
   // from where it was to where it goes, and the panel grows or shrinks; none of it under reduced
   // motion.
@@ -265,6 +267,9 @@
 <style scoped>
   .phone-player {
     position: relative;
+    /* In a box taller than it (its owner's, while it grows to the full player), it sits at the
+       bottom: only the full view takes the whole height. */
+    align-self: end;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
@@ -284,8 +289,8 @@
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
   .view-queue { background: var(--mm-surface); }
   .view-full {
-    height: var(--phone-full-height, 100dvh);
-    padding: max(var(--mm-space-3), env(safe-area-inset-top)) var(--mm-space-5) max(var(--mm-space-4), env(safe-area-inset-bottom));
+    height: var(--phone-full-height, 100%);
+    padding-top: max(var(--mm-space-3), env(safe-area-inset-top));
     border-color: transparent;
     border-radius: 0;
     background: var(--mm-ground);
@@ -325,7 +330,7 @@
   .view-full .song {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto auto auto auto auto;
-    grid-template-areas: "art art art" "names names like" "format format format" "seek seek seek" "keys keys keys" "queue spectrum lyrics";
+    grid-template-areas: "art art art" "names names like" "format format format" "seek seek seek" "queue spectrum lyrics" "keys keys keys";
     row-gap: var(--mm-space-4);
     min-height: 0;
   }
