@@ -288,7 +288,7 @@
   /* The tracks chosen: a pill floating over the player, its middle. */
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }
-  .rows { display: grid; gap: .125rem; }
+  .rows { display: grid; gap: var(--mm-space-1); }
   .queue-keys { display: inline-flex; align-items: center; gap: var(--mm-space-1); }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
   .details-head { display: flex; justify-content: flex-end; }

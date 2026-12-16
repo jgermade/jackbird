@@ -87,9 +87,14 @@
   --mm-text-xl: 1.375rem;
   --mm-text-2xl: 2rem;
 
-  /* Taller controls, for a finger as much as a pointer. */
+  /* The grid (the owner, 2026-12-16): every padding, margin, gap, inset and box (a row, a control,
+     a tile, an icon) is a whole number of steps of --mm-space-1 (.25rem); a hairline thinner than a
+     step (a track, an indicator) is drawing, not spacing. Within a row or a pill its content is as
+     far from each end (a NavRow's count from its right as its tile's icon from its left). Checked by
+     scripts/check-styles.mjs over Colibrí's files.
+     Taller controls, for a finger as much as a pointer. */
   --mm-control-sm: 1.75rem;
-  --mm-control-md: 2.125rem;
+  --mm-control-md: 2.25rem;
   --mm-control-lg: 2.5rem;
 
   /* Soft, not mechanical: things settle. */

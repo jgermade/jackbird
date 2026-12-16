@@ -417,7 +417,7 @@
   .grid { display: grid; min-width: 0; }
   .grid-row { display: grid; column-gap: var(--mm-space-4); align-items: start; box-sizing: border-box; overflow: hidden; }
   /* A folder's folders: a glass card of rows, as an explorer's. */
-  .folders { display: grid; gap: .125rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg); background: var(--mm-glass); box-shadow: var(--mm-shadow-md); }
+  .folders { display: grid; gap: var(--mm-space-1); padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg); background: var(--mm-glass); box-shadow: var(--mm-shadow-md); }
   .slot { min-width: 0; }
 
   /* The head: the trail, the scope's name large, its keys. */
@@ -430,7 +430,7 @@
   .link:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 2px; }
   @media (hover: hover) { .link:hover { color: var(--mm-fg); text-decoration: underline; } }
   .back { display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin: 0 0 0 calc(-1 * var(--mm-space-2)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-accent-ink); cursor: pointer; }
-  .back svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .back svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .back:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
   h2 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
   .keys { display: flex; align-items: center; gap: var(--mm-space-2); }
@@ -467,7 +467,7 @@
   .disc { display: grid; gap: var(--mm-space-1); }
   /* A disc's head: its fold (the disc and its songs), or with one disc only the count; its box at
      the right, over the songs' ⋮. */
-  .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); padding-right: calc(var(--mm-space-2) + (var(--mm-control-sm) - 1.125rem) / 2); }
+  .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); padding-right: calc(var(--mm-space-2) + (var(--mm-control-sm) - 1.25rem) / 2); }
   .fold {
     display: inline-flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-sm); padding: 0 var(--mm-space-3) 0 var(--mm-space-2);
     border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-fg-muted);

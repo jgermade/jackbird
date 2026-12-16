@@ -446,7 +446,7 @@
     backdrop-filter: blur(var(--mm-glass-blur));
   }
   /* The top line; on macOS from the window's top, the window's keys (about 4.5rem) at its left. */
-  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: 2.25rem; }
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
   .sidebar.mac-window { padding-top: var(--mm-space-2); }
   .sidebar.mac-window .top { padding-left: 4.5rem; }
   .picker { flex: 1; min-width: 0; }
@@ -456,7 +456,7 @@
   /* The empty room under the catalogues: the bird hovers there and darts about it. */
   .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
   .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
-  .rows { display: grid; gap: .125rem; }
+  .rows { display: grid; gap: var(--mm-space-1); }
   .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; }
   /* The catalogue's views (its Segmented as wide as there is room) and its list, the sidebar's room
      below the catalogues. */
@@ -486,7 +486,7 @@
   .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
   .panel-body { min-height: 0; padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px)) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
-  .queue, .upcoming { display: grid; gap: .125rem; }
+  .queue, .upcoming { display: grid; gap: var(--mm-space-1); }
   .queue > .mm-legend { margin: var(--mm-space-3) 0 var(--mm-space-1); }
   .empty { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }

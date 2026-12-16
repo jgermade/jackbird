@@ -43,7 +43,9 @@
     align-items: center;
     gap: var(--mm-space-3);
     width: 100%;
-    padding: var(--mm-space-1) var(--mm-space-2);
+    /* On the grid (tokens.css): the tile .25rem from the row's top, bottom and left; the end as far
+       from the row's right as the tile's icon is from its left (.25 + .75 = 1rem). */
+    padding: var(--mm-space-1) var(--mm-space-4) var(--mm-space-1) var(--mm-space-1);
     border: 0;
     border-radius: var(--mm-radius-md);
     background: transparent;
@@ -57,7 +59,7 @@
   .active { background: var(--mm-chip); }
   .active .label { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
   .glyph { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); color: var(--mm-fg-muted); }
-  .glyph svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mm-text-md); }
   .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   /* × in the count's place: shown while the row is pointed at or holds the focus; always where no pointer hovers. */
@@ -82,7 +84,7 @@
   .closable .nav-row { padding-right: 2.5rem; }
   @media (hover: hover) {
     .close { opacity: 0; }
-    .closable .nav-row { padding-right: var(--mm-space-2); }
+    .closable .nav-row { padding-right: var(--mm-space-4); }
     .nav:hover .close, .nav:focus-within .close { opacity: 1; }
     .nav:hover .nav-row, .nav:focus-within .nav-row { padding-right: 2.5rem; }
     .nav:hover .meta, .nav:focus-within .meta { visibility: hidden; }

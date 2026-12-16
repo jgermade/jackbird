@@ -112,8 +112,9 @@
     align-items: center;
     gap: var(--mm-space-2);
     width: 100%;
-    min-height: 2.25rem;
-    padding: var(--mm-space-1) var(--mm-space-2) var(--mm-space-1) var(--mm-space-3);
+    /* On the grid: as tall as a NavRow's tile, its icon and chevron .75rem from its ends. */
+    min-height: var(--mm-control-lg);
+    padding: 0 var(--mm-space-3);
     border: 0;
     border-radius: var(--mm-radius-full);
     background: var(--mm-chip);
