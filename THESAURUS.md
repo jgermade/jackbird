@@ -145,12 +145,14 @@ explicitly via `ThemeToggle`.
 
 ### Layout
 One of the three arrangements every look (Deck, Colibrí) gives the same stores and
-components: **desktop** (sidebar, main pane, player bar), **mobile** (screens with a
-tab bar and the phone player above it) and the **mini player**.
+components: **desktop** (sidebar, main pane, player bar; in Colibrí a panel beside the
+page for the queue or the song's details, opened from the player bar), **mobile** (screens
+with a tab bar and the phone player above it) and the **mini player**.
 
 ### Mini player
 The compact layout, also called PiP: song, transport and a bottom bar with the queue,
-like and spectrum keys, the queue listed under it on demand. The same view serves the
+like and spectrum keys, the queue listed under it on demand (the played songs above,
+half of the last peeking, as in the phone player's queue). The same view serves the
 browser's Document Picture-in-Picture window, the desktop app's compact window (which
 adds the always-on-top key) and a compact page; outside the browser's PiP it has a key
 back to desktop. Not to be confused with the **phone player**, the mobile layout's

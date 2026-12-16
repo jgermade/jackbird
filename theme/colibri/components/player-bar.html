@@ -9,6 +9,8 @@
   position = 0,
   duration = 0,
   volume = 1,
+  side = 'none',
+  lyricsShown = false,
   labels = {}
 }: Props" lang="ts">
   // The player bar along the bottom of Colibrí's desktop: on the left the cover, the title over the
@@ -20,16 +22,19 @@
   //              :shuffle="shuffle" :repeat="repeat" :position="at" :duration="length" :volume="volume" :labels="LABELS"
   //              @toggle="toggle()" @previous="previous()" @next="next()" @seek="seek($event.detail)" … />
   //
-  // `repeat`: `off`, `all` or `one` (a small 1 on its icon). Times in seconds. Events: `toggle`,
-  // `previous`, `next`, `like` (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds),
-  // `volume` (0 to 1), `queue`, `lyrics`, `fullscreen`. `labels` holds the words for its keys
-  // (`{ play, pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics,
-  // fullscreen }`), English when not given.
+  // `repeat`: `off`, `all` or `one` (a small 1 on its icon). Times in seconds. `side` says what the
+  // panel beside the page shows (`none`, `queue` or `details`), `lyricsShown` whether the details
+  // are the lyrics: the queue and lyrics keys are pressed by them, as the phone player's. Events:
+  // `open` (the cover or the names: the song's details), `toggle`, `previous`, `next`, `like`
+  // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1),
+  // `queue`, `lyrics`, `fullscreen`. `labels` holds the words for its keys (`{ open, close, play,
+  // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
+  // English when not given.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = Partial<Record<"play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen", string>>
+  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen", string>>
   type Props = {
     title?: string
     artist?: string
@@ -41,6 +46,8 @@
     position?: number
     duration?: number
     volume?: number
+    side?: "none" | "queue" | "details"
+    lyricsShown?: boolean | ""
     labels?: Labels
   }
 
@@ -52,6 +59,7 @@
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: likes = liked !== null && liked !== undefined
   $: isPlaying = flag(playing)
+  $: lyricsOn = side === "details" && flag(lyricsShown)
   const say = (key: keyof Labels, english: string): string => labels[key] ?? english
   const time = (seconds: number): string => {
     const whole = Math.max(0, Math.floor(Number(seconds) || 0))
@@ -64,11 +72,14 @@
 
 <div class="player-bar">
   <div class="now">
-    <Cover :src="cover" :name="title" size="md" />
-    <span class="names">
-      <span class="title">{{ title }}</span>
-      <span class="artist">{{ artist }}</span>
-    </span>
+    <button type="button" class="open" :aria-label="side === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
+            :aria-expanded="side === 'details' ? 'true' : 'false'" @click="$emit('open')">
+      <Cover :src="cover" :name="title" size="md" />
+      <span class="names">
+        <span class="title">{{ title }}</span>
+        <span class="artist">{{ artist }}</span>
+      </span>
+    </button>
     <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
   </div>
 
@@ -88,8 +99,8 @@
   </div>
 
   <div class="side">
-    <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" @click="$emit('queue')" />
-    <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" @click="$emit('lyrics')" /></span>
+    <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="side === 'queue'" @click="$emit('queue')" />
+    <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" :pressed="lyricsOn" @click="$emit('lyrics')" /></span>
     <span class="volume wide-only">
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
       <Slider :model="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
@@ -112,6 +123,8 @@
     color: var(--mm-fg);
   }
   .now { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; }
+  .open { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }

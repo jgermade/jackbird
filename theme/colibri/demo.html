@@ -227,6 +227,22 @@
   // The mini player's window: as the browser's floating window, the desktop app's or a page.
   let pipMode: string = "window"
   let pipListed: boolean = false
+  // The desktop's panel beside the page: the queue, or the song's details (the lyrics in their place).
+  let deskSide: "none" | "queue" | "details" = "none"
+  let deskLyrics: boolean = false
+  const deskTo = (side: "none" | "queue" | "details", lyrics: boolean) => {
+    deskSide = side
+    deskLyrics = side === "details" && lyrics
+    if (side !== "queue") return
+    // As the phone's queue: the next songs first, half of the last played one peeking over them.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const body = document.querySelector(".desk-side-body") as HTMLElement | null
+      const played = document.querySelector(".desk-played") as HTMLElement | null
+      if (!body || !played) return
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      body.scrollTop = Math.max(0, played.offsetHeight - 1.6 * rem)
+    }))
+  }
   let onTop: boolean = true
   const PIP_MODES = [
     { id: "pip", label: "Browser" },
@@ -860,17 +876,28 @@
         <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
                     :liked="brewLiked" :listed="pipListed" :back="pipMode !== 'pip'" :onTop="pipMode === 'window' ? onTop : null"
                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @queue="pipListed = !pipListed" @onTop="onTop = !onTop">
-          <div class="tracks pip-queue">
-            <TrackRow :each="(track, at) in BREW_DISCS[1].tracks" :key="track.id" :number="track.number" :title="track.title" :length="track.length" :playing="at === 0" :paused="paused" />
+          <template :slot.played>
+            <div class="pip-queue">
+                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+            </div>
+          </template>
+          <div class="pip-queue">
+                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
           </div>
         </MiniPlayer></div>
       </div>
       <div class="pip-modes"><Segmented label="Where the mini player is" :items="PIP_MODES" :model="pipMode" @change="pipMode = $event.detail" /></div>
-      <figcaption class="mm-legend">The mini player · its own layout, 22rem × 11rem (the browser's Picture-in-Picture, the desktop app's compact window, a page); its keys by where it is, the queue under it</figcaption>
+      <figcaption class="mm-legend">The mini player · its own layout, 22rem × 11rem (the browser's Picture-in-Picture, the desktop app's compact window, a page); its keys by where it is, the queue under it (the played songs above, half of the last peeking)</figcaption>
     </figure>
 
     <figure class="screen">
-      <div class="desktop">
+      <div class="desktop" :class.side-open="deskSide !== 'none'">
         <aside class="sidebar">
           <Wordmark name="jackbird" />
           <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="sidebarQuery" @input="sidebarQuery = $event.detail" @clear="sidebarQuery = ''" />
@@ -894,14 +921,58 @@
                        :playing="playingId" :paused="paused" :labels="ALBUM_LABELS" @play="playId($event.detail)" />
           </div>
         </main>
+        <aside :if="deskSide !== 'none'" class="desk-side" :aria-label="deskSide === 'queue' ? 'The queue' : 'The song'">
+          <div class="desk-side-head">
+            <span class="desk-side-title">{{ deskSide === 'queue' ? 'Queue' : deskLyrics ? 'Lyrics' : 'The song' }}</span>
+            <IconKey :if="deskSide === 'queue'" :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+            <IconKey :icon="ICONS.close" size="sm" label="Close" @click="deskSide = 'none'" />
+          </div>
+          <div class="desk-side-body">
+            <div :if="deskSide === 'queue'" class="desk-queue">
+              <div class="desk-played">
+                <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_PLAYED" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </div>
+                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+            </div>
+            <div :if="deskSide === 'details' && deskLyrics" class="details-lyrics">
+              <p>Spanish Key is instrumental: there are no words to show.</p>
+            </div>
+            <div :if="deskSide === 'details' && !deskLyrics" class="details-body">
+              <section class="details-part">
+                <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                <dl class="facts">
+                  <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                  <dt>Written by</dt><dd>Miles Davis</dd>
+                  <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                  <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                </dl>
+              </section>
+              <section class="details-part">
+                <h3>The artist</h3>
+                <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+              </section>
+            </div>
+          </div>
+        </aside>
         <div class="desktop-bar">
           <PlayerBar title="Spanish Key" artist="Miles Davis · Bitches Brew" :cover="COVERS.brew" :liked="brewLiked" :playing="!paused"
                      :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :volume="volume"
+                     :side="deskSide" :lyricsShown="deskLyrics"
                      @toggle="paused = !paused" @like="brewLiked = !brewLiked" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()"
-                     @seek="position = $event.detail" @volume="volume = $event.detail" />
+                     @seek="position = $event.detail" @volume="volume = $event.detail"
+                     @open="deskTo(deskSide === 'details' && !deskLyrics ? 'none' : 'details', false)"
+                     @queue="deskTo(deskSide === 'queue' ? 'none' : 'queue', false)"
+                     @lyrics="deskTo(deskSide === 'details' && deskLyrics ? 'none' : 'details', true)" />
         </div>
       </div>
-      <figcaption class="mm-legend">The desktop · an artist's page, the sidebar and the player bar</figcaption>
+      <figcaption class="mm-legend">The desktop · an artist's page, the sidebar and the player bar; the song (cover or names), the queue key or the lyrics key open a panel beside the page: the song's details, the queue (half of the last played song peeking), the lyrics</figcaption>
     </figure>
   </section>
 
@@ -1043,7 +1114,7 @@
     border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-md); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
   }
   /* A component's element does not carry this file's scope, so the player is wrapped to lie over the bird. */
-  .pip-body { position: relative; z-index: 1; display: grid; }
+  .pip-body { position: relative; z-index: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
   /* The window grows for the queue (Deck's COMPACT.list, 14rem). */
   .pip.listed { height: 25rem; }
   .pip-queue { padding: var(--mm-space-2); }
@@ -1062,14 +1133,25 @@
   .sidebar-keys .gap { flex: 1; }
   .main { position: relative; display: grid; align-content: start; gap: var(--mm-space-6); padding: var(--mm-space-6); overflow: auto; }
   .main > :not(.main-bird) { position: relative; }
-  .main-bird { position: absolute; top: var(--mm-space-3); right: var(--mm-space-5); width: min(24rem, 45%); pointer-events: none; }
+  /* Behind everything in the page (a component's root, ArtistHead's, does not take this file's
+     scoped rule above), over the page's ground: the page is its own stacking context. */
+  .main { isolation: isolate; }
+  .main-bird { position: absolute; z-index: -1; top: var(--mm-space-3); right: var(--mm-space-5); width: min(24rem, 45%); pointer-events: none; }
   /* The artist's albums one under another, as Deck's details: each card wide enough to keep its cover
      in a column of its own, in view while its songs scroll past. */
   .main-albums { display: grid; gap: var(--mm-space-4); }
   .desktop-bar { grid-column: 1 / -1; }
+  .desktop.side-open { grid-template-columns: 17rem minmax(0, 1fr) 22rem; }
+  .desk-side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
+  .desk-side-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
+  .desk-side-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .desk-side-body { min-height: 0; padding: 0 var(--mm-space-3) var(--mm-space-4) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
+  .desk-played { padding-bottom: var(--mm-space-2); }
   @media (max-width: 48rem) {
     .desktop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40rem auto; }
     .sidebar { border-right: 0; border-bottom: var(--mm-border-width) solid var(--mm-glass-rim); }
+    .desktop.side-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40rem 30rem auto; }
+    .desk-side { border-left: 0; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
   }
 
   .glass-stage { position: relative; overflow: hidden; min-height: 14rem; place-items: center; }
