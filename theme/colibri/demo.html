@@ -24,6 +24,7 @@
   const Slider = await import("./components/slider.html")
   const TabBar = await import("./components/tab-bar.html")
   const TrackRow = await import("./components/track-row.html")
+  const QueueRow = await import("./components/queue-row.html")
   const Wordmark = await import("./components/wordmark.html")
   const { ICONS } = await import("./icons")
 
@@ -151,7 +152,7 @@
   // then what matches it. A second tap on its tab focuses the field.
   const GENRES = ["Jazz", "Modal jazz", "Jazz fusion", "Hard bop", "Post-bop", "Free jazz", "Cool jazz"]
   const SONGS = [
-    ...BREW_DISCS.flatMap((disc) => disc.tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew" }))),
+    ...BREW_DISCS.flatMap((disc) => disc.tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew }))),
     ...BLUE_DISCS[0].tracks.map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue" }))
   ]
   let phoneQuery: string = ""
@@ -162,14 +163,15 @@
   $: foundAlbums = needle ? SERVER_ALBUMS.filter((one) => `${one.title} ${one.artist}`.toLowerCase().includes(needle)) : []
   $: foundSongs = needle ? SONGS.filter((one) => one.title.toLowerCase().includes(needle)).slice(0, 6) : []
   $: nothingFound = needle && !foundArtists.length && !foundAlbums.length && !foundSongs.length
-  // The queue, shown two ways for the owner to choose: a sheet over the screen in view, or a screen
-  // of its own. What plays, then what comes next.
+  // The queue drops up from the phone player: what plays (the player itself), then what comes next.
   const QUEUE_NEXT = [
-    ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew" })),
-    ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue" }))
+    ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew })),
+    ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue }))
   ]
-  let sheetPlace: string = "queue"
-  let queuePlace: string = "queue"
+  let queueShut: boolean = false
+  let queueOpen: boolean = true
+  $: shutPlace = queueShut ? "queue" : "mine"
+  $: openPlace = queueOpen ? "queue" : "mine"
   const PLACES = [
     { id: "mine", label: "My music", icon: ICONS.library },
     { id: "lists", label: "Lists", icon: ICONS.lists },
@@ -585,7 +587,7 @@
       </figure>
 
       <figure class="screen">
-        <div class="device">
+        <div class="device" :class.queue-open="queueShut">
           <span class="device-bird"><Hummingbird /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
@@ -594,47 +596,52 @@
           <div class="device-body stack">
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
-          <span class="device-scrim"></span>
+          <span class="device-scrim" @click="queueShut = false"></span>
           <div class="device-foot">
-            <section class="sheet" aria-label="Queue">
-              <span class="sheet-grip" aria-hidden="true"></span>
-              <div class="sheet-head">
-                <h3>Queue</h3>
-                <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
-                <IconKey :icon="ICONS.more" label="More" popup="menu" />
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
+                         :listed="queueShut" @toggle="paused = !paused" @queue="queueShut = !queueShut">
+              <div class="queue-head">
+                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
               </div>
-              <div class="sheet-body tracks">
-              <span class="queue-label">Now playing</span>
-              <TrackRow title="Spanish Key" sub="Miles Davis · Bitches Brew" length="17:34" playing :paused="paused" @play="paused = !paused" />
-              <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
-              <TrackRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :moreLabel="`More: ${song.title}`" />
+              <div class="tracks">
+                <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
               </div>
-            </section>
-            <TabBar label="jackbird" :items="PLACES" :model="sheetPlace" @change="sheetPlace = $event.detail" />
+            </PhonePlayer>
+            <TabBar label="jackbird" :items="PLACES" :model="shutPlace" @change="queueShut = $event.detail === 'queue'" @again="queueShut = false" />
           </div>
         </div>
-        <figcaption class="mm-legend">The queue, proposal A · a sheet over the screen in view (here the catalogues), above the tab bar; it covers the player</figcaption>
+        <figcaption class="mm-legend">The queue · shut: a grip crowns the player; pull it up, or tap the grip or the Queue tab</figcaption>
       </figure>
 
       <figure class="screen">
-        <div class="device">
+        <div class="device" :class.queue-open="queueOpen">
           <span class="device-bird"><Hummingbird /></span>
-          <ScreenHeader title="Queue">
-            <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
-            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
           </ScreenHeader>
-          <div class="device-body tracks">
-              <span class="queue-label">Now playing</span>
-              <TrackRow title="Spanish Key" sub="Miles Davis · Bitches Brew" length="17:34" playing :paused="paused" @play="paused = !paused" />
-              <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
-              <TrackRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :moreLabel="`More: ${song.title}`" />
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
+          <span class="device-scrim" @click="queueOpen = false"></span>
           <div class="device-foot">
-            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
-            <TabBar label="jackbird" :items="PLACES" :model="queuePlace" @change="queuePlace = $event.detail" />
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
+                         :listed="queueOpen" @toggle="paused = !paused" @queue="queueOpen = !queueOpen">
+              <div class="queue-head">
+                <span class="queue-label">Next · {{ QUEUE_NEXT.length }} songs</span>
+                <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
+              </div>
+              <div class="tracks">
+                <QueueRow :each="song in QUEUE_NEXT" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+              </div>
+            </PhonePlayer>
+            <TabBar label="jackbird" :items="PLACES" :model="openPlace" @change="queueOpen = $event.detail === 'queue'" @again="queueOpen = false" />
           </div>
         </div>
-        <figcaption class="mm-legend">The queue, proposal B · a screen of its own, the fourth place; the player stays above the tab bar</figcaption>
+        <figcaption class="mm-legend">The queue · open: it drops up from the player, the song rising to the top where it stands in the queue; pull down, the grip or the scrim put it away</figcaption>
       </figure>
 
       <figure class="screen">
@@ -857,15 +864,11 @@
   .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
   .queue-label { margin: var(--mm-space-3) 0 var(--mm-space-1); color: var(--mm-fg-muted); font-weight: var(--mm-weight-medium); font-size: var(--mm-text-sm); }
   .queue-label:first-child { margin-top: 0; }
-  .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); }
-  .sheet {
-    display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 36rem;
-    border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0; background: var(--mm-surface); box-shadow: var(--mm-shadow-up);
-  }
-  .sheet-grip { justify-self: center; width: 2.5rem; height: .3125rem; margin: var(--mm-space-2) 0 var(--mm-space-1); border-radius: var(--mm-radius-full); background: var(--mm-chip); }
-  .sheet-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
-  .sheet-head h3 { flex: 1; margin: 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
-  .sheet-body { align-content: start; padding: 0 var(--mm-space-3) var(--mm-space-3); overflow: auto; }
+  .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+  .device.queue-open > .device-scrim { opacity: 1; pointer-events: auto; }
+  .device { --phone-queue-height: 27rem; }
+  .queue-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 0 var(--mm-space-1); }
+  .queue-head .queue-label { flex: 1; margin: 0; }
   .found { display: grid; align-content: start; gap: var(--mm-space-3); }
   .found h3 { margin: var(--mm-space-2) 0 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .found .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }

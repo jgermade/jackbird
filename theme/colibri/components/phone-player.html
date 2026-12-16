@@ -1,4 +1,4 @@
-<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, spectrum = null, place = 'bar', labels = {} }: Props" lang="ts">
+<script :setup="{ title = '', artist = '', cover = '', playing = false, progress = 0, spectrum = null, place = 'bar', listed = false, labels = {} }: Props" lang="ts">
   // The phone's player: the mobile layout's panel across the bottom of the screen, its top corners
   // round, a piece of its own (`place`):
   // - `bar`: over the bottom bar (TabBar), on the screens that have it;
@@ -10,6 +10,12 @@
   // ground is the thinner glass (`--mm-glass-thin`), blurred: the screen scrolls on under it and
   // shows through.
   //
+  // **The queue drops up from it.** A grip line crowns it; a tap on the grip, or pulling the player
+  // up, asks for the queue (`queue`), and pulling it down (or the grip again) puts it away. While
+  // `listed`, the slot (the queue's next songs, its owner's) opens under the song, which rises
+  // with it to the top, where the song playing stands in the queue; the ground turns opaque. How
+  // tall the list grows is `--phone-queue-height` (60vh unless its owner sets it).
+  //
   //   <PhonePlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing"
   //               :progress="at / length" :spectrum="readSpectrum"
   //               :labels="{ open: 'Open the player', play: 'Play', pause: 'Pause', previous: 'Previous', next: 'Next' }"
@@ -17,12 +23,12 @@
   //
   // `progress` from 0 to 1. `spectrum` is the levels' source DotSpectrum reads (Deck's
   // `readSpectrum`); without it there is none, nor under 19rem of the player's width (the names come
-  // first). Events: `open`, `toggle`, `previous`, `next`.
+  // first). Events: `open`, `toggle`, `previous`, `next`, `queue`.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Labels = { open?: string; play?: string; pause?: string; previous?: string; next?: string }
+  type Labels = { open?: string; play?: string; pause?: string; previous?: string; next?: string; queue?: string; hideQueue?: string }
   type Props = {
     title?: string
     artist?: string
@@ -31,6 +37,7 @@
     progress?: number
     spectrum?: ((bands: number) => number[] | null) | null
     place?: "bar" | "edge"
+    listed?: boolean | ""
     labels?: Labels
   }
 
@@ -42,34 +49,75 @@
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: isPlaying = flag(playing)
   $: share = Math.min(100, Math.max(0, Number(progress) * 100))
+  $: isListed = flag(listed)
+
+  // Pulling the player: up past PULL opens the queue, down past it closes it. A pull is not a tap:
+  // the click that ends it does not open the player.
+  const PULL = 24
+  let pulled = false
+  const pull = (event: PointerEvent) => {
+    if (event.button !== 0) return
+    const from = event.clientY
+    pulled = false
+    const move = (moved: PointerEvent) => {
+      const by = moved.clientY - from
+      if (Math.abs(by) > 6) pulled = true
+      if ((by < -PULL && !isListed) || (by > PULL && isListed)) {
+        $emit("queue")
+        done()
+      }
+    }
+    const done = () => {
+      removeEventListener("pointermove", move)
+      removeEventListener("pointerup", done)
+      removeEventListener("pointercancel", done)
+    }
+    addEventListener("pointermove", move)
+    addEventListener("pointerup", done)
+    addEventListener("pointercancel", done)
+  }
+  const open = () => {
+    if (pulled) {
+      pulled = false
+      return
+    }
+    $emit("open")
+  }
+  const grip = () => {
+    if (pulled) {
+      pulled = false
+      return
+    }
+    $emit("queue")
+  }
 </script>
 
-<div class="phone-player" :class="`place-${place}`">
-  <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="$emit('open')">
-    <Cover :src="cover" :name="title" />
-    <span class="names">
-      <span class="title">{{ title }}</span>
-      <span class="artist">{{ artist }}</span>
+<div class="phone-player" :class="`place-${place}`" :class.listed="isListed">
+  <button type="button" class="grip" :aria-label="isListed ? labels.hideQueue ?? 'Hide the queue' : labels.queue ?? 'Show the queue'" :aria-expanded="isListed ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
+  <div class="song" @pointerdown="pull($event)">
+    <button type="button" class="open" :aria-label="labels.open ?? 'Open the player'" @click="open()">
+      <Cover :src="cover" :name="title" />
+      <span class="names">
+        <span class="title">{{ title }}</span>
+        <span class="artist">{{ artist }}</span>
+      </span>
+    </button>
+    <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
+    <span class="keys">
+      <IconKey :icon="ICONS.previous" filled :label="labels.previous ?? 'Previous'" @click="$emit('previous')" />
+      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
+      <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
     </span>
-  </button>
-  <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
-  <span class="keys">
-    <IconKey :icon="ICONS.previous" filled :label="labels.previous ?? 'Previous'" @click="$emit('previous')" />
-    <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? labels.pause ?? 'Pause' : labels.play ?? 'Play'" @click="$emit('toggle')" />
-    <IconKey :icon="ICONS.next" filled :label="labels.next ?? 'Next'" @click="$emit('next')" />
-  </span>
-  <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+    <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
+  </div>
+  <div class="queue"><slot></slot></div>
 </div>
 
 <style scoped>
   .phone-player {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: auto auto;
-    align-items: center;
-    column-gap: var(--mm-space-2);
-    row-gap: var(--mm-space-1);
-    padding: var(--mm-space-3) var(--mm-space-3) var(--mm-space-3);
+    grid-template-rows: auto auto minmax(0, auto);
+    padding: 0 var(--mm-space-3) var(--mm-space-3);
     border-width: var(--mm-border-width) var(--mm-border-width) 0;
     border-style: solid;
     border-color: var(--mm-glass-rim);
@@ -79,9 +127,27 @@
     -webkit-backdrop-filter: blur(var(--mm-glass-blur));
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
+    transition: background-color .3s ease;
   }
+  /* Open, a sheet: opaque, the screen under it dimmed by its owner. */
+  .phone-player.listed { background: var(--mm-surface); }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
+
+  /* The grip: the line that says it can be pulled up. */
+  .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
+  .grip i { width: 2.25rem; height: .25rem; border-radius: var(--mm-radius-full); background: var(--mm-fg-subtle); opacity: .5; }
+  .grip:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; border-radius: var(--mm-radius-md); }
+
+  .song {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: var(--mm-space-2);
+    row-gap: var(--mm-space-1);
+    touch-action: none;
+  }
   .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }
@@ -95,4 +161,15 @@
   /* On a narrow phone the names come before the spectrum, which goes. */
   @container (max-width: 19rem) { .spectrum { display: none; } }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
+
+  /* The queue under the song: shut, nothing; open, it grows and the song rises with it. Hidden
+     once shut, so nothing in it takes the focus. */
+  .queue {
+    max-height: 0;
+    overflow: auto;
+    visibility: hidden;
+    transition: max-height .3s ease, visibility 0s linear .3s;
+  }
+  .listed .queue { max-height: var(--phone-queue-height, 60vh); margin-top: var(--mm-space-3); visibility: visible; transition: max-height .3s ease; }
+  @media (prefers-reduced-motion: reduce) { .phone-player, .queue, .listed .queue { transition: none; } }
 </style>
