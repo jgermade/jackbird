@@ -293,7 +293,7 @@
       </div>
       <Found @chosen="looking = false" />
     </section>
-    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="3" /></span>
+    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="2" /></span>
     <div :if="split" class="work pane sheet-pane" :class.away="looking"><Albums :tabs="false" /></div>
     <div :else class="work" :class.away="looking"><Workspace :footbar="false" :sourceTabs="true" /></div>
     <div class="selection"><SelectionBar /></div>
@@ -394,11 +394,12 @@
   /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
      the hummingbird behind its bottom right, in the room an album leaves. */
   .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
-  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every 1.5rem; the owner, 2026-12-16):
-     its 30 pixels .5rem each, the dots anchored at its own corner, so one falls on every third pixel's
-     centre; its darts go three pixels at a time and land on them again. */
+  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every 1rem; the owner, 2026-12-16):
+     its 30 pixels .5rem each, the dots anchored at its own corner, so one falls on every second pixel's
+     centre; its darts go two pixels at a time and land on them again. Only the dots' layer moves: the
+     shade under them stays at 0 0, or its repeat shows a dark band at the right and bottom edges. */
   .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 15rem; pointer-events: none; }
-  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)); }
+  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
   .work.away { display: none; }
@@ -437,8 +438,10 @@
     /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
        name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
     .logo { display: none; }
-    /* Its pixels .25rem: the dark ground's dots .75rem apart, every third pixel's centre still. */
+    /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and half as big),
+       every second pixel's centre still, anchored at the bird's corner as above. */
     .main-bird { width: 7.5rem; }
-    .main { background-size: .75rem .75rem, 100% 100%; }
+    .main { background: var(--mm-main-fine); }
+    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
   }
 </style>
