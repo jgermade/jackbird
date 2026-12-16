@@ -75,8 +75,9 @@
     background: var(--mm-sunken);
   }
   .frame.live { --play: running; }
-  /* The name, and after it, muted, what it means. */
-  .words { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--mm-space-1); padding: 0 var(--mm-space-1); line-height: 1.25; }
+  /* The name, and under it, muted, what it means. */
+  .words { display: grid; gap: 0; padding: 0 var(--mm-space-1); line-height: 1.25; }
+  .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .label { font-size: var(--mm-text-sm); font-weight: var(--mm-weight-medium); }
   .chosen .label { color: var(--mm-accent-ink); }
   .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }

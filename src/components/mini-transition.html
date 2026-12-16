@@ -1,62 +1,89 @@
-<script :setup="{ way = 'gapless' }: Props" lang="ts">
+<script :setup="{ way = 'gapless', mark = '' }: Props" lang="ts">
   // How one song follows another, drawn small, for Preferences' Sound (ChoiceCard's picture): two
-  // songs on a timeline, each in its own lane, the one ending in the orange, the next in the ink.
-  // Standard: a pause between them; gapless: the next starts where the first ends; crossfade: they
-  // overlap, the first fading out as the next fades in. A playhead crosses it while ChoiceCard says
-  // so (`--play`); still with reduced motion. In the tokens of the look and tone in use.
+  // songs as waveforms standing on one line, the one ending in the orange, the next in the ink.
+  // Standard: a pause between them, bracketed; gapless: the next starts where the first ends, a
+  // tick at the seam; crossfade: they overlap, the first fading out as the next fades in. `mark`
+  // names the pause or the seam over it ("Pause", "Seamless"); crossfade has none.
+  //
+  // While ChoiceCard says so (`--play`) a playhead crosses it, what it has played full and what is
+  // ahead of it pale; at rest it stands halfway (on gapless' seam). Still, and all full, with
+  // reduced motion. In the tokens of the look and tone in use.
   //
   // Both looks' Preferences show it (src/components/: imports nothing). See
-  // RECORD/2026-12-15.colibri-theme.WIP.md.
+  // RECORD/2026-12-15.colibri-theme.WIP.md (the owner's mock-up, 2026-12-16).
 
-  type Props = { way?: "normal" | "gapless" | "crossfade" | string }
+  type Props = { way?: "normal" | "gapless" | "crossfade" | string; mark?: string }
+
+  // A song's bars, as heights in %: rising to a chorus and settling; the next one its own shape.
+  const bars = (heights: number[]) => heights.map((h, id) => ({ id, h }))
+  const ENDING = bars([46, 58, 66, 70, 68, 62, 58, 66, 78, 90, 98, 92, 80, 70, 64, 58, 52])
+  const STARTING = bars([50, 62, 68, 64, 58, 56, 66, 80, 92, 100, 94, 84, 74, 66, 60, 54, 48])
 </script>
 
 <span class="mini-transition" :class="way" aria-hidden="true">
-  <span class="lane"><i class="song ending"></i></span>
-  <span class="lane"><i class="song starting"></i></span>
-  <i class="gap"></i>
-  <i class="head"></i>
+  <span class="mark">
+    <span :if="mark" class="mark-word">{{ mark }}</span>
+    <i class="mark-sign"></i>
+  </span>
+  <span class="lane">
+    <span class="song ending"><i :each="bar in ENDING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
+    <span class="song starting"><i :each="bar in STARTING" :key="bar.id" :style="`height: ${bar.h}%`"></i></span>
+    <i class="ahead"></i>
+  </span>
 </span>
 
 <style scoped>
-  .mini-transition { position: relative; display: grid; align-content: center; gap: 12%; height: 100%; padding: 0 6%; background: var(--mm-surface); box-sizing: border-box; }
-  i { display: block; font-style: normal; }
-  .lane { position: relative; height: 1.25rem; }
-  /* A song: a waveform of thin bars, tall in its middle. */
-  .song {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px);
-    -webkit-mask-image: var(--fade, none);
-    mask-image: var(--fade, none);
-    clip-path: polygon(0 35%, 15% 10%, 40% 25%, 60% 0, 80% 20%, 100% 30%, 100% 70%, 80% 80%, 60% 100%, 40% 75%, 15% 90%, 0 65%);
+  .mini-transition {
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr 58%;
+    height: 100%;
+    padding: 0 7% 8%;
+    background: var(--mm-surface);
+    box-sizing: border-box;
+    --seam: 50%;
   }
+  i { display: block; font-style: normal; }
+
+  /* What is between the songs, named over the lane. */
+  .mark { position: relative; }
+  .mark-word { position: absolute; left: var(--seam); bottom: 45%; transform: translateX(-50%); color: var(--mm-fg-muted); font-size: .625rem; line-height: 1; white-space: nowrap; }
+  .mark-sign { position: absolute; left: var(--seam); bottom: 0; transform: translateX(-50%); }
+  .normal .mark-sign { width: 12%; height: 22%; border-style: dashed dashed none; border-width: 1px 1px 0; border-color: var(--mm-fg-subtle); }
+  .gapless .mark-sign { width: 1px; height: 22%; background: var(--mm-fg-subtle); }
+  .crossfade .mark-sign { display: none; }
+
+  /* The lane: the songs standing on its line. */
+  .lane { position: relative; border-bottom: 1px solid var(--mm-fg); }
+  .song { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; }
+  .song i { width: 3px; border-radius: 1px 1px 0 0; background: var(--ink); }
   .ending { --ink: var(--mm-accent); left: 0; }
   .starting { --ink: var(--mm-fg-muted); right: 0; }
-  .normal .ending { width: 46%; }
+  .normal .ending { width: 42%; }
   .normal .starting { width: 42%; }
-  .gapless .ending { width: 52%; }
-  .gapless .starting { width: 48%; }
-  .crossfade .ending { width: 62%; --fade: linear-gradient(90deg, #000 70%, transparent); }
-  .crossfade .starting { width: 62%; --fade: linear-gradient(90deg, transparent, #000 30%); }
-  /* Standard's pause, shown as a short dashed stretch between the songs. */
-  .gap { display: none; }
-  .normal .gap { display: block; position: absolute; left: calc(6% + 46% * .88); width: calc(12% * .88); top: 50%; border-top: 1px dashed var(--mm-border-strong); }
-  /* The playhead. */
-  .head {
+  .gapless .ending { width: 49%; }
+  .gapless .starting { width: 49%; }
+  .crossfade .ending { width: 62%; -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent); mask-image: linear-gradient(90deg, #000 62%, transparent); }
+  .crossfade .starting { width: 62%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%); }
+
+  /* What is still ahead of the playhead, paled; its left edge is the playhead. */
+  .ahead {
     position: absolute;
-    top: 14%;
-    bottom: 14%;
-    left: 6%;
-    width: 2px;
-    border-radius: 1px;
-    background: var(--mm-fg);
-    animation: cross 5s linear infinite;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 50%;
+    border-left: 1px solid var(--mm-fg);
+    background: color-mix(in srgb, var(--mm-surface) 60%, transparent);
+    animation-name: cross;
+    animation-duration: 6s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-delay: -3s;
     animation-play-state: var(--play, paused);
   }
-  @keyframes cross { from { left: 6%; } to { left: 94%; } }
+  @keyframes cross { from { left: 0; } to { left: 100%; } }
   @media (prefers-reduced-motion: reduce) {
-    .head { animation: none; left: 50%; }
+    .ahead { display: none; }
   }
 </style>

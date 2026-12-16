@@ -150,6 +150,7 @@
   const looks = () => SPECTRUM_LOOKS.map((look) => ({ value: look, label: t(`preferences.spectrumLook.${look}` as "preferences.spectrumLook.segments") }))
   const peakFalls = () => PEAK_FALLS.map((fall) => ({ value: fall, label: t(`preferences.peakFall.${fall}` as "preferences.peakFall.fast") }))
   const transitions = () => TRANSITIONS.map((way) => ({ value: way, label: t(`transition.${way}` as "transition.normal") }))
+  const transitionSub = (way: string): string => t(`transition.${way}Sub` as "transition.normalSub")
   const transitionHint = (): string => t(`transition.${preferences.transition}Hint` as "transition.normalHint")
   const fadeLengths = () =>
     Array.from({ length: CROSSFADE_MAX - CROSSFADE_MIN + 1 }, (_, at) => String(CROSSFADE_MIN + at)).map((seconds) => ({ value: seconds, label: t("transition.secondsValue", { seconds }) }))
@@ -374,8 +375,8 @@
           <p>{{ transitionHint() }}</p>
         </div>
         <div class="cards three" role="radiogroup" :aria-label="t('transition.label')">
-          <ChoiceCard :each="item in transitions()" :key="item.value" :label="item.label" :chosen="preferences.transition === item.value" :badge="t('preferences.inUse')" @choose="setTransition(transitionOf(item.value))">
-            <MiniTransition :way="item.value" />
+          <ChoiceCard :each="item in transitions()" :key="item.value" :label="item.label" :sub="transitionSub(item.value)" :chosen="preferences.transition === item.value" :badge="t('preferences.inUse')" @choose="setTransition(transitionOf(item.value))">
+            <MiniTransition :way="item.value" :mark="item.value === 'normal' ? t('transition.pauseMark') : item.value === 'gapless' ? t('transition.seamMark') : ''" />
           </ChoiceCard>
         </div>
         <Field :if="preferences.transition === 'crossfade'" :label="t('transition.seconds')" control="crossfade-seconds">
