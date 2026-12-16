@@ -394,11 +394,11 @@
   /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
      the hummingbird behind its bottom right, in the room an album leaves. */
   .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
-  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every 1rem; the owner, 2026-12-16):
-     its 30 pixels .5rem each, the dots anchored at its own corner, so one falls on every second pixel's
+  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every .75rem; the owner, 2026-12-16):
+     its 30 pixels .375rem each, the dots anchored at its own corner, so one falls on every second pixel's
      centre; its darts go two pixels at a time and land on them again. Only the dots' layer moves: the
      shade under them stays at 0 0, or its repeat shows a dark band at the right and bottom edges. */
-  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 15rem; pointer-events: none; }
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 11.25rem; pointer-events: none; }
   .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
@@ -429,14 +429,6 @@
   .bar { grid-area: 1 / 1 / 2 / -1; align-self: end; z-index: 4; }
   /* Narrower, the panel floats over the main area's right side (the sheet keeps its width under it),
      and under 960px the sidebar narrows. */
-  /* Medium widths (the owner, 2026-12-17: a little smaller at 1200px): the bird three quarters as wide,
-     its pixels .375rem, over the dots at the same scale (`--mm-main-mid`), still one every second
-     pixel's centre. */
-  @media (max-width: 1280px) {
-    .main-bird { width: 11.25rem; }
-    .main { background: var(--mm-main-mid); }
-    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
-  }
   @media (max-width: 1100px) {
     .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr); }
     .panel { grid-area: 1 / 2; justify-self: end; z-index: 3; width: min(20rem, 85%); box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .14); }
@@ -446,7 +438,7 @@
     /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
        name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
     .logo { display: none; }
-    /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and half as big),
+    /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and two thirds as big),
        every second pixel's centre still, anchored at the bird's corner as above. */
     .main-bird { width: 7.5rem; }
     .main { background: var(--mm-main-fine); }
