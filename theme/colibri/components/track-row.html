@@ -1,7 +1,7 @@
 <script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '', chosen = null, chosenLabel = '', found = false, infoLabel = '', infoTitle = '', spectrum = null }: Props" lang="ts">
   // A song in a list: its number, its title (an artist under it when the list mixes them), its
   // length, and ⋮. The one playing sits on the orange's soft ground, its title in the orange and
-  // its number turned into moving bars (still while paused). A click on the row plays it (`play`);
+  // its length turned into moving bars (still while paused), as Deck's (the owner, 2026-12-17). A click on the row plays it (`play`);
   // ⋮ emits `more` with the native event, for the owner's menu.
   //
   //   <TrackRow number="2" title="Freddie Freeloader" length="9:46" :playing="at === 1" @play="play(1)" moreLabel="More: Freddie Freeloader" @more="menu($event.detail)" />
@@ -76,17 +76,14 @@
      :aria-current="isPlaying ? 'true' : null" @click="click($event)" @keydown="key($event)">
   <span class="number">
     <span :if="picks" class="pick"><Check bare :chosen="isChosen" @pick="pick($event.detail)" /></span>
-    <span class="shown" aria-hidden="true">
-      <EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" />
-      <span :else>{{ number }}</span>
-    </span>
+    <span class="shown" aria-hidden="true">{{ number }}</span>
   </span>
   <span class="names">
     <span class="title">{{ title }}<span :if="isChosen && chosenLabel" class="said">, {{ chosenLabel }}</span></span>
     <span :if="sub" class="sub">{{ sub }}</span>
   </span>
-  <button :if="infoLabel" type="button" class="length info" :aria-label="infoLabel" :title="infoTitle || null" @click="info($event)" @keydown="infoKey($event)">{{ length }}</button>
-  <span :else class="length">{{ length }}</span>
+  <button :if="infoLabel" type="button" class="length info" :aria-label="infoLabel" :title="infoTitle || null" @click="info($event)" @keydown="infoKey($event)"><EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" /><span :else>{{ length }}</span></button>
+  <span :else class="length"><EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" /><span :else>{{ length }}</span></span>
   <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
   </button>
@@ -113,7 +110,7 @@
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-size: var(--mm-text-md); }
   .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .length { color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  .length { display: grid; justify-items: end; color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   .more {
     display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
     border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer;
@@ -127,7 +124,7 @@
   @media (hover: hover) { .info:hover { background: var(--mm-hover); color: var(--mm-fg); } }
   .info:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
   .slot { display: contents; line-height: 0; }
-  /* The number's place: the number (or the bars), and in a sheet that selects, the Check around it
+  /* The number's place: the number, and in a sheet that selects, the Check around it
      (the owner, 2026-12-16: the number inside the box), always shown (the owner, 2026-12-17). The number stays in the box (a box with no tick), white on
      the orange once chosen (the owner, 2026-12-16). */
   .number { position: relative; min-height: 1.25rem; }
