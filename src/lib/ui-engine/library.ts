@@ -171,7 +171,11 @@ export const renaming = $reactive({
   runnable: false,
   count: 0,
   readCount: 0,
-  example: ""
+  example: "",
+  /** How many files the last renaming moved, which can be put back (0: none). */
+  undo: 0,
+  /** The notice that came with it, where the undo key shows (gone with that notice). */
+  undoNotice: ""
 });
 
 /**
@@ -517,6 +521,9 @@ function apply(patch: LibraryPatch): void {
       renaming.count = patch.count;
       renaming.readCount = patch.readCount;
       renaming.example = patch.example ? say(patch.example) : "";
+      // The notice in the same batch (the engine sends it first) is the renaming's.
+      if (patch.undo > 0 && renaming.undo === 0) renaming.undoNotice = library.errorMessage ?? library.infoMessage ?? "";
+      renaming.undo = patch.undo;
       break;
     }
     case "renamed": {
@@ -678,6 +685,11 @@ export function deleteTracks(): Promise<{ ok: boolean; stale: boolean }> {
 
 export function renameTracks(): Promise<{ ok: boolean; stale: boolean }> {
   return job((id) => ({ type: "renameTracks", job: id }));
+}
+
+/** Puts back the files the last renaming moved (library/rename.rs); resolves once it ended. */
+export function undoRename(): Promise<{ ok: boolean; stale: boolean }> {
+  return job((id) => ({ type: "undoRename", job: id }));
 }
 
 /** Writes the tags the selection dialog's tracks' names give (a save); resolves once it ended. */
