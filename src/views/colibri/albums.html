@@ -14,6 +14,7 @@
   const Check = await import("../../../theme/colibri/components/check.html")
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
+  const FolderRow = await import("../../../theme/colibri/components/folder-row.html")
   const Cover = await import("../../../theme/colibri/components/cover.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
   const TrackRow = await import("../../../theme/colibri/components/track-row.html")
@@ -29,8 +30,8 @@
   const { showsServerSheet } = await import("../../lib/server-details")
   const { artistName, artistOfKey } = await import("../../helpers/views")
   const { codecLabel } = await import("../../helpers/formats")
-  const { cleanTrackNumber, formatDuration } = await import("../../helpers/format")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../../lib/workspace")
+  const { cleanTrackNumber, formatBytes, formatDuration } = await import("../../helpers/format")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailPlayList, enterLevel, leaveLevel, playFromDetail, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels, treeRows } = await import("../../lib/workspace")
   const { ui } = await import("../../lib/ui")
   const { preferences } = await import("../../lib/preferences")
   const { rowHeights, rowPixels } = await import("../../helpers/density")
@@ -38,7 +39,7 @@
   const { albumWindow } = await import("../../lib/album-window")
   const { watchMedia } = await import("../../lib/media")
 
-  type Track = { id: string; name: string; relativePath: string; audio?: { durationMs?: number }; metadata: { title: string; trackNumber: string } }
+  type Track = { id: string; name: string; relativePath: string; size?: number; audio?: { durationMs?: number }; metadata: { title: string; trackNumber: string } }
   type Disc = { number: number; tracks: Track[] }
   type Album = { key: string; title: string; artist: string; year: string; genre: string; coverDataUrl: string | null; discs: Disc[] }
 
@@ -170,6 +171,56 @@
       ...genres
     ].filter(Boolean)
   }
+  // A folder (T3, step 3): in Files, over its albums, the folder above ("Back to …") and the
+  // folders in it, each with its songs and size, as an explorer's rows. Its folders are worked out
+  // from the root's paths; one is entered as the tree's levels enter it (lib/workspace.ts
+  // `enterLevel`), the folder shown opened first when its rows are not in the tree yet.
+  type Folder = { name: string; path: string; count: number; size: number }
+  const rows = () => treeRows.value.data
+  const hereKey = (): string | null => crumbs().at(-1)?.key ?? null
+  const herePath = (): string => {
+    const key = hereKey()
+    return key ? (rows().find((row) => row.key === key)?.album ?? "") : ""
+  }
+  const foldersHere = (): Folder[] => {
+    if (view() !== "files") return []
+    const path = herePath()
+    const prefix = path ? `${path}/` : ""
+    const byName = new Map<string, Folder>()
+    for (const track of (root()?.tracks ?? []) as Track[]) {
+      if (!track.relativePath.startsWith(prefix)) continue
+      const rest = track.relativePath.slice(prefix.length).split("/")
+      if (rest.length < 2) continue
+      const name = rest[0]
+      const folder = byName.get(name) ?? { name, path: `${prefix}${name}`, count: 0, size: 0 }
+      folder.count += 1
+      folder.size += track.size ?? 0
+      byName.set(name, folder)
+    }
+    return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+  }
+  const folderMeta = (folder: Folder): string => [tn("tracks.count", folder.count), folder.size > 0 ? formatBytes(folder.size) : ""].filter(Boolean).join(" · ")
+  // The folder asked for, entered once its row is in the tree.
+  let wanted: string | null = null
+  const enterWanted = (): number => {
+    if (!wanted) return 0
+    const row = rows().find((one) => one.kind === "album" && one.album === wanted)
+    if (row) {
+      wanted = null
+      enterLevel(row.key)
+    }
+    return 0
+  }
+  $: entering = (rows(), enterWanted())
+  const openFolder = (folder: Folder) => {
+    wanted = folder.path
+    const here = hereKey()
+    if (!rows().some((one) => one.kind === "album" && one.album === folder.path) && here) enterLevel(here)
+    enterWanted()
+  }
+  const upLabel = (): string => t("colibri.upTo", { name: crumbs().at(-2)?.label ?? "" })
+  const goUp = () => goTo(crumbs().at(-2)?.key ?? null)
+
   // On an artist's page, an album of theirs does not say their name again.
   const sameArtist = (album: Album): boolean => {
     const artist = shownArtist()
@@ -211,6 +262,12 @@
         <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </div>
     </header>
+
+    <!-- A folder's folders, in Files: the one above, and those in it. -->
+    <nav :if="view() === 'files' && (crumbs().length > 1 || foldersHere().length > 0)" class="folders" :aria-label="t('colibri.folders')">
+      <FolderRow :if="crumbs().length > 1" kind="up" :upLabel="upLabel()" @open="goUp()" />
+      <FolderRow :each="folder in foldersHere()" :key="folder.path" kind="folder" :name="folder.name" :meta="folderMeta(folder)" @open="openFolder(folder)" />
+    </nav>
 
     <div class="cards">
       <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
@@ -269,6 +326,8 @@
     container-type: inline-size;
   }
   .cards { display: contents; }
+  /* A folder's folders: a glass card of rows, as an explorer's. */
+  .folders { display: grid; gap: .125rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg); background: var(--mm-glass); box-shadow: var(--mm-shadow-md); }
   .slot { min-width: 0; }
 
   /* The head: the trail, the scope's name large, its keys. */

@@ -1002,5 +1002,7 @@
   "colibri.noLyrics": "El archivo de esta canción no tiene letra.",
   "colibri.edit": "Editar",
   "colibri.selected": "seleccionada",
-  "colibri.artist": "Artista"
+  "colibri.artist": "Artista",
+  "colibri.upTo": "Volver a {name}",
+  "colibri.folders": "Carpetas"
 }
