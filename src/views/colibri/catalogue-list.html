@@ -1,0 +1,125 @@
+<script :setup="{ phone = false }: Props" lang="ts">
+  // The catalogue's list (T3), Colibrí's in place of Deck's tree: the desktop's sidebar under the
+  // catalogue picker, and the phone's library pane (the owner, 2026-12-16: "Lista del móvil"). Its
+  // views as a Segmented of icons (those Preferences shows), its rescan beside it; under them a row
+  // for the whole view, then the view's first level as NavRows: artists with their picture (round),
+  // albums with their cover, folders and lists with their icon, each with its count. A row opens what
+  // it names in the sheet (the engine's current row, as Deck's tree does); the one the sheet shows,
+  // or holds what it shows, is lit. Deeper levels are the sheet's (its folders, its trail). Under the
+  // list, what Deck's pane held besides its tree: the library's notices (coming back, an error, a
+  // word; until their ×) and the source's foot (source-foot.html: a server's or an iPod's space, a
+  // key to its sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall.
+  // `phone`: a row chosen also turns the panes to the sheet (Details), as Deck's tree does there.
+  type Props = { phone?: boolean }
+
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const Segmented = await import("../../../theme/colibri/components/segmented.html")
+  const SourceFoot = await import("./source-foot.html")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { t } = await import("../../lib/i18n")
+  const { library } = await import("../../lib/library")
+  const { rescanRoot } = await import("../../lib/roots")
+  const { ui } = await import("../../lib/ui")
+  const { coverSrc } = await import("../../lib/covers")
+  const { activeRoot, detailCrumbs, setCurrentRow, setView, showWhole, treeRows } = await import("../../lib/workspace")
+  const { preferences } = await import("../../lib/preferences")
+  const { artistName } = await import("../../helpers/views")
+
+  type Row = { key: string; kind: string; label: string; depth: number; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.album }
+  const shown = () => activeRoot.value.data
+  const view = (): string => shown()?.view ?? "files"
+  const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
+  const chooseView = (name: string) => setView(name as Parameters<typeof setView>[0])
+  const busy = (): boolean => !!shown()?.loadingMetadata
+  const navRows = (): Row[] => (treeRows.value.data as Row[]).filter((row) => row.depth === 0)
+  const navIcon = (row: Row): string => {
+    if (row.liked) return ICONS.heart
+    if (row.allSongs) return ICONS.song
+    if (row.cover) return ""
+    if (row.inView === "playlists") return ICONS.lists
+    if (row.kind === "track") return ICONS.song
+    return row.inView ? "" : ICONS.folder
+  }
+  const navPicture = (row: Row): string => {
+    if (row.cover) return coverSrc(row.cover) ?? ""
+    const pictures = (shown() as { artistPictures?: Record<string, string> } | null)?.artistPictures
+    return row.round ? (coverSrc(pictures?.[artistName(row.label)]) ?? "") : ""
+  }
+  // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
+  // album's artist) shows nothing in its place.
+  const navMeta = (row: Row): string | number => row.trackIds?.length ?? (row.sub ? "" : (row.meta ?? ""))
+  // The sheet's trail past the catalogue: its first step, the row it opens from (none: the whole view).
+  const litKey = (): string | null => (detailCrumbs.value.data as { key?: string | null }[]).find((crumb) => !!crumb.key)?.key ?? null
+  const navPx = (): number => 3 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  // On the phone, what was chosen is shown: the panes turn to the sheet.
+  const toSheet = () => {
+    if (phone) ui.pane = "details"
+  }
+  const choose = (key: string) => {
+    setCurrentRow(key)
+    toSheet()
+  }
+  const chooseWhole = () => {
+    showWhole()
+    toSheet()
+  }
+  const footed = (): boolean => !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
+  // A song found, or "Show in library": its first-level row brought into view.
+  const showLit = (() => {
+    let seen: number | null = null
+    return (count: number): number => {
+      if (seen !== null && count !== seen) requestAnimationFrame(() => requestAnimationFrame(() => {
+        const list = $self(".nav-list") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
+        const at = navRows().findIndex((row) => row.key === litKey())
+        if (list?.$scrollTo && at >= 0) list.$scrollTo(at, { block: "center" })
+      }))
+      seen = count
+      return count
+    }
+  })()
+  $: revealTick = showLit(ui.revealed)
+</script>
+
+<div class="catalogue" :class.phone="phone">
+  <div :if="shown()" class="views">
+    <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
+    <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
+  </div>
+  <div class="list tree-list" :aria-label="t('library.title')">
+    <NavRow :if="shown()" :label="t(VIEW_LABELS[view()] ?? 'views.files')" :icon="ICONS.library" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+    <div class="nav-list">
+      <NavRow :each="row in navRows()" :key="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
+              :round="!!row.round" :active="row.key === litKey()" @choose="choose(row.key)" />
+    </div>
+    <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
+    <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+  </div>
+  <div :if="library.restoring || library.errorMessage || library.infoMessage" class="notices">
+    <p :if="library.restoring" class="notice" role="status">{{ t("library.restoring") }}</p>
+    <p :if="library.errorMessage" class="notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span>
+      <IconKey :icon="ICONS.close" size="sm" :label="t('library.dismiss')" @click="library.errorMessage = null" /></p>
+    <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span>
+      <IconKey :icon="ICONS.close" size="sm" :label="t('library.dismiss')" @click="library.infoMessage = null" /></p>
+  </div>
+  <div :if="footed()" class="feet"><SourceFoot /></div>
+</div>
+
+<style scoped>
+  /* In the sidebar, its room below the catalogue picker (the sidebar's padding at its sides: the list
+     reaches its edges); on the phone, the whole pane, the list scrolling between the views and the foot. */
+  .catalogue { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--mm-space-3); min-height: 0; }
+  .catalogue.phone { height: 100%; padding: var(--mm-space-3) var(--mm-space-4) var(--mm-space-4); }
+  .views { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .view-keys { flex: 1; min-width: 0; }
+  .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
+  .notices { display: grid; gap: var(--mm-space-1); }
+  .notice { display: flex; align-items: center; gap: var(--mm-space-2); margin: 0; padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-3); border-radius: var(--mm-radius-md); background: var(--mm-chip); color: var(--mm-fg); font-size: var(--mm-text-sm); }
+  .notice.bad { background: var(--mm-bad-soft); color: var(--mm-bad); }
+  .notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .nav-empty { margin: var(--mm-space-3) var(--mm-space-2); color: var(--mm-fg-muted); }
+</style>

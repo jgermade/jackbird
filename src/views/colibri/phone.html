@@ -3,7 +3,7 @@
   // player along the bottom (its bar, the queue dropped up, or the song's details) and the tab bar
   // under it, with Colibrí's four places:
   // - My music: the catalogues as cards (the hummingbird hovers under them); a tap on one opens it,
-  //   the library's panes (Deck's, under Colibrí's tokens, until T3 puts its own there), with ‹ back.
+  //   the library's panes (Colibrí's catalogue list, then its sheet), with ‹ back.
   // - Lists: the open catalogue's playlists, in the same panes.
   // - Search: its own screen: the field, then the artists and albums found (a tap shows the group in
   //   the panes, in Artists or Albums) and the songs (a tap shows the song in Details).
@@ -20,6 +20,7 @@
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
   const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
+  const CatalogueList = await import("./catalogue-list.html")
   const Found = await import("./found.html")
   const QueueMenu = await import("./queue-menu.html")
   const SelectionBar = await import("./selection-bar.html")
@@ -203,7 +204,7 @@
   </ScreenHeader>
 
   <div class="screen">
-    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" /></div>
+    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" /></div>
     <div :elseif="place === 'mine'" class="home">
       <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
       <div class="cards">
