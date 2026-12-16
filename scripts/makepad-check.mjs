@@ -34,7 +34,7 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } f
 
 const [apk] = process.argv.slice(2);
 if (!apk) throw new Error("usage: node scripts/makepad-check.mjs <apk>");
-const id = "es.germade.jackbird.makepad";
+const id = "dev.germade.jackbird.makepad";
 const shots = process.env.MAKEPAD_SHOTS ?? "/tmp/jackbird-makepad-shots";
 const folder = "jackbird-check";
 mkdirSync(shots, { recursive: true });

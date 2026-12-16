@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 # CLDR's collation for the native hosts (feature `icu`, on by default); the wasm engine leaves it out
