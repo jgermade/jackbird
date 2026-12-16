@@ -10,6 +10,7 @@
   duration = 0,
   volume = 1,
   fullscreen = true,
+  mini = '',
   side = 'none',
   lyricsShown = false,
   labels = {}
@@ -29,7 +30,9 @@
   // `open` (the cover or the names: the song's details), `toggle`, `previous`, `next`, `like`
   // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1;
   // `:volume="null"` drops the slider, for a player without its own volume), `queue`, `lyrics`,
-  // `fullscreen` (`:fullscreen="false"` drops its key). `labels` holds the words for its keys (`{ open, close, play,
+  // `fullscreen` (`:fullscreen="false"` drops its key), `mini` (into the mini player: only with
+  // `mini`, the key's words, given; the place it opens in, a floating window, a compact window or
+  // page, is the owner's). `labels` holds the words for its keys (`{ open, close, play,
   // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
   // English when not given.
   //
@@ -49,6 +52,7 @@
     duration?: number
     volume?: number | null
     fullscreen?: boolean | ""
+    mini?: string
     side?: "none" | "queue" | "details"
     lyricsShown?: boolean | ""
     labels?: Labels
@@ -108,6 +112,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
       <Slider :model="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
     </span>
+    <span :if="mini" class="wide-only"><IconKey :icon="ICONS.mini" size="sm" :label="mini" @click="$emit('mini')" /></span>
     <span :if="flag(fullscreen)" class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
   </div>
 </div>

@@ -28,6 +28,7 @@
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
+  const { compactKeys, compactPlace, toggleCompact } = await import("../../lib/compact")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
 
@@ -99,6 +100,11 @@
   const like = () => {
     if (current) void toggleLike(current.rootId, current.trackId)
   }
+
+  // Into the mini player (lib/compact.ts): the desktop app's compact window, the browser's floating
+  // window, or a compact page, as Deck's key; none where there is no such place.
+  const COMPACT_LABELS = { window: "compact.window", pip: "compact.float", page: "compact.page" } as const
+  $: miniLabel = compactPlace ? t("compact.withKeys", { action: t(COMPACT_LABELS[compactPlace]), keys: compactKeys }) : ""
 
   const LABELS = {
     get open() { return t("colibri.song") },
@@ -198,9 +204,9 @@
   <div class="bar">
     <PlayerBar :title="current?.title ?? ''" :artist="current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : ''" :cover="coverSrc(playing?.cover) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
-               :volume="null" :fullscreen="false" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
+               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
                @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
-               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" />
+               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()" />
   </div>
 </div>
 

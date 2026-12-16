@@ -43,7 +43,10 @@
   }))
   let ColibriDesktop: unknown = null
   let ColibriPhone: unknown = null
+  // And its compact player (views/colibri/compact.html) in place of Deck's, in every compact mode.
+  let ColibriCompact: unknown = null
   const fetchColibri = (wanted: boolean, desktop: boolean) => {
+    if (wanted && !ColibriCompact) void import("./colibri/compact.html").then((one) => (ColibriCompact = one))
     if (wanted && desktop && !ColibriDesktop) void import("./colibri/desktop.html").then((one) => (ColibriDesktop = one))
     if (wanted && !desktop && !ColibriPhone) void import("./colibri/phone.html").then((one) => (ColibriPhone = one))
   }
@@ -119,14 +122,14 @@
   </span>
 </div>
 <main class="app" :class.small="small" :class.embed="embed">
-  <div :if="small" class="body"><Compact /></div>
+  <div :if="small" class="body"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>
   <!-- Hidden, not dropped, while compact: the library keeps its place and its scroll. -->
   <div :if="embed" class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
   <div :if="colibri && wide && ColibriDesktop" class="body colibri" :class.gone="small"><ColibriDesktop /></div>
   <div :if="colibri && !wide && ColibriPhone" class="body colibri" :class.gone="small"><ColibriPhone /></div>
   <div :if="!colibri" class="top" :class.gone="small"><Faceplate /></div>
   <div :if="!colibri" class="body" :class.gone="small"><Workspace /></div>
-  <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip'" /></div>
+  <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip' && !colibri" /><ColibriCompact :if="compact.mode === 'pip' && colibri && ColibriCompact" /></div>
   <SelectionDialog />
   <QueueDialog />
   <ReplaceQueueDialog />
@@ -146,7 +149,7 @@
   <Toast :if="!small" />
 </main>
 <!-- Embedded: the compact player, outside the window (which turns and clips what it holds). -->
-<div :if="embed" class="mini" :class.listed="compact.list"><Compact /></div>
+<div :if="embed" class="mini" :class.listed="compact.list"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>
 
 <style scoped>
   /* The landing page's phone: its status bar, over the chassis' top (--mm-safe-top's room). */

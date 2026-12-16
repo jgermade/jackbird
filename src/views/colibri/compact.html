@@ -1,0 +1,79 @@
+<script :setup lang="ts">
+  // Colibrí's compact player (T2, RECORD/2026-12-15.colibri-theme.WIP.md): the MiniPlayer, the whole
+  // of a small window (the browser's floating window, the desktop app's compact window, a compact
+  // page), over the same store as Deck's compact player (lib/compact.ts): back to the full view (not
+  // in the floating window: its own bar has it), on top (the desktop app's window alone), the
+  // queue's list under it, the window growing for it. A tap on the song goes back to the full view
+  // too. In the desktop app a press off the keys moves the window. app.html shows it in place of
+  // Deck's while the look is Colibrí.
+
+  const MiniPlayer = await import("../../../theme/colibri/components/mini-player.html")
+  const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
+
+  const { t } = await import("../../lib/i18n")
+  const { can } = await import("../../lib/account")
+  const { compact, compactKeys, dragWindow, leaveCompact, setCompactList, setOnTop } = await import("../../lib/compact")
+  const { library } = await import("../../lib/library")
+  const { playback } = await import("../../lib/playback")
+  const { isEmbed } = await import("../../lib/platform")
+  const { next, nowPlaying, playAt, previous, queueEntries, readSpectrum, togglePlay } = await import("../../lib/player")
+  const { coverSrc } = await import("../../lib/covers")
+  const { toggleLike } = await import("../../lib/playlists")
+  const { isLiked } = await import("../../helpers/playlists")
+
+  $: current = nowPlaying.value
+  $: entries = queueEntries.value.data
+  $: playing = entries.find((entry) => entry.state === "current") ?? null
+  $: played = entries.filter((entry) => entry.state === "played")
+  $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // Embedded in the landing page: no way back (it is drawn always). The floating window: its own bar.
+  $: back = compact.mode !== "pip" && !isEmbed
+  $: backLabel = compact.mode === "window" ? t("compact.back") : t("compact.backPage")
+
+  const liked = (): boolean | null => {
+    const song = current
+    if (!song || !can("editor")) return null
+    const root = library.roots.find((one) => one.id === song.rootId)
+    return !!root && isLiked(root.playlists ?? [], song.relativePath)
+  }
+  const like = () => {
+    if (current) void toggleLike(current.rootId, current.trackId)
+  }
+  const goBack = () => {
+    if (back && !compact.busy) void leaveCompact()
+  }
+  const subOf = (entry: (typeof entries)[number]): string => [entry.artist, entry.album].filter(Boolean).join(" · ")
+
+  const LABELS = {
+    get open() { return back ? t("compact.withKeys", { action: backLabel, keys: compactKeys }) : t("colibri.song") },
+    get play() { return t("faceplate.play") },
+    get pause() { return t("faceplate.pause") },
+    get previous() { return t("playback.previous") },
+    get next() { return t("playback.next") },
+    get like() { return t("likes.like", { title: current?.title ?? "" }) },
+    get queue() { return t("compact.list") },
+    get back() { return t("compact.withKeys", { action: backLabel, keys: compactKeys }) },
+    get onTop() { return t("compact.onTop") }
+  }
+</script>
+
+<section class="colibri-compact" :class.window="compact.mode === 'window'" :aria-label="t('compact.label')" @pointerdown="dragWindow($event)">
+  <MiniPlayer :title="current?.title ?? ''" :artist="current?.artist ?? ''" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
+              :progress="playback.duration > 0 ? playback.position / playback.duration : 0" :spectrum="readSpectrum" :liked="liked()"
+              :listed="compact.list" :back="back" :onTop="compact.mode === 'window' ? compact.onTop : null" :labels="LABELS"
+              @open="goBack()" @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()"
+              @queue="setCompactList(!compact.list)" @back="goBack()" @onTop="setOnTop(!compact.onTop)">
+    <template :slot.played>
+      <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
+    </template>
+    <div class="rows" data-no-drag>
+      <QueueRow :if="playing" :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
+      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" @play="playAt(entry.index)" />
+    </div>
+  </MiniPlayer>
+</section>
+
+<style scoped>
+  .colibri-compact { height: 100%; min-height: 0; background: var(--mm-ground); }
+  .rows { display: grid; gap: .125rem; }
+</style>
