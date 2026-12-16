@@ -1,4 +1,4 @@
-<script :setup="{ model = false, label = '', hint = '', disabled = false }: Props" lang="ts">
+<script :setup="{ model = false, label = '', hint = '', quiet = false, disabled = false }: Props" lang="ts">
   // A switch: a setting that takes effect at once, on or off. A rounded track with a round thumb
   // that slides to the right and the track fills with the accent when it is on; its name at the
   // left, a hint under it, the whole row a target. Colibrí's own: Deck's SlideSwitch is a hold
@@ -7,17 +7,20 @@
   //   <Switch label="Gapless playback" hint="No silence between the songs of an album" :model="gapless" @change="gapless = $event.detail" />
   //
   // A `role="switch"` button: Space and Enter flip it, as a click on the name does. Without a
-  // `label` it is the track alone (name it otherwise). The value goes up through `:model` and as
+  // `label` it is the track alone (name it otherwise). `quiet`: the label names it for a screen
+  // reader only, where the setting's row already shows its name; the hint, if any, is still shown,
+  // at the track's left. The value goes up through `:model` and as
   // `change`. `disabled` dims it and keeps it as it is.
   //
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { model?: boolean | ""; label?: string; hint?: string; disabled?: boolean | "" }
+  type Props = { model?: boolean | ""; label?: string; hint?: string; quiet?: boolean | ""; disabled?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: on = flag(model)
   $: isDisabled = flag(disabled)
+  $: isQuiet = flag(quiet)
 
   const set = (next: boolean) => {
     if (isDisabled || next === on) return
@@ -26,9 +29,9 @@
   }
 </script>
 
-<label class="switch" :class.disabled="isDisabled" :class.bare="!label">
-  <span :if="label" class="words">
-    <span class="name">{{ label }}</span>
+<label class="switch" :class.disabled="isDisabled" :class.bare="!label || isQuiet">
+  <span :if="label && (!isQuiet || hint)" class="words">
+    <span :if="!isQuiet" class="name">{{ label }}</span>
     <span :if="hint" class="hint">{{ hint }}</span>
   </span>
   <button type="button" role="switch" class="track" :class.on="on" :aria-checked="on ? 'true' : 'false'"

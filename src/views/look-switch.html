@@ -1,0 +1,30 @@
+<script :setup="{ model = false, label = '', offLegend = '', onLegend = '', disabled = false }: Props" lang="ts">
+  // A setting turned on or off, as the look draws it: Deck's SlideSwitch (a slide with its two
+  // legends), or Colibrí's Switch (a rounded toggle, its label read but not shown, as Deck's, and the legend of the
+  // state it is in shown beside it).
+  // The same props as Deck's SlideSwitch, and `change` with the new state. Colibrí's is fetched only
+  // once the look is Colibrí. See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { model?: boolean | ""; label?: string; offLegend?: string; onLegend?: string; disabled?: boolean | "" }
+
+  const SlideSwitch = await import("../../theme/default/components/slide-switch.html")
+  const { preferences } = await import("../lib/preferences")
+
+  let Switch: unknown = null
+  const fetchSwitch = (wanted: boolean) => {
+    if (wanted && !Switch) void import("../../theme/colibri/components/switch.html").then((one) => (Switch = one))
+  }
+  $: colibri = preferences.look === "colibri"
+  $: fetchSwitch(colibri)
+  $: on = model === "" || model === true
+  const turned = (value: boolean) => $emit("change", value)
+</script>
+
+<span class="look-switch">
+  <Switch :if="colibri && Switch" quiet :label="label" :hint="on ? onLegend : offLegend" :model="on" :disabled="disabled" @change="turned($event.detail)" />
+  <SlideSwitch :if="!colibri" :label="label" :offLegend="offLegend" :onLegend="onLegend" :model="model" :disabled="disabled" @change="turned($event.detail)" />
+</span>
+
+<style scoped>
+  .look-switch { display: contents; }
+</style>
