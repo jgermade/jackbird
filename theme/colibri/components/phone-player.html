@@ -37,7 +37,8 @@
   //
   // **What moves it** goes up as `view` with the view asked for: a tap on the song (cover or names)
   // asks for `details` (and, from the details, for `bar`); the grip, or pulling the panel up, for
-  // `queue`; pulling it down (the panel follows the finger until the song is back in its place),
+  // `queue`; pulling it down, from anywhere on it but the details (the panel follows the finger
+  // until the song is back in its place; the queue's rows scroll it first),
   // or the grip while open, for `bar`. A change of what it holds moves its height too. A pull is not a tap: the click that
   // ends it does nothing more. Other events: `toggle`, `previous`, `next`. `spectrum` is the levels'
   // source DotSpectrum reads (Deck's `readSpectrum`); it goes under 19rem of width (the names come
@@ -77,20 +78,27 @@
 
   const ask = (next: View) => $emit("view", next)
 
-  // Pulling the panel. From the bar, up past PULL asks for the queue. Open, down, the panel follows
-  // the finger: the song moves with it, back to its place in the bar. Above the song, the played
-  // songs scroll back into view first (the panel's top stays), then the top comes down with it,
-  // and the played ones slip under it again, so the song lands where the bar has it and the
-  // panel is the bar's height. Let go past a third of the way (or flicked down), it closes;
-  // short of it, it goes back.
+  // Pulling the panel. From the bar, up past PULL asks for the queue. Open, anywhere on it (the
+  // grip, the song, the queue's rows; not a row's own grip, which moves the row; not inside the
+  // details, which scroll), down, the panel follows the finger: the song moves with it, back to
+  // its place in the bar. Above the song, the played songs scroll back into view first (the
+  // panel's top stays), then the top comes down with it, and at the end slips over the played
+  // ones again, so the song lands where the bar has it and the panel is the bar's height. Let
+  // go with the top down past CLOSE (or flicked down), it closes; less, the top goes back up.
+  // Up, or down while only scrolling, the queue scrolls, and coasts on when let go.
   const PULL = 24
+  const CLOSE = 48
   let pulled = false
   let dragging = false
   let landed = false
   let tall = 0 // the panel's height last seen, to move from
+  let coast = 0 // the frame of a coasting list
   const ease = (t: number) => 1 - Math.pow(1 - t, 3)
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
+    const target = event.target as Element | null
+    if (target?.closest(".list .grip, .details")) return
+    cancelAnimationFrame(coast)
     const from = event.clientY
     pulled = false
     if (shown === "bar") {
@@ -117,6 +125,7 @@
     const at = $self(".song") as HTMLElement | null
     const handle = $self(".grip") as HTMLElement | null
     if (!root || !list || !at || !handle) return
+    const scrolls = shown === "queue"
     const style = getComputedStyle(root)
     const rim = parseFloat(style.borderTopWidth) || 0
     const top = rim + handle.offsetHeight // the song's top in the bar
@@ -124,22 +133,32 @@
     const box = root.getBoundingClientRect()
     const high = box.height
     const u0 = at.getBoundingClientRect().top - box.top
-    const q0 = shown === "queue" ? list.scrollTop : 0
+    const q0 = scrolls ? list.scrollTop : 0
     const most = u0 + q0 // the song's offset with every played song in view
     const way = high - bar + top - u0 // how far the song travels to its place
-    if (way <= 0) return
-    let by = 0
+    const room = scrolls ? list.scrollHeight - list.clientHeight : 0
+    const fall = way > 0 ? Math.max(1, (most - top) / way) : 1
+    let d = 0
     let last = from
     let lastAt = event.timeStamp
     let speed = 0
-    const place = (d: number) => {
-      d = Math.min(way, Math.max(0, d))
-      const u = Math.max(u0, Math.min(u0 + d, most, top + way - d))
-      root.style.height = `${high - u0 - d + u}px`
-      if (shown === "queue") list.scrollTop = most - u
+    // The panel `d` pixels into the pull (under 0: the queue scrolled on).
+    const place = (to: number): number => {
+      if (to < 0) {
+        root.style.height = ""
+        list.scrollTop = Math.min(room, q0 - to)
+        return 0
+      }
+      to = Math.min(Math.max(way, 0), to)
+      // The song's offset from the top: it rises as the played songs come back into view, and
+      // falls back to the bar's at the end, as the top slips over them.
+      const u = Math.min(u0 + to, most, top + (way - to) * fall)
+      root.style.height = `${high - u0 - to + u}px`
+      if (scrolls) list.scrollTop = most - u
+      return high - (high - u0 - to + u) // how far the top came down
     }
     const move = (moved: PointerEvent) => {
-      by = moved.clientY - from
+      const by = moved.clientY - from
       if (!pulled && Math.abs(by) > 6) {
         pulled = true
         dragging = true
@@ -149,36 +168,66 @@
       if (dt > 0) speed = (moved.clientY - last) / dt
       last = moved.clientY
       lastAt = moved.timeStamp
-      place(by)
+      d = scrolls ? by : Math.max(0, by)
+      place(d)
+    }
+    const glide = (d0: number, d1: number, end: () => void) => {
+      const span = still() ? 0 : 120 + 200 * Math.min(1, Math.abs(d1 - d0) / Math.max(way, 1))
+      const t0 = performance.now()
+      const step = (now: number) => {
+        const t = span ? Math.min(1, (now - t0) / span) : 1
+        place(d0 + (d1 - d0) * ease(t))
+        if (t < 1) return void requestAnimationFrame(step)
+        end()
+      }
+      requestAnimationFrame(step)
     }
     const done = () => {
       removeEventListener("pointermove", move)
       removeEventListener("pointerup", done)
       removeEventListener("pointercancel", done)
       if (!dragging) return
-      const d0 = Math.min(way, Math.max(0, by))
-      const closing = d0 > way / 3 || speed > 0.5
-      const d1 = closing ? way : 0
-      const span = still() ? 0 : 120 + 200 * Math.abs(d1 - d0) / way
-      const t0 = performance.now()
-      const step = (now: number) => {
-        const t = span ? Math.min(1, (now - t0) / span) : 1
-        place(d0 + (d1 - d0) * ease(t))
-        if (t < 1) return void requestAnimationFrame(step)
-        dragging = false
-        if (closing) {
+      if (performance.now() - lastAt > 80) speed = 0
+      const down = place(d)
+      if (down > CLOSE || (down > 0 && speed > 0.5)) {
+        glide(d, way, () => {
+          dragging = false
           landed = true
           ask("bar")
-        } else {
+        })
+      } else if (down > 0) {
+        // Back to where the top is up and every played song is in view.
+        glide(d, Math.max(0, most - u0), () => {
+          dragging = false
           root.style.height = ""
-          if (shown === "queue") list.scrollTop = q0
+        })
+      } else {
+        dragging = false
+        root.style.height = ""
+        if (!scrolls || still()) return
+        // The list coasts on, slowing, and stops at its ends.
+        let v = speed
+        let then = performance.now()
+        const roll = (now: number) => {
+          const dt = now - then
+          then = now
+          list.scrollTop -= v * dt
+          v *= Math.pow(0.95, dt / 16)
+          if (Math.abs(v) > 0.02 && list.scrollTop > 0 && list.scrollTop < room) coast = requestAnimationFrame(roll)
         }
+        coast = requestAnimationFrame(roll)
       }
-      requestAnimationFrame(step)
     }
     addEventListener("pointermove", move)
     addEventListener("pointerup", done)
     addEventListener("pointercancel", done)
+  }
+  // A click that ends a pull (on a row, the song, the grip) is not a click.
+  const swallow = (event: MouseEvent) => {
+    if (!pulled) return
+    pulled = false
+    event.stopPropagation()
+    event.preventDefault()
   }
   // A tap that ends a pull is not a tap.
   const tapped = (): boolean => {
@@ -252,16 +301,19 @@
     seen.disconnect()
     for (const part of $$self(".song, .played, .queue, .details-in, .actions")) seen.observe(part as Element)
   }
-  requestAnimationFrame(() => watch())
+  requestAnimationFrame(() => {
+    watch()
+    ;($self(".phone-player") as HTMLElement | null)?.addEventListener("click", swallow, true)
+  })
   $destroyed(() => seen.disconnect())
 </script>
 
-<div class="phone-player" :class="`view-${shown} place-${place}`">
+<div class="phone-player" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
   <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
-          :aria-expanded="shown === 'queue' ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
+          :aria-expanded="shown === 'queue' ? 'true' : 'false'" @click="grip()"><i></i></button>
   <div class="list">
     <div :if="shown === 'queue'" class="played"><slot.played></slot.played></div>
-    <div class="song" @pointerdown="pull($event)">
+    <div class="song">
       <button type="button" class="open" :aria-label="shown === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
               :aria-expanded="shown === 'details' ? 'true' : 'false'" @click="song()">
         <Cover :src="cover" :name="title" />
@@ -303,6 +355,9 @@
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
     transition: background-color .3s ease;
+    /* A surface pulled and scrolled by hand: a drag does not select its text. */
+    user-select: none;
+    -webkit-user-select: none;
   }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
@@ -317,7 +372,7 @@
   /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
      whole; the details scroll between the song and their keys. */
   .list { min-height: 0; }
-  .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overscroll-behavior: contain; }
+  .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
   .view-details .list { display: flex; flex-direction: column; min-height: var(--phone-queue-height, 60vh); max-height: var(--phone-details-height, 80vh); }
   .played { padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
