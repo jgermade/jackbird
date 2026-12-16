@@ -1,26 +1,27 @@
-<script :setup="{ label = '', flying = false }: Props" lang="ts">
+<script :setup="{ label = '', flying = false, source = null }: Props" lang="ts">
   // The hummingbird behind Colibrí's screens: square pixels, as a display's dots, drawn for
   // jackbird (no image traced). It fills its box's width and keeps its shape; its colour is the
   // `--mm-bird` token, faint on the ground, so it stays behind what is read. Decorative unless a
   // `label` is given.
   //
-  //   <span class="bird"><Hummingbird :flying="playing" /></span>
+  //   <span class="bird"><Hummingbird :flying="playing" :source="spectrum" /></span>
   //
-  // `flying` (while music plays): its wing beats in three frames, up, level, down and back, as
-  // fast as a screen shows it: a frame each, 15 beats a second at 60 Hz, a giant hummingbird's
-  // (most beat 50 to 80 times, which no screen draws). As an eye sees a real one, the wing is a
-  // blur: the frames not shown stay faint, so the beat is a fan that shimmers. Its body holds still
-  // as a real one's does, and now and then it darts elsewhere, a few pixels in a jump, and holds
-  // there. Still, the wing is up. Both scale `--mm-duration-slow`, so
-  // reduced motion stills it.
+  // `flying` (while music plays): its wing beats in three frames, up, level, down and back, each
+  // frame a screen's, always fast and faster as the music is louder: 9 beats a second in silence
+  // to 15 at its loudest (a hummingbird beats 10 to 80; a 60 Hz screen shows 15 at most). The
+  // loudness is the low bands' of `source(8)`, the spectrum's own (levels 0 to 1, or null). As an
+  // eye sees a real one, the wing is a blur: the frames not shown stay faint. Its body holds
+  // still, as a real one's does, and every 10 to 30 seconds it darts to another place in the top
+  // of what holds its box (the nearest positioned box around that box), near its own height, on its
+  // own pixels' grid, and hovers there. Still, the wing is up and it stays where it is. Under reduced motion it
+  // neither beats nor darts.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { label?: string; flying?: boolean | "" }
+  type Props = { label?: string; flying?: boolean | ""; source?: ((bands: number) => number[] | null) | null }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
-  $: isFlying = flag(flying)
 
   // Hovering, facing left: the beak, the head, the body, the forked tail; the wing apart, in
   // three frames over the same grid. It darts outside its box (`overflow: visible`).
@@ -88,41 +89,99 @@
   const pixelsOf = (rows: string[]) => rows.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
   const BODY_PIXELS = pixelsOf(BODY)
   const FRAMES = (Object.keys(WINGS) as (keyof typeof WINGS)[]).map((id) => ({ id, pixels: pixelsOf(WINGS[id]) }))
+
+  // The flight's state lives in this closure, not in the component's store (written every frame).
+  const flight = (() => {
+    const BEATS = ["up", "level", "down", "level"]
+    let frame = 0
+    let timer = 0
+    let last = 0
+    let phase = 0
+    let at = { x: 0, y: 0 }
+    const bird = (): SVGSVGElement | null => $self("svg") as SVGSVGElement | null
+    const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+    // How loud the music is now: its low bands, where its beat is.
+    const loudness = (): number => {
+      const levels = source ? source(8) : null
+      if (!levels || levels.length === 0) return 0.5
+      const low = levels.slice(0, 3)
+      return Math.min(1, Math.max(0, low.reduce((sum, one) => sum + one, 0) / low.length))
+    }
+    const beat = (now: number) => {
+      const node = bird()
+      if (!node) return
+      const seconds = last ? Math.min(0.1, (now - last) / 1000) : 0
+      last = now
+      phase = (phase + seconds * (9 + 6 * loudness())) % 1
+      node.dataset.beat = BEATS[Math.floor(phase * BEATS.length)]
+      frame = requestAnimationFrame(beat)
+    }
+    // Another place in the top of what holds its box, on its own pixels' grid, a jump at least a
+    // sixth of its width away.
+    const dart = () => {
+      const node = bird()
+      const own = node?.parentElement
+      let holder: HTMLElement | null = own ?? null
+      while (holder && getComputedStyle(holder).position === "static") holder = holder.parentElement
+      const area = (holder?.offsetParent as HTMLElement | null) ?? holder?.parentElement ?? null
+      if (node && area) {
+        const box = node.getBoundingClientRect()
+        const room = area.getBoundingClientRect()
+        const home = { left: box.left - at.x, top: box.top - at.y, right: box.right - at.x, bottom: box.bottom - at.y }
+        const pixel = box.width / WIDTH
+        const left = room.left - home.left
+        const right = Math.max(left, room.right - home.right + box.width * 0.2)
+        // Up and down, near its own height: the top of a screen, not the foot of a long page.
+        const top = Math.max(room.top, home.top - box.height * 0.3) - home.top
+        const bottom = Math.max(top, Math.min(room.top + room.height * 0.4 - home.bottom, box.height * 0.6))
+        for (let tries = 0; tries < 6; tries++) {
+          const x = Math.round((left + Math.random() * (right - left)) / pixel) * pixel
+          const y = Math.round((top + Math.random() * (bottom - top)) / pixel) * pixel
+          if (Math.hypot(x - at.x, y - at.y) >= box.width / 6 || tries === 5) {
+            at = { x, y }
+            break
+          }
+        }
+        node.style.transform = `translate(${at.x}px, ${at.y}px)`
+      }
+      timer = window.setTimeout(dart, 10000 + Math.random() * 20000)
+    }
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      frame = 0
+      timer = 0
+      last = 0
+      const node = bird()
+      if (node) delete node.dataset.beat
+    }
+    // `on` is read where it is called, so the line that calls it wakes when `flying` changes.
+    const run = (on: boolean) => {
+      stop()
+      if (!on || still()) return
+      frame = requestAnimationFrame(beat)
+      timer = window.setTimeout(dart, 10000 + Math.random() * 20000)
+    }
+    return { run, stop }
+  })()
+
+  $destroyed(() => flight.stop())
+  $: flight.run(flag(flying))
 </script>
 
-<svg class="hummingbird" :class.flying="isFlying" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
-  <g class="dart">
-    <rect :each="pixel in BODY_PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
-    <g :each="frame in FRAMES" :key="frame.id" :class="`wing wing-${frame.id}`">
-      <rect :each="pixel in frame.pixels" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
-    </g>
+<svg class="hummingbird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
+  <rect :each="pixel in BODY_PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+  <g :each="frame in FRAMES" :key="frame.id" :class="`wing wing-${frame.id}`">
+    <rect :each="pixel in frame.pixels" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
   </g>
 </svg>
 
 <style scoped>
-  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); overflow: visible; --beat: calc(var(--mm-duration-slow) / 4.8); --dart: calc(var(--mm-duration-slow) * 40); }
+  /* A dart: quick off, slowing into the new place, as a hummingbird stops dead to hover. */
+  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); overflow: visible; transition: transform calc(var(--mm-duration-slow) * 1.9) cubic-bezier(.2, .9, .1, 1); }
   .wing { opacity: 0; }
   .wing-up { opacity: 1; }
-  .flying .wing, .flying .dart { animation-iteration-count: infinite; animation-timing-function: linear; }
-  .flying .wing { animation-duration: var(--beat); }
-  .flying .wing-up { animation-name: wing-up; }
-  .flying .wing-level { animation-name: wing-level; }
-  .flying .wing-down { animation-name: wing-down; }
-  /* Up, level, down, level: each a quarter of the beat (a screen's frame), switched at once; the
-     frames not shown stay faint, the blur an eye sees. */
-  @keyframes wing-up { 0%, 24.9% { opacity: 1; } 25%, 100% { opacity: .35; } }
-  @keyframes wing-level { 0%, 24.9% { opacity: .35; } 25%, 49.9% { opacity: 1; } 50%, 74.9% { opacity: .35; } 75%, 100% { opacity: 1; } }
-  @keyframes wing-down { 0%, 49.9% { opacity: .35; } 50%, 74.9% { opacity: 1; } 75%, 100% { opacity: .35; } }
-  /* Its body still, as a real one's; every 12.8 s it darts three times, each a jump through one
-     pixel on the way (a screen's frame or two), and holds where it lands. */
-  .flying .dart { animation-name: bird-dart; animation-duration: var(--dart); }
-  @keyframes bird-dart {
-    0%, 30% { transform: translate(0, 0); }
-    30.1%, 30.3% { transform: translate(-1px, -1px); }
-    30.4%, 58% { transform: translate(-3px, -2px); }
-    58.1%, 58.3% { transform: translate(-1px, 0); }
-    58.4%, 84% { transform: translate(2px, 1px); }
-    84.1%, 84.3% { transform: translate(1px, 1px); }
-    84.4%, 100% { transform: translate(0, 0); }
-  }
+  /* Flying: the frame shown whole, the others faint, the blur an eye sees. */
+  .hummingbird[data-beat] .wing { opacity: .35; }
+  .hummingbird[data-beat="up"] .wing-up, .hummingbird[data-beat="level"] .wing-level, .hummingbird[data-beat="down"] .wing-down { opacity: 1; }
 </style>

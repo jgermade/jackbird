@@ -325,7 +325,7 @@
 </script>
 
 <header class="mast">
-  <span class="mast-bird"><Hummingbird :flying="!paused" /></span>
+  <span class="mast-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
   <div class="wrap mast-row">
     <div>
       <p class="mm-legend">jackbird's second theme</p>
@@ -553,7 +553,7 @@
               <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
               <IconKey :icon="ICONS.more" label="More" popup="menu" />
             </ScreenHeader>
-            <span class="phone-bird"><Hummingbird :flying="!paused" /></span>
+            <span class="phone-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
             <div class="phone-body"></div>
             <div class="phone-foot">
               <PhonePlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :position="position" :duration="DURATION"
@@ -630,7 +630,7 @@
     <div class="phones">
       <figure class="screen">
         <div class="device">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
             <IconKey :icon="ICONS.settings" label="Preferences" />
@@ -648,7 +648,7 @@
 
       <figure class="screen">
         <div class="device">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Search"></ScreenHeader>
           <div class="device-body search-body">
             <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="phoneQuery" :focusKey="searchFocus" @input="phoneQuery = $event.detail" @clear="phoneQuery = ''" />
@@ -692,7 +692,7 @@
 
       <figure class="screen">
         <div class="device" :class.queue-open="playerBar !== 'bar'">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
             <IconKey :icon="ICONS.settings" label="Preferences" />
@@ -759,7 +759,7 @@
 
       <figure class="screen">
         <div class="device" :class.queue-open="playerQueue !== 'bar'">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
             <IconKey :icon="ICONS.settings" label="Preferences" />
@@ -826,7 +826,7 @@
 
       <figure class="screen">
         <div class="device" :class.queue-open="playerDetails !== 'bar'">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
             <IconKey :icon="ICONS.settings" label="Preferences" />
@@ -893,7 +893,7 @@
 
       <figure class="screen">
         <div class="device">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Casa" eyebrow="Server" :backLabel="'Back'">
             <IconKey :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? 'As a list' : 'As a grid'" @click="grid = !grid" />
           </ScreenHeader>
@@ -913,7 +913,7 @@
 
       <figure class="screen">
         <div class="device">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Kind of Blue" eyebrow="Music › Miles Davis" :backLabel="'Back'">
             <IconKey :icon="ICONS.more" label="More" popup="menu" />
           </ScreenHeader>
@@ -933,7 +933,7 @@
 
       <figure class="screen">
         <div class="device">
-          <span class="device-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ScreenHeader title="Bitches Brew" eyebrow="Miles Davis" :backLabel="'Back'">
             <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
             <IconKey :icon="ICONS.more" label="More" popup="menu" />
@@ -952,7 +952,7 @@
 
     <figure class="screen">
       <div class="pip" :class.listed="pipListed">
-        <span class="pip-bird"><Hummingbird :flying="!paused" /></span>
+        <span class="pip-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
         <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
                     :liked="brewLiked" :listed="pipListed" :back="pipMode !== 'pip'" :onTop="pipMode === 'window' ? onTop : null"
                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @queue="pipListed = !pipListed" @onTop="onTop = !onTop">
@@ -993,7 +993,7 @@
           </div>
         </aside>
         <main class="main">
-          <span class="main-bird"><Hummingbird :flying="!paused" /></span>
+          <span class="main-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
           <ArtistHead name="Miles Davis" :picture="COVERS.blue" :facts="['22 albums', '214 songs', '1955–1991', 'Jazz']" :liked="davisLiked"
                       :labels="{ eyebrow: 'Artist', play: 'Play all', like: 'Like', more: 'More' }" @like="davisLiked = !davisLiked" />
           <div class="main-albums">
@@ -1063,7 +1063,7 @@
     </div>
     <div class="grid-2">
       <div :each="tone in TONES" :key="tone.id" class="tone glass-stage" :data-tone="tone.id">
-        <span class="stage-bird"><Hummingbird :flying="!paused" /></span>
+        <span class="stage-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
         <div class="glass-card">
           <span class="mm-legend">Now playing</span>
           <strong>So What</strong>
