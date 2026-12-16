@@ -157,9 +157,8 @@ back to desktop. Not to be confused with the **phone player**, the mobile layout
 panel above the tab bar.
 
 ### Phone player
-The mobile layout's panel above the tab bar, in three views of the same pieces: the **bar**
-(cover, names, spectrum, transport, progress), the **queue** (dropped up: the song at the top,
-the played songs above, the next ones below) and the **full player** (up to the top of the screen,
-the tab bar kept and the transport in the bar's place: the cover large, the seek bar, shuffle and
-repeat, the queue and lyrics keys). Its pieces glide between
-views.
+The mobile layout's panel above the tab bar, in three views whose song (cover, names, spectrum,
+transport, progress) never changes: the **bar**; the **queue** (dropped up: the song at the top,
+the played songs above, the next ones below); and the **song's details** (grown to the top, the
+song kept where it was, above it ♥, lyrics, queue, the song's facts and the artist, on the cover a
+little out of focus). Not a full player: there is no second transport.

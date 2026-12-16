@@ -1,129 +1,96 @@
 <script :setup="{
   title = '',
   artist = '',
-  album = '',
   cover = '',
-  format = '',
-  liked = null,
   playing = false,
-  shuffle = false,
-  repeat = 'off',
   position = 0,
   duration = 0,
   spectrum = null,
-  lyrics = false,
   place = 'bar',
   view = 'bar',
   labels = {}
 }: Props" lang="ts">
-  // The phone's player, in its three views: one panel whose pieces move to their places as it opens,
-  // so the player, the queue and the full player are the same thing.
+  // The phone's player, in three views of one panel. Its content (the song: the cover, the title
+  // over the artist, a spectrum of dots, previous, play or pause (the large orange key) and next, the
+  // progress under the names) never changes, and what opens with it is all that differs.
   // - `bar`: across the bottom of the screen (over the tab bar, `place` bar, or alone on the edge,
-  //   `place` edge, clear of the home indicator): a grip, the cover, the title over the artist, a
-  //   spectrum of dots, previous, play or pause (the large orange key) and next, the progress under
-  //   the names. Its ground is the thinner glass, blurred: the screen shows through.
-  // - `queue`: it drops up, opaque: the song rises to the top, where it stands in the queue, the
-  //   next songs (the slot) open under it and the played ones (`<template :slot.played>`) are above
-  //   it, scrolled past until the list is scrolled back. As tall as `--phone-queue-height` (60vh).
-  // - `full`: it rises to the top of the screen and stays where it was at the bottom, over the tab
-  //   bar, which stays too: the transport keeps the bar's place (shuffle and repeat join it), and
-  //   above it come ⌄, "Playing from" the album, ⋮; the cover as wide as the screen, the ground
-  //   washed with its colours; the title large over the artist, ♥; the format as a chip; the seek
-  //   bar between the time gone and the time left; the queue, the spectrum across, the lyrics (when
-  //   there are any). Its height is `--phone-full-height`, else all its box gives it (its owner lets
-  //   it grow to the top: the demo's foot does).
-  // Between views each piece (the cover, the names, the spectrum, the progress, the keys) glides
-  // from where it was to where it goes, and the panel grows or shrinks; none of it under reduced
-  // motion.
+  //   `place` edge, clear of the home indicator), crowned by a grip. Its ground is the thinner glass,
+  //   blurred: the screen shows through.
+  // - `queue`: dropped up, opaque, as tall as `--phone-queue-height` (60vh): the next songs (the
+  //   slot) under the song, the played ones (`<template :slot.played>`) above it, scrolled past
+  //   until the list is scrolled back.
+  // - `details`: the song's details, grown to the top of its box (`--phone-details-height`, else
+  //   all of it; its owner lets it grow, the tab bar kept under it): the song stays where it was,
+  //   its keys too, and above it `<template :slot.details>` (its owner's: ♥, the lyrics, the queue,
+  //   the song's facts, the artist), on the
+  //   cover itself, a little out of focus under a glass that keeps the text readable. Not a second
+  //   player: the transport stays the song's.
+  // Between views only the panel's height moves (and what opens fades in): to the queue the song
+  // rides up with the panel's top edge; to the details it stays put. None of it under reduced motion.
   //
-  //   <PhonePlayer :title="now.title" :artist="now.artist" :album="now.album" :cover="now.cover" :format="now.format"
-  //               :liked="now.liked" :playing="playing" :shuffle="shuffle" :repeat="repeat" :position="at" :duration="length"
-  //               :spectrum="readSpectrum" :view="view" @view="view = $event.detail" @toggle="toggle()" @seek="seek($event.detail)">
+  //   <PhonePlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing" :position="at" :duration="length"
+  //               :spectrum="readSpectrum" :view="view" @view="view = $event.detail" @toggle="toggle()">
   //     <template :slot.played>…the played songs (QueueRow played)…</template>
+  //     <template :slot.details>…♥, the lyrics, the queue, the song's facts, the artist…</template>
   //     …the next songs (QueueRow)…
   //   </PhonePlayer>
   //
   // **What moves it** goes up as `view` with the view asked for: a tap on the song (cover or names)
-  // asks for `full`; the grip, or pulling the panel up, for `queue` (and down, or the grip again,
-  // back to `bar`); in the full player ⌄ or pulling it down asks for `bar`, its queue key for
-  // `queue`. A pull is not a tap: the click that ends it does nothing more. Other events: `toggle`,
-  // `previous`, `next`, `like` (when `liked` is given), `shuffle`, `repeat`, `seek` (seconds),
-  // `lyrics` (when `lyrics`), `more` (the click). `progress` is `position / duration`; `repeat` is
-  // `off`, `all` or `one`. `spectrum` is the levels' source DotSpectrum reads (Deck's
-  // `readSpectrum`); in the bar it goes under 19rem of width (the names come first). `labels` names
-  // the keys.
+  // asks for `details` (and, from the details, for `bar`); the grip, or pulling the panel up, for
+  // `queue`; pulling it down, or the grip while open, for `bar`. A pull is not a tap: the click that
+  // ends it does nothing more. Other events: `toggle`, `previous`, `next`. `spectrum` is the levels'
+  // source DotSpectrum reads (Deck's `readSpectrum`); it goes under 19rem of width (the names come
+  // first). `labels` names the keys (`{ open, close, play, pause, previous, next, queue, hideQueue }`).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type View = "bar" | "queue" | "full"
-  type Labels = Partial<Record<"open" | "close" | "from" | "more" | "like" | "play" | "pause" | "previous" | "next" | "shuffle" | "repeat" | "position" | "queue" | "hideQueue" | "lyrics", string>>
+  type View = "bar" | "queue" | "details"
+  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "queue" | "hideQueue", string>>
   type Props = {
     title?: string
     artist?: string
-    album?: string
     cover?: string
-    format?: string
-    liked?: boolean | "" | null
     playing?: boolean | ""
-    shuffle?: boolean | ""
-    repeat?: "off" | "all" | "one"
     position?: number
     duration?: number
     spectrum?: ((bands: number) => number[] | null) | null
-    lyrics?: boolean | ""
     place?: "bar" | "edge"
     view?: View
     labels?: Labels
   }
 
-  const Chip = await import("./chip.html")
   const Cover = await import("./cover.html")
   const DotSpectrum = await import("./dot-spectrum.html")
   const IconKey = await import("./icon-key.html")
-  const Slider = await import("./slider.html")
   const { ICONS } = await import("../icons")
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   const say = (key: keyof Labels, english: string): string => labels[key] ?? english
   $: isPlaying = flag(playing)
-  $: likes = liked !== null && liked !== undefined
-  $: hasLyrics = flag(lyrics)
   $: share = Number(duration) > 0 ? Math.min(100, Math.max(0, (Number(position) / Number(duration)) * 100)) : 0
-  $: left = Math.max(0, Number(duration) - Number(position))
-  const time = (seconds: number): string => {
-    const whole = Math.max(0, Math.floor(Number(seconds) || 0))
-    const hours = Math.floor(whole / 3600)
-    const minutes = Math.floor((whole % 3600) / 60)
-    const rest = String(whole % 60).padStart(2, "0")
-    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`
-  }
 
-  // The view drawn: it follows `view`, a step behind, so the pieces can be measured where they
-  // were before they move.
-  let shown: View = view === "queue" || view === "full" ? view : "bar"
-  $: isFull = shown === "full"
-  $: isQueue = shown === "queue"
+  // The view drawn: it follows `view`, a step behind, so the panel can be measured before it moves.
+  let shown: View = view === "queue" || view === "details" ? view : "bar"
+  $: isOpen = shown !== "bar"
 
   const ask = (next: View) => $emit("view", next)
 
-  // Pulling the panel: up past PULL from the bar asks for the queue; down past it, from the queue or
-  // the full player, for the bar. A pull on the seek bar is the seek bar's.
+  // Pulling the panel: up past PULL from the bar asks for the queue; down past it, open, for the bar.
+  // A pull inside the open list is the list's scroll.
   const PULL = 24
   let pulled = false
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
-    if ((event.target as Element | null)?.closest("input")) return
     const from = event.clientY
-    const reach = shown === "full" ? PULL * 2 : PULL
     pulled = false
     const move = (moved: PointerEvent) => {
       const by = moved.clientY - from
       if (Math.abs(by) > 6) pulled = true
-      if (by < -reach && shown === "bar") {
+      if (by < -PULL && shown === "bar") {
         ask("queue")
         done()
-      } else if (by > reach && shown !== "bar") {
+      } else if (by > PULL && shown !== "bar") {
         ask("bar")
         done()
       }
@@ -144,24 +111,14 @@
     return false
   }
   const song = () => {
-    if (tapped() && shown !== "full") ask("full")
+    if (tapped()) ask(shown === "details" ? "bar" : "details")
   }
   const grip = () => {
     if (tapped()) ask(shown === "bar" ? "queue" : "bar")
   }
 
-  // The pieces that glide between views, by class.
-  const MOVING = ["frame", "names", "spectrum", "seek", "keys"]
   const GLIDE = { duration: 350, easing: "cubic-bezier(.2, .8, .2, 1)" }
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
-  const measure = (): Record<string, DOMRect> => {
-    const found: Record<string, DOMRect> = {}
-    for (const name of MOVING) {
-      const piece = $self(`.song .${name}`) as HTMLElement | null
-      if (piece && piece.offsetParent) found[name] = piece.getBoundingClientRect()
-    }
-    return found
-  }
   // Waits until the panel draws `next` (jq79 may patch at once, at the next microtask or frame).
   const drawn = async (root: HTMLElement, next: View) => {
     if (root.classList.contains(`view-${next}`)) return
@@ -169,106 +126,67 @@
     if (root.classList.contains(`view-${next}`)) return
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
   }
-  // Open on the queue, the list starts at the song playing: the played ones above it scrolled past.
+  // On the queue, the list starts at the song playing: the played ones above it scrolled past.
   const toSong = () => {
     const list = $self(".list") as HTMLElement | null
     const at = $self(".song") as HTMLElement | null
     if (list && at && shown === "queue") list.scrollTop = at.offsetTop - list.offsetTop
   }
   const go = async (next: View) => {
-    if (next !== "bar" && next !== "queue" && next !== "full") next = "bar"
+    if (next !== "bar" && next !== "queue" && next !== "details") next = "bar"
     if (next === shown) {
-      // Drawn on the queue from the start: once there, the list starts at the song.
       requestAnimationFrame(() => toSong())
       return
     }
     const root = $self(".phone-player") as HTMLElement | null
-    if (!root || still()) {
-      shown = next
-      if (root) await drawn(root, next)
-      toSong()
-      return
-    }
-    const from = measure()
-    const fromHeight = root.getBoundingClientRect().height
+    const fromHeight = root?.getBoundingClientRect().height ?? 0
     shown = next
+    if (!root) return
     await drawn(root, next)
     toSong()
-    const to = measure()
-    const toHeight = root.getBoundingClientRect().height
-    root.animate({ height: [`${fromHeight}px`, `${toHeight}px`] }, GLIDE)
-    for (const name of MOVING) {
-      const piece = $self(`.song .${name}`) as HTMLElement | null
-      const was = from[name]
-      const is = to[name]
-      if (!piece || !is || !is.width || !is.height) continue
-      if (!was || !was.width || !was.height) {
-        piece.animate({ opacity: [0, 1] }, GLIDE)
-        continue
-      }
-      // Text is scaled evenly (by its height), the rest to its box.
-      const sy = was.height / is.height
-      const sx = name === "names" || name === "keys" ? sy : was.width / is.width
-      const transform = `translate(${was.left - is.left}px, ${was.top - is.top}px) scale(${sx}, ${sy})`
-      piece.animate([{ transformOrigin: "0 0", transform }, { transformOrigin: "0 0", transform: "none" }], GLIDE)
-    }
-    // What only one view has (the full player's head, ♥, chip, foot keys; the lists) fades in.
-    for (const extra of $$self(".phone-player > .head, .song > .like, .song > .format, .song > .foot-key, .played, .queue")) {
-      if ((extra as HTMLElement).offsetParent) (extra as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 120, fill: "backwards" })
+    if (still()) return
+    // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
+    root.animate({ height: [`${fromHeight}px`, `${root.getBoundingClientRect().height}px`] }, GLIDE)
+    for (const opened of $$self(".played, .queue, .details, .backdrop")) {
+      ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
   }
   $: go(view)
 </script>
 
 <div class="phone-player" :class="`view-${shown} place-${place}`">
-  <img :if="isFull && cover" class="wash" :src="cover" alt="" aria-hidden="true" />
-  <button :if="!isFull" type="button" class="grip" :aria-label="isQueue ? say('hideQueue', 'Hide the queue') : say('queue', 'Show the queue')"
-          :aria-expanded="isQueue ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
-  <header :if="isFull" class="head" @pointerdown="pull($event)">
-    <IconKey :icon="ICONS.down" :label="say('close', 'Close the player')" @click="tapped() && ask('bar')" />
-    <span class="from">
-      <span class="eyebrow">{{ say('from', 'Playing from') }}</span>
-      <span class="album">{{ album }}</span>
-    </span>
-    <IconKey :icon="ICONS.more" :label="say('more', 'More')" popup="menu" @click="$emit('more', $event.detail)" />
-  </header>
+  <span :if="shown === 'details' && cover" class="backdrop" aria-hidden="true"><img :src="cover" alt="" /></span>
+  <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
+          :aria-expanded="shown === 'queue' ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
   <div class="list">
-    <div :if="isQueue" class="played"><slot.played></slot.played></div>
+    <div :if="shown === 'queue'" class="played"><slot.played></slot.played></div>
+    <div :if="shown === 'details'" class="details"><slot.details></slot.details></div>
     <div class="song" @pointerdown="pull($event)">
-      <button type="button" class="art" :aria-label="isFull ? null : say('open', 'Open the player')" :tabindex="isFull ? -1 : null" @click="song()">
-        <span class="frame"><Cover :src="cover" :name="album || title" :size="isFull ? 'fill' : 'md'" /></span>
+      <button type="button" class="open" :aria-label="shown === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
+              :aria-expanded="shown === 'details' ? 'true' : 'false'" @click="song()">
+        <Cover :src="cover" :name="title" />
+        <span class="names">
+          <span class="title">{{ title }}</span>
+          <span class="artist">{{ artist }}</span>
+        </span>
       </button>
-      <span class="names" @click="song()">
-        <span class="title">{{ title }}</span>
-        <span class="artist">{{ artist }}</span>
-      </span>
-      <span :if="isFull && likes" class="like"><IconKey :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
-      <span :if="isFull && format" class="format"><Chip>{{ format }}</Chip></span>
-      <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" :bands="isFull ? 24 : 8" :rows="isFull ? 5 : 6" /></span>
-      <span class="seek">
-        <span :if="!isFull" class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
-        <Slider :if="isFull" :model="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" />
-        <span :if="isFull" class="times"><span>{{ time(position) }}</span><span>−{{ time(left) }}</span></span>
-      </span>
+      <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" /></span>
       <span class="keys">
-        <IconKey :if="isFull" :icon="ICONS.shuffle" :label="say('shuffle', 'Shuffle')" :pressed="flag(shuffle)" @click="$emit('shuffle')" />
-        <IconKey :icon="ICONS.previous" filled :size="isFull ? 'lg' : 'md'" :label="say('previous', 'Previous')" @click="$emit('previous')" />
+        <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
         <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
-        <IconKey :icon="ICONS.next" filled :size="isFull ? 'lg' : 'md'" :label="say('next', 'Next')" @click="$emit('next')" />
-        <span :if="isFull" class="repeat"><IconKey :icon="ICONS.repeat" :label="say('repeat', 'Repeat')" :pressed="repeat !== 'off'" @click="$emit('repeat')" /><b :if="repeat === 'one'" aria-hidden="true">1</b></span>
+        <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
       </span>
-      <span :if="isFull" class="foot-key queue-key"><IconKey :icon="ICONS.queue" :label="say('queue', 'Show the queue')" @click="ask('queue')" /></span>
-      <span :if="isFull" class="foot-key lyrics-key"><IconKey :if="hasLyrics" :icon="ICONS.lyrics" :label="say('lyrics', 'Lyrics')" @click="$emit('lyrics')" /></span>
+      <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
     </div>
-    <div :if="isQueue" class="queue"><slot></slot></div>
+    <div :if="shown === 'queue'" class="queue"><slot></slot></div>
   </div>
 </div>
 
 <style scoped>
   .phone-player {
     position: relative;
-    /* In a box taller than it (its owner's, while it grows to the full player), it sits at the
-       bottom: only the full view takes the whole height. */
+    /* In a box taller than it (its owner's, while it grows to the details), it sits at the
+       bottom: only the details take the whole height. */
     align-self: end;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -283,90 +201,55 @@
     -webkit-backdrop-filter: blur(var(--mm-glass-blur));
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
-    transition: background-color .3s ease, border-radius .3s ease;
+    transition: background-color .3s ease;
   }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
   .view-queue { background: var(--mm-surface); }
-  .view-full {
-    height: var(--phone-full-height, 100%);
-    padding-top: max(var(--mm-space-3), env(safe-area-inset-top));
-    border-color: transparent;
-    border-radius: 0;
-    background: var(--mm-ground);
-    box-shadow: none;
-  }
-  /* The cover's colours washed over the full player's ground, far out of focus. */
-  .wash { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(calc(var(--mm-glass-blur) * 3)); opacity: .35; pointer-events: none; }
-  .phone-player > :not(.wash) { position: relative; }
+  .view-details { height: var(--phone-details-height, 100%); background: var(--mm-surface); }
 
-  /* The grip: the line that says it can be pulled up. */
+  /* The details' ground: the cover, a little out of focus, under the glass. */
+  .backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .backdrop img { position: absolute; inset: -5%; width: 110%; height: 110%; object-fit: cover; filter: blur(calc(var(--mm-glass-blur) / 3)); }
+  .backdrop::after { content: ""; position: absolute; inset: 0; background: var(--mm-glass-thin); }
+  .phone-player > :not(.backdrop) { position: relative; }
+
+  /* The grip: the line that says it can be pulled. */
   .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
   .grip i { width: 2.25rem; height: .25rem; border-radius: var(--mm-radius-full); background: var(--mm-fg-subtle); opacity: .5; }
   .grip:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; border-radius: var(--mm-radius-md); }
 
-  .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-2); margin: 0 calc(var(--mm-space-2) * -1) var(--mm-space-4); touch-action: none; }
-  .from { display: grid; min-width: 0; text-align: center; }
-  .eyebrow { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); text-transform: uppercase; letter-spacing: .06em; }
-  .album { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--mm-weight-bold); font-size: var(--mm-text-sm); }
-
-  /* The list: the played songs, the song, the next ones; it scrolls in the queue alone. */
+  /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
+     whole; the details scroll above the song, which keeps its place. */
   .list { min-height: 0; }
   .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overscroll-behavior: contain; }
-  .view-full .list { display: grid; grid-template-rows: minmax(0, 1fr); }
+  .view-details .list { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
   .played { padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
+  .details { margin-bottom: var(--mm-space-3); overflow: auto; overscroll-behavior: contain; }
 
-  /* The song: one set of pieces, placed by the view. */
   .song {
     display: grid;
-    grid-template-columns: 3rem minmax(0, 1fr) auto auto;
-    grid-template-areas: "art names spectrum keys" "art seek seek seek";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
     align-items: center;
-    column-gap: var(--mm-space-3);
+    column-gap: var(--mm-space-2);
     row-gap: var(--mm-space-1);
     touch-action: none;
   }
-  .view-full .song {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: minmax(0, 1fr) auto auto auto auto auto;
-    grid-template-areas: "art art art" "names names like" "format format format" "seek seek seek" "queue spectrum lyrics" "keys keys keys";
-    row-gap: var(--mm-space-4);
-    min-height: 0;
-  }
-  .art { grid-area: art; display: block; width: 3rem; padding: 0; border: 0; border-radius: var(--mm-radius-md); background: transparent; cursor: pointer; }
-  .art:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
-  .frame { display: block; width: 3rem; border-radius: var(--mm-radius-md); }
-  /* Full, the cover as wide as the screen, square, shrinking to the room left on a short one: its
-     cell is a size container, the frame the smaller of its sides. */
-  .view-full .art { display: grid; place-items: center; width: 100%; height: 100%; container-type: size; cursor: default; }
-  .view-full .frame { width: min(100cqw, 100cqh); border-radius: var(--mm-radius-lg); box-shadow: var(--mm-shadow-lg); }
-  .names { grid-area: names; display: grid; min-width: 0; cursor: pointer; }
-  .view-full .names { gap: .125rem; cursor: default; }
+  .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
+  .names { display: grid; min-width: 0; }
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .view-full .title { font-size: var(--mm-text-2xl); }
-  .view-full .artist { font-size: var(--mm-text-lg); }
-  .like { grid-area: like; }
-  .format { grid-area: format; display: flex; }
-
-  .spectrum { grid-area: spectrum; width: 2.75rem; height: 1.75rem; --unlit-alpha: .4; }
-  .view-full .spectrum { width: auto; }
-  /* On a narrow phone the bar's names come before its spectrum, which goes. */
-  @container (max-width: 19rem) { .view-bar .spectrum, .view-queue .spectrum { display: none; } }
-
-  .seek { grid-area: seek; display: grid; gap: var(--mm-space-1); }
-  .progress { height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); pointer-events: none; }
+  .spectrum { grid-row: 1; grid-column: 2; width: 2.75rem; height: 1.75rem; }
+  .keys { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: var(--mm-space-1); }
+  /* Under the names, from where they start (past the cover, 3rem, and the gap) to the keys' end. */
+  .progress { grid-row: 2; grid-column: 1 / -1; margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
-  .times { display: flex; justify-content: space-between; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-variant-numeric: tabular-nums; }
-
-  .keys { grid-area: keys; display: flex; align-items: center; gap: var(--mm-space-1); }
-  .view-full .keys { justify-content: space-between; }
-  .repeat { position: relative; display: inline-grid; }
-  .repeat b { position: absolute; top: .125rem; right: .125rem; display: grid; place-items: center; width: .75rem; height: .75rem; border-radius: var(--mm-radius-full); background: var(--mm-accent); color: var(--mm-on-accent-key); font: 700 .5rem / 1 var(--mm-font-sans); pointer-events: none; }
-  .queue-key { grid-area: queue; }
-  .lyrics-key { grid-area: lyrics; min-width: var(--mm-control-md); }
+  /* On a narrow phone the names come before the spectrum, which goes. */
+  @container (max-width: 19rem) { .spectrum { display: none; } }
 
   @media (prefers-reduced-motion: reduce) { .phone-player { transition: none; } }
 </style>

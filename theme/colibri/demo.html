@@ -172,13 +172,14 @@
     ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew })),
     ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue }))
   ]
-  // The phone player's view on each of the three phones that show it: bar, queue, full.
+  // The phone player's view on each of the three phones that show it: bar, queue, details.
   let playerBar: string = "bar"
   let playerQueue: string = "queue"
-  let playerFull: string = "full"
+  let playerDetails: string = "details"
+  let lyricsShown: boolean = false
   $: playerBarPlace = playerBar === "queue" ? "queue" : "mine"
   $: playerQueuePlace = playerQueue === "queue" ? "queue" : "mine"
-  $: playerFullPlace = playerFull === "queue" ? "queue" : "mine"
+  $: playerDetailsPlace = playerDetails === "queue" ? "queue" : "mine"
   const PLACES = [
     { id: "mine", label: "My music", icon: ICONS.library },
     { id: "lists", label: "Lists", icon: ICONS.lists },
@@ -604,11 +605,38 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
           <span class="device-scrim" @click="playerBar = 'bar'"></span>
-          <div class="device-foot" :class.full="playerBar === 'full'">
-            <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
-                         :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
-                         :view="playerBar" @view="playerBar = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
-                         @shuffle="shuffle = !shuffle" @repeat="nextRepeat()" @seek="position = $event.detail">
+          <div class="device-foot" :class.details="playerBar === 'details'">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerBar" @view="playerBar = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div class="details-body">
+                  <div class="details-keys">
+                    <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                    <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                    <IconKey :icon="ICONS.queue" label="Queue" @click="playerBar = 'queue'" />
+                  </div>
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                  <section class="details-part">
+                    <h3>Lyrics</h3>
+                    <p :if="lyricsShown">Spanish Key is instrumental: there are no words to show.</p>
+                    <span :if="!lyricsShown" class="details-start"><Chip button @click="lyricsShown = true">Show the lyrics</Chip></span>
+                  </section>
+                </div>
+              </template>
               <template :slot.played>
                 <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
                 <div class="tracks">
@@ -629,7 +657,7 @@
             </div>
           </div>
         </div>
-        <figcaption class="mm-legend">The phone player · a grip crowns it: pull it up (or the grip, or the Queue tab) for the queue; a tap on the song for the full player</figcaption>
+        <figcaption class="mm-legend">The phone player · a grip crowns it: pull it up (or the grip, or the Queue tab) for the queue; a tap on the song for its details</figcaption>
       </figure>
 
       <figure class="screen">
@@ -643,11 +671,38 @@
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
           <span class="device-scrim" @click="playerQueue = 'bar'"></span>
-          <div class="device-foot" :class.full="playerQueue === 'full'">
-            <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
-                         :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
-                         :view="playerQueue" @view="playerQueue = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
-                         @shuffle="shuffle = !shuffle" @repeat="nextRepeat()" @seek="position = $event.detail">
+          <div class="device-foot" :class.details="playerQueue === 'details'">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerQueue" @view="playerQueue = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div class="details-body">
+                  <div class="details-keys">
+                    <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                    <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                    <IconKey :icon="ICONS.queue" label="Queue" @click="playerQueue = 'queue'" />
+                  </div>
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                  <section class="details-part">
+                    <h3>Lyrics</h3>
+                    <p :if="lyricsShown">Spanish Key is instrumental: there are no words to show.</p>
+                    <span :if="!lyricsShown" class="details-start"><Chip button @click="lyricsShown = true">Show the lyrics</Chip></span>
+                  </section>
+                </div>
+              </template>
               <template :slot.played>
                 <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
                 <div class="tracks">
@@ -672,7 +727,7 @@
       </figure>
 
       <figure class="screen">
-        <div class="device" :class.queue-open="playerFull === 'queue'">
+        <div class="device" :class.queue-open="playerDetails === 'queue'">
           <span class="device-bird"><Hummingbird /></span>
           <ScreenHeader title="Catalogues">
             <IconKey :icon="ICONS.plus" label="Open a catalogue" />
@@ -681,12 +736,39 @@
           <div class="device-body stack">
             <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
           </div>
-          <span class="device-scrim" @click="playerFull = 'bar'"></span>
-          <div class="device-foot" :class.full="playerFull === 'full'">
-            <PhonePlayer title="Spanish Key" artist="Miles Davis" album="Bitches Brew" :cover="COVERS.brew" format="FLAC · 24-bit · 96 kHz" :liked="brewLiked"
-                         :playing="!paused" :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" lyrics
-                         :view="playerFull" @view="playerFull = $event.detail" @toggle="paused = !paused" @like="brewLiked = !brewLiked"
-                         @shuffle="shuffle = !shuffle" @repeat="nextRepeat()" @seek="position = $event.detail">
+          <span class="device-scrim" @click="playerDetails = 'bar'"></span>
+          <div class="device-foot" :class.details="playerDetails === 'details'">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerDetails" @view="playerDetails = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div class="details-body">
+                  <div class="details-keys">
+                    <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                    <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                    <IconKey :icon="ICONS.queue" label="Queue" @click="playerDetails = 'queue'" />
+                  </div>
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                  <section class="details-part">
+                    <h3>Lyrics</h3>
+                    <p :if="lyricsShown">Spanish Key is instrumental: there are no words to show.</p>
+                    <span :if="!lyricsShown" class="details-start"><Chip button @click="lyricsShown = true">Show the lyrics</Chip></span>
+                  </section>
+                </div>
+              </template>
               <template :slot.played>
                 <span class="queue-label">Played · {{ QUEUE_PLAYED.length }} songs</span>
                 <div class="tracks">
@@ -703,11 +785,11 @@
               </div>
             </PhonePlayer>
             <div class="device-tabs">
-              <TabBar label="jackbird" :items="PLACES" :model="playerFullPlace" @change="playerFull = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerFull = 'bar'" />
+              <TabBar label="jackbird" :items="PLACES" :model="playerDetailsPlace" @change="playerDetails = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerDetails = 'bar'" />
             </div>
           </div>
         </div>
-        <figcaption class="mm-legend">The full player · the same panel over the whole screen, its pieces moved: ⌄ or pulling down for the bar, its queue key for the queue</figcaption>
+        <figcaption class="mm-legend">The song's details · the same panel grown to the top, the song and its keys kept where they were, the details above them on the cover a little out of focus; the song, the grip or a pull down close them</figcaption>
       </figure>
 
       <figure class="screen">
@@ -933,10 +1015,20 @@
   .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
   .device.queue-open > .device-scrim { opacity: 1; pointer-events: auto; }
   .device { --phone-queue-height: 27rem; }
-  /* The full player grows to the top of the screen; the player's place and the tab bar stay. */
-  .device > .device-foot.full { top: 0; grid-template-rows: minmax(0, 1fr) auto; }
+  /* The details grow to the top of the screen; the tab bar stays. */
+  .device > .device-foot.details { top: 0; grid-template-rows: minmax(0, 1fr) auto; }
   .queue-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 0 var(--mm-space-1); }
   .queue-head .queue-label { flex: 1; margin: 0; }
+  .details-body { display: grid; gap: var(--mm-space-4); padding-bottom: var(--mm-space-3); }
+  .details-keys { display: flex; gap: var(--mm-space-2); }
+  .details-part { display: grid; gap: var(--mm-space-2); }
+  .details-part h3 { margin: 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .details-part p { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); line-height: 1.45; }
+  .details-part .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .details-start { justify-self: start; }
+  .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--mm-space-1) var(--mm-space-3); margin: 0; font-size: var(--mm-text-sm); }
+  .facts dt { color: var(--mm-fg-muted); }
+  .facts dd { margin: 0; color: var(--mm-fg); }
   .found { display: grid; align-content: start; gap: var(--mm-space-3); }
   .found h3 { margin: var(--mm-space-2) 0 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .found .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
