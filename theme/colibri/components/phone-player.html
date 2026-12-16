@@ -19,18 +19,19 @@
   // - `queue`: dropped up, opaque, as tall as `--phone-queue-height` (60vh): the next songs (the
   //   slot) under the song, the played ones (`<template :slot.played>`) above it, scrolled past
   //   until the list is scrolled back.
-  // - `details`: the song's details, grown to the top of its box (`--phone-details-height`, else
-  //   all of it; its owner lets it grow, the tab bar kept under it): the song stays where it was,
-  //   its keys too, and above it `<template :slot.details>` (its owner's: ♥, the lyrics, the queue,
-  //   the song's facts, the artist), on the queue's ground. Not a second player: the transport
-  //   stays the song's.
-  // Between views only the panel's height moves (and what opens fades in): to the queue the song
-  // rides up with the panel's top edge; to the details it stays put. None of it under reduced motion.
+  // - `details`: the song's details, dropped up as the queue is, opaque, only as tall as they need
+  //   (up to `--phone-details-height`, 80vh): the song rises to the top, its details under it
+  //   (`<template :slot.details>`: the song's facts, the artist, the lyrics; its owner's), scrolling
+  //   when they do not fit, and at the bottom, kept in view, its keys (`<template :slot.actions>`:
+  //   ♥, the lyrics, the queue). Not a second player: the transport stays the song's.
+  // Between views only the panel's height moves (and what opens fades in): the song, at its top,
+  // rides up with it. None of it under reduced motion.
   //
   //   <PhonePlayer :title="now.title" :artist="now.artist" :cover="now.cover" :playing="playing" :position="at" :duration="length"
   //               :spectrum="readSpectrum" :view="view" @view="view = $event.detail" @toggle="toggle()">
   //     <template :slot.played>…the played songs (QueueRow played)…</template>
-  //     <template :slot.details>…♥, the lyrics, the queue, the song's facts, the artist…</template>
+  //     <template :slot.details>…the song's facts, the artist, the lyrics…</template>
+  //     <template :slot.actions>…♥, the lyrics, the queue…</template>
   //     …the next songs (QueueRow)…
   //   </PhonePlayer>
   //
@@ -146,7 +147,7 @@
     if (still()) return
     // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
     root.animate({ height: [`${fromHeight}px`, `${root.getBoundingClientRect().height}px`] }, GLIDE)
-    for (const opened of $$self(".played, .queue, .details")) {
+    for (const opened of $$self(".played, .queue, .details, .actions")) {
       ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
   }
@@ -158,7 +159,6 @@
           :aria-expanded="shown === 'queue' ? 'true' : 'false'" @pointerdown="pull($event)" @click="grip()"><i></i></button>
   <div class="list">
     <div :if="shown === 'queue'" class="played"><slot.played></slot.played></div>
-    <div :if="shown === 'details'" class="details"><slot.details></slot.details></div>
     <div class="song" @pointerdown="pull($event)">
       <button type="button" class="open" :aria-label="shown === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
               :aria-expanded="shown === 'details' ? 'true' : 'false'" @click="song()">
@@ -177,14 +177,15 @@
       <span class="progress" aria-hidden="true"><b :style="`width: ${share}%`"></b></span>
     </div>
     <div :if="shown === 'queue'" class="queue"><slot></slot></div>
+    <div :if="shown === 'details'" class="details"><slot.details></slot.details></div>
+    <div :if="shown === 'details'" class="actions"><slot.actions></slot.actions></div>
   </div>
 </div>
 
 <style scoped>
   .phone-player {
     position: relative;
-    /* In a box taller than it (its owner's, while it grows to the details), it sits at the
-       bottom: only the details take the whole height. */
+    /* In a box taller than it, it sits at the bottom. */
     align-self: end;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -204,7 +205,7 @@
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
   .view-queue { background: var(--mm-surface); }
-  .view-details { height: var(--phone-details-height, 100%); background: var(--mm-surface); }
+  .view-details { background: var(--mm-surface); }
 
   /* The grip: the line that says it can be pulled. */
   .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
@@ -212,13 +213,14 @@
   .grip:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; border-radius: var(--mm-radius-md); }
 
   /* The list: the played songs, the song, then the next ones or the details. The queue scrolls
-     whole; the details scroll above the song, which keeps its place. */
+     whole; the details scroll between the song and their keys. */
   .list { min-height: 0; }
   .view-queue .list { max-height: var(--phone-queue-height, 60vh); overflow: auto; overscroll-behavior: contain; }
-  .view-details .list { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+  .view-details .list { display: flex; flex-direction: column; max-height: var(--phone-details-height, 80vh); }
   .played { padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
-  .details { margin-bottom: var(--mm-space-3); overflow: auto; overscroll-behavior: contain; }
+  .details { flex: 0 1 auto; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
+  .actions { flex: none; margin-top: var(--mm-space-3); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
 
   .song {
     display: grid;
