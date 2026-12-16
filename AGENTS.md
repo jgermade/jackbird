@@ -17,7 +17,7 @@ assets such as styles, fonts and images, and the texts' catalogues in `locales/`
 | `src/helpers/` | Pure TypeScript functions, ideally with no package dependencies. Every helper has a `.test.ts` beside it; coverage stays at 90% or more of lines, branches and functions. | `src/helpers/` |
 | `src/lib/` | Factories, services and stores (`$reactive`): the executors of the UI engine's effects (each source's reading and writing), the stores the engine's patches keep, and what only the web's interface does (the iPod, the samples, its own player). | `src/helpers/`, `src/lib/`, `src/lib/ui-engine/`, packages |
 | `src/lib/ui-engine/` | The bridge to the UI engine (`crates/ui-engine`): its WebAssembly build, or the desktop app's own process (`LibraryHost`); the mirror that puts its patches in the stores; the runner of its effects. Only `src/lib/` reaches it; views read the stores. | what `src/lib/` may |
-| `src/components/`, `theme/default/components/` | jq79 components that depend on no store: only on themselves and on helpers. | `src/helpers/`, components |
+| `src/components/`, `theme/default/components/`, `theme/colibri/components/` (with its `icons.ts` and `reorder.ts`) | jq79 components that depend on no store: only on themselves and on helpers. | `src/helpers/`, components |
 | `src/views/` | jq79 components that bring data (`src/lib/`) and components together. | all of the above but `src/lib/ui-engine/` |
 
 `npm test` runs the layer check, a type check of the helpers and their tests, the unit tests

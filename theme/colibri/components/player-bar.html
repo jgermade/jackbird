@@ -9,6 +9,7 @@
   position = 0,
   duration = 0,
   volume = 1,
+  fullscreen = true,
   side = 'none',
   lyricsShown = false,
   labels = {}
@@ -26,8 +27,9 @@
   // panel beside the page shows (`none`, `queue` or `details`), `lyricsShown` whether the details
   // are the lyrics: the queue and lyrics keys are pressed by them, as the phone player's. Events:
   // `open` (the cover or the names: the song's details), `toggle`, `previous`, `next`, `like`
-  // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1),
-  // `queue`, `lyrics`, `fullscreen`. `labels` holds the words for its keys (`{ open, close, play,
+  // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1;
+  // `:volume="null"` drops the slider, for a player without its own volume), `queue`, `lyrics`,
+  // `fullscreen` (`:fullscreen="false"` drops its key). `labels` holds the words for its keys (`{ open, close, play,
   // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
   // English when not given.
   //
@@ -45,7 +47,8 @@
     repeat?: "off" | "all" | "one"
     position?: number
     duration?: number
-    volume?: number
+    volume?: number | null
+    fullscreen?: boolean | ""
     side?: "none" | "queue" | "details"
     lyricsShown?: boolean | ""
     labels?: Labels
@@ -101,11 +104,11 @@
   <div class="side">
     <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="side === 'queue'" @click="$emit('queue')" />
     <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" :pressed="lyricsOn" @click="$emit('lyrics')" /></span>
-    <span class="volume wide-only">
+    <span :if="volume !== null && volume !== undefined" class="volume wide-only">
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
       <Slider :model="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
     </span>
-    <span class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
+    <span :if="flag(fullscreen)" class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
   </div>
 </div>
 

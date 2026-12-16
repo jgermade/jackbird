@@ -6,7 +6,8 @@
 // - lib/        may import helpers/, lib/ (lib/ui-engine/ too) and packages.
 // - lib/ui-engine/ (the engine's bridge, its mirror and the executor of its effects) may import
 //               what lib/ may; nothing but lib/ imports it: a view reads the stores it keeps.
-// - components/ (src/ and theme/default/) may import helpers/, components/
+// - components/ (src/, theme/default/ and Colibrí's components, icons and
+//               row dragging in theme/colibri/) may import helpers/, components/
 //               and the UI framework (jq79).
 // - views/      may import anything but lib/ui-engine/.
 //
@@ -31,6 +32,9 @@ const LAYERS = [
   ["lib", "src/lib/"],
   ["components", "src/components/"],
   ["components", "theme/default/components/"],
+  ["components", "theme/colibri/components/"],
+  ["components", "theme/colibri/icons"],
+  ["components", "theme/colibri/reorder"],
   ["views", "src/views/"]
 ];
 
@@ -72,7 +76,7 @@ function importsOf(text) {
 }
 
 const problems = [];
-const files = ["src", "theme/default"].flatMap((dir) => walk(join(root, dir)));
+const files = ["src", "theme/default", "theme/colibri"].flatMap((dir) => walk(join(root, dir)));
 
 for (const file of files) {
   const path = relative(root, file).split(sep).join("/");
