@@ -11,8 +11,8 @@
   // they are drawn by tokens alone, the same in both looks; `spectrum` is their source (EqBars').
   //
   // In a sheet whose songs can be selected (T3), `chosen` (true or false; null, the default, for
-  // a list without selection) puts a Check where the number is: shown on the row pointed at, chosen
-  // or with the focus, and always on a touch screen. A click on it emits `pick` with the native
+  // a list without selection) puts a Check around the number: shown on the row pointed at, chosen
+  // or with the focus, and always on a touch screen; chosen, the number white on its orange. A click on it emits `pick` with the native
   // event (its Shift key); Space on the row does too, Enter plays. `chosenLabel` is said after the
   // title while chosen ("selected"). `infoLabel` makes the length a key that emits `info` (the
   // song's details), `infoTitle` its tooltip (the codec). `found` marks the row a moment (a song
@@ -76,7 +76,7 @@
 <div class="track-row" :class.playing="isPlaying" :class.picks="picks" :class.chosen="isChosen" :class.found="flag(found)" role="button" tabindex="0"
      :aria-current="isPlaying ? 'true' : null" @click="click($event)" @keydown="key($event)">
   <span class="number">
-    <span :if="picks" class="pick"><Check :chosen="isChosen" @pick="pick($event.detail)" /></span>
+    <span :if="picks" class="pick"><Check bare :chosen="isChosen" @pick="pick($event.detail)" /></span>
     <span class="shown" aria-hidden="true">
       <EqBars :if="isPlaying" :active="!isPaused" :source="spectrum" />
       <span :else>{{ number }}</span>
@@ -128,20 +128,17 @@
   @media (hover: hover) { .info:hover { background: var(--mm-hover); color: var(--mm-fg); } }
   .info:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
   .slot { display: contents; line-height: 0; }
-  /* The number's place: the number (or the bars), and in a sheet that selects, the Check over it,
-     shown on the row pointed at, chosen or with the focus; always on a touch screen. */
+  /* The number's place: the number (or the bars), and in a sheet that selects, the Check around it
+     (the owner, 2026-12-16: the number inside the box), shown on the row pointed at, chosen or with
+     the focus; always on a touch screen. The number stays in the box (a box with no tick), white on
+     the orange once chosen (the owner, 2026-12-16). */
   .number { position: relative; min-height: 1.25rem; }
   .pick { position: absolute; inset: 0; display: none; place-items: center; }
+  .shown { position: relative; pointer-events: none; }
   .picks.chosen .pick, .picks:focus-visible .pick { display: grid; }
-  .picks.chosen .shown, .picks:focus-visible .shown { visibility: hidden; }
-  @media (hover: hover) {
-    .picks:hover .pick { display: grid; }
-    .picks:hover .shown { visibility: hidden; }
-  }
-  @media (hover: none) {
-    .picks .pick { display: grid; }
-    .picks .shown { visibility: hidden; }
-  }
+  .picks.chosen .shown { color: var(--mm-on-accent-key); font-weight: var(--mm-weight-medium); }
+  @media (hover: hover) { .picks:hover .pick { display: grid; } }
+  @media (hover: none) { .picks .pick { display: grid; } }
   /* Said, not seen: the row's state after its title. */
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chosen:not(.playing) { background: var(--mm-hover); }

@@ -1,4 +1,4 @@
-<script :setup="{ chosen = false, mixed = false, label = '' }: Props" lang="ts">
+<script :setup="{ chosen = false, mixed = false, label = '', bare = false }: Props" lang="ts">
   // The box that selects a song, or all of a disc's: a rounded square, the orange filled with a
   // white tick when chosen, with a dash when only some of what it stands for is. Colibrí's take on
   // Deck's SelectBox, with the same behaviour.
@@ -10,11 +10,12 @@
   // under it does not also hear it; nor does a double click. Without `label` it is hidden from
   // assistive technology and out of the tab order: the row says whether it is chosen. With one it
   // is a checkbox of its own (`aria-checked` true, false or mixed), toggled with Space or Enter.
+  // `bare` draws no tick: the box alone, for what the owner puts in it (TrackRow's number, in white).
   //
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md (T3).
 
-  type Props = { chosen?: boolean | ""; mixed?: boolean | ""; label?: string }
+  type Props = { chosen?: boolean | ""; mixed?: boolean | ""; label?: string; bare?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   const pick = (event: MouseEvent) => {
@@ -33,6 +34,7 @@
 
 <span class="check"
       :class.on="flag(chosen)"
+      :class.bare="flag(bare)"
       :class.mixed="!flag(chosen) && flag(mixed)"
       :role="label ? 'checkbox' : null"
       :aria-checked="label ? state() : null"
@@ -76,6 +78,7 @@
   @media (hover: hover) { .check:hover { border-color: var(--mm-accent); } }
   .on, .mixed { border-color: var(--mm-accent); background: var(--mm-accent); }
   .on::after { opacity: 1; }
+  .bare::after { display: none; }
   .mixed::after { width: .5rem; height: 0; border-width: 0 0 2px; transform: none; opacity: 1; }
   .check:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
 </style>

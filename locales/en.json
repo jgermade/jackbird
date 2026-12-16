@@ -1056,6 +1056,7 @@
   "colibri.lyrics": "Lyrics",
   "colibri.noLyrics": "This song's file holds no lyrics.",
   "colibri.edit": "Edit",
+  "colibri.selectAll": "Select all",
   "colibri.selected": "selected",
   "colibri.artist": "Artist",
   "colibri.upTo": "Back to {name}",

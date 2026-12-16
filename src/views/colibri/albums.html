@@ -343,31 +343,35 @@
 <section :else class="sheet">
   <div class="albums">
     <header class="head">
-      <nav class="trail" :aria-label="t('crumbs.label')">
-        <button :if="phone" type="button" class="back" :aria-label="t('library.title')" @click="toLibrary()">
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
-        </button>
-        <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
-        <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
-          <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
-          <span :else aria-current="location">{{ crumb.label }}</span>
-        </span>
-      </nav>
+      <!-- One line (the owner, 2026-12-16): the trail at the left, the sheet's keys at the right; its name
+           said, not shown (the trail ends with it). -->
+      <div class="line">
+        <nav class="trail" :aria-label="t('crumbs.label')">
+          <button :if="phone" type="button" class="back" :aria-label="t('library.title')" @click="toLibrary()">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
+          </button>
+          <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
+          <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
+            <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
+            <span :else aria-current="location">{{ crumb.label }}</span>
+          </span>
+        </nav>
+        <div :if="!shownArtist() && !nothingHere()" class="keys">
+          <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
+            <span>{{ t("lists.playAll") }}</span>
+          </button>
+          <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: sheetName() })" @click="shuffleShown()" />
+          <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
+          <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
+        </div>
+      </div>
+      <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
       <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
                   :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }"
                   @play="playShown()" @shuffle="shuffleShown()">
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </ArtistHead>
-      <h2 :if="!shownArtist()">{{ sheetName() }}</h2>
-      <div :if="!shownArtist() && !nothingHere()" class="keys">
-        <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
-          <span>{{ t("lists.playAll") }}</span>
-        </button>
-        <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: sheetName() })" @click="shuffleShown()" />
-        <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
-        <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
-      </div>
     </header>
 
     <!-- A folder's folders, in Files: the one above, and those in it. -->
@@ -448,10 +452,10 @@
                   <span>{{ t("album.disc", { number: disc.number }) }} · {{ tn("tracks.count", disc.tracks.length) }}</span>
                 </button>
                 <span :else class="count">{{ tn("tracks.count", disc.tracks.length) }}</span>
-                <Check :chosen="discState(disc) === 'all'" :mixed="discState(disc) === 'some'" :label="t('album.selectDisc', { number: disc.number })" @pick="pickDisc(disc)" />
+                <span class="disc-pick"><span class="pick-text" aria-hidden="true" @click="pickDisc(disc)">{{ t("colibri.selectAll") }}</span><Check :chosen="discState(disc) === 'all'" :mixed="discState(disc) === 'some'" :label="t('album.selectDisc', { number: disc.number })" @pick="pickDisc(disc)" /></span>
               </div>
               <div :if="!isFolded(album, disc)" class="tracks" :data-rows="discKey(album, disc)">
-                <TrackRow :each="track in disc.tracks" :key="track.id" :window="rowPx()" :number="numberOf(track)" :title="titleOf(track)" :length="lengthOf(track)"
+                <TrackRow :each="(track, at) in disc.tracks" :key="track.id" :window="rowPx()" :number="numberOf(track) || String(at + 1)" :title="titleOf(track)" :length="lengthOf(track)"
                           :playing="track.id === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
                           :chosen="isChosen(track)" :chosenLabel="t('colibri.selected')" :found="track.id === found"
                           :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)"
@@ -493,6 +497,9 @@
 
   /* The head: the trail, the scope's name large, its keys. */
   .head { display: grid; gap: var(--mm-space-2); min-width: 0; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
+  .line .keys { margin-left: auto; }
+  .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .trail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   .step { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; overflow-wrap: anywhere; }
   .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
@@ -551,7 +558,11 @@
   .disc { display: grid; gap: var(--mm-space-1); }
   /* A disc's head: its fold (the disc and its songs), or with one disc only the count; its box at
      the right, over the songs' ⋮. */
+  /* Its name or count at the left; at the right (the owner, 2026-12-16) "Select all" and its box, the
+     box under the songs' ⋮. */
   .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); padding-right: calc(var(--mm-space-2) + (var(--mm-control-sm) - 1.25rem) / 2); }
+  .disc-pick { display: flex; flex: none; align-items: center; gap: var(--mm-space-2); }
+  .pick-text { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); cursor: pointer; user-select: none; }
   .fold {
     display: inline-flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-sm); padding: 0 var(--mm-space-3) 0 var(--mm-space-2);
     border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-fg-muted);
