@@ -609,6 +609,13 @@
       column-gap: var(--mm-space-6);
     }
     .cover { position: sticky; top: var(--mm-space-4); width: 100%; }
+    /* A lone disc's head (its count and check) on the album's keys' line, at its right (its own row then empty), the songs
+       right under them (the owner, 2026-12-17: less room over the first song). */
+    .disc-head.lone { align-self: start; margin-top: calc(-1 * (var(--mm-space-4) + var(--mm-control-sm) + (var(--mm-control-md) - var(--mm-control-sm)) / 2)); }
+    /* The songs' boxes under the play key (the owner, 2026-12-17): the rows hang .5rem to the left,
+       so a number's centre (the row's .75rem padding and half its 1.75rem column) meets the key's
+       (half its 2.25rem). */
+    .discs { margin-left: calc(-1 * var(--mm-space-2)); }
   }
   @container (max-width: 30rem) {
     .albums { padding: var(--mm-space-4) var(--mm-space-3) calc(var(--mm-space-8) + var(--mm-space-6)); }

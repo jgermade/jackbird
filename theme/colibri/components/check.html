@@ -75,6 +75,9 @@
     transform: translateY(-1px) rotate(45deg);
     opacity: 0;
   }
+  /* A bare box (TrackRow's, around its number) is fainter than the number it holds, until chosen
+     or pointed at (the owner, 2026-12-17). */
+  .bare:not(.on) { border-color: color-mix(in srgb, var(--mm-fg-subtle) 40%, transparent); }
   @media (hover: hover) { .check:hover { border-color: var(--mm-accent); } }
   .on, .mixed { border-color: var(--mm-accent); background: var(--mm-accent); }
   .on::after { opacity: 1; }
