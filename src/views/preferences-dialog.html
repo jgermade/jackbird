@@ -376,10 +376,13 @@
         <span class="picture" @click="setAutoMini(!preferences.autoMini)"><MiniFloat :on="preferences.autoMini" /></span>
         <SlideSwitch :label="t('preferences.autoMini')" :model="preferences.autoMini" @change="setAutoMini($event.detail)" />
       </section>
-      <section class="pref">
-        <Field :label="t('preferences.language')" control="preferences-language" :hint="t('preferences.languageHint')">
-          <Select id="preferences-language" describedby="preferences-language-note" :model="preferences.language" :options="languages()" @change="setLanguage($event.detail)" />
-        </Field>
+      <!-- The language under a caps heading, as every other setting: the heading is the select's label. -->
+      <section class="pref language">
+        <div class="text">
+          <label class="caps" for="preferences-language">{{ t("preferences.language") }}</label>
+          <p id="preferences-language-note">{{ t("preferences.languageHint") }}</p>
+        </div>
+        <span class="language-select"><Select id="preferences-language" describedby="preferences-language-note" :model="preferences.language" :options="languages()" @change="setLanguage($event.detail)" /></span>
       </section>
     </div>
     <div :if="section() === 'library'" class="prefs">
@@ -825,6 +828,8 @@
   .lead-title { flex: none; margin: 0; font-size: 1rem; font-weight: 700; }
   .lead-about { min-width: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
   /* A setting's name in capitals over it (Appearance), and its choices in cards. */
+  .language { display: grid; gap: var(--mm-space-3); }
+  .language-select { width: min(100%, 16rem); }
   .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
   .cards-pref { display: grid; gap: var(--mm-space-2); }
   /* Between songs' pictures as wide as the owner's mock-up has them (2.4 : 1). */
