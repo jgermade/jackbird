@@ -334,6 +334,15 @@
     playTrackIds(shown.trackIds, shown.label)
   }
   const shuffleShown = () => shuffleTrackIds(detailPlayList().trackIds)
+  // The head's ⋮ (the owner, 2026-12-16, as Deck's): Shuffle among the engine's items, after Play (or
+  // first), in place of its key beside Play all.
+  const SHUFFLE_ID = "@shuffleShown"
+  const shownItems = () => {
+    const items = menuItems()
+    const at = items.findIndex((item) => item.id === "play") + 1
+    return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: ICONS.shuffle }, ...items.slice(at)]
+  }
+  const chooseShown = (id: string) => (id === SHUFFLE_ID ? shuffleShown() : chooseMenu(id))
 </script>
 
 <!-- A server's views, as tabs over its sheet (Deck's while it draws the view). -->
@@ -361,9 +370,8 @@
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
             <span>{{ t("lists.playAll") }}</span>
           </button>
-          <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: sheetName() })" @click="shuffleShown()" />
           <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
-          <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
+          <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseShown($event.detail)" />
         </div>
       </div>
       <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
