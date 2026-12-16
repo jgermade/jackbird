@@ -32,6 +32,8 @@
   const ToggleCard = await import("../components/toggle-card.html")
   const MiniTree = await import("../components/mini-tree.html")
   const MiniSort = await import("../components/mini-sort.html")
+  const MiniFloat = await import("../components/mini-float.html")
+  const MiniOutput = await import("../components/mini-output.html")
   const Spectrum = await import("../../theme/default/components/spectrum.html")
 
   const { languageName, t, tn } = await import("../lib/i18n")
@@ -111,6 +113,7 @@
     { value: "", label: t("output.defaultDevice") },
     ...devicesFor(output.kind, output.devices).map((device) => ({ value: device.id, label: device.name }))
   ]
+  const kindSub = (kind: string): string => t(`output.${kind}Sub` as "output.sharedSub")
   const pickKind = (kind: string) => setOutputKind(kind === "exclusive" || kind === "embedded" ? kind : "shared")
 
   // The tone and the look, each a card with the app drawn small in it: the tones in the look in
@@ -301,11 +304,12 @@
     <div :if="section() === 'general'" class="prefs">
       <!-- The mini player opened by itself when the tab is left while playing (lib/compact.ts):
            only where it floats in a window of its own (Chromium's desktop browsers). -->
-      <section :if="compactPlace === 'pip'" class="pref inline">
+      <section :if="compactPlace === 'pip'" class="pref pictured">
         <div class="text toggles" @click="setAutoMini(!preferences.autoMini)">
           <h4 class="caps">{{ t("preferences.autoMini") }}</h4>
           <p>{{ preferences.autoMini ? t("preferences.autoMiniOn") : t("preferences.autoMiniOff") }}</p>
         </div>
+        <span class="picture" @click="setAutoMini(!preferences.autoMini)"><MiniFloat :on="preferences.autoMini" /></span>
         <SlideSwitch :label="t('preferences.autoMini')" :model="preferences.autoMini" @change="setAutoMini($event.detail)" />
       </section>
       <section class="pref">
@@ -392,9 +396,15 @@
           <p>{{ t("output.about") }}</p>
           <p :if="soundingText()" class="state">{{ soundingText() }}</p>
         </div>
-        <Field :label="t('output.kind')" control="output-kind" :hint="t('output.kindHint')">
-          <Select id="output-kind" :model="output.kind" :options="kinds()" @change="pickKind($event.detail)" />
-        </Field>
+        <!-- Which output: a card each, the way the sound goes drawn in it. -->
+        <div class="output-kinds">
+          <div class="cards three" role="radiogroup" :aria-label="t('output.kind')">
+            <ChoiceCard :each="item in kinds()" :key="item.value" :label="item.label" :sub="kindSub(item.value)" :chosen="output.kind === item.value" :badge="t('preferences.inUse')" @choose="pickKind(item.value)">
+              <MiniOutput :kind="item.value" />
+            </ChoiceCard>
+          </div>
+          <p class="hint">{{ t("output.kindHint") }}</p>
+        </div>
         <Field :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
           <Select id="output-device" :model="chosenDevice()" :options="deviceOptions()" @change="setOutputDevice($event.detail || null)" />
         </Field>
@@ -680,6 +690,7 @@
     .pictured { grid-template-columns: minmax(0, 1fr) auto; }
     .pictured .picture { grid-column: 1 / -1; grid-row: 2; }
   }
+  .output-kinds { display: grid; gap: var(--mm-space-2); }
   .transition > .cards { justify-self: stretch; --frame-ratio: 2.4; }
   /* Appearance's spectrum: Deck's display drawn small, its look and fall chosen beside it. */
   .spectrum-preview {
