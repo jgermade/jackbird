@@ -171,3 +171,13 @@ it (the played songs, or the details, scrolling back to their top first) and the
 closed when the song is back in its place. A queue row's grip (⠿) drags it to another place, the
 rows it passes making room for it (theme/colibri/reorder.ts); Alt with Up or Down moves it from
 the keyboard.
+
+### Switch
+A setting that takes effect at once, on or off. In Colibrí a rounded track whose round thumb
+slides right as the track fills with the accent (theme/colibri/components/switch.html); in
+Deck the **slide switch**, a hold switch with printed legends either side.
+
+### Busy indicator
+Says work is going on. In Colibrí eight square dots on a ring, the light running round them
+(theme/colibri/components/busy.html); in Deck the **reel**, a turning cassette hub. Both run
+`fast` for work the user waits on and `slow` for background work, and stop under reduced motion.

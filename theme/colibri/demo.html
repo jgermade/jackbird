@@ -9,7 +9,6 @@
   const DeckTextInput = await import("../default/components/text-input.html")
   const DeckSelect = await import("../default/components/select.html")
   const DeckCheckbox = await import("../default/components/checkbox.html")
-  const DeckSlideSwitch = await import("../default/components/slide-switch.html")
   const DeckMenu = await import("../default/components/menu.html")
   const DeckCodeInput = await import("../default/components/code-input.html")
   const DeckUsageBar = await import("../default/components/usage-bar.html")
@@ -38,6 +37,8 @@
   const TrackRow = await import("./components/track-row.html")
   const QueueRow = await import("./components/queue-row.html")
   const Wordmark = await import("./components/wordmark.html")
+  const Switch = await import("./components/switch.html")
+  const Busy = await import("./components/busy.html")
   const { ICONS } = await import("./icons")
   const { dragRow, moveItem } = await import("./reorder")
 
@@ -241,7 +242,8 @@
   let pipMode: string = "window"
   let pipListed: boolean = false
   let sharedCheck: boolean = true
-  let sharedSwitch: boolean = false
+  let gapless: boolean = true
+  let lockEdits: boolean = false
   let sharedTone: string = "light"
   let sharedModal: boolean = false
   // The queue, reordered by the rows' grips (reorder.ts): the next songs among themselves, the
@@ -580,7 +582,6 @@
           <DeckField label="Genre" control="s-genre"><DeckSelect id="s-genre" model="Jazz" :options="['Jazz', 'Jazz fusion', 'Modal jazz']" /></DeckField>
           <DeckField label="Code" control="s-code"><DeckCodeInput id="s-code" /></DeckField>
           <DeckCheckbox :model="sharedCheck" @change="sharedCheck = $event.detail">Rename files from tags</DeckCheckbox>
-          <DeckSlideSwitch label="Lock editing" off-legend="Edit" on-legend="Hold" :model="sharedSwitch" @change="sharedSwitch = $event.detail" />
         </div>
       </Card>
       <Card label="Keys, choice, menu, bar, modal">
@@ -594,6 +595,16 @@
             <p>Jazz/Miles Davis/1959 - Kind of Blue/01 - So What.flac</p>
             <template :slot.foot><DeckKey variant="primary" @click="sharedModal = false">Done</DeckKey></template>
           </DeckModal>
+        </div>
+      </Card>
+      <Card label="Colibrí's own in their place: switch and busy">
+        <div class="specimen shared">
+          <p class="mm-legend">Deck's SlideSwitch and Reel are Deck's hardware; Colibrí has its own.</p>
+          <Switch label="Gapless playback" hint="No silence between the songs of an album" :model="gapless" @change="gapless = $event.detail" />
+          <Switch label="Lock editing" :model="lockEdits" @change="lockEdits = $event.detail" />
+          <Switch label="Scrobble" hint="Needs an account" disabled />
+          <div class="row busy-row"><Busy size="sm" speed="fast" /><span>Writing 12 files…</span></div>
+          <div class="row busy-row"><Busy speed="slow" label="Reading the library" /><Busy size="lg" speed="fast" label="Writing" /><span class="mm-legend">sm · md slow · lg fast</span></div>
         </div>
       </Card>
     </div>
@@ -1110,6 +1121,7 @@
   .specimen { display: grid; gap: var(--mm-space-3); }
   .specimen + .specimen { margin-top: var(--mm-space-4); }
   .specimen.shared { gap: var(--mm-space-4); }
+  .busy-row { align-items: center; gap: var(--mm-space-3); color: var(--mm-fg-muted); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); }
   .tracks { display: grid; gap: .125rem; }
   .covers { align-items: end; }

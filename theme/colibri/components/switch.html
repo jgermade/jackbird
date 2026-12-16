@@ -1,0 +1,72 @@
+<script :setup="{ model = false, label = '', hint = '', disabled = false }: Props" lang="ts">
+  // A switch: a setting that takes effect at once, on or off. A rounded track with a round thumb
+  // that slides to the right and the track fills with the accent when it is on; its name at the
+  // left, a hint under it, the whole row a target. Colibrí's own: Deck's SlideSwitch is a hold
+  // switch with a grooved thumb and printed legends either side.
+  //
+  //   <Switch label="Gapless playback" hint="No silence between the songs of an album" :model="gapless" @change="gapless = $event.detail" />
+  //
+  // A `role="switch"` button: Space and Enter flip it, as a click on the name does. Without a
+  // `label` it is the track alone (name it otherwise). The value goes up through `:model` and as
+  // `change`. `disabled` dims it and keeps it as it is.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { model?: boolean | ""; label?: string; hint?: string; disabled?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: on = flag(model)
+  $: isDisabled = flag(disabled)
+
+  const set = (next: boolean) => {
+    if (isDisabled || next === on) return
+    $updateModel(next)
+    $emit("change", next)
+  }
+</script>
+
+<label class="switch" :class.disabled="isDisabled" :class.bare="!label">
+  <span :if="label" class="words">
+    <span class="name">{{ label }}</span>
+    <span :if="hint" class="hint">{{ hint }}</span>
+  </span>
+  <button type="button" role="switch" class="track" :class.on="on" :aria-checked="on ? 'true' : 'false'"
+          :aria-label="label || null" :disabled="isDisabled" @click="set(!on)"><span class="thumb"></span></button>
+</label>
+
+<style scoped>
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-4); min-height: 2.75rem; color: var(--mm-fg); cursor: pointer; }
+  .switch.bare { display: inline-flex; min-height: 0; }
+  .switch.disabled { opacity: .5; cursor: default; }
+  .words { display: grid; gap: .125rem; min-width: 0; }
+  .name { font-size: var(--mm-text-md); }
+  .hint { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+
+  .track {
+    flex: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.625rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+    cursor: inherit;
+    transition: background-color var(--mm-duration) var(--mm-ease);
+  }
+  .track.on { background: var(--mm-accent); }
+  .track:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .thumb {
+    position: absolute;
+    top: .1875rem;
+    left: .1875rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-on-accent-key);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+    transition: transform var(--mm-duration) var(--mm-ease);
+  }
+  .on .thumb { transform: translateX(1.125rem); }
+</style>
