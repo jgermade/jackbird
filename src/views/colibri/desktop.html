@@ -17,6 +17,7 @@
   const Library = await import("../library.html")
   const AlbumSheet = await import("../album-sheet.html")
   const Found = await import("./found.html")
+  const QueueMenu = await import("./queue-menu.html")
   const SelectionBar = await import("./selection-bar.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
@@ -185,6 +186,7 @@
       <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
       <IconKey :if="side === 'details'" :icon="ICONS.lyrics" size="sm" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
       <IconKey :if="side === 'queue'" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
+      <QueueMenu :if="side === 'queue'" />
       <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closePanel')" @click="side = 'none'" />
     </div>
     <div class="panel-body">

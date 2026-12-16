@@ -21,6 +21,7 @@
   const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
   const Found = await import("./found.html")
+  const QueueMenu = await import("./queue-menu.html")
   const SelectionBar = await import("./selection-bar.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
   const { dragRow } = await import("../../../theme/colibri/reorder")
@@ -206,7 +207,10 @@
       </template>
       <div class="queue-head">
         <span class="mm-legend">{{ upcoming.length > 0 ? tn("colibri.next", upcoming.length) : t("colibri.queueEmpty") }}</span>
-        <IconKey :if="upcoming.length > 1" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
+        <span class="queue-keys">
+          <IconKey :if="upcoming.length > 1" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
+          <QueueMenu />
+        </span>
       </div>
       <div class="rows">
         <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''"
@@ -257,6 +261,7 @@
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }
   .rows { display: grid; gap: .125rem; }
+  .queue-keys { display: inline-flex; align-items: center; gap: var(--mm-space-1); }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
   .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
