@@ -105,6 +105,13 @@ async function openPreferences(page, section = "Account") {
   await page.getByRole("tab", { name: section, exact: true }).click();
 }
 
+/** Opens the server's details (people and sign-in, its log, its trash) in Details, from the foot of its library (since 2026-12-16; they were Preferences, Server). */
+async function openServerDetails(page) {
+  // The foot is the library's (its catalogue, "My music"), not an open folder's.
+  await page.getByText("My music", { exact: true }).first().click();
+  await page.getByRole("button", { name: /: the server's details$/ }).first().click();
+}
+
 (async () => {
   const sink = spawn(process.execPath, [path.resolve("scripts/smtp-sink.mjs"), String(smtpPort), mailbox], { stdio: "inherit" });
   let service = start();
@@ -128,8 +135,8 @@ async function openPreferences(page, section = "Account") {
     await page.getByText("Before").first().waitFor({ timeout: 30000 });
     console.log("owner: the folder is open");
 
-    // People and sign-in: tabs of Preferences, Server.
-    await openPreferences(page, "Server");
+    // People and sign-in: tabs of the server's details, in Details.
+    await openServerDetails(page);
     await page.getByRole("radio", { name: "Sign-in" }).click();
     await page.locator("#smtp-host").fill("127.0.0.1");
     await page.locator("#smtp-security").selectOption("none");
@@ -158,6 +165,8 @@ async function openPreferences(page, section = "Account") {
     await page.getByRole("button", { name: "Send the code" }).click();
     await page.locator("#setup-code").fill(await codeFor("owner@example.com", before));
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Turn sign-in on" }).click()]);
+    // Back from the library's tab (where the server's details are) to the folder's.
+    await page.getByRole("tab", { name: /^Music\b/ }).click();
     await page.getByText("Before").first().waitFor({ timeout: 30000 });
     const invited = mails().filter((mail) => /invited/.test(mail.subject)).flatMap((mail) => mail.to);
     console.log("owner: sign-in is on, still in; invitations to", invited.join(", "));
@@ -223,8 +232,8 @@ async function openPreferences(page, section = "Account") {
     if (offered !== 0 || refused[0] !== 403 || refused[1] !== 403) fail("the listener could edit");
 
     // ── The owner's log.
-    // People and sign-in: tabs of Preferences, Server.
-    await openPreferences(page, "Server");
+    // People and sign-in: tabs of the server's details, in Details.
+    await openServerDetails(page);
     // The log: a key of the server's head, opening it over the details (2026-11-25).
     await page.getByRole("button", { name: "Changes", exact: true }).click();
     await page.getByText(/Luis edited the tags of/).first().waitFor({ timeout: 15000 });

@@ -494,7 +494,6 @@
   "preferences.about.sound": "Cómo se suceden las canciones y a dónde va el sonido.",
   "preferences.about.account": "Quién eres aquí: tu nombre, tus llaves de acceso y tus claves.",
   "preferences.about.sharing": "Tu propia versión de la biblioteca y con quién compartes tu música.",
-  "preferences.about.server": "Este servidor: su dirección, su espacio y su música.",
   "preferences.about.service": "El servicio en segundo plano que mantiene servida la biblioteca.",
   "message.noFsa": "Tu navegador no soporta File System Access API.",
   "message.readOnlyOpened": "Abierta solo para leer: este navegador no puede guardar cambios en la carpeta.",

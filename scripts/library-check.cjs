@@ -287,8 +287,8 @@ async function report(page) {
     // ── F4: deleted into the trash, restored by the owner.
     const deleted = await editor.evaluate(async () => (await fetch("/api/library/delete?path=ape.mp3", { method: "POST" })).status);
     if (deleted !== 204) fail(`the delete answered ${deleted}`);
-    await owner.getByRole("button", { name: "Open preferences" }).first().click();
-    await owner.getByRole("tab", { name: "Server", exact: true }).click();
+    // The server's details, in Details from the foot of its library (since 2026-12-16).
+    await owner.getByRole("button", { name: /: the server's details$/ }).first().click();
     // The trash and the backups: keys of the server's head, each over the details (2026-11-25).
     await owner.getByRole("button", { name: "Trash", exact: true }).click();
     await owner.getByText("ape.mp3", { exact: true }).waitFor({ timeout: 15000 });
