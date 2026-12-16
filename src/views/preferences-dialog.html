@@ -28,7 +28,6 @@
   const MiniWindow = await import("../components/mini-window.html")
   const MiniRows = await import("../components/mini-rows.html")
   const MiniTransition = await import("../components/mini-transition.html")
-  const ToggleCard = await import("../components/toggle-card.html")
   const MiniTree = await import("../components/mini-tree.html")
   const MiniSort = await import("../components/mini-sort.html")
   const MiniPasskey = await import("../components/mini-passkey.html")
@@ -49,7 +48,7 @@
   const { ui } = await import("../lib/ui")
   const ViewGlyph = await import("../components/view-glyph.html")
   const { VIEW_ORDER } = await import("../helpers/shown-views")
-  // The library's views, each a card on or off: on, its key is in the library's head. The last one
+  // The library's views, each a box ticked or not: on, its key is in the library's head. The last one
   // on cannot go off: the library shows at least one.
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const isShown = (view: string): boolean => preferences.shownViews.includes(view as never)
@@ -396,10 +395,11 @@
           <h4 class="caps">{{ t("preferences.views") }}</h4>
           <p>{{ t("preferences.viewsHint") }}</p>
         </div>
-        <div class="view-cards" role="group" :aria-label="t('preferences.views')">
-          <ToggleCard :each="name in VIEW_ORDER" :key="name" :label="t(VIEW_LABELS[name])" :on="isShown(name)" :disabled="lastShown(name)" @toggle="showView(name, !isShown(name))">
-            <ViewGlyph :view="name" />
-          </ToggleCard>
+        <!-- As Sharing's people: a box each, its glyph on a disc (orange when ticked) and its name. -->
+        <div class="tick-panel views" role="group" :aria-label="t('preferences.views')">
+          <div :each="name in VIEW_ORDER" :key="name" class="tick-row">
+            <Checkbox :model="isShown(name)" :disabled="lastShown(name)" @change="showView(name, $event.detail)"><span class="tick-who"><span class="tick-mark" :class.ticked="isShown(name)" aria-hidden="true"><ViewGlyph :view="name" /></span>{{ t(VIEW_LABELS[name]) }}</span></Checkbox>
+          </div>
         </div>
       </section>
       <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views; each beside the tree drawn small, which follows it. -->
@@ -617,8 +617,8 @@
             <Key :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
           </div>
         </div>
-        <div class="keys">
-          <Key :if="account.signin || (account.profiles?.length ?? 0) > 1" variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
+        <div :if="account.signin || (account.profiles?.length ?? 0) > 1" class="keys sign-out">
+          <Key variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
         </div>
       </section>
     </div>
@@ -657,9 +657,9 @@
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17V6l8-2v8" /><circle cx="5.75" cy="17" r="2.25" /><circle cx="17" cy="17" r="4.25" /><path d="M15.1 17.1l1.35 1.35 2.5-2.7" /></svg>
           </ChoiceRow>
         </div>
-        <div :if="!sharing.everyone" class="people-panel">
-          <div :each="person in sharing.candidates" :key="person.id" class="person-row">
-            <Checkbox :model="sharing.people.includes(person.id)" :disabled="sharing.busy" @change="shareWith(person.id, $event.detail)"><span class="person-who"><span class="person-avatar" :class.ticked="sharing.people.includes(person.id)" aria-hidden="true">{{ initials(person.name) }}</span>{{ person.name }}</span></Checkbox>
+        <div :if="!sharing.everyone" class="tick-panel">
+          <div :each="person in sharing.candidates" :key="person.id" class="tick-row">
+            <Checkbox :model="sharing.people.includes(person.id)" :disabled="sharing.busy" @change="shareWith(person.id, $event.detail)"><span class="tick-who"><span class="tick-mark" :class.ticked="sharing.people.includes(person.id)" aria-hidden="true">{{ initials(person.name) }}</span>{{ person.name }}</span></Checkbox>
           </div>
           <p :if="sharing.candidates.length === 0" class="hint">{{ t("sharing.nobody") }}</p>
         </div>
@@ -753,6 +753,8 @@
   /* The account, and at its right the key to the sessions open on it (a SubModal). */
   .who .icon { width: .875rem; height: .875rem; }
   .sub h4 { margin: 0; }
+  /* Account's parts (the passkeys, the keys, signing out) ruled off as the sections are (the owner, 2026-12-16). */
+  .account > .sub, .account > .sign-out { padding-top: var(--mm-space-4); border-top: var(--mm-border-width) solid var(--mm-border); }
   .secret { overflow-wrap: anywhere; user-select: all; }
   .own { justify-content: space-between; align-items: center; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--mm-space-2); }
@@ -837,7 +839,7 @@
   .cards-pref { display: grid; gap: var(--mm-space-2); }
   /* Between songs' pictures as wide as the owner's mock-up has them (2.4 : 1). */
   /* Library's views: a card each, three to a row. */
-  .view-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mm-space-2); }
+  .tick-panel.views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* A switch with its picture: the text, the setting drawn small (which follows it and flips it
      too), the switch, level with the heading. */
   .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-1) var(--mm-space-3); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
@@ -854,15 +856,15 @@
   .keys-row { display: flex; gap: var(--mm-space-2); }
   /* Sharing's choices, two to a row (one on a phone), and the people under them in a panel. */
   .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-3); padding-top: var(--mm-space-2); }
-  .people-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-3) var(--mm-space-4); padding: var(--mm-space-4); border: 1px solid var(--mm-border); border-radius: var(--mm-radius-md); }
-  .people-panel .hint { grid-column: 1 / -1; margin: 0; }
-  .person-row { min-width: 0; }
+  .tick-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-3) var(--mm-space-4); padding: var(--mm-space-4); border: 1px solid var(--mm-border); border-radius: var(--mm-radius-md); }
+  .tick-panel .hint { grid-column: 1 / -1; margin: 0; }
+  .tick-row { min-width: 0; }
   .text-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--mm-fg-muted); font: inherit; font-size: var(--mm-text-sm); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .2em; transition: color var(--mm-duration) var(--mm-ease), text-decoration-color var(--mm-duration) var(--mm-ease); }
   .text-link:focus-visible { color: var(--mm-fg); text-decoration-color: currentColor; }
   @media (hover: hover) { .text-link:hover { color: var(--mm-fg); text-decoration-color: currentColor; } }
-  .person-who { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; }
-  .person-avatar { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .02em; transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease); }
-  .person-avatar.ticked { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
+  .tick-who { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; }
+  .tick-mark { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .02em; transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease); }
+  .tick-mark.ticked { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
   /* Account's: a small picture beside the text, on a phone too. */
   .pictured.two { grid-template-columns: minmax(0, 1fr) 5rem; }
   .pictured.two .picture { height: 2.5rem; border-color: transparent; }
@@ -872,9 +874,9 @@
   .pictured { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: start; gap: var(--mm-space-3); }
   .picture { display: block; height: 4.5rem; overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); cursor: pointer; }
   @media (max-width: 560px) {
-    .view-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tick-panel.views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pictured.two .picture { grid-column: 2; grid-row: 1; }
-    .rows, .people-panel { grid-template-columns: minmax(0, 1fr); }
+    .rows, .tick-panel { grid-template-columns: minmax(0, 1fr); }
     .pictured { grid-template-columns: minmax(0, 1fr) auto; }
     .pictured .picture { grid-column: 1 / -1; grid-row: 2; }
   }
