@@ -70,3 +70,9 @@ app is its interface. On Linux this needs systemd.
 - [Architecture](docs/architecture.md)
 - [Development](docs/development.md)
 - [Releases and deployment](docs/releases.md)
+
+## License
+
+jackbird is free software, under the [GNU General Public License, version 3 or later](LICENSE)
+(GPL-3.0-or-later): you may use, study, share and change it; whoever shares it, changed or not,
+shares its source under the same license. Copyright © 2026 the jackbird authors.
