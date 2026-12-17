@@ -888,7 +888,7 @@
   "backups.scrubBad": "{count} files had changed on {date}: restore them from a copy (see the log).",
   "backups.scrubNow": "Check now",
   "backups.export": "Export",
-  "backups.exportAbout": "Writes the whole library to a folder of this machine as Artist/Album/NN - Title, with the family's tags: any player reads it.",
+  "backups.exportAbout": "Writes the whole library to a folder of this machine by your names (where you renamed nothing, as Artist/Year - Album/NN - Title), each other person's music in a folder of their name, with the family's tags: any player reads it.",
   "backups.exportNow": "Export to a folder…",
   "backups.exporting": "Exporting {done} of {total}…",
   "backups.exported": "{written} songs exported, {failed} failed.",

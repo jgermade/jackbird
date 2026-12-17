@@ -183,3 +183,44 @@ fn a_library_from_before_moves_to_the_convention_once_and_no_one_of_its_own_sees
     // Once.
     assert_eq!(library.conventional().unwrap(), 0);
 }
+
+#[test]
+fn each_exports_by_their_names_others_music_in_its_owners_folder() {
+    let library = library();
+    library.rename_seen(A, "@1/Ours/first.flac", LUIS, false).unwrap();
+    let retitled = Edit {
+        title: Some("The family's".into()),
+        ..Edit::default()
+    };
+    library.save(A, &retitled).unwrap();
+    let owners = std::collections::HashMap::from([(ANA, "Ana".to_owned())]);
+    let files = |person| {
+        let to = scratch();
+        let exported = library.export(&to, Some(person), &owners, |_, _| {}).unwrap();
+        assert_eq!((exported.written, exported.failed.len()), (2, 0));
+        let mut found = Vec::new();
+        let mut folders = vec![to.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap().flatten() {
+                if entry.path().is_dir() {
+                    folders.push(entry.path());
+                } else {
+                    found.push(entry.path().strip_prefix(&to).unwrap().to_string_lossy().into_owned());
+                }
+            }
+        }
+        found.sort();
+        (to, found)
+    };
+    // Ana: her own music at the top, by the names she gave it.
+    let (to, found) = files(ANA);
+    assert_eq!(found, ["Music/a.flac", "Music/b.mp3"]);
+    let (tags, _) = read_back(&std::fs::read(to.join("Music/a.flac")).unwrap());
+    assert_eq!(tags.fields.title, "The family's");
+    // Luis: Ana's music in her folder, by his names, the convention where he renamed nothing.
+    let (_, found) = files(LUIS);
+    assert_eq!(
+        found,
+        ["Ana/Album Artist/1959 - Album/1-03 - Before.mp3", "Ana/Ours/first.flac"]
+    );
+}

@@ -246,18 +246,15 @@ fn the_library_exports_to_a_plain_folder_with_the_familys_tags() {
     library.save(SONG, &retitle("A/B: the family's?")).unwrap();
     let to = scratch();
     let mut steps = Vec::new();
-    let exported = library.export(&to, |done, total| steps.push((done, total))).unwrap();
+    let exported = library
+        .export(&to, None, &HashMap::new(), |done, total| steps.push((done, total)))
+        .unwrap();
     assert_eq!((exported.written, exported.failed.len()), (4, 0));
     assert_eq!(steps.last(), Some(&(4, 4)));
-    let song = library.song(SONG).unwrap().fields();
-    let number: String = song.track.chars().take_while(char::is_ascii_digit).collect();
-    let file = to
-        .join(&song.artist)
-        .join(&song.album)
-        .join(format!("{number:0>2} - A_B_ the family's_.flac"));
+    // Where the library has it (no one's names: the catalogue's).
+    let file = to.join(SONG);
     let (tags, _) = read_back(&fs::read(&file).unwrap_or_else(|_| panic!("{} missing", file.display())));
     assert_eq!(tags.fields.title, "A/B: the family's?");
-    // The same names twice: the second numbered.
     let all: Vec<PathBuf> = walk_files(&to);
     assert_eq!(all.len(), 4);
 }

@@ -102,7 +102,8 @@ owners restore them; after 30 days they go for good. Every night after 03:00 (UT
 keeps a copy of its databases in the library's `backups/` folder (7 daily, 4 weekly, 12 monthly),
 and once a week it checks every song's file against its name, so a failing disk shows up in
 **Backups** and the log. Owners can take a copy or run the check from **Backups**, and **Export**
-the whole library to a folder as `Artist/Album/NN - Title`, with the family's tags.
+the whole library to a folder by their own names (the convention where they renamed nothing),
+each other person's music in a folder of their name, with the family's tags.
 
 **A copy away from home, with [restic](https://restic.net).** Everything the library is lives in
 its folder (Backups shows where). Copy it, encrypted, to a USB disk or a storage service:

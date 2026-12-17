@@ -12,6 +12,7 @@
 //! - **The export**: the library as a plain `Artist/Album/NN - Title.ext` tree, the family's tags
 //!   written in.
 
+use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom, Write};
 
 use rusqlite::{OptionalExtension, params};
@@ -414,34 +415,46 @@ impl Library {
     // -----------------------------------------------------------------------------------------
     // The export.
 
-    /// Writes the library to `to` as `Artist/Album/NN - Title.ext`, each song with the family's
-    /// tags in it. Tells `progress` how far it is (done, total).
-    pub fn export(&self, to: &Path, mut progress: impl FnMut(usize, usize)) -> Result<Exported, Error> {
+    /// Writes the library to `to` by `person`'s names (2026-12-17): where they see each song, by
+    /// the convention where they renamed nothing; their own music at the top, each other's in a
+    /// folder of its owner's name (`owners`, by shelf). With no one, by the catalogue's places.
+    /// Each song with the family's tags in it. Tells `progress` how far it is (done, total).
+    pub fn export(
+        &self,
+        to: &Path,
+        person: Option<i64>,
+        owners: &HashMap<i64, String>,
+        mut progress: impl FnMut(usize, usize),
+    ) -> Result<Exported, Error> {
         let songs = self.songs()?;
+        let names = person.map(|person| self.names_of(person)).unwrap_or_default();
         let mut exported = Exported::default();
-        let mut used: Vec<PathBuf> = Vec::new();
+        let mut used: HashSet<String> = HashSet::new();
         for (done, song) in songs.iter().enumerate() {
             progress(done, songs.len());
-            let fields = song.fields();
-            let number: String = fields.track.chars().take_while(char::is_ascii_digit).collect();
-            let stem = name_of(&song.path);
-            let stem = stem.rsplit_once('.').map_or(stem.as_str(), |(stem, _)| stem);
-            let title = file_name(&fields.title, &file_name(stem, "Untitled"));
-            let name = if number.is_empty() {
-                title
-            } else {
-                format!("{:0>2} - {title}", number)
+            let seen = names.get(&song.id).unwrap_or(&song.path);
+            let (owner, inner) = match on_shelf(seen) {
+                Some((shelf, inner)) if Some(shelf) == person => (None, inner),
+                Some((shelf, inner)) => (
+                    Some(owners.get(&shelf).cloned().unwrap_or_else(|| format!("@{shelf}"))),
+                    inner,
+                ),
+                None => (None, seen.as_str()),
             };
-            let folder = to
-                .join(file_name(&fields.artist, "Unknown artist"))
-                .join(file_name(&fields.album, "Unknown album"));
-            let mut target = folder.join(format!("{name}.{}", song.format));
+            let mut parts: Vec<String> = owner
+                .into_iter()
+                .chain(inner.split('/').map(str::to_owned))
+                .map(|part| file_name(&part, "_"))
+                .collect();
+            let name = parts.pop().unwrap_or_default();
+            let stem = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem).to_owned();
+            let folder = parts.iter().fold(to.to_path_buf(), |folder, part| folder.join(part));
+            let mut target = folder.join(format!("{stem}.{}", song.format));
             let mut n = 2;
-            while used.contains(&target) {
-                target = folder.join(format!("{name} ({n}).{}", song.format));
+            while !used.insert(target.to_string_lossy().to_lowercase()) {
+                target = folder.join(format!("{stem} ({n}).{}", song.format));
                 n += 1;
             }
-            used.push(target.clone());
             let written = (|| -> Result<(), Error> {
                 fs::create_dir_all(&folder).map_err(io_error)?;
                 let out = self.outgoing(&song.path)?;
