@@ -336,7 +336,7 @@
       </div>
       <span :if="!listing() && !loneAlbum()" class="play"><Key :label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
         <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
-        <span>{{ phone ? t("lists.playAllShort") : t("lists.playAll") }}</span>
+        <span>{{ t("lists.playAllShort") }}</span>
       </Key></span>
       </div>
       <!-- The Lists view: its lists, each a card. -->
