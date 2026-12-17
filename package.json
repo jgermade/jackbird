@@ -1,6 +1,7 @@
 {
   "name": "mp3-manager",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "version": "0.1.66",
   "type": "module",
   "scripts": {

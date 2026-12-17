@@ -561,3 +561,82 @@ fn networks_are_read_and_matched() {
         assert!(!config::machine_networks(&["gateway".into(), "1.2.3.4".into()]).is_empty());
     }
 }
+
+#[test]
+fn the_pages_files_are_kept_by_their_names() {
+    assert_eq!(
+        cache_control("assets/index-3f2a9c.js"),
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(
+        cache_control("assets/engine-91bd.wasm"),
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(cache_control("index.html"), "no-cache");
+    assert_eq!(cache_control("favicon.svg"), "no-cache");
+    assert_eq!(cache_control("theme/default/index.html"), "no-cache");
+}
+
+#[test]
+fn an_etag_is_weak_and_compared_weakly() {
+    let tag = web_etag(&[0xab; 32]);
+    assert_eq!(tag, format!("W/\"{}\"", "ab".repeat(16)));
+    let asked = |value: &str| {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::IF_NONE_MATCH, HeaderValue::from_str(value).unwrap());
+        matches_etag(&headers, &tag)
+    };
+    assert!(asked(&tag));
+    assert!(asked(&format!("\"{}\"", "ab".repeat(16))), "W/ set aside");
+    assert!(asked(&format!("\"other\", {tag}")), "one of several");
+    assert!(asked("*"));
+    assert!(!asked("\"other\""));
+    assert!(!matches_etag(&HeaderMap::new(), &tag), "not asked");
+}
+
+#[tokio::test]
+async fn a_missing_built_file_is_not_answered_with_the_page() {
+    let app = app();
+    let (status, headers, _) = call(Method::GET, "/assets/gone-0000.js").on(&app).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(headers.get(header::CACHE_CONTROL).is_none(), "nothing to keep");
+}
+
+/// With the web build in `dist/` (a release, or `npm run build` before the tests): the page is
+/// asked again each time, answered 304 while its ETag holds, and compressed for a browser that
+/// accepts it. Without it, only the answer that says so.
+#[tokio::test]
+async fn the_page_is_revalidated_and_compressed() {
+    let app = app();
+    let (status, headers, body) = call(Method::GET, "/").header("accept-encoding", "").on(&app).await;
+    let Some(index) = Web::get("index.html") else {
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        return;
+    };
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, index.data.as_ref());
+    assert_eq!(headers[header::CACHE_CONTROL], "no-cache");
+    let tag = headers[header::ETAG].to_str().unwrap().to_owned();
+    assert!(tag.starts_with("W/\""));
+    assert!(headers.get(header::CONTENT_ENCODING).is_none(), "not asked for");
+
+    // A path of the app's own is its page, with the same tag.
+    let (status, headers, _) = call(Method::GET, "/library/albums").on(&app).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[header::ETAG], tag.as_str());
+
+    let (status, headers, body) = call(Method::GET, "/").header("if-none-match", &tag).on(&app).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert!(body.is_empty());
+    assert_eq!(headers[header::ETAG], tag.as_str());
+
+    let (status, headers, body) = call(Method::GET, "/")
+        .header("accept-encoding", "br, gzip")
+        .on(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    if index.data.len() >= 32 {
+        assert_eq!(headers[header::CONTENT_ENCODING], "br");
+        assert!(body.len() < index.data.len());
+    }
+}

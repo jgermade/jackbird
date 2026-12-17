@@ -135,8 +135,9 @@ instance's address the first time (`192.168.1.20:4646` at home, or the address i
 home, such as one through intergate) and signs in there. Its player keeps playing with the screen
 off, with its controls in the notification and on the lock screen.
 
-1. On the phone, download `jackbird-vX.Y.Z-android.apk` from the latest release. Or, to try the
-   app drawn with Flutter, which is to take its place, `jackbird-vX.Y.Z-android-flutter.apk`.
+1. On the phone, download `jackbird-vX.Y.Z-android-tauri.apk` from the latest release. Or, to
+   try the app drawn with Flutter or with Makepad, `jackbird-vX.Y.Z-android-flutter.apk` or
+   `jackbird-vX.Y.Z-android-makepad.apk`: each is an app of its own, and they install side by side.
 2. Open it. The first time, Android asks to allow the browser (or Files) to install apps: allow it,
    go back, and install.
 3. Updating: install the new APK over the old one. An APK named `…-testkey.apk` was signed

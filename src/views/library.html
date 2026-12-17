@@ -26,6 +26,9 @@
   const { preferences } = await import("../lib/preferences")
   const { t } = await import("../lib/i18n")
   const { library } = await import("../lib/library")
+  const { renaming, undoRenaming } = await import("../lib/rename")
+  // The last renaming can be undone from its own notice (lib/rename.ts).
+  const undoable = (message: string | null): boolean => renaming.undo > 0 && !!message && message === renaming.undoNotice
   const { playback } = await import("../lib/playback")
   const { ui } = await import("../lib/ui")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
@@ -434,8 +437,8 @@
     <div :if="library.restoring || library.errorMessage || library.infoMessage" class="messages">
       <div class="messages-in">
       <p :if="library.restoring" class="notice"><Reel :size="14" /> {{ t("library.restoring") }}</p>
-      <p :if="library.errorMessage" class="notice is-error" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
-      <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
+      <p :if="library.errorMessage" class="notice is-error" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><span :if="undoable(library.errorMessage)" class="notice-act"><Key size="sm" variant="ghost" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</Key></span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
+      <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><span :if="undoable(library.infoMessage)" class="notice-act"><Key size="sm" variant="ghost" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</Key></span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
       </div>
     </div>
     <!-- An iPod's root: how full it is, a key to its sheet in Details (W5). -->
@@ -500,6 +503,7 @@
   @media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
   .notice.is-error { --edge: color-mix(in srgb, var(--mm-bad) 30%, transparent); border-color: var(--edge) var(--edge) var(--edge) var(--mm-bad-led); background: color-mix(in srgb, var(--mm-bad-soft) 92%, var(--mm-surface)); color: var(--mm-bad); }
   .notice-text { flex: 1 1 auto; min-width: 0; }
+  .notice-act { flex: none; }
   .dismiss {
     display: inline-grid;
     flex: none;

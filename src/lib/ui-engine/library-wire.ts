@@ -240,6 +240,8 @@ export type RenameView = {
   count: number;
   readCount: number;
   example: Text | null;
+  /** How many files the last renaming moved, which `undoRename` puts back (0: none). */
+  undo: number;
 };
 
 /** What the playlist dialog asks. */
@@ -380,6 +382,7 @@ export type LibraryIntent =
   | { type: "renamePattern"; pattern: string }
   | { type: "renameDirection"; direction: Direction }
   | { type: "renameTracks"; job: number }
+  | { type: "undoRename"; job: number }
   | { type: "deleteTracks"; job: number }
   | { type: "ipodWritable"; root: string; writable: boolean }
   | {
@@ -500,7 +503,7 @@ export type Preferences = {
   output: OutputKind;
   outputDevice: string;
   bitPerfect: boolean;
-  /** The Flutter app's own player on an Android phone (M0); this page neither shows nor keeps it. */
+  /** jackbird's own player on an Android phone (M0), in place of Media3's: the Flutter app's and the Android app's. */
   ownPlayer: boolean;
   renamePattern: string;
   renameDirection: Direction;

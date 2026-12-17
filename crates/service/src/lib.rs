@@ -563,20 +563,98 @@ async fn media(State(service): State<Arc<Service>>, Query(at): Query<At>, reques
 }
 
 /// The web build: a file of it, or its page for any other path (the app has one page).
-async fn web(uri: Uri) -> Response {
+///
+/// Each answer says how long it may be kept (`cache_control`) and carries an `ETag` of its bytes,
+/// so a browser asks again with `If-None-Match` and is answered `304 Not Modified` while it holds.
+/// The page's files are compressed on the way (`web_compression`).
+async fn web(uri: Uri, headers: HeaderMap) -> Response {
     let path = uri.path().trim_start_matches('/');
-    let file = Web::get(if path.is_empty() { "index.html" } else { path }).or_else(|| Web::get("index.html"));
-    match file {
-        Some(file) => {
-            let mime = file.metadata.mimetype().to_owned();
-            ([(header::CONTENT_TYPE, mime)], file.data.into_owned()).into_response()
-        }
-        None => (
-            StatusCode::NOT_FOUND,
-            "jackbird-service was built without the web build (npm run build first)",
+    let asked = if path.is_empty() { "index.html" } else { path };
+    // A file Vite built is asked by its exact name: a missing one is a 404, never the page, which
+    // would then be kept a year under that name.
+    let (name, file) = match Web::get(asked) {
+        Some(file) => (asked, file),
+        None if asked.starts_with(ASSETS) => return StatusCode::NOT_FOUND.into_response(),
+        None => match Web::get("index.html") {
+            Some(file) => ("index.html", file),
+            None => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    "jackbird-service was built without the web build (npm run build first)",
+                )
+                    .into_response();
+            }
+        },
+    };
+    let tag = web_etag(&file.metadata.sha256_hash());
+    let cache = HeaderValue::from_static(cache_control(name));
+    let etag = HeaderValue::from_str(&tag).expect("an ETag is hexadecimal");
+    if matches_etag(&headers, &tag) {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [(header::CACHE_CONTROL, cache), (header::ETAG, etag)],
         )
-            .into_response(),
+            .into_response();
     }
+    let mime = file.metadata.mimetype().to_owned();
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_str(&mime).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+            ),
+            (header::CACHE_CONTROL, cache),
+            (header::ETAG, etag),
+        ],
+        file.data.into_owned(),
+    )
+        .into_response()
+}
+
+/// Where Vite puts what it builds, each file named with a hash of its content (`vite.config.ts`'s
+/// `build.assetsDir`, Vite's default).
+const ASSETS: &str = "assets/";
+
+/// How long a browser keeps a file of the page. One under `assets/` never changes under its name
+/// (its name holds a hash of it): kept a year and never asked again. Any other (`index.html`, which
+/// names those files, and what is copied as it is) is asked again each time it is used, and
+/// answered `304` while it has not changed.
+fn cache_control(name: &str) -> &'static str {
+    if name.starts_with(ASSETS) {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    }
+}
+
+/// A file's `ETag`: weak (`W/`), as the same bytes go out gzipped or in brotli, and the
+/// representations differ while the file does not.
+fn web_etag(sha256: &[u8; 32]) -> String {
+    let hex: String = sha256[..16].iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("W/\"{hex}\"")
+}
+
+/// Whether `If-None-Match` names this `ETag` (or is `*`), compared weakly: `W/` set aside.
+fn matches_etag(headers: &HeaderMap, tag: &str) -> bool {
+    let bare = |one: &str| one.trim().trim_start_matches("W/").to_owned();
+    let ours = bare(tag);
+    headers
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|one| one.trim() == "*" || bare(one) == ours)
+}
+
+/// The page's files compressed as they go, gzip or brotli as the browser accepts, at a quality that
+/// costs little time (the WebAssembly is some megabytes). Fonts (`woff2`) are compressed already;
+/// images and media are left out by the default predicate.
+fn web_compression() -> tower_http::compression::CompressionLayer<impl tower_http::compression::Predicate> {
+    use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
+    use tower_http::compression::{CompressionLayer, CompressionLevel};
+    CompressionLayer::new()
+        .quality(CompressionLevel::Precise(5))
+        .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("font/woff2")))
 }
 
 /// The names the service answers to.
@@ -752,7 +830,7 @@ pub fn router(service: Arc<Service>) -> Router {
     Router::new()
         .nest("/api", api)
         .merge(opensubsonic::routes())
-        .fallback(get(web))
+        .fallback(get(web).layer(web_compression()))
         // `.meta/` holds the covers as data URLs: larger than axum's default 2 MB.
         .layer(DefaultBodyLimit::max(512 << 20))
         .layer(middleware::from_fn_with_state(Arc::clone(&service), guard))

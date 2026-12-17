@@ -143,6 +143,7 @@ export function preferencesKept(): Record<string, unknown> {
     output: readStored(STORAGE_KEYS.output),
     outputDevice: readStored(STORAGE_KEYS.outputDevice) ?? "",
     bitPerfect: readStored(STORAGE_KEYS.phoneBitPerfect) === "on",
+    ownPlayer: readStored(STORAGE_KEYS.phoneOwnPlayer) === "on",
     renamePattern: readStored(STORAGE_KEYS.renamePattern),
     renameDirection: readStored(STORAGE_KEYS.renameDirection),
     dropPattern: readStored(STORAGE_KEYS.dropPattern),
@@ -191,6 +192,7 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.output, sent.output);
   keep(STORAGE_KEYS.outputDevice, sent.outputDevice);
   keep(STORAGE_KEYS.phoneBitPerfect, sent.bitPerfect ? "on" : "");
+  keep(STORAGE_KEYS.phoneOwnPlayer, sent.ownPlayer ? "on" : "");
   keep(STORAGE_KEYS.renamePattern, sent.renamePattern);
   keep(STORAGE_KEYS.renameDirection, sent.renameDirection);
   keep(STORAGE_KEYS.dropPattern, sent.dropPattern);

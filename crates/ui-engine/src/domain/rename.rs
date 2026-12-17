@@ -218,7 +218,9 @@ pub fn safe_name(name: &str) -> String {
 }
 
 /// What renaming `tracks` by `pattern` would do; a new name clashes with another of the batch or
-/// a track of the library that is not the one renamed, compared without case.
+/// a track of the library that stays where it is, compared without case. A name another track of
+/// the batch leaves is free: two files can swap their names, or names go round
+/// ([`order_renames`] puts the moves in an order that works).
 pub fn plan_renames<T: Borrow<Track>>(tracks: &[T], pattern: &str, library_paths: &[String]) -> Vec<RenamePlan> {
     let widths = track_widths(tracks);
     let segments: Vec<&str> = pattern.split('/').collect();
@@ -275,6 +277,12 @@ pub fn plan_renames<T: Borrow<Track>>(tracks: &[T], pattern: &str, library_paths
         *targets.entry(one.to.to_lowercase()).or_default() += 1;
     }
     let taken: std::collections::HashSet<String> = library_paths.iter().map(|path| path.to_lowercase()).collect();
+    // The names the batch's files leave.
+    let left: std::collections::HashSet<String> = draft
+        .iter()
+        .filter(|one| !one.name.is_empty() && one.to != one.track.relative_path)
+        .map(|one| one.track.relative_path.to_lowercase())
+        .collect();
     draft
         .into_iter()
         .map(
@@ -292,7 +300,7 @@ pub fn plan_renames<T: Borrow<Track>>(tracks: &[T], pattern: &str, library_paths
                 } else if to == from {
                     RenameStatus::Same
                 } else if targets.get(&key).copied().unwrap_or(0) > 1
-                    || (taken.contains(&key) && key != from.to_lowercase())
+                    || (taken.contains(&key) && key != from.to_lowercase() && !left.contains(&key))
                 {
                     RenameStatus::Clash
                 } else {
@@ -524,6 +532,69 @@ pub fn read_tags(pattern: &str, track: &Track) -> Option<ReadTags> {
     Some(tags)
 }
 
+/// The order a batch of moves (from, to) runs in, so that each new name is free when its file
+/// comes: a move onto a name another file of the batch still holds waits until that one has moved.
+/// Where none can go (a swap, or names going round), one file of the ring is first put aside,
+/// under `aside(its path, n)` (n counting from 1), and moved on from there when its turn comes.
+/// Names compare without case, as `plan_renames` compares them; a move of the case alone is
+/// free. Pure: whether a name is free on disk is the job's to check, each step at a time.
+pub fn order_renames(moves: &[(String, String)], aside: impl Fn(&str, usize) -> String) -> Vec<(String, String)> {
+    let mut pending: Vec<(String, String)> = moves.to_vec();
+    let mut holding: HashMap<String, usize> = HashMap::new();
+    for (from, _) in &pending {
+        *holding.entry(from.to_lowercase()).or_default() += 1;
+    }
+    let free = |from: &str, to: &str, holding: &HashMap<String, usize>| {
+        let key = to.to_lowercase();
+        let own = usize::from(from.to_lowercase() == key);
+        holding.get(&key).copied().unwrap_or(0) <= own
+    };
+    let mut steps = Vec::with_capacity(moves.len());
+    let mut asides = 0;
+    while !pending.is_empty() {
+        let before = pending.len();
+        let mut kept = Vec::with_capacity(before);
+        for (from, to) in pending {
+            if free(&from, &to, &holding) {
+                if let Some(count) = holding.get_mut(&from.to_lowercase()) {
+                    *count -= 1;
+                }
+                steps.push((from, to));
+            } else {
+                kept.push((from, to));
+            }
+        }
+        pending = kept;
+        if !pending.is_empty() && pending.len() == before {
+            // Only rings are left: the first one's file goes aside, which frees its name.
+            asides += 1;
+            let from = &mut pending[0].0;
+            let set = aside(from, asides);
+            if let Some(count) = holding.get_mut(&from.to_lowercase()) {
+                *count -= 1;
+            }
+            *holding.entry(set.to_lowercase()).or_default() += 1;
+            steps.push((from.clone(), set.clone()));
+            *from = set;
+        }
+    }
+    steps
+}
+
+/// A run of moves as each file's first and last place: a file moved twice (put aside on the way)
+/// is one move; one back where it was is none.
+pub fn compose_moves(steps: &[(String, String)]) -> Vec<(String, String)> {
+    let mut composed: Vec<(String, String)> = Vec::with_capacity(steps.len());
+    for (from, to) in steps {
+        match composed.iter_mut().find(|(_, now)| now == from) {
+            Some(one) => one.1 = to.clone(),
+            None => composed.push((from.clone(), to.clone())),
+        }
+    }
+    composed.retain(|(from, to)| from != to);
+    composed
+}
+
 /// What reading each track's name by `pattern` would set.
 pub fn plan_reads<T: Borrow<Track>>(tracks: &[T], pattern: &str) -> Vec<ReadPlan> {
     let depth = pattern_reader(pattern).map_or(1, |reader| reader.depth);
@@ -684,5 +755,83 @@ mod tests {
         ]);
         assert_eq!(widths.len(), 4);
         assert_eq!((widths["A/"], widths["B/"], widths["C/"], widths["D/"]), (2, 2, 3, 2));
+    }
+
+    fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(from, to)| (from.to_string(), to.to_string()))
+            .collect()
+    }
+
+    fn aside(path: &str, n: usize) -> String {
+        format!("{path}.aside{n}")
+    }
+
+    #[test]
+    fn moves_wait_for_the_names_they_take() {
+        // A chain: c goes first, then b onto c's old name, then a onto b's.
+        let steps = order_renames(&moves(&[("a", "b"), ("b", "c"), ("c", "d")]), aside);
+        assert_eq!(steps, moves(&[("c", "d"), ("b", "c"), ("a", "b")]));
+        // Free names go as they come; the case alone is free.
+        let steps = order_renames(&moves(&[("x", "y"), ("So", "so")]), aside);
+        assert_eq!(steps, moves(&[("x", "y"), ("So", "so")]));
+    }
+
+    #[test]
+    fn a_swap_puts_one_file_aside() {
+        let steps = order_renames(&moves(&[("01 b", "01 a"), ("01 a", "01 b")]), aside);
+        assert_eq!(
+            steps,
+            moves(&[("01 b", "01 b.aside1"), ("01 a", "01 b"), ("01 b.aside1", "01 a")])
+        );
+        assert_eq!(compose_moves(&steps), moves(&[("01 b", "01 a"), ("01 a", "01 b")]));
+        // Compared without case, as the plan compares them.
+        let steps = order_renames(&moves(&[("A", "b"), ("B", "a")]), aside);
+        assert_eq!(steps.len(), 3);
+        // Three names going round, beside a chain.
+        let ring = moves(&[("1", "2"), ("2", "3"), ("3", "1"), ("p", "q")]);
+        let steps = order_renames(&ring, aside);
+        assert_eq!(steps.len(), 5);
+        let mut composed = compose_moves(&steps);
+        composed.sort();
+        let mut wanted = ring.clone();
+        wanted.sort();
+        assert_eq!(composed, wanted);
+    }
+
+    #[test]
+    fn composing_follows_a_file_and_drops_one_back_home() {
+        let steps = moves(&[("a", "t"), ("b", "a"), ("t", "b"), ("c", "d"), ("d", "c")]);
+        assert_eq!(compose_moves(&steps), moves(&[("a", "b"), ("b", "a")]));
+    }
+
+    #[test]
+    fn a_swap_is_no_clash() {
+        let track = |path: &str, title: &str| Track {
+            id: path.into(),
+            relative_path: path.into(),
+            name: path.rsplit('/').next().unwrap().into(),
+            metadata: TrackMetadata {
+                title: title.into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        // Each file's title is the other's name.
+        let tracks = [
+            track("A/one.mp3", "two"),
+            track("A/two.mp3", "one"),
+            track("A/three.mp3", "four"),
+        ];
+        let paths: Vec<String> = ["A/one.mp3", "A/two.mp3", "A/three.mp3", "A/four.mp3"]
+            .iter()
+            .map(|one| one.to_string())
+            .collect();
+        let plans = plan_renames(&tracks[..2], "%title%", &paths);
+        assert!(plans.iter().all(|plan| plan.status == RenameStatus::Ok));
+        // A name held by a file that stays clashes still.
+        let plans = plan_renames(&tracks[2..], "%title%", &paths);
+        assert_eq!(plans[0].status, RenameStatus::Clash);
     }
 }

@@ -5935,7 +5935,6 @@ fn artists_are_named_with_the_last_until_turned_off() {
     }));
     assert!(library.prefs.now.articles_last);
 }
-
 fn classify_of(output: &Output) -> Option<(u64, Vec<ToClassify>)> {
     output.requests.iter().find_map(|request| match &request.effect {
         Effect::Classify { songs, .. } => Some((request.id, songs.clone())),
@@ -6102,4 +6101,67 @@ fn a_hosts_failure_ends_the_run_and_a_closed_roots_is_dropped() {
     classify_of(&classifying(&mut library, caps)).unwrap();
     library.input(intent(Intent::CloseRoot { root: "r".into() }));
     assert!(library.classifier.is_none());
+}
+
+/// Runs a renaming's job to its end, every name free and every move made; gives the moves asked
+/// for, in order, and the last output.
+fn run_renaming(library: &mut Library, mut output: Output) -> (Vec<(String, String)>, Output) {
+    let mut asked = Vec::new();
+    loop {
+        let next = output.requests.iter().find_map(|request| match &request.effect {
+            Effect::Stat { .. } => Some((request.id, Outcome::Stat { found: false })),
+            Effect::Rename { from, to, .. } => {
+                asked.push((from.clone(), to.clone()));
+                Some((request.id, Outcome::Finished))
+            }
+            Effect::Mkdir { .. } | Effect::WriteMeta { .. } => Some((request.id, Outcome::Finished)),
+            _ => None,
+        });
+        let Some((id, outcome)) = next else {
+            return (asked, output);
+        };
+        output = done(library, id, outcome);
+    }
+}
+
+#[test]
+fn the_last_renaming_is_undone() {
+    let mut library = library();
+    shelf_root(&mut library);
+    rename_on(&mut library, &["A/a.mp3", "A/b.mp3"], "x %filename%", Direction::ToName);
+    let output = library.input(intent(Intent::RenameTracks { job: 7 }));
+    let (asked, output) = run_renaming(&mut library, output);
+    assert_eq!(asked.len(), 2);
+    assert_eq!(job_done(&output), Some((7, true, false)));
+    assert_eq!(renamed_view(&output).unwrap().undo, 2, "told with the dialog closed");
+
+    let output = library.input(intent(Intent::UndoRename { job: 8 }));
+    assert_eq!(renamed_view(&output).unwrap().undo, 0, "once: gone as it starts");
+    let (asked, output) = run_renaming(&mut library, output);
+    let mut asked = asked;
+    asked.sort();
+    assert_eq!(
+        asked,
+        vec![
+            ("A/x a.mp3".to_string(), "A/a.mp3".to_string()),
+            ("A/x b.mp3".into(), "A/b.mp3".into())
+        ]
+    );
+    assert_eq!(job_done(&output), Some((8, true, false)));
+    assert_eq!(
+        notice(&output).unwrap().info,
+        Some(Text::counted("message.renameUndone", 2))
+    );
+    let ids: Vec<&str> = library
+        .tracks("r")
+        .unwrap()
+        .iter()
+        .map(|track| track.id.as_str())
+        .collect();
+    assert!(ids.contains(&"A/a.mp3") && ids.contains(&"A/b.mp3"));
+
+    // Nothing left to undo: refused.
+    let output = library.input(intent(Intent::UndoRename { job: 9 }));
+    assert_eq!(job_done(&output), Some((9, false, false)));
+    assert!(effects(&output).is_empty());
 }

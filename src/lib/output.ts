@@ -30,6 +30,8 @@ export const output = $reactive({
   phone: isPhone && /Android/.test(navigator.userAgent),
   /** "Bit-perfect to a USB DAC", kept on the phone; off by default. */
   bitPerfect: readStored(STORAGE_KEYS.phoneBitPerfect) === "on",
+  /** "jackbird's own player" on the phone: crates/audio through AAudio in place of Media3's; off by default. */
+  ownPlayer: readStored(STORAGE_KEYS.phoneOwnPlayer) === "on",
   /** Whether this Android can (14 and later), and the USB DAC connected, if any. */
   bitPerfectPossible: false,
   usb: null as string | null,
@@ -39,9 +41,23 @@ export const output = $reactive({
 
 const PLAYER = "plugin:jackbird-player";
 
-/** Gives the phone's player its setting (from the next song). */
+/** Gives the phone's players their setting (from the next song): Media3's, and jackbird's own (exclusive: bit-perfect). */
 function applyPhoneOutput(): void {
-  if (output.phone) void invoke(`${PLAYER}|set_output`, { bitPerfect: output.bitPerfect }).catch(() => undefined);
+  if (!output.phone) return;
+  void invoke(`${PLAYER}|set_output`, { bitPerfect: output.bitPerfect }).catch(() => undefined);
+  void invoke("audio_configure", { settings: { mode: output.bitPerfect ? "exclusive" : "shared", device: null } }).catch(() => undefined);
+}
+
+/** Turns "jackbird's own player" on or off on the phone: the song playing moves to it, where it was (lib/player.ts). */
+export function setOwnPlayer(on: boolean): void {
+  output.ownPlayer = on;
+  tellPreference({ ownPlayer: on });
+}
+
+/** What the USB DAC offers bit-perfect, as jackbird's own player on the phone last heard from Android. */
+export async function loadOffered(): Promise<void> {
+  if (!output.phone) return;
+  output.offered = await invoke<string>("audio_offers").catch(() => output.offered);
 }
 
 /** Turns "Bit-perfect to a USB DAC" on or off (E6b-D10). */

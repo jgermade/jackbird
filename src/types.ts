@@ -307,6 +307,8 @@ export type MediaHandle = {
   native?: { root: string; path: string };
   /** It comes from a server, read as it plays: its buffer is shown, whole or not (a file here is whole at once). */
   streams?: boolean;
+  /** In the Android app, a phone folder's file (its tree's `content://` address and its path in it), for jackbird's own player. */
+  inTree?: { tree: string; path: string };
 };
 
 /** A file the bulk reads could not read, and why. */

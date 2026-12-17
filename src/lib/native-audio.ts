@@ -13,8 +13,11 @@ import { listen } from "@tauri-apps/api/event";
 import type { PcmFormat, Route } from "../helpers/output";
 import type { Transition } from "../types";
 
-/** A file of an open root, and the player's key for it. */
-export type NativeTrack = { root: string; path: string; key: string };
+/**
+ * A song for the player, and its key: a file of an open root (on a phone, a phone folder's, its
+ * tree's `content://` address as the root), or on a phone a server's song by its URL.
+ */
+export type NativeTrack = { root?: string; path?: string; url?: string; key: string };
 
 /** What sounds: its format and where it goes. */
 export type Sounding = { key: string; codec: string; format: PcmFormat; route: Route };
@@ -56,7 +59,7 @@ export class NativeAudio extends EventTarget {
 
   /** The track loaded, as a string (empty: none), as the element's `src`. */
   get src(): string {
-    return this.#track ? `${this.#track.root}\n${this.#track.path}` : "";
+    return this.#track ? (this.#track.url ?? `${this.#track.root}\n${this.#track.path}`) : "";
   }
 
   get currentTime(): number {
@@ -84,7 +87,7 @@ export class NativeAudio extends EventTarget {
     this.paused = true;
     this.sounding = null;
     this.#stopPolling();
-    void invoke("audio_load", { root: track.root, path: track.path, key: track.key, at: 0, play: false }).catch((error: unknown) =>
+    void invoke("audio_load", { root: track.root, path: track.path, url: track.url, key: track.key, at: 0, play: false }).catch((error: unknown) =>
       this.#fail(track.key, error)
     );
   }
@@ -119,9 +122,9 @@ export class NativeAudio extends EventTarget {
 
   /** The song to follow the one loaded without a gap (null: none). */
   setNext(track: NativeTrack | null): void {
-    if (track?.key === this.#next?.key && track?.path === this.#next?.path && track?.root === this.#next?.root) return;
+    if (track?.key === this.#next?.key && track?.path === this.#next?.path && track?.root === this.#next?.root && track?.url === this.#next?.url) return;
     this.#next = track;
-    void invoke("audio_next", track ? { root: track.root, path: track.path, key: track.key } : { root: null, path: null, key: null }).catch(
+    void invoke("audio_next", track ? { root: track.root, path: track.path, url: track.url, key: track.key } : { root: null, path: null, url: null, key: null }).catch(
       () => undefined
     );
   }
