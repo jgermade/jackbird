@@ -6,14 +6,17 @@
 //! Renaming is a job: each file in turn, its new name checked free on disk first (`Stat`, which
 //! may find a file the library does not list), the folder the pattern names made (`Mkdir`), then
 //! moved (`Rename`). The first failure stops it and says which file and why; those done stay done.
+//! The moves run in an order that frees each name before it is taken (`order_renames`): files can
+//! swap names, one of a ring put aside under a passing name. The last renaming can be undone
+//! (`UndoRename`): the same job, each file back to its name, while the root is open.
 //! Then the root follows at once: its tracks, records, selection and current row, and the dialog's
 //! tracks, and the root's playlists, each written (step 4). The queue and the player follow through
 //! [`Patch::Renamed`] (P4 moves them), and `.meta/` is written. "Name → tags" is step 1's save.
 
 use super::{Effect, Kind, Library, Notice, Outcome, Patch, PreferencesChange, Request, Track, Writing};
 use crate::domain::rename::{
-    ReadPlan, ReadStatus, RenamePlan, RenameStatus, fill_pattern, pattern_reader, plan_reads, plan_renames,
-    read_subject,
+    ReadPlan, ReadStatus, RenamePlan, RenameStatus, compose_moves, fill_pattern, order_renames, pattern_reader,
+    plan_reads, plan_renames, read_subject,
 };
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
@@ -51,6 +54,9 @@ pub struct RenameView {
     pub read_count: u32,
     /// Examples from the first track: what two patterns name it, or what a pattern reads of it.
     pub example: Option<Text>,
+    /// How many files the last renaming moved, which `UndoRename` puts back (0: none to undo).
+    /// Told whether the tab shows or not.
+    pub undo: u32,
 }
 
 /// A file renamed: its path before and after.
@@ -78,13 +84,23 @@ pub(super) enum Step {
 pub(super) struct Job {
     id: u64,
     pub(super) root: String,
-    items: VecDeque<RenamePlan>,
-    current: Option<RenamePlan>,
+    /// The moves left, in the order that frees each name first (some to a name aside).
+    items: VecDeque<Moved>,
+    current: Option<Moved>,
     total: u32,
+    /// Each move made, those aside included.
     done: Vec<Moved>,
     error: Option<Text>,
     /// `.meta/` being written, the job's last step.
     flushing: bool,
+    /// It undoes the last renaming.
+    undoing: bool,
+}
+
+/// The last renaming, while it can be undone: its root and each file's move, first place to last.
+pub(super) struct Last {
+    pub(super) root: String,
+    moved: Vec<Moved>,
 }
 
 /// The tab's state.
@@ -92,6 +108,7 @@ pub(super) struct Renamer {
     pub(super) pattern: String,
     pub(super) direction: Direction,
     pub(super) job: Option<Job>,
+    pub(super) last: Option<Last>,
 }
 
 impl Default for Renamer {
@@ -100,8 +117,27 @@ impl Default for Renamer {
             pattern: crate::domain::rename::RENAME_PRESETS[0].into(),
             direction: Direction::default(),
             job: None,
+            last: None,
         }
     }
+}
+
+/// Where a file waits during a renaming, beside where it is: its name with " (renaming n)" before
+/// the extension, so a stop on the way leaves it in sight, a track of the library still.
+fn aside(path: &str, n: usize) -> String {
+    let folder = folder_of(path);
+    let name = name_of(path);
+    let extension = name.rfind('.').filter(|at| *at > 0).map_or("", |at| &name[at..]);
+    let stem = &name[..name.len() - extension.len()];
+    format!("{folder}{stem} (renaming {n}){extension}")
+}
+
+/// A batch's moves as the job runs them.
+fn ordered(moves: &[(String, String)]) -> VecDeque<Moved> {
+    order_renames(moves, aside)
+        .into_iter()
+        .map(|(from, to)| Moved { from, to })
+        .collect()
 }
 
 /// Patterns the examples show: the first two whose fields the track has all filled.
@@ -182,13 +218,18 @@ impl Library {
 
     /// The tab as it shows now: empty unless the dialog shows it.
     pub(super) fn rename_view(&self) -> RenameView {
+        let undo = self.renamer.last.as_ref().map_or(0, |last| last.moved.len() as u32);
         if !self.dialog_open_on_rename() {
-            return RenameView::default();
+            return RenameView {
+                undo,
+                ..RenameView::default()
+            };
         }
         let tracks = self.dialog_tracks();
         let pattern = &self.renamer.pattern;
         let direction = self.renamer.direction;
         let mut view = RenameView {
+            undo,
             example: tracks.first().and_then(|track| example(track, direction)),
             ..RenameView::default()
         };
@@ -251,15 +292,57 @@ impl Library {
         let clashing = plans
             .iter()
             .any(|plan| matches!(plan.status, RenameStatus::Clash | RenameStatus::Empty));
-        let items: VecDeque<RenamePlan> = plans
+        let moves: Vec<(String, String)> = plans
             .into_iter()
             .filter(|plan| plan.status == RenameStatus::Ok)
+            .map(|plan| (plan.from, plan.to))
             .collect();
-        if clashing || items.is_empty() {
+        if clashing || moves.is_empty() {
             return refused(self);
         }
-        self.notice = Notice::default();
         self.dialog.job = Some(job);
+        self.rename_run(job, root, &moves, false, requests);
+    }
+
+    /// Puts back the files the last renaming moved, each to its name before (a job, `job`, as a
+    /// renaming's): refused when there is none, its root is closed or still read, or another job
+    /// writes files. A name taken since stops it there, as a renaming's would.
+    pub(super) fn undo_rename(&mut self, job: u64, requests: &mut Vec<Request>) {
+        let busy = self.save.is_some() || self.renaming() || self.deleting();
+        let ready = self
+            .renamer
+            .last
+            .as_ref()
+            .filter(|last| self.roots.iter().any(|root| root.id == last.root && !root.loading));
+        let Some(last) = ready.filter(|_| !busy) else {
+            self.events.push(Patch::JobDone {
+                job,
+                ok: false,
+                stale: false,
+            });
+            return;
+        };
+        let root = last.root.clone();
+        let moves: Vec<(String, String)> = last
+            .moved
+            .iter()
+            .map(|one| (one.to.clone(), one.from.clone()))
+            .collect();
+        self.rename_run(job, root, &moves, true, requests);
+    }
+
+    /// Starts a renaming's job over `moves` (first place, last place).
+    fn rename_run(
+        &mut self,
+        job: u64,
+        root: String,
+        moves: &[(String, String)],
+        undoing: bool,
+        requests: &mut Vec<Request>,
+    ) {
+        let items = ordered(moves);
+        self.notice = Notice::default();
+        self.renamer.last = None;
         self.renamer.job = Some(Job {
             id: job,
             root,
@@ -269,6 +352,7 @@ impl Library {
             done: Vec::new(),
             error: None,
             flushing: false,
+            undoing,
         });
         self.rename_next(requests);
     }
@@ -361,7 +445,16 @@ impl Library {
         }
         job.flushing = true;
         let root = job.root.clone();
-        let moved = job.done.clone();
+        let moved: Vec<Moved> = compose_moves(
+            &job.done
+                .iter()
+                .map(|one| (one.from.clone(), one.to.clone()))
+                .collect::<Vec<_>>(),
+        )
+        .into_iter()
+        .map(|(from, to)| Moved { from, to })
+        .collect();
+        job.done = moved.clone();
         self.follow_renames(&root, &moved, requests);
         let renames: Vec<(String, String)> = moved.iter().map(|one| (one.from.clone(), one.to.clone())).collect();
         self.queue_renamed(&root, &renames);
@@ -406,7 +499,15 @@ impl Library {
                 self.notice.error = Some(Text::counted("message.renameFailedAfter", count).with_text("failure", error));
             }
             Some(error) => self.notice.error = Some(error),
+            None if job.undoing => self.notice.info = Some(Text::counted("message.renameUndone", count)),
             None => self.notice.info = Some(Text::counted("message.renamed", count)),
+        }
+        // What a renaming moved can be undone, even when it stopped on the way; an undoing's not.
+        if count > 0 && !job.undoing {
+            self.renamer.last = Some(Last {
+                root: job.root,
+                moved: job.done,
+            });
         }
         self.dialog_saved(job.id, ok, false);
         self.events.push(Patch::JobDone {
