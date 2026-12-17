@@ -259,9 +259,9 @@
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
   // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
-  // The sheet's own keys (Play all, the grid's, ⋮): not over an empty sheet, nor over an artist's
-  // page on a desktop (its head has them).
-  const sheetKeys = (): boolean => (!shownArtist() || phone) && !nothingHere()
+  // The sheet's own keys (Play all, the grid's, ⋮): not over an empty sheet (an artist's page too,
+  // at every width since 2026-12-17: its head has none).
+  const sheetKeys = (): boolean => !nothingHere()
   // Not an artist's page: its Play all stays, one album or more (the owner, 2026-12-17).
   const loneAlbum = (): boolean => !shownArtist() && !listing() && !gridShown() && albums().length === 1
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
@@ -423,7 +423,7 @@
         </div>
       </div>
       <div :if="shownArtist()" class="artist"><ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
-                  :labels="{ eyebrow: phone ? '' : t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="!phone"
+                  :labels="{ eyebrow: '', play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="false"
                   @play="playShown()" @shuffle="shuffleShown()">
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </ArtistHead></div>
