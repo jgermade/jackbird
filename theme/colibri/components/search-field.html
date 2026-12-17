@@ -20,9 +20,13 @@
     $emit("clear")
     ;($self("input") as HTMLInputElement | null)?.focus()
   }
+  // A field drawn with its key already raised (the phone's search laid over the panes) is not there
+  // yet when this first runs: the focus waits a frame for it.
   const focusOn = (asked: unknown) => {
     if (!Number(asked)) return
-    ;($self("input") as HTMLInputElement | null)?.focus()
+    const input = () => $self("input") as HTMLInputElement | null
+    if (input()) input()?.focus()
+    else requestAnimationFrame(() => input()?.focus())
   }
   $: focusOn(focusKey)
   const key = (event: KeyboardEvent) => {
