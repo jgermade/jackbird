@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 import '../src/rust/api/phone.dart';
+import '../src/rust/api/library.dart' show libraryCharging;
 
 /// A call as the plugin's channel takes it: its method and arguments.
 (String, Map<String, Object?>?) phoneMethod(PhoneCall call) {
@@ -229,6 +230,12 @@ void startPhone() {
   const channel = MethodChannel('jackbird/player');
   const events = EventChannel('jackbird/player/events');
   events.receiveBroadcastStream().listen((said) {
+    // Whether the phone charges: the host classifies a folder's songs only while it does, unless
+    // the person says otherwise (RECORD/2026-12-15.song-classification.WIP.md, 1d).
+    if (said is Map && said['event'] == 'charging') {
+      unawaited(libraryCharging(charging: said['charging'] as bool?));
+      return;
+    }
     if (phoneGainOf(said) case final gain?) {
       phoneGain(gain: gain);
       return;
@@ -238,6 +245,12 @@ void startPhone() {
     unawaited(phoneHeard(event: event));
     _heard.add(event);
   });
+  // How it is now (its first event may have gone before this listened).
+  unawaited(
+    channel
+        .invokeMethod<bool>('charging')
+        .then((charging) => libraryCharging(charging: charging), onError: (Object _) {}),
+  );
   var last = Future<void>.value();
   phoneCalls().listen((call) {
     final (method, arguments) = phoneMethod(call);

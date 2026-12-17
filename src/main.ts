@@ -99,6 +99,8 @@ if (isDesktop && !isPhone) {
 // Its keyboard too; in a browser (and the iPhone app), the page follows it from the visual viewport.
 if (isPhone && /Android/.test(navigator.userAgent)) {
   void import("./lib/safe-area").then((area) => area.keepClearOfEdges());
+  // It classifies its folders' songs while it charges: the host is told when it does.
+  void import("./lib/charging").then((charging) => charging.followCharging());
 } else if (!isDesktop || isPhone) {
   void import("./lib/keyboard").then((keyboard) => keyboard.followKeyboard());
 }

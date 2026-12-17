@@ -8,9 +8,13 @@
 //!   file as it now is.
 //! - A listener, who may not write the folder, has nothing classified there: neither tags nor
 //!   `.meta/analysis/`.
+//! - A phone classifies only while charging, unless the person says otherwise (a preference, on:
+//!   [`Power`]). Unplugged, the pass stops after the song in hand (its shard written) and goes on
+//!   with the songs left once the phone charges again.
 
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use jackbird_analysis::mirror::Classified;
@@ -24,6 +28,74 @@ use jackbird_ui_engine::library::{ClassifiedFound, Outcome, ToClassify, Unread};
 const EVERY: Duration = Duration::from_millis(500);
 /// How many songs a batch holds at most.
 const BATCH: usize = 64;
+
+/// When the songs may be classified: always on a computer; on a phone, while it charges when the
+/// person asks so (the preference, on by default there). The app says both, as they change.
+#[derive(Default)]
+pub struct Power {
+    state: Mutex<PowerState>,
+    changed: Condvar,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PowerState {
+    /// Only while charging: the person's preference, on until turned off.
+    only_charging: bool,
+    /// Whether it charges: a phone's app says; none where it is not told (a computer), and then it
+    /// classifies.
+    charging: Option<bool>,
+}
+
+impl Default for PowerState {
+    fn default() -> Self {
+        PowerState {
+            only_charging: true,
+            charging: None,
+        }
+    }
+}
+
+impl Power {
+    fn state(&self) -> MutexGuard<'_, PowerState> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Only while charging, or always.
+    pub fn only_while_charging(&self, only: bool) {
+        self.state().only_charging = only;
+        self.changed.notify_all();
+    }
+
+    /// Whether the phone charges now (none: not known).
+    pub fn charging(&self, charging: Option<bool>) {
+        self.state().charging = charging;
+        self.changed.notify_all();
+    }
+
+    /// Whether the songs may be classified now.
+    pub fn allowed(&self) -> bool {
+        let state = *self.state();
+        !state.only_charging || state.charging != Some(false)
+    }
+
+    /// Waits until the songs may be classified, or `stop`: whether they may.
+    fn wait(&self, stop: &AtomicBool) -> bool {
+        let mut state = self.state();
+        loop {
+            if stop.load(Ordering::Relaxed) {
+                return false;
+            }
+            if !state.only_charging || state.charging != Some(false) {
+                return true;
+            }
+            // A stop is not told through the condition: looked at every second.
+            state = self
+                .changed
+                .wait_timeout(state, Duration::from_secs(1))
+                .map_or_else(|poisoned| poisoned.into_inner().0, |(state, _)| state);
+        }
+    }
+}
 
 /// A song's classification, from the mirror's text and its analysis.
 pub fn classification_of(classified: &Classified, analysis: Option<&Analysis>) -> Classification {
@@ -55,14 +127,15 @@ pub fn classification_of(classified: &Classified, analysis: Option<&Analysis>) -
     }
 }
 
-/// Classifies `songs` in `root` until done or `stop`, giving the engine each batch; `read` reads a
-/// song again whole once its tags are written (the host's `inspect`). `write` false: nothing
-/// classified (a listener's).
+/// Classifies `songs` in `root` until done or `stop`, while `power` allows, giving the engine each
+/// batch; `read` reads a song again whole once its tags are written (the host's `inspect`). `write`
+/// false: nothing classified (a listener's).
 pub fn classify(
     root: &Root,
     songs: Vec<ToClassify>,
     write: bool,
     stop: &Arc<AtomicBool>,
+    power: &Power,
     read: impl Fn(&str) -> Option<jackbird_ui_engine::library::Inspection>,
     mut give: impl FnMut(Outcome),
 ) {
@@ -74,7 +147,7 @@ pub fn classify(
         });
         return;
     }
-    let songs: Vec<Song> = songs
+    let mut left: Vec<Song> = songs
         .into_iter()
         .map(|song| Song {
             path: song.path,
@@ -84,21 +157,40 @@ pub fn classify(
     let mut found = Vec::new();
     let mut unread = Vec::new();
     let mut sent = Instant::now();
-    pass::run(root, &songs, Options::default(), stop, |report: Report| {
-        if let Some(message) = &report.error {
-            unread.push(Unread {
-                path: report.path.clone(),
-                message: message.clone(),
-            });
-        }
-        if !report.classified.is_empty() || report.analysis.is_some() {
-            found.push(ClassifiedFound {
-                classification: classification_of(&report.classified, report.analysis.as_ref()),
-                tagged: report.tagged.then(|| read(&report.path)).flatten(),
-                path: report.path,
-            });
-        }
-        if found.len() >= BATCH || sent.elapsed() >= EVERY {
+    // A pass while allowed; stopped between two songs when not, then the songs left once it is.
+    while !left.is_empty() && power.wait(stop) {
+        let halt = AtomicBool::new(false);
+        let mut done: HashSet<String> = HashSet::new();
+        pass::run(root, &left, Options::default(), &halt, |report: Report| {
+            done.insert(report.path.clone());
+            if let Some(message) = &report.error {
+                unread.push(Unread {
+                    path: report.path.clone(),
+                    message: message.clone(),
+                });
+            }
+            if !report.classified.is_empty() || report.analysis.is_some() {
+                found.push(ClassifiedFound {
+                    classification: classification_of(&report.classified, report.analysis.as_ref()),
+                    tagged: report.tagged.then(|| read(&report.path)).flatten(),
+                    path: report.path,
+                });
+            }
+            if found.len() >= BATCH || sent.elapsed() >= EVERY {
+                sent = Instant::now();
+                give(Outcome::Classified {
+                    done: false,
+                    songs: std::mem::take(&mut found),
+                    unread: std::mem::take(&mut unread),
+                });
+            }
+            if stop.load(Ordering::Relaxed) || !power.allowed() {
+                halt.store(true, Ordering::Relaxed);
+            }
+        });
+        left.retain(|song| !done.contains(&song.path));
+        // What was found before the wait, told now.
+        if !left.is_empty() && !(found.is_empty() && unread.is_empty()) {
             sent = Instant::now();
             give(Outcome::Classified {
                 done: false,
@@ -106,7 +198,7 @@ pub fn classify(
                 unread: std::mem::take(&mut unread),
             });
         }
-    });
+    }
     give(Outcome::Classified {
         done: true,
         songs: found,
@@ -118,6 +210,34 @@ pub fn classify(
 mod tests {
     use super::*;
     use jackbird_analysis::Tempo;
+
+    #[test]
+    fn a_phone_classifies_while_charging_when_asked() {
+        let power = Power::default();
+        assert!(power.allowed(), "a computer, never told: always");
+        power.charging(Some(false));
+        assert!(!power.allowed(), "unplugged, waiting by default");
+        power.only_while_charging(false);
+        assert!(power.allowed(), "unplugged, not asked to wait");
+        power.only_while_charging(true);
+        assert!(!power.allowed(), "unplugged, asked to wait");
+        power.charging(None);
+        assert!(power.allowed(), "not known: it classifies");
+        power.charging(Some(true));
+        assert!(power.allowed());
+        // A wait ends with a stop, or once it may.
+        power.charging(Some(false));
+        let stop = AtomicBool::new(true);
+        assert!(!power.wait(&stop));
+        let power = Arc::new(power);
+        let later = Arc::clone(&power);
+        let plug = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            later.charging(Some(true));
+        });
+        assert!(power.wait(&AtomicBool::new(false)));
+        plug.join().unwrap();
+    }
 
     #[test]
     fn a_tags_values_win_and_the_analysis_fills_the_rest() {

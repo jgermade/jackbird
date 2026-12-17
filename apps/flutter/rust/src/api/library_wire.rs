@@ -2153,6 +2153,8 @@ pub struct _Preferences {
     pub bit_perfect: bool,
     /// An Android phone's player: jackbird's own in place of Media3's (M0).
     pub own_player: bool,
+    /// A phone classifies its folders' songs only while it charges.
+    pub classify_only_charging: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -2189,6 +2191,7 @@ pub struct _PreferencesChange {
     pub output_device: Option<String>,
     pub bit_perfect: Option<bool>,
     pub own_player: Option<bool>,
+    pub classify_only_charging: Option<bool>,
     pub rename_pattern: Option<String>,
     pub rename_direction: Option<Direction>,
     pub drop_pattern: Option<String>,

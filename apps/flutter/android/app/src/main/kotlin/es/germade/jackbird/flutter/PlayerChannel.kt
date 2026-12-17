@@ -8,7 +8,9 @@
 // through AAudio, rust/src/own.rs): the USB DAC's mixer asked for a song's format, without Media3;
 // the phone's volume goes back as the `gain` event while a song goes bit-perfect. `checkAsked` is
 // the check scripts/dac-check.mjs starts the app with (`--es jackbird.check`), given once, and only
-// with the key that `adb` alone could have left in a system property.
+// with the key that `adb` alone could have left in a system property. Whether the phone charges goes
+// back as the `charging` event (core/Charging.kt), and `charging` says how it is now: a phone
+// classifies its folders' songs only while it charges, unless the person says otherwise.
 
 package es.germade.jackbird.flutter
 
@@ -20,6 +22,7 @@ import android.provider.DocumentsContract
 import android.os.Handler
 import android.os.Looper
 import es.germade.jackbird.player.BitPerfect
+import es.germade.jackbird.player.Charging
 import es.germade.jackbird.player.Folders
 import es.germade.jackbird.player.Found
 import es.germade.jackbird.player.PhonePlayer
@@ -55,6 +58,7 @@ class PlayerChannel :
   private var events: EventChannel? = null
   private var sink: EventChannel.EventSink? = null
   private var player: PhonePlayer? = null
+  private var charging: Charging? = null
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     context = binding.applicationContext
@@ -66,10 +70,15 @@ class PlayerChannel :
     }
     calls = MethodChannel(binding.binaryMessenger, "jackbird/player").also { it.setMethodCallHandler(this) }
     events = EventChannel(binding.binaryMessenger, "jackbird/player/events").also { it.setStreamHandler(this) }
+    charging = Charging(binding.applicationContext) { on ->
+      main.post { sink?.success(mapOf("event" to "charging", "charging" to on)) }
+    }.also { it.start() }
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     Volume.onGain = null
+    charging?.stop()
+    charging = null
     calls?.setMethodCallHandler(null)
     events?.setStreamHandler(null)
     calls = null
@@ -272,6 +281,7 @@ class PlayerChannel :
       "mixer" -> mixer(call, result)
       "pickFolder" -> pickFolder(call.argument<String>("initial"), result)
       "checkAsked" -> result.success(checkAsked())
+      "charging" -> result.success(charging?.now)
       else -> result.notImplemented()
     }
   }

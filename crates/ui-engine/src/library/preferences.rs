@@ -109,6 +109,9 @@ pub struct Preferences {
     /// Media3's, a test of a USB DAC's bit-perfect output (M0,
     /// RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, 2026-12-07 22:40). Off until turned on.
     pub own_player: bool,
+    /// A phone classifies its folders' songs only while it charges (on until turned off;
+    /// RECORD/2026-12-15.song-classification.WIP.md, 1d): the analysis keeps its cores busy.
+    pub classify_only_charging: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -143,6 +146,7 @@ impl Default for Preferences {
             output_device: String::new(),
             bit_perfect: false,
             own_player: false,
+            classify_only_charging: true,
             rename_pattern: RENAME_PRESETS[0].into(),
             rename_direction: Direction::default(),
             drop_pattern: DEFAULT_DROP_PATTERN.into(),
@@ -204,6 +208,8 @@ pub struct PreferencesChange {
     pub bit_perfect: Option<bool>,
     /// jackbird's own player on an Android phone.
     pub own_player: Option<bool>,
+    /// A phone classifies only while it charges.
+    pub classify_only_charging: Option<bool>,
     /// The rename tab's pattern.
     pub rename_pattern: Option<String>,
     /// The rename tab's way.
@@ -276,6 +282,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         output_device: field::<String>(saved, "outputDevice").unwrap_or(default.output_device),
         bit_perfect: field(saved, "bitPerfect").unwrap_or(default.bit_perfect),
         own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
+        classify_only_charging: field(saved, "classifyOnlyCharging").unwrap_or(default.classify_only_charging),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
         drop_pattern: text(saved, "dropPattern")
@@ -310,6 +317,7 @@ impl Preferences {
             output_device,
             bit_perfect,
             own_player,
+            classify_only_charging,
             rename_pattern,
             rename_direction,
             drop_pattern,
@@ -378,6 +386,9 @@ impl Preferences {
         }
         if let Some(on) = own_player {
             self.own_player = on;
+        }
+        if let Some(on) = classify_only_charging {
+            self.classify_only_charging = on;
         }
         pattern(rename_pattern, &mut self.rename_pattern);
         if let Some(direction) = rename_direction {

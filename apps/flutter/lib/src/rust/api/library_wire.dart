@@ -2657,6 +2657,9 @@ class Preferences {
   /// An Android phone's player: jackbird's own in place of Media3's (M0).
   final bool ownPlayer;
 
+  /// A phone classifies its folders' songs only while it charges.
+  final bool classifyOnlyCharging;
+
   /// The rename tab's pattern.
   final String renamePattern;
 
@@ -2693,6 +2696,7 @@ class Preferences {
     required this.outputDevice,
     required this.bitPerfect,
     required this.ownPlayer,
+    required this.classifyOnlyCharging,
     required this.renamePattern,
     required this.renameDirection,
     required this.dropPattern,
@@ -2720,6 +2724,7 @@ class Preferences {
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
+      classifyOnlyCharging.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2749,6 +2754,7 @@ class Preferences {
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
+          classifyOnlyCharging == other.classifyOnlyCharging &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2778,6 +2784,7 @@ class PreferencesChange {
   final String? outputDevice;
   final bool? bitPerfect;
   final bool? ownPlayer;
+  final bool? classifyOnlyCharging;
   final String? renamePattern;
   final Direction? renameDirection;
   final String? dropPattern;
@@ -2804,6 +2811,7 @@ class PreferencesChange {
     this.outputDevice,
     this.bitPerfect,
     this.ownPlayer,
+    this.classifyOnlyCharging,
     this.renamePattern,
     this.renameDirection,
     this.dropPattern,
@@ -2832,6 +2840,7 @@ class PreferencesChange {
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
+      classifyOnlyCharging.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2862,6 +2871,7 @@ class PreferencesChange {
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
+          classifyOnlyCharging == other.classifyOnlyCharging &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&

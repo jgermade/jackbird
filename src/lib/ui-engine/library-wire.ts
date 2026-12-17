@@ -507,6 +507,8 @@ export type Preferences = {
   bitPerfect: boolean;
   /** jackbird's own player on an Android phone (M0), in place of Media3's: the Flutter app's and the Android app's. */
   ownPlayer: boolean;
+  /** A phone classifies its folders' songs only while it charges (on until turned off). */
+  classifyOnlyCharging: boolean;
   renamePattern: string;
   renameDirection: Direction;
   dropPattern: string;

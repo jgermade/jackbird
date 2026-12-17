@@ -4478,6 +4478,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     assert!(!sent.auto_mini);
     assert_eq!(sent.output, crate::domain::output::OutputKind::Exclusive);
     assert!(sent.own_player && !sent.bit_perfect, "the phone's own player, as kept");
+    assert!(sent.classify_only_charging, "not kept: only while charging");
     assert_eq!(sent.rename_pattern, "%title%");
     assert_eq!(sent.rename_direction, Direction::FromName);
     assert_eq!(
@@ -4500,6 +4501,14 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         ..PreferencesChange::default()
     })));
     assert!(!preferences_sent(&output).expect("changed").own_player);
+
+    // A phone classifying unplugged too, and kept so.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        classify_only_charging: Some(false),
+        ..PreferencesChange::default()
+    })));
+    assert!(!preferences_sent(&output).expect("changed").classify_only_charging);
+    assert!(!preferences_of(&serde_json::json!({ "classifyOnlyCharging": false })).classify_only_charging);
 
     // Deck again; a look not understood is Deck's.
     let output = library.input(intent(Intent::Prefer(PreferencesChange {

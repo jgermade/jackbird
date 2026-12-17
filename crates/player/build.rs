@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "folder_upload",
     "clipboard_image",
     "safe_area",
+    "charging",
     "spectrum",
     "register_listener",
     "remove_listener",
