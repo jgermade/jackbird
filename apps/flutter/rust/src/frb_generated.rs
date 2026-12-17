@@ -1901,6 +1901,10 @@ const _: fn() = || {
         crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
             let _: String = artist;
         }
+        crate::api::library_wire::MenuAct::Adopt { root, tracks } => {
+            let _: String = root;
+            let _: Vec<String> = tracks;
+        }
     }
     {
         let MenuFacts = None::<crate::api::library_wire::MenuFacts>.unwrap();
@@ -5311,6 +5315,14 @@ impl SseDecode for crate::api::library_wire::MenuAct {
             5 => {
                 let mut var_artist = <String>::sse_decode(deserializer);
                 return crate::api::library_wire::MenuAct::ArtistPicture { artist: var_artist };
+            }
+            6 => {
+                let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::library_wire::MenuAct::Adopt {
+                    root: var_root,
+                    tracks: var_tracks,
+                };
             }
             _ => {
                 unimplemented!("");
@@ -9955,6 +9967,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Menu
             crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
                 [5.into_dart(), artist.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library_wire::MenuAct::Adopt { root, tracks } => [
+                6.into_dart(),
+                root.into_into_dart().into_dart(),
+                tracks.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -14230,6 +14248,11 @@ impl SseEncode for crate::api::library_wire::MenuAct {
             crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
                 <i32>::sse_encode(5, serializer);
                 <String>::sse_encode(artist, serializer);
+            }
+            crate::api::library_wire::MenuAct::Adopt { root, tracks } => {
+                <i32>::sse_encode(6, serializer);
+                <String>::sse_encode(root, serializer);
+                <Vec<String>>::sse_encode(tracks, serializer);
             }
             _ => {
                 unimplemented!("");

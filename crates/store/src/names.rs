@@ -22,6 +22,10 @@ create table if not exists names (
   primary key (person, song)
 );
 create index if not exists names_by_path on names (person, path);
+create table if not exists migrations (
+  name text primary key,
+  at integer not null
+);
 ";
 
 /// How a playlist keeps a song of the library: by id.
@@ -214,6 +218,35 @@ impl Library {
             Err(Error::NotFound(_)) if !ids.is_empty() => Ok(()),
             other => other,
         }
+    }
+
+    /// Gives `person` the song `id` (at the catalogue's `place`) by the name `wanted`, or the first
+    /// free one like it among theirs; none kept when it is the catalogue's. The name given.
+    pub(crate) fn name_for(&self, person: i64, id: i64, wanted: &str, place: &str) -> Result<String, Error> {
+        if wanted == place {
+            return Ok(place.to_owned());
+        }
+        let taken: std::collections::HashSet<String> = self
+            .songs_seen(Some(person))?
+            .into_iter()
+            .filter(|song| song.id != id)
+            .map(|song| song.path.to_lowercase())
+            .collect();
+        let (stem, extension) = wanted.rsplit_once('.').unwrap_or((wanted, ""));
+        let name = std::iter::once(wanted.to_owned())
+            .chain((2..).map(|n| format!("{stem} ({n}).{extension}")))
+            .find(|name| !taken.contains(&name.to_lowercase()))
+            .unwrap_or_default();
+        if name != place {
+            self.db()
+                .execute(
+                    "insert into names (person, song, path) values (?1, ?2, ?3)
+                     on conflict (person, song) do update set path = excluded.path",
+                    params![person, id, name],
+                )
+                .map_err(store_error)?;
+        }
+        Ok(name)
     }
 
     fn song_by_id_any(&self, id: i64) -> Option<Song> {

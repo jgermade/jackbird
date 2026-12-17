@@ -119,6 +119,9 @@ class _DialogHostState extends State<DialogHost> {
           unawaited(showIpodSend(context, model, root, tracks));
         case MenuAct_RemoveFromIpod(:final root, :final tracks):
           unawaited(showIpodRemove(context, model, root, tracks));
+        case MenuAct_Adopt():
+          // Someone's music shared with one is the service's: a folder read here has none.
+          break;
         case MenuAct_ArtistPicture(:final artist):
           editArtistPicture(context, model, artist).then((kept) {
             if (!kept && mounted) {

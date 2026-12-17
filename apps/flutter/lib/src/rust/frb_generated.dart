@@ -4184,6 +4184,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 5:
         return MenuAct_ArtistPicture(artist: dco_decode_String(raw[1]));
+      case 6:
+        return MenuAct_Adopt(
+          root: dco_decode_String(raw[1]),
+          tracks: dco_decode_list_String(raw[2]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -8789,6 +8794,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 5:
         var var_artist = sse_decode_String(deserializer);
         return MenuAct_ArtistPicture(artist: var_artist);
+      case 6:
+        var var_root = sse_decode_String(deserializer);
+        var var_tracks = sse_decode_list_String(deserializer);
+        return MenuAct_Adopt(root: var_root, tracks: var_tracks);
       default:
         throw UnimplementedError('');
     }
@@ -13745,6 +13754,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case MenuAct_ArtistPicture(artist: final artist):
         sse_encode_i_32(5, serializer);
         sse_encode_String(artist, serializer);
+      case MenuAct_Adopt(root: final root, tracks: final tracks):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(root, serializer);
+        sse_encode_list_String(tracks, serializer);
     }
   }
 

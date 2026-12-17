@@ -31,7 +31,8 @@
   const TrackInfoDialog = await import("./track-info-dialog.html")
   const { t } = await import("../lib/i18n")
   const { compact, compactMarker } = await import("../lib/compact")
-  const { embedKind } = await import("../lib/platform")
+  const { embedKind, isDesktop } = await import("../lib/platform")
+  const { nowPlaying } = await import("../lib/player")
   const { preferences } = await import("../lib/preferences")
   const { watchMedia } = await import("../lib/media")
   // Colibrí's layouts (T2: views/colibri/desktop.html, and views/colibri/phone.html on a screen as
@@ -120,10 +121,14 @@
   }
   $: scaled(small, compact.list)
 
+  // The tab's title (the owner, 2026-12-17): in the browser, what plays, "Title - Artist"; the
+  // app's name otherwise, and always in the desktop app (its window's title).
   const title = (text: string) => {
     document.title = text
   }
-  $: title(t("app.name"))
+  const tabTitle = (playing: typeof nowPlaying.value): string =>
+    !isDesktop && playing ? [playing.title, playing.artist].filter(Boolean).join(" - ") : t("app.name")
+  $: title(tabTitle(nowPlaying.value))
 </script>
 
 <div :if="handset" class="status-bar" aria-hidden="true">

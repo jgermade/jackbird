@@ -87,6 +87,12 @@ counted in your quota), with the tags their library shows.
 Renaming songs or folders in the library (yours or someone's shared with you) is yours alone:
 you see and list them by your names, everyone else by theirs or the library's own. Playlists keep
 their songs whoever renames them.
+The library's own names follow one convention:
+`Album artist (or artist)/Year - Album/Disc-Track - Title`, the year, the disc (only for an album
+of more than one) and the track left out when unknown, and "Unknown artist", "Unknown album" or
+the file's name in place of what is missing. Whoever uploads songs sees them by the names they
+gave them; a library from before is moved to the convention once, and its owner keeps seeing it
+as it was.
 
 **Keeping the library safe.** When two people edit the same song, the second save is refused
 and the song's tags as they are now are shown, to apply yours again: nothing is saved over
@@ -352,8 +358,9 @@ The **Info** tab says each track's format.
 
 The selection's dialog has a **Rename** tab (also **Rename…** in a track's ⋮ menu): it names each
 selected file from its tags by a pattern, in the syntax of mp3tag, foobar2000 and MusicBrainz
-Picard. The fields are `%title%`, `%artist%`, `%album%`, `%year%`, `%genre%`, `%track%`, `%disc%`
-and `%filename%` (the current name); `%track%` is padded with zeros to the album's width ("07" of
+Picard. The fields are `%title%`, `%artist%`, `%album_artist%`, `%album%`, `%year%`, `%genre%`, `%track%`,
+`%disc%` and `%filename%` (the current name); `%album_artist | artist%` is the first of them that
+is known, and a part in parentheses, `(%disc%-)`, is left out when a field in it is unknown; `%track%` is padded with zeros to the album's width ("07" of
 12), so names sort as the tracks play. The select beside the pattern holds ready-made ones
 (`%track% - %title%`, the first, `%artist% - %title%` and others); the last pattern used is kept for
 the next time.

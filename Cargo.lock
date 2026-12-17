@@ -2437,6 +2437,10 @@ name = "jackbird-mp4"
 version = "0.1.0"
 
 [[package]]
+name = "jackbird-pattern"
+version = "0.1.0"
+
+[[package]]
 name = "jackbird-phone-fd"
 version = "0.1.0"
 
@@ -2488,6 +2492,7 @@ name = "jackbird-store"
 version = "0.1.0"
 dependencies = [
  "jackbird-core",
+ "jackbird-pattern",
  "jackbird-tags",
  "rusqlite",
  "serde",
@@ -2522,6 +2527,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_properties",
+ "jackbird-pattern",
  "serde",
  "serde_json",
  "ts-rs",

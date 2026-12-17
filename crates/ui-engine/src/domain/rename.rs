@@ -121,64 +121,36 @@ fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// A piece of a text with `%word%`s, as `/%(\w+)%/g` finds them.
-enum Piece<'a> {
-    /// Text between them.
-    Text(&'a str),
-    /// A `%word%`'s word.
-    Field(&'a str),
-}
-
-/// `text` in pieces: its `%word%`s and the text between them.
-fn pieces(text: &str) -> Vec<Piece<'_>> {
-    let mut out = Vec::new();
-    let (mut from, mut at) = (0, 0);
-    while let Some(found) = text[at..].find('%') {
-        let start = at + found;
-        let after = &text[start + 1..];
-        let length = after.find(|c: char| !is_word(c)).unwrap_or(after.len());
-        if length > 0 && after[length..].starts_with('%') {
-            out.push(Piece::Text(&text[from..start]));
-            out.push(Piece::Field(&after[..length]));
-            from = start + length + 2;
-            at = from;
-        } else {
-            at = start + 1;
-        }
-    }
-    out.push(Piece::Text(&text[from..]));
-    out
-}
-
-/// Each `%word%` of `text` replaced by `with(word)`, or left as it is when that gives none.
-fn replace_fields(text: &str, mut with: impl FnMut(&str) -> Option<String>) -> String {
-    pieces(text)
-        .into_iter()
-        .map(|piece| match piece {
-            Piece::Text(text) => text.to_string(),
-            Piece::Field(word) => with(word).unwrap_or_else(|| format!("%{word}%")),
-        })
-        .collect()
-}
-
 /// A track's name by `pattern`, before it is made safe; an unknown `%word%` stays as typed.
 pub fn fill_pattern(pattern: &str, track: &Track, width: usize) -> String {
+    use jackbird_pattern::Value::{Known, Presumed};
     let tags = &track.metadata;
-    replace_fields(pattern, |field| {
+    // `%a | b%` and `( )` groups (jackbird_pattern, the owner's convention, 2026-12-17).
+    jackbird_pattern::fill_values(pattern, |field| {
         Some(match field.to_lowercase().as_str() {
-            "title" => tags.title.clone(),
-            "artist" => tags.artist.clone(),
-            "album" => tags.album.clone(),
-            "album_artist" => tags.album_artist.clone(),
-            "year" => tags.year.clone(),
-            "genre" => tags.genre.clone(),
-            "track" => {
-                track_number(&tags.track_number).map_or(String::new(), |number| format!("{:0>width$}", whole(number)))
+            "title" => Known(tags.title.clone()),
+            "artist" => Known(tags.artist.clone()),
+            "album" => Known(tags.album.clone()),
+            "album_artist" => Known(tags.album_artist.clone()),
+            "year" => Known(tags.year.clone()),
+            "genre" => Known(tags.genre.clone()),
+            "track" => Known(
+                track_number(&tags.track_number).map_or(String::new(), |number| format!("{:0>width$}", whole(number))),
+            ),
+            // Presumed 1 when nothing tells it (no tag, no "CD 2" folder): written alone, left out
+            // of a `(%disc%-)` group.
+            "disc" => {
+                let told = !tags.disc_number.trim().is_empty()
+                    || track.relative_path.split('/').any(|folder| {
+                        let lower = folder.to_lowercase();
+                        lower.starts_with("disc") || lower.starts_with("cd")
+                    });
+                let disc = whole(infer_disc_number(track));
+                if told { Known(disc) } else { Presumed(disc) }
             }
-            "disc" => whole(infer_disc_number(track)),
-            "composer" => tags.composer.clone(),
-            "comment" => tags.comment.clone(),
-            "filename" => track.name[..track.name.len() - extension_of(&track.name).len()].into(),
+            "composer" => Known(tags.composer.clone()),
+            "comment" => Known(tags.comment.clone()),
+            "filename" => Known(track.name[..track.name.len() - extension_of(&track.name).len()].into()),
             _ => return None,
         })
     })
@@ -360,10 +332,12 @@ fn tag_of(field: &str) -> Option<Option<TextField>> {
 enum Token {
     /// Text as written.
     Literal(Vec<char>),
-    /// `\s*(\d+)\s*`: a number field.
-    Digits,
-    /// `([^/]+?)`, read (`true`) or not (an unknown `%word%`).
-    Text(bool),
+    /// `\s*(\d+)\s*`: a number field, the `fields` one it reads.
+    Digits(usize),
+    /// `([^/]+?)`, read (the `fields` one) or not (an unknown `%word%`).
+    Text(Option<usize>),
+    /// `(?:…)?`: a group, there or not.
+    Group(Vec<Token>),
 }
 
 /// A pattern made ready to read names: its pieces, the field each read piece is, and how many
@@ -383,33 +357,45 @@ pub fn pattern_reader(pattern: &str) -> Option<PatternReader> {
     if trimmed.is_empty() {
         return None;
     }
-    let mut tokens = Vec::new();
     let mut fields = Vec::new();
-    for piece in pieces(trimmed) {
-        match piece {
-            Piece::Text("") => {}
-            Piece::Text(text) => tokens.push(Token::Literal(text.chars().collect())),
-            Piece::Field(word) => {
-                let field = word.to_lowercase();
-                if tag_of(&field).is_some() {
-                    tokens.push(if matches!(field.as_str(), "track" | "disc" | "year") {
-                        Token::Digits
-                    } else {
-                        Token::Text(true)
-                    });
-                    fields.push(field);
-                } else {
-                    // An unknown %word%: anything there, read as nothing.
-                    tokens.push(Token::Text(false));
-                }
-            }
-        }
-    }
+    let tokens = reader_tokens(&jackbird_pattern::parse(trimmed), &mut fields);
     Some(PatternReader {
         tokens,
         fields,
         depth: trimmed.split('/').count(),
     })
+}
+
+/// A pattern's pieces as a reader's tokens; a field of several words reads the first it knows.
+fn reader_tokens(nodes: &[jackbird_pattern::Node], fields: &mut Vec<String>) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    for node in nodes {
+        match node {
+            jackbird_pattern::Node::Text(text) if text.is_empty() => {}
+            jackbird_pattern::Node::Text(text) => tokens.push(Token::Literal(text.chars().collect())),
+            jackbird_pattern::Node::Field(words) => {
+                let known = words
+                    .iter()
+                    .map(|word| word.to_lowercase())
+                    .find(|field| tag_of(field).is_some());
+                match known {
+                    Some(field) => {
+                        let at = fields.len();
+                        tokens.push(if matches!(field.as_str(), "track" | "disc" | "year") {
+                            Token::Digits(at)
+                        } else {
+                            Token::Text(Some(at))
+                        });
+                        fields.push(field);
+                    }
+                    // An unknown %word%: anything there, read as nothing.
+                    None => tokens.push(Token::Text(None)),
+                }
+            }
+            jackbird_pattern::Node::Group(inner) => tokens.push(Token::Group(reader_tokens(inner, fields))),
+        }
+    }
+    tokens
 }
 
 impl PatternReader {
@@ -419,39 +405,45 @@ impl PatternReader {
         let chars: Vec<char> = subject.chars().collect();
         let mut found = Vec::new();
         step(&self.tokens, &chars, 0, &mut found).then(|| {
-            found
-                .into_iter()
-                .map(|(from, to)| chars[from..to].iter().collect())
-                .collect()
+            let mut values = vec![String::new(); self.fields.len()];
+            for (field, (from, to)) in found {
+                values[field] = chars[from..to].iter().collect();
+            }
+            values
         })
     }
 }
 
 /// Matches `tokens` against `chars` from `at` to the end, lazily where the pattern is lazy and
 /// greedily where it is greedy, as JavaScript backtracks.
-fn step(tokens: &[Token], chars: &[char], at: usize, found: &mut Vec<(usize, usize)>) -> bool {
+fn step(tokens: &[Token], chars: &[char], at: usize, found: &mut Vec<(usize, (usize, usize))>) -> bool {
     let Some((token, rest)) = tokens.split_first() else {
         return at == chars.len();
     };
     match token {
         Token::Literal(text) => chars[at..].starts_with(text) && step(rest, chars, at + text.len(), found),
+        Token::Group(inner) => {
+            let mut with: Vec<Token> = inner.clone();
+            with.extend(rest.iter().cloned());
+            step(&with, chars, at, found) || step(rest, chars, at, found)
+        }
         Token::Text(read) => {
             let mut end = at + 1;
             while end <= chars.len() && chars[end - 1] != '/' {
-                if *read {
-                    found.push((at, end));
+                if let Some(field) = read {
+                    found.push((*field, (at, end)));
                 }
                 if step(rest, chars, end, found) {
                     return true;
                 }
-                if *read {
+                if read.is_some() {
                     found.pop();
                 }
                 end += 1;
             }
             false
         }
-        Token::Digits => {
+        Token::Digits(field) => {
             let spaces = |from: usize| chars[from..].iter().take_while(|c| is_space(**c)).count();
             for before in (0..=spaces(at)).rev() {
                 let start = at + before;
@@ -459,7 +451,7 @@ fn step(tokens: &[Token], chars: &[char], at: usize, found: &mut Vec<(usize, usi
                 for count in (1..=digits).rev() {
                     let end = start + count;
                     for after in (0..=spaces(end)).rev() {
-                        found.push((start, end));
+                        found.push((*field, (start, end)));
                         if step(rest, chars, end + after, found) {
                             return true;
                         }
@@ -741,6 +733,35 @@ mod tests {
         ]);
         assert_eq!(widths.len(), 4);
         assert_eq!((widths["A/"], widths["B/"], widths["C/"], widths["D/"]), (2, 2, 3, 2));
+    }
+
+    #[test]
+    fn the_owners_convention_fills_and_reads() {
+        let track = |path: &str, artist: &str, disc: &str| Track {
+            relative_path: path.into(),
+            name: path.rsplit('/').next().unwrap_or(path).into(),
+            metadata: TrackMetadata {
+                artist: artist.into(),
+                album: "Road".into(),
+                title: "Night".into(),
+                track_number: "3".into(),
+                disc_number: disc.into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        let pattern = "%album_artist | artist%/(%year% - )%album%/(%disc%-)%track% - %title%";
+        assert_eq!(
+            fill_pattern(pattern, &track("x.mp3", "Ana", ""), 2),
+            "Ana/Road/03 - Night"
+        );
+        // Read back: a group there or not.
+        let read = read_tags(pattern, &track("Ana/1999 - Road/03 - Night.mp3", "", "")).unwrap();
+        assert_eq!(read.get(&TextField::Year).map(String::as_str), Some("1999"));
+        assert_eq!(read.get(&TextField::Album).map(String::as_str), Some("Road"));
+        let read = read_tags(pattern, &track("Ana/Road/2-03 - Night.mp3", "", "")).unwrap();
+        assert_eq!(read.get(&TextField::DiscNumber).map(String::as_str), Some("2"));
+        assert_eq!(read.get(&TextField::Year), None);
     }
 
     fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

@@ -1280,6 +1280,13 @@ pub enum _MenuAct {
         /// The artist.
         artist: String,
     },
+    /// Songs of someone's music shared with one, to add to one's own (the service's `adopt`).
+    Adopt {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
 }
 
 /// One track of the queue: which open root it is in, and its id there.

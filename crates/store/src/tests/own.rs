@@ -320,11 +320,14 @@ fn the_same_audio_on_two_shelves_is_two_songs_and_one_blob() {
     assert_eq!(blobs.len(), 2);
     assert_eq!(blobs[0], blobs[1]);
     // One song to the trash, emptied: the blob stays for the other.
-    library.delete("@1/A/x.flac").unwrap();
+    // In the catalogue, each where the convention puts it.
+    library.delete("@1/Album Artist/1959 - Album/03 - Before.flac").unwrap();
     assert_eq!(library.empty_trash(None).unwrap(), 1);
-    let out = library.outgoing("@2/B/x.flac").unwrap();
+    let out = library
+        .outgoing("@2/Album Artist/1959 - Album/03 - Before.flac")
+        .unwrap();
     assert!(out.blob.exists());
-    library.delete("@2/B/x.flac").unwrap();
+    library.delete("@2/Album Artist/1959 - Album/03 - Before.flac").unwrap();
     library.empty_trash(None).unwrap();
     assert!(!out.blob.exists());
 }
@@ -368,16 +371,20 @@ fn ones_own_playlists_list_the_shelf_one_looks_at() {
             false,
         )
         .unwrap();
-    library.set_favourite(1, "@1/A/x.flac", true).unwrap();
-    library.set_favourite(1, "@2/B/y.mp3", true).unwrap();
+    // Ana's song by the name she gave it; Luis's, where the convention put it.
+    let theirs = "@2/Album Artist/1959 - Album/1-03 - Before.mp3";
+    library
+        .set_favourite(1, "@1/Album Artist/1959 - Album/03 - Before.flac", true)
+        .unwrap();
+    library.set_favourite(1, theirs, true).unwrap();
     let text = String::from_utf8(library.read_as(FAVOURITES, Viewer::mine(1)).unwrap()).unwrap();
     assert_eq!(text, "#EXTM3U\n../A/x.flac\n");
     // Looking at Luis's shelf, its own: the favourite there.
     let there = String::from_utf8(library.read_as(FAVOURITES, Viewer::mine(1).on(2)).unwrap()).unwrap();
-    assert_eq!(there, "#EXTM3U\n../B/y.mp3\n");
+    assert_eq!(there, "#EXTM3U\n../Album Artist/1959 - Album/1-03 - Before.mp3\n");
     // Written back with a shelf's paths: that shelf's favourites; the other's stay.
     library.write_as(FAVOURITES, b"#EXTM3U\n", Viewer::mine(1)).unwrap();
-    assert_eq!(library.favourites(1).unwrap(), vec!["@2/B/y.mp3".to_owned()]);
+    assert_eq!(library.favourites(1).unwrap(), vec![theirs.to_owned()]);
     library
         .write_as(FAVOURITES, b"#EXTM3U\n../A/x.flac\n", Viewer::mine(1))
         .unwrap();
@@ -416,24 +423,26 @@ fn songs_shared_with_one_join_ones_own_music_as_the_same_file() {
     library
         .import_file(&song, "@1/A/x.flac", "Ana", Some(1), false)
         .unwrap();
-    library.save("@1/A/x.flac", &retitle("Ana's title")).unwrap();
-    let report = library
-        .adopt(&["@1/A/x.flac".to_owned(), "@1/A/gone.flac".to_owned()], 2)
-        .unwrap();
+    // In the catalogue, where the convention put it; Ana's name for it is hers.
+    let at = "@1/Album Artist/1959 - Album/03 - Before.flac";
+    library.save(at, &retitle("Ana's title")).unwrap();
+    let report = library.adopt(&[at.to_owned(), "@1/A/gone.flac".to_owned()], 2).unwrap();
     assert_eq!((report.added, report.existing, report.unreadable.len()), (1, 0, 1));
-    let mine = library.song("@2/A/x.flac").unwrap();
-    let theirs = library.song("@1/A/x.flac").unwrap();
+    // On one's own shelf, by the convention: the family's title.
+    let place = "@2/Album Artist/1959 - Album/03 - Ana's title.flac";
+    let mine = library.song(place).unwrap();
+    let theirs = library.song(at).unwrap();
     // The same stored file, the sharer's version as one's own family's.
     assert_eq!(mine.blob, theirs.blob);
     assert_eq!(mine.family.title.as_deref(), Some("Ana's title"));
     assert_eq!(library.shelf_usage(2).unwrap().0, 1);
     // Again: already there; from the trash, back.
-    library.delete("@2/A/x.flac").unwrap();
-    let again = library.adopt(&["@1/A/x.flac".to_owned()], 2).unwrap();
+    library.delete(place).unwrap();
+    let again = library.adopt(&[at.to_owned()], 2).unwrap();
     assert_eq!((again.added, again.existing), (0, 1));
-    assert!(library.song("@2/A/x.flac").is_some());
+    assert!(library.song(place).is_some());
     // The sharer's trash emptied: one's own keeps the file.
-    library.delete("@1/A/x.flac").unwrap();
+    library.delete(at).unwrap();
     library.empty_trash(None).unwrap();
-    assert!(library.outgoing("@2/A/x.flac").unwrap().blob.exists());
+    assert!(library.outgoing(place).unwrap().blob.exists());
 }

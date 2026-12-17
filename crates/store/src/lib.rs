@@ -32,6 +32,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod convention;
 mod flatten;
 mod names;
 mod own;
@@ -39,6 +40,7 @@ mod safety;
 #[cfg(test)]
 mod tests;
 
+pub use convention::{CONVENTION, conventional_path};
 pub use own::{FAVOURITES, Layers, OWN, RECENT, Scope, Shares, Viewer, is_own};
 pub use safety::{Exported, Saved, Stale, TrashedSong, keep_backups, today};
 
@@ -931,15 +933,29 @@ impl Library {
             let _ = fs::remove_file(source);
         }
         let size = fs::metadata(&blob).map_err(|error| Error::Io(error.to_string()))?.len();
-        let path = self.free_path(&wanted);
+        // On a shelf, the catalogue's place is the convention's, and the one asked for the
+        // importer's name (2026-12-17); off one (a library from before shelves), as asked.
+        let shelved = on_shelf(&wanted).is_some();
+        let path = if shelved {
+            self.conventional_place(&wanted, &fields, format)
+        } else {
+            self.free_path(&wanted)
+        };
         let at = now() as i64;
-        self.db()
-            .execute(
+        let id = {
+            let db = self.db();
+            db.execute(
                 "insert into songs (path, blob, format, size, added, changed, file) values (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
                 params![path, hash, format, size as i64, at, serde_json::to_string(&fields).unwrap_or_default()],
             )
             .map_err(store_error)?;
-        Ok(Imported::Added(path))
+            db.last_insert_rowid()
+        };
+        // The importer's name; when none is told, the shelf's owner's (who put it there).
+        match on_shelf(&wanted).map(|(shelf, _)| person.unwrap_or(shelf)) {
+            Some(person) => Ok(Imported::Added(self.name_for(person, id, &wanted, &path)?)),
+            None => Ok(Imported::Added(path)),
+        }
     }
 
     /// Puts a blob in place: copied (or moved) into `tmp/`, its audio hashed again, renamed in.
@@ -1016,7 +1032,8 @@ impl Library {
                 report.count(path, &Imported::Existing(there.path));
                 continue;
             }
-            let place = self.free_path(&wanted);
+            // Its place on one's shelf by the convention (2026-12-17).
+            let place = self.conventional_place(&wanted, &song.fields(), &song.format);
             let at = now() as i64;
             self.db()
                 .execute(
