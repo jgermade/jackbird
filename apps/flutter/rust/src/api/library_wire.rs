@@ -73,6 +73,7 @@ pub use jackbird_ui_engine::library::InstanceSettings;
 pub use jackbird_ui_engine::library::JobState;
 pub use jackbird_ui_engine::library::KeyInfo;
 pub use jackbird_ui_engine::library::LayerSuggestion;
+pub use jackbird_ui_engine::library::Look;
 pub use jackbird_ui_engine::library::LookupBusy;
 pub use jackbird_ui_engine::library::LookupCover;
 pub use jackbird_ui_engine::library::LookupView;
@@ -1539,6 +1540,10 @@ pub struct _KeyInfo {
     pub created: f64,
     /// When it was last used (ms).
     pub used: Option<f64>,
+    /// A passkey's: its authenticator's AAGUID (who keeps it), when the browser said it.
+    pub aaguid: Option<String>,
+    /// A passkey's: the User-Agent of the browser it was added in.
+    pub agent: Option<String>,
 }
 
 /// The sign-in's step: the address, or the code sent to it.
@@ -1585,6 +1590,8 @@ pub struct _AccountView {
     pub keys: Vec<KeyInfo>,
     /// The key just made, shown once.
     pub new_key: String,
+    /// The new address a code was sent to, to make it one's own once typed (empty: none).
+    pub new_email: String,
 }
 
 /// What the person (or the interface) does with the account.
@@ -1677,6 +1684,21 @@ pub enum _AccountAct {
         /// The key.
         id: u64,
     },
+    /// One's own address changed: at once on an open instance; with sign-in on, a code is sent to
+    /// it first (`newEmail`), typed with `CheckEmailCode`.
+    ChangeEmail {
+        /// The new address.
+        email: String,
+        /// The language the email is written in.
+        lang: String,
+    },
+    /// The code sent to the new address, typed.
+    CheckEmailCode {
+        /// The code.
+        code: String,
+    },
+    /// The new address given up: one's own stays.
+    KeepEmail,
 }
 
 /// A change in the log.
@@ -2032,6 +2054,15 @@ pub enum _Tone {
     Dark,
 }
 
+/// The interface's look: Deck, or Colibrí (the page's for now; Flutter keeps Deck).
+#[frb(mirror(Look))]
+pub enum _Look {
+    /// Deck.
+    Deck,
+    /// Colibrí.
+    Colibri,
+}
+
 /// How tall the lists' rows are.
 #[frb(mirror(Density))]
 pub enum _Density {
@@ -2088,6 +2119,8 @@ pub struct _ShowView {
 /// The person's preferences, as every interface shows and keeps them.
 #[frb(mirror(Preferences))]
 pub struct _Preferences {
+    /// The look.
+    pub look: Look,
     /// The tone.
     pub tone: Tone,
     /// The language ("en", "es"), or "" for the system's.
@@ -2137,6 +2170,8 @@ pub struct _Preferences {
 /// What `prefer` changes: the fields given.
 #[frb(mirror(PreferencesChange))]
 pub struct _PreferencesChange {
+    /// The look.
+    pub look: Option<Look>,
     pub tone: Option<Tone>,
     pub language: Option<String>,
     pub density: Option<Density>,

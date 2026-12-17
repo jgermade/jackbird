@@ -27,6 +27,8 @@ pub enum Kind {
     Setup,
     /// An invitation: someone gave this address a place in the instance.
     Invitation,
+    /// A code to confirm a new address for one's account.
+    NewAddress,
 }
 
 /// An email: its subject, its text, and the same as HTML.
@@ -93,6 +95,20 @@ fn parts(kind: Kind, lang: &str, code: &str, site: &str, by: &str) -> Parts {
             foot: format!(
                 "Vale durante {minutes} minutos. Si no estás configurando jackbird, puedes ignorar este correo."
             ),
+            code,
+            key: None,
+        },
+        (Kind::NewAddress, false) => Parts {
+            subject: format!("{code} confirms your new jackbird address"),
+            lead: format!("Enter this code to make this your address in jackbird at {site}:"),
+            foot: format!("It is valid for {minutes} minutes. If you did not ask for it, you can ignore this email."),
+            code,
+            key: None,
+        },
+        (Kind::NewAddress, true) => Parts {
+            subject: format!("{code} confirma tu nueva dirección de jackbird"),
+            lead: format!("Introduce este código para que esta sea tu dirección en jackbird en {site}:"),
+            foot: format!("Vale durante {minutes} minutos. Si no lo has pedido, puedes ignorar este correo."),
             code,
             key: None,
         },

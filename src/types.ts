@@ -203,6 +203,9 @@ export type MetaSnapshot = {
 };
 
 export type Theme = "light" | "dark";
+
+/** The interface's look: Deck (keys, LEDs, a display) or Colibrí (RECORD/2026-12-15.colibri-theme.WIP.md). */
+export type Look = "deck" | "colibri";
 /** How tall the lists' rows are (helpers/density.ts). */
 export type Density = "compact" | "comfortable" | "spacious";
 

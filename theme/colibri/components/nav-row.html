@@ -1,0 +1,105 @@
+<script :setup="{ label = '', meta = '', picture = '', icon = '', round = false, active = false, closeLabel = '', rowKey = '', depth = 0 }: Props" lang="ts">
+  // A row of the desktop's sidebar: an artist with their picture (round), an album with its cover,
+  // a list with its icon; its count after it, muted. The one in view on the chip's grey, its name in
+  // the orange. It opens what it names (`choose`).
+  //
+  //   <NavRow :each="artist in artists" :key="artist.id" :label="artist.name" :meta="artist.albums" :picture="artist.picture" round :active="artist.id === shown" @choose="show(artist.id)" />
+  //   <NavRow label="Liked songs" :icon="ICONS.heart" :meta="31" @choose="…" />
+  //
+  // With neither `picture` nor `icon`, the name's initial on a tile (Cover's). `round` rounds the
+  // picture (an artist). `closeLabel` adds × at its end, in the count's place while the pointer is
+  // on the row or the focus in it (always, without a pointer that hovers), which emits `close`: an
+  // open catalogue closed (`data-keep`: a Dropdown holding the row stays open). The `end` slot (a ⋮
+  // menu, the catalogue list's) sits there the same way: in the count's place while pointed at, held
+  // in focus or open; after the count, always, without a pointer that hovers. `rowKey` is set on its
+  // key as `data-key`, for a list that moves the focus by its rows' keys (the arrows). `depth` sets
+  // it in by a step a level (a tree's, the desktop's catalogue list, as Deck's).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; meta?: string | number; picture?: string; icon?: string; round?: boolean | ""; active?: boolean | ""; closeLabel?: string; rowKey?: string; depth?: number }
+
+  const Cover = await import("./cover.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isActive = flag(active)
+</script>
+
+<span class="nav" :class.closable="!!closeLabel" :class.ended="!!$slots.end" :style="Number(depth) > 0 ? `--depth: ${Number(depth)}` : null">
+<button type="button" class="nav-row" :data-key="rowKey || null" :class.active="isActive" :aria-current="isActive ? 'true' : null" @click="$emit('choose')">
+  <span :if="icon" class="glyph"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="icon" /></svg></span>
+  <Cover :else :src="picture" :name="label" size="sm" :round="flag(round)" />
+  <span class="label">{{ label }}</span>
+  <span :if="meta !== '' && meta !== null && meta !== undefined" class="meta">{{ meta }}</span>
+</button>
+<button :if="closeLabel" type="button" class="close" data-keep :aria-label="closeLabel" :title="closeLabel" @click="$emit('close')">
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
+</button>
+<span :if="$slots.end" class="end"><slot.end /></span>
+</span>
+
+<style scoped>
+  .nav { position: relative; display: block; }
+  .nav-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    width: 100%;
+    /* On the grid (tokens.css): the tile .25rem from the row's top, bottom and left; the end as far
+       from the row's right as the tile's icon is from its left (.25 + .75 = 1rem). */
+    padding: var(--mm-space-1) var(--mm-space-4) var(--mm-space-1) calc(var(--mm-space-1) + var(--depth, 0) * var(--mm-space-4));
+    border: 0;
+    border-radius: var(--mm-radius-md);
+    background: transparent;
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  @media (hover: hover) { .nav-row:hover:not(.active) { background: var(--mm-hover); } }
+  .nav-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .active { background: var(--mm-chip); }
+  .active .label { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
+  .glyph { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); color: var(--mm-fg-muted); }
+  .glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mm-text-md); }
+  .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  /* × in the count's place: shown while the row is pointed at or holds the focus; always where no pointer hovers. */
+  .close {
+    position: absolute;
+    top: 50%;
+    right: var(--mm-space-1);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+  }
+  .close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .close:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .closable .nav-row { padding-right: 2.5rem; }
+  .end { position: absolute; top: 50%; right: var(--mm-space-1); display: flex; transform: translateY(-50%); }
+  .ended .nav-row { padding-right: 2.5rem; }
+  @media (hover: hover) {
+    .end { opacity: 0; }
+    .ended .nav-row { padding-right: var(--mm-space-4); }
+    .nav:hover .end, .nav:focus-within .end, .nav:has(:popover-open) .end { opacity: 1; }
+    .ended:hover .nav-row, .ended:focus-within .nav-row, .ended:has(:popover-open) .nav-row { padding-right: 2.5rem; }
+    .ended:hover .meta, .ended:focus-within .meta, .ended:has(:popover-open) .meta { visibility: hidden; }
+    .close { opacity: 0; }
+    .closable .nav-row { padding-right: var(--mm-space-4); }
+    .nav:hover .close, .nav:focus-within .close { opacity: 1; }
+    .nav:hover .nav-row, .nav:focus-within .nav-row { padding-right: 2.5rem; }
+    .nav:hover .meta, .nav:focus-within .meta { visibility: hidden; }
+    .close:hover { background: var(--mm-hover); color: var(--mm-fg); }
+  }
+</style>

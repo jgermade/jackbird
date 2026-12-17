@@ -4441,6 +4441,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     // Kept by the web page: each field leniently, the ones not understood at their default.
     let output = library.input(intent(Intent::RestorePreferences {
         saved: serde_json::json!({
+            "look": "colibri",
             "tone": "dark",
             "language": "ES",
             "density": "spacious",
@@ -4458,6 +4459,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         }),
     }));
     let sent = preferences_sent(&output).expect("sent once restored").clone();
+    assert_eq!(sent.look, Look::Colibri);
     assert_eq!(sent.tone, Tone::Dark);
     assert_eq!(sent.language, "es");
     assert_eq!(sent.density, Density::Spacious);
@@ -4498,6 +4500,14 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         ..PreferencesChange::default()
     })));
     assert!(!preferences_sent(&output).expect("changed").own_player);
+
+    // Deck again; a look not understood is Deck's.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        look: Some(Look::Deck),
+        ..PreferencesChange::default()
+    })));
+    assert_eq!(preferences_sent(&output).expect("changed").look, Look::Deck);
+    assert_eq!(preferences_of(&serde_json::json!({ "look": "neon" })).look, Look::Deck);
 
     // The old ways change them too; one view and one source stay.
     let output = library.input(intent(Intent::RenamePattern { pattern: String::new() }));
@@ -4922,7 +4932,7 @@ fn passkeys_sign_in_and_are_added() {
     assert_eq!(asked[0].2, "me/passkeys");
     assert_eq!(
         asked[0].3,
-        Some(serde_json::json!({ "ceremony": "c4", "name": "Phone", "credential": credential }))
+        Some(serde_json::json!({ "ceremony": "c4", "name": "Phone", "credential": credential, "aaguid": null }))
     );
 }
 
@@ -4975,6 +4985,66 @@ fn ones_own_account() {
         ["me", "me/keys"],
         "read again"
     );
+
+    // A new address: with sign-in on, a code goes to it; typed, it is one's own and all is read again.
+    let asked = services(&act(
+        &mut library,
+        AccountAct::ChangeEmail {
+            email: "ana@example.com".into(),
+            lang: "es".into(),
+        },
+    ));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        (
+            "me/email",
+            &Some(serde_json::json!({ "email": "ana@example.com", "lang": "es" }))
+        )
+    );
+    let view = account_of(&done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "a1" })),
+    ))
+    .unwrap();
+    assert_eq!(view.new_email, "ana@example.com");
+    let asked = services(&act(&mut library, AccountAct::CheckEmailCode { code: "123456".into() }));
+    assert_eq!(
+        (asked[0].2.as_str(), &asked[0].3),
+        (
+            "me/email/check",
+            &Some(serde_json::json!({ "attempt": "a1", "code": "123456" }))
+        )
+    );
+    let output = done(
+        &mut library,
+        asked[0].0,
+        Outcome::Answered {
+            json: serde_json::Value::Null,
+        },
+    );
+    assert!(account_of(&output).is_some_and(|view| view.new_email.is_empty()));
+    assert_eq!(
+        services(&output)
+            .iter()
+            .map(|asked| asked.2.as_str())
+            .collect::<Vec<_>>(),
+        ["me", "me/keys"]
+    );
+    // Given up: the code's step goes.
+    let asked = services(&act(
+        &mut library,
+        AccountAct::ChangeEmail {
+            email: "other@example.com".into(),
+            lang: "en".into(),
+        },
+    ));
+    done(
+        &mut library,
+        asked[0].0,
+        answered(serde_json::json!({ "attempt": "a2" })),
+    );
+    assert!(account_of(&act(&mut library, AccountAct::KeepEmail)).is_some_and(|view| view.new_email.is_empty()));
 
     let asked = services(&act(&mut library, AccountAct::AddKey { name: "Phone".into() }));
     let view = account_of(&done(

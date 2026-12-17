@@ -7,10 +7,11 @@
   // lib/server-details.ts, lib/usage.ts, lib/machine.ts, lib/server-update.ts and lib/people.ts.
   // See RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-19, plan G).
 
+  // Its keys are flat, in Preferences and in Details alike (the owner, 2026-12-16).
   type Props = { sheet?: boolean | "" }
 
   const Key = await import("../../theme/default/components/key.html")
-  const Choice = await import("../../theme/default/components/choice.html")
+  const Choice = await import("./look-choice.html")
   const UsageBar = await import("../../theme/default/components/usage-bar.html")
   const PeoplePanels = await import("./people-panels.html")
   const Modal = await import("../../theme/default/components/modal.html")
@@ -127,7 +128,7 @@
 <article class="server" :class.is-sheet="asSheet()">
   <!-- Back (in Details), and on the right which server: its host name. -->
   <header class="top">
-    <Key :if="asSheet()" size="sm" variant="ghost" @click="leaveServerSheet()">
+    <Key flat :if="asSheet()" size="sm" variant="ghost" @click="leaveServerSheet()">
       <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
       {{ t("server.back") }}
     </Key>
@@ -136,7 +137,7 @@
       <p class="host">{{ serverHost() }}</p>
     </div>
     <span :if="panels().length > 0" class="tools">
-      <Key :each="panel in panels()" :key="panel.value" size="sm" square popup="dialog" :label="panel.label" :title="panel.label" @click="openPanel(panel.value)">
+      <Key flat :each="panel in panels()" :key="panel.value" size="sm" square popup="dialog" :label="panel.label" :title="panel.label" @click="openPanel(panel.value)">
         <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="panel.icon" /></svg>
       </Key>
     </span>
@@ -181,7 +182,7 @@
       <p class="hint">{{ versionLine() }}</p>
       <p :if="updateHint()" class="hint">{{ updateHint() }}</p>
       <div :if="serverUpdate.newer && serverUpdate.can === 'yes'" class="keys">
-        <Key size="sm" variant="primary" :disabled="serverUpdate.busy" @click="updateServer()">{{ serverUpdate.busy ? t("server.updating") : t("server.update", { version: serverUpdate.latest }) }}</Key>
+        <Key flat size="sm" variant="primary" :disabled="serverUpdate.busy" @click="updateServer()">{{ serverUpdate.busy ? t("server.updating") : t("server.update", { version: serverUpdate.latest }) }}</Key>
       </div>
       <p :if="serverUpdate.error" class="failure">{{ serverUpdate.error }}</p>
     </div>

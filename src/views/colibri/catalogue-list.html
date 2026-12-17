@@ -1,0 +1,385 @@
+<script :setup="{ phone = false, top = false }: Props" lang="ts">
+  // The catalogue's list (T3), Colibrí's in place of Deck's tree: the desktop's sidebar under the
+  // catalogue picker, and the phone's library pane (the owner, 2026-12-16: "Lista del móvil"). Its
+  // views as a Segmented of icons (those Preferences shows), its rescan beside it; under them a row
+  // for the whole view, then the view's first level as NavRows: artists with their picture (round),
+  // albums with their cover, folders and lists with their icon, each with its count. A row opens what
+  // it names in the sheet (the engine's current row, as Deck's tree does); the one the sheet shows,
+  // or holds what it shows, is lit. Deeper levels are the sheet's (its folders, its trail). Under the
+  // list, what Deck's pane held besides its tree: the source's foot (the library's notices float over
+  // the app's bottom, views/toast.html) (source-foot.html: a server's or an iPod's space, a
+  // key to its sheet). Drawn a window at a time (jq79's `:window`): the rows are all 3rem tall.
+  // Each row's ⋮ (the owner, 2026-12-16): Deck's tree's menu for the row (lib/menus.ts, the engine's
+  // items: play, queue, send, show in…), the same both looks share.
+  // `phone`: a row chosen also turns the panes to the sheet (Details), as Deck's tree does there.
+  // `top` (the phone's My music, the owner, 2026-12-17): over the views, the desktop sidebar's top in
+  // the screen title's place: the logo, the catalogue picker (the catalogues with their ×, Add music,
+  // Open another catalogue…) and Preferences. The phone's list is on the sidebar's ground, no dots.
+  type Props = { phone?: boolean; top?: boolean }
+
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
+  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const Segmented = await import("../../../theme/colibri/components/segmented.html")
+  const SourceFoot = await import("./source-foot.html")
+  const Menu = await import("../../../theme/default/components/menu.html")
+  const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { t } = await import("../../lib/i18n")
+  const { library } = await import("../../lib/library")
+  const { closeRoot, rescanRoot, selectRoot } = await import("../../lib/roots")
+  const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
+  const { addTarget, openImport } = await import("../../lib/importing")
+  const { ui } = await import("../../lib/ui")
+  const { coverSrc } = await import("../../lib/covers")
+  const { activeRoot, detailCrumbs, enterLevel, followRow, leaveLevel, playFromTree, setCurrentRow, setView, showWhole, toggleFolder, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../../helpers/levels")
+  const { Opaque } = await import("../../lib/opaque")
+  const { preferences } = await import("../../lib/preferences")
+  const { artistName } = await import("../../helpers/views")
+
+  type Row = { key: string; kind: string; label: string; depth: number; album?: string; expanded?: boolean; leaf?: boolean; trackId?: string; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
+  const shown = () => activeRoot.value.data
+  // The picker's catalogues (`top`), as the desktop's: an iPod, a server's library, a folder; each one's
+  // songs, or how far its reading is.
+  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
+  const countOf = (root: (typeof library.roots)[number]): string =>
+    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
+  const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
+  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
+  const view = (): string => shown()?.view ?? "files"
+  const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
+  const chooseView = (name: string) => setView(name as Parameters<typeof setView>[0])
+  const busy = (): boolean => !!shown()?.loadingMetadata
+  // The desktop's list: the tree, nested as Deck's (the owner, 2026-12-17: "en el aside de desktop
+  // prefiero un árbol anidado como Deck"): a group opened lists what it holds under it, a step in.
+  const navRows = (): Row[] => treeRows.value.data as Row[]
+  // A row's tile as Deck's tree draws it (the owner, 2026-12-17: "con los iconos y carátulas"): its
+  // cover where it has one, an artist's picture where there is one; else the icon of what it is: in
+  // Artists an artist, in Albums and Compilations an album, in Albums by artist an artist and under
+  // it its albums, in Playlists a list, a song a note; else a folder (open while open).
+  const artistPicture = (row: Row): string => {
+    const pictures = (shown() as { artistPictures?: Record<string, string> } | null)?.artistPictures
+    return row.round ? (coverSrc(pictures?.[artistName(row.label)]) ?? "") : ""
+  }
+  const navPicture = (row: Row): string => (row.cover ? (coverSrc(row.cover) ?? "") : artistPicture(row))
+  const navIcon = (row: Row): string => {
+    if (navPicture(row)) return ""
+    if (row.liked) return ICONS.heart
+    if (row.allSongs || row.kind === "track") return ICONS.song
+    switch (row.inView) {
+      case "artists": return ICONS.artist
+      case "albums": return ICONS.album
+      case "compilations": return ICONS.compilation
+      case "albumsByArtist": return row.depth === 0 ? ICONS.artist : ICONS.album
+      case "playlists": return ICONS.lists
+      default: return row.expanded ? ICONS.folderOpen : ICONS.folder
+    }
+  }
+  // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
+  // album's artist) shows nothing in its place.
+  const navMeta = (row: Row): string | number => row.trackIds?.length ?? (row.sub ? "" : (row.meta ?? ""))
+  // The sheet's trail past the catalogue: its first step, the row it opens from (none: the whole view).
+  const litKey = (): string | null => (detailCrumbs.value.data as { key?: string | null }[]).find((crumb) => !!crumb.key)?.key ?? null
+  const navPx = (): number => 3 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  // On the phone, what was chosen is shown: the panes turn to the sheet.
+  const toSheet = () => {
+    if (phone) ui.pane = "details"
+  }
+  const choose = (key: string) => {
+    setCurrentRow(key)
+    toSheet()
+  }
+  // A row of the desktop's tree, as Deck's on a computer: a group becomes current and opens or
+  // closes (a leaf, with nothing to open, only becomes current); a song's row is followed and plays.
+  const follow = (row: Row) => {
+    if (row.kind === "album") {
+      setCurrentRow(row.key)
+      if (!row.leaf && row.album !== undefined) toggleFolder(row.album)
+      return
+    }
+    followRow(row.key)
+    if (row.kind === "track" && row.trackId) playFromTree(row.key)
+  }
+  const currentKey = (): string | null => (shown() as { activeRowKey?: string | null } | null)?.activeRowKey ?? null
+  const chooseWhole = () => {
+    showWhole()
+    toSheet()
+  }
+
+  // A phone: the list's levels as Deck's (the owner, 2026-12-17: "subpaneles como Deck";
+  // views/library.html): each group entered adds a page at the right and slides to it; over each
+  // page the levels open above it, stacked, each with its ‹ (back to the page that lists it) and its
+  // row (the group in the sheet). A swipe to the right goes back a page and leaves the levels under
+  // it; the pages left stay at the right, inert, and a swipe to one enters it again (until another
+  // group is entered). A group with nothing to enter (a leaf), and a song, show in the sheet.
+  type Panel = { parentKey: string | null; rows: Row[] }
+  type Ahead = { levels: Row[]; panels: Panel[] }
+  const levels = (): Row[] => (phone ? (treeLevels.value.data.open as Row[]) : [])
+  const panels = (() => {
+    let seen: { rows: Row[]; panels: Panel[] } | null = null
+    return (): Panel[] => {
+      const now = treeRows.value.data as Row[]
+      if (seen?.rows !== now) seen = { rows: now, panels: levelPanels(now as never) as unknown as Panel[] }
+      return seen.panels
+    }
+  })()
+  let ahead = new Opaque<Ahead>(NOTHING_AHEAD as unknown as Ahead)
+  const pages = (): Panel[] => (ahead.data.panels.length ? [...panels(), ...ahead.data.panels] : panels())
+  const allLevels = (): Row[] => (ahead.data.levels.length ? [...levels(), ...ahead.data.levels] : levels())
+  const isLast = (at: number): boolean => at === panels().length - 1
+  // What the sheet shows, or holds what it shows: lit (its trail's steps).
+  const isLit = (row: Row): boolean => (detailCrumbs.value.data as { key?: string | null }[]).some((crumb) => crumb.key === row.key)
+  const tap = (row: Row) => {
+    if (row.kind === "album" && !row.leaf) enterLevel(row.key)
+    else choose(row.key)
+  }
+  const pager = (): HTMLElement | null => $self(".pages") as HTMLElement | null
+  const reduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+  const slideTo = (at: number, smooth: boolean) => {
+    const row = pager()
+    if (row) row.scrollTo({ left: at * row.clientWidth, behavior: smooth && !reduced() ? "smooth" : "instant" })
+  }
+  const settleOn = (at: number) => {
+    const open = levels().length
+    const entered = levels()[at]
+    if (entered) leaveLevel(entered.key)
+    for (const level of ahead.data.levels.slice(0, Math.max(0, at - open))) enterLevel(level.key)
+  }
+  // Only while the list is in view: with the sheet in view the pages follow it (its folders open
+  // levels too), and a slide of ours ending then is no swipe.
+  const settle = (event: Event) => {
+    const row = event.currentTarget as HTMLElement
+    if (event.target !== row || row.clientWidth === 0 || ui.pane === "details") return
+    settleOn(Math.round(row.scrollLeft / row.clientWidth))
+  }
+  const leave = (row: Row) => {
+    const at = levels().findIndex((level) => level.key === row.key)
+    const paging = pager()
+    if (at < 0 || !paging) return
+    const left = at * paging.clientWidth
+    if (reduced() || Math.abs(paging.scrollLeft - left) < 1) {
+      paging.scrollLeft = left
+      settleOn(at)
+    } else slideTo(at, true)
+  }
+  // A page never seen (the session restored, several levels opened at once): the group entered from
+  // it brought into view.
+  const showEntered = (at: number) => {
+    const page = $self(`.pages > .page:nth-child(${at + 1})`) as HTMLElement | null
+    const entered = levels()[at]
+    const shown = entered ? (page?.querySelector(`.nav-list [data-key="${CSS.escape(entered.key)}"]`) as HTMLElement | null) : null
+    if (!page || !shown) return
+    const box = page.getBoundingClientRect()
+    const at2 = shown.getBoundingClientRect()
+    if (at2.top < box.top || at2.bottom > box.bottom) page.scrollTop += at2.top - box.top - box.height / 2
+  }
+  const alignOnLevels = (() => {
+    let before: string[] | null = null
+    let trail: { open: Row[]; panels: Panel[]; list: string; ahead: Ahead } = { open: [], panels: [], list: "", ahead: NOTHING_AHEAD as unknown as Ahead }
+    return (open: Row[], shownPanels: Panel[], list: string, isPhone: boolean): number => {
+      if (!isPhone) return 0
+      const keys = open.map((row) => row.key)
+      const was = before
+      before = keys
+      const next = aheadAfter(trail.open as never, trail.panels as never, open as never, trail.ahead as never, list === trail.list) as unknown as Ahead
+      if (next !== trail.ahead) ahead = new Opaque(next)
+      trail = { open, panels: shownPanels, list, ahead: next }
+      if (was && was.length === keys.length && was.every((key, at) => key === keys[at])) return keys.length
+      let kept = 0
+      while (was && kept < Math.min(was.length, keys.length) && was[kept] === keys[kept]) kept += 1
+      const entered = was !== null && kept === was.length && keys.length === was.length + 1
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (entered && ui.pane !== "details") {
+          slideTo(keys.length, true)
+          return
+        }
+        for (let at = kept; at < keys.length; at += 1) showEntered(at)
+        const paging = pager()
+        if (paging && Math.round(paging.scrollLeft / (paging.clientWidth || 1)) !== keys.length) slideTo(keys.length, false)
+      }))
+      return keys.length
+    }
+  })()
+  $: levelsTick = alignOnLevels(levels(), panels(), `${shown()?.id ?? ""}\n${view()}`, phone)
+  const footed = (): boolean => !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
+  // A song found, or "Show in library": its first-level row brought into view.
+  const showLit = (() => {
+    let seen: number | null = null
+    return (count: number): number => {
+      if (seen !== null && count !== seen) requestAnimationFrame(() => requestAnimationFrame(() => {
+        const list = $self(".nav-list") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
+        const at = navRows().findIndex((row) => row.key === (currentKey() ?? litKey()))
+        if (list?.$scrollTo && at >= 0) list.$scrollTo(at, { block: "center" })
+      }))
+      seen = count
+      return count
+    }
+  })()
+  $: revealTick = showLit(ui.revealed)
+
+  // The arrows (the owner, 2026-12-16): ↑ and ↓ move the focus along the rows (the whole view's
+  // first), Home and End to the ends; Enter or Space opens the one in focus (its key's own). A row
+  // out of the window is scrolled in, then given the focus once drawn.
+  const WHOLE = "@whole"
+  // The whole view's row: in Albums "All albums", in Artists and Albums by artist "All artists" (the owner, 2026-12-17:
+  // each opens a grid in the sheet, of covers or of artists), with the view's icon; else the view's name.
+  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : t(VIEW_LABELS[view()] ?? "views.files"))
+  const wholeIcon = (): string => (view() === "albums" ? ICONS.album : byArtist() ? ICONS.artist : ICONS.library)
+  const keyed = (key: string) => $self(`.list [data-key="${CSS.escape(key)}"]`) as HTMLElement | null
+  const focusRow = (key: string, at: number) => {
+    const shown = keyed(key)
+    if (shown) {
+      shown.focus()
+      shown.scrollIntoView({ block: "nearest" })
+      return
+    }
+    const list = $self(".nav-list") as (HTMLElement & { $scrollTo?: (index: number, options?: { block?: string }) => void }) | null
+    list?.$scrollTo?.(at, { block: "nearest" })
+    requestAnimationFrame(() => requestAnimationFrame(() => keyed(key)?.focus()))
+  }
+  const arrows = (event: KeyboardEvent) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return
+    const from = (event.target as HTMLElement | null)?.closest?.("[data-key]") as HTMLElement | null
+    if (!from) return
+    const keys = [...(shown() ? [WHOLE] : []), ...navRows().map((row) => row.key)]
+    const here = keys.indexOf(from.dataset.key ?? "")
+    if (here < 0 || keys.length === 0) return
+    const to = event.key === "Home" ? 0 : event.key === "End" ? keys.length - 1 : Math.min(keys.length - 1, Math.max(0, here + (event.key === "ArrowDown" ? 1 : -1)))
+    event.preventDefault()
+    if (to === here) return
+    // The window's index counts the rows of `.nav-list` alone, not the whole view's.
+    focusRow(keys[to], keys[0] === WHOLE ? to - 1 : to)
+  }
+</script>
+
+<div class="catalogue" :class.phone="phone">
+  <div :if="top" class="top">
+    <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
+    <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
+              :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
+      <div class="rows">
+        <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
+                :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+                @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
+      </div>
+      <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
+        <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
+        <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
+      </div>
+    </Dropdown></span>
+    <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+  </div>
+  <div :if="shown()" class="views">
+    <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
+    <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
+  </div>
+  <!-- A phone: a page per level, the last in view (see `settle`). -->
+  <div :if="phone" class="pages" :aria-label="t('library.title')" @scrollend="settle($event)">
+    <div :each="(panel, at) in pages()" :key="panel.parentKey ?? ''" class="page" :class.current="isLast(at)" :inert="!isLast(at)" :aria-hidden="isLast(at) ? null : 'true'">
+      <div :if="at > 0" class="levels">
+        <div :each="(row, depth) in allLevels().slice(0, at)" :key="row.key" class="level" :style="`--at: ${depth}`">
+          <button type="button" class="back" :aria-label="t('tree.leave', { title: row.label || '—' })" :title="t('tree.leave', { title: row.label || '—' })" @click="leave(row)">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.back" /></svg>
+          </button>
+          <NavRow :rowKey="row.key" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)" :round="!!row.round" :active="isLit(row)" @choose="choose(row.key)" />
+        </div>
+      </div>
+      <NavRow :if="at === 0 && shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+      <div class="nav-list">
+        <NavRow :each="row in panel.rows" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
+                :round="!!row.round" :active="isLit(row) || row.key === allLevels()[at]?.key" @choose="tap(row)">
+          <template :slot.end>
+            <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
+          </template>
+        </NavRow>
+      </div>
+      <p :if="at === 0 && shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+    </div>
+  </div>
+  <div :else class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
+    <NavRow :if="shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+    <div class="nav-list">
+      <NavRow :each="row in navRows()" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
+              :round="!!row.round" :depth="row.depth" :active="row.key === currentKey()" @choose="follow(row)">
+        <template :slot.end>
+          <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
+        </template>
+      </NavRow>
+    </div>
+    <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
+    <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+  </div>
+  <div :if="footed()" class="feet"><SourceFoot /></div>
+</div>
+
+<style scoped>
+  /* In the sidebar, its room below the catalogue picker (the sidebar's padding at its sides: the list
+     reaches its edges); on the phone, the whole pane, the list scrolling between the views and the foot. */
+  .catalogue { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--mm-space-3); min-height: 0; }
+  .catalogue.phone { height: 100%; padding: var(--mm-space-3) var(--mm-space-4) var(--mm-space-4); }
+  /* A phone's list on the desktop sidebar's ground (the owner, 2026-12-17: "el aside de 900px no tiene
+     fondo de puntos"): the page's ground under the sidebar's tint, no dots. */
+  .catalogue.phone { background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground); }
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
+  .picker { flex: 1; min-width: 0; }
+  .rows { display: grid; gap: var(--mm-space-1); }
+  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .views { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .view-keys { flex: 1; min-width: 0; }
+  .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
+  /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
+     under a line, its row compact (the owner, 2026-12-17). */
+  .catalogue:not(.phone) .feet {
+    margin: 0 calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
+    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
+    border-top: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
+  }
+  /* The whole view's row apart from the rows under it (the owner, 2026-12-17: "hay dos filas
+     pegadas"): both lit, they met edge to edge. */
+  .nav-list { margin-top: var(--mm-space-1); }
+  .nav-empty { margin: var(--mm-space-3) var(--mm-space-2); color: var(--mm-fg-muted); }
+  /* A phone's levels (as Deck's, views/library.html): the pages in a row that snaps, each scrolling
+     on its own, the top level first; a page left behind keeps where it was and does not move. */
+  .pages {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 calc(var(--mm-space-4) * -1);
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-top: var(--mm-border-width) solid var(--mm-border);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .pages::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  .page:not(.current) { overflow-y: hidden; }
+  .page:not(:last-child) { border-right: var(--mm-border-width) solid var(--mm-border); }
+  /* The levels open above a page: they stay at its top while its rows scroll, under a line. */
+  .levels {
+    position: sticky;
+    top: calc(-1 * var(--mm-space-2));
+    z-index: 1;
+    display: grid;
+    gap: var(--mm-space-1);
+    margin: calc(-1 * var(--mm-space-2)) calc(-1 * var(--mm-space-4)) var(--mm-space-2);
+    padding: var(--mm-space-2) var(--mm-space-4);
+    border-bottom: var(--mm-border-width) solid var(--mm-border);
+    background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground);
+  }
+  /* An open level: its ‹ (the way back), each a step further in, then its row (to the sheet). */
+  .level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-1); padding-left: calc(var(--at) * var(--mm-space-3)); }
+  .back { display: grid; place-items: center; width: var(--mm-control-md); height: var(--mm-control-md); padding: 0; border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-accent); cursor: pointer; }
+  .back svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .back:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  @media (hover: hover) { .back:hover { background: color-mix(in srgb, var(--mm-fg) 8%, transparent); } }
+</style>

@@ -1,0 +1,47 @@
+<script :setup="{ chosen = null, button = false }: Props" lang="ts">
+  // A chip: a short fact as a pill, a year or a genre under an album's title. Plain text by
+  // default; a chip that does something (a genre that opens its songs) is a `button`, and one that
+  // is chosen among others (a filter) gives `chosen`, the orange's soft ground while on.
+  //
+  //   <Chip>1959</Chip>
+  //   <Chip button @click="openGenre('Jazz')">Jazz</Chip>
+  //   <Chip :chosen="genre === 'Jazz'" @click="genre = 'Jazz'">Jazz</Chip>
+  //
+  // **`click` is re-emitted** with the native event as `$event.detail`; with neither `button` nor
+  // `chosen` it is a plain span. The text is the slot.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { chosen?: boolean | "" | null; button?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: choosing = chosen !== null && chosen !== undefined
+  $: isSelected = choosing && flag(chosen)
+  // A button when it is chosen among others or does something.
+  $: acts = choosing || flag(button)
+
+  const press = (event: MouseEvent) => $emit("click", event)
+</script>
+
+<button :if="acts" type="button" class="chip acts" :class.on="isSelected" :aria-pressed="choosing ? String(isSelected) : null" @click="press($event)"><slot></slot></button>
+<span :else class="chip"><slot></slot></span>
+
+<style scoped>
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 var(--mm-space-3);
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+    color: var(--mm-fg);
+    font: var(--mm-weight-medium) var(--mm-text-sm) / 1 var(--mm-font-sans);
+    white-space: nowrap;
+  }
+  .acts { cursor: pointer; transition: background var(--mm-duration) var(--mm-ease); }
+  @media (hover: hover) { .acts:not(.on):hover { background: var(--mm-border); } }
+  .acts:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .on { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
+</style>

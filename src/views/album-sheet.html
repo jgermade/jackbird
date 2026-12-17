@@ -26,7 +26,7 @@
   const { openFolder } = await import("../lib/roots")
   const { artistName, artistOfKey } = await import("../helpers/views")
   const { codecFamily, codecLabel } = await import("../helpers/formats")
-  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels } = await import("../lib/workspace")
+  const { activeRoot, detail, detailAlbums, detailCrumbs, detailLists, detailPlayList, enterLevel, leaveLevel, playFromDetail, playFromList, playTrackIds, selectTrack, selectTracks, setCurrentRow, showWhole, shuffleTrackIds, treeLevels, treeRows, followRow, goToGroup } = await import("../lib/workspace")
   const { ui } = await import("../lib/ui")
   const { preferences } = await import("../lib/preferences")
   const { rowHeights, rowPixels } = await import("../helpers/density")
@@ -62,140 +62,14 @@
   const rowPx = (): number => rowPixels(rowHeights(preferences.density).row, rootPx(), rounds())
   const entryPx = (): number => rowPixels(rowHeights(preferences.density).song, rootPx(), rounds())
 
-  // The albums drawn a window at a time too (helpers/album-window.ts): those within a screen of
-  // the view, the others an empty box as tall as they would be, so the pane scrolls as far. A
-  // whole root is thousands of albums, each card dozens of elements: drawing them all, and taking
-  // them all down when Details shows something else, took seconds on a phone (2026-12-15).
-  const { albumHeight, albumTops, albumsBetween, sizesFrom } = await import("../helpers/album-window")
-  type CardMeasure = import("../helpers/album-window").CardMeasure
-  type Album = { key: string; discs: { tracks: unknown[] }[] }
-  // The albums drawn: [drawnFrom, drawnTo). The first ones until the view is measured.
-  let drawnFrom = 0
-  let drawnTo = 8
-  // What a card's height is made of: in rem until cards are drawn, then as they measure.
-  let sizes = { card: 7 * rootPx(), disc: 2.5 * rootPx(), row: rowPx(), least: 8 * rootPx() }
-  const near = (at: number): boolean => at >= drawnFrom && at < drawnTo
-  const songCounts = (album: Album): number[] => album.discs.map((disc) => disc.tracks.length)
-  // Each album drawn, as it measured, at the sheet's width (another width lays them out anew): its
-  // height, and the sizes all the cards measured give (`sizesFrom`), worked out again only when one
-  // more is, so they settle as the person scrolls instead of following the few drawn.
-  const measures = (() => {
-    const byKey = new Map<string, CardMeasure>()
-    let width = 0
-    let learned: typeof sizes | null = null
-    return {
-      get: (key: string): number | undefined => byKey.get(key)?.height,
-      set: (key: string, card: CardMeasure) => {
-        const was = byKey.get(key)
-        if (was && Math.abs(was.height - card.height) < 0.5) return
-        byKey.set(key, card)
-        learned = null
-      },
-      at: (now: number) => {
-        if (now !== width) {
-          byKey.clear()
-          learned = null
-        }
-        width = now
-      },
-      sizes: (row: number, before: typeof sizes): typeof sizes => (learned ??= sizesFrom([...byKey.values()], row, before))
-    }
-  })()
-  const boxHeight = (album: Album): number => albumHeight(songCounts(album), sizes, measures.get(album.key))
-  const windowed = (() => {
-    let scroller: HTMLElement | null = null
-    let frame = 0
-    const list = (): HTMLElement | null => $self(".albums") as HTMLElement | null
-    const slots = (): HTMLElement[] => [...(list()?.querySelectorAll<HTMLElement>(".cards > .slot") ?? [])]
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule)
-    $destroyed(() => {
-      scroller?.removeEventListener("scroll", schedule)
-      resized?.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-    })
-    // The scroller the sheet is in: its pane.
-    const connect = (box: HTMLElement): HTMLElement | null => {
-      const pane = box.closest(".pane") as HTMLElement | null
-      if (pane && pane !== scroller) {
-        scroller?.removeEventListener("scroll", schedule)
-        resized?.disconnect()
-        scroller = pane
-        pane.addEventListener("scroll", schedule, { passive: true })
-        resized?.observe(box)
-      }
-      return scroller
-    }
-    // The cards drawn, measured; the sizes they give.
-    const measure = (box: HTMLElement, all: Album[]) => {
-      measures.at(box.clientWidth)
-      const byKey = new Map(all.map((album) => [album.key, album]))
-      for (const slot of slots()) {
-        const card = slot.firstElementChild as HTMLElement | null
-        const album = byKey.get(slot.dataset.album ?? "")
-        if (!card || !album) continue
-        const discs = [...card.querySelectorAll<HTMLElement>(".disc")].map((disc, at) => ({
-          height: disc.getBoundingClientRect().height + (parseFloat(getComputedStyle(disc).marginTop) || 0),
-          songs: album.discs[at]?.tracks.length ?? 0
-        }))
-        measures.set(album.key, { height: slot.getBoundingClientRect().height, discs })
-      }
-      return measures.sizes(rowPx(), sizes)
-    }
-    const same = (left: typeof sizes, right: typeof sizes) =>
-      Math.abs(left.card - right.card) < 1 && Math.abs(left.disc - right.disc) < 1 && left.row === right.row && Math.abs(left.least - right.least) < 1
-    // Where the albums are, by their heights: the first one's top in the scroller's content, and each one's from it.
-    const layout = (box: HTMLElement, all: Album[], next: typeof sizes) => {
-      const first = slots()[0]
-      const view = scroller!.getBoundingClientRect()
-      const heights = all.map((album) => albumHeight(songCounts(album), next, measures.get(album.key)))
-      const gap = parseFloat(getComputedStyle(box).rowGap) || 0
-      const top = first ? first.getBoundingClientRect().top - view.top + scroller!.scrollTop : 0
-      return { heights, tops: albumTops(heights, gap), top }
-    }
-    // The window to the view, a screen over and under it; the album at the view's top kept where it
-    // is when those around it are drawn or taken down (their heights as measured, not as guessed).
-    const update = () => {
-      frame = 0
-      const box = list()
-      if (!box || !connect(box)) return
-      const all = albums() as Album[]
-      const next = measure(box, all)
-      // The boxes as they are laid out now: the sizes learned move them only below.
-      const { heights, tops, top } = layout(box, all, sizes)
-      const screen = scroller!.clientHeight || window.innerHeight
-      const from = scroller!.scrollTop - top - screen
-      const [start, end] = albumsBetween(tops, heights, from, from + 3 * screen)
-      if (start === drawnFrom && end === drawnTo && same(next, sizes)) return
-      const viewTop = scroller!.getBoundingClientRect().top
-      const anchor = slots().find((slot) => slot.getBoundingClientRect().bottom > viewTop)
-      const before = anchor?.getBoundingClientRect().top
-      $batch(() => {
-        if (!same(next, sizes)) sizes = next
-        drawnFrom = start
-        drawnTo = end
-      })
-      if (anchor?.isConnected && before !== undefined) scroller!.scrollTop += anchor.getBoundingClientRect().top - before
-      // The cards just drawn are measured on the next frame, and the window drawn again.
-      schedule()
-    }
-    return {
-      schedule,
-      // Before the frame is painted: the window for a new list, now.
-      soon: () => queueMicrotask(update),
-      // An album brought into view and drawn, at its top (a track shown from the search).
-      show: (at: number) => {
-        const box = list()
-        if (!box || !connect(box) || near(at)) return
-        const all = albums() as Album[]
-        const { tops, top } = layout(box, all, sizes)
-        scroller!.scrollTop = top + (tops[at] ?? 0)
-        update()
-      }
-    }
-  })()
+  // The albums drawn a window at a time too (lib/album-window.ts): those within a screen of the
+  // view, the others an empty box as tall as they would be, so the pane scrolls as far.
+  const { albumWindow } = await import("../lib/album-window")
+  type Album = import("../lib/album-window").WindowAlbum
+  const windowed = albumWindow({ list: () => $self(".albums") as HTMLElement | null, slots: ".cards > .slot", disc: ".disc", albums: () => albums() as Album[], rowPx, rootPx })
+  $destroyed(() => windowed.stop())
+  const near = (at: number): boolean => windowed.near(at)
+  const boxHeight = (album: Album): number => windowed.boxHeight(album)
   // A new list (another scope): its window before the frame is painted.
   $: albumsListed = (albums(), windowed.soon(), 0)
   // Where a track's row is: its rows' body (`data-rows`) and its place in them.
@@ -253,8 +127,9 @@
   const infoKey = (event: KeyboardEvent) => {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation()
   }
-  // A disc's number column, only when one of its tracks has a number; a track without one leaves it blank.
-  const discNumbered = (disc: { tracks: Track[] }): boolean => disc.tracks.some((track) => !!track.metadata.trackNumber?.trim())
+  // A song's number in its box: its tag's, or else its place in the disc (the owner, 2026-12-16: a
+  // disc without numbers had neither numbers nor boxes in view).
+  const numberAt = (track: Track, at: number): string => numberOf(track) || String(at + 1)
 
   // A disc's box, by its track count: ticked when all its tracks are
   // selected, a dash when some are. A click selects them all, or, when all
@@ -301,12 +176,37 @@
     const artist = shownArtist()
     return artist ? coverSrc(root()?.artistPictures[artistName(artist.label)] ?? null) : null
   }
+  // "All albums" and "All artists" (the owner, 2026-12-17: the library's first row in Albums and
+  // Artists): the whole view as a grid, of covers (a tile opens its album, as "Go to album") or of
+  // artists, each with their picture (else their first album's cover, as the tree's row; a tile opens
+  // the artist, on a computer as a click on its row).
+  type ArtistTile = { key: string; name: string; picture: string | null; meta: string }
+  const wholeGrid = (): "albums" | "artists" | null => (!scope().whole ? null : view() === "albums" ? "albums" : view() === "artists" || view() === "albumsByArtist" ? "artists" : null)
+  const artistTiles = (): ArtistTile[] =>
+    (treeRows.value.data as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
+      .filter((row) => row.depth === 0 && row.kind === "album")
+      .map((row) => ({ key: row.key, name: row.label || "—", picture: coverSrc(root()?.artistPictures[artistName(row.label)] ?? null) ?? coverSrc(row.cover ?? null), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
+  const openAlbumTile = (album: { discs: { tracks: Track[] }[] }) => {
+    const first = album.discs[0]?.tracks[0]
+    if (first) goToGroup(first.id, "album")
+  }
+  const openArtistTile = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   // What it shows, played: Play, Shuffle and its ⋮ (lib/workspace.ts `detailPlayList`).
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
   const playShown = () => {
     const shown = detailPlayList()
     playTrackIds(shown.trackIds, shown.label)
   }
+  // Its ⋮ (the owner, 2026-12-16): Shuffle among the engine's items, after Play (or first), in
+  // place of the key it had beside Play all.
+  const SHUFFLE_ID = "@shuffleShown"
+  const SHUFFLE_GLYPH = "M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1.3 0 2.1-.9 2.8-2M9 6.5c.6-1.1 1.4-2 2.5-2H14M12.25 2.75 14 4.5l-1.75 1.75M12.25 9.75 14 11.5l-1.75 1.75"
+  const shownItems = () => {
+    const items = menuItems()
+    const at = items.findIndex((item) => item.id === "play") + 1
+    return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: SHUFFLE_GLYPH }, ...items.slice(at)]
+  }
+  const chooseShown = (id: string) => (id === SHUFFLE_ID ? shuffleShown() : chooseMenu(id))
   const shuffleShown = () => {
     const shown = detailPlayList()
     shuffleTrackIds(shown.trackIds)
@@ -406,21 +306,17 @@
           <span :else aria-current="location"><img :if="at === crumbs().length - 1 && artistPictureSrc()" class="crumb-picture" :src="artistPictureSrc()" alt="" />{{ crumb.label }}</span>
         </span>
       </nav>
-      <!-- What it shows, played (the owner, 2026-11-25): Play and Shuffle, as a list's card has them,
-           and its ⋮ (play next, add to the queue; an artist's picture while it shows an artist). Not in
+      <!-- What it shows, played (the owner, 2026-11-25): Play all, and its ⋮ (shuffle, play next, add
+           to the queue; an artist's picture while it shows an artist). Not in
            Lists, whose cards have their own. -->
       <span :if="!listing()" class="sheet-actions">
-        <!-- One split key (the owner, 2026-11-26): Play all and Shuffle beside it as a glyph, both a
-             plain key at the normal size; on a phone both glyphs alone, Play the wider. -->
-        <span class="split">
-          <span class="play"><Key join="start" :square="phone" :label="t('lists.playLabel', { name: sheetName() })" :title="phone ? t('lists.playAll') : ''" @click="playShown()">
-            <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
-            <span :if="!phone">{{ t("lists.playAll") }}</span>
-          </Key></span><Key join="end" square :label="t('lists.shuffleLabel', { name: sheetName() })" :title="t('lists.shuffle')" @click="shuffleShown()">
-            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1.3 0 2.1-.9 2.8-2M9 6.5c.6-1.1 1.4-2 2.5-2H14M12.25 2.75 14 4.5l-1.75 1.75M12.25 9.75 14 11.5l-1.75 1.75" /></svg>
-          </Key>
-        </span>
-        <Menu :label="t('menu.folder', { title: sheetName() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist()?.label ?? null })" @select="chooseMenu($event.detail)" />
+        <!-- Play all, a plain key at the normal size (on a phone its glyph alone); Shuffle in its ⋮,
+             as tall as Play all, its list a little further below (the owner, 2026-12-16). -->
+        <span class="play"><Key :square="phone" :label="t('lists.playLabel', { name: sheetName() })" :title="phone ? t('lists.playAll') : ''" @click="playShown()">
+          <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
+          <span :if="!phone">{{ t("lists.playAll") }}</span>
+        </Key></span>
+        <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist()?.label ?? null })" @select="chooseShown($event.detail)" />
       </span>
       </div>
       <!-- Its songs being classified (their tempo, key, loudness…): how far, while it lasts. -->
@@ -497,6 +393,28 @@
         </div>
       </article>
       </div>
+      <!-- All albums: a grid of covers. -->
+      <div :elseif="wholeGrid() === 'albums'" class="tiles">
+        <button :each="album in albums()" :key="album.key" type="button" class="tile" @click="openAlbumTile(album)">
+          <span class="tile-cover">
+            <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" alt="" loading="lazy" draggable="false" />
+            <span :else class="no-cover" aria-hidden="true"><span class="band"><Stripes variant="band" /></span></span>
+          </span>
+          <span class="tile-title">{{ album.title }}</span>
+          <span class="tile-line">{{ [album.artist || t("album.unknownArtist"), album.year].filter(Boolean).join(" · ") }}</span>
+        </button>
+      </div>
+      <!-- All artists: a grid of them, each with their picture. -->
+      <div :elseif="wholeGrid() === 'artists'" class="tiles">
+        <button :each="artist in artistTiles()" :key="artist.key" type="button" class="tile artist-tile" @click="openArtistTile(artist)">
+          <span class="tile-cover round">
+            <img :if="artist.picture" :src="artist.picture" alt="" loading="lazy" draggable="false" />
+            <span :else class="initial" aria-hidden="true">{{ artist.name.slice(0, 1).toUpperCase() }}</span>
+          </span>
+          <span class="tile-title">{{ artist.name }}</span>
+          <span class="tile-line">{{ artist.meta }}</span>
+        </button>
+      </div>
       <div :else class="cards">
       <!-- An album near the view drawn; the others an empty box as tall as they would be (`near`). -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="near(at) ? null : `height: ${boxHeight(album)}px`">
@@ -541,7 +459,7 @@
             <div class="mm-table-wrap">
               <table class="mm-table" :aria-label="`${album.title} — ${t('album.disc', { number: disc.number })}`">
                 <tbody :data-rows="`${album.key}|${disc.number}`">
-                  <tr :each="track in disc.tracks"
+                  <tr :each="(track, at) in disc.tracks"
                       :key="track.id"
                       :window="rowPx()"
                       tabindex="0"
@@ -551,7 +469,7 @@
                       :class.found="track.id === found"
                       @click="play(track, $event)"
                       @keydown="onKey(track, $event)">
-                    <td class="pick-cell" @click="pickCell(track, $event)"><span class="pick-box" :class.numbered="discNumbered(disc)"><SelectBox :chosen="isChosen(track)" :number="discNumbered(disc) ? numberOf(track) : ''" @pick="pick(track, $event.detail)" /></span></td>
+                    <td class="pick-cell" @click="pickCell(track, $event)"><span class="pick-box numbered"><SelectBox :chosen="isChosen(track)" :number="numberAt(track, at)" @pick="pick(track, $event.detail)" /></span></td>
                     <td><span class="mm-title">{{ titleOf(track) }}</span></td>
                     <!-- Its length in its codec's colour, or the bars on the track playing: a key that opens its info. -->
                     <td class="cue-cell">
@@ -584,9 +502,9 @@
 
 <style scoped>
   .sheet { color: var(--mm-fg); }
-  /* The sheet's content is at most 960px wide (53.33rem at the 18px root), in the middle of its
+  /* The sheet's content is at most 960px wide (`--mm-sheet-max`, 53.33rem at the 18px root), in the middle of its
      pane; a narrower pane (a phone's) is not limited by it. */
-  .sheet { max-width: 53.33rem; margin-inline: auto; }
+  .sheet { max-width: var(--mm-sheet-max); margin-inline: auto; }
   .icon { width: .875rem; height: .875rem; }
   /* Orange only as the glyph: the key itself stays a chassis key, like the rest of the deck. */
   .icon.signal { color: var(--mm-accent-ink); }
@@ -615,9 +533,8 @@
   .classifying progress { flex: 1; max-width: 12rem; height: .375rem; accent-color: var(--mm-accent); }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-width: 0; }
   .sheet-actions { display: flex; flex: none; align-items: center; gap: var(--mm-space-2); }
-  .split { display: inline-flex; }
-  /* On a phone, Play (a glyph alone there) half as wide again as Shuffle: the main half. */
-  .split .play { display: contents; --mm-key-square-width: calc(1.5 * (var(--mm-control-md) + .375rem)); }
+  /* On a phone, Play all (a glyph alone there) half as wide again as a square key. */
+  .sheet-actions .play { display: contents; --mm-key-square-width: calc(1.5 * (var(--mm-control-md) + .375rem)); }
   /* The artist's picture beside their name: round. */
   .crumb-picture { width: 1.5rem; height: 1.5rem; margin-right: var(--mm-space-2); border-radius: 50%; object-fit: cover; vertical-align: middle; box-shadow: 0 0 0 1px var(--mm-border); }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
@@ -673,6 +590,21 @@
   .cover { position: sticky; top: var(--mm-space-4); align-self: start; }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .no-cover { position: relative; height: 100%; background: var(--mm-display-bezel); }
+  /* All albums, all artists: a grid of tiles, each a cover (a circle for an artist) as wide as its
+     column, the name and a muted line under it. A tile out of view is not laid out. */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--mm-space-5) var(--mm-space-4); padding-top: var(--mm-space-2); }
+  .tile { display: grid; align-content: start; gap: var(--mm-space-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 13rem; }
+  .tile:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: var(--mm-radius-key); }
+  .tile-cover { display: block; aspect-ratio: 1; overflow: hidden; margin-bottom: var(--mm-space-1); border-radius: var(--mm-radius-key); background: var(--mm-display-bezel); box-shadow: var(--mm-shadow-md); }
+  .tile-cover.round { border-radius: 50%; }
+  .tile-cover .no-cover { display: block; }
+  .tile-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tile-cover .initial { display: grid; place-items: center; height: 100%; color: var(--mm-fg-muted); font-weight: 600; font-size: 2.5rem; }
+  .tile-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--mm-text-md); }
+  .tile-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .artist-tile { justify-items: center; text-align: center; }
+  .artist-tile .tile-cover { width: 100%; }
+  @media (hover: hover) { .tile:hover .tile-title { color: var(--mm-accent); } }
   .no-cover .band { position: absolute; top: 30%; right: 0; left: 0; height: 14%; }
   .album-head { grid-area: head; display: grid; align-content: start; gap: var(--mm-space-2); min-width: 0; padding-right: var(--mm-space-6); }
   /* Its ⋮ in the card's top right corner, the title kept clear of it (above). */
@@ -702,9 +634,10 @@
   /* The last song's line drawn by none: the last row, or the one before the window's spacer below,
      which is out of view unless the song is the last. */
   .mm-table tbody tr:last-child td, .mm-table tbody tr:has(+ tr[aria-hidden="true"]:last-child) td { border-bottom: 0; }
-  /* A little room before the box (the owner, 2026-11-16). A numbered disc's box holds its
-     track's number and always shows (SelectBox's `number`); with a pointer (a computer) a disc
-     without numbers shows its box only on the row pointed at, chosen or with the keyboard's focus. */
+  /* A little room before the box (the owner, 2026-11-16). A song's box holds its number (its tag's,
+     or its place in the disc) and always shows (SelectBox's `number`). A box with no number (a
+     list's) shows, with a pointer (a computer), only on the row pointed at, chosen or with the
+     keyboard's focus. */
   .mm-table .pick-cell { width: 1%; padding-left: var(--mm-space-2); padding-right: 0; }
   .pick-box { display: grid; }
   @media (hover: hover) and (min-width: 721px) {

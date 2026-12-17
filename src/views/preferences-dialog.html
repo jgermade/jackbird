@@ -6,7 +6,10 @@
   // lib/desktop-service.ts. With the service's people (S3), the account: who
   // is in, their name, their passkeys and sessions (with sign-in on), signing
   // out or switching profile, and, for admins and owners, "People and
-  // sign-in". In sections, a bar of them at the top: General (the tone, the
+  // sign-in". Since 2026-12-16, in both looks, the sections in a column at the left (as a sheet,
+  // a bar at its bottom), each opened under a card that says what it holds, and Appearance its
+  // own section: the tone and the look chosen on pictures of the app (ChoiceCard, MiniWindow).
+  // Before, in sections, a bar of them at the top: General (the tone, the
   // rows' density, the display spectrum's look and peaks, the language), Library, Sound, Account, Sharing, Service,
   // each only where it applies (2026-11-14). See
   // RECORD/2026-11-03.deck-design-system.WIP.md (steps 6 and 7)
@@ -15,36 +18,49 @@
   const Field = await import("../../theme/default/components/field.html")
   const Modal = await import("../../theme/default/components/modal.html")
   const Select = await import("../../theme/default/components/select.html")
-  const SlideSwitch = await import("../../theme/default/components/slide-switch.html")
-  const Checkbox = await import("../../theme/default/components/checkbox.html")
+  const SlideSwitch = await import("./look-switch.html")
   const Key = await import("../../theme/default/components/key.html")
-  const KeyBank = await import("../../theme/default/components/key-bank.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
-  const Choice = await import("../../theme/default/components/choice.html")
+  const Choice = await import("./look-choice.html")
   const Tabs = await import("../../theme/default/components/tabs.html")
   const SubModal = await import("../../theme/default/components/sub-modal.html")
+  const ChoiceCard = await import("../components/choice-card.html")
+  const MiniWindow = await import("../components/mini-window.html")
+  const MiniRows = await import("../components/mini-rows.html")
+  const MiniTransition = await import("../components/mini-transition.html")
+  const MiniTree = await import("../components/mini-tree.html")
+  const MiniSort = await import("../components/mini-sort.html")
+  const MiniPasskey = await import("../components/mini-passkey.html")
+  const MiniAppKey = await import("../components/mini-app-key.html")
+  const ChoiceRow = await import("../components/choice-row.html")
+  const Checkbox = await import("../../theme/default/components/checkbox.html")
+  const MiniFloat = await import("../components/mini-float.html")
+  const MiniOutput = await import("../components/mini-output.html")
+  const Spectrum = await import("../../theme/default/components/spectrum.html")
+  const DotSpectrum = await import("../../theme/colibri/components/dot-spectrum.html")
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
-  const { LANGUAGES, preferences, setArticlesLast, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
+  const { LANGUAGES, preferences, setLook, setArticlesLast, setAutoMini, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
   const { CROSSFADE_MAX, CROSSFADE_MIN, TRANSITIONS, transitionOf } = await import("../helpers/transition")
   const { DENSITIES, densityOf } = await import("../helpers/density")
-  const { PEAK_FALLS, SPECTRUM_LOOKS, peakFallOf, spectrumLookOf } = await import("../helpers/spectrum")
+  const { PEAK_FALLS, SPECTRUM_LOOKS, peakFallOf, peakMotion, spectrumLookOf } = await import("../helpers/spectrum")
   const { ui } = await import("../lib/ui")
   const ViewGlyph = await import("../components/view-glyph.html")
   const { VIEW_ORDER } = await import("../helpers/shown-views")
-  // The library's views, each a latching key: down, its key is in the library's head. The last one
-  // down cannot be raised: the library shows at least one.
+  // The library's views, each a box ticked or not: on, its key is in the library's head. The last one
+  // on cannot go off: the library shows at least one.
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const isShown = (view: string): boolean => preferences.shownViews.includes(view as never)
   const lastShown = (view: string): boolean => isShown(view) && preferences.shownViews.length === 1
   const { isDesktop, isPhone } = await import("../lib/platform")
   const { installService, refreshServiceStatus, serviceState, startService, uninstallService, updateService } = await import("../lib/desktop-service")
-  const { account, addKey, addPasskey, can, endSession, loadMine, passkeysHere, removeKey, removePasskey, renameMe, signOut } = await import("../lib/account")
+  const { account, addKey, addPasskey, can, changeEmail, checkEmailCode, endSession, keepEmail, loadMine, passkeysHere, removeKey, removePasskey, renameMe, signOut } = await import("../lib/account")
   const { serverName } = await import("../lib/adding")
   const ServerDetails = await import("./server-details.html")
   const { onOwnServer } = await import("../lib/server-details")
   const { describeAgent } = await import("../helpers/agent")
+  const { passkeyProvider } = await import("../helpers/passkey-providers")
   // The sessions open on one's account: a key of the account's head opens them over the section
   // (the owner, 2026-11-25), not a list under the passkeys.
   let sessionsOpen = false
@@ -60,12 +76,17 @@
   const { loadSharing, shareWith, shareWithEveryone, sharing } = await import("../lib/sharing")
   const { loadDevices, loadPhoneOutput, output, setBitPerfect, setOutputDevice, setOutputKind, setOwnPlayer, soundingText } = await import("../lib/output")
   const { devicesFor, formatRate } = await import("../helpers/output")
-  const { formatTable } = await import("../helpers/format-table")
+  const { formatTable, offeredDevice } = await import("../helpers/format-table")
 
   // On Windows, starting with the system runs the service as the person: Windows asks for their password.
   const onWindows = /Windows/.test(navigator.userAgent)
   let password: string = ""
+  // Not installed: whether it is to start with the system (else at logon), chosen before installing.
+  let withSystem: boolean = false
   const opened = (open: boolean) => {
+    // The dialog gives its first tab the focus (General, whatever section is open): the open
+    // section's tab takes it instead, so its ring is not left on another.
+    if (open) requestAnimationFrame(() => document.querySelector<HTMLElement>(".side-list [aria-selected='true']")?.focus({ preventScroll: true }))
     if (open && isDesktop) void refreshServiceStatus()
     if (open && output.available) void loadDevices()
     if (open && output.phone) void loadPhoneOutput()
@@ -76,6 +97,33 @@
     }
   }
   let myName: string = ""
+  // Editing one's name and address (the head's key): the drafts, and the code sent to a new address.
+  let editing = false
+  let myEmail: string = ""
+  let emailCode: string = ""
+  const toggleEditing = () => {
+    editing = !editing
+    myName = account.me?.name ?? ""
+    myEmail = account.me?.email ?? ""
+  }
+  const editChanged = (): boolean =>
+    (!!myName.trim() && myName.trim() !== account.me?.name) || (!!myEmail.trim() && myEmail.trim().toLowerCase() !== (account.me?.email ?? ""))
+  const saveEdit = async () => {
+    if (myName.trim() && myName.trim() !== account.me?.name) await renameMe(myName.trim())
+    if (myEmail.trim() && myEmail.trim().toLowerCase() !== (account.me?.email ?? "")) await changeEmail(myEmail.trim())
+    if (!account.error && !account.newEmail) editing = false
+  }
+  const confirmEmail = async () => {
+    await checkEmailCode(emailCode.trim())
+    if (!account.error) {
+      emailCode = ""
+      editing = false
+    }
+  }
+  const giveUpEmail = () => {
+    emailCode = ""
+    void keepEmail()
+  }
   let passkeyName: string = ""
   let keyName: string = ""
   const newKey = async () => {
@@ -83,6 +131,12 @@
     keyName = ""
   }
   const role = (name: string): string => t(`role.${name}` as "role.owner")
+  // A passkey's line: who keeps it (helpers/passkey-providers.ts) and the browser it was added in.
+  const passkeyAbout = (passkey: { aaguid?: string; agent?: string }): string =>
+    [passkeyProvider(passkey.aaguid), passkey.agent ? describeAgent(passkey.agent, t("account.on")) : ""].filter(Boolean).join(" · ")
+  // The disc of Account's head: the first letters of the first two words of the name.
+  const initials = (name: string): string =>
+    name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "?"
   const newPasskey = async () => {
     await addPasskey(passkeyName.trim())
     passkeyName = ""
@@ -93,7 +147,12 @@
   const stateText = (): string => {
     const status = serviceState.status
     if (!status?.installed) return t("service.none")
-    return status.running ? t("service.running", { way: way(), address: `http://localhost:${status.port}` }) : t("service.stopped", { way: way() })
+    const version = status.version ? ` · ${t("service.version", { version: status.version })}` : ""
+    return (status.running ? t("service.running", { way: way(), address: `localhost:${status.port}` }) : t("service.stopped", { way: way() })) + version
+  }
+  const pill = (): string => {
+    const status = serviceState.status
+    return !status?.installed ? t("service.pillNone") : status.running ? t("service.pillRunning") : t("service.pillStopped")
   }
 
   const kinds = () => (["shared", "exclusive", "embedded"] as const).map((kind) => ({ value: kind, label: t(`output.${kind}`) }))
@@ -101,21 +160,19 @@
     { value: "", label: t("output.defaultDevice") },
     ...devicesFor(output.kind, output.devices).map((device) => ({ value: device.id, label: device.name }))
   ]
+  const kindSub = (kind: string): string => t(`output.${kind}Sub` as "output.sharedSub")
   const pickKind = (kind: string) => setOutputKind(kind === "exclusive" || kind === "embedded" ? kind : "shared")
 
-  // The tone: automatic (the system's), light or dark, as icons.
-  const TONE_ICONS = {
-    auto: "M2 2.75h12v8.5H2zM5.5 14h5M8 11.25V14",
-    light: "M8 5.25a2.75 2.75 0 1 0 0 5.5a2.75 2.75 0 1 0 0-5.5M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.05 1.05M11.75 11.75l1.05 1.05M3.2 12.8l1.05-1.05M11.75 4.25l1.05-1.05",
-    dark: "M13.25 9.75A5.75 5.75 0 0 1 6.25 2.75a5.75 5.75 0 1 0 7 7z"
-  } as const
-  const tones = () => (["auto", "light", "dark"] as const).map((tone) => ({ value: tone, label: t(`preferences.tone.${tone}`), icon: TONE_ICONS[tone] }))
-  const toneOf = (value: string) => (value === "light" || value === "dark" ? value : "auto")
+  // The tone and the look, each a card with the app drawn small in it: the tones in the look in
+  // use, the looks in the tone in use.
+  const TONES = ["auto", "light", "dark"] as const
+  const LOOKS = ["deck", "colibri"] as const
   const toneText = (): string =>
     preferences.themeChoice === "auto" ? t("preferences.toneAutoOn") : preferences.theme === "dark" ? t("preferences.darkOn") : t("preferences.lightOn")
   // The sections, each in the bar where it applies (an SVG path on a 16 × 16 grid for its icon);
   // the open one is ui.preferencesSection, General when it does not apply (signed out).
   const ICONS = {
+    appearance: "M8 2a6 6 0 1 0 0 12c.8 0 1.25-.6 1.25-1.25 0-.75-.5-1-.5-1.75s.6-1.25 1.25-1.25h1.5A2.5 2.5 0 0 0 14 7.25C14 4.3 11.3 2 8 2zM4.75 7.5h.01M6.5 4.75h.01M9.75 4.75h.01",
     general: "M2 4h7M12 4h2M2 8h2M7 8h7M2 12h9M10.5 2.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M5.5 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3M12.5 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
     library: "M1.75 3.25h4.5l1.5 1.5h6.5v8H1.75z",
     sound: "M2 6h2.5L8 3v10L4.5 10H2zM10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.25 6.25 0 0 1 0 9",
@@ -127,7 +184,7 @@
   type Section = keyof typeof ICONS
   const shown = (): Section[] => {
     const signedIn = !!(account.active && account.me)
-    return (Object.keys(ICONS) as Section[]).filter((id) =>
+    return (["general", "appearance", "library", "sound", "account", "sharing", "server", "service"] as Section[]).filter((id) =>
       id === "account" ? signedIn :
       id === "sharing" ? signedIn && importing.available :
       // The server's details, on its own page only (the web it serves): connected to one by its
@@ -145,17 +202,70 @@
   const looks = () => SPECTRUM_LOOKS.map((look) => ({ value: look, label: t(`preferences.spectrumLook.${look}` as "preferences.spectrumLook.segments") }))
   const peakFalls = () => PEAK_FALLS.map((fall) => ({ value: fall, label: t(`preferences.peakFall.${fall}` as "preferences.peakFall.fast") }))
   const transitions = () => TRANSITIONS.map((way) => ({ value: way, label: t(`transition.${way}` as "transition.normal") }))
+  const transitionSub = (way: string): string => t(`transition.${way}Sub` as "transition.normalSub")
   const transitionHint = (): string => t(`transition.${preferences.transition}Hint` as "transition.normalHint")
   const fadeLengths = () =>
     Array.from({ length: CROSSFADE_MAX - CROSSFADE_MIN + 1 }, (_, at) => String(CROSSFADE_MIN + at)).map((seconds) => ({ value: seconds, label: t("transition.secondsValue", { seconds }) }))
   const fadeLength = (): string => String(preferences.crossfadeSeconds)
+  // At 720px and below the dialog is a sheet, its sections a bar at its bottom (Tabs); wider, a
+  // column of them at its left.
+  const SHEET = matchMedia("(max-width: 720px)")
+  let sheet: boolean = SHEET.matches
+  SHEET.addEventListener("change", (event) => (sheet = event.matches))
+  const sectionLabel = (id: Section): string => t(`preferences.section.${id}` as "preferences.section.general")
+  const sectionAbout = (id: Section): string => t(`preferences.about.${id}` as "preferences.about.general")
+  // The column's sections are vertical tabs: Up and Down (Home, End) go to another and open it.
+  const sideKey = (event: KeyboardEvent) => {
+    const ids = shown()
+    const at = ids.indexOf(section())
+    const to = event.key === "ArrowDown" ? (at + 1) % ids.length : event.key === "ArrowUp" ? (at - 1 + ids.length) % ids.length : event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1 : -1
+    if (to < 0) return
+    event.preventDefault()
+    ui.preferencesSection = ids[to]
+    const list = event.currentTarget as HTMLElement
+    requestAnimationFrame(() => list.querySelector<HTMLElement>("[aria-selected='true']")?.focus())
+  }
+  // Appearance's spectrum, live: Deck's display spectrum, fed a made-up song (a beat at 120 bpm
+  // over drifting bands, the bass louder), drawing while the section is open, so the look and the
+  // peaks' fall show as they are chosen.
+  const PREVIEW_BANDS = 24
+  const madeUpSong = (() => {
+    const start = performance.now()
+    return (bands: number): number[] => {
+      const t = (performance.now() - start) / 1000
+      const beat = Math.max(0, Math.sin(t * Math.PI * 4)) ** 10
+      const bar = Math.max(0, Math.sin(t * Math.PI * 0.5)) ** 2
+      return Array.from({ length: bands }, (_, at) => {
+        const x = at / Math.max(1, bands - 1)
+        const drift = 0.14 * Math.sin(t * 1.3 + at * 0.7) + 0.1 * Math.sin(t * 3.1 + at * 1.9)
+        const level = 0.42 - 0.18 * x + drift + beat * (1 - x) * 0.45 + bar * x * 0.2 + Math.random() * 0.06
+        return Math.min(1, Math.max(0, level))
+      })
+    }
+  })()
+  $: previewing = ui.preferencesOpen && section() === "appearance"
   const languages = () => LANGUAGES.map((language) => ({ value: language, label: languageName(language) }))
   // Read through a function: `:model` binds both ways and `a ?? b` is no assignment target; the
   // choice comes back through `change`.
   const chosenDevice = (): string => output.device ?? ""
   // What the device chosen takes, rate by depth, and where it is now (helpers/format-table.ts).
   const shownDevice = () => output.devices.find((device) => (output.device ? device.id === output.device : device.default))
-  const table = () => (output.kind === "embedded" ? null : formatTable(shownDevice(), output.sounding?.route ?? null))
+  // On a phone, the USB DAC: what Android says it takes bit-perfect, marked only while a song goes
+  // to it so (not through Android's mixer).
+  const phoneRoute = () => {
+    const route = output.sounding?.route ?? null
+    return route && (route.fidelity === "bit-perfect" || route.fidelity === "volume") ? route : null
+  }
+  const tableDevice = () => (output.phone ? (output.usb ? offeredDevice(output.offered, output.usb) : undefined) : shownDevice())
+  const table = () => {
+    if (output.phone) return formatTable(tableDevice(), phoneRoute())
+    return output.available && output.kind !== "embedded" ? formatTable(shownDevice(), output.sounding?.route ?? null) : null
+  }
+  const formatsHint = (): string => {
+    const at = table()?.at
+    if (at) return at.bits === null ? t("output.formatsAtRate") : t("output.formatsAt")
+    return output.phone && output.sounding ? t("output.formatsMixer") : t("output.formatsIdle")
+  }
   // What it is at changes as songs change it: read again while Sound is open, once per change.
   const followSounding = (() => {
     let last = ""
@@ -173,32 +283,79 @@
 </script>
 
 <div class="preferences-dialog">
-  <Modal sections :open="ui.preferencesOpen" :eyebrow="t('app.name')" :title="t('preferences.title')" :close-label="t('preferences.close')" @close="ui.preferencesOpen = false">
+  <Modal sections aside :open="ui.preferencesOpen" :eyebrow="t('app.name')" :title="t('preferences.title')" :close-label="t('preferences.close')" @close="ui.preferencesOpen = false">
     <template :slot.nav>
-      <Tabs plain bar :label="t('preferences.sections')" :items="sections()" :model="section()" @change="ui.preferencesSection = $event.detail" />
+      <Tabs :if="sheet" plain bar :label="t('preferences.sections')" :items="sections()" :model="section()" @change="ui.preferencesSection = $event.detail" />
+      <div :else class="side-nav">
+        <p class="side-title" aria-hidden="true">{{ t("preferences.title") }}</p>
+        <div class="side-list" role="tablist" aria-orientation="vertical" :aria-label="t('preferences.sections')" @keydown="sideKey($event)">
+        <button :each="item in sections()" :key="item.id" type="button" role="tab" class="side-item" :class.on="item.id === section()" :aria-selected="item.id === section() ? 'true' : 'false'" :tabindex="item.id === section() ? 0 : -1" @click="ui.preferencesSection = item.id">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="item.icon" /></svg>
+          <span>{{ item.label }}</span>
+        </button>
+        </div>
+      </div>
     </template>
-    <div :if="section() === 'general'" class="prefs">
-      <section class="pref inline">
+    <!-- What the section open holds, on a card over it: its icon on a tile, its name, a line. -->
+    <header class="lead">
+      <span class="lead-tile"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS[section()]" /></svg></span>
+      <span class="lead-words">
+        <h3 class="lead-title">{{ sectionLabel(section()) }}</h3>
+        <span class="lead-about" :title="sectionAbout(section())">{{ sectionAbout(section()) }}</span>
+      </span>
+    </header>
+    <div :if="section() === 'appearance'" class="prefs">
+      <!-- The tone: automatic, light or dark, each the app drawn small in it. -->
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.appearance") }}</h3>
+          <h4 class="caps">{{ t("preferences.toneTitle") }}</h4>
           <p>{{ toneText() }}</p>
         </div>
-        <Choice icons :label="t('preferences.appearance')" :model="preferences.themeChoice" :options="tones()" @change="setThemeChoice(toneOf($event.detail))" />
+        <div class="cards three" role="radiogroup" :aria-label="t('preferences.toneTitle')">
+          <ChoiceCard :each="tone in TONES" :key="tone" :label="t(`preferences.toneShort.${tone}`)" :sub="t(`preferences.toneSub.${tone}`)" :chosen="preferences.themeChoice === tone" :badge="t('preferences.inUse')" @choose="setThemeChoice(tone)">
+            <MiniWindow :look="preferences.look" :tone="tone" />
+          </ChoiceCard>
+        </div>
+      </section>
+      <!-- The look: Deck's hardware, or Colibrí, flat and grey (theme/colibri/). -->
+      <section class="pref cards-pref">
+        <div class="text">
+          <h4 class="caps">{{ t("preferences.look") }}</h4>
+          <p>{{ t("preferences.lookHint") }}</p>
+        </div>
+        <div class="cards two" role="radiogroup" :aria-label="t('preferences.look')">
+          <ChoiceCard :each="look in LOOKS" :key="look" :label="t(`preferences.look.${look}`)" :sub="t(`preferences.lookSub.${look}`)" :chosen="preferences.look === look" :badge="t('preferences.inUse')" @choose="setLook(look)">
+            <MiniWindow :look="look" :tone="preferences.theme" />
+          </ChoiceCard>
+        </div>
       </section>
       <!-- How tall the lists' rows are (helpers/density.ts). -->
-      <section class="pref density">
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.density") }}</h3>
+          <h4 class="caps">{{ t("preferences.density") }}</h4>
           <p>{{ t("preferences.densityHint") }}</p>
         </div>
-        <Choice :label="t('preferences.density')" :model="preferences.density" :options="densities()" @change="setDensity(densityOf($event.detail))" />
+        <div class="cards three" role="radiogroup" :aria-label="t('preferences.density')">
+          <ChoiceCard :each="item in densities()" :key="item.value" :label="item.label" :chosen="preferences.density === item.value" :badge="t('preferences.inUse')" @choose="setDensity(densityOf(item.value))">
+            <MiniRows :density="item.value" />
+          </ChoiceCard>
+        </div>
       </section>
-      <!-- The display spectrum's look and how its peaks fall (helpers/spectrum.ts). -->
+      <!-- The spectrum's look and how its peaks fall (helpers/spectrum.ts): Deck's display, Colibrí's dots. -->
       <section class="pref density">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.spectrum") }}</h3>
+          <h4 class="caps">{{ t("preferences.spectrum") }}</h4>
           <p>{{ t("preferences.spectrumHint") }}</p>
         </div>
+        <!-- The display, small, playing a made-up song with the look and the fall chosen. -->
+        <div :if="preferences.look !== 'colibri'" class="spectrum-preview" aria-hidden="true">
+          <Spectrum :source="madeUpSong" :bands="PREVIEW_BANDS" :active="previewing" :look="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" />
+        </div>
+        <!-- In Colibrí, its spectrum of dots (the players'), on a card as they are. -->
+        <div :else class="spectrum-preview dots" aria-hidden="true">
+          <DotSpectrum :source="madeUpSong" :bands="36" :rows="8" :active="previewing" :look="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" />
+        </div>
+        <div class="spectrum-keys">
         <div class="choice">
           <span class="caption" aria-hidden="true">{{ t("preferences.spectrumLook") }}</span>
           <Choice :label="t('preferences.spectrumLook')" :model="preferences.spectrumLook" :options="looks()" @change="setSpectrumLook(spectrumLookOf($event.detail))" />
@@ -207,74 +364,81 @@
           <span class="caption" aria-hidden="true">{{ t("preferences.peakFall") }}</span>
           <Choice :label="t('preferences.peakFall')" :model="preferences.peakFall" :options="peakFalls()" @change="setPeakFall(peakFallOf($event.detail))" />
         </div>
+        </div>
       </section>
+    </div>
+    <div :if="section() === 'general'" class="prefs">
       <!-- The mini player opened by itself when the tab is left while playing (lib/compact.ts):
            only where it floats in a window of its own (Chromium's desktop browsers). -->
-      <section :if="compactPlace === 'pip'" class="pref inline">
+      <section :if="compactPlace === 'pip'" class="pref pictured">
         <div class="text toggles" @click="setAutoMini(!preferences.autoMini)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.autoMini") }}</h3>
+          <h4 class="caps">{{ t("preferences.autoMini") }}</h4>
           <p>{{ preferences.autoMini ? t("preferences.autoMiniOn") : t("preferences.autoMiniOff") }}</p>
         </div>
+        <span class="picture" @click="setAutoMini(!preferences.autoMini)"><MiniFloat :on="preferences.autoMini" /></span>
         <SlideSwitch :label="t('preferences.autoMini')" :model="preferences.autoMini" @change="setAutoMini($event.detail)" />
       </section>
-      <section class="pref">
-        <Field :label="t('preferences.language')" control="preferences-language" :hint="t('preferences.languageHint')">
-          <Select id="preferences-language" describedby="preferences-language-note" :model="preferences.language" :options="languages()" @change="setLanguage($event.detail)" />
-        </Field>
+      <!-- The language under a caps heading, as every other setting: the heading is the select's label. -->
+      <section class="pref language">
+        <div class="text">
+          <label class="caps" for="preferences-language">{{ t("preferences.language") }}</label>
+          <p id="preferences-language-note">{{ t("preferences.languageHint") }}</p>
+        </div>
+        <span class="language-select"><Select id="preferences-language" describedby="preferences-language-note" :model="preferences.language" :options="languages()" @change="setLanguage($event.detail)" /></span>
       </section>
     </div>
     <div :if="section() === 'library'" class="prefs">
-      <!-- Which views have their key in the library's head (helpers/shown-views.ts). -->
-      <section class="pref">
+      <!-- Which views have their key in the library's head (helpers/shown-views.ts): a card each,
+           on or off; the last one on cannot go (the library shows at least one). -->
+      <section class="pref cards-pref">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.views") }}</h3>
+          <h4 class="caps">{{ t("preferences.views") }}</h4>
           <p>{{ t("preferences.viewsHint") }}</p>
         </div>
-        <!-- One bank of keys, icons alone (each named for a screen reader and on hover); one down,
-             its view shown, has its glyph lit, as the library's head lights the view in use. -->
-        <div class="view-keys">
-          <KeyBank :label="t('preferences.views')">
-            <Key :each="name in VIEW_ORDER" :key="name" square :pressed="isShown(name)" :disabled="lastShown(name)" :label="t(VIEW_LABELS[name])" :title="t(VIEW_LABELS[name])" @click="showView(name, !isShown(name))">
-              <ViewGlyph :view="name" :lit="isShown(name)" />
-            </Key>
-          </KeyBank>
+        <!-- As Sharing's people: a box each, its glyph on a disc (orange when ticked) and its name. -->
+        <div class="tick-panel views" role="group" :aria-label="t('preferences.views')">
+          <div :each="name in VIEW_ORDER" :key="name" class="tick-row">
+            <Checkbox :model="isShown(name)" :disabled="lastShown(name)" @change="showView(name, $event.detail)"><span class="tick-who"><span class="tick-mark" :class.ticked="isShown(name)" aria-hidden="true"><ViewGlyph :view="name" /></span>{{ t(VIEW_LABELS[name]) }}</span></Checkbox>
+          </div>
         </div>
       </section>
-      <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views. -->
-      <section class="pref inline">
-        <!-- Its heading and text flip the switch too, as a label would. -->
+      <!-- The library's tree with its songs, or its folders or groups only (crates/ui-engine's domain/folders.rs): in Files, and in the other views; each beside the tree drawn small, which follows it. -->
+      <section class="pref pictured">
         <div class="text toggles" @click="setSongsInFolders(!preferences.songsInFolders)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.songsInFolders") }}</h3>
+          <h4 class="caps">{{ t("preferences.songsInFolders") }}</h4>
           <p>{{ preferences.songsInFolders ? t("preferences.songsInFoldersOn") : t("preferences.songsInFoldersOff") }}</p>
         </div>
+        <span class="picture" @click="setSongsInFolders(!preferences.songsInFolders)"><MiniTree kind="files" :songs="preferences.songsInFolders" /></span>
         <SlideSwitch :label="t('preferences.songsInFolders')" :model="preferences.songsInFolders" @change="setSongsInFolders($event.detail)" />
       </section>
-      <section class="pref inline">
+      <section class="pref pictured">
         <div class="text toggles" @click="setSongsInViews(!preferences.songsInViews)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.songsInViews") }}</h3>
+          <h4 class="caps">{{ t("preferences.songsInViews") }}</h4>
           <p>{{ preferences.songsInViews ? t("preferences.songsInViewsOn") : t("preferences.songsInViewsOff") }}</p>
         </div>
+        <span class="picture" @click="setSongsInViews(!preferences.songsInViews)"><MiniTree kind="groups" :songs="preferences.songsInViews" /></span>
         <SlideSwitch :label="t('preferences.songsInViews')" :model="preferences.songsInViews" @change="setSongsInViews($event.detail)" />
       </section>
       <!-- "The Beatles" as "Beatles, The" in the artists' groups, sorted so; no tag changes. -->
-      <section class="pref inline">
+      <section class="pref pictured">
         <div class="text toggles" @click="setArticlesLast(!preferences.articlesLast)">
-          <h3 class="mm-legend is-ink">{{ t("preferences.articlesLast") }}</h3>
+          <h4 class="caps">{{ t("preferences.articlesLast") }}</h4>
           <p>{{ preferences.articlesLast ? t("preferences.articlesLastOn") : t("preferences.articlesLastOff") }}</p>
         </div>
+        <span class="picture" @click="setArticlesLast(!preferences.articlesLast)"><MiniSort :last="preferences.articlesLast" /></span>
         <SlideSwitch :label="t('preferences.articlesLast')" :model="preferences.articlesLast" @change="setArticlesLast($event.detail)" />
       </section>
       <section class="pref discogs">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("preferences.discogs") }}</h3>
+          <h4 class="caps">{{ t("preferences.discogs") }}</h4>
           <p>{{ t("preferences.discogsAbout") }}</p>
         </div>
         <div class="row">
-          <Field :label="t('preferences.discogsField')" control="discogs-token">
+          <Field caps :label="t('preferences.discogsField')" control="discogs-token">
             <TextInput id="discogs-token" type="password" autocomplete="off" :model="discogsDraft" @input="discogsDraft = $event.detail" />
           </Field>
-          <Key size="sm" :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
-          <Key :if="discogs.token" size="sm" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
+          <Key flat :disabled="discogsDraft.trim() === discogs.token" @click="setDiscogsToken(discogsDraft)">{{ t("preferences.discogsSave") }}</Key>
+          <Key flat :if="discogs.token" variant="ghost" @click="forgetDiscogs()">{{ t("preferences.discogsForget") }}</Key>
         </div>
       </section>
     </div>
@@ -282,11 +446,15 @@
       <!-- How one song follows another, in every player (helpers/transition.ts). -->
       <section class="pref transition">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("transition.title") }}</h3>
+          <h4 class="caps">{{ t("transition.title") }}</h4>
           <p>{{ transitionHint() }}</p>
         </div>
-        <Choice :label="t('transition.label')" :model="preferences.transition" :options="transitions()" @change="setTransition(transitionOf($event.detail))" />
-        <Field :if="preferences.transition === 'crossfade'" :label="t('transition.seconds')" control="crossfade-seconds">
+        <div class="cards three" role="radiogroup" :aria-label="t('transition.label')">
+          <ChoiceCard :each="item in transitions()" :key="item.value" :label="item.label" :sub="transitionSub(item.value)" :chosen="preferences.transition === item.value" :badge="t('preferences.inUse')" @choose="setTransition(transitionOf(item.value))">
+            <MiniTransition :way="item.value" :mark="item.value === 'normal' ? t('transition.pauseMark') : item.value === 'gapless' ? t('transition.seamMark') : ''" />
+          </ChoiceCard>
+        </div>
+        <Field caps :if="preferences.transition === 'crossfade'" :label="t('transition.seconds')" control="crossfade-seconds">
           <Select id="crossfade-seconds" :model="fadeLength()" :options="fadeLengths()" @change="setCrossfadeSeconds(Number($event.detail))" />
         </Field>
         <p :if="preferences.transition !== 'normal' && output.available && output.kind !== 'embedded'" class="hint">{{ t("transition.nativeLimits") }}</p>
@@ -294,20 +462,40 @@
       </section>
       <section :if="output.available" class="pref output">
         <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("output.title") }}</h3>
+          <h4 class="caps">{{ t("output.title") }}</h4>
           <p>{{ t("output.about") }}</p>
           <p :if="soundingText()" class="state">{{ soundingText() }}</p>
         </div>
-        <Field :label="t('output.kind')" control="output-kind" :hint="t('output.kindHint')">
-          <Select id="output-kind" :model="output.kind" :options="kinds()" @change="pickKind($event.detail)" />
-        </Field>
-        <Field :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
+        <!-- Which output: a card each, the way the sound goes drawn in it. -->
+        <div class="output-kinds">
+          <div class="cards three" role="radiogroup" :aria-label="t('output.kind')">
+            <ChoiceCard :each="item in kinds()" :key="item.value" :label="item.label" :sub="kindSub(item.value)" :chosen="output.kind === item.value" :badge="t('preferences.inUse')" @choose="pickKind(item.value)">
+              <MiniOutput :kind="item.value" />
+            </ChoiceCard>
+          </div>
+          <p class="hint">{{ t("output.kindHint") }}</p>
+        </div>
+        <Field caps :if="output.kind !== 'embedded'" :label="t('output.device')" control="output-device">
           <Select id="output-device" :model="chosenDevice()" :options="deviceOptions()" @change="setOutputDevice($event.detail || null)" />
         </Field>
-        <!-- What it takes: each rate (a row) with each depth (a column); the one it is at now marked. -->
-        <div :if="table()" class="formats">
+        <p :if="output.fallback" class="hint">{{ t("output.fallback", { reason: output.fallback }) }}</p>
+      </section>
+      <section :if="output.phone" class="pref output">
+        <div class="text">
+          <h4 class="caps">{{ t("output.title") }}</h4>
+          <p>{{ t("output.phoneAbout") }}</p>
+          <p :if="soundingText()" class="state">{{ soundingText() }}</p>
+        </div>
+        <SlideSwitch :label="t('output.bitPerfect')" :model="output.bitPerfect" :disabled="!output.bitPerfectPossible" @change="setBitPerfect($event.detail)" />
+        <p class="hint">{{ output.bitPerfectPossible ? t("output.bitPerfectHint") : t("output.bitPerfectOld") }}</p>
+        <p :if="output.bitPerfectPossible" class="hint">{{ output.usb ? t("output.usb", { device: output.usb }) : t("output.noUsb") }}</p>
+        <SlideSwitch :label="t('output.ownPlayer')" :model="output.ownPlayer" @change="setOwnPlayer($event.detail)" />
+        <p class="hint">{{ t("output.ownPlayerHint") }}</p>
+      </section>
+        <!-- What the device takes (the desktop's chosen one, or the phone's USB DAC): each rate (a row) with each depth (a column); the one it is at now marked. -->
+        <section :if="table()" class="pref formats">
           <table>
-            <caption>{{ t("output.formats", { device: shownDevice()?.name.trim() ?? "" }) }}</caption>
+            <caption>{{ t("output.formats", { device: tableDevice()?.name.trim() ?? "" }) }}</caption>
             <thead><tr><th scope="col">{{ t("output.formatsRate") }}</th><th :each="bits in table().bits" :key="bits" scope="col" :class.now="isNow(table().at?.rate ?? -1, bits)">{{ t("output.formatsBits", { bits: String(bits) }) }}</th></tr></thead>
             <tbody>
               <tr :each="rate in table().rates" :key="rate" :class.now="isNow(rate, null)">
@@ -320,56 +508,79 @@
               </tr>
             </tbody>
           </table>
-          <p class="hint">{{ table().at ? (table().at.bits === null ? t("output.formatsAtRate") : t("output.formatsAt")) : t("output.formatsIdle") }}</p>
-        </div>
-        <p :if="output.fallback" class="hint">{{ t("output.fallback", { reason: output.fallback }) }}</p>
-      </section>
-      <section :if="output.phone" class="pref output">
-        <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("output.title") }}</h3>
-          <p>{{ t("output.phoneAbout") }}</p>
-          <p :if="soundingText()" class="state">{{ soundingText() }}</p>
-        </div>
-        <SlideSwitch :label="t('output.bitPerfect')" :model="output.bitPerfect" :disabled="!output.bitPerfectPossible" @change="setBitPerfect($event.detail)" />
-        <p class="hint">{{ output.bitPerfectPossible ? t("output.bitPerfectHint") : t("output.bitPerfectOld") }}</p>
-        <p :if="output.bitPerfectPossible" class="hint">{{ output.usb ? t("output.usb", { device: output.usb }) : t("output.noUsb") }}</p>
-        <p :if="output.bitPerfect && output.offered" class="hint">{{ t("output.offered", { formats: output.offered }) }}</p>
-        <SlideSwitch :label="t('output.ownPlayer')" :model="output.ownPlayer" @change="setOwnPlayer($event.detail)" />
-        <p class="hint">{{ t("output.ownPlayerHint") }}</p>
-      </section>
+          <p class="hint">{{ formatsHint() }}</p>
+        </section>
     </div>
     <div :if="section() === 'account'" class="prefs">
       <section class="pref account">
-        <div class="account-head">
-          <div class="text">
-            <h3 class="mm-legend is-ink">{{ t("account.title") }}</h3>
-            <p class="state">{{ t("account.as", { name: account.me?.name ?? "", role: role(account.me?.role ?? "listener") }) }}<span :if="account.me?.email"> · {{ account.me?.email }}</span></p>
+        <!-- Who: an initial on a disc, the name, the role and the address; on the right, a key to
+             edit the name and the address (the owner, 2026-12-16) and, signed in, the sessions open. -->
+        <div class="who">
+          <span class="avatar" aria-hidden="true">{{ initials(account.me?.name ?? "") }}</span>
+          <div class="who-text">
+            <h4 class="who-name">{{ account.me?.name ?? "" }}</h4>
+            <p class="who-meta"><span class="role-pill">{{ role(account.me?.role ?? "listener") }}</span><span :if="account.me?.email" class="who-email">{{ account.me?.email }}</span></p>
           </div>
-          <Key :if="account.signin" size="sm" square popup="dialog" :label="t('account.sessionsOpen', { count: String(account.sessions.length) })" :title="t('account.sessionsOpen', { count: String(account.sessions.length) })" @click="sessionsOpen = true">
-            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
-          </Key>
+          <div class="who-keys">
+            <Key flat size="sm" :pressed="editing" @click="toggleEditing()">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" /></svg>
+              <span>{{ t("account.edit") }}</span>
+            </Key>
+            <Key flat :if="account.signin" size="sm" popup="dialog" @click="sessionsOpen = true">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9.5" height="7" rx=".75" /><path d="M4.5 12.5h3.5" /><rect x="11.25" y="6" width="3.25" height="7.5" rx=".6" /></svg>
+              <span>{{ t("account.sessionsShort", { count: String(account.sessions.length) }) }}</span>
+            </Key>
+          </div>
+          <!-- Editing: the name and the address; a new address, with sign-in on, waits for the code sent to it. -->
+          <div :if="editing && !account.newEmail" class="who-edit">
+            <div class="row">
+              <Field caps :label="t('account.name')" control="account-name">
+                <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
+              </Field>
+            </div>
+            <div class="row">
+              <Field caps :label="t('account.emailField')" control="account-email">
+                <TextInput id="account-email" type="email" autocomplete="email" :model="myEmail" @input="myEmail = $event.detail" />
+              </Field>
+            </div>
+            <div class="keys-row">
+              <Key flat :disabled="account.busy || !editChanged()" @click="saveEdit()">{{ t("account.saveName") }}</Key>
+              <Key flat variant="ghost" @click="toggleEditing()">{{ t("account.cancel") }}</Key>
+            </div>
+          </div>
+          <div :if="account.newEmail" class="who-edit">
+            <p class="hint">{{ t("account.emailCodeSent", { email: account.newEmail }) }}</p>
+            <div class="row">
+              <Field caps :label="t('account.code')" control="account-email-code">
+                <TextInput id="account-email-code" inputmode="numeric" autocomplete="one-time-code" :model="emailCode" @input="emailCode = $event.detail" />
+              </Field>
+              <Key flat :disabled="account.busy || emailCode.trim().length < 6" @click="confirmEmail()">{{ t("account.confirmEmail") }}</Key>
+              <Key flat variant="ghost" @click="giveUpEmail()">{{ t("account.cancel") }}</Key>
+            </div>
+          </div>
         </div>
         <p :if="account.error" class="failure">{{ account.error }}</p>
-        <div class="row">
-          <Field :label="t('account.name')" control="account-name">
-            <TextInput id="account-name" :model="myName" @input="myName = $event.detail" />
-          </Field>
-          <Key size="sm" :disabled="account.busy || !myName.trim() || myName.trim() === account.me?.name" @click="renameMe(myName.trim())">{{ t("account.saveName") }}</Key>
-        </div>
+        <!-- Passkeys: beside the text, a phone reading a fingerprint and a padlock opening. -->
         <div :if="account.signin" class="sub">
-          <h4 class="mm-legend">{{ t("account.passkeys") }}</h4>
-          <p :if="account.passkeys.length === 0" class="hint">{{ t("account.passkeysNone") }}</p>
-          <ul :else class="items">
+          <div class="pictured two">
+            <div class="text">
+              <h4 class="caps">{{ t("account.passkeys") }}</h4>
+              <p class="hint">{{ account.passkeys.length === 0 ? t("account.passkeysNone") : t("account.passkeysAbout") }}</p>
+            </div>
+            <span class="picture still"><MiniPasskey /></span>
+          </div>
+          <ul :if="account.passkeys.length > 0" class="items chips">
             <li :each="passkey in account.passkeys" :key="passkey.id">
-              <span class="label">{{ passkey.name }}</span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
+              <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8a2.5 2.5 0 0 1 5 0M3.5 9V8a4.5 4.5 0 0 1 9 0v1.5M7 10V8a1 1 0 0 1 2 0v3.5M8 8v5" /></svg>
+              <span class="label">{{ passkey.name }}<small :if="passkeyAbout(passkey)"> · {{ passkeyAbout(passkey) }}</small></span>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="removePasskey(passkey.id)">{{ t("account.remove") }}</Key>
             </li>
           </ul>
           <div :if="passkeysHere()" class="row">
-            <Field :label="t('account.passkeyName')" control="passkey-name">
+            <Field caps :label="t('account.passkeyName')" control="passkey-name">
               <TextInput id="passkey-name" :model="passkeyName" @input="passkeyName = $event.detail" />
             </Field>
-            <Key size="sm" :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
+            <Key flat :disabled="account.busy" @click="newPasskey()">{{ t("account.addPasskey") }}</Key>
           </div>
           <p :else class="hint">{{ t("account.passkeySecure") }}</p>
         </div>
@@ -377,30 +588,37 @@
           <ul class="items">
             <li :each="session in account.sessions" :key="session.id">
               <span class="label" :title="session.agent">{{ describeAgent(session.agent, t("account.on")) || "—" }}<small> · {{ t("account.sessionSeen", { date: when(session.seen) }) }}</small></span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="endSession(session.id)">{{ t("account.endSession") }}</Key>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="endSession(session.id)">{{ t("account.endSession") }}</Key>
             </li>
           </ul>
         </SubModal>
+        <!-- Keys for other apps: beside the text, an app sending its key to this instance, the songs coming back. -->
         <div class="sub">
-          <h4 class="mm-legend">{{ t("account.keys") }}</h4>
-          <p class="hint">{{ t("account.keysHint") }}</p>
+          <div class="pictured two">
+            <div class="text">
+              <h4 class="caps">{{ t("account.keys") }}</h4>
+              <p class="hint">{{ t("account.keysHint") }}</p>
+            </div>
+            <span class="picture still"><MiniAppKey /></span>
+          </div>
           <p :if="account.keys.length === 0" class="hint">{{ t("account.keysNone") }}</p>
-          <ul :else class="items">
+          <ul :else class="items chips">
             <li :each="key in account.keys" :key="key.id">
+              <svg class="chip-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="8" r="2.75" /><path d="M7.75 8H14M12 8v2.25M14 8v1.75" /></svg>
               <span class="label">{{ key.name }}<small :if="key.used"> · {{ t("account.sessionSeen", { date: when(key.used ?? 0) }) }}</small></span>
-              <Key size="sm" variant="ghost" :disabled="account.busy" @click="removeKey(key.id)">{{ t("account.remove") }}</Key>
+              <Key flat size="sm" variant="ghost" :disabled="account.busy" @click="removeKey(key.id)">{{ t("account.remove") }}</Key>
             </li>
           </ul>
           <p :if="account.newKey" class="state secret">{{ t("account.newKey", { key: account.newKey }) }}</p>
           <div class="row">
-            <Field :label="t('account.keyName')" control="key-name">
+            <Field caps :label="t('account.keyName')" control="key-name">
               <TextInput id="key-name" :model="keyName" @input="keyName = $event.detail" />
             </Field>
-            <Key size="sm" :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
+            <Key flat :disabled="account.busy || !keyName.trim()" @click="newKey()">{{ t("account.addKey") }}</Key>
           </div>
         </div>
-        <div class="keys">
-          <Key :if="account.signin || (account.profiles?.length ?? 0) > 1" variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
+        <div :if="account.signin || (account.profiles?.length ?? 0) > 1" class="keys sign-out">
+          <Key flat variant="ghost" @click="signOut()">{{ account.signin ? t("account.signOut") : t("account.switch") }}</Key>
         </div>
       </section>
     </div>
@@ -409,56 +627,82 @@
       <ServerDetails />
     </div>
     <div :if="section() === 'sharing'" class="prefs">
-      <section class="pref account">
-        <div :if="importing.available" class="sub">
-          <div class="row own">
-            <div class="text toggles" @click="showOwnVersion(!mine.ownVersion)">
-              <h4 class="mm-legend">{{ t("account.ownVersion") }}</h4>
-              <p class="hint">{{ t("account.ownVersionHint") }}</p>
-            </div>
-            <SlideSwitch :label="t('account.ownVersion')" :off-legend="t('account.familyVersion')" :on-legend="t('account.mineVersion')" :model="mine.ownVersion" @change="showOwnVersion($event.detail)" />
-          </div>
-          <Key size="sm" variant="ghost" @click="clearHistory()">{{ t("account.clearHistory") }}</Key>
+      <!-- Whose tags one sees where someone changed a song's only for themselves: a row each (the owner's mock-up). -->
+      <section :if="importing.available" class="pref cards-pref">
+        <div class="text">
+          <h4 class="caps">{{ t("account.ownVersion") }}</h4>
+          <p class="hint">{{ t("account.ownVersionHint") }}</p>
         </div>
-        <!-- Whom one's own music is shared with (SH-D3): everyone, or the people picked. -->
-        <div :if="importing.available && sharing.loaded" class="sub">
-          <div class="row own">
-            <div class="text toggles" @click="sharing.busy || shareWithEveryone(!sharing.everyone)">
-              <h4 class="mm-legend">{{ t("sharing.title") }}</h4>
-              <p class="hint">{{ t("sharing.hint") }}</p>
-            </div>
-            <SlideSwitch :label="t('sharing.everyone')" :on-legend="t('sharing.everyone')" :off-legend="t('sharing.some')" :disabled="sharing.busy" :model="sharing.everyone" @change="shareWithEveryone($event.detail)" />
-          </div>
-          <ul :if="!sharing.everyone && sharing.candidates.length > 0" class="people">
-            <li :each="person in sharing.candidates" :key="person.id">
-              <Checkbox :model="sharing.people.includes(person.id)" :disabled="sharing.busy" @change="shareWith(person.id, $event.detail)">{{ person.name }}</Checkbox>
-            </li>
-          </ul>
-          <p :if="!sharing.everyone && sharing.candidates.length === 0" class="hint">{{ t("sharing.nobody") }}</p>
-          <p :if="sharing.error" class="failure">{{ sharing.error }}</p>
+        <div class="rows" role="radiogroup" :aria-label="t('account.ownVersion')">
+          <ChoiceRow :label="t('account.familyVersion')" :sub="t('sharing.familySub')" :chosen="!mine.ownVersion" :badge="t('preferences.inUse')" @choose="showOwnVersion(false)">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3" /><path d="M6.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="5" cy="10" r="2.25" /><path d="M1.75 18a3.6 3.6 0 0 1 4-3.4" /><circle cx="19" cy="10" r="2.25" /><path d="M22.25 18a3.6 3.6 0 0 0-4-3.4" /></svg>
+          </ChoiceRow>
+          <ChoiceRow :label="t('account.mineVersion')" :sub="t('sharing.mineSub')" :chosen="mine.ownVersion" :badge="t('preferences.inUse')" @choose="showOwnVersion(true)">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25" /><circle cx="12" cy="10" r="3" /><path d="M6.6 18.4a6 6 0 0 1 10.8 0" /></svg>
+          </ChoiceRow>
         </div>
+        <button type="button" class="text-link" @click="clearHistory()">{{ t("account.clearHistory") }}</button>
+      </section>
+      <!-- Whom one's own music is shared with (SH-D3): everyone, or the people ticked, in a panel under it. -->
+      <section :if="importing.available && sharing.loaded" class="pref cards-pref">
+        <div class="text">
+          <h4 class="caps">{{ t("sharing.title") }}</h4>
+          <p class="hint">{{ t("sharing.hint") }}</p>
+        </div>
+        <div class="rows" role="radiogroup" :aria-label="t('sharing.title')">
+          <ChoiceRow :label="t('sharing.everyone')" :sub="t('sharing.everyoneSub')" :chosen="sharing.everyone" :badge="t('preferences.inUse')" @choose="sharing.busy || shareWithEveryone(true)">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17V6l8-2v8" /><circle cx="5.75" cy="17" r="2.25" /><circle cx="17" cy="17" r="4.25" /><path d="M12.75 17h8.5M17 12.75c1.4 1.2 1.4 7.3 0 8.5M17 12.75c-1.4 1.2-1.4 7.3 0 8.5" /></svg>
+          </ChoiceRow>
+          <ChoiceRow :label="t('sharing.some')" :sub="t('sharing.someSub')" :chosen="!sharing.everyone" :badge="t('preferences.inUse')" @choose="sharing.busy || shareWithEveryone(false)">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17V6l8-2v8" /><circle cx="5.75" cy="17" r="2.25" /><circle cx="17" cy="17" r="4.25" /><path d="M15.1 17.1l1.35 1.35 2.5-2.7" /></svg>
+          </ChoiceRow>
+        </div>
+        <div :if="!sharing.everyone" class="tick-panel">
+          <div :each="person in sharing.candidates" :key="person.id" class="tick-row">
+            <Checkbox :model="sharing.people.includes(person.id)" :disabled="sharing.busy" @change="shareWith(person.id, $event.detail)"><span class="tick-who"><span class="tick-mark" :class.ticked="sharing.people.includes(person.id)" aria-hidden="true">{{ initials(person.name) }}</span>{{ person.name }}</span></Checkbox>
+          </div>
+          <p :if="sharing.candidates.length === 0" class="hint">{{ t("sharing.nobody") }}</p>
+        </div>
+        <p :if="sharing.error" class="failure">{{ sharing.error }}</p>
       </section>
     </div>
     <div :if="section() === 'service'" class="prefs">
+      <!-- The service on a card: a box with a lit dot (running, stopped, not there), its state and
+           where it answers; its keys at the right. Not installed, how it is to start, as rows, and
+           the key to install it under them. -->
       <section class="pref service">
-        <div class="text">
-          <h3 class="mm-legend is-ink">{{ t("service.title") }}</h3>
-          <p>{{ t("service.about") }}</p>
-          <p class="state">{{ stateText() }}</p>
+        <p class="hint">{{ t("service.about") }}</p>
+        <div class="svc">
+          <span class="svc-box" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5M11 16.5h5" /></svg>
+            <span class="svc-led" :class.on="!!serviceState.status?.running" :class.off="!!serviceState.status?.installed && !serviceState.status?.running"></span>
+          </span>
+          <div class="svc-text">
+            <h4 class="svc-name">{{ t("service.name") }}<span class="svc-pill" :class.on="!!serviceState.status?.running" :class.off="!!serviceState.status?.installed && !serviceState.status?.running">{{ pill() }}</span></h4>
+            <p class="svc-meta">{{ stateText() }}</p>
+          </div>
+          <div :if="serviceState.status?.installed" class="svc-keys">
+            <Key flat :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.updateTo", { version: serviceState.status?.binaryVersion ?? "" }) }}</Key>
+            <Key flat :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
+            <Key flat variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
+          </div>
         </div>
         <p :if="serviceState.error" class="failure">{{ serviceState.error }}</p>
         <div :if="!serviceState.status?.installed" class="install">
-          <Key :disabled="serviceState.busy" @click="installService(false)">{{ t("service.install") }}</Key>
-          <Field :if="onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
+          <h4 class="caps">{{ t("service.startsHow") }}</h4>
+          <div class="rows" role="radiogroup" :aria-label="t('service.startsHow')">
+            <ChoiceRow :label="t('service.logon')" :sub="t('service.logonSub')" :chosen="!withSystem" @choose="withSystem = false">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.25" /><path d="M3.5 19.5a6.5 6.5 0 0 1 10-5.5" /><path d="M16 15.5h5.5M19 13l2.5 2.5L19 18" /></svg>
+            </ChoiceRow>
+            <ChoiceRow :label="t('service.system')" :sub="t('service.systemSub')" :chosen="withSystem" @choose="withSystem = true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v7" /><path d="M7.2 6.2a7.5 7.5 0 1 0 9.6 0" /></svg>
+            </ChoiceRow>
+          </div>
+          <p :if="withSystem" class="hint">{{ t("service.adminOnce") }}</p>
+          <Field caps :if="withSystem && onWindows" :label="t('service.password')" control="service-password" :hint="t('service.passwordHint')">
             <TextInput id="service-password" type="password" autocomplete="current-password" :model="password" @input="password = $event.detail" />
           </Field>
-          <Key variant="ghost" :disabled="serviceState.busy || (onWindows && !password)" :title="t('service.systemHint')" @click="installService(true, password)">{{ t("service.installSystem") }}</Key>
-          <p class="hint">{{ t("service.systemHint") }}</p>
-        </div>
-        <div :else class="keys">
-          <Key :if="serviceState.updateAvailable" variant="primary" :disabled="serviceState.busy" @click="updateService()">{{ t("service.update") }}</Key>
-          <Key :if="!serviceState.status?.running" :disabled="serviceState.busy" @click="startService()">{{ t("service.start") }}</Key>
-          <Key variant="danger" :disabled="serviceState.busy" @click="uninstallService()">{{ t("service.uninstall") }}</Key>
+          <div class="keys-row"><Key flat variant="primary" :disabled="serviceState.busy || (withSystem && onWindows && !password)" @click="installService(withSystem, withSystem ? password : undefined)">{{ t("service.install") }}</Key></div>
         </div>
       </section>
     </div>
@@ -467,8 +711,8 @@
 
 <style scoped>
   .preferences-dialog { display: contents; }
-  .prefs { display: grid; gap: var(--mm-space-5); }
-  .pref + .pref { padding-top: var(--mm-space-5); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .prefs { display: grid; gap: var(--mm-space-4); }
+  .pref + .pref { padding-top: var(--mm-space-4); border-top: var(--mm-border-width) solid var(--mm-border); }
   .pref.discogs { display: grid; gap: var(--mm-space-3); }
   /* The text beside its switch, the switch level with the heading: a text that changes with the
      switch (Library) grows downwards and never moves it. */
@@ -482,30 +726,45 @@
   /* A choice under its own caption (the spectrum's look, its peaks' fall). */
   .transition { display: grid; gap: var(--mm-space-3); justify-items: start; }
   .transition > .text { justify-self: stretch; }
-  /* The views' bank, under the text, as wide as its keys. */
-  .view-keys { display: flex; margin-top: var(--mm-space-3); }
   .choice { display: grid; gap: var(--mm-space-1); justify-items: start; }
   .caption { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
   .service, .output { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
   .output .state { color: var(--mm-fg); }
-  .service .state { color: var(--mm-fg); }
+  .install { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
+  .install .caps, .install .hint { margin: 0; }
+  /* The keys at the right while they fit, under the box and the words when not. */
+  .svc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-3); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .svc-box { position: relative; flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .svc-box svg { width: 1.75rem; height: 1.75rem; }
+  .svc-led { position: absolute; right: .25rem; bottom: .25rem; width: .625rem; height: .625rem; border: 2px solid var(--mm-surface); border-radius: 50%; background: var(--mm-border-strong); }
+  .svc-led.on { background: var(--mm-ok-led); box-shadow: 0 0 .375rem var(--mm-ok-led); }
+  .svc-led.off { background: var(--mm-accent); }
+  .svc-text { flex: 1 1 12rem; min-width: 0; }
+  .svc-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); margin: 0; color: var(--mm-fg); font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); }
+  .svc-pill { padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-regular); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
+  .svc-pill.on { background: var(--mm-ok-soft); color: var(--mm-ok); }
+  .svc-pill.off { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
+  .svc-meta { margin: var(--mm-space-1) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .svc-keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); margin-left: auto; }
+  .service > .hint { margin: 0; }
   .account, .sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-3); }
   .prefs > * { min-width: 0; }
   .account .state { color: var(--mm-fg); }
   /* The account, and at its right the key to the sessions open on it (a SubModal). */
-  .account-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--mm-space-3); }
-  .account-head .icon { width: .875rem; height: .875rem; }
+  .who .icon { width: .875rem; height: .875rem; }
   .sub h4 { margin: 0; }
-  /* The people one may share one's music with, a box each. */
-  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--mm-space-2); margin: 0; padding: 0; list-style: none; }
+  /* Account's parts (the passkeys, the keys, signing out) ruled off as the sections are (the owner, 2026-12-16). */
+  .account > .sub, .account > .sign-out { padding-top: var(--mm-space-4); border-top: var(--mm-border-width) solid var(--mm-border); }
   .secret { overflow-wrap: anywhere; user-select: all; }
   .own { justify-content: space-between; align-items: center; }
   .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--mm-space-2); }
+  /* A field and its keys: the field as wide in every row (16rem, less when it must), its keys after
+     it as tall and on its line, so the keys of one row under another line up. */
+  .row:not(.own) { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 16rem); grid-auto-columns: auto; justify-content: start; }
   .items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--mm-text-sm); }
   .items li { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
   .items .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .items small { color: var(--mm-fg-subtle); }
-  .install { display: grid; gap: var(--mm-space-2); justify-items: start; }
   .keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
   .hint { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
   /* What the device takes: a compact table, the rate it is at now (its row) and its depth there (its cell) marked. */
@@ -519,6 +778,128 @@
   .formats td.takes { color: var(--mm-fg); }
   .formats tr.now { background: color-mix(in srgb, var(--mm-accent) 10%, transparent); }
   .formats tr.now th[scope="row"], .formats thead th.now { color: var(--mm-accent); }
-  .formats td.now { background: var(--mm-accent); color: var(--mm-on-accent, #fff); font-weight: var(--mm-weight-medium); border-radius: var(--mm-radius-key); }
+  .formats td.now { background: var(--mm-accent); color: #fff; font-weight: var(--mm-weight-medium); border-radius: var(--mm-radius-key); }
   .failure { margin: 0; padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
+  /* The sections in the column at the dialog's left (Modal's `aside`), the one open lit. */
+  .side-nav, .side-list { display: grid; gap: var(--mm-space-1); }
+  .side-title { margin: 0 0 var(--mm-space-2); padding: var(--mm-space-1) var(--mm-space-2) 0; color: var(--mm-fg); font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: 700; font-size: var(--mm-text-lg); }
+  .side-item {
+    display: flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    min-height: 2rem;
+    padding: 0 var(--mm-space-2);
+    border: 0;
+    border-radius: var(--mm-radius-key);
+    background: none;
+    color: var(--mm-fg-muted);
+    font: inherit;
+    font-size: var(--mm-text-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease);
+  }
+  .side-item svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .side-item.on { background: var(--mm-surface); color: var(--mm-fg); font-weight: var(--mm-weight-medium); box-shadow: var(--mm-key-shadow); }
+  .side-item.on svg { color: var(--mm-accent); }
+  .side-item:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  @media (hover: hover) {
+    .side-item:hover { color: var(--mm-fg); }
+    .side-item:not(.on):hover { background: var(--mm-hover); }
+  }
+  /* The header over the section, one line level with the close key: its icon, its name, and
+     after it, muted, what it holds (cut short if the line is too narrow). It stays at the top as
+     the section scrolls under it, beside the close key. */
+  .lead {
+    position: sticky;
+    top: calc(-1 * var(--mm-space-3));
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    min-height: 2.25rem;
+    margin: calc(-1 * var(--mm-space-3)) 0 var(--mm-space-4);
+    padding: var(--mm-space-3) var(--mm-space-8) var(--mm-space-3) 0;
+    border-bottom: var(--mm-border-width) solid var(--mm-border);
+    background: var(--mm-surface);
+    box-sizing: content-box;
+  }
+  .lead-tile { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--mm-radius-key); background: var(--mm-accent-soft); color: var(--mm-accent-ink); animation: lead-in var(--mm-duration-slow) var(--mm-ease); }
+  .lead-tile svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* As a sheet there is no close key beside it. */
+  @media (max-width: 720px) { .lead { padding-right: 0; } }
+  @keyframes lead-in { from { opacity: 0; transform: scale(.8) rotate(-8deg); } }
+  .lead-words { display: flex; align-items: baseline; gap: var(--mm-space-2); min-width: 0; }
+  .lead-title { flex: none; margin: 0; font-size: 1rem; font-weight: 700; }
+  .lead-about { min-width: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  /* A setting's name in capitals over it (Appearance), and its choices in cards. */
+  .language { display: grid; gap: var(--mm-space-3); }
+  .language-select { width: min(100%, 16rem); }
+  .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
+  .cards-pref { display: grid; gap: var(--mm-space-2); }
+  /* Between songs' pictures as wide as the owner's mock-up has them (2.4 : 1). */
+  /* Library's views: a card each, three to a row. */
+  .tick-panel.views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* A switch with its picture: the text, the setting drawn small (which follows it and flips it
+     too), the switch, level with the heading. */
+  .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-1) var(--mm-space-3); padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .avatar { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--mm-accent-soft); color: var(--mm-accent-ink); font-size: var(--mm-text-lg); font-weight: var(--mm-weight-medium); letter-spacing: .02em; }
+  .who-text { min-width: 0; }
+  .who-name { margin: 0; overflow: hidden; color: var(--mm-fg); font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .who-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); margin: var(--mm-space-1) 0 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .role-pill { padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-accent); color: #fff; font-size: var(--mm-text-xs); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
+  .who-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-keys { display: grid; gap: var(--mm-space-1); align-self: start; }
+  .who-keys .icon { width: .875rem; height: .875rem; margin-right: var(--mm-space-1); }
+  .who-edit { display: grid; grid-column: 1 / -1; gap: var(--mm-space-2); padding-top: var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .who-edit .hint { margin: 0; }
+  .keys-row { display: flex; gap: var(--mm-space-2); }
+  /* Sharing's choices, two to a row (one on a phone), and the people under them in a panel. */
+  .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-3); padding-top: var(--mm-space-2); }
+  .tick-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-3) var(--mm-space-4); padding: var(--mm-space-4); border: 1px solid var(--mm-border); border-radius: var(--mm-radius-md); }
+  .tick-panel .hint { grid-column: 1 / -1; margin: 0; }
+  .tick-row { min-width: 0; }
+  .text-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--mm-fg-muted); font: inherit; font-size: var(--mm-text-sm); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .2em; transition: color var(--mm-duration) var(--mm-ease), text-decoration-color var(--mm-duration) var(--mm-ease); }
+  .text-link:focus-visible { color: var(--mm-fg); text-decoration-color: currentColor; }
+  @media (hover: hover) { .text-link:hover { color: var(--mm-fg); text-decoration-color: currentColor; } }
+  .tick-who { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; }
+  .tick-mark { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .02em; transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease); }
+  .tick-mark.ticked { background: var(--mm-accent-soft); color: var(--mm-accent-ink); }
+  /* Account's: a small picture beside the text, on a phone too. */
+  .pictured.two { grid-template-columns: minmax(0, 1fr) 5rem; }
+  .pictured.two .picture { height: 2.5rem; border-color: transparent; }
+  .picture.still { cursor: default; }
+  .chips li { padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-1) var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); background: var(--mm-surface); }
+  .chip-glyph { flex: none; width: 1rem; height: 1rem; color: var(--mm-accent); }
+  .pictured { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: start; gap: var(--mm-space-3); }
+  .picture { display: block; height: 4.5rem; overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-key); cursor: pointer; }
+  @media (max-width: 560px) {
+    .tick-panel.views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pictured.two .picture { grid-column: 2; grid-row: 1; }
+    .rows, .tick-panel { grid-template-columns: minmax(0, 1fr); }
+    .pictured { grid-template-columns: minmax(0, 1fr) auto; }
+    .pictured .picture { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .output-kinds { display: grid; gap: var(--mm-space-2); }
+  .transition > .cards { justify-self: stretch; --frame-ratio: 2.4; }
+  /* Appearance's spectrum: Deck's display drawn small, its look and fall chosen beside it. */
+  .spectrum-preview {
+    justify-self: stretch;
+    height: 4rem;
+    padding: var(--mm-space-2) var(--mm-space-3);
+    border: 3px solid var(--mm-display-bezel);
+    border-radius: var(--mm-radius-key);
+    background: var(--mm-display-bg);
+    color: var(--mm-display-fg);
+    box-shadow: var(--mm-display-inset);
+    box-sizing: border-box;
+  }
+  .spectrum-preview.dots { height: 5rem; padding: var(--mm-space-3); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); box-shadow: none; }
+  .spectrum-keys { display: flex; flex-wrap: wrap; gap: var(--mm-space-3) var(--mm-space-5); }
+  .cards { display: grid; gap: var(--mm-space-2); }
+  .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Two looks, each as wide as a tone's card. */
+  .cards.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 480px) { .cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .lead-tile { animation: none; } }
 </style>

@@ -12,12 +12,13 @@
   // from a key of their head); none: the one `people.tab` says.
   // `sheet`: shown in Details, outside any dialog, where adding or changing someone opens a Modal of
   // its own; elsewhere (Preferences) a SubModal of the dialog it sits in.
+  // Its keys are flat, in Preferences and in Details alike (the owner, 2026-12-16).
   type Props = { tab?: string; sheet?: boolean | "" }
 
   const Field = await import("../../theme/default/components/field.html")
   const Key = await import("../../theme/default/components/key.html")
   const Select = await import("../../theme/default/components/select.html")
-  const SlideSwitch = await import("../../theme/default/components/slide-switch.html")
+  const SlideSwitch = await import("./look-switch.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
   const CodeInput = await import("../../theme/default/components/code-input.html")
   const Modal = await import("../../theme/default/components/modal.html")
@@ -185,7 +186,7 @@
           </button>
         </li>
       </ul>
-      <Key variant="secondary" @click="edit(0)">{{ t("people.addTitle") }}</Key>
+      <Key flat variant="secondary" @click="edit(0)">{{ t("people.addTitle") }}</Key>
       <!-- Adding or changing someone: a sheet over the list (a SubModal of the dialog this sits in;
            in Details, which has none, a Modal). -->
       <SubModal :if="!asSheet()" :open="editing !== null" :title="formTitle()" width="30rem" :close-label="t('signin.cancel')" @close="closeForm()">
@@ -206,9 +207,9 @@
             <TextInput id="person-quota" :model="quotaGb" inputmode="decimal" :disabled="!editable()" :placeholder="t('people.noQuota')" @input="quotaGb = $event.detail" />
           </Field>
           <div class="keys">
-            <Key type="submit" variant="primary" :disabled="people.busy || !editable() || !name.trim() || quotaBytes() === undefined">{{ editing === 0 ? t("people.add") : t("people.save") }}</Key>
-            <Key :if="editing !== 0" variant="danger" :disabled="people.busy || !editable()" @click="remove()">{{ t("people.remove") }}</Key>
-            <Key variant="ghost" @click="closeForm()">{{ t("signin.cancel") }}</Key>
+            <Key flat type="submit" variant="primary" :disabled="people.busy || !editable() || !name.trim() || quotaBytes() === undefined">{{ editing === 0 ? t("people.add") : t("people.save") }}</Key>
+            <Key flat :if="editing !== 0" variant="danger" :disabled="people.busy || !editable()" @click="remove()">{{ t("people.remove") }}</Key>
+            <Key flat variant="ghost" @click="closeForm()">{{ t("signin.cancel") }}</Key>
           </div>
         </form>
       </SubModal>
@@ -230,9 +231,9 @@
             <TextInput id="person-quota" :model="quotaGb" inputmode="decimal" :disabled="!editable()" :placeholder="t('people.noQuota')" @input="quotaGb = $event.detail" />
           </Field>
           <div class="keys">
-            <Key type="submit" variant="primary" :disabled="people.busy || !editable() || !name.trim() || quotaBytes() === undefined">{{ editing === 0 ? t("people.add") : t("people.save") }}</Key>
-            <Key :if="editing !== 0" variant="danger" :disabled="people.busy || !editable()" @click="remove()">{{ t("people.remove") }}</Key>
-            <Key variant="ghost" @click="closeForm()">{{ t("signin.cancel") }}</Key>
+            <Key flat type="submit" variant="primary" :disabled="people.busy || !editable() || !name.trim() || quotaBytes() === undefined">{{ editing === 0 ? t("people.add") : t("people.save") }}</Key>
+            <Key flat :if="editing !== 0" variant="danger" :disabled="people.busy || !editable()" @click="remove()">{{ t("people.remove") }}</Key>
+            <Key flat variant="ghost" @click="closeForm()">{{ t("signin.cancel") }}</Key>
           </div>
         </form>
       </Modal>
@@ -263,13 +264,13 @@
         </Field>
       </div>
       <div class="keys">
-        <Key variant="secondary" :disabled="people.busy || !host.trim()" @click="saveEmail()">{{ t("smtp.save") }}</Key>
+        <Key flat variant="secondary" :disabled="people.busy || !host.trim()" @click="saveEmail()">{{ t("smtp.save") }}</Key>
       </div>
       <div :if="people.smtp" class="test">
         <Field :label="t('smtp.testTo')" control="smtp-test">
           <TextInput id="smtp-test" type="email" :model="testTo" @input="testTo = $event.detail" />
         </Field>
-        <Key variant="ghost" :disabled="people.busy || !testTo.includes('@')" @click="testSmtp(testTo)">{{ t("smtp.test") }}</Key>
+        <Key flat variant="ghost" :disabled="people.busy || !testTo.includes('@')" @click="testSmtp(testTo)">{{ t("smtp.test") }}</Key>
       </div>
 
       <p :if="!owner()" class="hint">{{ t("signin.ownerOnly") }}</p>
@@ -283,7 +284,7 @@
           <p class="hint">{{ t("signin.networkHint") }}</p>
         </div>
         <div class="keys">
-          <Key variant="secondary" :disabled="people.busy" @click="saveSettings({ address })">{{ t("signin.save") }}</Key>
+          <Key flat variant="secondary" :disabled="people.busy" @click="saveSettings({ address })">{{ t("signin.save") }}</Key>
         </div>
 
         <div :if="!account.signin" class="turn">
@@ -292,20 +293,20 @@
             <Field :label="t('signin.yourEmail')" control="setup-email">
               <TextInput id="setup-email" type="email" :model="ownEmail" @input="ownEmail = $event.detail" />
             </Field>
-            <Key variant="secondary" :disabled="people.busy || !ownEmail.includes('@')" @click="sendSetupCode(ownEmail.trim())">{{ t("signin.sendCode") }}</Key>
+            <Key flat variant="secondary" :disabled="people.busy || !ownEmail.includes('@')" @click="sendSetupCode(ownEmail.trim())">{{ t("signin.sendCode") }}</Key>
           </div>
           <div :if="people.setupAsked" class="row">
             <p class="hint">{{ t("signin.codeSent", { email: people.setupEmail }) }}</p>
             <Field :label="t('signin.code')" control="setup-code">
               <CodeInput id="setup-code" :model="setupCode" @input="setupCode = $event.detail" />
             </Field>
-            <Key variant="primary" :disabled="people.busy || setupCode.trim().length < 6" @click="confirmSetupCode(setupCode.trim())">{{ t("signin.confirm") }}</Key>
-            <Key variant="ghost" @click="cancelSetup()">{{ t("signin.cancel") }}</Key>
+            <Key flat variant="primary" :disabled="people.busy || setupCode.trim().length < 6" @click="confirmSetupCode(setupCode.trim())">{{ t("signin.confirm") }}</Key>
+            <Key flat variant="ghost" @click="cancelSetup()">{{ t("signin.cancel") }}</Key>
           </div>
         </div>
         <div :else class="turn">
           <p class="hint">{{ t("signin.turnOffHint") }}</p>
-          <Key variant="danger" :disabled="people.busy" @click="signinOff()">{{ t("signin.turnOff") }}</Key>
+          <Key flat variant="danger" :disabled="people.busy" @click="signinOff()">{{ t("signin.turnOff") }}</Key>
         </div>
       </div>
     </section>
@@ -317,11 +318,11 @@
         <li :each="song in people.trash" :key="song.id" class="trashed">
           <span class="when">{{ when(song.at / 1000) }} · {{ song.by }}</span>
           <span class="path">{{ song.path }}</span>
-          <Key size="sm" variant="ghost" :disabled="people.busy" @click="restoreSong(song.id)">{{ t("trash.restore") }}</Key>
+          <Key flat size="sm" variant="ghost" :disabled="people.busy" @click="restoreSong(song.id)">{{ t("trash.restore") }}</Key>
         </li>
       </ul>
       <div :if="people.trash.length > 0" class="keys">
-        <Key variant="danger" :disabled="people.busy" @click="emptyTrash()">{{ t("trash.emptyNow") }}</Key>
+        <Key flat variant="danger" :disabled="people.busy" @click="emptyTrash()">{{ t("trash.emptyNow") }}</Key>
       </div>
     </section>
 
@@ -330,17 +331,17 @@
       <h3 class="mm-legend is-ink">{{ t("backups.snapshots") }}</h3>
       <p class="hint">{{ (people.backups?.snapshots.length ?? 0) > 0 ? people.backups?.snapshots.slice().reverse().join(" · ") : t("backups.none") }}</p>
       <div class="keys">
-        <Key variant="secondary" :disabled="people.busy" @click="takeSnapshot()">{{ t("backups.takeNow") }}</Key>
+        <Key flat variant="secondary" :disabled="people.busy" @click="takeSnapshot()">{{ t("backups.takeNow") }}</Key>
       </div>
       <h3 class="mm-legend is-ink">{{ t("backups.scrub") }}</h3>
       <p class="hint">{{ scrubText() }}</p>
       <div class="keys">
-        <Key variant="secondary" :disabled="people.busy || people.backups?.scrub.running" @click="startScrub()">{{ t("backups.scrubNow") }}</Key>
+        <Key flat variant="secondary" :disabled="people.busy || people.backups?.scrub.running" @click="startScrub()">{{ t("backups.scrubNow") }}</Key>
       </div>
       <h3 class="mm-legend is-ink">{{ t("backups.export") }}</h3>
       <p class="hint">{{ exportText() || t("backups.exportAbout") }}</p>
       <div class="keys">
-        <Key variant="secondary" :disabled="people.busy || people.backups?.export.running" @click="exportTo()">{{ t("backups.exportNow") }}</Key>
+        <Key flat variant="secondary" :disabled="people.busy || people.backups?.export.running" @click="exportTo()">{{ t("backups.exportNow") }}</Key>
       </div>
     </section>
 

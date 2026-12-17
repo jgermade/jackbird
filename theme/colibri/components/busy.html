@@ -1,0 +1,49 @@
+<script :setup="{ size = 'md', speed = 'slow', label = '' }: Props" lang="ts">
+  // The busy indicator: eight square dots on a ring, the light running round them, each dot
+  // fading after it, in the dots of the spectrum and the bird. `fast` for work the user is
+  // waiting on (writing files), `slow` for background work, as Deck's Reel (a cassette hub, which
+  // it replaces in Colibrí). Without a `label` it is decorative and the text beside it speaks.
+  //
+  //   <Busy speed="fast" label="Writing" />
+  //
+  // `size`: `sm` (1rem, in a row of text), `md` (1.5rem) or `lg` (2.5rem). It takes the colour
+  // around it. The run scales `--mm-duration-slow`, so reduced motion stops it, half its dots lit.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { size?: "sm" | "md" | "lg"; speed?: "slow" | "fast"; label?: string }
+
+  // The dots' corners on a 24 × 24 box, round its middle.
+  const DOTS = Array.from({ length: 8 }, (_, at) => {
+    const angle = (at / 8) * Math.PI * 2 - Math.PI / 2
+    return { at, x: 12 + Math.cos(angle) * 8.5 - 1.75, y: 12 + Math.sin(angle) * 8.5 - 1.75 }
+  })
+</script>
+
+<svg class="busy" :class="`size-${size} speed-${speed}`" viewBox="0 0 24 24"
+     :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'">
+  <rect :each="dot in DOTS" :key="dot.at" :x="dot.x" :y="dot.y" width="3.5" height="3.5" rx=".6" :style="`--at: ${dot.at}`" />
+</svg>
+
+<style scoped>
+  .busy { flex: none; display: inline-block; vertical-align: middle; fill: currentColor; --turn: calc(var(--mm-duration-slow) * 3.75); }
+  .size-sm { width: 1rem; height: 1rem; }
+  .size-md { width: 1.5rem; height: 1.5rem; }
+  .size-lg { width: 2.5rem; height: 2.5rem; }
+  .speed-fast { --turn: calc(var(--mm-duration-slow) * 2.25); }
+  rect {
+    opacity: .2;
+    animation-name: busy-run;
+    animation-duration: var(--turn);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-delay: calc(var(--turn) * (var(--at) / 8 - 1));
+  }
+  @keyframes busy-run { 0% { opacity: 1; } 100% { opacity: .2; } }
+  /* Reduced motion: the run stops (its duration is 0); half the ring lit says it still works. */
+  @media (prefers-reduced-motion: reduce) {
+    rect { animation: none; }
+    rect:nth-child(-n + 4) { opacity: .8; }
+  }
+</style>

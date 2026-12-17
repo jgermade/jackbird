@@ -1,0 +1,110 @@
+<script :setup="{ items = [], model = null, label = '', choice = false, icons = false }: Props" lang="ts">
+  // Segmented tabs: a few views of one thing side by side in a rounded track, the one in view a
+  // raised pill (a server's Álbumes · Artistas · Carpetas · Favoritos). Colibrí's own: Deck's tabs
+  // are a chassis' folders. Arrow keys, Home and End move between them and choose as they go.
+  //
+  //   <Segmented label="The server's music" :items="VIEWS" :model="view" @change="view = $event.detail" />
+  //
+  // With `choice` it is a setting's choice instead (Preferences' tone, look, density): a radio
+  // group, the pill the chosen value, and Up and Down move too. It takes the place of Deck's Choice.
+  //
+  //   <Segmented choice icons label="Tone" :items="TONES" :model="tone" @change="tone = $event.detail" />
+  //
+  // An item is `{ id, label, meta?, icon?, title? }`; `meta`, a count after the label, muted;
+  // `icon`, an SVG path on a 16 × 16 grid, stroked in the ink's colour, before the label; with
+  // `icons` the icon alone, the label its name and tooltip; `title`, a tooltip. The choice goes up
+  // through `:model` and as `change` with the item's id; `label` names the group for a screen
+  // reader. Tabs share the width given, each as wide as the others; under 24rem the counts go,
+  // and a label still too long is cut with an ellipsis. A choice is as wide as its labels need
+  // (each as wide as the widest), up to the width given: a setting's options sit beside or under
+  // its name, as Deck's Choice.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Item = { id: string; label: string; meta?: string | number; icon?: string; title?: string }
+  type Props = { items?: Item[]; model?: string | null; label?: string; choice?: boolean | ""; icons?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: asChoice = flag(choice)
+  $: iconsOnly = flag(icons)
+  $: focusable = items.some((item: Item) => item.id === model) ? model : items[0]?.id
+  const hasMeta = (item: Item): boolean => item.meta !== undefined && item.meta !== null && item.meta !== ""
+  const bare = (item: Item): boolean => iconsOnly && !!item.icon
+
+  const choose = (id: string) => {
+    if (id === model) return
+    $updateModel(id)
+    $emit("change", id)
+  }
+  const STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 }
+  const move = (event: KeyboardEvent, at: number) => {
+    const last = items.length - 1
+    const step = STEP[event.key] ?? (asChoice ? { ArrowDown: 1, ArrowUp: -1 }[event.key] : undefined)
+    const to = step !== undefined ? Math.min(last, Math.max(0, at + step)) : event.key === "Home" ? 0 : event.key === "End" ? last : -1
+    if (to < 0) return
+    event.preventDefault()
+    choose(items[to].id)
+    ;(($$self(".segment") as unknown as HTMLElement[])[to])?.focus()
+  }
+</script>
+
+<div class="segmented" :class.fits="asChoice" :role="asChoice ? 'radiogroup' : 'tablist'" :aria-label="label || null">
+  <button :each="(item, at) in items" :key="item.id" type="button" :role="asChoice ? 'radio' : 'tab'" class="segment"
+          :class.on="item.id === model"
+          :aria-selected="asChoice ? null : String(item.id === model)"
+          :aria-checked="asChoice ? String(item.id === model) : null"
+          :aria-label="bare(item) ? item.label : null"
+          :title="item.title || (bare(item) ? item.label : null)"
+          :tabindex="item.id === focusable ? 0 : -1"
+          @click="choose(item.id)"
+          @keydown="move($event, at)">
+    <svg :if="item.icon" class="glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
+    <span :if="!bare(item)" class="text">{{ item.label }}</span><span :if="hasMeta(item) && !bare(item)" class="meta">{{ item.meta }}</span>
+  </button>
+</div>
+
+<style scoped>
+  .segmented {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+    padding: var(--mm-space-1);
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+    /* Sunk into its ground, its chosen segment raised out of it (the owner, 2026-12-16). */
+    box-shadow: var(--mm-shadow-inset);
+    container-type: inline-size;
+  }
+  .segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--mm-space-1);
+    min-width: 0;
+    min-height: calc(var(--mm-control-lg) - .5rem);
+    padding: 0 var(--mm-space-3);
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg-muted);
+    font: var(--mm-weight-medium) var(--mm-text-sm) / 1 var(--mm-font-sans);
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease);
+  }
+  .glyph { flex: none; width: 1rem; height: 1rem; }
+  .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--mm-fg-subtle); font-size: var(--mm-text-xs); }
+  /* A choice, as wide as its labels: no size containment (it would give it no width of its own). */
+  .segmented.fits { display: inline-grid; grid-auto-columns: 1fr; max-width: 100%; container-type: normal; }
+  @media (hover: hover) { .segment:hover:not(.on) { color: var(--mm-fg); } }
+  .segment.on { background: var(--mm-surface); color: var(--mm-accent-ink); box-shadow: var(--mm-key-shadow); }
+  .segment:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  /* Narrow (four tabs on a phone): the labels whole before the counts, which go. */
+  @container (max-width: 24rem) {
+    .segment { padding: 0 var(--mm-space-2); }
+    .meta { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .segment { transition: none; } }
+</style>

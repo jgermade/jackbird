@@ -10,6 +10,7 @@ import type {
   AudioProps,
   Classification,
   Density,
+  Look,
   PeakFall,
   SpectrumLook,
   Theme,
@@ -487,6 +488,7 @@ export type Settings = {
  * keep. `language` is "" for the browser's.
  */
 export type Preferences = {
+  look: Look;
   tone: Theme | "auto";
   language: string;
   density: Density;
@@ -902,6 +904,8 @@ export type KeyInfo = {
   name: string;
   created: number;
   used: number | null;
+  aaguid?: string;
+  agent?: string;
 };
 export type AccountView = {
   active: boolean;
@@ -920,6 +924,7 @@ export type AccountView = {
   passkeys: KeyInfo[];
   keys: KeyInfo[];
   newKey: string;
+  newEmail?: string;
 };
 /** How a request to the service treats the session's token (`ask`: a sign-in; `keep`: one answered kept; `forget`: a sign-out). */
 export type TokenUse = "send" | "ask" | "keep" | "forget";
@@ -942,7 +947,10 @@ export type AccountAct =
   | { type: "renamePasskey"; id: number; name: string }
   | { type: "removePasskey"; id: number }
   | { type: "addKey"; name: string }
-  | { type: "removeKey"; id: number };
+  | { type: "removeKey"; id: number }
+  | { type: "changeEmail"; email: string; lang: string }
+  | { type: "checkEmailCode"; code: string }
+  | { type: "keepEmail" };
 
 /** The people panel (library/people.rs). */
 export type Change = {

@@ -1,0 +1,110 @@
+<script :setup="{ label = '', sub = '', chosen = false, badge = '' }: Props" lang="ts">
+  // One option of a setting, as a row: its glyph (the slot), its name and under it what it means,
+  // and a radio's ring on the right; the chosen one tinted and ringed in the orange, the ring
+  // filled, a badge on its top edge ("In use"). As ChoiceCard, several in an element with
+  // `role="radiogroup"` make a choice: each a radio, the chosen one takes the Tab, and the arrow
+  // keys, Home and End move to another and choose it. For choices a glyph says enough (Sharing's;
+  // the owner's mock-up, 2026-12-16); ChoiceCard draws a picture of each.
+  //
+  //   <div role="radiogroup" aria-label="Share my music" class="rows">
+  //     <ChoiceRow label="With everyone" sub="Everyone on this server" :chosen="all" badge="In use" @choose="share(true)"><svg …/></ChoiceRow>
+  //   </div>
+  //
+  // Both looks': imports nothing, draws only with the tokens they share. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; sub?: string; chosen?: boolean | ""; badge?: string }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isChosen = flag(chosen)
+
+  // The arrows move among the group's radios, and choose as they go.
+  const KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+  const key = (event: KeyboardEvent) => {
+    const here = event.currentTarget as HTMLElement
+    const group = here.closest("[role='radiogroup']")
+    if (!group) return
+    const radios = [...group.querySelectorAll<HTMLElement>("[role='radio']")]
+    const at = radios.indexOf(here)
+    const to = event.key === "Home" ? 0 : event.key === "End" ? radios.length - 1 : event.key in KEYS ? (at + KEYS[event.key] + radios.length) % radios.length : -1
+    if (to < 0) return
+    event.preventDefault()
+    radios[to].focus()
+    radios[to].click()
+  }
+</script>
+
+<button type="button" role="radio" class="choice-row" :class.chosen="isChosen" :aria-checked="isChosen ? 'true' : 'false'" :tabindex="isChosen ? 0 : -1" @click="$emit('choose')" @keydown="key($event)">
+  <span class="glyph" aria-hidden="true"><slot></slot></span>
+  <span class="words">
+    <span class="label">{{ label }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+  </span>
+  <span class="ring" aria-hidden="true"></span>
+  <span :if="isChosen && badge" class="badge">{{ badge }}</span>
+</button>
+
+<style scoped>
+  .choice-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    min-width: 0;
+    padding: var(--mm-space-3) var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-border);
+    border-radius: var(--mm-radius-md);
+    background: var(--mm-surface);
+    color: var(--mm-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), border-color var(--mm-duration) var(--mm-ease), box-shadow var(--mm-duration) var(--mm-ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .choice-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .choice-row.chosen {
+    border-color: var(--mm-accent);
+    box-shadow: 0 0 0 1px var(--mm-accent);
+    background: color-mix(in srgb, var(--mm-accent) 6%, var(--mm-surface));
+  }
+  .glyph { display: grid; place-items: center; width: 2rem; height: 2rem; color: var(--mm-fg-muted); }
+  .chosen .glyph { color: var(--mm-accent); }
+  .words { display: grid; gap: 0; line-height: 1.3; }
+  .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label { font-size: var(--mm-text-md); font-weight: var(--mm-weight-medium); }
+  .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  /* A radio's ring; chosen, filled in the orange round a white dot. */
+  .ring {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--mm-border-strong);
+    transition: box-shadow var(--mm-duration) var(--mm-ease), background var(--mm-duration) var(--mm-ease);
+  }
+  .chosen .ring { background: #fff; box-shadow: inset 0 0 0 .375rem var(--mm-accent); }
+  /* "In use", on the top edge, coming in with a small spring. */
+  .badge {
+    position: absolute;
+    top: 0;
+    right: var(--mm-space-3);
+    padding: 0 var(--mm-space-2);
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-accent);
+    color: var(--mm-on-accent-key);
+    font-size: var(--mm-text-xs);
+    font-weight: var(--mm-weight-medium);
+    line-height: 1.25rem;
+    transform: translateY(-50%);
+    animation: badge-in var(--mm-duration-slow) cubic-bezier(.3, 1.6, .5, 1);
+  }
+  @keyframes badge-in { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
+  @media (hover: hover) {
+    .choice-row:hover { border-color: var(--mm-border-strong); }
+    .choice-row.chosen:hover { border-color: var(--mm-accent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .choice-row, .ring, .badge { transition: none; animation: none; }
+  }
+</style>

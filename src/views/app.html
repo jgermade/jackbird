@@ -32,6 +32,26 @@
   const { t } = await import("../lib/i18n")
   const { compact, compactMarker } = await import("../lib/compact")
   const { embedKind } = await import("../lib/platform")
+  const { preferences } = await import("../lib/preferences")
+  const { watchMedia } = await import("../lib/media")
+  // Colibrí's layouts (T2: views/colibri/desktop.html, and views/colibri/phone.html on a screen as
+  // narrow as a phone's) in place of the faceplate and the workspace; each fetched the first time the
+  // look is Colibrí on such a screen, so Deck's people never download them.
+  let wide: boolean = !matchMedia("(max-width: 720px)").matches
+  $destroyed(watchMedia("(max-width: 720px)", (matches) => {
+    wide = !matches
+  }))
+  let ColibriDesktop: unknown = null
+  let ColibriPhone: unknown = null
+  // And its compact player (views/colibri/compact.html) in place of Deck's, in every compact mode.
+  let ColibriCompact: unknown = null
+  const fetchColibri = (wanted: boolean, desktop: boolean) => {
+    if (wanted && !ColibriCompact) void import("./colibri/compact.html").then((one) => (ColibriCompact = one))
+    if (wanted && desktop && !ColibriDesktop) void import("./colibri/desktop.html").then((one) => (ColibriDesktop = one))
+    if (wanted && !desktop && !ColibriPhone) void import("./colibri/phone.html").then((one) => (ColibriPhone = one))
+  }
+  $: colibri = preferences.look === "colibri"
+  $: fetchColibri(colibri, wide)
   // Embedded in the landing page: the app in a window, its compact player in front of it over the
   // window's bottom left corner, one player behind both; the page itself see-through. As the
   // landing page's phone (`?embed=phone`), the app alone, as a phone draws it, filling the frame.
@@ -77,6 +97,22 @@
   }
   $: small = compact.mode === "window" || compact.mode === "page"
 
+  // The toasts (views/toast.html) hang under Deck's top (the faceplate and the roots' bar), at the
+  // right (the owner, 2026-12-17): how far down it ends, in --toast-top.
+  const headed = new ResizeObserver(([entry]) => {
+    const bottom = entry?.target.getBoundingClientRect().bottom ?? 0
+    document.documentElement.style.setProperty("--toast-top", `calc(${Math.ceil(bottom)}px + var(--mm-space-3))`)
+  })
+  void (async () => {
+    await $mounted()
+    const top = $self(".app > .top") as HTMLElement | null
+    if (top) headed.observe(top)
+  })()
+  $destroyed(() => {
+    headed.disconnect()
+    document.documentElement.style.removeProperty("--toast-top")
+  })
+
   // While the window or the page is compact, the root's size follows the window (tokens.css).
   const scaled = (on: boolean, list: boolean) => {
     if (on) document.documentElement.setAttribute("data-mm-compact", compactMarker(list))
@@ -102,12 +138,14 @@
   </span>
 </div>
 <main class="app" :class.small="small" :class.embed="embed">
-  <div :if="small" class="body"><Compact /></div>
+  <div :if="small" class="body"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>
   <!-- Hidden, not dropped, while compact: the library keeps its place and its scroll. -->
   <div :if="embed" class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-  <div class="top" :class.gone="small"><Faceplate /></div>
-  <div class="body" :class.gone="small"><Workspace /></div>
-  <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip'" /></div>
+  <div :if="colibri && wide && ColibriDesktop" class="body colibri" :class.gone="small"><ColibriDesktop /></div>
+  <div :if="colibri && !wide && ColibriPhone" class="body colibri" :class.gone="small"><ColibriPhone /></div>
+  <div :if="!colibri" class="top" :class.gone="small"><Faceplate /></div>
+  <div :if="!colibri" class="body" :class.gone="small"><Workspace /></div>
+  <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip' && !colibri" /><ColibriCompact :if="compact.mode === 'pip' && colibri && ColibriCompact" /></div>
   <SelectionDialog />
   <QueueDialog />
   <ReplaceQueueDialog />
@@ -122,12 +160,12 @@
   <SourcesDialog />
   <PictureDialog />
   <DuplicatesDialog />
-  <SearchDialog />
+  <SearchDialog :if="!colibri" />
   <TrackInfoDialog />
-  <Toast :if="!small" />
+  <Toast :if="!small" :place="colibri ? 'bottom' : 'top'" />
 </main>
 <!-- Embedded: the compact player, outside the window (which turns and clips what it holds). -->
-<div :if="embed" class="mini" :class.listed="compact.list"><Compact /></div>
+<div :if="embed" class="mini" :class.listed="compact.list"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>
 
 <style scoped>
   /* The landing page's phone: its status bar, over the chassis' top (--mm-safe-top's room). */

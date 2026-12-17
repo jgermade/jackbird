@@ -16,6 +16,11 @@
 // blocks and in theme/'s stylesheets: a touch screen has no hover, and keeps
 // a tapped element "hovered" until the next tap. See
 // RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00, W2).
+//
+// And, in Colibrí's files (theme/colibri/, src/views/colibri/), on a length off its grid: every
+// rem in a padding, margin, gap, inset or size a whole number of quarter rems (--mm-space-1); one
+// under a quarter is a hairline (a track), drawing and not spacing. See theme/colibri/tokens.css
+// and RECORD/2026-12-15.colibri-theme.WIP.md.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -134,6 +139,27 @@ for (const file of htmlFiles(join(root, "theme"), ".css")) {
   for (const selector of hoversOutsideMedia(readFileSync(file, "utf8"))) hovers.push(`${relative(root, file)}: ${selector}`);
 }
 
+// Colibrí's grid: the lengths of spacing and sizes, in rem, whole quarters (or under one: a hairline).
+const GRID_PROPS = /^(padding|margin|gap|row-gap|column-gap|inset|top|right|bottom|left|width|height|min-width|min-height|max-width|max-height)(-|$)/;
+const offGrid = [];
+const gridFiles = [...htmlFiles(join(root, "theme/colibri")), ...htmlFiles(join(root, "src/views/colibri")), join(root, "theme/colibri/tokens.css")];
+for (const file of gridFiles) {
+  const source = readFileSync(file, "utf8");
+  const styles = file.endsWith(".css") ? [source] : [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
+  for (const css of styles) {
+    for (const { selector, declarations } of blocks(css)) {
+      for (const { prop, value } of declarations) {
+        const isSpace = GRID_PROPS.test(prop) || /^--mm-(space|control)-/.test(prop);
+        if (!isSpace) continue;
+        for (const [, number] of value.matchAll(/(-?\d*\.?\d+)rem/g)) {
+          const rem = Math.abs(Number(number));
+          if (rem >= 0.25 && Math.abs(rem * 4 - Math.round(rem * 4)) > 1e-6) offGrid.push(`${relative(root, file)}: ${selector} { ${prop}: ${value} }`);
+        }
+      }
+    }
+  }
+}
+
 if (problems.length > 0) {
   console.error("A shorthand with var() is overridden by its own longhand in the same block; jq79's scoping would drop it. Write the longhands:");
   for (const problem of problems) console.error(`  ${problem}`);
@@ -142,5 +168,9 @@ if (hovers.length > 0) {
   console.error("A :hover rule outside @media (hover: hover); touch screens must not get hover states:");
   for (const hover of hovers) console.error(`  ${hover}`);
 }
-if (problems.length > 0 || hovers.length > 0) process.exit(1);
-console.log("Style check passed: no var() shorthand overridden in its own block, every :hover inside @media (hover: hover).");
+if (offGrid.length > 0) {
+  console.error("A length off Colibrí's grid (whole quarters of a rem, theme/colibri/tokens.css):");
+  for (const length of offGrid) console.error(`  ${length}`);
+}
+if (problems.length > 0 || hovers.length > 0 || offGrid.length > 0) process.exit(1);
+console.log("Style check passed: no var() shorthand overridden in its own block, every :hover inside @media (hover: hover), Colibrí's lengths on its grid.");

@@ -36,6 +36,8 @@ export const STORAGE_KEYS = {
   transition: "jackbird.transition",
   /** The crossfade's length, in whole seconds from 1 to 12. */
   crossfadeSeconds: "jackbird.crossfadeSeconds",
+  /** The look: Deck, or Colibrí (theme/colibri/). */
+  look: "jackbird.look",
   /** How tall the lists' rows are: compact, comfortable or spacious (src/helpers/density.ts). */
   density: "jackbird.density",
   /** The display spectrum's look: segments or lines (src/helpers/spectrum.ts). */
@@ -51,7 +53,9 @@ export const STORAGE_KEYS = {
   /** Discogs' personal token, optional (lib/lookup.ts): sent to api.discogs.com alone. */
   discogsToken: "jackbird.discogsToken",
   /** The last session's tabs (id and name, a JSON list), read at once on start (src/lib/session.ts). */
-  sessionTabs: "jackbird.sessionTabs"
+  sessionTabs: "jackbird.sessionTabs",
+  /** Colibrí's albums of a whole catalogue as a grid of tiles ("on"), else as cards (src/views/colibri/albums.html). */
+  colibriGrid: "jackbird.colibriGrid"
 } as const;
 
 /**
@@ -60,7 +64,9 @@ export const STORAGE_KEYS = {
  */
 export const SESSION_KEYS = {
   playback: "mp3-manager.playback",
-  view: "mp3-manager.view"
+  view: "mp3-manager.view",
+  /** Colibrí's phone: its place and whether My music shows the open catalogue (views/colibri/phone.html). */
+  colibriPhone: "jackbird.colibri.phone"
 } as const;
 
 /** The stored value, or null when there is none or storage is unavailable. */

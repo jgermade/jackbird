@@ -1,0 +1,31 @@
+<script :setup="{ label = '', options = [], model = '', icons = false }: Props" lang="ts">
+  // A choice of one among a few, as the look draws it: Deck's Choice (raised keys, the one chosen
+  // sunk), or Colibrí's Segmented as a choice (a radio group in a rounded track). The same props as
+  // Deck's Choice (`options` of `{ value, label, icon?, title? }`, `icons` for the icons alone), and
+  // `change` with the value chosen. Colibrí's is fetched only once the look is Colibrí. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Option = { value: string; label: string; icon?: string; title?: string }
+  type Props = { label?: string; options?: Option[]; model?: string; icons?: boolean | "" }
+
+  const Choice = await import("../../theme/default/components/choice.html")
+  const { preferences } = await import("../lib/preferences")
+
+  let Segmented: unknown = null
+  const fetchSegmented = (wanted: boolean) => {
+    if (wanted && !Segmented) void import("../../theme/colibri/components/segmented.html").then((one) => (Segmented = one))
+  }
+  $: colibri = preferences.look === "colibri"
+  $: fetchSegmented(colibri)
+  $: items = options.map((option) => ({ id: option.value, label: option.label, icon: option.icon, title: option.title }))
+  const chosen = (value: string) => $emit("change", value)
+</script>
+
+<span class="look-choice">
+  <Segmented :if="colibri && Segmented" choice :icons="icons" :label="label" :items="items" :model="model" @change="chosen($event.detail)" />
+  <Choice :if="!colibri" :icons="icons" :label="label" :options="options" :model="model" @change="chosen($event.detail)" />
+</span>
+
+<style scoped>
+  .look-choice { display: contents; }
+</style>

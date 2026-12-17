@@ -1,0 +1,75 @@
+<script :setup="{ model = '', placeholder = '', label = '', clearLabel = '', focusKey = 0 }: Props" lang="ts">
+  // The search field: a rounded well with a magnifier, always there at the top of Colibrí's sidebar
+  // and Buscar's screen; × clears it while it has text. `input` is emitted as it is typed (the
+  // text), `clear` when × is pressed (the field keeps its focus), and Escape clears it too.
+  //
+  //   <SearchField label="Search" placeholder="Artists, albums, songs" :model="query" @input="query = $event.detail" @clear="query = ''" />
+  //
+  // `label` names it for a screen reader; `clearLabel` names ×. Each new value of `focusKey` (a
+  // count its owner raises) puts the focus in it, as a second tap on Buscar's tab does.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { model?: string; placeholder?: string; label?: string; clearLabel?: string; focusKey?: number }
+
+  const { ICONS } = await import("../icons")
+
+  const typed = (event: Event) => $emit("input", (event.target as HTMLInputElement).value)
+  const clear = () => {
+    $emit("clear")
+    ;($self("input") as HTMLInputElement | null)?.focus()
+  }
+  const focusOn = (asked: unknown) => {
+    if (!Number(asked)) return
+    ;($self("input") as HTMLInputElement | null)?.focus()
+  }
+  $: focusOn(focusKey)
+  const key = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && model) {
+      event.preventDefault()
+      clear()
+    }
+  }
+</script>
+
+<label class="search-field">
+  <svg class="lens" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.search" /></svg>
+  <input type="search" :value="model" :placeholder="placeholder" :aria-label="label || placeholder || null" autocomplete="off" spellcheck="false" @input="typed($event)" @keydown="key($event)" />
+  <button :if="model" type="button" class="clear" :aria-label="clearLabel || 'Clear'" @click="clear()">
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.close" /></svg>
+  </button>
+</label>
+
+<style scoped>
+  .search-field {
+    display: flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    min-height: var(--mm-control-md);
+    padding: 0 var(--mm-space-2) 0 var(--mm-space-3);
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-chip);
+    color: var(--mm-fg-muted);
+    cursor: text;
+  }
+  .search-field:focus-within { background: var(--mm-field); box-shadow: 0 0 0 2px var(--mm-accent); }
+  svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mm-fg);
+    font: var(--mm-text-md) var(--mm-font-sans);
+    appearance: none;
+  }
+  input::placeholder { color: var(--mm-fg-subtle); }
+  input::-webkit-search-cancel-button { display: none; }
+  .clear { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer; }
+  .clear svg { width: .75rem; height: .75rem; }
+  @media (hover: hover) { .clear:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .clear:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+</style>

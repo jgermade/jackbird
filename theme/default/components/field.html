@@ -1,4 +1,4 @@
-<script :setup="{ label = '', control = '', hint = '', error = '' }: Props" lang="ts">
+<script :setup="{ label = '', control = '', hint = '', error = '', caps = false }: Props" lang="ts">
   // A control and what is said about it: its printed name above, a hint
   // under it, and an error in place of the hint, announced. `control` is the
   // control's id; the note under it gets `${control}-note`, for the control's
@@ -12,11 +12,15 @@
   // `tokens.css` (and `content.css` for the label). See
   // `RECORD/2026-11-03.deck-design-system.WIP.md`.
 
-  type Props = { label?: string; control?: string; hint?: string; error?: string }
+  // `caps`: the name as a settings list heads its parts (small capitals in the text's own face,
+  // muted), not the printed legend: Preferences' fields, under its headings (the owner, 2026-12-16).
+  type Props = { label?: string; control?: string; hint?: string; error?: string; caps?: boolean | "" }
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
 </script>
 
 <div class="field-box">
-  <label class="mm-legend" :for="control || null">{{ label }}</label>
+  <label :if="flag(caps)" class="caps" :for="control || null">{{ label }}</label>
+  <label :else class="mm-legend" :for="control || null">{{ label }}</label>
   <slot />
   <span :if="error" class="note is-error" :id="control ? `${control}-note` : null" role="alert">{{ error }}</span>
   <span :elseif="hint" class="note" :id="control ? `${control}-note` : null">{{ hint }}</span>
@@ -29,6 +33,7 @@
     gap: .3125rem;
     min-width: 0;
   }
+  .caps { color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); line-height: var(--mm-leading-tight); letter-spacing: .08em; text-transform: uppercase; }
   .note { font-size: var(--mm-text-sm); color: var(--mm-fg-muted); }
   .is-error { color: var(--mm-bad); }
 </style>

@@ -36,7 +36,7 @@
   // `RECORD/2026-11-04.github-actions-workflows.WIP.md` (the sub-modal).
 
   type Props = { open?: boolean | ""; title?: string; width?: string; closeLabel?: string; dismissible?: boolean | "" }
-  type Room = { top: number; width: number; height: number }
+  type Room = { top: number; left: number; width: number; height: number; sheet: number }
 
   const Key = await import("./key.html")
 
@@ -53,17 +53,27 @@
   let room: Room | null = null
   const fit = () => {
     if (!parent?.open) return
+    // Beside a side list (Modal's `aside`: its header only a close key over the body), the body's
+    // column, the list left as it is; else everything under the header.
+    const body = parent.classList.contains("aside") ? (parent.querySelector(":scope > .body") as HTMLElement | null) : null
+    if (body) {
+      // Under the close key, which stays over the body's top corner.
+      const key = parent.querySelector(":scope > header") as HTMLElement | null
+      const sheet = Math.max(0, (key ? key.offsetTop + key.offsetHeight + key.offsetTop : 0) - body.offsetTop)
+      room = { top: body.offsetTop, left: body.offsetLeft, width: body.offsetWidth, height: body.offsetHeight, sheet }
+      return
+    }
     const head = parent.querySelector(":scope > header") as HTMLElement | null
     const top = head ? head.offsetTop + head.offsetHeight : 0
-    room = { top, width: parent.clientWidth, height: Math.max(0, parent.clientHeight - top) }
+    room = { top, left: 0, width: parent.clientWidth, height: Math.max(0, parent.clientHeight - top), sheet: 0 }
   }
-  $: covered = room ? `top:${room.top}px;left:0;width:${room.width}px;height:${room.height}px` : "display:none"
+  $: covered = room ? `top:${room.top}px;left:${room.left}px;width:${room.width}px;height:${room.height}px` : "display:none"
   // In CSS rather than here, so `width` can be any length: the narrower of it
   // and the parent less 1.5rem a side, centred.
   const sheetFor = (at: Room | null, wide: string): string => {
     if (!at) return ""
     const w = `min(${wide}, ${at.width}px - 3rem)`
-    return `top:${at.top}px;left:calc((${at.width}px - ${w}) / 2);width:${w};max-height:${at.height}px`
+    return `top:${at.top + at.sheet}px;left:calc(${at.left}px + (${at.width}px - ${w}) / 2);width:${w};max-height:${at.height - at.sheet}px`
   }
   $: sheet = sheetFor(room, width)
 

@@ -197,6 +197,11 @@ async function openApp(browser, { tone, ...options }) {
   await page.waitForSelector(".wordmark, .faceplate");
   // The key, by its role: the display's marquee says "choose a folder" too, and runs.
   await page.getByRole("button", { name: /choose a folder/i }).first().click();
+  // Its albums listed in the library (Albums by artist, the first view, shows the artists as a grid
+  // in Details since 2026-12-17).
+  const albums = page.getByRole("button", { name: "Albums", exact: true }).first();
+  await albums.waitFor({ timeout: 60000 });
+  await albums.click();
   await page.getByText("Night Bus Atlas").first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
   return page;

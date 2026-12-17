@@ -1,0 +1,141 @@
+<script :setup="{ source = null, bands = 8, rows = 6, active = false, label = '', look = 'segments', peaks = null }: Props" lang="ts">
+  // A small spectrum of square dots, as the hummingbird is drawn: `bands` columns of `rows` dots, the
+  // lit ones in the ink, the others faint. Beside the title in Colibrí's mini player.
+  //
+  //   <DotSpectrum :source="readSpectrum" :active="playing" />
+  //
+  // `source(bands)` gives the levels, 0 to 1, low frequencies first, or `null` when there are none
+  // (the same function Deck's Spectrum reads). While `active` it is read on every animation frame
+  // (four times a second under reduced motion); when not, the columns fall to nothing and the
+  // drawing stops. It fills the box it is put in. Decorative unless a `label` is given. The unlit
+  // dots, its ground, are faint (`--unlit-alpha`, 0.3 unless an element around it sets 0 to 1).
+  //
+  // The spectrum's preferences, as Deck's display reads them: `look` "segments" (the default) draws
+  // the square dots; "lines" twice as many rows, each a flat dash as wide as a dot. `peaks`
+  // (`{ hold, speed }`: held `hold` ms at the highest its column reached, then falling `speed` of
+  // the height a second) puts one dot over each column in the orange (`--peak`); `null`, the
+  // default, none.
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Peaks = { hold: number; speed: number }
+  type Props = { source?: ((bands: number) => number[] | null) | null; bands?: number; rows?: number; active?: boolean | ""; label?: string; look?: "segments" | "lines"; peaks?: Peaks | null }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+
+  // The drawing's state lives in this closure, not in the component's store (a top-level `let`
+  // would be a reactive field, written on every frame).
+  const painter = (() => {
+    // Down by this much of the height a frame; up at once.
+    const FALL = 0.08
+    let shown: number[] = []
+    // Each column's peak: how high, and when it got there (ms).
+    let tops: { level: number; from: number; at: number }[] = []
+    let frame = 0
+    let timer = 0
+    const canvas = (): HTMLCanvasElement | null => $self("canvas") as HTMLCanvasElement | null
+    const draw = (live: boolean) => {
+      const node = canvas()
+      if (!node) return false
+      const width = node.clientWidth
+      const height = node.clientHeight
+      if (width === 0 || height === 0) return false
+      const ratio = window.devicePixelRatio || 1
+      if (node.width !== Math.round(width * ratio) || node.height !== Math.round(height * ratio)) {
+        node.width = Math.round(width * ratio)
+        node.height = Math.round(height * ratio)
+      }
+      const columns = Math.max(1, Math.round(Number(bands)))
+      const fine = look === "lines"
+      const lines = Math.max(1, Math.round(Number(rows))) * (fine ? 2 : 1)
+      const motion = peaks && typeof peaks === "object" && Number.isFinite(peaks.hold) && Number.isFinite(peaks.speed) ? peaks : null
+      const now = performance.now()
+      const levels = (live && source ? source(columns) : null) ?? []
+      let moving = false
+      shown = Array.from({ length: columns }, (_, at) => {
+        const wanted = Math.min(1, Math.max(0, levels[at] ?? 0))
+        const was = shown[at] ?? 0
+        const next = wanted >= was ? wanted : Math.max(wanted, was - FALL)
+        if (next > 0.001) moving = true
+        return next
+      })
+      // The peaks: up at once with their column, held at the highest (`from`, reached at `at`),
+      // then falling from there at their speed, never under their column.
+      tops = shown.map((level, at) => {
+        const top = tops[at] ?? { level: 0, from: 0, at: now }
+        if (!motion) return { level: 0, from: 0, at: now }
+        if (level >= top.level) return { level, from: level, at: now }
+        const held = Math.max(0, now - top.at - motion.hold)
+        const fallen = Math.max(level, top.from - (motion.speed * held) / 1000)
+        if (fallen > 0.001) moving = true
+        return { level: fallen, from: top.from, at: top.at }
+      })
+      const style = getComputedStyle(node)
+      const lit = style.getPropertyValue("--lit").trim() || "#000"
+      const unlit = style.getPropertyValue("--unlit").trim() || "transparent"
+      const peak = style.getPropertyValue("--peak").trim() || lit
+      // The faint dots' own opacity, inherited from the page (1 unless a holder sets it lower).
+      const faint = Math.min(1, Math.max(0, Number(style.getPropertyValue("--unlit-alpha").trim() || 0.3)))
+      const context = node.getContext("2d")
+      if (!context) return false
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.clearRect(0, 0, width, height)
+      // Square cells, as many as fit the box's height, centred across its width.
+      // With fine lines, cells half as tall, each a dash as wide as a dot and a third of a cell high.
+      const cellX = Math.min(width / columns, (height / lines) * (fine ? 2 : 1))
+      const cellY = fine ? cellX / 2 : cellX
+      const dotX = cellX * 0.78
+      const dotY = fine ? cellY * 0.55 : dotX
+      const left = (width - cellX * columns) / 2
+      const top = (height - cellY * lines) / 2
+      for (let x = 0; x < columns; x++) {
+        const on = Math.round(shown[x] * lines)
+        // The peak's row from the bottom (1 the lowest), over the lit ones; 0 for none.
+        const crest = motion ? Math.max(Math.round(tops[x].level * lines), on + 1) : 0
+        for (let y = 0; y < lines; y++) {
+          const row = lines - y
+          const isLit = row <= on
+          const isPeak = motion !== null && tops[x].level > 0.001 && row === Math.min(lines, crest)
+          context.fillStyle = isPeak ? peak : isLit ? lit : unlit
+          context.globalAlpha = isLit || isPeak ? 1 : faint
+          context.fillRect(left + x * cellX + (cellX - dotX) / 2, top + y * cellY + (cellY - dotY) / 2, dotX, dotY)
+        }
+      }
+      context.globalAlpha = 1
+      return moving
+    }
+    const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      frame = 0
+      timer = 0
+    }
+    // Draws while active, and after that until the columns have fallen.
+    const loop = () => {
+      frame = 0
+      timer = 0
+      const moving = draw(flag(active))
+      if (!flag(active) && !moving) return
+      if (still()) timer = window.setTimeout(loop, 250)
+      else frame = requestAnimationFrame(loop)
+    }
+    // `on` is read where it is called, so the line that calls it wakes when `active` changes.
+    const run = (_on: boolean) => {
+      if (frame || timer) return
+      frame = requestAnimationFrame(loop)
+    }
+    return { run, stop }
+  })()
+
+  $destroyed(() => painter.stop())
+  // Woken when `active` changes: drawn while it plays, then until the columns have fallen.
+  $: painter.run(flag(active))
+</script>
+
+<canvas class="dot-spectrum" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'"></canvas>
+
+<style scoped>
+  .dot-spectrum { --lit: var(--mm-fg); --unlit: var(--mm-chip); --peak: var(--mm-accent); display: block; width: 100%; height: 100%; }
+</style>

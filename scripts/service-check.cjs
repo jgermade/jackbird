@@ -73,6 +73,16 @@ const fail = (why) => {
   throw new Error(why);
 };
 
+
+// The folder's songs in Details: Files (Albums by artist, the first view, shows its artists as a grid
+// since 2026-12-17), then a song of it.
+async function songsShown(page, title) {
+  const files = page.getByRole("button", { name: "Files", exact: true }).first();
+  await files.waitFor({ timeout: 30000 });
+  await files.click();
+  await page.getByText(title).first().waitFor({ timeout: 30000 });
+}
+
 (async () => {
   let service = start();
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -91,7 +101,7 @@ const fail = (why) => {
     if (await chooser.first().isVisible({ timeout: 2000 }).catch(() => false)) await chooser.first().click();
     await page.getByRole("button", { name: /^Music/ }).click();
     await page.getByRole("button", { name: "Open this folder" }).click();
-    await page.getByText("Before").first().waitFor({ timeout: 30000 });
+    await songsShown(page, "Before");
     // The open root's tab counts its tracks ("12/26" while their tags load, then "26").
     const counted = await page.waitForFunction(() => {
       const meta = document.querySelector('[role="tab"][aria-selected="true"] .meta')?.textContent?.trim() ?? "";
@@ -148,7 +158,7 @@ const fail = (why) => {
     service = start();
     await ready();
     await page.reload();
-    await page.getByText("Saved through the service").first().waitFor({ timeout: 30000 });
+    await songsShown(page, "Saved through the service");
     console.log("after a restart: the folder is back, with the saved title");
     await page.screenshot({ path: path.join(home, "service.png") });
     console.log("service-check: ok", path.join(home, "service.png"));

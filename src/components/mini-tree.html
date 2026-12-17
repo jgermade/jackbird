@@ -1,0 +1,50 @@
+<script :setup="{ songs = true, kind = 'files' }: Props" lang="ts">
+  // The library's tree drawn small, for Preferences' "Songs in Files" and "Songs in the other
+  // views": two folders (`kind="files"`) or two artists (`groups`), each with its songs under it
+  // while `songs` is on; turned off, the songs fold away into their row and the groups close up
+  // (and open again). In the tokens of the look and tone in use; at once with reduced motion.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { songs?: boolean | ""; kind?: "files" | "groups" | string }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: open = flag(songs)
+  const GROUPS = [{ id: 0, width: 62, songs: [70, 52, 60] }, { id: 1, width: 48, songs: [58, 66] }]
+</script>
+
+<span class="mini-tree" :class.open="open" :class="kind" aria-hidden="true">
+  <span :each="group in GROUPS" :key="group.id" class="group">
+    <span class="parent">
+      <i class="chevron"></i>
+      <i class="glyph"></i>
+      <i class="name" :style="`width: ${group.width}%`"></i>
+    </span>
+    <span class="fold"><span class="songs">
+      <span :each="width in group.songs" :key="width" class="song"><i class="note"></i><i class="name" :style="`width: ${width}%`"></i></span>
+    </span></span>
+  </span>
+</span>
+
+<style scoped>
+  .mini-tree { display: grid; align-content: start; gap: 3px; height: 100%; padding: 8% 7%; overflow: hidden; background: var(--mm-surface); box-sizing: border-box; }
+  i { display: block; font-style: normal; }
+  .group { display: grid; }
+  .parent, .song { display: flex; align-items: center; gap: 6px; height: 12px; }
+  .chevron { width: 4px; height: 4px; border-right: 1.5px solid var(--mm-fg-muted); border-bottom: 1.5px solid var(--mm-fg-muted); transform: rotate(-45deg); transition: transform var(--mm-duration-slow) var(--mm-ease); }
+  .open .chevron { transform: rotate(45deg); }
+  .glyph { width: 10px; height: 8px; border-radius: 1px 2px 1px 1px; background: var(--mm-accent); }
+  .groups .glyph { width: 9px; height: 9px; border-radius: 50%; background: var(--mm-fg-muted); }
+  .name { height: 3px; border-radius: 1px; background: var(--mm-fg-muted); }
+  .parent .name { height: 4px; background: var(--mm-fg); }
+  /* The songs fold into their row: a grid row from nothing to its height. */
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mm-duration-slow) var(--mm-ease); }
+  .open .fold { grid-template-rows: 1fr; }
+  .songs { display: grid; gap: 3px; min-height: 0; overflow: hidden; padding-left: 16px; opacity: 0; transition: opacity var(--mm-duration-slow) var(--mm-ease); }
+  .open .songs { padding-top: 3px; opacity: 1; }
+  .note { flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--mm-border-strong); }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron, .fold, .songs { transition: none; }
+  }
+</style>

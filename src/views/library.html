@@ -10,7 +10,6 @@
   const Key = await import("../../theme/default/components/key.html")
   const ListRow = await import("../../theme/default/components/list-row.html")
   const Menu = await import("../../theme/default/components/menu.html")
-  const Reel = await import("../../theme/default/components/reel.html")
   const IpodFoot = await import("./ipod-foot.html")
   const ServerFoot = await import("./server-foot.html")
 
@@ -26,9 +25,6 @@
   const { preferences } = await import("../lib/preferences")
   const { t } = await import("../lib/i18n")
   const { library } = await import("../lib/library")
-  const { renaming, undoRenaming } = await import("../lib/rename")
-  // The last renaming can be undone from its own notice (lib/rename.ts).
-  const undoable = (message: string | null): boolean => renaming.undo > 0 && !!message && message === renaming.undoNotice
   const { playback } = await import("../lib/playback")
   const { ui } = await import("../lib/ui")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
@@ -44,6 +40,7 @@
     selectTrack,
     setCurrentRow,
     setView,
+    showWhole,
     toggleFolder,
     treeLevels,
     treeRows
@@ -108,7 +105,7 @@
   const rowMeta = (row: Row): string => (row.missing ? (row.meta ?? "") : row.kind === "track" || row.sub ? "" : (row.meta ?? ""))
   // Nothing listed: still loading (no tab in front yet, or its folder still read), or truly empty.
   // Never "no tracks" before the music has come: while the session comes back with no tab in front,
-  // the notice above says so, and nothing is said here.
+  // the notice over the app's bottom says so (views/toast.html), and nothing is said here.
   const emptyText = (): string => {
     if (!root() || isLoading()) return t("tree.loadingLibrary")
     if (view() === "playlists") return t("views.empty.playlists")
@@ -203,6 +200,14 @@
     if (!row.trackId) return
     setCurrentRow(row.key)
     selectTrack(row.trackId, event?.shiftKey ? "range" : "toggle")
+  }
+  // Over Albums', Artists' and Albums by artist's rows, their whole view (the owner, 2026-12-17, as Colibrí's): "All
+  // albums", "All artists"; a click shows it in Details, a grid of covers or of artists.
+  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : "")
+  const openWhole = () => {
+    showWhole()
+    if (phone) ui.pane = "details"
   }
   const openFolder = (row: Row) => {
     setCurrentRow(row.key)
@@ -390,6 +395,14 @@
         </ListRow>
       </div>
     </div>
+    <ListRow :if="at === 0 && wholeLabel()"
+             kind="folder"
+             :glyph="byArtist() ? 'artist' : 'album'"
+             :label="wholeLabel()"
+             :meta="String(root()?.tracks.length ?? '')"
+             :current="!root()?.activeRowKey"
+             no-toggle
+             @select="openWhole()" />
     <ListRow :each="row in panel.rows"
              :key="row.key"
              :window="rowPxAt(at)"
@@ -429,18 +442,9 @@
   </div>
   </div>
 
-  <!-- The bottom, kept in view: the notices, then the foot. -->
+  <!-- The bottom, kept in view: the foot. The library's notices float over the app's bottom
+       (views/toast.html, the owner, 2026-12-17). -->
   <div class="bottom">
-    <!-- Its notices float over the list at its bottom, over its foot (the owner, 2026-11-26), taking
-         no room from it nor hiding its head or a level's ‹; an error or a word, until the next one or
-         its ×. -->
-    <div :if="library.restoring || library.errorMessage || library.infoMessage" class="messages">
-      <div class="messages-in">
-      <p :if="library.restoring" class="notice"><Reel :size="14" /> {{ t("library.restoring") }}</p>
-      <p :if="library.errorMessage" class="notice is-error" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><span :if="undoable(library.errorMessage)" class="notice-act"><Key size="sm" variant="ghost" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</Key></span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
-      <p :if="library.infoMessage" class="notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><span :if="undoable(library.infoMessage)" class="notice-act"><Key size="sm" variant="ghost" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</Key></span><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
-      </div>
-    </div>
     <!-- An iPod's root: how full it is, a key to its sheet in Details (W5). -->
     <IpodFoot />
     <!-- One's music on a server: the server and the space used, a key to its details. -->
@@ -469,60 +473,8 @@
   .rescan { display: flex; gap: .125rem; margin-left: auto; }
   .icon { width: .875rem; height: .875rem; }
 
-  /* The bottom, kept at the pane's (the feet in it no longer sticky by themselves: it is). The
-     notices: a line of no height over the foot, the notices standing on it over the rows, each a
-     card with its shadow. */
+  /* The bottom, kept at the pane's (the feet in it no longer sticky by themselves: it is). */
   .bottom { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
-  .messages { position: relative; height: 0; }
-  .messages-in {
-    position: absolute;
-    inset-inline: var(--mm-space-4);
-    bottom: var(--mm-space-3);
-    display: grid;
-    gap: var(--mm-space-2);
-    pointer-events: none;
-  }
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: var(--mm-space-2);
-    margin: 0;
-    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
-    border-style: solid;
-    border-width: var(--mm-border-width) var(--mm-border-width) var(--mm-border-width) 3px;
-    border-color: var(--mm-border) var(--mm-border) var(--mm-border) var(--mm-accent);
-    border-radius: var(--mm-radius-key);
-    background: var(--mm-surface);
-    box-shadow: var(--mm-shadow-md);
-    color: var(--mm-fg);
-    font-size: var(--mm-text-sm);
-    pointer-events: auto;
-    animation: notice-in var(--mm-duration) var(--mm-ease);
-  }
-  @keyframes notice-in { from { opacity: 0; transform: translateY(.375rem); } }
-  @media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
-  .notice.is-error { --edge: color-mix(in srgb, var(--mm-bad) 30%, transparent); border-color: var(--edge) var(--edge) var(--edge) var(--mm-bad-led); background: color-mix(in srgb, var(--mm-bad-soft) 92%, var(--mm-surface)); color: var(--mm-bad); }
-  .notice-text { flex: 1 1 auto; min-width: 0; }
-  .notice-act { flex: none; }
-  .dismiss {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    margin: -.25rem 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--mm-radius-key);
-    background: none;
-    color: inherit;
-    opacity: .7;
-    cursor: pointer;
-  }
-  .dismiss svg { width: .875rem; height: .875rem; }
-  @media (hover: hover) { .dismiss:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); } }
-  .dismiss:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; opacity: 1; }
-
 
   .no-tracks { margin: 0; padding: var(--mm-space-6) var(--mm-space-4); color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-align: center; }
   .tree { padding-block: var(--mm-space-2); outline: none; }

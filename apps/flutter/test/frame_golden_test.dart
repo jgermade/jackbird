@@ -701,6 +701,7 @@ void main() {
       passkeys: [KeyInfo(id: BigInt.from(3), name: 'Laptop', created: 1.7e9)],
       keys: [KeyInfo(id: BigInt.from(4), name: 'Symfonium', created: 1.7e9)],
       newKey: '',
+      newEmail: '',
     ),
   );
   final serverParts = LibraryPatch.server(

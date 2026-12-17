@@ -1,4 +1,4 @@
-<script :setup="{ live = true }: Props" lang="ts">
+<script :setup="{ live = true, rows = false }: Props" lang="ts">
   // What "Open" offers in its tab (E6b-D11, as the owner drew it on 2026-11-12): in
   // Folder, the folders closed lately and a key per folder source; in Server, the address. In the
   // dialog (views/sources-dialog.html), and in the library's place while no folder is open
@@ -6,11 +6,15 @@
   // `live`: whether it shows. The dialog stays on the page while closed, so it passes whether it
   // is open; while it shows, the iPods plugged in are watched (lib/ipod.ts, W0).
 
-  type Props = { live?: boolean }
+  // `rows`: Colibrí's welcome (views/workspace.html, `sourceTabs`): each thing to open or do an
+  // ActionRow (its glyph, its name, what it does under it), one under another, the folders closed
+  // lately and the music shared with one under a caps heading; Deck's keys and hints otherwise.
+  type Props = { live?: boolean; rows?: boolean }
 
   const Field = await import("../../theme/default/components/field.html")
   const Key = await import("../../theme/default/components/key.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
+  const ActionRow = await import("../components/action-row.html")
 
   const { t } = await import("../lib/i18n")
   const { ipods, ipodWatcher, openIpodRoot } = await import("../lib/ipod")
@@ -47,7 +51,46 @@
   }
 </script>
 
-<div class="sources-panel">
+<div :if="rows" class="sources-rows">
+  <section :if="shownTab() === 'folder'" class="row-tab">
+    <div :each="choice in folders()" :key="choice.kind" class="row-source">
+      <p :if="choice.warning" class="warning">{{ choice.warning }}</p>
+      <ActionRow :if="choice.can" :label="choice.label" :sub="choice.hint" :primary="choice.kind === 'device'" @click="addFrom(choice.kind)">
+        <span :if="choice.kind === 'device'"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v11.75h18V8.5H11L9 6.5z" /></svg></span><span :else><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01" /></svg></span>
+      </ActionRow>
+    </div>
+    <ActionRow :if="adding.samples" :label="t('sources.samples')" :sub="t('sources.samplesHint')" @click="addSamples()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></svg></ActionRow>
+    <div :if="recentFolders().length > 0" class="row-group">
+      <h3 class="caps">{{ t("sources.recent") }}</h3>
+      <ActionRow :each="entry in recentFolders()" :key="entry.label" :label="entry.label" @click="reopenRecent(entry)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v11.75h18V8.5H11L9 6.5z" /></svg></ActionRow>
+    </div>
+    <div :if="adding.shared.length > 0" class="row-group">
+      <h3 class="caps">{{ t("sources.sharedWithMe") }}</h3>
+      <ActionRow :each="shelf in adding.shared" :key="shelf.shelf" :label="sharedLabel(shelf.name)" @click="openShared(shelf)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg></ActionRow>
+    </div>
+  </section>
+  <section :if="shownTab() === 'ipod' && ipodPickedHere()" class="row-tab">
+    <p :if="deviceAccess() === 'read'" class="hint">{{ t("sources.ipodWebSafari") }}</p>
+    <ActionRow :label="t('sources.openIpodWeb')" :sub="t('sources.ipodWebHint')" primary @click="addIpodDrive()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.75" width="11" height="18.5" rx="2" /><rect x="8.5" y="5" width="7" height="5" rx=".75" /><circle cx="12" cy="15.5" r="2.5" /></svg></ActionRow>
+  </section>
+  <section :if="shownTab() === 'ipod' && !ipodPickedHere()" class="row-tab">
+    <p class="hint">{{ ipods.found.length === 0 ? t("sources.noIpod") : t("sources.ipodHint") }}</p>
+    <ActionRow :each="ipod in ipods.found" :key="ipod.path" :label="ipod.name" :sub="!ipod.writable && !ipod.needsSysinfo ? t('sources.ipodReadOnly') : ''" @click="openIpod(ipod)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.75" width="11" height="18.5" rx="2" /><rect x="8.5" y="5" width="7" height="5" rx=".75" /><circle cx="12" cy="15.5" r="2.5" /></svg></ActionRow>
+  </section>
+  <form :if="shownTab() === 'server'" class="row-tab" @submit="submit($event)">
+    <p class="hint">{{ t("sources.serverHint") }}</p>
+    <Field caps :label="t('instance.address')" control="server-address" :hint="t('instance.addressHint')">
+      <TextInput id="server-address" inputmode="url" autocomplete="url" :model="address" @input="address = $event.detail" />
+    </Field>
+    <Field caps :label="t('account.email')" control="server-email" :hint="t('instance.emailHint')">
+      <TextInput id="server-email" type="email" autocomplete="username" :model="email" @input="email = $event.detail" />
+    </Field>
+    <p :if="adding.error" class="failure">{{ adding.error }}</p>
+    <div class="keys"><Key flat type="submit" variant="primary" :disabled="adding.busy || !ready()">{{ t("instance.connect") }}</Key></div>
+  </form>
+</div>
+
+<div :else class="sources-panel">
   <section :if="shownTab() === 'folder'" class="tab">
     <div :if="recentFolders().length > 0" class="recent">
       <h3 class="mm-legend">{{ t("sources.recent") }}</h3>
@@ -130,6 +173,13 @@
 
 <style scoped>
   .sources-panel { display: contents; }
+  /* Colibrí's welcome: rows, one under another. */
+  .sources-rows { display: contents; }
+  .row-tab { display: grid; gap: var(--mm-space-2); }
+  .row-source { display: grid; gap: var(--mm-space-2); }
+  .row-group { display: grid; gap: var(--mm-space-2); padding-top: var(--mm-space-4); }
+  .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
+  .row-tab .keys { justify-content: flex-start; }
   .tab { display: grid; gap: var(--mm-space-3); }
   .recent { display: grid; gap: var(--mm-space-2); }
   .recent .mm-legend { margin: 0; }

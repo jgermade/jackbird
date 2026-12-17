@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use axum::routing::post;
 use axum::{Extension, Json, Router};
@@ -130,9 +130,11 @@ async fn register_options(
         .iter()
         .map(|(_, passkey)| passkey.cred_id().clone())
         .collect();
-    let email = person.email.clone().unwrap_or_default();
+    // As the password manager lists it: "jackbird:" and the address (the owner, 2026-12-16), so
+    // one instance's passkey reads as jackbird's among the others kept there.
+    let shown = passkey_user(person.email.as_deref(), &person.name);
     let (options, state) = party
-        .start_passkey_registration(user_id(&person), &email, &person.name, Some(exclude))
+        .start_passkey_registration(user_id(&person), &shown, &shown, Some(exclude))
         .map_err(failed)?;
     // Discoverable, so signing in needs no email first (as intergate).
     let mut options = json!(options);
@@ -144,16 +146,33 @@ async fn register_options(
     })))
 }
 
+/// The user a passkey is for, as a password manager shows it: `jackbird:` and the address (the
+/// name where there is none).
+pub(crate) fn passkey_user(email: Option<&str>, name: &str) -> String {
+    let who = email.map(str::trim).filter(|email| !email.is_empty()).unwrap_or(name);
+    format!("jackbird:{who}")
+}
+
+/// An AAGUID as the browser gave it (its authenticator data's bytes 37 to 53, as hex or a UUID),
+/// hyphenated and lower case; none when it is not one, or all zeros (no one said).
+pub(crate) fn clean_aaguid(given: Option<&str>) -> Option<String> {
+    let aaguid = Uuid::parse_str(given?.trim()).ok()?;
+    (!aaguid.is_nil()).then(|| aaguid.hyphenated().to_string())
+}
+
 #[derive(Deserialize)]
 struct Register {
     ceremony: String,
     name: Option<String>,
     credential: RegisterPublicKeyCredential,
+    /// Its authenticator's AAGUID, as the browser read it (`getAuthenticatorData()`).
+    aaguid: Option<String>,
 }
 
 async fn register(
     State(service): State<Arc<Service>>,
     Extension(person): Extension<Person>,
+    headers: HeaderMap,
     Json(body): Json<Register>,
 ) -> Answer<Json<Value>> {
     signin_on(&service)?;
@@ -168,7 +187,14 @@ async fn register(
     let credential = serde_json::to_string(&passkey).map_err(failed)?;
     let added = service
         .store
-        .add_passkey(person.id, &name, passkey.cred_id().as_ref(), &credential)
+        .add_passkey(
+            person.id,
+            &name,
+            passkey.cred_id().as_ref(),
+            &credential,
+            clean_aaguid(body.aaguid.as_deref()).as_deref(),
+            headers.get(header::USER_AGENT).and_then(|value| value.to_str().ok()),
+        )
         .map_err(|refusal| match refusal {
             crate::people::Refusal::Taken => {
                 ApiError::new(StatusCode::CONFLICT, "taken", "this passkey is registered already")

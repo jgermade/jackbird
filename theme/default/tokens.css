@@ -121,6 +121,22 @@
   /* What a modal lays over the page. */
   --mm-overlay: rgba(27, 29, 29, .42);
 
+  /* ---- Colibrí's, at Deck's values (theme/colibri/tokens.css) -------------- */
+
+  /* The page's ground, a gradient in Colibrí: Deck's is flat. */
+  --mm-ground: var(--mm-bg);
+  /* A frosted card: its ground, its blur (none in Deck: a plain surface) and its rim. */
+  --mm-glass: var(--mm-surface);
+  --mm-glass-blur: 0px;
+  --mm-glass-rim: var(--mm-border);
+  /* A thinner glass, for a panel that floats over what scrolls under it (the mini player). */
+  --mm-glass-thin: var(--mm-surface);
+  /* The ground of a bar along the bottom (the tab bar): a surface, flat in Deck. */
+  --mm-bar: var(--mm-surface);
+  /* A chip's ground (a year, a genre), and the pixels of the hummingbird behind (none in Deck). */
+  --mm-chip: var(--mm-sunken);
+  --mm-bird: transparent;
+
   /* ---- depth -------------------------------------------------------------- */
 
   --mm-key-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 0 var(--mm-chassis-lo), 0 2px 4px rgba(20, 24, 24, .14);
@@ -130,6 +146,8 @@
   --mm-well-shadow: inset 0 1px 3px var(--mm-well-shade);
   --mm-shadow-md: 0 6px 18px rgba(20, 24, 24, .10), 0 1px 3px rgba(20, 24, 24, .08);
   --mm-shadow-lg: 0 24px 60px rgba(20, 24, 24, .22), 0 4px 12px rgba(20, 24, 24, .10);
+  /* Cast upwards, by a panel along the bottom (Colibrí's mini player). */
+  --mm-shadow-up: 0 -8px 24px -16px rgba(20, 24, 24, .25);
   /* A key in the signal colour (primary, danger), up and down. */
   --mm-key-shadow-signal: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 0 var(--mm-chassis-lo), 0 2px 4px rgba(20, 24, 24, .18);
   --mm-key-pressed-signal: inset 0 2px 4px rgba(0, 0, 0, .3);
@@ -175,6 +193,10 @@
   --mm-stretch-label: 125%;
   --mm-stretch-heading: 112%;
   --mm-tracking-label: .14em;
+  /* A key's legend (Key, Choice, Lamp): a little tighter than a printed label. */
+  --mm-tracking-key: .12em;
+  /* Printed labels in capitals (Deck), or as written (Colibrí). */
+  --mm-label-case: uppercase;
   --mm-leading: 1.5;
   --mm-leading-tight: 1.15;
 
@@ -286,6 +308,7 @@
   --mm-well-shadow: inset 0 1px 3px var(--mm-well-shade);
   --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
   --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .65), 0 4px 12px rgba(0, 0, 0, .4);
+  --mm-shadow-up: 0 -8px 24px -16px rgba(0, 0, 0, .6);
   --mm-key-shadow-signal: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 0 #000000, 0 2px 5px rgba(0, 0, 0, .5);
   --mm-key-pressed-signal: inset 0 2px 5px rgba(0, 0, 0, .55);
   --mm-display-inset: inset 0 2px 8px rgba(0, 0, 0, .8);
@@ -302,6 +325,9 @@
    viewport's width, and with it every size in rem, so the whole interface shrinks linearly from
    the size it has at 421px: 18px × width / 421px (17.96px at 420px, 15.39px at 360px). */
 :root { --mm-root-phone: calc(100vw * 18 / 421); }
+/* How wide a details sheet's content is at most, in the middle of its pane: 960px at the 18px root.
+   Deck's and Colibrí's sheets share it (the owner, 2026-12-17). */
+:root { --mm-sheet-max: 53.33rem; }
 html { font-size: 18px; }
 /* How tall the lists' rows are (lib/preferences.ts sets `data-density` on <html>): a tree row (one
    line), a songs view row (a line under its title) and a queue row (its cover beside two lines);

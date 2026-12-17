@@ -114,6 +114,7 @@ void main() {
           passkeys: const [],
           keys: const [],
           newKey: '',
+          newEmail: '',
         ),
       ),
       LibraryPatch.server(parts()),

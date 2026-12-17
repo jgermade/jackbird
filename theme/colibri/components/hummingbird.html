@@ -1,0 +1,188 @@
+<script :setup="{ label = '', flying = false, source = null, step = 1 }: Props" lang="ts">
+  // The hummingbird behind Colibrí's screens: square pixels, as a display's dots, drawn for
+  // jackbird (no image traced). It fills its box's width and keeps its shape; its colour is the
+  // `--mm-bird` token, faint on the ground, so it stays behind what is read. Decorative unless a
+  // `label` is given.
+  //
+  //   <span class="bird"><Hummingbird :flying="playing" :source="spectrum" /></span>
+  //
+  // `flying` (while music plays): its wing beats in three frames, up, level, down and back, each
+  // frame a screen's, always fast and faster as the music is louder: 9 beats a second in silence
+  // to 15 at its loudest (a hummingbird beats 10 to 80; a 60 Hz screen shows 15 at most). The
+  // loudness is the low bands' of `source(8)`, the spectrum's own (levels 0 to 1, or null). As an
+  // eye sees a real one, the wing is a blur: the frames not shown stay faint. Its body holds
+  // still, as a real one's does, and every 10 to 30 seconds it darts to another place in the top
+  // of what holds its box (the nearest positioned box around that box), near its own height, on its
+  // own pixels' grid, and hovers there. Still, the wing is up and it stays where it is. Under reduced motion it
+  // neither beats nor darts. `step`: its darts go so many of its pixels at a time (a ground's dots
+  // every third pixel: 3, so it lands on them again).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; flying?: boolean | ""; source?: ((bands: number) => number[] | null) | null; step?: number }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+
+  // Hovering, facing left: the beak, the head, the body, the forked tail; the wing apart, in
+  // three frames over the same grid. It darts outside its box (`overflow: visible`).
+  const BODY = [
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "......###...#####.............",
+    ".....#####.#####..............",
+    "####.###########..............",
+    ".....############.............",
+    "......############............",
+    ".......###########............",
+    "........##########............",
+    ".........#####.####...........",
+    "..........###....###..........",
+    "..........##.......##.........",
+    "...........#........#........."
+  ]
+  const WINGS = {
+    // Raised behind the head: the bird's drawing as it was first made, and its frame at rest.
+    up: [
+      "..................##..........",
+      ".................####.........",
+      "................#####.........",
+      "...............######.........",
+      "..............######..........",
+      ".............######...........",
+      "............######............"
+    ],
+    // Level, back over the body.
+    level: [
+      "..............................",
+      "..............................",
+      "..............................",
+      "......................###.....",
+      "..................#######.....",
+      "..............#########.......",
+      "............######............"
+    ],
+    // Lowered, sweeping back past the body.
+    down: [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "................###...........",
+      "................#####.........",
+      ".................######.......",
+      "...................######.....",
+      ".....................#####....",
+      ".......................####..."
+    ]
+  }
+  const WIDTH = BODY[0].length
+  const HEIGHT = BODY.length
+  const pixelsOf = (rows: string[]) => rows.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+  const BODY_PIXELS = pixelsOf(BODY)
+  const FRAMES = (Object.keys(WINGS) as (keyof typeof WINGS)[]).map((id) => ({ id, pixels: pixelsOf(WINGS[id]) }))
+
+  // The flight's state lives in this closure, not in the component's store (written every frame).
+  const flight = (() => {
+    const BEATS = ["up", "level", "down", "level"]
+    let frame = 0
+    let timer = 0
+    let last = 0
+    let phase = 0
+    let at = { x: 0, y: 0 }
+    const bird = (): SVGSVGElement | null => $self("svg") as SVGSVGElement | null
+    const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+    // How loud the music is now: its low bands, where its beat is.
+    const loudness = (): number => {
+      const levels = source ? source(8) : null
+      if (!levels || levels.length === 0) return 0.5
+      const low = levels.slice(0, 3)
+      return Math.min(1, Math.max(0, low.reduce((sum, one) => sum + one, 0) / low.length))
+    }
+    const beat = (now: number) => {
+      const node = bird()
+      if (!node) return
+      const seconds = last ? Math.min(0.1, (now - last) / 1000) : 0
+      last = now
+      phase = (phase + seconds * (9 + 6 * loudness())) % 1
+      node.dataset.beat = BEATS[Math.floor(phase * BEATS.length)]
+      frame = requestAnimationFrame(beat)
+    }
+    // Another place in the top of what holds its box, on its own pixels' grid, a jump at least a
+    // sixth of its width away.
+    const dart = () => {
+      const node = bird()
+      const own = node?.parentElement
+      let holder: HTMLElement | null = own ?? null
+      while (holder && getComputedStyle(holder).position === "static") holder = holder.parentElement
+      const area = (holder?.offsetParent as HTMLElement | null) ?? holder?.parentElement ?? null
+      if (node && area) {
+        const box = node.getBoundingClientRect()
+        const room = area.getBoundingClientRect()
+        const home = { left: box.left - at.x, top: box.top - at.y, right: box.right - at.x, bottom: box.bottom - at.y }
+        const pixel = (box.width / WIDTH) * Math.max(1, Math.round(Number(step) || 1))
+        const left = room.left - home.left
+        const right = Math.max(left, room.right - home.right + box.width * 0.2)
+        // Up and down, near its own height: the top of a screen, not the foot of a long page.
+        const top = Math.max(room.top, home.top - box.height * 0.3) - home.top
+        const bottom = Math.max(top, Math.min(room.top + room.height * 0.4 - home.bottom, box.height * 0.6))
+        for (let tries = 0; tries < 6; tries++) {
+          const x = Math.round((left + Math.random() * (right - left)) / pixel) * pixel
+          const y = Math.round((top + Math.random() * (bottom - top)) / pixel) * pixel
+          if (Math.hypot(x - at.x, y - at.y) >= box.width / 6 || tries === 5) {
+            at = { x, y }
+            break
+          }
+        }
+        node.style.transform = `translate(${at.x}px, ${at.y}px)`
+      }
+      timer = window.setTimeout(dart, 10000 + Math.random() * 20000)
+    }
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      frame = 0
+      timer = 0
+      last = 0
+      const node = bird()
+      if (node) delete node.dataset.beat
+    }
+    // `on` is read where it is called, so the line that calls it wakes when `flying` changes.
+    const run = (on: boolean) => {
+      stop()
+      if (!on || still()) return
+      frame = requestAnimationFrame(beat)
+      timer = window.setTimeout(dart, 10000 + Math.random() * 20000)
+    }
+    return { run, stop }
+  })()
+
+  $destroyed(() => flight.stop())
+  $: flight.run(flag(flying))
+</script>
+
+<svg class="hummingbird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :role="label ? 'img' : null" :aria-label="label || null" :aria-hidden="label ? null : 'true'" focusable="false">
+  <rect :each="pixel in BODY_PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+  <g :each="frame in FRAMES" :key="frame.id" :class="`wing wing-${frame.id}`">
+    <rect :each="pixel in frame.pixels" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+  </g>
+</svg>
+
+<style scoped>
+  /* A dart: quick off, slowing into the new place, as a hummingbird stops dead to hover. */
+  .hummingbird { display: block; width: 100%; height: auto; fill: var(--mm-bird); overflow: visible; transition: transform calc(var(--mm-duration-slow) * 1.9) cubic-bezier(.2, .9, .1, 1); }
+  .wing { opacity: 0; }
+  .wing-up { opacity: 1; }
+  /* Flying: the frame shown whole, the others faint, the blur an eye sees. */
+  .hummingbird[data-beat] .wing { opacity: .35; }
+  .hummingbird[data-beat="up"] .wing-up, .hummingbird[data-beat="level"] .wing-level, .hummingbird[data-beat="down"] .wing-down { opacity: 1; }
+</style>

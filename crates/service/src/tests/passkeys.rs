@@ -162,9 +162,22 @@ async fn add_passkey(app: &Router, cookie: &str, device: &mut Authenticator) -> 
         .await;
     assert_eq!(status, StatusCode::OK, "{start}");
     let credential = device.create(&start["options"], SITE);
+    assert!(
+        start["options"]["publicKey"]["user"]["name"]
+            .as_str()
+            .unwrap()
+            .starts_with("jackbird:"),
+        "{start}"
+    );
     call(Method::POST, "/api/me/passkeys")
         .header("cookie", cookie)
-        .json(json!({ "ceremony": start["ceremony"], "name": "Laptop", "credential": credential }))
+        .header("user-agent", "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0")
+        .json(json!({
+            "ceremony": start["ceremony"],
+            "name": "Laptop",
+            "credential": credential,
+            "aaguid": "BADA5566A7AA401FBD9645619A55120D"
+        }))
         .value(app)
         .await
 }
@@ -194,6 +207,12 @@ async fn a_passkey_is_added_and_signs_in_without_an_email() {
     let (_, me) = call(Method::GET, "/api/me").header("cookie", &owner).value(&app).await;
     assert_eq!(me["passkeys"].as_array().unwrap().len(), 1);
     assert!(me["passkeys"][0].get("credential").is_none());
+    // Who keeps it and where it was added, for "My account" to tell them apart.
+    assert_eq!(me["passkeys"][0]["aaguid"], "bada5566-a7aa-401f-bd96-45619a55120d");
+    assert_eq!(
+        me["passkeys"][0]["agent"],
+        "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"
+    );
     // The same device again: refused (`webauthn-rs` checks the excluded credentials).
     let (status, _) = add_passkey(&app, &owner, &mut device).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -303,4 +322,22 @@ async fn a_disabled_person_cannot_sign_in_with_a_passkey_and_passkeys_wait_for_s
         call(Method::POST, "/api/me/passkeys/options").on(&open).await.0,
         StatusCode::CONFLICT
     );
+}
+
+#[test]
+fn a_passkey_is_for_jackbird_and_the_address() {
+    use crate::passkeys::{clean_aaguid, passkey_user};
+    assert_eq!(
+        passkey_user(Some("luis@example.com"), "Luis"),
+        "jackbird:luis@example.com"
+    );
+    assert_eq!(passkey_user(Some(" "), "Luis"), "jackbird:Luis");
+    assert_eq!(passkey_user(None, "Luis"), "jackbird:Luis");
+    assert_eq!(
+        clean_aaguid(Some("fbfc3007-154e-4ecc-8c0b-6e020557d7bd")).as_deref(),
+        Some("fbfc3007-154e-4ecc-8c0b-6e020557d7bd")
+    );
+    assert_eq!(clean_aaguid(Some("00000000000000000000000000000000")), None);
+    assert_eq!(clean_aaguid(Some("not one")), None);
+    assert_eq!(clean_aaguid(None), None);
 }

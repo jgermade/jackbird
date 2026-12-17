@@ -5,6 +5,8 @@
 
 import "../theme/default/fonts.css";
 import "../theme/default/tokens.css";
+// Colibrí's look, Deck's tokens re-pointed under data-look="colibri" (lib/preferences.ts sets it).
+import "../theme/colibri/tokens.css";
 import "../theme/default/content.css";
 import "../theme/default/base.css";
 import { startAccount } from "./lib/account";

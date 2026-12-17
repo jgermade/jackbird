@@ -1,0 +1,148 @@
+<script :setup="{
+  title = '',
+  artist = '',
+  cover = '',
+  chips = [],
+  discs = [],
+  playing = '',
+  paused = false,
+  liked = null,
+  labels = {}
+}: Props" lang="ts">
+  // An album: its cover beside its title (above it on a narrow card; in a sticky column of its own
+  // on a wide one, as Deck's details), its artist and chips (the year, its genres), ♥ and ⋮, then
+  // its discs, each folding its songs ("Disc 1 · 19 songs"); one disc alone shows its songs with no
+  // fold. The song playing is marked as a TrackRow marks it.
+  //
+  //   <AlbumCard title="Kind of Blue" artist="Miles Davis" :chips="['1959', 'Jazz']" :discs="discs"
+  //              :playing="playingId" :paused="paused" :liked="liked" :labels="LABELS"
+  //              @play="play($event.detail)" @like="like()" @more="menu($event.detail)" />
+  //
+  // A disc is `{ label, tracks }` (its label as said, "Disc 1 · 5 songs"); a song `{ id, number,
+  // title, length }`. `playing` is the playing song's id. Events: `play` (a song's id), `playAll`,
+  // `like` (only when `liked` is given), `more` (the ⋮'s native event) and `moreTrack` (`{ id,
+  // event }`). `labels` holds the words for its keys, as `{ play, like, more, moreTrack }`; a
+  // `moreTrack` with `{title}` in it is filled with each song's.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Track = { id: string; number: string | number; title: string; length: string }
+  type Disc = { label: string; tracks: Track[] }
+  type Labels = { play?: string; like?: string; more?: string; moreTrack?: string }
+  type Props = {
+    title?: string
+    artist?: string
+    cover?: string
+    chips?: string[]
+    discs?: Disc[]
+    playing?: string
+    paused?: boolean | ""
+    liked?: boolean | "" | null
+    labels?: Labels
+  }
+
+  const Chip = await import("./chip.html")
+  const Cover = await import("./cover.html")
+  const IconKey = await import("./icon-key.html")
+  const TrackRow = await import("./track-row.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: likes = liked !== null && liked !== undefined
+  $: folds = discs.length > 1
+  // The discs folded, by their place: none at first.
+  let folded: number[] = []
+  const toggle = (at: number) => {
+    folded = folded.includes(at) ? folded.filter((one) => one !== at) : [...folded, at]
+  }
+  const moreTrack = (track: Track, event: Event) => $emit("moreTrack", { id: track.id, event })
+  const trackMore = (track: Track): string => (labels.moreTrack ? labels.moreTrack.replace("{title}", track.title) : "")
+</script>
+
+<article class="album-card" :aria-label="title">
+  <div class="layout">
+    <span class="cover"><Cover :src="cover" :name="title" size="fill" /></span>
+    <div class="who">
+      <h3>{{ title }}</h3>
+      <p class="artist">{{ artist }}</p>
+      <div :if="chips.length > 0" class="chips"><Chip :each="chip in chips" :key="chip">{{ chip }}</Chip></div>
+      <div class="keys">
+        <IconKey :icon="ICONS.play" filled variant="signal" :label="labels.play ?? 'Play'" @click="$emit('playAll')" />
+        <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />
+        <IconKey :icon="ICONS.more" :label="labels.more ?? 'More'" popup="menu" @click="$emit('more', $event.detail)" />
+      </div>
+    </div>
+    <div class="discs">
+      <section :each="(disc, at) in discs" :key="disc.label" class="disc">
+        <button :if="folds" type="button" class="disc-head" :aria-expanded="String(!folded.includes(at))" @click="toggle(at)">
+          <span>{{ disc.label }}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" :class.closed="folded.includes(at)"><path :d="ICONS.down" /></svg>
+        </button>
+        <div :if="!folded.includes(at)" class="tracks">
+          <TrackRow :each="track in disc.tracks" :key="track.id" :number="track.number" :title="track.title" :length="track.length"
+                    :playing="track.id === playing" :paused="flag(paused)" :moreLabel="trackMore(track)"
+                    @play="$emit('play', track.id)" @more="moreTrack(track, $event.detail)" />
+        </div>
+      </section>
+    </div>
+  </div>
+</article>
+
+<style scoped>
+  .album-card {
+    padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim);
+    border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass);
+    backdrop-filter: blur(var(--mm-glass-blur));
+    box-shadow: var(--mm-shadow-md);
+    color: var(--mm-fg);
+    container-type: inline-size;
+  }
+  /* Three widths, by the card's own (container queries: the card is the container, its layout
+     what they change), not the window's:
+     - a phone's, by default: the cover beside the title, the discs under both;
+     - narrow (16rem or less): one above another;
+     - wide (40rem or more, the desktop's details, as Deck's sheet): the cover in a column of its
+       own, kept in view (sticky) while its album's songs scroll past, the title and the discs
+       beside it. */
+  .layout {
+    display: grid;
+    gap: var(--mm-space-4);
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "cover who" "discs discs";
+    align-items: end;
+  }
+  .cover { grid-area: cover; width: 9rem; }
+  .discs { grid-area: discs; display: grid; gap: var(--mm-space-3); min-width: 0; }
+  .who { grid-area: who; display: grid; gap: var(--mm-space-2); min-width: 0; }
+  h3 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-xl); line-height: var(--mm-leading-tight); overflow-wrap: anywhere; }
+  .artist { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-1); }
+  .keys { display: flex; align-items: center; gap: var(--mm-space-1); margin-top: var(--mm-space-1); }
+  .disc { display: grid; gap: var(--mm-space-1); }
+  .disc-head {
+    display: flex; align-items: center; justify-content: space-between; min-height: var(--mm-control-sm);
+    padding: 0 var(--mm-space-3); border: 0; border-radius: var(--mm-radius-md); background: transparent;
+    color: var(--mm-fg-muted); font: var(--mm-weight-bold) var(--mm-text-label) var(--mm-font-label); cursor: pointer;
+  }
+  @media (hover: hover) { .disc-head:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .disc-head:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  .disc-head svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--mm-duration) var(--mm-ease); }
+  .disc-head svg.closed { transform: rotate(-90deg); }
+  .tracks { display: grid; gap: var(--mm-space-1); }
+  @container (max-width: 16rem) {
+    .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "who" "discs"; }
+  }
+  @container (min-width: 40rem) {
+    .layout {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "cover who" "cover discs";
+      align-items: start;
+      column-gap: var(--mm-space-6);
+    }
+    .cover { position: sticky; top: var(--mm-space-4); width: 100%; }
+  }
+</style>
