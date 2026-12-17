@@ -39,7 +39,7 @@
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
   const { activeRoot, clearSelection } = await import("../../lib/workspace")
-  const { SESSION_KEYS, readSession, writeSession } = await import("../../lib/storage")
+  const { SESSION_KEYS, STORAGE_KEYS, readSession, readStored, writeSession, writeStored } = await import("../../lib/storage")
   const { parseViewState } = await import("../../helpers/session")
   const { isDesktop, isPhone } = await import("../../lib/platform")
   // The desktop app on macOS: its title bar is see-through (src-tauri/src/lib.rs), the window's keys
@@ -57,6 +57,62 @@
   // place), or none. The lyrics key opens the details on the lyrics, and turns them back to the
   // details while they show; the song's names open the details as they are.
   let side: "none" | "queue" | "details" = "none"
+  // The asides' widths, dragged by their edges (the owner, 2026-12-17: "haz que los aside se pueda
+  // ajustar el ancho arrastrando por el borde"), or moved with the arrows a rem at a time; a double
+  // click goes back to the first width. Kept for the next visit. While dragging, written straight
+  // on the grid (a custom property), once a frame; stored once let go.
+  const ASIDES = { sidebar: { first: 18, least: 14, most: 32 }, panel: { first: 20, least: 16, most: 36 } } as const
+  type Aside = keyof typeof ASIDES
+  const fit = (which: Aside, rem: number): number => Math.round(Math.min(ASIDES[which].most, Math.max(ASIDES[which].least, rem)) * 4) / 4
+  const keptWidths = (): Record<Aside, number> => {
+    const [sidebar, panel] = (readStored(STORAGE_KEYS.asideWidths) ?? "").split(",").map(Number)
+    return { sidebar: sidebar > 0 ? fit("sidebar", sidebar) : ASIDES.sidebar.first, panel: panel > 0 ? fit("panel", panel) : ASIDES.panel.first }
+  }
+  const widths = keptWidths()
+  const widthsStyle = `--side-w: ${widths.sidebar}rem; --panel-w: ${widths.panel}rem`
+  const resize = (() => {
+    let frame = 0
+    const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const root = () => $self(".colibri-desktop") as HTMLElement | null
+    const show = (which: Aside, width: number) => {
+      widths[which] = width
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => root()?.style.setProperty(which === "sidebar" ? "--side-w" : "--panel-w", `${width}rem`))
+    }
+    const keep = () => writeStored(STORAGE_KEYS.asideWidths, `${widths.sidebar},${widths.panel}`)
+    const start = (event: PointerEvent, which: Aside) => {
+      if (event.button !== 0) return
+      const edge = event.currentTarget as HTMLElement
+      const aside = edge.parentElement!.getBoundingClientRect()
+      const size = rem()
+      edge.setPointerCapture(event.pointerId)
+      edge.classList.add("dragging")
+      event.preventDefault()
+      const move = (moved: PointerEvent) => show(which, fit(which, (which === "sidebar" ? moved.clientX - aside.left : aside.right - moved.clientX) / size))
+      const end = () => {
+        edge.removeEventListener("pointermove", move)
+        edge.classList.remove("dragging")
+        keep()
+      }
+      edge.addEventListener("pointermove", move)
+      edge.addEventListener("pointerup", end, { once: true })
+      edge.addEventListener("pointercancel", end, { once: true })
+    }
+    const key = (event: KeyboardEvent, which: Aside) => {
+      const grow = which === "sidebar" ? 1 : -1
+      const step = { ArrowRight: grow, ArrowLeft: -grow }[event.key]
+      const to = step !== undefined ? widths[which] + step : event.key === "Home" ? ASIDES[which].least : event.key === "End" ? ASIDES[which].most : null
+      if (to === null) return
+      event.preventDefault()
+      show(which, fit(which, to))
+      keep()
+    }
+    const reset = (which: Aside) => {
+      show(which, ASIDES[which].first)
+      keep()
+    }
+    return { start, key, reset }
+  })()
   let lyricsShown = false
   const turn = (to: "queue" | "details") => {
     side = side === to ? "none" : to
@@ -255,7 +311,7 @@
   }
 </script>
 
-<div class="colibri-desktop" :class.side-open="side !== 'none'">
+<div class="colibri-desktop" :class.side-open="side !== 'none'" :style="widthsStyle">
   <aside class="sidebar" :class.mac-window="macWindow" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
     <!-- One line (the owner, 2026-12-16): the window's keys (macOS), the logo (the metal bird), the
          catalogue chosen as a dropdown of the open ones and the ways to open another. -->
@@ -279,6 +335,8 @@
     <div :if="!(split && footed())" class="nest" aria-hidden="true" data-tauri-drag-region>
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
     </div>
+    <div class="edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="t('colibri.resizeSidebar')" :title="t('colibri.resizeSidebar')"
+         @pointerdown="resize.start($event, 'sidebar')" @keydown="resize.key($event, 'sidebar')" @dblclick="resize.reset('sidebar')"></div>
   </aside>
 
   <!-- Files dragged in from outside, dropped on the main area: added to the open catalogue
@@ -316,7 +374,7 @@
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
         <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
         <span :if="playing" class="mm-legend">{{ t("colibri.nowPlaying") }}</span>
-        <QueueRow :if="playing" :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
+        <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
         <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
         <div class="upcoming">
           <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''"
@@ -340,6 +398,8 @@
         </dl>
       </div>
     </div>
+    <div class="edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="t('colibri.resizePanel')" :title="t('colibri.resizePanel')"
+         @pointerdown="resize.start($event, 'panel')" @keydown="resize.key($event, 'panel')" @dblclick="resize.reset('panel')"></div>
   </aside>
 
   <div class="bar">
@@ -358,13 +418,13 @@
   .colibri-desktop {
     position: relative;
     display: grid;
-    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-columns: var(--side-w, 18rem) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: var(--mm-ground);
   }
-  .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr) 20rem; }
+  .colibri-desktop.side-open { grid-template-columns: var(--side-w, 18rem) minmax(0, 1fr) var(--panel-w, 20rem); }
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -413,7 +473,7 @@
   .results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
   .results-field { max-width: 32rem; margin: var(--mm-space-2) 0 var(--mm-space-4); }
   .results-title { margin: 0; color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
-  .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
+  .panel { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
   .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
   .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
   .panel-body { min-height: 0; padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px)) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
@@ -424,6 +484,17 @@
   .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
   .facts dt { color: var(--mm-fg-muted); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
+  /* An aside's edge, dragged to size it: a strip over its border, the line lit while pointed at or
+     dragged. Not under 960px, where the sidebar's width is fixed. */
+  .edge { position: absolute; top: 0; bottom: 0; z-index: 5; width: .5rem; cursor: col-resize; touch-action: none; }
+  /* The sidebar scrolls (and clips): its edge inside it, its line on the border. */
+  .sidebar > .edge { right: 0; }
+  .sidebar > .edge::after { left: auto; right: 0; }
+  .panel > .edge { left: -.25rem; }
+  .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: transparent; transition: background var(--mm-duration) var(--mm-ease); }
+  @media (hover: hover) { .edge:hover::after { background: var(--mm-accent); } }
+  .edge.dragging::after, .edge:focus-visible::after { background: var(--mm-accent); }
+  .edge:focus-visible { outline: none; }
   /* Each in its place, not auto-placed: the panel shares the main area's cell when it floats. */
   .sidebar { grid-area: 1 / 1; }
   .main { grid-area: 1 / 2; }
@@ -433,11 +504,12 @@
   /* Narrower, the panel floats over the main area's right side (the sheet keeps its width under it),
      and under 960px the sidebar narrows. */
   @media (max-width: 1100px) {
-    .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr); }
-    .panel { grid-area: 1 / 2; justify-self: end; z-index: 3; width: min(20rem, 85%); box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .14); }
+    .colibri-desktop.side-open { grid-template-columns: var(--side-w, 18rem) minmax(0, 1fr); }
+    .panel { grid-area: 1 / 2; justify-self: end; z-index: 3; width: min(var(--panel-w, 20rem), 85%); box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .14); }
   }
   @media (max-width: 960px) {
     .colibri-desktop, .colibri-desktop.side-open { grid-template-columns: 15rem minmax(0, 1fr); }
+    .sidebar > .edge { display: none; }
     /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
        name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
     .logo { display: none; }

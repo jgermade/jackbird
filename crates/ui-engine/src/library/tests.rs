@@ -1745,6 +1745,23 @@ fn the_settings_hide_the_songs_and_a_view_groups_them() {
     let root = library.root("r").unwrap();
     assert_eq!(root.view, LibraryView::Albums);
     assert!(root.active_row_key.as_deref().unwrap().starts_with("@album:"));
+    // Its artist: in Albums by artist while Artists is not shown (the default), by the album's
+    // artist there; in Artists once it is shown.
+    library.input(intent(Intent::GoToGroup {
+        track: "A/a.mp3".into(),
+        group: Group::Artist,
+    }));
+    let root = library.root("r").unwrap();
+    assert_eq!(root.view, LibraryView::AlbumsByArtist);
+    assert!(root.active_row_key.as_deref().unwrap().starts_with("@artist:"));
+    library.input(intent(Intent::Prefer(PreferencesChange {
+        shown_views: Some(vec![
+            LibraryView::Files,
+            LibraryView::Artists,
+            LibraryView::AlbumsByArtist,
+        ]),
+        ..PreferencesChange::default()
+    })));
     library.input(intent(Intent::GoToGroup {
         track: "A/a.mp3".into(),
         group: Group::Artist,
@@ -4044,6 +4061,7 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
             .patches
             .contains(&Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }))
     );
+    assert_eq!(library.active_root().unwrap().view, LibraryView::Albums);
 
     // Not offered to a listener: not done.
     sign_in_as(&mut library, "listener");

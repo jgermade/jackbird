@@ -132,6 +132,8 @@ async function console_(method, route, body) {
     await page.getByRole("button", { name: "Open this folder" }).click();
     await page.getByText(/\d+ added, \d+ already there/).waitFor({ timeout: 120000 });
     await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
+    // The source's foot is at the end of Files' list only (2026-12-17).
+    await page.getByRole("tab", { name: "Files", exact: true }).first().click();
     await page.locator(".source-foot, .server-foot").getByText(/320 (tracks|songs)/).first().waitFor({ timeout: 180000 });
 
     // Colibrí, at a phone's size.

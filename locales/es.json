@@ -1030,6 +1030,8 @@
   "message.tagsFailed": "No se pudieron leer las etiquetas de {name}: {reason}.",
   "message.openFailed": "No se pudo abrir la carpeta: {reason}.",
   "colibri.sidebar": "Tu música",
+  "colibri.resizeSidebar": "Arrastra para ensanchar o estrechar la barra lateral",
+  "colibri.resizePanel": "Arrastra para ensanchar o estrechar el panel",
   "colibri.catalogues": "Catálogos",
   "colibri.closeSearch": "Cerrar la búsqueda",
   "colibri.openCatalogue": "Abrir otro catálogo…",

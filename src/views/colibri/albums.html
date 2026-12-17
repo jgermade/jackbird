@@ -268,7 +268,9 @@
   let gridWidth = 0
   let tileHeight = 0
   let gapPx = 16
-  const TILE_LEAST = 9.5
+  // A tile at least 9rem wide, as Deck's grid (album-sheet.html's `.tiles`; the owner, 2026-12-17:
+  // "haz que se vean igual en los dos, como se ve en Deck": Colibrí's 9.5rem made a column fewer).
+  const TILE_LEAST = 9
   const columns = (): number => Math.max(2, Math.floor((gridWidth + gapPx) / (TILE_LEAST * rootPx() + gapPx)))
   const gridRowPx = (): number => {
     const across = columns()

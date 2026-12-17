@@ -19,10 +19,10 @@
   peaks = null
 }: Props" lang="ts">
   // The player bar along the bottom of Colibrí's desktop: on the left the cover, the title over the
-  // artist, ♥ and (`spectrum` given, as the mini player's: `spectrumLook`, `peaks`) the spectrum of
-  // dots, as tall as the cover; in the middle shuffle, previous, play or pause, next and repeat between both
-  // times; the seek bar its top edge, from side to side; on the right the queue, the lyrics, the
-  // volume and full screen. Under 56rem the right side keeps only the queue, and the spectrum goes. Dark in either tone (`data-tone="dark"`), smoked glass over the
+  // artist and ♥; in the middle shuffle, previous, play or pause, next and repeat between both
+  // times; the seek bar its top edge, from side to side; on the right (`spectrum` given, as the mini
+  // player's: `spectrumLook`, `peaks`) the spectrum of dots, as tall as the cover, then the queue,
+  // the lyrics, the volume and full screen. Under 56rem the right side keeps only the queue, and the spectrum goes. Dark in either tone (`data-tone="dark"`), smoked glass over the
   // page, which scrolls under it (the owner, 2026-12-16).
   //
   //   <PlayerBar :title="now.title" :artist="now.artist" :cover="now.cover" :liked="now.liked" :playing="playing"
@@ -100,7 +100,6 @@
       </span>
     </button>
     <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
-    <span :if="spectrum" class="spectrum wide-only"><DotSpectrum :source="spectrum" :active="isPlaying" :bands="24" :rows="12" :look="spectrumLook" :peaks="peaks" /></span>
   </div>
 
   <div class="middle">
@@ -118,6 +117,7 @@
   <span class="seek"><Slider edge :model="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" /></span>
 
   <div class="side">
+    <span :if="spectrum" class="spectrum wide-only"><DotSpectrum :source="spectrum" :active="isPlaying" :bands="24" :rows="12" :look="spectrumLook" :peaks="peaks" /></span>
     <IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" size="sm" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" />
     <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="side === 'queue'" @click="$emit('queue')" />
     <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" :pressed="lyricsOn" @click="$emit('lyrics')" /></span>
@@ -152,9 +152,10 @@
   .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
   .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
 
-  /* The spectrum of dots, the mini player's, at the left part's end, before the transport: as tall
-     as the cover (3rem) and finer, 24 bands of 12 dots, each .25rem (the owner, 2026-12-17). */
-  .spectrum { flex: none; width: 6rem; height: 3rem; margin-left: auto; }
+  /* The spectrum of dots, the mini player's: at the right part's start, left of its keys (the owner,
+     2026-12-17, it was the left part's end); as tall as the cover (3rem) and finer, 24 bands of 12
+     dots, each .25rem. */
+  .spectrum { flex: none; width: 6rem; height: 3rem; margin-right: var(--mm-space-2); }
   .middle { display: grid; gap: var(--mm-space-1); justify-items: center; min-width: 0; }
   .transport { display: flex; align-items: center; gap: var(--mm-space-2); }
   .repeat { position: relative; display: inline-grid; }

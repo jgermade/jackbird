@@ -1030,6 +1030,8 @@
   "message.tagsFailed": "Could not read the tags in {name}: {reason}.",
   "message.openFailed": "Could not open the folder: {reason}.",
   "colibri.sidebar": "Your music",
+  "colibri.resizeSidebar": "Drag to widen or narrow the sidebar",
+  "colibri.resizePanel": "Drag to widen or narrow the panel",
   "colibri.catalogues": "Catalogues",
   "colibri.closeSearch": "Close the search",
   "colibri.openCatalogue": "Open another catalogue…",
