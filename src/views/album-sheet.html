@@ -314,8 +314,6 @@
         <span :each="crumb in crumbs().slice(0, -1)" :key="crumb.key ?? '@top'" class="crumb sep">
           <button type="button" class="crumb-link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
         </span>
-        <!-- One album: no context under the line, so the trail ends with where it is again. -->
-        <span :if="loneAlbum() && crumbs().length > 0" class="crumb sep current" aria-current="location">{{ sheetName() }}</span>
       </nav>
       <!-- What it shows, played (the owner, 2026-11-25): Play all, and its ⋮ (shuffle, play next, add
            to the queue; an artist's picture while it shows an artist). Not in
@@ -327,6 +325,8 @@
       </span>
       <!-- What is shown (the owner, 2026-12-17, as Colibrí's): an artist's picture, the name, how much
            it holds; Play all at its right, under the ⋮ (none over one album: its own ▶ plays it). -->
+      <!-- One album: no context, its name said, not shown (the album's card shows its own). -->
+      <h2 :if="loneAlbum()" class="said" aria-current="location">{{ sheetName() }}</h2>
       <div :if="!loneAlbum()" class="context">
         <img :if="artistPictureSrc()" class="context-picture" :src="artistPictureSrc()" alt="" />
         <div class="context-text">
@@ -548,6 +548,7 @@
   .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-3); min-width: 0; }
   .sheet-head > .crumbs { grid-row: 1; grid-column: 1; }
   .sheet-head > .sheet-actions { grid-row: 1; grid-column: 2; justify-self: end; }
+  .sheet-head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sheet-head > .context { grid-row: 2; grid-column: 1; display: flex; align-items: start; gap: var(--mm-space-3); min-width: 0; }
   .sheet-head > .play { grid-row: 2; grid-column: 2; justify-self: end; align-self: start; }
   .context-picture { flex: none; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px var(--mm-border); }
@@ -564,7 +565,6 @@
   /* Back to the library, on a phone without the songs in the tree: a step of the trail, the first. */
   .crumb-glyph svg { width: 1rem; height: 1rem; }
   .crumb { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; overflow-wrap: anywhere; }
-  .crumb.current { color: var(--mm-fg); font-weight: var(--mm-weight-medium); }
   .crumb.sep::before { content: "›"; color: var(--mm-fg-subtle); }
   .crumb-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .crumb-link:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 2px; }
