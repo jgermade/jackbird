@@ -73,6 +73,11 @@
     openSearch()
   }
   $: asked(search.open)
+  // The veil under the search, or under the queue or the details pulled up: a tap on it closes them.
+  const closeOver = () => {
+    searching = false
+    view = "bar"
+  }
   // A result chosen: the layer goes, the result shown in the panes.
   const shown = () => {
     searching = false
@@ -159,6 +164,7 @@
   <div class="screen">
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" :treeTop="true" /></div>
     <div :else class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
+    <div :if="searching || view !== 'bar'" class="scrim" aria-hidden="true" @click="closeOver()"></div>
     <div :if="searching" class="search" role="search">
       <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"
                    @input="setQuery($event.detail)" @clear="setQuery('')" />
@@ -238,8 +244,15 @@
   .work { --mm-bg: transparent; --mm-sheet: transparent; }
   .work { height: 100%; min-height: 0; }
   .nothing { height: 100%; }
-  /* The search: an opaque layer over the panes (the screen's dots on the ground), the panes kept under it. */
-  .search { position: absolute; z-index: 2; inset: 0; display: grid; align-content: start; gap: var(--mm-space-3); padding: var(--mm-space-2) var(--mm-space-4) calc(var(--mm-space-6) + var(--under-player, 0px)); overflow: auto; overscroll-behavior: contain; background: var(--mm-main), var(--mm-ground); }
+  /* The veil over the panes, under the search and under the queue or the details pulled up (the
+     owner, 2026-12-17): the overlay's shade, faded in; a tap on it closes what is over it. */
+  .scrim { position: absolute; z-index: 1; inset: 0; background: var(--mm-overlay); animation: scrim-in var(--mm-duration) var(--mm-ease); }
+  @keyframes scrim-in { from { opacity: 0; } }
+  /* The search: a panel dropped down from the top over the veil (as a pull down asks for it), its
+     results scrolling in it, the panes under the veil as they were. */
+  .search { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: grid; align-content: start; gap: var(--mm-space-3); max-height: calc(100% - var(--mm-space-8) - var(--under-player, 0px)); padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; border-radius: 0 0 var(--mm-radius-lg) var(--mm-radius-lg); background: var(--mm-surface); box-shadow: var(--mm-shadow-md); animation: search-in var(--mm-duration) var(--mm-ease); }
+  @keyframes search-in { from { transform: translateY(-1.5rem); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .scrim, .search { animation: none; } }
   .foot { position: relative; z-index: 1; display: grid; align-content: end; }
   /* Nothing playing: the player's ground, slim, its search key at the start, clear of the home
      indicator. */
