@@ -532,7 +532,9 @@
   .slot { min-width: 0; }
 
   /* The head: the trail, the scope's name large, its keys. */
-  .head { display: grid; gap: var(--mm-space-2); min-width: 0; }
+  /* Its one column as wide as the sheet (the owner, 2026-12-17): a long trail scrolls in it rather
+     than widening the head and pushing its ends (‹, the keys) out of the screen. */
+  .head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-2); min-width: 0; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
   .line .keys { flex: none; margin-left: auto; }
   .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
