@@ -49,10 +49,11 @@
     width: min(20rem, calc(100vw - 2 * var(--mm-space-4)));
     pointer-events: none;
   }
-  /* Under Deck's top. */
-  .at-top { top: var(--toast-top, var(--mm-space-6)); }
-  /* Over what Colibrí keeps along the bottom: its layouts measure their player and bars and say how
-     tall in --toast-lift (views/colibri/desktop.html, phone.html). */
+  .at-top { top: var(--mm-space-6); }
+  /* At the bottom right in both looks, floating over what is there: under Deck's top they hid the
+     queue's head and read as having pushed it down (the owner, 2026-12-17). Over what Colibrí keeps
+     along the bottom: its layouts measure their player and bars and say how tall in --toast-lift
+     (views/colibri/desktop.html, phone.html). */
   .at-bottom { bottom: calc(var(--toast-lift, var(--mm-space-6)) + env(safe-area-inset-bottom, 0px)); }
   /* All as tall (2.5rem): a word alone as one with its ×. */
   .toast {
