@@ -385,6 +385,12 @@ pub enum Intent {
         /// Its number.
         job: u64,
     },
+    /// Puts back the files the last renaming moved (`RenameView::undo`): a job, ended by
+    /// [`Patch::JobDone`].
+    UndoRename {
+        /// Its number.
+        job: u64,
+    },
     /// Whether an iPod's root can be written (the interface finds it): songs can be dropped on it.
     IpodWritable {
         /// The root.
@@ -1962,6 +1968,9 @@ impl Library {
                 if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
                     self.rename_closed();
                 }
+                if self.renamer.last.as_ref().is_some_and(|last| last.root == root) {
+                    self.renamer.last = None;
+                }
                 if self.deleter.as_ref().is_some_and(|job| job.root == root) {
                     self.delete_closed();
                 }
@@ -2056,6 +2065,7 @@ impl Library {
             Intent::RenamePattern { pattern } => self.rename_pattern(pattern),
             Intent::RenameDirection { direction } => self.rename_direction(direction),
             Intent::RenameTracks { job } => self.rename_tracks(job, requests),
+            Intent::UndoRename { job } => self.undo_rename(job, requests),
             Intent::DeleteTracks { job } => self.delete_tracks(job, requests),
             Intent::IpodWritable { root, writable } => self.ipod_writable(root, writable),
             Intent::DropPatterns {

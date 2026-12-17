@@ -10,7 +10,7 @@ import { RENAME_PRESETS } from "../helpers/rename";
 import { library } from "./library";
 import { followRename } from "./player";
 import { STORAGE_KEYS, readStored } from "./storage";
-import { act, onRenamed, readNames, renameTracks, renaming } from "./ui-engine/library";
+import { act, onRenamed, readNames, renameTracks, renaming, undoRename } from "./ui-engine/library";
 import type { Direction } from "./ui-engine/library-wire";
 
 export { renaming };
@@ -57,6 +57,21 @@ export async function renameSelected(): Promise<boolean> {
   library.saving = true;
   try {
     return (await renameTracks()).ok;
+  } finally {
+    library.saving = false;
+  }
+}
+
+/**
+ * Puts back the files the last renaming moved, each to its name before (the engine's job, as a
+ * renaming's: a name taken since stops it there). Its key is in the renaming's notice. Resolves to
+ * whether it all went.
+ */
+export async function undoRenaming(): Promise<boolean> {
+  if (library.saving || renaming.undo === 0) return false;
+  library.saving = true;
+  try {
+    return (await undoRename()).ok;
   } finally {
     library.saving = false;
   }
