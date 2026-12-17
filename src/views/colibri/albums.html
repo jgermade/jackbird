@@ -250,7 +250,8 @@
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
   // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
-  const loneAlbum = (): boolean => !listing() && !gridShown() && albums().length === 1
+  // Not an artist's page: its Play all stays, one album or more (the owner, 2026-12-17).
+  const loneAlbum = (): boolean => !shownArtist() && !listing() && !gridShown() && albums().length === 1
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
   let gridWidth = 0
   let tileHeight = 0
@@ -544,7 +545,9 @@
      than widening the head and pushing its ends (‹, the keys) out of the screen. */
   .head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-2); min-width: 0; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
-  .line .keys { flex: none; margin-left: auto; }
+  /* Play all and its ⋮ together (the owner, 2026-12-17: "un poco separados"): the ⋮ key's own room
+     around its dots is gap enough. */
+  .line .keys { flex: none; gap: 0; margin-left: auto; }
   .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The trail on one line, the keys kept beside it (the owner, 2026-12-17): its start (‹ and the
      view's glyph) fixed, its steps scrolled sideways where they do not fit; no scroll bar drawn, its
