@@ -23,6 +23,7 @@
   const NavRow = await import("../../../theme/colibri/components/nav-row.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const SourceFoot = await import("./source-foot.html")
+  const PerchedBird = await import("../../../theme/colibri/components/perched-bird.html")
   const Menu = await import("../../../theme/default/components/menu.html")
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
   const { ICONS } = await import("../../../theme/colibri/icons")
@@ -316,6 +317,8 @@
         </template>
       </NavRow>
     </div>
+    <!-- The list's end (the owner, 2026-12-17: "un motivo que indique el final"): the sheet's bird. -->
+    <span :if="navRows().length > 0" class="end" aria-hidden="true"><PerchedBird /></span>
     <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
     <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
   </div>
@@ -341,7 +344,8 @@
   /* Over the foot, a light shadow inside the list's box, at its bottom (the owner, 2026-12-17: in
      place of a faded edge; an inset keeps the boxes' edges): the rows pass under it. */
   /* Room under the last row (the owner, 2026-12-17), clear of the shadow. */
-  .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-5); }
+  .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-8); }
+  .end { display: block; width: 4rem; margin: var(--mm-space-6) auto 0; pointer-events: none; }
   .catalogue:not(.phone):has(.feet) .list { box-shadow: inset 0 -1rem 1rem -1rem color-mix(in srgb, var(--mm-fg) 22%, transparent); }
   .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
   /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
