@@ -389,7 +389,7 @@
             </span>
           </span>
         </nav>
-        <div :if="!shownArtist() && !nothingHere()" class="keys">
+        <div :if="(!shownArtist() || phone) && !nothingHere()" class="keys">
           <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
             <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
@@ -400,10 +400,9 @@
       </div>
       <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
       <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
-                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: phone ? '' : t('lists.shuffleLabel', { name: shownArtist() }) }" :corner="phone"
+                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="!phone"
                   @play="playShown()" @shuffle="shuffleShown()">
-        <Menu :label="t('menu.folder', { title: shownArtist() })" :items="phone ? albumItems : menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })"
-              @select="$event.detail === SHUFFLE_ID ? shuffleShown() : chooseMenu($event.detail)" />
+        <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </ArtistHead>
     </header>
 

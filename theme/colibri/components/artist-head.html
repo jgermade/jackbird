@@ -1,4 +1,4 @@
-<script :setup="{ name = '', picture = '', covers = [], facts = [], liked = null, labels = {}, corner = false }: Props" lang="ts">
+<script :setup="{ name = '', picture = '', covers = [], facts = [], liked = null, labels = {}, keys = true }: Props" lang="ts">
   // The head of an artist's page: their picture (round; their initial without one), "Artist" over
   // their name, what jackbird knows of them as chips (albums, songs, years, genres), and ▶ plays them
   // all, ♥, ⋮. Nothing a streaming service counts (listeners): jackbird has no source for it.
@@ -10,15 +10,14 @@
   // Without a picture, `covers` (their albums' covers) make a round mosaic of up to four; with
   // fewer than two, their initial. Events: `play`, `shuffle` (only with `labels.shuffle`), `like`
   // (only when `liked` is given), `more` (the ⋮'s native event, only with `labels.more`; without
-  // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu). `corner` (a phone's, the
-  // owner, 2026-12-17): ▶ at the head's top right and ⋮ under it, as an album's card; no shuffle key
-  // there (the owner's ⋮ holds it).
+  // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu). `keys` false: none of
+  // them (a phone's, the owner, 2026-12-17: the sheet's Play all and ⋮ over it do the same).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Labels = { eyebrow?: string; play?: string; shuffle?: string; like?: string; more?: string }
-  type Props = { name?: string; picture?: string; covers?: string[]; facts?: string[]; liked?: boolean | "" | null; labels?: Labels; corner?: boolean | "" }
+  type Props = { name?: string; picture?: string; covers?: string[]; facts?: string[]; liked?: boolean | "" | null; labels?: Labels; keys?: boolean | "" }
 
   const Chip = await import("./chip.html")
   const Cover = await import("./cover.html")
@@ -31,14 +30,14 @@
   $: tiles = !picture && covers.length >= 2 ? [0, 1, 2, 3].map((at) => covers[(at === 3 && covers.length === 2 ? 0 : at === 2 && covers.length === 2 ? 1 : at) % covers.length]) : []
 </script>
 
-<header class="artist-head" :class.corner="flag(corner)">
+<header class="artist-head">
   <span :if="tiles.length > 0" class="mosaic" aria-hidden="true"><img :each="(tile, at) in tiles" :key="at" :src="tile" alt="" draggable="false" /></span>
   <span :else class="pic"><Cover :src="picture" :name="name" size="fill" round /></span>
   <div class="who">
     <span :if="labels.eyebrow" class="eyebrow">{{ labels.eyebrow }}</span>
     <h2>{{ name }}</h2>
     <div :if="facts.length > 0" class="facts"><Chip :each="fact in facts" :key="fact">{{ fact }}</Chip></div>
-    <div :if="!flag(corner)" class="keys">
+    <div :if="keys !== false && keys !== 'false'" class="keys">
       <IconKey :icon="ICONS.play" filled variant="signal" size="lg" :label="labels.play ?? 'Play all'" @click="$emit('play')" />
       <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />
       <IconKey :if="labels.shuffle" :icon="ICONS.shuffle" :label="labels.shuffle" @click="$emit('shuffle')" />
@@ -46,19 +45,11 @@
       <span :else class="slot"><slot></slot></span>
     </div>
   </div>
-  <div :if="flag(corner)" class="corner-keys">
-    <IconKey :icon="ICONS.play" filled variant="signal" :label="labels.play ?? 'Play all'" @click="$emit('play')" />
-    <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />
-    <IconKey :if="labels.more" :icon="ICONS.more" :label="labels.more" popup="menu" @click="$emit('more', $event.detail)" />
-    <span :else class="slot"><slot></slot></span>
-  </div>
 </header>
 
 <style scoped>
   .artist-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--mm-space-5); color: var(--mm-fg); }
   .slot { display: contents; }
-  .artist-head.corner { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .corner-keys { align-self: start; display: grid; justify-items: center; gap: var(--mm-space-1); }
   .mosaic, .pic { width: var(--artist-side, 9rem); }
   .pic { display: block; }
   .mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); box-shadow: var(--mm-shadow-md); }
