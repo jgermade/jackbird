@@ -402,7 +402,7 @@
       </div>
       <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
       <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
-                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="!phone"
+                  :labels="{ eyebrow: phone ? '' : t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="!phone"
                   @play="playShown()" @shuffle="shuffleShown()">
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
       </ArtistHead>
