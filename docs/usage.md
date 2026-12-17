@@ -253,7 +253,9 @@ bar at the bottom: the gear, the transport keys, then the list key.
 
 Playing a track queues its folder (or the albums on the right) from that track. The queue can hold
 tracks of every open folder. The list key opens it, and closes it again; it stays down while the
-queue is open. On a computer the queue is a dialog; on a phone, a panel over the library that
+queue is open. On a computer the queue is a panel on the right of Details (its left edge drags
+to widen it; × closes it), and songs dragged from the library or Details (a row, an album's
+track, an album's cover) and dropped on it are added at its end; on a phone, a panel over the library that
 leaves the bottom bar in view and in use, its gear turned into **Clear upcoming** while the queue
 is open.
 

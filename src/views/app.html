@@ -12,7 +12,6 @@
   const Faceplate = await import("./faceplate.html")
   const Workspace = await import("./workspace.html")
   const SelectionDialog = await import("./selection-dialog.html")
-  const QueueDialog = await import("./queue-dialog.html")
   const PlaylistDialog = await import("./playlist-dialog.html")
   const ReplaceQueueDialog = await import("./replace-queue-dialog.html")
   const PreferencesDialog = await import("./preferences-dialog.html")
@@ -152,7 +151,6 @@
   <div :if="!colibri" class="body" :class.gone="small"><Workspace /></div>
   <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip' && !colibri" /><ColibriCompact :if="compact.mode === 'pip' && colibri && ColibriCompact" /></div>
   <SelectionDialog />
-  <QueueDialog />
   <ReplaceQueueDialog />
   <CopyDialog />
   <PlaylistDialog />

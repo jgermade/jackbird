@@ -520,6 +520,13 @@ pub enum Intent {
         /// Its id.
         id: String,
     },
+    /// What a row, a track, an album or a list stands for, dropped on the queue (the owner,
+    /// 2026-12-17: "haz que se puedan arrastrar pistas desde biblioteca/detalles"): added at its
+    /// end, as its menu's "Add to queue" (a selected track: the selection).
+    DropOnQueue {
+        /// What was dragged.
+        target: MenuFor,
+    },
     /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
     /// [`Patch::JobDone`].
     DeleteTracks {
@@ -2098,6 +2105,10 @@ impl Library {
                 self.events.push(Patch::Menu { items });
             }
             Intent::ChooseMenu { id } => self.choose_menu(&id, requests),
+            Intent::DropOnQueue { target } => {
+                self.open_menu(target, MenuFacts::default());
+                self.choose_menu("queue", requests);
+            }
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),
             Intent::CreatePlaylist {

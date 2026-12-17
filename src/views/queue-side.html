@@ -1,0 +1,168 @@
+<script :setup lang="ts">
+  // The queue on a computer, in Deck: a panel at the right of Details (the owner, 2026-12-17: "en
+  // Colibrí desktop me gusta como se ve la cola como un panel a la derecha de detalles, ponlo igual
+  // en Deck"), opened and closed by the faceplate's list key, in place of the dialog it was. Its
+  // head says where the queue comes from, with the queue's menu (lib/queue-menu.ts) and ×; the
+  // queue's list (QueueList) fills the rest. Songs dragged from the library or Details are dropped
+  // on it, at the queue's end (lib/queue-drop.ts). Its width is dragged by its left edge, or moved
+  // with the arrows a rem at a time; a double click goes back to the first; kept for the next visit.
+  // The phones keep their panel over the panes (QueuePanel).
+
+  const Key = await import("../../theme/default/components/key.html")
+  const Menu = await import("../../theme/default/components/menu.html")
+  const QueueList = await import("./queue-list.html")
+
+  const { t } = await import("../lib/i18n")
+  const { queueEntries, queueEyebrow, queueTitle } = await import("../lib/player")
+  const { onQueueMenu, queueMenu } = await import("../lib/queue-menu")
+  const { carriesSongs, dropSongs } = await import("../lib/queue-drop")
+  const { STORAGE_KEYS, readStored, writeStored } = await import("../lib/storage")
+  const { ui } = await import("../lib/ui")
+
+  // Its width: the first, the least and the most, in rem.
+  const WIDTH = { first: 22, least: 16, most: 36 } as const
+  const fit = (rem: number): number => Math.round(Math.min(WIDTH.most, Math.max(WIDTH.least, rem)) * 4) / 4
+  const kept = Number(readStored(STORAGE_KEYS.queueWidth))
+  let width = kept > 0 ? fit(kept) : WIDTH.first
+  // While dragging, written straight on the panel once a frame; stored once let go.
+  const resize = (() => {
+    let frame = 0
+    const panel = () => $self(".queue-side") as HTMLElement | null
+    const show = (to: number) => {
+      width = to
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => panel()?.style.setProperty("--queue-w", `${to}rem`))
+    }
+    const keep = () => writeStored(STORAGE_KEYS.queueWidth, String(width))
+    const start = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      const edge = event.currentTarget as HTMLElement
+      const right = panel()?.getBoundingClientRect().right ?? 0
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      edge.setPointerCapture(event.pointerId)
+      edge.classList.add("dragging")
+      event.preventDefault()
+      const move = (moved: PointerEvent) => show(fit((right - moved.clientX) / rem))
+      const end = () => {
+        edge.removeEventListener("pointermove", move)
+        edge.classList.remove("dragging")
+        keep()
+      }
+      edge.addEventListener("pointermove", move)
+      edge.addEventListener("pointerup", end, { once: true })
+      edge.addEventListener("pointercancel", end, { once: true })
+    }
+    const key = (event: KeyboardEvent) => {
+      const step = ({ ArrowLeft: 1, ArrowRight: -1 } as Record<string, number>)[event.key]
+      const to = step !== undefined ? width + step : event.key === "Home" ? WIDTH.least : event.key === "End" ? WIDTH.most : null
+      if (to === null) return
+      event.preventDefault()
+      show(fit(to))
+      keep()
+    }
+    const reset = () => {
+      show(WIDTH.first)
+      keep()
+    }
+    return { start, key, reset }
+  })()
+
+  // Songs dragged over it: taken, and it says so.
+  let over = false
+  const dragOver = (event: DragEvent) => {
+    if (!carriesSongs(event)) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
+    over = true
+  }
+  const dragLeave = (event: DragEvent) => {
+    const into = event.relatedTarget as Node | null
+    if (!into || !(event.currentTarget as HTMLElement).contains(into)) over = false
+  }
+  const drop = (event: DragEvent) => {
+    over = false
+    dropSongs(event)
+  }
+  const empty = (): boolean => queueEntries.value.data.length === 0
+</script>
+
+<aside class="queue-side" :class.over="over" :style="`--queue-w: ${width}rem`" :aria-label="t('queue.title')"
+       @dragover="dragOver($event)" @dragleave="dragLeave($event)" @drop="drop($event)">
+  <header class="head">
+    <div class="heading">
+      <span class="mm-legend">{{ queueEyebrow() }}</span>
+      <h2 class="title">{{ queueTitle() }}</h2>
+    </div>
+    <span class="keys">
+      <Menu size="sm" variant="ghost" :label="t('queue.menu')" :items="queueMenu()" @select="onQueueMenu($event.detail)">
+        <template :slot.icon>
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h5.5M11 11.5l1.75 1.75 1.75-1.75" /></svg>
+        </template>
+      </Menu>
+      <Key size="sm" variant="ghost" square :label="t('queue.closePanel')" :title="t('queue.closePanel')" @click="ui.queueOpen = false">
+        <svg class="icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      </Key>
+    </span>
+  </header>
+  <div class="body">
+    <div :if="empty()" class="empty">
+      <p>{{ t("queue.empty") }}</p>
+      <p class="drop-hint">{{ t("queue.dropHere") }}</p>
+    </div>
+    <QueueList :else />
+  </div>
+  <div class="edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="t('queue.resize')" :title="t('queue.resize')"
+       :aria-valuenow="String(width)" :aria-valuemin="String(WIDTH.least)" :aria-valuemax="String(WIDTH.most)"
+       @pointerdown="resize.start($event)" @keydown="resize.key($event)" @dblclick="resize.reset()"></div>
+</aside>
+
+<style scoped>
+  .queue-side {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: var(--queue-w);
+    min-height: 0;
+    border-left: var(--mm-border-width) solid var(--mm-border);
+    background: var(--mm-surface);
+    color: var(--mm-fg);
+    transition: box-shadow var(--mm-duration) var(--mm-ease);
+  }
+  /* Songs held over it: its edge lit, inside. */
+  .queue-side.over { box-shadow: inset 0 0 0 2px var(--mm-accent); }
+  .head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mm-space-3);
+    padding: var(--mm-space-3) var(--mm-space-2) var(--mm-space-3) var(--mm-space-4);
+    border-bottom: var(--mm-border-width) solid var(--mm-border);
+    background: linear-gradient(var(--mm-chassis-hi), var(--mm-chassis));
+  }
+  .heading { display: grid; gap: var(--mm-space-1); min-width: 0; }
+  .title {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--mm-font-label);
+    font-stretch: var(--mm-stretch-heading);
+    font-weight: 700;
+    font-size: var(--mm-text-lg);
+    line-height: var(--mm-leading-tight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .keys { display: flex; flex: none; align-items: center; gap: var(--mm-space-1); }
+  .icon { width: .875rem; height: .875rem; }
+  .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* Nothing in it: what to do, where the songs would be. */
+  .empty { display: grid; gap: var(--mm-space-1); padding: var(--mm-space-4); }
+  .empty p { margin: 0; }
+  .drop-hint { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  /* Its left edge: dragged to widen or narrow it; lit while pointed at, dragged or focused. */
+  .edge { position: absolute; top: 0; bottom: 0; left: -.25rem; z-index: 5; width: .5rem; cursor: col-resize; touch-action: none; }
+  .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: transparent; transition: background var(--mm-duration) var(--mm-ease); }
+  @media (hover: hover) { .edge:hover::after { background: var(--mm-accent); } }
+  .edge.dragging::after, .edge:focus-visible::after { background: var(--mm-accent); }
+  .edge:focus-visible { outline: none; }
+</style>

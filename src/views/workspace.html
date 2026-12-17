@@ -29,6 +29,7 @@
   const SourcesPanel = await import("./sources-panel.html")
   const DropZone = await import("./drop-zone.html")
   const SelectionFloat = await import("./selection-float.html")
+  const QueueSide = await import("./queue-side.html")
   const SearchPanel = await import("./search-panel.html")
   const Reel = await import("./look-busy.html")
   const Choice = await import("./look-choice.html")
@@ -139,7 +140,9 @@
   // The library's width as chosen (in rem), within the room: at least 16rem, leaving the sheet at
   // least 20rem (src/helpers/split.ts keeps the same bounds).
   const splitAt = (width: number): string => `clamp(16rem, ${width}rem, calc(100% - 20rem))`
-  const splitColumns = (width: number): string => `${splitAt(width)} minmax(0, 1fr)`
+  // Deck's queue on a computer: a third column, at the right of Details (views/queue-side.html).
+  const queueBeside = (): boolean => !narrow && !sourceTabs && !tree && ui.queueOpen
+  const splitColumns = (width: number): string => `${splitAt(width)} minmax(0, 1fr)${queueBeside() ? " auto" : ""}`
   const splitterLeft = (width: number): string => `calc(${splitAt(width)} - .625rem)`
   let splitting = false
   const split = (() => {
@@ -304,6 +307,7 @@
          @dragenter="dragEntered($event)" @dragover="dragMoved($event)" @dragleave="dragExited($event)" @drop="dropped($event)">
       <div class="pane tree-pane" :class.own="!!tree"><Tree :if="tree" :phone="true" :top="treeTop" /><Library :else /></div>
       <div class="pane sheet-pane"><Sheet /></div>
+      <QueueSide :if="queueBeside()" />
       <!-- The separator between them, wider screens only: drag it, or move it with its keys. -->
       <div :if="!narrow" class="splitter" :class.dragging="splitting" :style="`left: ${splitterLeft(splitWidth)}`" role="separator" tabindex="0"
            aria-orientation="vertical" :aria-label="t('workspace.split')"

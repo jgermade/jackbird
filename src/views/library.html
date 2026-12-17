@@ -29,6 +29,9 @@
   const { ui } = await import("../lib/ui")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
   const { chooseMenu, menuItems, openMenu } = await import("../lib/menus")
+  // A row of songs dragged to the queue (lib/queue-drop.ts): on a computer.
+  const { dragSongs } = await import("../lib/queue-drop")
+  const drags = (row: Row): boolean => !phone && (row.kind === "album" || !!row.trackId || !!row.playlist)
   const { rescanRoot } = await import("../lib/roots")
   const {
     activeRoot,
@@ -429,6 +432,8 @@
              :muted="!!row.missing"
              :loading="!!row.pending"
              no-toggle
+             :drags="drags(row)"
+             @drag="dragSongs($event.detail, { type: 'row', key: row.key })"
              @select="open(row, $event.detail)"
              @pick="pick(row, $event.detail)">
       <template :slot.action>

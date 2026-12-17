@@ -20,6 +20,8 @@ export const STORAGE_KEYS = {
   splitWidth: "jackbird.splitWidth",
   /** Colibrí's desktop asides' widths, in rem, as dragged by their edges: "sidebar,panel" (views/colibri/desktop.html). */
   asideWidths: "jackbird.asideWidths",
+  /** Deck's queue panel's width, in rem, as dragged by its edge (views/queue-side.html). */
+  queueWidth: "jackbird.queueWidth",
   /** The compact mode's state (src/helpers/compact.ts): whether it was on, its place, "on top". */
   compact: "jackbird.compact",
   /** Before 2026-11-23, whether the library's tree showed the songs, in every view: what the two below start from. */

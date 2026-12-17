@@ -24,7 +24,8 @@
   cover = null,
   framed = false,
   round = false,
-  holdsPlaying = false
+  holdsPlaying = false,
+  drags = false
 }: Props" lang="ts">
   // One row of the library tree: a folder or a track. It is a `treeitem`;
   // the tree around it owns focus and the arrow keys, which reach it as
@@ -95,6 +96,8 @@
     framed?: boolean | ""
     /** A folder that holds the track playing: its name in the accent, as the track's. */
     holdsPlaying?: boolean | ""
+    /** Dragged (a mouse's or a pen's), the row emits `drag` with the native `dragstart`. */
+    drags?: boolean | ""
     /** The picture (or its frame) round: an artist's. */
     round?: boolean | ""
   }
@@ -143,6 +146,8 @@
      :aria-selected="String(flag(chosen))"
      :tabindex="flag(focusable) ? 0 : -1"
      :style="`--depth: ${level}; --indent: ${isFolder ? level : Math.max(0, level - 1)}` + (Number(height) > 0 ? `; height: ${Number(height)}rem; height: round(${Number(height)}rem, 2px); min-height: 0` : '')"
+     :draggable="flag(drags) ? 'true' : null"
+     @dragstart="$emit('drag', $event)"
      @click="$emit('select', $event)"
      @dblclick="$emit('activate', $event)">
   <span class="icon" :class.pick="isPickable" :class.toggle="toggles" :class.frame="roomy && !covered" @click="onGlyph($event)">

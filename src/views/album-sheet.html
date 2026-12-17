@@ -23,6 +23,8 @@
   // An album's tracks, in the order they play (disc by disc), for its menu.
   const albumOf = (album: { title: string; discs: { tracks: Track[] }[] }) => ({ title: album.title, trackIds: album.discs.flatMap((disc) => disc.tracks.map((track) => track.id)) })
   const albumMenuFor = (album: { title: string; discs: { tracks: Track[] }[] }) => ({ type: 'album' as const, title: album.title, tracks: albumOf(album).trackIds })
+  // A track, a list's entry or an album's cover dragged to the queue (lib/queue-drop.ts): on a computer.
+  const { dragSongs } = await import("../lib/queue-drop")
   const { openFolder } = await import("../lib/roots")
   const { artistName, artistOfKey } = await import("../helpers/views")
   const { codecFamily, codecLabel } = await import("../helpers/formats")
@@ -373,6 +375,8 @@
                     :data-playing="String(!!entry.trackId && entry.trackId === playingId())"
                     :data-track="entry.trackId ?? null"
                     :class.found="!!entry.trackId && entry.trackId === found"
+                    :draggable="!phone && !entry.missing && entry.trackId ? 'true' : null"
+                    @dragstart="entry.trackId ? dragSongs($event, { type: 'track', track: entry.trackId }) : null"
                     @click="playEntry(list, entry.trackId, $event)"
                     @keydown="entryKey(list, entry.trackId, $event)">
                   <td class="pick-cell" @click="entry.missing ? null : pickCell(trackOf(entry.trackId), $event)">
@@ -433,8 +437,8 @@
       <!-- An album near the view drawn; the others an empty box as tall as they would be (`near`). -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="near(at) ? null : `height: ${boxHeight(album)}px`">
       <article :if="near(at)" class="album">
-        <div class="cover">
-          <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" :alt="t('album.coverOf', { title: album.title })" />
+        <div class="cover" :draggable="phone ? null : 'true'" @dragstart="dragSongs($event, albumMenuFor(album))">
+          <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" :alt="t('album.coverOf', { title: album.title })" draggable="false" />
           <div :else class="no-cover" aria-hidden="true">
             <span class="band"><Stripes variant="band" /></span>
           </div>
@@ -481,6 +485,8 @@
                       :data-playing="String(track.id === playingId())"
                       :data-track="track.id"
                       :class.found="track.id === found"
+                      :draggable="phone ? null : 'true'"
+                      @dragstart="dragSongs($event, { type: 'track', track: track.id })"
                       @click="play(track, $event)"
                       @keydown="onKey(track, $event)">
                     <td class="pick-cell" @click="pickCell(track, $event)"><span class="pick-box numbered"><SelectBox :chosen="isChosen(track)" :number="numberAt(track, at)" @pick="pick(track, $event.detail)" /></span></td>
