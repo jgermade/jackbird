@@ -200,14 +200,3 @@
   --mm-bird-rest: #2b2c2e;
   --mm-overlay: rgba(0, 0, 0, .5);
 }
-
-/* A scrolled list's faded edges (views/colibri/catalogue-list.html, the desktop's tree): how far each
-   edge fades, driven by the list's scroll (none at an end it has reached). */
-@property --above { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --below { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes list-edges {
-  0% { --above: 0px; --below: 1.5rem; }
-  4% { --above: 1.5rem; }
-  96% { --below: 1.5rem; }
-  100% { --above: 1.5rem; --below: 0px; }
-}

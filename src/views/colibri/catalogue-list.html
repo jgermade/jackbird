@@ -338,21 +338,15 @@
   .views { display: flex; align-items: center; gap: var(--mm-space-2); }
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
-  /* A row half under an edge does not read as cut (the owner, 2026-12-17: "arregla lo que se ve
-     cortado"): the list fades out at an edge with more past it (a scroll-driven animation; with
-     nothing to scroll, or where unsupported, no fade). */
-  @supports (animation-timeline: scroll()) {
-    .tree-list {
-      mask-image: linear-gradient(to bottom, transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
-      animation: list-edges linear both;
-      animation-timeline: scroll(self);
-    }
-  }
+  /* Over the foot, a light shadow inside the list's box, at its bottom (the owner, 2026-12-17: in
+     place of a faded edge; an inset keeps the boxes' edges): the rows pass under it. */
+  .catalogue:not(.phone):has(.feet) .list { box-shadow: inset 0 -1rem 1rem -1rem color-mix(in srgb, var(--mm-fg) 22%, transparent); }
   .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
   /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
      under a line, its row compact (the owner, 2026-12-17). */
   .catalogue:not(.phone) .feet {
-    margin: 0 calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
+    /* Its top on the list's bottom (no gap between them: the list's shadow lies on its line). */
+    margin: calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
     padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
     border-top: var(--mm-border-width) solid var(--mm-glass-rim);
     background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
