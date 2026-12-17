@@ -97,6 +97,9 @@
   --mm-bar: linear-gradient(180deg, #ffffff 0%, #f0f0f0 100%);
   --mm-chip: #d1d1d1;
   --mm-bird: #d3d3d3;
+  /* The bird at rest at a list's end: darker than the ground, as the dark tone's bird is (the owner,
+     2026-12-17: the light one too faint there, above all on a phone's lighter ground). */
+  --mm-bird-rest: #aeb0b0;
   --mm-overlay: rgba(40, 40, 42, .35);
 
   /* Type: labels and headings in Archivo at its normal width, as written; the body in Plex Sans. */
@@ -194,5 +197,6 @@
   --mm-bar: linear-gradient(180deg, #2c2d2f 0%, #232426 100%);
   --mm-chip: #3a3b3e;
   --mm-bird: #2b2c2e;
+  --mm-bird-rest: #2b2c2e;
   --mm-overlay: rgba(0, 0, 0, .5);
 }

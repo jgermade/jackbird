@@ -1,0 +1,45 @@
+<script :setup="{}: Props" lang="ts">
+  // The end of a list (the owner, 2026-12-17: "en ese hueco pondría algún motivo que indique que has
+  // llegado al final, ilustración sin texto"): the hummingbird at rest, perched on a twig, its tail
+  // hanging past it. Square pixels as the hovering one's (hummingbird.html), in the `--mm-bird`
+  // token, faint on the ground; decorative (aria-hidden), no words.
+  //
+  //   <span class="end"><PerchedBird /></span>
+  //
+  // It fills its box's width and keeps its shape (25 by 15 pixels).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = Record<string, never>
+
+  // Facing left, the beak level, the eye a pixel left out; the twig under its feet, a leaf at its left.
+  const ROWS = [
+    "..........####...........",
+    ".........######..........",
+    ".########.####...........",
+    ".........#######.........",
+    "..........#######........",
+    "..........########.......",
+    "...........########......",
+    "...........#########.....",
+    "............########.....",
+    ".............######......",
+    "..............#.#.##.....",
+    "######################...",
+    "......#............##....",
+    ".....##.............##...",
+    ".....................#..."
+  ]
+  const WIDTH = ROWS[0].length
+  const HEIGHT = ROWS.length
+  const PIXELS = ROWS.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+</script>
+
+<svg class="perched-bird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" aria-hidden="true" focusable="false">
+  <rect :each="pixel in PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+</svg>
+
+<style scoped>
+  .perched-bird { display: block; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
+</style>

@@ -265,7 +265,6 @@
   "lists.byKey": "Por tonalidad",
   "lists.unclassified": "Sin clasificar aún",
   "lists.play": "Reproducir",
-  "lists.playAll": "Reproducir todo",
   "lists.shuffle": "Aleatorio",
   "lists.playLabel": "Reproducir {name}",
   "lists.shuffleLabel": "Reproducir {name} en aleatorio",
@@ -1095,5 +1094,9 @@
   "colibri.emptyViewBody": "Esta vista, o esta carpeta, no tiene canciones.",
   "colibri.wholeCatalogue": "Ver todo el catálogo",
   "colibri.asList": "Ver en lista",
-  "colibri.playAllShort": "Todo"
+  "lists.playAllShort": "Todo",
+  "views.listsCount.one": "{count} lista",
+  "views.listsCount.other": "{count} listas",
+  "views.artistsCount.one": "{count} artista",
+  "views.artistsCount.other": "{count} artistas"
 }
