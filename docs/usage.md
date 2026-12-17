@@ -320,9 +320,10 @@ all of them (the whole album, when it has one disc), or deselects them when they
 a dash when only some are. Moving through the library, or playing, leaves the selection as
 it is, so tracks from several folders can be selected together. **Escape** clears it.
 
-While tracks are selected, the right end of the tab bar shows a key with their number (✎ "3 tracks
-selected"; on a phone, the number alone), and a × that clears the selection. The key opens the
-selection's dialog, whose tabs are, each marked on top with its colour:
+While tracks are selected, a plate floats over the bottom of the library with their number ("3
+tracks selected"), an **Edit** key and a × that clears the selection. **Edit** opens the
+selection's dialog; once it saves or renames, the selection is let go (closed without changes, it
+stays). Its tabs are, each marked on top with its colour:
 
 - **Info** (green): each file's relative path, name and size, its full checksum, its audio checksum
   (without the ID3 tag) and when it was last verified; for several tracks, the totals and the list.

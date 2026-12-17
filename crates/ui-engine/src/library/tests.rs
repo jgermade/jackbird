@@ -2789,6 +2789,8 @@ fn the_form_is_merged_into_each_track_and_the_dialog_closes_when_saved() {
     let output = done(&mut library, write, Outcome::Finished);
     assert_eq!(job_done(&output), Some((5, true, false)));
     assert!(!dialog(&output).unwrap().open, "closed once saved");
+    // The selection let go once saved (2026-12-17), not when the dialog opened.
+    assert!(root_view(&output).unwrap().selected.is_empty());
 
     // One track: its BPM goes into the form.
     library.input(intent(Intent::ClearSelection));
@@ -2912,6 +2914,8 @@ fn the_rename_tab_plans_while_it_shows_and_renames_one_file_at_a_time() {
     assert_eq!(job_done(&output), Some((3, true, false)));
     assert_eq!(notice(&output).unwrap().info, Some(Text::counted("message.renamed", 2)));
     assert!(!dialog(&output).unwrap().open, "closed once renamed");
+    // The selection let go once renamed (2026-12-17).
+    assert!(root_view(&output).unwrap().selected.is_empty());
     assert!(!library.busy());
 }
 

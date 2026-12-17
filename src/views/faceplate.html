@@ -4,8 +4,8 @@
   // (DeckKeys: transport, back to the list playing, preferences; on phones
   // they go to the footer, and Details' trail goes back to the library), and the open roots as
   // tabs, then the keys that add a folder and songs to the family library (all of them scrolling
-  // sideways together, the open tab kept in view) and, while tracks are
-  // selected, the selection's key: it opens the selection's dialog on Edit. A view: it reads the
+  // sideways together, the open tab kept in view); the selection floats over the library
+  // (views/selection-float.html, 2026-12-17). A view: it reads the
   // lib/ stores and calls lib/ actions, and draws with theme components. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (step 4).
 
@@ -18,7 +18,7 @@
   const { isDesktop, isEmbed, isPhone } = await import("../lib/platform")
   // The desktop app on macOS: its window's keys sit on the faceplate's top left (src-tauri/src/lib.rs).
   const macWindow: boolean = isDesktop && !isPhone && /Mac/.test(navigator.userAgent)
-  const { t, tn } = await import("../lib/i18n")
+  const { t } = await import("../lib/i18n")
   const { can } = await import("../lib/account")
   const { addTarget, importing, openImport } = await import("../lib/importing")
   const { search, toggleSearch } = await import("../lib/search")
@@ -28,8 +28,6 @@
   // Something to add: a folder, a server, or someone's music shared with one (SH-D6, a listener's too).
   const canAdd = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
   const sourceTabs = () => tabsHere().map((tab) => ({ id: tab, label: tabLabel(tab) }))
-  const { openSelection } = await import("../lib/editor")
-  const { activeRoot, clearSelection } = await import("../lib/workspace")
   // The display's spectrum: 24 bands above 640px, 12 below.
   const { watchMedia } = await import("../lib/media")
   // Followed as the window is resized (lib/media.ts).
@@ -42,9 +40,6 @@
   // On a computer the key reads "+ Folder" once a root is open; on a phone, the + alone.
   // Once a folder is open, the key is "+" alone (its label says what it adds): a folder, a server, an iPod.
   $: folderText = library.loading ? t("picker.scanning") : hasRoots ? "" : t("picker.openLibrary")
-
-  // Read through a function: the active root is boxed (see Opaque in lib/workspace.ts).
-  const selectedCount = (): number => activeRoot.value.data?.selectedTrackIds.length ?? 0
 
   // A server's library (one's own music, music shared with one): the server's glyph before its
   // name, as Preferences' Server tab has it; an iPod: its own, as its foot has it (ipod-foot.html);
@@ -112,16 +107,6 @@
       <Key :if="library.activeRootId" size="sm" square :pressed="search.open" :label="t('search.open')" :title="t('search.openKeys')" @click="toggleSearch()">
         <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.75" /><path d="M10.5 10.5 14 14" /></svg>
       </Key>
-      <span :if="selectedCount() > 0" class="selection">
-        <Key size="sm" variant="primary" :label="tn('selection.open', selectedCount())" :title="tn('selection.open', selectedCount())" @click="openSelection('edit')">
-          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2.9 13.1 6.4 5.85 13.65H2.35v-3.5L9.6 2.9z" /><path d="M8.35 4.15 11.85 7.65" stroke-linecap="round" /></svg>
-          <span class="count-wide">{{ tn("selection.count", selectedCount()) }}</span>
-          <span class="count-narrow">{{ selectedCount() }}</span>
-        </Key>
-        <Key size="sm" variant="ghost" square :label="t('actions.clearSelection')" :title="t('actions.clearSelection')" @click="clearSelection()">
-          <svg class="icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-        </Key>
-      </span>
     </template>
   </Tabs>
 </header>
@@ -180,12 +165,10 @@
   .plus { width: .625rem; height: .625rem; }
   /* While no root is open, opening one is the thing to do: its glyph is printed in orange. */
   .icon.signal { color: var(--mm-accent-ink); }
-  .selection { display: flex; align-items: center; gap: var(--mm-space-1); }
 
   @media (min-width: 901px) and (max-width: 1024px) {
     .wordmark { display: none; }
   }
-  .count-narrow { display: none; }
   /* On macOS the window's keys sit over the wordmark: it goes a little lower, out of their way. */
   .mac-window .wordmark { top: .5rem; }
   /* Narrower, the display or the wordmark's row is at the top: the faceplate keeps a strip over
@@ -216,14 +199,11 @@
     .wordmark { display: none; }
     }
   /* Phones: the keys go to the footer; the roots are tabs, as on a computer (the bar scrolls
-     sideways when they do not fit), with the + keys after them; and the selection's key is its
-     count. */
+     sideways when they do not fit), with the + keys after them. */
   @media (max-width: 720px) {
     /* One row: the display alone. */
     .deck { grid-template-columns: minmax(0, 1fr); grid-template-areas: "screen"; }
     .brand-mark { display: none; }
     .controls { display: none; }
-    .count-wide { display: none; }
-    .count-narrow { display: inline; }
   }
 </style>

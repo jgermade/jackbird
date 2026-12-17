@@ -28,6 +28,7 @@
   const QueuePanel = await import("./queue-panel.html")
   const SourcesPanel = await import("./sources-panel.html")
   const DropZone = await import("./drop-zone.html")
+  const SelectionFloat = await import("./selection-float.html")
   const SearchPanel = await import("./search-panel.html")
   const Reel = await import("./look-busy.html")
   const Choice = await import("./look-choice.html")
@@ -313,6 +314,8 @@
       </div>
       <DropZone />
     </div>
+    <!-- Deck's selection, floating over the bottom of the library (Colibrí draws its own). -->
+    <div :if="!sourceTabs && !tree && !welcome() && !opening()" class="selection" :style="narrow ? '' : `left: calc(${splitAt(splitWidth)} / 2)`"><SelectionFloat /></div>
     <QueuePanel :if="narrow && ui.queueOpen" />
     <!-- A phone's search, pulled down: what comes down while pulling, then the search itself. -->
     <div :if="narrow && pulled > 0" class="pulling" :class.ready="pulled >= PULL_OPENS" :style="`height: ${pulled}px`" aria-hidden="true">
@@ -382,6 +385,10 @@
   @keyframes opening-pulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .opening-tabs .pending { animation: none; } }
   .stage { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  /* The selection's plate: centred under the library (the window's middle on a phone), clear of
+     the bottom edge; only the plate takes the pointer. */
+  .selection { position: absolute; z-index: 3; left: 50%; bottom: var(--mm-space-4); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
+  .selection > * { pointer-events: auto; }
   /* A phone's search over the panes, under the tabs. */
   .search-layer { position: absolute; inset: 0; z-index: 3; }
   /* While pulled down: the search's field coming down from under the tabs, over the panes. */
