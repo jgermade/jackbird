@@ -155,8 +155,8 @@
   const contextIcon = (): string => (oneList() ? listIcon(lists()[0]) : crumbs().length > 1 && view() === "files" ? ICONS.folder : VIEW_ICONS[view()] ?? ICONS.folder)
   const contextLine = (): string => {
     if (oneList()) return listLine(lists()[0])
-    if (listing()) return tn("colibri.listsCount", lists().length)
-    if (artistsWhole()) return tn("colibri.artistsCount", artistTiles().length)
+    if (listing()) return tn("views.listsCount", lists().length)
+    if (artistsWhole()) return tn("views.artistsCount", artistTiles().length)
     const tracks = scope()?.tracks.length ?? 0
     return [albums().length > 0 ? tn("album.count", albums().length) : "", tracks > 0 ? tn("tracks.count", tracks) : ""].filter(Boolean).join(" · ")
   }
@@ -409,7 +409,7 @@
       <!-- Play all under the ⋮, at the right (the owner, 2026-12-17); an artist's head beside it. -->
       <button :if="sheetKeys() && !loneAlbum()" type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
-        <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
+        <span>{{ phone ? t("lists.playAllShort") : t("lists.playAll") }}</span>
       </button>
       <!-- What is shown, beside Play all (the owner, 2026-12-17): its glyph, its name, how much it holds;
            an artist's head in its place on an artist's page. The trail no longer ends with it. -->

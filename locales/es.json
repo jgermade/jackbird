@@ -1073,9 +1073,9 @@
   "colibri.emptyViewBody": "Esta vista, o esta carpeta, no tiene canciones.",
   "colibri.wholeCatalogue": "Ver todo el catálogo",
   "colibri.asList": "Ver en lista",
-  "colibri.playAllShort": "Todo",
-  "colibri.listsCount.one": "{count} lista",
-  "colibri.listsCount.other": "{count} listas",
-  "colibri.artistsCount.one": "{count} artista",
-  "colibri.artistsCount.other": "{count} artistas"
+  "lists.playAllShort": "Todo",
+  "views.listsCount.one": "{count} lista",
+  "views.listsCount.other": "{count} listas",
+  "views.artistsCount.one": "{count} artista",
+  "views.artistsCount.other": "{count} artistas"
 }
