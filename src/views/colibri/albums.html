@@ -14,6 +14,7 @@
   const IpodSheet = await import("./ipod-sheet.html")
   const Check = await import("../../../theme/colibri/components/check.html")
   const AlbumTile = await import("../../../theme/colibri/components/album-tile.html")
+  const PerchedBird = await import("../../../theme/colibri/components/perched-bird.html")
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
@@ -505,6 +506,9 @@
         </article>
       </div>
     </div>
+
+    <!-- The end of the sheet: the bird at rest, under the last album (no words). -->
+    <span :if="!nothingHere()" class="end" aria-hidden="true"><PerchedBird /></span>
   </div>
 </section>
 
@@ -530,6 +534,8 @@
   .grid-row { display: grid; column-gap: var(--mm-space-4); align-items: start; box-sizing: border-box; overflow: hidden; }
   /* A folder's folders: a glass card of rows, as an explorer's. */
   .slot { min-width: 0; }
+  /* The end: the perched bird, small and in the middle, in the room kept free under the last album. */
+  .end { justify-self: center; width: 6.25rem; margin-top: var(--mm-space-4); pointer-events: none; }
 
   /* The head: the trail, the scope's name large, its keys. */
   /* Its one column as wide as the sheet (the owner, 2026-12-17): a long trail scrolls in it rather
