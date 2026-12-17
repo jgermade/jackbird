@@ -1,0 +1,100 @@
+<script :setup="{ title = '', sub = '', length = '', cover = '', played = false, gripLabel = '', moreLabel = '' }: Props" lang="ts">
+  // A song waiting in the phone's queue, under the player: a grip (⠿) at its left, which drags it to
+  // another place, then its cover, smaller than the player's, the two side by side as wide as the
+  // player's cover, so the titles start where the player's names do (as Deck's queue lines its
+  // covers up with the one playing). Its title over "artist · album", its length, and ⋮.
+  //
+  //   <QueueRow :title="song.title" :sub="`${song.artist} · ${song.album}`" :length="song.length" :cover="song.cover"
+  //             :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" @play="playAt(at)" @grab="drag(at, $event.detail)" @more="menu($event.detail)" />
+  //
+  // A click on the row plays it (`play`). A press on the grip goes up as `grab` with the pointer
+  // event (the owner moves the song; the grip does not scroll the list under a finger: see
+  // theme/colibri/reorder.ts); Alt with Up or Down, on the row, as `nudge` with -1 or 1 (the
+  // keyboard's way to move it, as Deck's queue). Without `gripLabel` there is no grip (a song that is not
+  // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed.
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { title?: string; sub?: string; length?: string; cover?: string; played?: boolean | ""; gripLabel?: string; moreLabel?: string }
+
+  const Cover = await import("./cover.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isPlayed = flag(played)
+
+  const play = () => $emit("play")
+  const grab = (event: PointerEvent) => {
+    event.stopPropagation()
+    $emit("grab", event)
+  }
+  const more = (event: MouseEvent) => {
+    event.stopPropagation()
+    $emit("more", event)
+  }
+  const key = (event: KeyboardEvent) => {
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault()
+      $emit("nudge", event.key === "ArrowUp" ? -1 : 1)
+      return
+    }
+    if (event.key !== "Enter" && event.key !== " ") return
+    event.preventDefault()
+    play()
+  }
+</script>
+
+<div class="queue-row" :class.played="isPlayed" role="button" tabindex="0" @click="play()" @keydown="key($event)">
+  <span class="lead">
+    <span :if="gripLabel" class="grip" :title="gripLabel" aria-hidden="true" @pointerdown="grab($event)" @click="$event.stopPropagation()">
+      <svg viewBox="0 0 6 16"><circle cx="1.5" cy="4" r="1" /><circle cx="4.5" cy="4" r="1" /><circle cx="1.5" cy="8" r="1" /><circle cx="4.5" cy="8" r="1" /><circle cx="1.5" cy="12" r="1" /><circle cx="4.5" cy="12" r="1" /></svg>
+    </span>
+    <span :else></span>
+    <Cover :src="cover" :name="title" size="sm" />
+  </span>
+  <span class="names">
+    <span class="title">{{ title }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+  </span>
+  <span class="length">{{ length }}</span>
+  <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
+  </button>
+</div>
+
+<style scoped>
+  .queue-row {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--mm-space-3);
+    min-height: var(--mm-row);
+    padding: var(--mm-space-1) 0;
+    border-radius: var(--mm-radius-md);
+    color: var(--mm-fg);
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--mm-duration) var(--mm-ease);
+  }
+  @media (hover: hover) { .queue-row:hover { background: var(--mm-hover); } }
+  .queue-row:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+  /* The grip and the cover together as wide as the player's cover (3rem): the cover's right edge on its. */
+  .lead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .grip { display: grid; place-items: center; align-self: stretch; color: var(--mm-fg-subtle); cursor: grab; touch-action: none; }
+  .grip svg { width: .5rem; height: 1rem; fill: currentColor; }
+  .names { display: grid; min-width: 0; }
+  /* Played: dimmed, as Deck's queue dims them. */
+  .played .lead, .played .names, .played .length { opacity: .55; }
+  .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-size: var(--mm-text-md); }
+  .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .length { color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  .more {
+    display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
+    border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer;
+  }
+  .more svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+  @media (hover: hover) { .more:hover { background: var(--mm-hover); color: var(--mm-fg); } }
+  .more:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+</style>

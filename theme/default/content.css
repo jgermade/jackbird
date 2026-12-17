@@ -14,7 +14,7 @@
   font-size: var(--mm-text-label);
   line-height: var(--mm-leading-tight);
   letter-spacing: var(--mm-tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--mm-label-case);
   color: var(--mm-fg-muted);
 }
 .mm-legend.is-ink { color: var(--mm-fg); }
@@ -70,7 +70,7 @@
   font-weight: var(--mm-weight-bold);
   font-size: var(--mm-text-label);
   letter-spacing: var(--mm-tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--mm-label-case);
   color: var(--mm-fg-muted);
 }
 .mm-table td { padding: .4375rem .5rem; border-bottom: var(--mm-border-width) solid var(--mm-border); }

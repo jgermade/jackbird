@@ -1,0 +1,151 @@
+<script :setup lang="ts">
+  // Colibrí's iPod sheet (RECORD/2026-12-15.colibri-theme.WIP.md, 2026-12-16), over the same
+  // lib/ipod-info.ts as Deck's (views/ipod-sheet.html, whose words follow): a card with the iPod
+  // drawn, its model, its name and whether jackbird can send songs to it, Eject at its right; its
+  // space; what it holds as three figures; what it says of itself as rows.
+  //
+  // The iPod's sheet in Details (W5, RECORD/2026-11-14.ipod-sync.WIP.md),
+  // opened from its foot in the library: its model, its drive's space (the
+  // desktop app; a browser knows only its music's), what it holds, what it
+  // says of itself (firmware, serial number, model number), Rockbox when it
+  // is installed, and whether jackbird can send songs to it. A view over
+  // lib/ipod-info.ts.
+
+  const Key = await import("../../../theme/default/components/key.html")
+  const UsageBar = await import("../../../theme/default/components/usage-bar.html")
+
+  const { formatDriveSize, ipodModel, ipodUsage, libraryCounts } = await import("../../helpers/ipod")
+  const { t } = await import("../../lib/i18n")
+  const { ejectIpod, ipods, ipodsHere } = await import("../../lib/ipod")
+  const { driveSize, infoOf, leaveIpodSheet, spaceBar } = await import("../../lib/ipod-info")
+  const { preferences } = await import("../../lib/preferences")
+  const { activeRoot } = await import("../../lib/workspace")
+
+  type Fact = { label: string; text: string }
+
+  const root = () => activeRoot.value.data
+  const info = () => infoOf(root())
+  const counts = () => libraryCounts(root()?.tracks ?? [])
+  const usage = () => ipodUsage(info()?.total ?? null, info()?.free ?? null, counts().bytes)
+  const size = (bytes: number): string => formatDriveSize(bytes, preferences.language)
+  const number = (n: number): string => new Intl.NumberFormat(preferences.language).format(n)
+  const isWeb = (): boolean => !!root()?.source.ipod?.web
+  const model = (): string => t(`ipod.model.${ipodModel({ familyId: info()?.familyId ?? null, checksum: info()?.checksum ?? null })}`)
+
+  const space = (): Fact[] => {
+    const u = usage()
+    const out: Fact[] = []
+    // With the bar, its legend gives each kind and the free space: the figures add the whole.
+    if (u.total !== null && u.used !== null) return [{ label: t("ipod.sheet.capacity"), text: size(u.total) }, { label: t("ipod.sheet.used"), text: size(u.used) }]
+    out.push({ label: t("ipod.sheet.music"), text: size(u.music) })
+    return out
+  }
+  const holds = (): Fact[] => [
+    { label: t("ipod.sheet.songs"), text: number(counts().songs) },
+    { label: t("ipod.sheet.albums"), text: number(counts().albums) },
+    { label: t("ipod.sheet.artists"), text: number(counts().artists) }
+  ]
+  const device = (): Fact[] => {
+    const i = info()
+    const out: Fact[] = []
+    if (i?.firmware) out.push({ label: t("ipod.sheet.firmware"), text: i.firmware })
+    if (i?.serial) out.push({ label: t("ipod.sheet.serial"), text: i.serial })
+    if (i?.modelNumber) out.push({ label: t("ipod.sheet.modelNumber"), text: i.modelNumber })
+    if (i && i.rockbox !== null) out.push({ label: t("ipod.sheet.rockbox"), text: i.rockbox || t("ipod.sheet.rockboxInstalled") })
+    return out
+  }
+  // Whether it can take songs, as the card's pill: yes, or read only (with why under it).
+  const canWrite = (): boolean => !isWeb() && !!ipods.found.find((one) => one.path === root()?.source.ipod?.path)?.writable
+  // Whether jackbird can send songs to it: the browser only reads; the desktop app as it found it.
+  const writing = (): string => {
+    if (isWeb()) return t("ipod.sheet.webReadOnly")
+    const found = ipods.found.find((one) => one.path === root()?.source.ipod?.path)
+    if (!found) return ""
+    if (found.writable) return t("ipod.sheet.writable")
+    return found.needsSysinfo ? t("ipod.sheet.needsSysinfo") : t("sources.ipodReadOnly")
+  }
+</script>
+
+<article class="ipod">
+  <button type="button" class="back" @click="leaveIpodSheet()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+    {{ t("ipod.sheet.back") }}
+  </button>
+
+  <section class="hero">
+    <span class="device" aria-hidden="true">
+      <svg viewBox="0 0 48 72" fill="none" stroke-linejoin="round"><rect class="body" x="2" y="2" width="44" height="68" rx="7" /><rect class="screen" x="8" y="8" width="32" height="24" rx="2" /><circle class="wheel" cx="24" cy="50" r="12" /><circle class="hub" cx="24" cy="50" r="4.5" /></svg>
+    </span>
+    <div class="who">
+      <p class="caps">{{ model() }}</p>
+      <h2 class="name">{{ root()?.label }}</h2>
+      <p class="pills"><span class="pill" :class.ok="canWrite()">{{ canWrite() ? t("ipod.sheet.canSend") : t("ipod.sheet.readOnly") }}</span></p>
+    </div>
+    <Key flat :if="!isWeb() && ipodsHere()" :disabled="ipods.busy" @click="ejectIpod(root().source.ipod.path)">
+      <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.75 13.25 9H2.75z" /><rect x="2.75" y="11" width="10.5" height="1.75" rx=".4" /></svg>
+      {{ t("ipod.eject") }}
+    </Key>
+  </section>
+
+  <p :if="!info()" class="hint">{{ t("ipod.sheet.reading") }}</p>
+
+  <section class="part">
+    <h3 class="caps">{{ t("ipod.sheet.space") }}</h3>
+    <UsageBar :if="spaceBar(root())" size="md" legend :parts="spaceBar(root()).parts" :max="spaceBar(root()).max" :label="t('ipod.foot.space', { used: driveSize(spaceBar(root()).used), total: driveSize(spaceBar(root()).max) })" :free-label="t('ipod.content.free')" :free-text="driveSize(spaceBar(root()).free)" />
+    <p :if="usage().fraction === null && isWeb()" class="hint">{{ t("ipod.sheet.spaceUnknown") }}</p>
+    <p class="space-line"><span :each="fact in space()" :key="fact.label" class="space-fact"><span class="label">{{ fact.label }}</span> <strong>{{ fact.text }}</strong></span></p>
+  </section>
+
+  <section class="part">
+    <h3 class="caps">{{ t("ipod.sheet.holds") }}</h3>
+    <div class="figures">
+      <div :each="fact in holds()" :key="fact.label" class="figure"><span class="value">{{ fact.text }}</span><span class="label">{{ fact.label }}</span></div>
+    </div>
+  </section>
+
+  <section :if="device().length > 0" class="part">
+    <h3 class="caps">{{ t("ipod.sheet.device") }}</h3>
+    <dl class="rows">
+      <div :each="fact in device()" :key="fact.label" class="row"><dt>{{ fact.label }}</dt><dd>{{ fact.text }}</dd></div>
+    </dl>
+  </section>
+
+  <p :if="writing()" class="hint">{{ writing() }}</p>
+  <p :if="isWeb()" class="hint">{{ t("ipod.sheet.ejectWeb") }}</p>
+</article>
+
+<style scoped>
+  .ipod { display: grid; align-content: start; gap: var(--mm-space-5); width: 100%; max-width: 44rem; margin: 0 auto; padding: var(--mm-space-4) var(--mm-space-6) var(--mm-space-8); box-sizing: border-box; color: var(--mm-fg); }
+  .back { display: inline-flex; align-items: center; gap: var(--mm-space-1); justify-self: start; padding: var(--mm-space-1) 0; border: 0; background: none; color: var(--mm-fg-muted); font: inherit; font-size: var(--mm-text-sm); cursor: pointer; }
+  .back svg { width: 1rem; height: 1rem; }
+  .back:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-key); }
+  @media (hover: hover) { .back:hover { color: var(--mm-fg); } }
+  .hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-4); padding: var(--mm-space-4); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-lg); background: var(--mm-surface); }
+  .device { display: grid; place-items: center; flex: none; width: 4.5rem; height: 5.5rem; border-radius: var(--mm-radius-md); background: var(--mm-sunken); }
+  .device svg { width: 2.5rem; height: 3.75rem; }
+  .device .body { fill: var(--mm-surface); stroke: var(--mm-border-strong); stroke-width: 1.5; }
+  .device .screen { fill: var(--mm-accent-soft); stroke: var(--mm-accent); stroke-width: 1.25; }
+  .device .wheel { fill: var(--mm-sunken); stroke: var(--mm-border-strong); stroke-width: 1.25; }
+  .device .hub { fill: var(--mm-surface); stroke: var(--mm-border-strong); stroke-width: 1.25; }
+  .who { display: grid; flex: 1 1 12rem; gap: var(--mm-space-1); min-width: 0; }
+  .caps { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-weight: var(--mm-weight-medium); letter-spacing: .08em; text-transform: uppercase; }
+  .name { margin: 0; overflow: hidden; font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); text-overflow: ellipsis; white-space: nowrap; }
+  .pills { margin: var(--mm-space-1) 0 0; }
+  .pill { display: inline-block; padding: 0 var(--mm-space-2); border-radius: var(--mm-radius-full); background: var(--mm-sunken); color: var(--mm-fg-muted); font-size: var(--mm-text-xs); line-height: 1.25rem; text-transform: uppercase; letter-spacing: .06em; }
+  .pill.ok { background: var(--mm-ok-soft); color: var(--mm-ok); }
+  .icon { width: 1rem; height: 1rem; }
+  .part { display: grid; gap: var(--mm-space-3); padding-top: var(--mm-space-4); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .space-line { display: flex; flex-wrap: wrap; gap: var(--mm-space-1) var(--mm-space-5); margin: 0; font-size: var(--mm-text-md); }
+  .space-fact strong { font-weight: var(--mm-weight-medium); font-variant-numeric: tabular-nums; }
+  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mm-space-3); }
+  .figure { display: grid; gap: 0; padding: var(--mm-space-3) var(--mm-space-4); border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .value { font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); font-variant-numeric: tabular-nums; }
+  .label { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  .rows { display: grid; margin: 0; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .row { display: flex; justify-content: space-between; gap: var(--mm-space-4); padding: var(--mm-space-3) var(--mm-space-4); }
+  .row + .row { border-top: var(--mm-border-width) solid var(--mm-border); }
+  dt { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--mm-font-mono); font-size: var(--mm-text-sm); text-align: right; }
+  .hint { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  @media (max-width: 560px) { .ipod { padding: var(--mm-space-3) var(--mm-space-4) var(--mm-space-6); } }
+</style>

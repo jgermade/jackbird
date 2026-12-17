@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatTable, sampleBits } from "./format-table.ts";
+import { formatTable, offeredDevice, sampleBits } from "./format-table.ts";
 import type { DeviceInfo, Route } from "./output.ts";
 
 const k3: DeviceInfo = {
@@ -54,5 +54,25 @@ describe("formatTable", () => {
     assert.equal(formatTable({ ...k3, formats: [] }, null), null);
     assert.equal(formatTable({ id: "x", name: "x", default: true, modes: ["shared"] }, null), null);
     assert.equal(formatTable(undefined, null), null);
+  });
+});
+
+describe("offeredDevice", () => {
+  it("reads what Android says a USB DAC takes, floats left out", () => {
+    const dac = offeredDevice("16-bit/44.1, 24-bit/96.0, float/48.0, 32-bit/384.0, 24-bit/44.1", "Qudelix-5K");
+    assert.deepEqual(dac?.formats, [
+      { bits: 16, rate: 44100 },
+      { bits: 24, rate: 96000 },
+      { bits: 32, rate: 384000 },
+      { bits: 24, rate: 44100 }
+    ]);
+    const table = formatTable(dac, { device: "Qudelix-5K", mode: "exclusive", rate: 96000, sample: "24-bit", fidelity: "bit-perfect" });
+    assert.deepEqual(table?.rates, [44100, 96000, 384000]);
+    assert.deepEqual(table?.bits, [16, 24, 32]);
+    assert.deepEqual(table?.at, { rate: 96000, bits: 24 });
+  });
+  it("is none with nothing said, or only floats", () => {
+    assert.equal(offeredDevice("", "DAC"), undefined);
+    assert.equal(offeredDevice("float/48.0", "DAC"), undefined);
   });
 });

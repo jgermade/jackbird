@@ -58,6 +58,7 @@ AccountView account({
   passkeys: passkeys,
   keys: keys,
   newKey: newKey,
+  newEmail: '',
 );
 
 final owner = Me(
@@ -468,6 +469,7 @@ void main() {
       passkeys: const [],
       keys: const [],
       newKey: '',
+      newEmail: '',
     );
     await give(tester, model, [LibraryPatch.account(open), LibraryPatch.server(parts())]);
     expect(find.byKey(const ValueKey('sessions-open')), findsNothing, reason: 'no sessions with sign-in off');

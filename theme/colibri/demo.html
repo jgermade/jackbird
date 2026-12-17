@@ -1,0 +1,1251 @@
+<script :setup lang="ts">
+  // Colibrí's demo: its rules, every token read back from the computed style in both tones, its
+  // type, space and shape, the glass over the ground, and its components in their states. Mounted
+  // by demo.ts, served at /theme/colibri/. It imports the theme and nothing of the app's.
+  // See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  // Deck's, looked at under Colibrí's tokens (the "Deck's components under Colibrí's tokens" section).
+  const DeckField = await import("../default/components/field.html")
+  const DeckTextInput = await import("../default/components/text-input.html")
+  const DeckSelect = await import("../default/components/select.html")
+  const DeckCheckbox = await import("../default/components/checkbox.html")
+  const DeckMenu = await import("../default/components/menu.html")
+  const DeckCodeInput = await import("../default/components/code-input.html")
+  const DeckUsageBar = await import("../default/components/usage-bar.html")
+  const DeckKey = await import("../default/components/key.html")
+  const DeckModal = await import("../default/components/modal.html")
+  const AlbumCard = await import("./components/album-card.html")
+  const AlbumTile = await import("./components/album-tile.html")
+  const ArtistHead = await import("./components/artist-head.html")
+  const Card = await import("./components/card.html")
+  const CatalogueCard = await import("./components/catalogue-card.html")
+  const Chip = await import("./components/chip.html")
+  const Cover = await import("./components/cover.html")
+  const FolderRow = await import("./components/folder-row.html")
+  const Hummingbird = await import("./components/hummingbird.html")
+  const IconKey = await import("./components/icon-key.html")
+  const MiniPlayer = await import("./components/mini-player.html")
+  const PhonePlayer = await import("./components/phone-player.html")
+  const NavRow = await import("./components/nav-row.html")
+  const PlayerBar = await import("./components/player-bar.html")
+  const ScreenHeader = await import("./components/screen-header.html")
+  const SearchField = await import("./components/search-field.html")
+  const Segmented = await import("./components/segmented.html")
+  const Slider = await import("./components/slider.html")
+  const TabBar = await import("./components/tab-bar.html")
+  const TrackRow = await import("./components/track-row.html")
+  const QueueRow = await import("./components/queue-row.html")
+  const Wordmark = await import("./components/wordmark.html")
+  const Switch = await import("./components/switch.html")
+  const Busy = await import("./components/busy.html")
+  const { ICONS } = await import("./icons")
+  const { dragRow, moveItem } = await import("./reorder")
+
+  const TONE_KEY = "jackbird.colibri-demo.tone"
+
+  const RULES = [
+    { legend: "Flat", strong: "Depth is a shadow, not a bevel.", text: "No keys that travel, no LEDs, no reels. A card is frosted glass with a soft shadow under it." },
+    { legend: "One signal colour", strong: "Orange means \"this one\".", text: "Play, the tab in view, progress, and the song playing on its soft ground. Nothing decorative is orange." },
+    { legend: "Labels as written", strong: "No capitals, no stretched type.", text: "Archivo at its normal width for labels and headings, Plex Sans for the rest." },
+    { legend: "Round where a finger goes", strong: "Icon keys, chips and tabs are round.", text: "Controls are a little taller than Deck's, for a finger as much as a pointer." },
+    { legend: "The bird behind", strong: "Never in front of what is read.", text: "The pixelated hummingbird sits behind the top of a screen, faint on the ground." }
+  ]
+
+  const TONES = [
+    { id: "light", name: "Light", kind: "The concept's greys" },
+    { id: "dark", name: "Dark", kind: "The greys turned graphite" }
+  ]
+  const COLOUR_GROUPS = [
+    { name: "Grounds", tokens: ["bg", "sheet", "surface", "sunken", "field", "hover", "border", "border-strong", "chip", "bird"] },
+    { name: "Glass", tokens: ["glass", "glass-rim", "overlay"] },
+    { name: "Ink", tokens: ["fg", "fg-muted", "fg-subtle"] },
+    { name: "Signal", tokens: ["accent", "accent-hover", "accent-ink", "on-accent-key", "accent-soft"] },
+    { name: "States", tokens: ["ok", "ok-soft", "warn", "warn-soft", "bad", "bad-soft"] }
+  ]
+  const TYPE_ROWS = [
+    { role: "Heading", token: "--mm-font-label", face: "Archivo · 100% · 600", sample: "Kind of Blue", kind: "heading" },
+    { role: "Label", token: "--mm-font-label", face: "Archivo · 100% · 600", sample: "Disc 1 · 5 tracks", kind: "label" },
+    { role: "Body", token: "--mm-font-sans", face: "IBM Plex Sans", sample: "Freddie Freeloader, from Kind of Blue (1959), 9 min 46 s", kind: "sans" },
+    { role: "Data", token: "--mm-font-mono", face: "IBM Plex Mono", sample: "Jazz/Miles Davis/1959 - Kind of Blue/02 - Freddie Freeloader.flac", kind: "mono" }
+  ]
+  const SPACES = [1, 2, 3, 4, 5, 6, 7, 8]
+  const RADII = ["key", "md", "lg", "full"]
+  const CONTROLS = ["sm", "md", "lg"]
+
+  const ALBUM = { artist: "Miles Davis", title: "Kind of Blue", year: "1959", genres: ["Jazz", "Modal jazz"] }
+  const TRACKS = [
+    { n: 1, title: "So What", length: "9:22" },
+    { n: 2, title: "Freddie Freeloader", length: "9:46" },
+    { n: 3, title: "Blue in Green", length: "5:37" },
+    { n: 4, title: "All Blues", length: "11:33" },
+    { n: 5, title: "Flamenco Sketches", length: "9:26" }
+  ]
+  const SERVER_VIEWS = [
+    { id: "albums", label: "Albums", meta: 214 },
+    { id: "artists", label: "Artists", meta: 96 },
+    { id: "folders", label: "Folders" },
+    { id: "likes", label: "Likes", meta: 31 }
+  ]
+
+  // Covers for the specimens, drawn here (two bands and a disc on a gradient), so the demo needs
+  // no image of anyone's. The specimens without one show the name's initial.
+  const art = (from: string, to: string, disc: string): string =>
+    "data:image/svg+xml," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
+      `<rect width="64" height="64" fill="url(#g)"/><rect y="40" width="64" height="6" fill="#fff" opacity=".18"/>` +
+      `<circle cx="44" cy="22" r="11" fill="${disc}" opacity=".85"/></svg>`
+    )
+  const COVERS = {
+    blue: art("#1d3a5f", "#4f7fa8", "#e9e4d8"),
+    brew: art("#3b2a4a", "#c2553a", "#f2c14e"),
+    green: art("#2f4a3a", "#9fb38a", "#f4efe2")
+  }
+
+  const BREW_DISCS = [
+    { label: "Disc 1 · 2 songs", tracks: [
+      { id: "b1", number: 1, title: "Pharaoh's Dance", length: "20:06" },
+      { id: "b2", number: 2, title: "Bitches Brew", length: "26:58" }
+    ] },
+    { label: "Disc 2 · 4 songs", tracks: [
+      { id: "b3", number: 1, title: "Spanish Key", length: "17:34" },
+      { id: "b4", number: 2, title: "John McLaughlin", length: "4:22" },
+      { id: "b5", number: 3, title: "Miles Runs the Voodoo Down", length: "14:01" },
+      { id: "b6", number: 4, title: "Sanctuary", length: "10:56" }
+    ] }
+  ]
+  const BLUE_DISCS = [
+    { label: "Disc 1 · 5 songs", tracks: TRACKS.map((track) => ({ id: `k${track.n}`, number: track.n, title: track.title, length: track.length })) }
+  ]
+  const ALBUM_LABELS = { play: "Play the album", like: "Like", more: "More", moreTrack: "More: {title}" }
+
+  const CATALOGUES = [
+    { id: "family", kind: "library", name: "The family's library", count: "12,480 songs", state: "Up to date", status: "ok" },
+    { id: "casa", kind: "server", name: "Casa", count: "4,210 songs", state: "Reading 1,200 of 4,210", status: "busy" },
+    { id: "music", kind: "folder", name: "Music", count: "2,036 songs", state: "This device", status: "ok" },
+    { id: "ipod", kind: "device", name: "iPod classic", count: "8,912 songs", state: "Not connected", status: "off" }
+  ]
+  const FILES = [
+    { name: "01 So What.flac", meta: "9:22 · FLAC 24-bit 96 kHz" },
+    { name: "02 Freddie Freeloader.flac", meta: "9:46 · FLAC 24-bit 96 kHz" },
+    { name: "03 Blue in Green.flac", meta: "5:37 · FLAC 24-bit 96 kHz" }
+  ]
+  const ARTISTS = [
+    { id: "coltrane", name: "John Coltrane", albums: 14 },
+    { id: "davis", name: "Miles Davis", albums: 22, picture: "blue" },
+    { id: "evans", name: "Bill Evans", albums: 9, picture: "green" },
+    { id: "the-necks", name: "The Necks", albums: 6 }
+  ]
+  // A server's albums, for its grid: covers drawn as above, some left to their initial.
+  const SHADES = [
+    ["#1d3a5f", "#4f7fa8", "#e9e4d8"], ["#3b2a4a", "#c2553a", "#f2c14e"], ["#2f4a3a", "#9fb38a", "#f4efe2"],
+    ["#5a2e2e", "#d98c6a", "#fbe3c8"], ["#22313f", "#7a8ea1", "#f0b35a"], ["#40394a", "#a493b8", "#ece6f2"]
+  ]
+  const SERVER_ALBUMS = [
+    { id: "blue", title: "Kind of Blue", artist: "Miles Davis", year: "1959", shade: 0 },
+    { id: "brew", title: "Bitches Brew", artist: "Miles Davis", year: "1970", shade: 1 },
+    { id: "waltz", title: "Waltz for Debby", artist: "Bill Evans Trio", year: "1962", shade: 2 },
+    { id: "love", title: "A Love Supreme", artist: "John Coltrane", year: "1965" },
+    { id: "moanin", title: "Moanin'", artist: "Art Blakey", year: "1959", shade: 3 },
+    { id: "saxophone", title: "Saxophone Colossus", artist: "Sonny Rollins", year: "1957", shade: 4 },
+    { id: "mingus", title: "Mingus Ah Um", artist: "Charles Mingus", year: "1959" },
+    { id: "speak", title: "Speak No Evil", artist: "Wayne Shorter", year: "1966", shade: 5 }
+  ].map((album) => ({ ...album, cover: album.shade === undefined ? "" : art(...(SHADES[album.shade] as [string, string, string])) }))
+  const DAVIS_ALBUMS = [
+    { title: "Kind of Blue", cover: COVERS.blue, chips: ["1959", "Modal jazz"], discs: BLUE_DISCS },
+    { title: "Bitches Brew", cover: COVERS.brew, chips: ["1970", "Jazz fusion"], discs: BREW_DISCS }
+  ]
+  const SIDEBAR_VIEWS = [
+    { id: "artists", label: "Artists", icon: ICONS.artist },
+    { id: "albums", label: "Albums", icon: ICONS.album },
+    { id: "folders", label: "Folders", icon: ICONS.folder },
+    { id: "lists", label: "Lists", icon: ICONS.lists }
+  ]
+  // Buscar's screen: what Explore was (genres, the latest albums, artists) until something is typed,
+  // then what matches it. A second tap on its tab focuses the field.
+  const GENRES = ["Jazz", "Modal jazz", "Jazz fusion", "Hard bop", "Post-bop", "Free jazz", "Cool jazz"]
+  const SONGS = [
+    ...BREW_DISCS.flatMap((disc) => disc.tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew }))),
+    ...BLUE_DISCS[0].tracks.map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue" }))
+  ]
+  let phoneQuery: string = ""
+  let searchFocus: number = 0
+  let searchPlace: string = "search"
+  $: needle = phoneQuery.trim().toLowerCase()
+  $: foundArtists = needle ? ARTISTS.filter((one) => one.name.toLowerCase().includes(needle)) : []
+  $: foundAlbums = needle ? SERVER_ALBUMS.filter((one) => `${one.title} ${one.artist}`.toLowerCase().includes(needle)) : []
+  $: foundSongs = needle ? SONGS.filter((one) => one.title.toLowerCase().includes(needle)).slice(0, 6) : []
+  $: nothingFound = needle && !foundArtists.length && !foundAlbums.length && !foundSongs.length
+  // The queue drops up from the phone player: what plays (the player itself), then what comes next.
+  const QUEUE_PLAYED = [
+    ...BLUE_DISCS[0].tracks.slice(4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue })),
+    ...BREW_DISCS[0].tracks.map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew }))
+  ]
+  const QUEUE_NEXT = [
+    ...BREW_DISCS[1].tracks.slice(1).map((track) => ({ ...track, sub: "Miles Davis · Bitches Brew", cover: COVERS.brew })),
+    ...BLUE_DISCS[0].tracks.slice(0, 4).map((track) => ({ ...track, sub: "Miles Davis · Kind of Blue", cover: COVERS.blue }))
+  ]
+  // The phone player's view on each of the three phones that show it: bar, queue, details.
+  let playerBar: string = "bar"
+  let playerQueue: string = "queue"
+  let playerDetails: string = "details"
+  let lyricsShown: boolean = false
+  $: playerBarPlace = playerBar === "queue" ? "queue" : "mine"
+  $: playerQueuePlace = playerQueue === "queue" ? "queue" : "mine"
+  $: playerDetailsPlace = playerDetails === "queue" ? "queue" : "mine"
+  const PLACES = [
+    { id: "mine", label: "My music", icon: ICONS.library },
+    { id: "lists", label: "Lists", icon: ICONS.lists },
+    // Search holds what Explore was: it browses until something is typed.
+    { id: "search", label: "Search", icon: ICONS.search },
+    { id: "queue", label: "Queue", icon: ICONS.queue }
+  ]
+
+  // ---- tone ------------------------------------------------------------------
+
+  let dark: boolean = document.documentElement.dataset.theme === "dark"
+  const applyTone = (isDark: boolean) => {
+    document.documentElement.dataset.theme = isDark ? "dark" : "light"
+    try {
+      localStorage.setItem(TONE_KEY, isDark ? "dark" : "light")
+    } catch {
+      // Private browsing: the choice still applies to this page.
+    }
+  }
+  $: applyTone(dark)
+
+  // ---- specimens ---------------------------------------------------------------
+
+  let playingAt: number = 1
+  let paused: boolean = false
+  let liked: boolean = true
+  let shuffle: boolean = false
+  let view: string = "albums"
+  let genre: string = "Jazz"
+  let playingId: string = "b3"
+  let brewLiked: boolean = false
+  let catalogue: string = "casa"
+  let playingFile: number = 1
+  let position: number = 214
+  let volume: number = 0.7
+  let still: number = 0.3
+  let query: string = "Miles"
+  let artist: string = "davis"
+  let place: string = "mine"
+  let repeat: "off" | "all" | "one" = "all"
+  let sidebarView: string = "artists"
+  let grid: boolean = true
+  let sidebarQuery: string = ""
+  let davisLiked: boolean = true
+  // The mini player's window: as the browser's floating window, the desktop app's or a page.
+  let pipMode: string = "window"
+  let pipListed: boolean = false
+  let sharedCheck: boolean = true
+  let gapless: boolean = true
+  let lockEdits: boolean = false
+  let sharedTone: string = "auto"
+  let sharedLook: string = "colibri"
+  let sharedDensity: string = "comfortable"
+  // Preferences' choices as Colibrí draws them: Segmented with `choice` (Deck's Choice in Deck).
+  const PREF_TONES = [
+    { id: "auto", label: "As the system", icon: "M2 2.75h12v8.5H2zM5.5 14h5M8 11.25V14" },
+    { id: "light", label: "Light", icon: "M8 5.25a2.75 2.75 0 1 0 0 5.5a2.75 2.75 0 1 0 0-5.5M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.2 3.2l1.05 1.05M11.75 11.75l1.05 1.05M3.2 12.8l1.05-1.05M11.75 4.25l1.05-1.05" },
+    { id: "dark", label: "Dark", icon: "M13.25 9.75A5.75 5.75 0 0 1 6.25 2.75a5.75 5.75 0 1 0 7 7z" }
+  ]
+  const LOOKS = [{ id: "deck", label: "Deck" }, { id: "colibri", label: "Colibrí" }]
+  const DENSITIES = [{ id: "compact", label: "Compact" }, { id: "comfortable", label: "Comfortable" }, { id: "roomy", label: "Roomy" }]
+  let sharedModal: boolean = false
+  // The queue, reordered by the rows' grips (reorder.ts): the next songs among themselves, the
+  // played ones among themselves.
+  let nextSongs = [...QUEUE_NEXT]
+  let playedSongs = [...QUEUE_PLAYED]
+  const moveNext = (event: CustomEvent<PointerEvent>) => dragRow(event.detail, (from, to) => (nextSongs = moveItem(nextSongs, from, to)))
+  const movePlayed = (event: CustomEvent<PointerEvent>) => dragRow(event.detail, (from, to) => (playedSongs = moveItem(playedSongs, from, to)))
+  const nudged = <T>(items: T[], at: number, by: number): T[] => (at + by < 0 || at + by >= items.length ? items : moveItem(items, at, at + by))
+  const nudgeNext = (at: number, by: number) => (nextSongs = nudged(nextSongs, at, by))
+  const nudgePlayed = (at: number, by: number) => (playedSongs = nudged(playedSongs, at, by))
+  // The desktop's panel beside the page: the queue, or the song's details (the lyrics in their place).
+  let deskSide: "none" | "queue" | "details" = "none"
+  let deskLyrics: boolean = false
+  const deskTo = (side: "none" | "queue" | "details", lyrics: boolean) => {
+    deskSide = side
+    deskLyrics = side === "details" && lyrics
+    if (side !== "queue") return
+    // As the phone's queue: the next songs first, half of the last played one peeking over them.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const body = document.querySelector(".desk-side-body") as HTMLElement | null
+      const played = document.querySelector(".desk-played") as HTMLElement | null
+      if (!body || !played) return
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      body.scrollTop = Math.max(0, played.offsetHeight - 1.6 * rem)
+    }))
+  }
+  let onTop: boolean = true
+  const PIP_MODES = [
+    { id: "pip", label: "Browser" },
+    { id: "window", label: "Desktop app" },
+    { id: "page", label: "Page" }
+  ]
+  const DURATION = 1054
+  // A spectrum for the demo: levels that move with the clock, low bands higher, as music's are.
+  const fakeSpectrum = (bands: number): number[] => {
+    const now = performance.now() / 1000
+    return Array.from({ length: bands }, (_, at) => {
+      const wave = 0.5 + 0.5 * Math.sin(now * (2.1 + at * 0.7) + at * 1.3) * Math.sin(now * 0.9 + at)
+      return Math.max(0.08, (1 - at / (bands * 1.4)) * wave)
+    })
+  }
+  const nextRepeat = () => { repeat = repeat === "off" ? "all" : repeat === "all" ? "one" : "off" }
+  const playId = (id: string) => {
+    if (id === playingId) paused = !paused
+    else { playingId = id; paused = false }
+  }
+  const playAt = (at: number) => {
+    if (at === playingAt) paused = !paused
+    else { playingAt = at; paused = false }
+  }
+
+  // ---- swatches, read back once the islands are on the page ------------------
+
+  let swatches: Record<string, Record<string, string>> = { light: {}, dark: {} }
+  const readSwatches = (): Record<string, Record<string, string>> => {
+    const read: Record<string, Record<string, string>> = {}
+    for (const island of Array.from($$self(".tone")) as HTMLElement[]) {
+      const style = getComputedStyle(island)
+      const values: Record<string, string> = {}
+      for (const group of COLOUR_GROUPS) {
+        for (const token of group.tokens) values[token] = style.getPropertyValue(`--mm-${token}`).trim()
+      }
+      read[island.dataset.tone ?? ""] = values
+    }
+    return read
+  }
+  await $mounted()
+  swatches = readSwatches()
+</script>
+
+<header class="mast">
+  <span class="mast-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+  <div class="wrap mast-row">
+    <div>
+      <p class="mm-legend">jackbird's second theme</p>
+      <h1>Colibrí</h1>
+    </div>
+    <button type="button" class="tone-switch" :aria-pressed="String(dark)" @click="dark = !dark">{{ dark ? "Dark" : "Light" }}</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="section" aria-labelledby="h-rules">
+    <div class="head">
+      <h2 id="h-rules">Five rules</h2>
+      <p>What makes it calm and light, beside Deck's hardware.</p>
+    </div>
+    <ul class="rules">
+      <li :each="rule in RULES" :key="rule.legend" class="card">
+        <span class="mm-legend">{{ rule.legend }}</span>
+        <strong>{{ rule.strong }}</strong>
+        <span class="muted">{{ rule.text }}</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="h-colours">
+    <div class="head">
+      <h2 id="h-colours">Colours</h2>
+      <p>Every colour token in both tones, read back from the computed style. Deck's names, Colibrí's values (theme/colibri/tokens.css).</p>
+    </div>
+    <div class="grid-2">
+      <div :each="tone in TONES" :key="tone.id" class="tone" :data-tone="tone.id">
+        <div class="tone-head">
+          <span class="tone-name">{{ tone.name }}</span>
+          <span class="mm-legend">{{ tone.kind }}</span>
+        </div>
+        <div :each="group in COLOUR_GROUPS" :key="group.name" class="swatch-group">
+          <span class="mm-legend">{{ group.name }}</span>
+          <div class="swatches">
+            <div :each="token in group.tokens" :key="token" class="swatch">
+              <b :style="`background: var(--mm-${token})`"></b>
+              <span>{{ token }}</span>
+              <code>{{ swatches[tone.id]?.[token] ?? "" }}</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-type">
+    <div class="head">
+      <h2 id="h-type">Type</h2>
+      <p>The faces Deck ships, set otherwise: Archivo at its normal width and as written, never in capitals.</p>
+    </div>
+    <div class="card type-rows">
+      <div :each="row in TYPE_ROWS" :key="row.role" class="type-row">
+        <span class="mm-legend">{{ row.role }}</span>
+        <span :class="`sample ${row.kind}`">{{ row.sample }}</span>
+        <code>{{ row.face }}</code>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-shape">
+    <div class="head">
+      <h2 id="h-shape">Space and shape</h2>
+      <p>Deck's spacing; rounder corners, and controls a little taller.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="mm-legend">Space</span>
+        <div :each="step in SPACES" :key="step" class="space-row"><code>{{ step }}</code><b :style="`width: var(--mm-space-${step})`"></b></div>
+      </div>
+      <div class="card">
+        <span class="mm-legend">Radius</span>
+        <div class="radii"><b :each="radius in RADII" :key="radius" :style="`border-radius: var(--mm-radius-${radius})`"><code>{{ radius }}</code></b></div>
+      </div>
+      <div class="card">
+        <span class="mm-legend">Control height</span>
+        <div :each="size in CONTROLS" :key="size" class="control-row"><code>{{ size }}</code><b :style="`height: var(--mm-control-${size})`"></b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-components">
+    <div class="head">
+      <h2 id="h-components">Components</h2>
+      <p>Colibrí's own (theme/colibri/components/), each in its states. Where Deck's would differ only by tokens, Deck's is shared.</p>
+    </div>
+    <div class="grid-2">
+      <Card label="Icon keys">
+        <div class="specimen">
+          <span class="mm-legend">IconKey · plain, glass, signal</span>
+          <div class="row">
+            <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
+            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+            <IconKey :icon="ICONS.shuffle" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+            <IconKey :icon="ICONS.back" variant="glass" label="Back" />
+            <IconKey :icon="ICONS.search" variant="glass" label="Search" />
+            <IconKey :icon="ICONS.previous" filled label="Previous" />
+            <IconKey :icon="paused ? ICONS.play : ICONS.pause" filled variant="signal" size="lg" :label="paused ? 'Play' : 'Pause'" @click="paused = !paused" />
+            <IconKey :icon="ICONS.next" filled label="Next" />
+            <IconKey :icon="ICONS.queue" size="sm" label="Queue" disabled />
+          </div>
+        </div>
+      </Card>
+      <Card label="Chips and segmented tabs">
+        <div class="specimen">
+          <span class="mm-legend">Chip · a fact, a button, chosen</span>
+          <div class="row">
+            <Chip>{{ ALBUM.year }}</Chip>
+            <Chip button>Modal jazz</Chip>
+            <Chip :each="one in ['Jazz', 'Rock', 'Folk']" :key="one" :chosen="genre === one" @click="genre = one">{{ one }}</Chip>
+          </div>
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Segmented · a server's views</span>
+          <Segmented label="The server's music" :items="SERVER_VIEWS" :model="view" @change="view = $event.detail" />
+        </div>
+      </Card>
+    </div>
+    <Card label="Track rows">
+      <div class="specimen">
+        <span class="mm-legend">TrackRow · {{ ALBUM.title }}, the second playing; a click plays or pauses</span>
+        <div class="tracks">
+          <TrackRow :each="(track, at) in TRACKS" :key="track.n" :number="track.n" :title="track.title" :length="track.length" :playing="at === playingAt" :paused="paused" :moreLabel="`More: ${track.title}`" @play="playAt(at)" />
+        </div>
+      </div>
+    </Card>
+
+    <div class="grid-2">
+      <Card label="Covers">
+        <div class="specimen">
+          <span class="mm-legend">Cover · sm, md, lg; an image, else the name's initial</span>
+          <div class="row covers">
+            <Cover :src="COVERS.blue" name="Kind of Blue" size="sm" />
+            <Cover :src="COVERS.blue" name="Kind of Blue" />
+            <Cover :src="COVERS.blue" name="Kind of Blue" size="lg" />
+          </div>
+          <div class="row covers">
+            <Cover name="Ascension" size="sm" />
+            <Cover name="Ascension" />
+            <Cover name="Ascension" size="lg" />
+          </div>
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Cover · round (an artist), and fill (as wide as its box)</span>
+          <div class="row covers">
+            <Cover :src="COVERS.green" name="Bill Evans" round />
+            <Cover name="John Coltrane" round />
+            <span class="fill-box"><Cover :src="COVERS.brew" name="Bitches Brew" size="fill" /></span>
+            <span class="fill-box"><Cover name="The Necks" size="fill" /></span>
+          </div>
+        </div>
+      </Card>
+      <Card label="Sliders">
+        <div class="specimen">
+          <span class="mm-legend">Slider · the seek bar ({{ Math.floor(position / 60) }}:{{ String(position % 60).padStart(2, "0") }})</span>
+          <Slider :model="position" :max="DURATION" :step="1" label="Position" @input="position = $event.detail" />
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">Slider · the volume ({{ Math.round(volume * 100) }}%), and one disabled</span>
+          <Slider :model="volume" :max="1" label="Volume" :valueText="`${Math.round(volume * 100)}%`" @input="volume = $event.detail" />
+          <Slider :model="still" :max="1" label="Disabled" disabled />
+        </div>
+        <div class="specimen">
+          <span class="mm-legend">SearchField · × and Escape clear it</span>
+          <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="query" @input="query = $event.detail" @clear="query = ''" />
+        </div>
+      </Card>
+    </div>
+
+    <Card label="Album cards">
+      <div class="specimen">
+        <span class="mm-legend">AlbumCard · one disc, its songs shown; two discs, each folding</span>
+        <div class="albums">
+          <AlbumCard title="Kind of Blue" artist="Miles Davis" :cover="COVERS.blue" :chips="[ALBUM.year, ...ALBUM.genres]" :discs="BLUE_DISCS"
+                     :playing="playingId" :paused="paused" :liked="liked" :labels="ALBUM_LABELS"
+                     @play="playId($event.detail)" @playAll="playId('k1')" @like="liked = !liked" />
+          <AlbumCard title="Bitches Brew" artist="Miles Davis" :cover="COVERS.brew" :chips="['1970', 'Jazz fusion']" :discs="BREW_DISCS"
+                     :playing="playingId" :paused="paused" :liked="brewLiked" :labels="ALBUM_LABELS"
+                     @play="playId($event.detail)" @playAll="playId('b1')" @like="brewLiked = !brewLiked" />
+        </div>
+      </div>
+    </Card>
+
+    <div class="grid-2">
+      <Card label="Catalogues">
+        <div class="specimen">
+          <span class="mm-legend">CatalogueCard · library, server, folder, device; ok, busy, off; the one in view</span>
+          <div class="catalogues">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" :active="one.id === catalogue" @open="catalogue = one.id" />
+          </div>
+        </div>
+      </Card>
+      <Card label="Folder rows">
+        <div class="specimen">
+          <span class="mm-legend">FolderRow · up, folders, files; the second playing</span>
+          <div class="tracks">
+            <FolderRow kind="up" :upLabel="'Miles Davis'" />
+            <FolderRow kind="folder" name="1959 - Kind of Blue" meta="5 songs · 312 MB" />
+            <FolderRow kind="folder" name="1970 - Bitches Brew" meta="6 songs · 1.4 GB" />
+            <FolderRow :each="(file, at) in FILES" :key="file.name" kind="file" :name="file.name" :meta="file.meta" :playing="at === playingFile" @open="playingFile = at" />
+          </div>
+        </div>
+      </Card>
+    </div>
+
+    <div class="grid-2">
+      <Card label="The sidebar's rows">
+        <div class="specimen">
+          <span class="mm-legend">NavRow · a list with its icon; artists, round, by their picture or initial</span>
+          <div class="tracks">
+            <NavRow label="Liked songs" :icon="ICONS.heart" :meta="31" />
+            <NavRow label="Playlists" :icon="ICONS.lists" :meta="8" />
+            <NavRow :each="one in ARTISTS" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round :active="one.id === artist" @choose="artist = one.id" />
+          </div>
+        </div>
+      </Card>
+      <Card label="A phone's frame">
+        <div class="specimen">
+          <span class="mm-legend">ScreenHeader, MiniPlayer and TabBar, as a phone stacks them</span>
+          <div class="phone">
+            <ScreenHeader title="Kind of Blue" eyebrow="Miles Davis" :backLabel="'Back'">
+              <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
+              <IconKey :icon="ICONS.more" label="More" popup="menu" />
+            </ScreenHeader>
+            <span class="phone-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+            <div class="phone-body"></div>
+            <div class="phone-foot">
+              <PhonePlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :position="position" :duration="DURATION"
+                          :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+              <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+            </div>
+          </div>
+        </div>
+      </Card>
+    </div>
+
+    <Card label="The player bar">
+      <div class="specimen">
+        <span class="mm-legend">PlayerBar · the desktop's; under 56rem only the queue on the right</span>
+        <div class="bar-frame">
+          <PlayerBar title="Spanish Key" artist="Miles Davis · Bitches Brew" :cover="COVERS.brew" :liked="brewLiked" :playing="!paused"
+                     :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :volume="volume"
+                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()"
+                     @seek="position = $event.detail" @volume="volume = $event.detail" />
+        </div>
+      </div>
+    </Card>
+  </section>
+
+  <section class="section" aria-labelledby="h-shared">
+    <div class="head">
+      <h2 id="h-shared">Deck's components under Colibrí's tokens</h2>
+      <p>Deck's own files (theme/default/components/), unchanged, as the views both looks share would draw them in Colibrí: to see which are shared as they are and which need one of Colibrí's own.</p>
+    </div>
+    <div class="grid-2">
+      <Card label="Forms">
+        <div class="specimen shared">
+          <DeckField label="Title" control="s-title" hint="Leave it empty to keep each one."><DeckTextInput id="s-title" model="So What" describedby="s-title-note" /></DeckField>
+          <DeckField label="Year" control="s-year" error="Four digits, like 1959."><DeckTextInput id="s-year" numeric model="19" invalid describedby="s-year-note" /></DeckField>
+          <DeckField label="Genre" control="s-genre"><DeckSelect id="s-genre" model="Jazz" :options="['Jazz', 'Jazz fusion', 'Modal jazz']" /></DeckField>
+          <DeckField label="Code" control="s-code"><DeckCodeInput id="s-code" /></DeckField>
+          <DeckCheckbox :model="sharedCheck" @change="sharedCheck = $event.detail">Rename files from tags</DeckCheckbox>
+        </div>
+      </Card>
+      <Card label="Keys, menu, bar, modal">
+        <div class="specimen shared">
+          <div class="row"><DeckKey variant="primary">Save</DeckKey><DeckKey>Read again</DeckKey><DeckKey variant="ghost">Cancel</DeckKey></div>
+          <div class="row"><DeckMenu label="More for So What" :items="[{ id: 'next', label: 'Play next' }, { id: 'queue', label: 'Add to queue' }, { id: 'remove', label: 'Remove…', danger: true, rule: true }]" /><span class="mm-legend">Menu</span></div>
+          <DeckUsageBar :parts="[{ label: 'Music', amount: 12, caption: '12 GB', tone: 'accent' }, { label: 'Other', amount: 2, caption: '2 GB' }]" :max="16" label="Space used" legend />
+          <div class="row"><DeckKey @click="sharedModal = true">Open a modal</DeckKey></div>
+          <DeckModal :open="sharedModal" eyebrow="Track info" title="So What" @close="sharedModal = false">
+            <p>Jazz/Miles Davis/1959 - Kind of Blue/01 - So What.flac</p>
+            <template :slot.foot><DeckKey variant="primary" @click="sharedModal = false">Done</DeckKey></template>
+          </DeckModal>
+        </div>
+      </Card>
+      <Card label="Colibrí's own in their place: choice, switch and busy">
+        <div class="specimen shared">
+          <p class="mm-legend">Deck's Choice, SlideSwitch and Reel are Deck's hardware; Colibrí has its own.</p>
+          <Segmented choice icons label="Appearance" :items="PREF_TONES" :model="sharedTone" @change="sharedTone = $event.detail" />
+          <Segmented choice label="Look" :items="LOOKS" :model="sharedLook" @change="sharedLook = $event.detail" />
+          <Segmented choice label="Density" :items="DENSITIES" :model="sharedDensity" @change="sharedDensity = $event.detail" />
+          <Switch label="Gapless playback" hint="No silence between the songs of an album" :model="gapless" @change="gapless = $event.detail" />
+          <Switch label="Lock editing" :model="lockEdits" @change="lockEdits = $event.detail" />
+          <Switch label="Scrobble" hint="Needs an account" disabled />
+          <div class="row busy-row"><Busy size="sm" speed="fast" /><span>Writing 12 files…</span></div>
+          <div class="row busy-row"><Busy speed="slow" label="Reading the library" /><Busy size="lg" speed="fast" label="Writing" /><span class="mm-legend">sm · md slow · lg fast</span></div>
+        </div>
+      </Card>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-screens">
+    <div class="head">
+      <h2 id="h-screens">Screens</h2>
+      <p>The concept's screens put together from the components alone: a phone's catalogues, its search, a server, a folder and an album; the desktop's artist page. The layout around them is T2's.</p>
+    </div>
+
+    <div class="phones">
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
+          </ScreenHeader>
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" :active="one.id === catalogue" @open="catalogue = one.id" />
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">My music · the catalogues</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Search"></ScreenHeader>
+          <div class="device-body search-body">
+            <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="phoneQuery" :focusKey="searchFocus" @input="phoneQuery = $event.detail" @clear="phoneQuery = ''" />
+            <div :if="!needle" class="found">
+              <h3>Genres</h3>
+              <div class="chips">
+                <Chip :each="one in GENRES" :key="one" button @click="phoneQuery = one">{{ one }}</Chip>
+              </div>
+              <h3>Latest albums</h3>
+              <div class="tiles">
+                <AlbumTile :each="album in SERVER_ALBUMS.slice(0, 4)" :key="album.id" :title="album.title" :artist="album.artist" :cover="album.cover" :meta="album.year" :playLabel="`Play ${album.title}`" />
+              </div>
+              <h3>Artists</h3>
+              <div class="rows">
+                <NavRow :each="one in ARTISTS" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round />
+              </div>
+            </div>
+            <div :if="needle" class="found">
+              <h3 :if="foundArtists.length">Artists</h3>
+              <div :if="foundArtists.length" class="rows">
+                <NavRow :each="one in foundArtists" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round />
+              </div>
+              <h3 :if="foundAlbums.length">Albums</h3>
+              <div :if="foundAlbums.length" class="rows">
+                <NavRow :each="album in foundAlbums" :key="album.id" :label="album.title" :meta="album.year" :picture="album.cover" />
+              </div>
+              <h3 :if="foundSongs.length">Songs</h3>
+              <div :if="foundSongs.length" class="tracks">
+                <TrackRow :each="song in foundSongs" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :playing="song.id === playingId" :paused="paused" @play="playId(song.id)" />
+              </div>
+              <p :if="nothingFound" class="none">Nothing matches “{{ phoneQuery }}”.</p>
+            </div>
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <TabBar label="jackbird" :items="PLACES" :model="searchPlace" @change="searchPlace = $event.detail" @again="searchFocus = searchFocus + 1" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">Search · what Explore was until something is typed; a second tap on its tab focuses the field</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device" :class.queue-open="playerBar !== 'bar'">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
+          </ScreenHeader>
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
+          </div>
+          <span class="device-scrim" @click="playerBar = 'bar'"></span>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerBar" @view="playerBar = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div :if="lyricsShown" class="details-lyrics">
+                  <h3>Lyrics</h3>
+                  <p>Spanish Key is instrumental: there are no words to show.</p>
+                </div>
+                <div :if="!lyricsShown" class="details-body">
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                </div>
+              </template>
+              <template :slot.actions>
+                <div class="details-keys">
+                  <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                  <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                  <IconKey :icon="ICONS.queue" label="Queue" @click="playerBar = 'queue'" />
+                </div>
+              </template>
+              <template :slot.played>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </template>
+              <div class="queue-head">
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
+                <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
+              </div>
+              <div class="tracks">
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+              </div>
+            </PhonePlayer>
+            <div class="device-tabs">
+              <TabBar label="jackbird" :items="PLACES" :model="playerBarPlace" @change="playerBar = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerBar = 'bar'" />
+            </div>
+          </div>
+        </div>
+        <figcaption class="mm-legend">The phone player · a grip crowns it: pull it up (or the grip, or the Queue tab) for the queue; a tap on the song for its details</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device" :class.queue-open="playerQueue !== 'bar'">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
+          </ScreenHeader>
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
+          </div>
+          <span class="device-scrim" @click="playerQueue = 'bar'"></span>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerQueue" @view="playerQueue = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div :if="lyricsShown" class="details-lyrics">
+                  <h3>Lyrics</h3>
+                  <p>Spanish Key is instrumental: there are no words to show.</p>
+                </div>
+                <div :if="!lyricsShown" class="details-body">
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                </div>
+              </template>
+              <template :slot.actions>
+                <div class="details-keys">
+                  <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                  <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                  <IconKey :icon="ICONS.queue" label="Queue" @click="playerQueue = 'queue'" />
+                </div>
+              </template>
+              <template :slot.played>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </template>
+              <div class="queue-head">
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
+                <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
+              </div>
+              <div class="tracks">
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+              </div>
+            </PhonePlayer>
+            <div class="device-tabs">
+              <TabBar label="jackbird" :items="PLACES" :model="playerQueuePlace" @change="playerQueue = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerQueue = 'bar'" />
+            </div>
+          </div>
+        </div>
+        <figcaption class="mm-legend">The queue · the same panel dropped up: the song at the top, where it stands in the queue; the played ones above, scrolled past</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device" :class.queue-open="playerDetails !== 'bar'">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Catalogues">
+            <IconKey :icon="ICONS.plus" label="Open a catalogue" />
+            <IconKey :icon="ICONS.settings" label="Preferences" />
+          </ScreenHeader>
+          <div class="device-body stack">
+            <CatalogueCard :each="one in CATALOGUES" :key="one.id" :kind="one.kind" :name="one.name" :count="one.count" :state="one.state" :status="one.status" />
+          </div>
+          <span class="device-scrim" @click="playerDetails = 'bar'"></span>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum"
+                         :view="playerDetails" @view="playerDetails = $event.detail" @toggle="paused = !paused">
+              <template :slot.details>
+                <div :if="lyricsShown" class="details-lyrics">
+                  <h3>Lyrics</h3>
+                  <p>Spanish Key is instrumental: there are no words to show.</p>
+                </div>
+                <div :if="!lyricsShown" class="details-body">
+                  <section class="details-part">
+                    <h3>The song</h3>
+                    <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                    <dl class="facts">
+                      <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                      <dt>Written by</dt><dd>Miles Davis</dd>
+                      <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                      <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                    </dl>
+                  </section>
+                  <section class="details-part">
+                    <h3>The artist</h3>
+                    <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                    <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+                  </section>
+                </div>
+              </template>
+              <template :slot.actions>
+                <div class="details-keys">
+                  <IconKey :icon="ICONS.lyrics" label="Lyrics" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+                  <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+                  <IconKey :icon="ICONS.queue" label="Queue" @click="playerDetails = 'queue'" />
+                </div>
+              </template>
+              <template :slot.played>
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </template>
+              <div class="queue-head">
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
+                <IconKey :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+                <IconKey :icon="ICONS.more" size="sm" label="More" popup="menu" />
+              </div>
+              <div class="tracks">
+                <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+              </div>
+            </PhonePlayer>
+            <div class="device-tabs">
+              <TabBar label="jackbird" :items="PLACES" :model="playerDetailsPlace" @change="playerDetails = $event.detail === 'queue' ? 'queue' : 'bar'" @again="playerDetails = 'bar'" />
+            </div>
+          </div>
+        </div>
+        <figcaption class="mm-legend">The song's details · the same panel dropped up, at least as tall as the queue, taller when the details need it: the song at the top, its details under it (or, with the lyrics key, its lyrics in their place), lyrics, ♥ and queue at the bottom; the song, the grip or a pull down close them</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Casa" eyebrow="Server" :backLabel="'Back'">
+            <IconKey :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? 'As a list' : 'As a grid'" @click="grid = !grid" />
+          </ScreenHeader>
+          <div class="device-body">
+            <Segmented label="The server's music" :items="SERVER_VIEWS" :model="view" @change="view = $event.detail" />
+            <div class="tiles" :class.as-list="!grid">
+              <AlbumTile :each="album in SERVER_ALBUMS" :key="album.id" :title="album.title" :artist="album.artist" :cover="album.cover" :meta="album.year" :playLabel="`Play ${album.title}`" />
+            </div>
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" @toggle="paused = !paused" />
+            <TabBar label="jackbird" :items="PLACES" :model="place" @change="place = $event.detail" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">A server · its albums as a grid</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Kind of Blue" eyebrow="Music › Miles Davis" :backLabel="'Back'">
+            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+          </ScreenHeader>
+          <div class="device-body rows">
+            <FolderRow kind="up" :upLabel="'Miles Davis'" />
+            <FolderRow kind="folder" name="Artwork" meta="4 images · 12 MB" />
+            <FolderRow :each="(file, at) in FILES" :key="file.name" kind="file" :name="file.name" :meta="file.meta" :playing="at === playingFile" @open="playingFile = at" />
+            <FolderRow kind="file" name="04 All Blues.flac" meta="11:33 · FLAC 24-bit 96 kHz" />
+            <FolderRow kind="file" name="05 Flamenco Sketches.flac" meta="9:26 · FLAC 24-bit 96 kHz" />
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Freddie Freeloader" artist="Miles Davis" :cover="COVERS.blue" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">A folder · as an explorer; the mini player alone, no tab bar</figcaption>
+      </figure>
+
+      <figure class="screen">
+        <div class="device">
+          <span class="device-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ScreenHeader title="Bitches Brew" eyebrow="Miles Davis" :backLabel="'Back'">
+            <IconKey :icon="ICONS.heart" label="Like" :pressed="brewLiked" @click="brewLiked = !brewLiked" />
+            <IconKey :icon="ICONS.more" label="More" popup="menu" />
+          </ScreenHeader>
+          <div class="device-body">
+            <AlbumCard title="Bitches Brew" artist="Miles Davis" :cover="COVERS.brew" :chips="['1970', 'Jazz fusion']" :discs="BREW_DISCS"
+                       :playing="playingId" :paused="paused" :labels="ALBUM_LABELS" @play="playId($event.detail)" @playAll="playId('b1')" />
+          </div>
+          <div class="device-foot">
+            <PhonePlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :position="position" :duration="DURATION" :spectrum="fakeSpectrum" place="edge" @toggle="paused = !paused" />
+          </div>
+        </div>
+        <figcaption class="mm-legend">An album · its discs folding; the mini player alone</figcaption>
+      </figure>
+    </div>
+
+    <figure class="screen">
+      <div class="pip" :class.listed="pipListed">
+        <span class="pip-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+        <div class="pip-body"><MiniPlayer title="Spanish Key" artist="Miles Davis" :cover="COVERS.brew" :playing="!paused" :progress="position / DURATION" :spectrum="fakeSpectrum"
+                    :liked="brewLiked" :listed="pipListed" :back="pipMode !== 'pip'" :onTop="pipMode === 'window' ? onTop : null"
+                    @toggle="paused = !paused" @like="brewLiked = !brewLiked" @queue="pipListed = !pipListed" @onTop="onTop = !onTop">
+          <template :slot.played>
+            <div class="pip-queue">
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+            </div>
+          </template>
+          <div class="pip-queue">
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+          </div>
+        </MiniPlayer></div>
+      </div>
+      <div class="pip-modes"><Segmented label="Where the mini player is" :items="PIP_MODES" :model="pipMode" @change="pipMode = $event.detail" /></div>
+      <figcaption class="mm-legend">The mini player · its own layout, 22rem × 11rem (the browser's Picture-in-Picture, the desktop app's compact window, a page); its keys by where it is, the queue under it (the played songs above, half of the last peeking)</figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="desktop" :class.side-open="deskSide !== 'none'">
+        <aside class="sidebar">
+          <Wordmark name="jackbird" />
+          <SearchField label="Search" placeholder="Artists, albums, songs" :clearLabel="'Clear'" :model="sidebarQuery" @input="sidebarQuery = $event.detail" @clear="sidebarQuery = ''" />
+          <div class="sidebar-keys">
+            <IconKey :each="one in SIDEBAR_VIEWS" :key="one.id" :icon="one.icon" :label="one.label" :pressed="one.id === sidebarView" @click="sidebarView = one.id" />
+            <span class="gap"></span>
+            <IconKey :icon="grid ? ICONS.list : ICONS.grid" size="sm" :label="grid ? 'As a list' : 'As a grid'" @click="grid = !grid" />
+            <IconKey :icon="ICONS.refresh" size="sm" label="Read again" />
+          </div>
+          <span class="mm-legend">Artists ({{ ARTISTS.length }})</span>
+          <div class="rows">
+            <NavRow :each="one in ARTISTS" :key="one.id" :label="one.name" :meta="one.albums" :picture="one.picture ? COVERS[one.picture] : ''" round :active="one.id === artist" @choose="artist = one.id" />
+          </div>
+        </aside>
+        <main class="main">
+          <span class="main-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+          <ArtistHead name="Miles Davis" :picture="COVERS.blue" :facts="['22 albums', '214 songs', '1955–1991', 'Jazz']" :liked="davisLiked"
+                      :labels="{ eyebrow: 'Artist', play: 'Play all', like: 'Like', more: 'More' }" @like="davisLiked = !davisLiked" />
+          <div class="main-albums">
+            <AlbumCard :each="album in DAVIS_ALBUMS" :key="album.title" :title="album.title" artist="Miles Davis" :cover="album.cover" :chips="album.chips" :discs="album.discs"
+                       :playing="playingId" :paused="paused" :labels="ALBUM_LABELS" @play="playId($event.detail)" />
+          </div>
+        </main>
+        <aside :if="deskSide !== 'none'" class="desk-side" :aria-label="deskSide === 'queue' ? 'The queue' : 'The song'">
+          <div class="desk-side-head">
+            <span class="desk-side-title">{{ deskSide === 'queue' ? 'Queue' : deskLyrics ? 'Lyrics' : 'The song' }}</span>
+            <IconKey :if="deskSide === 'queue'" :icon="ICONS.shuffle" size="sm" label="Shuffle" :pressed="shuffle" @click="shuffle = !shuffle" />
+            <IconKey :icon="ICONS.close" size="sm" label="Close" @click="deskSide = 'none'" />
+          </div>
+          <div class="desk-side-body">
+            <div :if="deskSide === 'queue'" class="desk-queue">
+              <div class="desk-played">
+                <span class="queue-label">Played · {{ playedSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in playedSongs" @grab="movePlayed($event)" @nudge="nudgePlayed(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" played :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+              </div>
+                <span class="queue-label">Next · {{ nextSongs.length }} songs</span>
+                <div class="tracks">
+                  <QueueRow :each="(song, at) in nextSongs" @grab="moveNext($event)" @nudge="nudgeNext(at, $event.detail)" :key="song.id" :title="song.title" :sub="song.sub" :length="song.length" :cover="song.cover" :gripLabel="`Move ${song.title}`" :moreLabel="`More: ${song.title}`" />
+                </div>
+            </div>
+            <div :if="deskSide === 'details' && deskLyrics" class="details-lyrics">
+              <p>Spanish Key is instrumental: there are no words to show.</p>
+            </div>
+            <div :if="deskSide === 'details' && !deskLyrics" class="details-body">
+              <section class="details-part">
+                <div class="chips"><Chip>1970</Chip><Chip button>Jazz fusion</Chip><Chip>FLAC · 24-bit · 96 kHz</Chip></div>
+                <dl class="facts">
+                  <dt>Album</dt><dd>Bitches Brew · disc 2, song 1</dd>
+                  <dt>Written by</dt><dd>Miles Davis</dd>
+                  <dt>Recorded</dt><dd>August 1969, Columbia Studio B, New York</dd>
+                  <dt>File</dt><dd>Music › Miles Davis › Bitches Brew</dd>
+                </dl>
+              </section>
+              <section class="details-part">
+                <h3>The artist</h3>
+                <NavRow label="Miles Davis" meta="22" :picture="COVERS.blue" round />
+                <p>Trumpeter and bandleader, 1926–1991: from bebop and the modal jazz of Kind of Blue to the electric fusion Bitches Brew opened.</p>
+              </section>
+            </div>
+          </div>
+        </aside>
+        <div class="desktop-bar">
+          <PlayerBar title="Spanish Key" artist="Miles Davis · Bitches Brew" :cover="COVERS.brew" :liked="brewLiked" :playing="!paused"
+                     :shuffle="shuffle" :repeat="repeat" :position="position" :duration="DURATION" :volume="volume"
+                     :side="deskSide" :lyricsShown="deskLyrics"
+                     @toggle="paused = !paused" @like="brewLiked = !brewLiked" @shuffle="shuffle = !shuffle" @repeat="nextRepeat()"
+                     @seek="position = $event.detail" @volume="volume = $event.detail"
+                     @open="deskTo(deskSide === 'details' && !deskLyrics ? 'none' : 'details', false)"
+                     @queue="deskTo(deskSide === 'queue' ? 'none' : 'queue', false)"
+                     @lyrics="deskTo(deskSide === 'details' && deskLyrics ? 'none' : 'details', true)" />
+        </div>
+      </div>
+      <figcaption class="mm-legend">The desktop · an artist's page, the sidebar and the player bar; the song (cover or names), the queue key or the lyrics key open a panel beside the page: the song's details, the queue (half of the last played song peeking), the lyrics</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" aria-labelledby="h-glass">
+    <div class="head">
+      <h2 id="h-glass">Ground, glass and the bird</h2>
+      <p>The ground runs down the window; cards are frosted over it; the hummingbird sits behind, faint.</p>
+    </div>
+    <div class="grid-2">
+      <div :each="tone in TONES" :key="tone.id" class="tone glass-stage" :data-tone="tone.id">
+        <span class="stage-bird"><Hummingbird :flying="!paused" :source="fakeSpectrum" /></span>
+        <div class="glass-card">
+          <span class="mm-legend">Now playing</span>
+          <strong>So What</strong>
+          <span class="muted">Miles Davis · Kind of Blue</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<style scoped>
+  .wrap { max-width: 72rem; margin: 0 auto; padding: 0 var(--mm-space-6); }
+  h1, h2 { margin: 0; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); color: var(--mm-fg); }
+  h1 { font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); }
+  h2 { font-size: var(--mm-text-xl); }
+  p { margin: 0; }
+  .muted { color: var(--mm-fg-muted); }
+  code { font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); color: var(--mm-fg-muted); }
+
+  .mast { position: relative; overflow: hidden; padding: var(--mm-space-8) 0 var(--mm-space-7); }
+  .mast-bird { position: absolute; top: var(--mm-space-3); right: 6%; width: min(20rem, 50vw); pointer-events: none; }
+  .mast-row { position: relative; display: flex; align-items: end; justify-content: space-between; gap: var(--mm-space-4); }
+  .tone-switch {
+    min-height: var(--mm-control-md); padding: 0 var(--mm-space-4); border: 0; border-radius: var(--mm-radius-full);
+    background: var(--mm-glass); box-shadow: var(--mm-key-shadow); color: var(--mm-fg);
+    font: var(--mm-weight-medium) var(--mm-text-md) var(--mm-font-sans); cursor: pointer;
+  }
+
+  .section { display: grid; gap: var(--mm-space-4); padding: var(--mm-space-6) 0; }
+  .head { display: grid; gap: var(--mm-space-1); max-width: 44rem; }
+  .head p { color: var(--mm-fg-muted); }
+  .card {
+    display: grid; align-content: start; gap: var(--mm-space-2); padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-shadow-md);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--mm-space-4); }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--mm-space-4); }
+
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: var(--mm-space-3); margin: 0; padding: 0; list-style: none; }
+
+  .tone { display: grid; gap: var(--mm-space-4); padding: var(--mm-space-5); border-radius: var(--mm-radius-lg); background: var(--mm-ground); color: var(--mm-fg); }
+  .tone-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .tone-name { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .swatch-group { display: grid; gap: var(--mm-space-2); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--mm-space-2); }
+  .swatch { display: grid; grid-template-columns: 2rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--mm-space-2); align-items: center; padding: var(--mm-space-2); border-radius: var(--mm-radius-md); background: var(--mm-surface); }
+  .swatch b { grid-row: span 2; width: 2rem; height: 2rem; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-full); }
+  .swatch span { font-size: var(--mm-text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .swatch code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .type-rows { gap: var(--mm-space-4); }
+  .type-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 12rem; align-items: baseline; gap: var(--mm-space-3); }
+  .sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sample.heading { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); }
+  .sample.label { font-family: var(--mm-font-label); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-label); color: var(--mm-fg-muted); }
+  .sample.sans { font-size: var(--mm-text-md); }
+  .sample.mono { font-family: var(--mm-font-mono); font-size: var(--mm-text-sm); }
+
+  .space-row, .control-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: var(--mm-space-2); }
+  .space-row b { height: .5rem; border-radius: var(--mm-radius-full); background: var(--mm-accent); }
+  .control-row b { width: 8rem; border-radius: var(--mm-radius-key); background: var(--mm-chip); }
+  .radii { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--mm-space-3); }
+  .radii b { display: grid; place-items: end start; height: 4rem; padding: var(--mm-space-2); border: var(--mm-border-width) solid var(--mm-border-strong); background: var(--mm-surface); }
+
+  .specimen { display: grid; gap: var(--mm-space-3); }
+  .specimen + .specimen { margin-top: var(--mm-space-4); }
+  .specimen.shared { gap: var(--mm-space-4); }
+  .busy-row { align-items: center; gap: var(--mm-space-3); color: var(--mm-fg-muted); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-2); }
+  .tracks { display: grid; gap: .125rem; }
+  .covers { align-items: end; }
+  .fill-box { width: 5rem; }
+  .albums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--mm-space-4); align-items: start; }
+  .catalogues { display: grid; gap: var(--mm-space-3); }
+  .phone {
+    position: relative; display: grid; grid-template-rows: auto 1fr auto; height: 26rem; max-width: 24rem; overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-lg); background: var(--mm-ground);
+  }
+  .phone > :first-child { position: relative; z-index: 1; }
+  .phone-bird { position: absolute; top: 3.5rem; right: -1rem; width: 75%; pointer-events: none; }
+  .phone-foot { position: relative; display: grid; align-content: end; }
+  .bar-frame { overflow: hidden; border: var(--mm-border-width) solid var(--mm-border); border-radius: var(--mm-radius-lg); background: var(--mm-ground); }
+
+
+  /* Each as wide as a phone of 390 px (22.5rem at 18px), or the page when narrower. */
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, min(22.5rem, 100%)); justify-content: center; gap: var(--mm-space-5); }
+  .screen { display: grid; gap: var(--mm-space-2); margin: 0; min-width: 0; }
+  /* The screen scrolls on under its foot (the mini player is glass over it): the body runs to the
+     bottom, with room at its end for the foot, which lies over it. */
+  .device {
+    position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 46rem; overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: 1.75rem; background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
+  }
+  .device > :not(.device-bird) { position: relative; }
+  .device-bird { position: absolute; top: 2.5rem; right: -1.5rem; width: 80%; pointer-events: none; }
+  .device-body { display: grid; align-content: start; gap: var(--mm-space-3); padding: var(--mm-space-3) var(--mm-space-3) 10rem; overflow: auto; }
+  .device-body.stack { gap: var(--mm-space-3); }
+  .device-body.rows, .rows, .device-body.tracks { gap: .125rem; }
+  .device > .device-foot { position: absolute; right: 0; bottom: 0; left: 0; display: grid; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); }
+  .tiles.as-list { grid-template-columns: minmax(0, 1fr); }
+  .queue-label { margin: var(--mm-space-3) 0 var(--mm-space-1); color: var(--mm-fg-muted); font-weight: var(--mm-weight-medium); font-size: var(--mm-text-sm); }
+  .queue-label:first-child { margin-top: 0; }
+  .device > .device-scrim { position: absolute; inset: 0; background: var(--mm-overlay); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+  .device.queue-open > .device-scrim { opacity: 1; pointer-events: auto; }
+  .device { --phone-queue-height: 27rem; }
+  .queue-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: 0 0 var(--mm-space-1); }
+  .queue-head .queue-label { flex: 1; margin: 0; }
+  .details-body { display: grid; gap: var(--mm-space-4); padding-bottom: var(--mm-space-3); }
+  .details-keys { display: flex; justify-content: space-around; }
+  .details-part { display: grid; gap: var(--mm-space-2); }
+  .details-part h3 { margin: 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .details-part p { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); line-height: 1.45; }
+  .details-part .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .details-lyrics { display: grid; gap: var(--mm-space-2); padding-bottom: var(--mm-space-3); }
+  .details-lyrics h3 { margin: 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .details-lyrics p { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-md); line-height: 1.6; white-space: pre-line; }
+  .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--mm-space-1) var(--mm-space-3); margin: 0; font-size: var(--mm-text-sm); }
+  .facts dt { color: var(--mm-fg-muted); }
+  .facts dd { margin: 0; color: var(--mm-fg); }
+  .found { display: grid; align-content: start; gap: var(--mm-space-3); }
+  .found h3 { margin: var(--mm-space-2) 0 0; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
+  .found .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-2); }
+  .found .none { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); text-align: center; }
+
+  /* The compact window's size (src/helpers/compact.ts, COMPACT). */
+  .pip {
+    position: relative; display: grid; width: min(22rem, 100%); height: 11rem; overflow: hidden; transition: height var(--mm-duration) var(--mm-ease);
+    border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-md); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
+  }
+  /* A component's element does not carry this file's scope, so the player is wrapped to lie over the bird. */
+  .pip-body { position: relative; z-index: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  /* The window grows for the queue (Deck's COMPACT.list, 14rem). */
+  .pip.listed { height: 25rem; }
+  .pip-queue { padding: var(--mm-space-2); }
+  .pip-modes { width: min(22rem, 100%); }
+  .pip-bird { position: absolute; top: -1.5rem; right: -2rem; width: 70%; pointer-events: none; }
+  .desktop {
+    position: relative; display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-rows: 44rem auto; overflow: hidden;
+    border: var(--mm-border-width) solid var(--mm-border-strong); border-radius: var(--mm-radius-lg); background: var(--mm-ground); box-shadow: var(--mm-shadow-lg);
+  }
+  .sidebar {
+    display: grid; grid-auto-rows: max-content; gap: var(--mm-space-3); padding: var(--mm-space-5) var(--mm-space-3); overflow: auto;
+    border-right: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur));
+  }
+  .sidebar > .mm-legend { margin-top: var(--mm-space-2); padding: 0 var(--mm-space-2); }
+  .sidebar-keys { display: flex; align-items: center; gap: .125rem; }
+  .sidebar-keys .gap { flex: 1; }
+  .main { position: relative; display: grid; align-content: start; gap: var(--mm-space-6); padding: var(--mm-space-6); overflow: auto; }
+  .main > :not(.main-bird) { position: relative; }
+  /* Behind everything in the page (a component's root, ArtistHead's, does not take this file's
+     scoped rule above), over the page's ground: the page is its own stacking context. */
+  .main { isolation: isolate; }
+  .main-bird { position: absolute; z-index: -1; top: var(--mm-space-3); right: var(--mm-space-5); width: min(24rem, 45%); pointer-events: none; }
+  /* The artist's albums one under another, as Deck's details: each card wide enough to keep its cover
+     in a column of its own, in view while its songs scroll past. */
+  .main-albums { display: grid; gap: var(--mm-space-4); }
+  .desktop-bar { grid-column: 1 / -1; }
+  .desktop.side-open { grid-template-columns: 17rem minmax(0, 1fr) 22rem; }
+  .desk-side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
+  .desk-side-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
+  .desk-side-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .desk-side-body { min-height: 0; padding: 0 var(--mm-space-3) var(--mm-space-4) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
+  .desk-played { padding-bottom: var(--mm-space-2); }
+  @media (max-width: 48rem) {
+    .desktop { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40rem auto; }
+    .sidebar { border-right: 0; border-bottom: var(--mm-border-width) solid var(--mm-glass-rim); }
+    .desktop.side-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 40rem 30rem auto; }
+    .desk-side { border-left: 0; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  }
+
+  .glass-stage { position: relative; overflow: hidden; min-height: 14rem; place-items: center; }
+  .stage-bird { position: absolute; top: -.5rem; right: -1rem; width: 70%; }
+  .glass-card {
+    position: relative; display: grid; gap: var(--mm-space-1); width: min(100%, 18rem); padding: var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-glass-rim); border-radius: var(--mm-radius-lg);
+    background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-shadow-md);
+  }
+  .glass-card strong { font-family: var(--mm-font-label); font-size: var(--mm-text-lg); }
+
+  @media (max-width: 40rem) {
+    .type-row { grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-1); }
+  }
+</style>

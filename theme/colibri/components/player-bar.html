@@ -1,0 +1,175 @@
+<script :setup="{
+  title = '',
+  artist = '',
+  cover = '',
+  liked = null,
+  playing = false,
+  shuffle = false,
+  repeat = 'off',
+  position = 0,
+  duration = 0,
+  volume = 1,
+  fullscreen = true,
+  mini = '',
+  side = 'none',
+  lyricsShown = false,
+  searching = null, labels = {},
+  spectrum = null,
+  spectrumLook = 'segments',
+  peaks = null
+}: Props" lang="ts">
+  // The player bar along the bottom of Colibrí's desktop: on the left the cover, the title over the
+  // artist, ♥ and (`spectrum` given, as the mini player's: `spectrumLook`, `peaks`) the spectrum of
+  // dots, as tall as the cover; in the middle shuffle, previous, play or pause, next and repeat between both
+  // times; the seek bar its top edge, from side to side; on the right the queue, the lyrics, the
+  // volume and full screen. Under 56rem the right side keeps only the queue, and the spectrum goes. Dark in either tone (`data-tone="dark"`), smoked glass over the
+  // page, which scrolls under it (the owner, 2026-12-16).
+  //
+  //   <PlayerBar :title="now.title" :artist="now.artist" :cover="now.cover" :liked="now.liked" :playing="playing"
+  //              :shuffle="shuffle" :repeat="repeat" :position="at" :duration="length" :volume="volume" :labels="LABELS"
+  //              @toggle="toggle()" @previous="previous()" @next="next()" @seek="seek($event.detail)" … />
+  //
+  // `repeat`: `off`, `all` or `one` (a small 1 on its icon). Times in seconds. `side` says what the
+  // panel beside the page shows (`none`, `queue` or `details`), `lyricsShown` whether the details
+  // are the lyrics: the queue and lyrics keys are pressed by them, as the phone player's. Events:
+  // `open` (the cover or the names: the song's details), `toggle`, `previous`, `next`, `like`
+  // (only when `liked` is given), `shuffle`, `repeat`, `seek` (seconds), `volume` (0 to 1;
+  // `:volume="null"` drops the slider, for a player without its own volume), `queue`, `lyrics`,
+  // `search` (only with `searching` given, whether the search is open: the desktop's way into it,
+  // the owner, 2026-12-16), `fullscreen` (`:fullscreen="false"` drops its key), `mini` (into the mini player: only with
+  // `mini`, the key's words, given; the place it opens in, a floating window, a compact window or
+  // page, is the owner's). `labels` holds the words for its keys (`{ open, close, play,
+  // pause, previous, next, like, shuffle, repeat, position, volume, queue, lyrics, fullscreen }`),
+  // English when not given. What it is given (the slot) goes at the right end, after its keys: the
+  // desktop's app menu (the owner, 2026-12-16).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "like" | "shuffle" | "repeat" | "position" | "volume" | "queue" | "lyrics" | "fullscreen" | "search", string>>
+  type Props = {
+    title?: string
+    artist?: string
+    cover?: string
+    liked?: boolean | "" | null
+    playing?: boolean | ""
+    shuffle?: boolean | ""
+    repeat?: "off" | "all" | "one"
+    position?: number
+    duration?: number
+    volume?: number | null
+    fullscreen?: boolean | ""
+    mini?: string
+    side?: "none" | "queue" | "details"
+    lyricsShown?: boolean | ""
+    searching?: boolean | "" | null
+    labels?: Labels
+    spectrum?: ((bands: number) => number[] | null) | null
+    spectrumLook?: "segments" | "lines"
+    peaks?: { hold: number; speed: number } | null
+  }
+
+  const Cover = await import("./cover.html")
+  const DotSpectrum = await import("./dot-spectrum.html")
+  const IconKey = await import("./icon-key.html")
+  const Slider = await import("./slider.html")
+  const { ICONS } = await import("../icons")
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: likes = liked !== null && liked !== undefined
+  $: isPlaying = flag(playing)
+  $: lyricsOn = side === "details" && flag(lyricsShown)
+  const say = (key: keyof Labels, english: string): string => labels[key] ?? english
+  const time = (seconds: number): string => {
+    const whole = Math.max(0, Math.floor(Number(seconds) || 0))
+    const hours = Math.floor(whole / 3600)
+    const minutes = Math.floor((whole % 3600) / 60)
+    const rest = String(whole % 60).padStart(2, "0")
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`
+  }
+</script>
+
+<div class="player-bar" data-tone="dark">
+  <div class="now">
+    <button type="button" class="open" :aria-label="side === 'details' ? say('close', 'Close the details') : say('open', 'Show the details')"
+            :aria-expanded="side === 'details' ? 'true' : 'false'" @click="$emit('open')">
+      <Cover :src="cover" :name="title" size="md" flat />
+      <span class="names">
+        <span class="title">{{ title }}</span>
+        <span class="artist">{{ artist }}</span>
+      </span>
+    </button>
+    <IconKey :if="likes" :icon="ICONS.heart" size="sm" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" />
+    <span :if="spectrum" class="spectrum wide-only"><DotSpectrum :source="spectrum" :active="isPlaying" :bands="24" :rows="12" :look="spectrumLook" :peaks="peaks" /></span>
+  </div>
+
+  <div class="middle">
+    <div class="transport">
+      <span class="time">{{ time(position) }}</span>
+      <IconKey :icon="ICONS.shuffle" size="sm" :label="say('shuffle', 'Shuffle')" :pressed="flag(shuffle)" @click="$emit('shuffle')" />
+      <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
+      <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
+      <IconKey :icon="ICONS.next" filled :label="say('next', 'Next')" @click="$emit('next')" />
+      <span class="repeat"><IconKey :icon="ICONS.repeat" size="sm" :label="say('repeat', 'Repeat')" :pressed="repeat !== 'off'" @click="$emit('repeat')" /><b :if="repeat === 'one'" aria-hidden="true">1</b></span>
+      <span class="time">{{ time(duration) }}</span>
+    </div>
+  </div>
+  <!-- The song's progress is the bar's top edge (the owner, 2026-12-16), from side to side. -->
+  <span class="seek"><Slider edge :model="position" :max="duration" :step="1" :label="say('position', 'Position')" :valueText="`${time(position)} / ${time(duration)}`" @change="$emit('seek', $event.detail)" /></span>
+
+  <div class="side">
+    <IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" size="sm" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" />
+    <IconKey :icon="ICONS.queue" size="sm" :label="say('queue', 'Queue')" :pressed="side === 'queue'" @click="$emit('queue')" />
+    <span class="wide-only"><IconKey :icon="ICONS.lyrics" size="sm" :label="say('lyrics', 'Lyrics')" :pressed="lyricsOn" @click="$emit('lyrics')" /></span>
+    <span :if="volume !== null && volume !== undefined" class="volume wide-only">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.volume" /></svg>
+      <Slider :model="volume" :max="1" :label="say('volume', 'Volume')" :valueText="`${Math.round(volume * 100)}%`" @input="$emit('volume', $event.detail)" />
+    </span>
+    <span :if="mini" class="wide-only"><IconKey :icon="ICONS.mini" size="sm" :label="mini" @click="$emit('mini')" /></span>
+    <span :if="flag(fullscreen)" class="wide-only"><IconKey :icon="ICONS.fullscreen" size="sm" :label="say('fullscreen', 'Full screen')" @click="$emit('fullscreen')" /></span>
+    <slot></slot>
+  </div>
+</div>
+
+<style scoped>
+  .player-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--mm-space-5);
+    padding: var(--mm-space-3) var(--mm-space-5);
+    background: var(--mm-glass-deep);
+    backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
+    -webkit-backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
+    color: var(--mm-fg);
+  }
+  .now { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; }
+  .open { display: flex; align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
+  .names { display: grid; min-width: 0; }
+  .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+
+  /* The spectrum of dots, the mini player's, at the left part's end, before the transport: as tall
+     as the cover (3rem) and finer, 24 bands of 12 dots, each .25rem (the owner, 2026-12-17). */
+  .spectrum { flex: none; width: 6rem; height: 3rem; margin-left: auto; }
+  .middle { display: grid; gap: var(--mm-space-1); justify-items: center; min-width: 0; }
+  .transport { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .repeat { position: relative; display: inline-grid; }
+  .repeat b { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: .75rem; height: .75rem; border-radius: var(--mm-radius-full); background: var(--mm-accent); color: var(--mm-on-accent-key); font: 700 .5rem / 1 var(--mm-font-sans); pointer-events: none; }
+  /* The edge: over the bar's top, centred on it, so half its reach is above it. */
+  .seek { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: block; transform: translateY(-50%); }
+  .time { min-width: 2.5rem; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); font-variant-numeric: tabular-nums; text-align: center; }
+
+  .side { display: flex; align-items: center; justify-content: flex-end; gap: var(--mm-space-1); min-width: 0; }
+  .wide-only { display: inline-flex; }
+  .volume { display: inline-flex; align-items: center; gap: var(--mm-space-1); width: 7.5rem; color: var(--mm-fg-muted); }
+  .volume svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  @media (max-width: 56rem) {
+    .player-bar { grid-template-columns: minmax(0, 1fr) minmax(14rem, 1.5fr) auto; gap: var(--mm-space-3); }
+    .wide-only { display: none; }
+  }
+</style>

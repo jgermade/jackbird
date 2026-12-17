@@ -21,7 +21,9 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         // The default theme's demo, served at /theme/default/.
-        theme: fileURLToPath(new URL("./theme/default/index.html", import.meta.url))
+        theme: fileURLToPath(new URL("./theme/default/index.html", import.meta.url)),
+        // Colibrí's demo, served at /theme/colibri/.
+        colibri: fileURLToPath(new URL("./theme/colibri/index.html", import.meta.url))
       }
     }
   }

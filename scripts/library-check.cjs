@@ -118,9 +118,14 @@ async function openShared(page) {
   await page.getByRole("button", { name: "Open", exact: true }).first().click();
   await page.getByRole("button", { name: "Owner's music", exact: true }).click();
   await page.getByRole("button", { name: "Close Owner's music" }).waitFor({ timeout: 15000 });
+  // Its songs in Details: Files (Albums by artist, its first view, shows all its artists as a grid
+  // since 2026-12-17).
+  await page.getByRole("button", { name: "Files", exact: true }).first().click();
 }
 
 async function retitle(page, from, to) {
+  // Its songs in Details (Albums by artist, the first view, shows all its artists as a grid).
+  await page.getByRole("button", { name: "Files", exact: true }).first().click();
   await page.getByRole("button", { name: `More for ${from}` }).first().click();
   await page.getByRole("menuitem", { name: "Edit tags…" }).first().click();
   await page.getByLabel("Title", { exact: true }).fill(to);
@@ -163,7 +168,7 @@ async function report(page) {
     // ── The owner shares their music with everyone.
     await owner.getByRole("button", { name: "Open preferences" }).first().click();
     await owner.getByRole("tab", { name: "Sharing", exact: true }).click();
-    await owner.getByRole("switch", { name: "With everyone" }).or(owner.getByLabel("With everyone")).first().click();
+    await owner.getByRole("radio", { name: /^With everyone/ }).click();
     for (let step = 0; step < 50; step += 1) {
       if (await owner.evaluate(async () => (await (await fetch("/api/library/shares")).json()).everyone)) break;
       await wait(100);
@@ -252,10 +257,10 @@ async function report(page) {
     const theirs = await editor.evaluate(async (shelf) => (await fetch(`/api/library/read?path=My%20playlists%2FFavourites.m3u&shelf=${shelf}`)).text(), shelf);
     if (theirs.trim() !== "#EXTM3U") fail("the editor sees the listener's favourites");
 
-    // The switch: the family's version.
+    // The family's version: its card.
     await listener.getByRole("button", { name: "Open preferences" }).first().click();
     await listener.getByRole("tab", { name: "Sharing", exact: true }).click();
-    await Promise.all([listener.waitForEvent("load"), listener.getByRole("switch", { name: "Your version" }).or(listener.getByLabel("Your version")).first().click()]);
+    await Promise.all([listener.waitForEvent("load"), listener.getByRole("radio", { name: /^Family.s/ }).click()]);
     await listener.getByText("Retitled by the owner").first().waitFor({ timeout: 30000 });
     console.log("listener switched to the family's version");
 

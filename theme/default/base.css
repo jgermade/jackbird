@@ -7,7 +7,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html, body { background: var(--mm-bg); }
+html { background: var(--mm-bg); }
+/* The page's ground: Deck's flat, Colibrí's a gradient down the window. */
+body { background: var(--mm-ground) fixed; }
 
 /* A touch draws no browser highlight of its own: every control shows its :active state instead. */
 html { -webkit-tap-highlight-color: transparent; }

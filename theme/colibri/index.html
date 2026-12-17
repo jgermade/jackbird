@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-look="colibri">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colibrí — jackbird's second theme</title>
+    <!-- The tone last chosen here, else the system's, before the first paint (as Deck's demo). -->
+    <script>
+      try {
+        const chosen = localStorage.getItem("jackbird.colibri-demo.tone");
+        const dark = chosen ? chosen === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="demo"></div>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

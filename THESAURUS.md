@@ -142,3 +142,49 @@ The weekly check of every blob against its name (the SHA-256 of its audio).
 The light/dark visual mode of the app, managed by `ThemeService`. Defaults to the OS
 `prefers-color-scheme` and is persisted (`localStorage`) once the user picks one
 explicitly via `ThemeToggle`.
+
+### Layout
+One of the three arrangements every look (Deck, Colibrí) gives the same stores and
+components: **desktop** (sidebar, main pane, player bar; in Colibrí a panel beside the
+page for the queue or the song's details, opened from the player bar), **mobile** (screens
+with a tab bar and the phone player above it) and the **mini player**.
+
+### Mini player
+The compact layout, also called PiP: song, transport and a bottom bar with the queue,
+like and spectrum keys, the queue listed under it on demand (the played songs above,
+half of the last peeking, as in the phone player's queue). The same view serves the
+browser's Document Picture-in-Picture window, the desktop app's compact window (which
+adds the always-on-top key) and a compact page; outside the browser's PiP it has a key
+back to desktop. Not to be confused with the **phone player**, the mobile layout's
+panel above the tab bar.
+
+### Phone player
+The mobile layout's panel above the tab bar, in three views whose song (cover, names, spectrum,
+transport, progress) never changes: the **bar**; the **queue** (dropped up: the song near the
+top, half of the last played song peeking over it, the rest above, the next ones below; from the
+details the song stays put and the panel grows at the top); and the **song's details** (dropped
+up, at least as tall as the queue: the song at the top, its facts and the artist under it,
+swapped for the lyrics by the lyrics key; lyrics, ♥ and queue at the bottom, ♥ in the middle).
+Not a full player: there is no second transport. Pulled down, from anywhere on it (the grip,
+the song, the queue's rows, the details), the open panel follows the finger: the song moves with
+it (the played songs, or the details, scrolling back to their top first) and the panel is
+closed when the song is back in its place. A queue row's grip (⠿) drags it to another place, the
+rows it passes making room for it (theme/colibri/reorder.ts); Alt with Up or Down moves it from
+the keyboard.
+
+### Switch
+A setting that takes effect at once, on or off. In Colibrí a rounded track whose round thumb
+slides right as the track fills with the accent (theme/colibri/components/switch.html); in
+Deck the **slide switch**, a hold switch with printed legends either side.
+
+### Choice
+One value of a setting picked among a few side by side (Preferences' tone, look, density). In
+Deck the **choice**, keys joined in a row, the chosen one down (theme/default/components/choice.html);
+in Colibrí the segmented control with `choice` (theme/colibri/components/segmented.html), the
+chosen value a raised pill. Either is a radio group. The same Segmented without `choice` is a row
+of tabs (a server's views).
+
+### Busy indicator
+Says work is going on. In Colibrí eight square dots on a ring, the light running round them
+(theme/colibri/components/busy.html); in Deck the **reel**, a turning cassette hub. Both run
+`fast` for work the user waits on and `slow` for background work, and stop under reduced motion.

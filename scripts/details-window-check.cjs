@@ -10,6 +10,9 @@
 //
 //   node scripts/details-window-check.cjs target/release/jackbird-service
 //
+// LOOK=colibri checks Colibrí's albums (src/views/colibri/albums.html) in its layouts instead of
+// Deck's sheet: the same window, the search's song, and no timing of Deck's tree.
+//
 // ARTISTS (300), ALBUMS (2) and VARIED (on; "" for SONGS songs each, 1) shape the library. Needs the
 // release service built with the page (`npm run build`, then `cargo build --release -p jackbird-service`)
 // and Playwright with its Chromium (`npm i --no-save playwright`, `npx playwright install chromium`).
@@ -35,6 +38,7 @@ const ARTISTS = Number(process.env.ARTISTS ?? 300);
 const ALBUMS = Number(process.env.ALBUMS ?? 2);
 const SONGS = Number(process.env.SONGS ?? 1);
 const VARIED = (process.env.VARIED ?? "on") !== "";
+const COLIBRI = process.env.LOOK === "colibri";
 // The fixture's MPEG frames without its own tag, under a tag of ours: each song its artist, album, title.
 const raw = fs.readFileSync(path.join(repo, "fixtures/tags/mp3-v24-padded.mp3"));
 const tagSize = (b) => (b.toString("latin1", 0, 3) === "ID3" ? 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]) + (b[5] & 0x10 ? 10 : 0) : 0);
@@ -139,6 +143,7 @@ async function console_(method, route, body) {
     await console_("POST", "setup/code", { attempt: attempt.attempt, code: await codeFor("owner@example.com", sent) });
 
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    if (COLIBRI) await context.addInitScript(() => localStorage.setItem("jackbird.look", "colibri"));
     const page = await context.newPage();
     page.on("pageerror", (error) => console.log("pageerror:", error.message));
     await page.goto(base);
@@ -147,6 +152,8 @@ async function console_(method, route, body) {
     await page.getByRole("button", { name: "Send me a code" }).click();
     await page.locator("#signin-code").fill(await codeFor("owner@example.com", sent));
     await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "hidden", timeout: 15000 });
+    // Colibrí's desktop: "Add music" is in the sidebar's catalogue dropdown.
+    if (COLIBRI) await page.locator(".sidebar .top .face").click();
     await page.getByRole("button", { name: "Add music" }).first().click();
     await page.getByRole("dialog", { name: "Add music" }).waitFor();
     await page.getByRole("button", { name: "Import a folder of the server…" }).click();
@@ -156,7 +163,7 @@ async function console_(method, route, body) {
     console.log("import:", await page.getByText(/\d+ added, \d+ already there/).textContent());
     await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
     for (let step = 0; ; step += 1) {
-      const foot = (await page.locator(".server-foot").textContent().catch(() => "")) ?? "";
+      const foot = (await page.locator(".server-foot, .source-foot").first().textContent().catch(() => "")) ?? "";
       if (step % 10 === 0) console.log("foot:", foot.replace(/\s+/g, " ").trim());
       if (foot.replace(/[,.\s]/g, "").includes(`${total}tracks`) || foot.replace(/[,.\s]/g, "").includes(`${total}songs`)) break;
       if (step > 300) fail("not all read");
@@ -165,7 +172,11 @@ async function console_(method, route, body) {
 
     const results = [];
     const check = (what, ok, detail = "") => { results.push(ok); console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail ? ` (${detail})` : ""}`); };
-    await page.getByRole("button", { name: "Albums", exact: true }).click();
+    // Colibrí's desktop: its views are the sidebar's Segmented, tabs of icons named by their label.
+    // The whole library as album cards: Files with no folder chosen (in Albums, "All albums" is a
+    // grid of covers since 2026-12-17).
+    if (COLIBRI) await page.getByRole("tab", { name: "Files", exact: true }).click();
+    else await page.getByRole("button", { name: "Files", exact: true }).click();
     await wait(2000);
     const sheet = page.locator(".sheet-pane");
     const look = () => page.evaluate(() => {
@@ -180,6 +191,8 @@ async function console_(method, route, body) {
     const settle = async () => { let last = ""; for (let step = 0; step < 30; step += 1) { await wait(120); const now = JSON.stringify(await look()); if (now === last) return JSON.parse(now); last = now; } return JSON.parse(last); };
     for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
+      // Colibrí's phone opens on its catalogues' cards: the one open, then its panes.
+      if (size.width < 700 && COLIBRI) { await wait(800); await page.locator("c79-catalogue-card").first().click(); await wait(800); }
       if (size.width < 700) { await page.evaluate(() => { const row = document.querySelector(".panes"); row.scrollTo({ left: row.clientWidth }); }); }
       await wait(1500);
       let now = await settle();
@@ -211,10 +224,17 @@ async function console_(method, route, body) {
     await wait(800);
     await page.evaluate(() => (document.querySelector(".sheet-pane").scrollTop = 0));
     await wait(800);
-    await page.keyboard.press("/");
-    await page.locator('input[type="search"]').fill("Song 3");
+    // Colibrí's desktop: the sidebar's search key opens the field in the main area.
+    if (COLIBRI) {
+      await page.locator(".sidebar .top button[aria-label^='Search']").click();
+      await page.locator(".results input").fill("Song 3");
+    }
+    else {
+      await page.keyboard.press("/");
+      await page.locator('input[type="search"]').fill("Song 3");
+    }
     await wait(1200);
-    const songs = page.locator('.results [role="option"]');
+    const songs = page.locator(COLIBRI ? ".results c79-queue-row .queue-row" : '.results [role="option"]');
     console.log("results:", await songs.count());
     const last = songs.last();
     console.log("chosen:", (await last.textContent()).replace(/\s+/g, " ").trim());
@@ -223,13 +243,49 @@ async function console_(method, route, body) {
     const shown = await page.evaluate(() => {
       const pane = document.querySelector(".sheet-pane");
       const view = pane.getBoundingClientRect();
-      const rows = [...pane.querySelectorAll("tr[data-track]")];
+      const rows = [...pane.querySelectorAll("tr[data-track], .track-row")];
       const found = rows.find((row) => row.classList.contains("found")) ?? null;
       const box = found?.getBoundingClientRect();
-      return { scope: [...pane.querySelectorAll(".crumb")].map((one) => one.textContent.trim()).join(" › "), slots: pane.querySelectorAll(".cards > .slot").length, found: found?.dataset.track ?? null, inView: !!box && box.top >= view.top && box.bottom <= view.bottom, scrollTop: Math.round(pane.scrollTop) };
+      return { scope: [...pane.querySelectorAll(".crumb, .step")].map((one) => one.textContent.trim()).join(" › "), slots: pane.querySelectorAll(".cards > .slot").length, found: found ? (found.dataset.track ?? found.querySelector(".title")?.textContent.trim() ?? "") : null, inView: !!box && box.top >= view.top && box.bottom <= view.bottom, scrollTop: Math.round(pane.scrollTop) };
     });
     check("a song chosen in the search: its row drawn, in view", shown.found !== null && shown.inView, JSON.stringify(shown));
-    // Albums by artist at a phone's size: entering an artist, timed.
+    // Colibrí's catalogue list (views/colibri/catalogue-list.html): the arrows move the focus along its
+    // rows, a window of them drawn at a time: End reaches the last, drawn and in view; Home the
+    // whole view's row.
+    if (COLIBRI) {
+      await page.keyboard.press("Escape");
+      await wait(500);
+      await page.locator('.list [data-key="@whole"]').focus();
+      const focused = () => page.evaluate(() => {
+        const one = document.activeElement;
+        const list = document.querySelector(".list");
+        const box = one?.getBoundingClientRect();
+        const room = list?.getBoundingClientRect();
+        return { key: one?.dataset?.key ?? null, label: one?.querySelector(".label")?.textContent.trim() ?? "", inView: !!box && !!room && box.top >= room.top - 1 && box.bottom <= room.bottom + 1, scrollTop: Math.round(list?.scrollTop ?? 0) };
+      });
+      await page.keyboard.press("ArrowDown");
+      await wait(300);
+      const second = await focused();
+      check("the list's ↓: the focus on the first row", second.key !== null && second.key !== "@whole" && second.inView, JSON.stringify(second));
+      await page.keyboard.press("End");
+      await wait(800);
+      const end = await focused();
+      check("the list's End: the last row drawn, in focus and in view", end.key !== null && end.key !== "@whole" && end.inView && end.scrollTop > 0, JSON.stringify(end));
+      await page.keyboard.press("ArrowUp");
+      await wait(300);
+      const up = await focused();
+      check("the list's ↑ from the last: the row before it", up.key !== null && up.key !== end.key && up.inView, JSON.stringify(up));
+      await page.keyboard.press("Home");
+      await wait(800);
+      const home = await focused();
+      check("the list's Home: the whole view's row", home.key === "@whole" && home.inView, JSON.stringify(home));
+    }
+    // Albums by artist at a phone's size: entering an artist, timed (Deck's tree; not Colibrí's).
+    if (COLIBRI) {
+      if (!results.every(Boolean)) process.exitCode = 1;
+      console.log(results.every(Boolean) ? "ALL OK" : `${results.filter((ok) => !ok).length} FAILED`);
+      return;
+    }
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".pages.paging").waitFor({ timeout: 15000 });

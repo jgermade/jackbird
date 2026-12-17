@@ -41,6 +41,7 @@ AccountView inAs(Role role) => AccountView(
   passkeys: const [],
   keys: const [],
   newKey: '',
+  newEmail: '',
 );
 
 /// The server machine's folders: the person's home, its music (nothing in it), and up.
@@ -377,6 +378,7 @@ void main() {
           passkeys: const [],
           keys: const [],
           newKey: '',
+          newEmail: '',
         ),
       ),
     ]);

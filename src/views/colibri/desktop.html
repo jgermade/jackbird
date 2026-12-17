@@ -1,0 +1,450 @@
+<script :setup lang="ts">
+  // Colibrí's desktop (T2 and T3, RECORD/2026-12-15.colibri-theme.WIP.md): the sidebar (a line with
+  // the window's keys, the logo and the catalogue chosen as a dropdown; the catalogue's
+  // views and list), the main area (the catalogue's sheet, or the search the player bar's key opens),
+  // the panel beside it (the queue or the song playing) and the player bar over the bottom, in place
+  // of Deck's faceplate. The same stores as Deck's (lib/player.ts, lib/playback.ts, lib/library.ts): only
+  // the pieces are placed otherwise. app.html fetches it only when the look is Colibrí.
+
+  const Hummingbird = await import("../../../theme/colibri/components/hummingbird.html")
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const PlayerBar = await import("../../../theme/colibri/components/player-bar.html")
+  const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
+  const SearchField = await import("../../../theme/colibri/components/search-field.html")
+  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
+  const Menu = await import("../../../theme/default/components/menu.html")
+  const Workspace = await import("../workspace.html")
+  const Albums = await import("./albums.html")
+  const Found = await import("./found.html")
+  const QueueMenu = await import("./queue-menu.html")
+  const SelectionBar = await import("./selection-bar.html")
+  const DropZone = await import("../drop-zone.html")
+  const CatalogueList = await import("./catalogue-list.html")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+  // The logo at the top of the sidebar: the metal bird on its jack (the owner, 2026-12-16).
+  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
+  const { dragRow } = await import("../../../theme/colibri/reorder")
+
+  const { t, tn } = await import("../../lib/i18n")
+  const { can } = await import("../../lib/account")
+  const { library } = await import("../../lib/library")
+  const { closeRoot, selectRoot } = await import("../../lib/roots")
+  const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
+  const { closeSearch, search, setQuery } = await import("../../lib/search")
+  const { ui } = await import("../../lib/ui")
+  const { playback } = await import("../../lib/playback")
+  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
+  const { coverSrc } = await import("../../lib/covers")
+  const { peakMotion } = await import("../../helpers/spectrum")
+  const { preferences } = await import("../../lib/preferences")
+  const { activeRoot, clearSelection } = await import("../../lib/workspace")
+  const { SESSION_KEYS, readSession, writeSession } = await import("../../lib/storage")
+  const { parseViewState } = await import("../../helpers/session")
+  const { isDesktop, isPhone } = await import("../../lib/platform")
+  // The desktop app on macOS: its title bar is see-through (src-tauri/src/lib.rs), the window's keys
+  // over the sidebar's top left. The sidebar keeps a strip for them, and its bare ground (with the
+  // wordmark's row and the hummingbird's room) moves the window, as Deck's faceplate does.
+  const macWindow: boolean = isDesktop && !isPhone && /Mac/.test(navigator.userAgent)
+  const { dragEntered, dragExited, dragMoved, dropped } = await import("../../lib/dropping")
+  const { addTarget, openImport } = await import("../../lib/importing")
+  const { locatePlaying } = await import("../../lib/ipod-info")
+  const { compactKeys, compactPlace, toggleCompact } = await import("../../lib/compact")
+  const { toggleLike } = await import("../../lib/playlists")
+  const { isLiked } = await import("../../helpers/playlists")
+
+  // The panel beside the page: the queue, the song playing (its details, or its lyrics in their
+  // place), or none. The lyrics key opens the details on the lyrics, and turns them back to the
+  // details while they show; the song's names open the details as they are.
+  let side: "none" | "queue" | "details" = "none"
+  let lyricsShown = false
+  const turn = (to: "queue" | "details") => {
+    side = side === to ? "none" : to
+  }
+  const openDetails = () => {
+    if (side === "details" && lyricsShown) lyricsShown = false
+    else turn("details")
+  }
+  const turnLyrics = () => {
+    if (side === "details" && lyricsShown) side = "none"
+    else {
+      side = "details"
+      lyricsShown = true
+    }
+  }
+  // The song playing's lyrics, as its file holds them (unsynchronised), from its catalogue's songs.
+  const lyrics = (): string => {
+    const song = current
+    if (!song) return ""
+    const root = library.roots.find((one) => one.id === song.rootId)
+    return root?.tracks.find((track) => track.id === song.trackId)?.metadata.lyrics?.trim() ?? ""
+  }
+
+  // With a catalogue open, its list in the sidebar and its sheet (views/colibri/albums.html) the
+  // main area; before that, the workspace's own opening and welcome.
+  $: split = !!library.activeRootId
+
+  // The catalogue's list under the picker (catalogue-list.html, the phone's library pane too).
+  const shown = () => activeRoot.value.data
+  const busy = (): boolean => !!shown()?.loadingMetadata
+  const footed = (): boolean => !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
+
+  // Escape, no dialog open: the side panel closes, or else the tracks chosen are let go (as Deck's
+  // workspace does, which is not here while the catalogue is split between the sidebar and the main).
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], :popover-open")) return
+    if (looking) looking = false
+    else if (side !== "none") side = "none"
+    else if (split) clearSelection()
+  }
+  window.addEventListener("keydown", escape)
+  $destroyed(() => window.removeEventListener("keydown", escape))
+
+  // Across a reload, as Deck's workspace keeps them (which is not here while the catalogue is split):
+  // the list's and the sheet's scroll, kept as the page goes, put back once the catalogues are open
+  // and drawn (two frames, then once more for covers that took longer).
+  const keepView = () => {
+    if (!split) return
+    const list = $self(".tree-list") as HTMLElement | null
+    const sheet = $self(".sheet-pane") as HTMLElement | null
+    writeSession(SESSION_KEYS.view, JSON.stringify({ panel: ui.pane, treeScroll: list?.scrollTop ?? 0, sheetScroll: sheet?.scrollTop ?? 0 }))
+  }
+  window.addEventListener("pagehide", keepView)
+  $destroyed(() => window.removeEventListener("pagehide", keepView))
+  const kept = parseViewState(readSession(SESSION_KEYS.view))
+  const putBack = () => {
+    const list = $self(".tree-list") as HTMLElement | null
+    const sheet = $self(".sheet-pane") as HTMLElement | null
+    if (list && list.scrollTop < kept.treeScroll) list.scrollTop = kept.treeScroll
+    if (sheet && sheet.scrollTop < kept.sheetScroll) sheet.scrollTop = kept.sheetScroll
+  }
+  // Once, in a closure: a top-level flag would be a store field, woken again by the `$:` writing it.
+  const comeBack = (() => {
+    let done = false
+    return (restoring: boolean) => {
+      if (restoring || done) return
+      done = true
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        putBack()
+        window.setTimeout(putBack, 300)
+      }))
+    }
+  })()
+  $: comeBack(library.restoring)
+
+  $: current = nowPlaying.value
+  $: entries = queueEntries.value.data
+  $: playing = entries.find((entry) => entry.state === "current") ?? null
+  $: played = entries.filter((entry) => entry.state === "played")
+  $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+
+  // The catalogues: each open source, its kind's icon and its songs (or how far its reading is).
+  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
+  const countOf = (root: (typeof library.roots)[number]): string =>
+    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
+  const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
+
+  // The search (the owner, 2026-12-16: a key in the player bar, not a field in the sidebar): open, the
+  // main area shows its field and what it finds in place of the panes (kept as they were, hidden); a
+  // result chosen, the key again, its × or Escape brings them back. Deck's way in (Ctrl or ⌘ with F,
+  // "/") opens it too. The field keeps what was typed while closed.
+  let looking = false
+  const typed = (query: string) => setQuery(query)
+  const cleared = () => setQuery("")
+  const focusSearch = () => requestAnimationFrame(() => ($self(".results input") as HTMLInputElement | null)?.focus())
+  const openSearch = () => {
+    looking = true
+    focusSearch()
+  }
+  const turnSearch = () => (looking ? (looking = false) : openSearch())
+  const asked = (open: boolean) => {
+    if (!open) return
+    closeSearch()
+    openSearch()
+  }
+  $: asked(search.open)
+
+  // The app's menu (the owner, 2026-12-16), ⋮ at the player bar's right end: Preferences and
+  // Find duplicates, each its dialog (the duplicates are a catalogue's: none open, not offered).
+  const appItems = () => [
+    { id: "preferences", label: t("preferences.title"), icon: ICONS.settings },
+    { id: "duplicates", label: t("duplicates.find"), icon: ICONS.copies, disabled: !split || busy() }
+  ]
+  const chooseApp = (id: string) => {
+    if (id === "preferences") ui.preferencesOpen = true
+    else if (id === "duplicates") ui.duplicatesOpen = true
+  }
+
+  // The catalogue chosen, as the sidebar's dropdown names it (none open: "Catalogues").
+  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
+
+  // The heart: whether the song playing is in its folder's liked songs; only for one who may write.
+  const liked = (): boolean | null => {
+    const song = current
+    if (!song || !can("editor")) return null
+    const root = library.roots.find((one) => one.id === song.rootId)
+    return !!root && isLiked(root.playlists ?? [], song.relativePath)
+  }
+  const like = () => {
+    if (current) void toggleLike(current.rootId, current.trackId)
+  }
+
+  // Into the mini player (lib/compact.ts): the desktop app's compact window, the browser's floating
+  // window, or a compact page, as Deck's key; none where there is no such place.
+  const COMPACT_LABELS = { window: "compact.window", pip: "compact.float", page: "compact.page" } as const
+  $: miniLabel = compactPlace ? t("compact.withKeys", { action: t(COMPACT_LABELS[compactPlace]), keys: compactKeys }) : ""
+
+  // The toasts (views/toast.html) rise over what this layout keeps along the bottom, as tall as it is
+  // (the phone's grows with its player), a space above it.
+  const lift = new ResizeObserver(([entry]) => {
+    const height = entry?.target.getBoundingClientRect().height ?? 0
+    document.documentElement.style.setProperty("--toast-lift", `calc(${Math.ceil(height)}px + var(--mm-space-3))`)
+  })
+  void (async () => {
+    await $mounted()
+    const foot = $self(".bar") as HTMLElement | null
+    if (foot) lift.observe(foot)
+  })()
+  $destroyed(() => {
+    lift.disconnect()
+    document.documentElement.style.removeProperty("--toast-lift")
+  })
+
+  const LABELS = {
+    get open() { return t("colibri.song") },
+    get close() { return t("colibri.closeSong") },
+    get play() { return t("faceplate.play") },
+    get pause() { return t("faceplate.pause") },
+    get previous() { return t("playback.previous") },
+    get next() { return t("playback.next") },
+    get like() { return t("likes.like", { title: current?.title ?? "" }) },
+    get shuffle() { return t("faceplate.shuffleQueue") },
+    get repeat() { return t("faceplate.modes") },
+    get position() { return t("faceplate.position") },
+    get queue() { return t("queue.title") },
+    get lyrics() { return t("colibri.lyrics") },
+    get search() { return t("search.openKeys") }
+  }
+
+  // The queue's rows: a click plays one; its grip, or Alt with an arrow, moves it among those to come.
+  const subOf = (entry: (typeof entries)[number]): string => [entry.artist, entry.album].filter(Boolean).join(" · ")
+  const moveUpcoming = (event: PointerEvent) => {
+    const list = upcoming
+    dragRow(event, (from, to) => {
+      if (list[from] && list[to]) moveInQueue(list[from].index, list[to].index)
+    })
+  }
+  // The player bar floats over the bottom of the page (the owner, 2026-12-16): its height, measured,
+  // is `--bar-h`, the room the scrolling areas keep at their end so what they hold scrolls behind it
+  // and its last line still clears it.
+  const barSized = (() => {
+    let watched: ResizeObserver | null = null
+    $destroyed(() => watched?.disconnect())
+    return () => {
+      const bar = $self(".bar") as HTMLElement | null
+      const page = $self(".colibri-desktop") as HTMLElement | null
+      if (!bar || !page || watched) return
+      watched = new ResizeObserver(() => page.style.setProperty("--bar-h", `${bar.offsetHeight}px`))
+      watched.observe(bar)
+    }
+  })()
+  requestAnimationFrame(() => requestAnimationFrame(barSized))
+  const nudge = (at: number, by: number) => {
+    const list = upcoming
+    if (list[at] && list[at + by]) moveInQueue(list[at].index, list[at + by].index)
+  }
+</script>
+
+<div class="colibri-desktop" :class.side-open="side !== 'none'">
+  <aside class="sidebar" :class.mac-window="macWindow" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
+    <!-- One line (the owner, 2026-12-16): the window's keys (macOS), the logo (the metal bird), the
+         catalogue chosen as a dropdown of the open ones and the ways to open another. -->
+    <div class="top" data-tauri-drag-region>
+      <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
+      <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
+                :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
+        <div class="rows">
+          <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
+                  :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+                  @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
+        </div>
+        <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
+          <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
+          <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
+        </div>
+      </Dropdown></span>
+      <IconKey :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="turnSearch()" />
+    </div>
+    <CatalogueList :if="split" />
+    <div :if="!(split && footed())" class="nest" aria-hidden="true" data-tauri-drag-region>
+      <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
+    </div>
+  </aside>
+
+  <!-- Files dragged in from outside, dropped on the main area: added to the open catalogue
+       (lib/dropping.ts), as on Deck's panes; the placeholder over the main area says where. -->
+  <main class="main" @dragenter="split && dragEntered($event)" @dragover="split && dragMoved($event)" @dragleave="split && dragExited($event)" @drop="split && dropped($event)">
+    <section :if="looking" class="results" :aria-label="t('search.results')">
+      <div class="results-head">
+        <h2 class="results-title">{{ t("search.title") }}</h2>
+        <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closeSearch')" @click="looking = false" />
+      </div>
+      <div class="results-field">
+        <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query"
+                     @input="typed($event.detail)" @clear="cleared()" />
+      </div>
+      <Found @chosen="looking = false" />
+    </section>
+    <span :if="split" class="main-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="2" /></span>
+    <div :if="split" class="work pane sheet-pane" :class.away="looking"><Albums :tabs="false" /></div>
+    <div :else class="work" :class.away="looking"><Workspace :footbar="false" :sourceTabs="true" /></div>
+    <div class="selection"><SelectionBar /></div>
+    <DropZone :if="split" />
+  </main>
+
+  <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
+    <div class="panel-head">
+      <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
+      <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
+      <IconKey :if="side === 'details'" :icon="ICONS.lyrics" size="sm" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
+      <IconKey :if="side === 'queue'" :icon="ICONS.shuffle" size="sm" :label="t('faceplate.shuffleQueue')" @click="shuffleQueue()" />
+      <QueueMenu :if="side === 'queue'" />
+      <IconKey :icon="ICONS.close" size="sm" :label="t('colibri.closePanel')" @click="side = 'none'" />
+    </div>
+    <div class="panel-body">
+      <div :if="side === 'queue'" class="queue">
+        <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
+        <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
+        <span :if="playing" class="mm-legend">{{ t("colibri.nowPlaying") }}</span>
+        <QueueRow :if="playing" :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
+        <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
+        <div class="upcoming">
+          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''"
+                    :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
+        </div>
+        <p :if="entries.length === 0" class="empty">{{ t("colibri.queueEmpty") }}</p>
+      </div>
+      <div :if="side === 'details' && lyricsShown" class="lyrics">
+        <p :if="!current" class="empty">{{ t("colibri.nothingPlaying") }}</p>
+        <p :elseif="!lyrics()" class="empty">{{ t("colibri.noLyrics") }}</p>
+        <p :else class="words">{{ lyrics() }}</p>
+      </div>
+      <div :if="side === 'details' && !lyricsShown" class="details">
+        <p :if="!current" class="empty">{{ t("colibri.nothingPlaying") }}</p>
+        <dl :if="current" class="facts">
+          <dt>{{ t("colibri.fact.title") }}</dt><dd>{{ current.title }}</dd>
+          <dt :if="current.artist">{{ t("colibri.fact.artist") }}</dt><dd :if="current.artist">{{ current.artist }}</dd>
+          <dt :if="playing && playing.album">{{ t("colibri.fact.album") }}</dt><dd :if="playing && playing.album">{{ playing.album }}</dd>
+          <dt>{{ t("colibri.fact.file") }}</dt><dd>{{ current.sourceLabel }} › {{ current.relativePath.split("/").join(" › ") }}</dd>
+          <dt>{{ t("colibri.fact.place") }}</dt><dd>{{ t("colibri.ofQueue", { position: current.position, total: current.total }) }}</dd>
+        </dl>
+      </div>
+    </div>
+  </aside>
+
+  <div class="bar">
+    <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
+               :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
+               :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
+               :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)"
+               @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()" @shuffle="shuffleQueue()" @repeat="turnRepeat()"
+               @seek="seekTo($event.detail)" @open="openDetails()" @queue="turn('queue')" @lyrics="turnLyrics()" @mini="toggleCompact()">
+      <Menu :label="t('colibri.appMenu')" :items="appItems" @select="chooseApp($event.detail)" />
+    </PlayerBar>
+  </div>
+</div>
+
+<style scoped>
+  .colibri-desktop {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    background: var(--mm-ground);
+  }
+  .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr) 20rem; }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mm-space-3);
+    min-height: 0;
+    padding: calc(var(--mm-space-5) + var(--mm-safe-top, 0px)) var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px));
+    overflow: auto;
+    border-right: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: var(--mm-sidebar);
+    backdrop-filter: blur(var(--mm-glass-blur));
+  }
+  /* The top line; on macOS from the window's top, the window's keys (about 4.5rem) at its left. */
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
+  .sidebar.mac-window { padding-top: var(--mm-space-2); }
+  .sidebar.mac-window .top { padding-left: 4.5rem; }
+  .picker { flex: 1; min-width: 0; }
+  /* The logo: the metal bird, as wide as the dropdown is tall. */
+  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
+  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  /* The empty room under the catalogues: the bird hovers there and darts about it. */
+  .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
+  .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
+  .rows { display: grid; gap: var(--mm-space-1); }
+  /* The sidebar, the main area and the cards in it, as the scheme has them (tokens.css: in dark the
+     sidebar on the ground, the main area lighter, its cards darker): the glass the sheet's and the
+     search's cards are drawn with is `--mm-main-card` there, their shadow `--mm-main-card-shadow`; the
+     selection's pill keeps the glass. */
+  .main { position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; background: var(--mm-main); }
+  .work, .results { --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
+  /* The sheet: Deck's, its own scroll and its container (`sheet`, which its rules ask), over the ground,
+     the hummingbird behind its bottom right, in the room an album leaves. */
+  .sheet-pane { container: sheet / inline-size; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--bar-h, 0px); }
+  /* The bird on the dark ground's dots (tokens.css `--mm-main`, every .75rem; the owner, 2026-12-16):
+     its 30 pixels .375rem each, the dots anchored at its own corner, so one falls on every second pixel's
+     centre; its darts go two pixels at a time and land on them again. Only the dots' layer moves: the
+     shade under them stays at 0 0, or its repeat shows a dark band at the right and bottom edges. */
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 11.25rem; pointer-events: none; }
+  .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
+  .work { position: relative; height: 100%; min-height: 0; }
+  .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
+  .work.away { display: none; }
+  /* The tracks chosen: a pill over the bottom of the main area, its middle. */
+  .selection { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--mm-space-4) + var(--bar-h, 0px)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
+  .selection > * { pointer-events: auto; }
+  .results { height: 100%; padding: var(--mm-space-5) var(--mm-space-6) calc(var(--mm-space-5) + var(--bar-h, 0px)); overflow: auto; overscroll-behavior: contain; }
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); }
+  .results-field { max-width: 32rem; margin: var(--mm-space-2) 0 var(--mm-space-4); }
+  .results-title { margin: 0; color: var(--mm-fg); font-size: var(--mm-text-xl); font-weight: var(--mm-weight-bold); }
+  .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-left: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-surface); }
+  .panel-head { display: flex; align-items: center; gap: var(--mm-space-1); padding: var(--mm-space-4) var(--mm-space-3) var(--mm-space-2) var(--mm-space-4); }
+  .panel-title { flex: 1; color: var(--mm-fg); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-lg); }
+  .panel-body { min-height: 0; padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px)) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
+  .queue, .upcoming { display: grid; gap: var(--mm-space-1); }
+  .queue > .mm-legend { margin: var(--mm-space-3) 0 var(--mm-space-1); }
+  .empty { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
+  .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }
+  .facts dt { color: var(--mm-fg-muted); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  /* Each in its place, not auto-placed: the panel shares the main area's cell when it floats. */
+  .sidebar { grid-area: 1 / 1; }
+  .main { grid-area: 1 / 2; }
+  .panel { grid-area: 1 / 3; }
+  /* The player bar over the bottom of the page, the sidebar's, the main area's and the panel's. */
+  .bar { grid-area: 1 / 1 / 2 / -1; align-self: end; z-index: 4; }
+  /* Narrower, the panel floats over the main area's right side (the sheet keeps its width under it),
+     and under 960px the sidebar narrows. */
+  @media (max-width: 1100px) {
+    .colibri-desktop.side-open { grid-template-columns: 18rem minmax(0, 1fr); }
+    .panel { grid-area: 1 / 2; justify-self: end; z-index: 3; width: min(20rem, 85%); box-shadow: -.5rem 0 1.5rem rgba(0, 0, 0, .14); }
+  }
+  @media (max-width: 960px) {
+    .colibri-desktop, .colibri-desktop.side-open { grid-template-columns: 15rem minmax(0, 1fr); }
+    /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
+       name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
+    .logo { display: none; }
+    /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and two thirds as big),
+       every second pixel's centre still, anchored at the bird's corner as above. */
+    .main-bird { width: 7.5rem; }
+    .main { background: var(--mm-main-fine); }
+    .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
+  }
+</style>

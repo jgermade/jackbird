@@ -1,0 +1,89 @@
+<script :setup="{ on = true }: Props" lang="ts">
+  // The floating player drawn small, for Preferences' "Floating player when leaving": a browser
+  // window that goes from jackbird's tab to another and back. With `on`, while away a small
+  // player floats out at the bottom right corner, playing, and goes as jackbird's tab comes back;
+  // off, nothing floats. It loops; still with reduced motion (away, the player floating if on). In
+  // the tokens of the look and tone in use.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { on?: boolean | "" }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isOn = flag(on)
+  const TILES = [0, 1, 2, 3, 4, 5].map((at) => ({ id: at, x: 44 + (at % 3) * 34, y: 25 + Math.floor(at / 3) * 23 }))
+  const LINES = [130, 118, 136, 96, 124].map((width, at) => ({ id: at, y: 36 + at * 7, width }))
+</script>
+
+<span class="mini-float" :class.on="isOn" aria-hidden="true">
+  <svg viewBox="0 0 160 80" preserveAspectRatio="xMidYMid meet">
+    <rect class="window" x="6" y="6" width="148" height="70" rx="5" />
+    <rect class="strip" x="6" y="6" width="148" height="13" rx="5" />
+    <rect class="strip-foot" x="6" y="14" width="148" height="5" />
+    <g class="tab ours"><rect x="12" y="9" width="40" height="10" rx="2.5" /><circle cx="18" cy="14" r="2" class="dot" /><rect x="23" y="13" width="22" height="2" rx="1" class="ink" /></g>
+    <g class="tab theirs"><rect x="54" y="9" width="40" height="10" rx="2.5" /><circle cx="60" cy="14" r="2" class="other-dot" /><rect x="65" y="13" width="22" height="2" rx="1" class="ink" /></g>
+    <g class="page ours">
+      <rect x="12" y="25" width="26" height="45" rx="1.5" class="side" />
+      <rect :each="tile in TILES" :key="tile.id" :x="tile.x" :y="tile.y" width="30" height="19" rx="1.5" class="tile" />
+    </g>
+    <g class="page theirs">
+      <rect x="12" y="26" width="70" height="4" rx="1" class="ink" />
+      <rect :each="line in LINES" :key="line.id" x="12" :y="line.y" :width="line.width" height="2.5" rx="1" class="line" />
+    </g>
+    <g class="float">
+      <rect x="104" y="44" width="44" height="26" rx="3" class="float-window" />
+      <rect x="108" y="48" width="14" height="14" rx="1.5" class="float-cover" />
+      <path d="M128 50.5v6l5-3z" class="float-play" />
+      <rect x="126" y="62" width="18" height="2" rx="1" class="float-track" />
+      <rect x="126" y="62" width="18" height="2" rx="1" class="float-seek" />
+    </g>
+  </svg>
+</span>
+
+<style scoped>
+  .mini-float { display: block; height: 100%; background: var(--mm-sunken); }
+  svg { display: block; width: 100%; height: 100%; }
+  .window { fill: var(--mm-surface); stroke: var(--mm-border); stroke-width: 1; }
+  .strip, .strip-foot { fill: var(--mm-chassis); }
+  .tab rect:first-child { fill: transparent; }
+  .ink { fill: var(--mm-fg-muted); }
+  .dot { fill: var(--mm-accent); }
+  .other-dot { fill: var(--mm-border-strong); }
+  .side { fill: var(--mm-sheet, var(--mm-sunken)); }
+  .tile { fill: var(--mm-border); }
+  .line { fill: var(--mm-border); }
+  .float-window { fill: var(--mm-chassis-lo, #222); stroke: var(--mm-border-strong); stroke-width: .75; }
+  .float-cover { fill: var(--mm-accent); }
+  .float-play { fill: var(--mm-surface); }
+  .float-track { fill: var(--mm-border-strong); }
+  .float-seek { fill: var(--mm-accent); transform-box: fill-box; transform-origin: left; }
+
+  /* The loop, 7s: jackbird's tab (to 30%), away (35% to 85%), back. */
+  .tab.ours rect:first-child, .tab.theirs rect:first-child, .page, .float, .float-seek {
+    animation-duration: 7s;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+  .tab.ours rect:first-child { animation-name: tab-ours; }
+  .tab.theirs rect:first-child { animation-name: tab-theirs; }
+  @keyframes tab-ours { 0%, 30%, 88%, 100% { fill: var(--mm-surface); } 35%, 83% { fill: transparent; } }
+  @keyframes tab-theirs { 0%, 30%, 88%, 100% { fill: transparent; } 35%, 83% { fill: var(--mm-surface); } }
+  .page.ours { animation-name: page-ours; }
+  .page.theirs { animation-name: page-theirs; opacity: 0; }
+  @keyframes page-ours { 0%, 30%, 88%, 100% { opacity: 1; } 35%, 83% { opacity: 0; } }
+  @keyframes page-theirs { 0%, 30%, 88%, 100% { opacity: 0; } 35%, 83% { opacity: 1; } }
+  /* The player floats out of the corner while away (on only), playing, and goes as the tab comes back. */
+  .float { opacity: 0; transform-box: fill-box; transform-origin: bottom right; }
+  .on .float { animation-name: float; }
+  @keyframes float { 0%, 36%, 86%, 100% { opacity: 0; transform: scale(.4); } 42%, 82% { opacity: 1; transform: scale(1); } }
+  .on .float-seek { animation-name: seek; animation-timing-function: linear; }
+  @keyframes seek { 0%, 40% { transform: scaleX(.1); } 84%, 100% { transform: scaleX(.8); } }
+  @media (prefers-reduced-motion: reduce) {
+    .tab.ours rect:first-child, .tab.theirs rect:first-child, .page, .float, .float-seek { animation: none; }
+    .tab.theirs rect:first-child { fill: var(--mm-surface); }
+    .page.ours { opacity: 0; }
+    .page.theirs { opacity: 1; }
+    .on .float { opacity: 1; transform: none; }
+  }
+</style>

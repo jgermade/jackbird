@@ -1,0 +1,198 @@
+/* Colibrí: jackbird's second look, flat and grey (RECORD/2026-12-15.colibri-theme.WIP.md). Deck's
+   tokens (theme/default/tokens.css) re-pointed under `data-look="colibri"` on <html>, the same
+   names, so every component draws with it unchanged; loaded after Deck's. What is not here is
+   Deck's. As Deck's, an element of `data-tone` takes that tone (the demo's islands, side by side).
+
+   Its design system (T1): these tokens, Deck's components drawn in Colibrí under the same
+   attribute (each in its own <style scoped>), its own components (theme/colibri/components/) and
+   its demo (theme/colibri/, served at /theme/colibri/).
+
+   Its rules: flat (no bevels, LEDs or reels: depth is a soft shadow under a frosted card); one
+   signal colour, the orange, for play, the one in view and what plays; labels as written, in
+   Archivo at its normal width, never in capitals; round where a finger goes (icon keys, chips,
+   segmented tabs); the hummingbird behind, never in front of what is read. */
+
+/* ---- light: the greys sampled from the owner's image -------------------------------------- */
+
+:root[data-look="colibri"], [data-look="colibri"] [data-tone="light"] {
+  /* The page and its sheet; what sits on it (cards, lists) frosted white; a well; a field. */
+  --mm-bg: #dddddd;
+  --mm-sheet: #e4e4e4;
+  --mm-chassis: #d6d6d6;
+  --mm-chassis-hi: #e8e8e8;
+  --mm-chassis-lo: #c4c4c4;
+  --mm-surface: #f7f7f7;
+  --mm-sunken: #e6e6e6;
+  --mm-field: #ffffff;
+  --mm-hover: #eeeeee;
+
+  --mm-border: #d2d2d2;
+  --mm-border-strong: #a9abab;
+
+  /* A key flat: one face, a touch darker held down. */
+  --mm-key-top: #f2f2f2;
+  --mm-key-bottom: #f2f2f2;
+  --mm-key-down: #e2e2e2;
+
+  /* Ink near black; muted for artists, lengths, the tabs not in view. */
+  --mm-fg: #1c1c1d;
+  --mm-fg-muted: #6e7073;
+  --mm-fg-subtle: #898b8b;
+
+  /* The orange: play, the tab in view, progress; the row playing on its soft ground. */
+  --mm-accent: #eb6019;
+  --mm-accent-hover: #d9530f;
+  --mm-accent-ink: #b8460c;
+  --mm-on-accent: #1a1410;
+  --mm-on-accent-key: #ffffff;
+  --mm-accent-soft: #fad7c5;
+
+  /* Soft shadows, no bevels. */
+  --mm-key-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  --mm-key-pressed: inset 0 1px 2px rgba(0, 0, 0, .12);
+  --mm-key-shadow-signal: 0 1px 3px rgba(235, 96, 25, .35);
+  --mm-key-pressed-signal: inset 0 1px 2px rgba(0, 0, 0, .18);
+  --mm-well-shade: rgba(0, 0, 0, .08);
+  --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  /* A control raised a little off its ground (the catalogue picker). */
+  --mm-shadow-sm: 0 1px 2px rgba(0, 0, 0, .16), 0 1px 1px rgba(0, 0, 0, .08);
+  /* A raised control's face and its rim (the catalogue picker; the owner, 2026-12-16): in light, lighter
+     than the sidebar and edged; in dark, the chip with no edge. */
+  --mm-raised: var(--mm-surface);
+  --mm-raised-rim: var(--mm-border-strong);
+  /* A track sunk into its ground (the Segmented's, the owner, 2026-12-16). */
+  --mm-shadow-inset: inset 0 1px 3px rgba(0, 0, 0, .14), inset 0 1px 1px rgba(0, 0, 0, .08);
+  --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .16), 0 4px 12px rgba(0, 0, 0, .08);
+  --mm-shadow-up: 0 -8px 24px -16px rgba(0, 0, 0, .25);
+  --mm-brush: transparent;
+
+  /* Larger radii: cards and keys rounder, round icon keys. */
+  --mm-radius-key: .625rem;
+  --mm-radius-md: .75rem;
+  --mm-radius-lg: 1.25rem;
+
+  /* The ground down the window, the frosted cards over it, a chip, the hummingbird's pixels. */
+  --mm-ground: linear-gradient(180deg, #dddddd 0%, #cfd0d0 45%, #b8baba 100%);
+  --mm-glass: rgba(247, 247, 247, .78);
+  --mm-glass-blur: 18px;
+  --mm-glass-rim: rgba(255, 255, 255, .7);
+  /* The desktop's sidebar, its main area and the cards in it (views/colibri/desktop.html): in light,
+     the sidebar of glass over the ground and the cards of glass; in dark (the owner, 2026-12-16),
+     the sidebar on the ground, the main area lighter and its cards darker than it. */
+  --mm-sidebar: var(--mm-glass);
+  /* The same grid of dots as in dark, in a faint dark over the ground (the owner, 2026-12-17: tried in
+     light): one every second pixel of the bird, .75rem apart (.5rem, smaller, under 960px). The
+     second layer is empty: the main area positions two. */
+  --mm-main:
+    radial-gradient(circle at 75% 75%, rgba(0, 0, 0, .09) .75px, transparent 1.125px) 0 0 / .75rem .75rem,
+    linear-gradient(transparent, transparent);
+  --mm-main-fine:
+    radial-gradient(circle at 75% 75%, rgba(0, 0, 0, .09) .5px, transparent .75px) 0 0 / .5rem .5rem,
+    linear-gradient(transparent, transparent);
+  --mm-main-card: var(--mm-glass);
+  --mm-main-card-shadow: var(--mm-shadow-md);
+  /* Thinner, so what scrolls under the mini player shows through its blur. */
+  --mm-glass-thin: rgba(247, 247, 247, .55);
+  /* The tab bar: white, a little darker towards the bottom. */
+  --mm-bar: linear-gradient(180deg, #ffffff 0%, #f0f0f0 100%);
+  --mm-chip: #d1d1d1;
+  --mm-bird: #d3d3d3;
+  --mm-overlay: rgba(40, 40, 42, .35);
+
+  /* Type: labels and headings in Archivo at its normal width, as written; the body in Plex Sans. */
+  --mm-stretch-label: 100%;
+  --mm-stretch-heading: 100%;
+  --mm-tracking-label: 0;
+  --mm-tracking-key: 0;
+  --mm-label-case: none;
+  --mm-text-label-sm: .6875rem;
+  --mm-text-label: .75rem;
+  --mm-text-xl: 1.375rem;
+  --mm-text-2xl: 2rem;
+
+  /* The grid (the owner, 2026-12-16): every padding, margin, gap, inset and box (a row, a control,
+     a tile, an icon) is a whole number of steps of --mm-space-1 (.25rem); a hairline thinner than a
+     step (a track, an indicator) is drawing, not spacing. Within a row or a pill its content is as
+     far from each end (a NavRow's count from its right as its tile's icon from its left). Checked by
+     scripts/check-styles.mjs over Colibrí's files.
+     Taller controls, for a finger as much as a pointer. */
+  --mm-control-sm: 1.75rem;
+  --mm-control-md: 2.25rem;
+  --mm-control-lg: 2.5rem;
+
+  /* Soft, not mechanical: things settle. */
+  --mm-ease: cubic-bezier(.3, .7, .2, 1);
+  --mm-duration-key: 120ms;
+}
+
+/* ---- dark: the same greys turned graphite, the orange kept ------------------------------- */
+
+:root[data-look="colibri"][data-theme="dark"], [data-look="colibri"] [data-tone="dark"] {
+  --mm-bg: #1b1c1d;
+  --mm-sheet: #222324;
+  --mm-chassis: #242526;
+  --mm-chassis-hi: #2e2f31;
+  --mm-chassis-lo: #131415;
+  --mm-surface: #2a2b2d;
+  --mm-sunken: #1f2021;
+  --mm-field: #161718;
+  --mm-hover: #323335;
+
+  --mm-border: #3a3b3e;
+  --mm-border-strong: #56585c;
+
+  --mm-key-top: #323335;
+  --mm-key-bottom: #323335;
+  --mm-key-down: #28292b;
+
+  --mm-fg: #ececec;
+  --mm-fg-muted: #a4a6a9;
+  --mm-fg-subtle: #7b7d80;
+
+  --mm-accent: #f06a26;
+  --mm-accent-hover: #ff7d3d;
+  --mm-accent-ink: #ff8f57;
+  --mm-on-accent: #140c08;
+  --mm-on-accent-key: #ffffff;
+  --mm-accent-soft: #4a2716;
+
+  --mm-key-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --mm-key-pressed: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --mm-key-shadow-signal: 0 1px 3px rgba(240, 106, 38, .4);
+  --mm-key-pressed-signal: inset 0 1px 2px rgba(0, 0, 0, .5);
+  --mm-well-shade: rgba(0, 0, 0, .35);
+  --mm-shadow-md: 0 8px 24px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35);
+  --mm-shadow-sm: 0 2px 6px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
+  --mm-shadow-inset: inset 0 1px 3px rgba(0, 0, 0, .45), inset 0 1px 1px rgba(0, 0, 0, .3);
+  --mm-raised: var(--mm-chip);
+  --mm-raised-rim: transparent;
+  --mm-shadow-lg: 0 24px 60px rgba(0, 0, 0, .6), 0 4px 12px rgba(0, 0, 0, .35);
+  --mm-shadow-up: 0 -8px 24px -16px rgba(0, 0, 0, .6);
+  --mm-brush: transparent;
+
+  --mm-ground: linear-gradient(180deg, #252627 0%, #1d1e1f 45%, #151616 100%);
+  --mm-glass: rgba(42, 43, 45, .78);
+  --mm-glass-rim: rgba(255, 255, 255, .06);
+  --mm-sidebar: transparent;
+  /* Lighter toward the bottom right, under a faint grid of dots .75rem apart, two of the bird's pixels, each a quarter of the way in so
+     it sits on a pixel's centre (the owner, 2026-12-16). */
+  --mm-main:
+    radial-gradient(circle at 75% 75%, rgba(255, 255, 255, .055) .75px, transparent 1.125px) 0 0 / .75rem .75rem,
+    linear-gradient(150deg, #37383a 0%, #424345 55%, #505154 100%);
+  /* The same at two thirds of the scale, for the narrow desktop's smaller bird: dots .5rem apart and two thirds as
+     big (the owner, 2026-12-16). */
+  --mm-main-fine:
+    radial-gradient(circle at 75% 75%, rgba(255, 255, 255, .055) .5px, transparent .75px) 0 0 / .5rem .5rem,
+    linear-gradient(150deg, #37383a 0%, #424345 55%, #505154 100%);
+  --mm-main-card: var(--mm-sunken);
+  /* A crisp edge, not a halo (the owner, 2026-12-17: the border too diffuse in dark). */
+  --mm-main-card-shadow: 0 0 0 1px rgba(0, 0, 0, .3), 0 1px 3px rgba(0, 0, 0, .18);
+  --mm-glass-thin: rgba(42, 43, 45, .55);
+  /* The desktop's player bar, dark in either tone (its own `data-tone="dark"`): smoked glass, thin
+     enough that the page scrolling under it shows through its blur. */
+  --mm-glass-deep: rgba(12, 13, 14, .72);
+  --mm-bar: linear-gradient(180deg, #2c2d2f 0%, #232426 100%);
+  --mm-chip: #3a3b3e;
+  --mm-bird: #2b2c2e;
+  --mm-overlay: rgba(0, 0, 0, .5);
+}

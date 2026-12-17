@@ -11,7 +11,8 @@
   title = '',
   popup = '',
   expanded = null,
-  join = ''
+  join = '',
+  flat = false
 }: Props" lang="ts">
   // A key: the theme's button. It travels 1px down when pressed, and a
   // latching key (`pressed` given) stays down, with its LED lit if it has one.
@@ -35,6 +36,10 @@
   //
   //   <span class="split"><Key variant="primary" join="start">Play all</Key><Key variant="primary" square join="end" label="Shuffle">…</Key></span>
   //
+  // `flat`: a key laid on the page, not raised: no bevel, no shadow, no travel, its name in the
+  // text's own face as written (Preferences' keys; the owner, 2026-12-16). The variants keep their
+  // colours.
+  //
   // **Part of the default theme**: imports only `Led`, and draws only with
   // `tokens.css`. See `RECORD/2026-11-03.deck-design-system.WIP.md`.
 
@@ -52,6 +57,7 @@
     popup?: string
     expanded?: boolean | "" | null
     join?: "" | "start" | "end"
+    flat?: boolean | ""
   }
 
   const Led = await import("./led.html")
@@ -62,6 +68,7 @@
   $: isSquare = flag(square)
   $: hasLed = flag(led)
   $: isArmed = flag(armed)
+  $: isFlat = flag(flat)
   $: latching = pressed !== null && pressed !== undefined
   $: isPressed = latching && flag(pressed)
 
@@ -75,6 +82,7 @@
         :class="`variant-${variant} size-${size}${join ? ` join-${join}` : ''}`"
         :class.square="isSquare"
         :class.armed="isArmed"
+        :class.flat="isFlat"
         :aria-pressed="latching ? String(isPressed) : null"
         :aria-label="label || null"
         :aria-haspopup="popup || null"
@@ -105,8 +113,8 @@
     font-stretch: var(--mm-stretch-label);
     font-weight: var(--mm-weight-bold);
     font-size: var(--mm-text-label);
-    letter-spacing: .12em;
-    text-transform: uppercase;
+    letter-spacing: var(--mm-tracking-key);
+    text-transform: var(--mm-label-case);
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
@@ -167,6 +175,21 @@
      ink, so the one chosen reads at a glance. */
   .variant-ghost[aria-pressed="true"] { background: var(--mm-sunken); box-shadow: var(--mm-key-pressed); color: var(--mm-accent-ink); }
 
+  /* Flat: on the page, not raised; the name as written, in the text's face. */
+  .key.flat { border-color: var(--mm-border); border-radius: var(--mm-radius-md); background: var(--mm-surface); box-shadow: none; font-family: var(--mm-font-sans); font-stretch: normal; font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); letter-spacing: normal; text-transform: none; }
+  .key.flat:active:not(:disabled), .key.flat[aria-pressed="true"] { transform: none; background: var(--mm-sunken); box-shadow: none; }
+  .key.flat.variant-primary { border-color: var(--mm-accent); background: var(--mm-accent); }
+  .key.flat.variant-primary:active:not(:disabled) { background: var(--mm-accent-hover); }
+  .key.flat.variant-danger { border-color: var(--mm-bad); background: transparent; color: var(--mm-bad); }
+  .key.flat.variant-danger:active:not(:disabled) { background: color-mix(in srgb, var(--mm-bad) 12%, transparent); }
+  .key.flat.variant-ghost { border-color: transparent; background: transparent; }
+  .key.flat.variant-ghost[aria-pressed="true"] { background: var(--mm-sunken); }
+  @media (hover: hover) {
+    .key.flat:hover:not(:disabled) { border-color: var(--mm-border-strong); background: var(--mm-hover); }
+    .key.flat.variant-primary:hover:not(:disabled) { border-color: var(--mm-accent-hover); background: var(--mm-accent-hover); }
+    .key.flat.variant-danger:hover:not(:disabled) { border-color: var(--mm-bad); background: color-mix(in srgb, var(--mm-bad) 8%, transparent); }
+    .key.flat.variant-ghost:hover:not(:disabled) { border-color: transparent; }
+  }
   .size-sm { --h: var(--mm-control-sm); padding: 0 var(--mm-space-2); font-size: var(--mm-text-label-sm); }
   .size-lg { --h: var(--mm-control-lg); padding: 0 var(--mm-space-4); }
   /* A glyph alone; `--mm-key-square-width`, set around it, widens one (a split key's main half). */

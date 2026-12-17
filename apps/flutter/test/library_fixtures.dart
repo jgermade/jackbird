@@ -348,6 +348,7 @@ Preferences preferences({
   bool bitPerfect = false,
   bool ownPlayer = false,
 }) => Preferences(
+  look: Look.deck,
   tone: tone,
   language: language,
   density: density,

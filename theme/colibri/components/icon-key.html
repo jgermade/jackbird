@@ -1,0 +1,107 @@
+<script :setup="{
+  icon = '',
+  filled = false,
+  label = '',
+  variant = 'plain',
+  size = 'md',
+  pressed = null,
+  disabled = false,
+  popup = '',
+  expanded = null,
+  title = ''
+}: Props" lang="ts">
+  // A round key holding an icon alone: ♥, ⋮, ▶, the transport. Colibrí's own key (Deck's travels
+  // and has faces; this one is flat, a circle). `label` is its accessible name, and required.
+  // `variant`: `plain` (no ground until hovered: a header's ♥ and ⋮), `glass` (a frosted disc:
+  // over a cover or the ground), `signal` (the orange: play). `size`: `sm`, `md`, `lg` (the
+  // player's play). A toggle gives `pressed`: on, its icon is the orange. A key that opens
+  // something says so with `popup` and `expanded`.
+  //
+  //   <IconKey :icon="ICONS.heart" label="Like" :pressed="liked" @click="liked = !liked" />
+  //   <IconKey :icon="ICONS.play" filled variant="signal" size="lg" label="Play" @click="play()" />
+  //
+  // **`click` is re-emitted** with the native event as `$event.detail`, not while disabled. The
+  // icon is `icon`, an SVG path on a 16 × 16 grid (as a Deck menu item's), stroked in the text's
+  // colour, or filled with `filled` (play's triangle); this file draws it, at its size (a slot's
+  // SVG keeps the scope of the file that wrote it, so it could not be sized here).
+  //
+  // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = {
+    icon?: string
+    filled?: boolean | ""
+    label?: string
+    variant?: "plain" | "glass" | "signal"
+    size?: "sm" | "md" | "lg"
+    pressed?: boolean | "" | null
+    disabled?: boolean | ""
+    popup?: string
+    expanded?: boolean | "" | null
+    title?: string
+  }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isDisabled = flag(disabled)
+  $: toggles = pressed !== null && pressed !== undefined
+  $: isPressed = toggles && flag(pressed)
+
+  const press = (event: MouseEvent) => {
+    if (!isDisabled) $emit("click", event)
+  }
+</script>
+
+<button type="button" class="icon-key"
+        :class="`variant-${variant} size-${size}`"
+        :class.on="isPressed"
+        :aria-label="label || null"
+        :title="title || null"
+        :aria-pressed="toggles ? String(isPressed) : null"
+        :aria-haspopup="popup || null"
+        :aria-expanded="expanded === null || expanded === undefined ? null : String(flag(expanded))"
+        :disabled="isDisabled"
+        @click="press($event)">
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" :class.filled="flag(filled)"><path :d="icon" /></svg>
+</button>
+
+<style scoped>
+  .icon-key {
+    --size: var(--mm-control-md);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--size);
+    height: var(--size);
+    padding: 0;
+    border: 0;
+    border-radius: var(--mm-radius-full);
+    background: transparent;
+    color: var(--mm-fg);
+    cursor: pointer;
+    transition: background var(--mm-duration) var(--mm-ease), color var(--mm-duration) var(--mm-ease), transform var(--mm-duration-key) var(--mm-ease);
+  }
+  .icon-key svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-key svg.filled { fill: currentColor; stroke: none; }
+  .icon-key.on svg:not(.filled) { fill: currentColor; }
+  .size-sm { --size: var(--mm-control-sm); }
+  .size-lg { --size: calc(var(--mm-control-lg) * 1.25); }
+
+  .variant-glass { background: var(--mm-glass); backdrop-filter: blur(var(--mm-glass-blur)); box-shadow: var(--mm-key-shadow); }
+  .variant-signal { background: var(--mm-accent); color: var(--mm-on-accent-key); box-shadow: var(--mm-key-shadow-signal); }
+
+  @media (hover: hover) {
+    .variant-plain:hover:not(:disabled) { background: var(--mm-hover); }
+    .variant-glass:hover:not(:disabled) { background: var(--mm-surface); }
+    .variant-signal:hover:not(:disabled) { background: var(--mm-accent-hover); }
+  }
+  .icon-key:active:not(:disabled) { transform: scale(.94); }
+  .icon-key.on { color: var(--mm-accent); }
+  .variant-signal.on { color: var(--mm-on-accent-key); }
+  .icon-key:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .icon-key:disabled { opacity: .4; cursor: default; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icon-key { transition: none; }
+    .icon-key:active:not(:disabled) { transform: none; }
+  }
+</style>

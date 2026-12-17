@@ -1,4 +1,4 @@
-<script :setup="{ open = false, title = '', eyebrow = '', size = 'md', closeLabel = 'Close', sections = false }: Props" lang="ts">
+<script :setup="{ open = false, title = '', eyebrow = '', size = 'md', closeLabel = 'Close', sections = false, aside = false }: Props" lang="ts">
   // A modal on the platform's `<dialog>`, opened with `showModal()`: Escape,
   // the focus held inside, the page behind made inert, and a backdrop.
   //
@@ -41,6 +41,11 @@
   // the field taking the focus is brought into view once the keyboard is up
   // (the app's `mm-keyboard` event on the document, or a moment after).
   //
+  // `aside` (with `sections`): on a computer the sections go in a column at
+  // the dialog's left, the whole of its height, and the header over the body
+  // keeps only the close key (Colibrí's preferences); as a sheet, as
+  // `sections` alone.
+  //
   // A `SubModal` written in its body comes down out of its head, over the
   // body alone (see sub-modal.html).
   //
@@ -48,7 +53,7 @@
   // `tokens.css` (and `content.css` for the eyebrow). See
   // `RECORD/2026-11-03.deck-design-system.WIP.md`.
 
-  type Props = { open?: boolean | ""; title?: string; eyebrow?: string; size?: "sm" | "md" | "lg"; closeLabel?: string; sections?: boolean | "" }
+  type Props = { open?: boolean | ""; title?: string; eyebrow?: string; size?: "sm" | "md" | "lg"; closeLabel?: string; sections?: boolean | ""; aside?: boolean | "" }
 
   const Key = await import("./key.html")
 
@@ -60,6 +65,7 @@
   SHEET_WIDTH.addEventListener("change", (event) => (sheet = event.matches))
   $: hasSections = flag(sections)
   $: navBelow = hasSections && sheet
+  $: navAside = hasSections && flag(aside) && !sheet
   const titleId = `mm-modal-${Math.random().toString(36).slice(2, 10)}`
 
   // The way in and out. The state lives in this closure, not in the store.
@@ -220,12 +226,14 @@
         :class="`size-${size}`"
         :class.with-nav="$slots.nav"
         :class.sections="hasSections"
+        :class.aside="navAside"
         :aria-labelledby="titleId"
         @cancel="cancel($event)"
         @mm-dismiss="$emit('close')"
         @focusin="reveal($event)"
         @click.self="$emit('close')">
-  <header class="head" :class.with-nav="$slots.nav && !navBelow" :class.sections="hasSections"
+  <nav :if="$slots.nav && navAside" class="side" :aria-label="title"><slot.nav /></nav>
+  <header class="head" :class.with-nav="$slots.nav && !navBelow && !navAside" :class.beside="navAside" :class.sections="hasSections"
           @pointerdown="drag.down($event)" @pointermove="drag.move($event)" @pointerup="drag.up($event)" @pointercancel="drag.up($event)">
     <span class="grab" aria-hidden="true"></span>
     <div class="titles">
@@ -237,7 +245,7 @@
         <svg class="close-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
       </Key>
     </span>
-    <div :if="$slots.nav && !navBelow" class="nav"><slot.nav /></div>
+    <div :if="$slots.nav && !navBelow && !navAside" class="nav"><slot.nav /></div>
   </header>
   <div class="body"><slot /></div>
   <div :if="$slots.nav && navBelow" class="nav-below"><slot.nav /></div>
@@ -306,6 +314,15 @@
     border-top: var(--mm-border-width) solid var(--mm-chassis-lo);
     background: linear-gradient(var(--mm-chassis-hi), var(--mm-chassis));
   }
+  /* The sections in a column at the left (`aside`), the header and body beside it. */
+  .modal.aside[open] { display: grid; grid-template-columns: 12rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; --width: 48rem; --height: 40rem; }
+  .side { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto; padding: var(--mm-space-4) var(--mm-space-2); border-right: var(--mm-border-width) solid var(--mm-border); background: var(--mm-sheet, var(--mm-chassis)); }
+  /* Only the close key, floating at the top right corner over the body. */
+  .head.beside { position: absolute; top: var(--mm-space-3); right: var(--mm-space-3); display: block; padding: 0; border-bottom: 0; background: none; }
+  .head.beside .titles { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .head.beside .close { grid-column: 2; }
+  .aside > .body { grid-column: 2; grid-row: 1; padding: var(--mm-space-3) var(--mm-space-5) var(--mm-space-5); }
+  .aside > .foot { grid-column: 2; }
   .close { display: flex; }
   .close-icon { width: .75rem; height: .75rem; }
   .grab { display: none; }

@@ -1,4 +1,4 @@
-<script :setup lang="ts">
+<script :setup="{ footbar = true, sourceTabs = false, sheet = null, tree = null, treeTop = false }: Props" lang="ts">
   // The body under the faceplate: the library pane and the album sheet. Side
   // by side on wider screens, each scrolling on its own. On phones each pane
   // fills the screen below the faceplate and they sit in a row that snaps:
@@ -6,25 +6,37 @@
   // faceplate (`ui.pane`) shows which one is in view and jumps to the other.
   // A footer, always at the bottom, holds the deck's keys (DeckKeys); on
   // phones the queue opens as a panel over the panes (QueuePanel), above it.
+  // `footbar` false leaves the footer out: Colibrí's layouts have their own
+  // player and keys. `sourceTabs` puts the welcome's sources as tabs over it (folder, server,
+  // iPod), where Deck has them in its faceplate: Colibrí's layouts have no faceplate. `sheet`, a
+  // component, is drawn in the sheet's pane in place of Deck's AlbumSheet (Colibrí's albums); `tree`,
+  // one, in the library's pane in place of Deck's Library (Colibrí's catalogue list, drawn with `phone`,
+  // and with `top` when `treeTop`: its own top over it, the logo, the catalogue picker, Preferences).
   // Escape closes that panel, or else clears the selection when no dialog is
   // open. The panel
   // in view and both panes' scroll positions are kept for this tab when the
   // page goes away, and come back once a reload has reopened the roots. See
   // RECORD/2026-11-03.deck-design-system.WIP.md (step 5).
 
+  type Props = { footbar?: boolean; sourceTabs?: boolean; sheet?: unknown; tree?: unknown; treeTop?: boolean }
+
   const Library = await import("./library.html")
   const AlbumSheet = await import("./album-sheet.html")
+  $: Sheet = sheet ?? AlbumSheet
+  $: Tree = tree
   const DeckKeys = await import("./deck-keys.html")
   const QueuePanel = await import("./queue-panel.html")
   const SourcesPanel = await import("./sources-panel.html")
   const DropZone = await import("./drop-zone.html")
   const SearchPanel = await import("./search-panel.html")
-  const Reel = await import("../../theme/default/components/reel.html")
+  const Reel = await import("./look-busy.html")
+  const Choice = await import("./look-choice.html")
   const { lastTabs } = await import("../lib/session")
   const { openSearch, search } = await import("../lib/search")
   const { dragEntered, dragExited, dragMoved, dropped } = await import("../lib/dropping")
   const { t } = await import("../lib/i18n")
-  const { tabsHere } = await import("../lib/adding")
+  const { chooseTab, shownTab, tabLabel, tabsHere } = await import("../lib/adding")
+  const tabChoices = () => tabsHere().map((tab) => ({ value: tab, label: tabLabel(tab) }))
   const logoUrl: string = (await import("../assets/brand/jackbird-metal.svg?url")).default
   // The last session's tabs coming back (lib/session.ts `lastTabs`, known at once): until one is in
   // front, the stage says so, each tab ticked as it opens, not that there is no music.
@@ -194,8 +206,11 @@
   // Which pane is in view, once a swipe (or a scroll started here) ends: on
   // `scrollend`, so a smooth scroll does not set it back half-way. Phones
   // only; on wider screens the row does not scroll.
+  // The row's own scroll only: a scroll ending inside it (Colibrí's list's pages, views/colibri/
+  // catalogue-list.html) is not a pane coming to rest.
   const settle = (event: Event) => {
     const row = event.target as HTMLElement
+    if (row !== event.currentTarget) return
     if (row.clientWidth > 0) ui.pane = Math.round(row.scrollLeft / row.clientWidth) === 0 ? "library" : "details"
   }
 
@@ -214,7 +229,7 @@
   // and drawn (two frames, then once more for covers that took longer).
   const paneOf = (name: string) => $self(name) as HTMLElement | null
   // The library's list scrolls in its pane, or, on a phone, in its page (views/library.html).
-  const treeScroller = () => paneOf(".tree-pane .paging > .page.current") ?? paneOf(".tree-pane")
+  const treeScroller = () => paneOf(".tree-pane .tree-list") ?? paneOf(".tree-pane .paging > .page.current") ?? paneOf(".tree-pane")
   const keepView = () => {
     writeSession(SESSION_KEYS.view, JSON.stringify({ panel: ui.pane, treeScroll: treeScroller()?.scrollTop ?? 0, sheetScroll: paneOf(".sheet-pane")?.scrollTop ?? 0 }))
   }
@@ -256,7 +271,7 @@
   stage?.addEventListener("touchcancel", pull.end)
 </script>
 
-<div class="workspace">
+<div class="workspace" :class.bare="sourceTabs && welcome()">
   <div class="stage">
     <!-- While no folder is open (and none is coming back), one space, not the two panes: what the
          roots' bar's tab offers, a folder or a server (views/sources-panel.html). -->
@@ -273,18 +288,21 @@
         </ul>
       </div>
     </section>
-    <section :elseif="welcome()" class="welcome" :aria-label="t('sources.eyebrow')">
+    <section :elseif="welcome()" class="welcome" :class.colibri="sourceTabs" :aria-label="t('sources.eyebrow')">
       <div class="welcome-body">
         <img class="welcome-logo" :src="logoUrl" alt="" width="1152" height="1061" />
         <p class="welcome-lead">{{ t("sources.welcome") }}</p>
-        <SourcesPanel />
+        <div :if="sourceTabs && tabsHere().length > 1" class="welcome-tabs">
+          <Choice :label="t('sources.tabs')" :options="tabChoices()" :model="shownTab()" @change="chooseTab($event.detail)" />
+        </div>
+        <SourcesPanel :rows="sourceTabs" />
       </div>
     </section>
     <!-- Files dropped on the panes are added to the active root (lib/dropping.ts, plan H). -->
     <div :else class="panes" :class.splitting="splitting" :style="`grid-template-columns: ${splitColumns(splitWidth)}${pullFade(pulled)}`" @scrollend="settle($event)"
          @dragenter="dragEntered($event)" @dragover="dragMoved($event)" @dragleave="dragExited($event)" @drop="dropped($event)">
-      <div class="pane tree-pane"><Library /></div>
-      <div class="pane sheet-pane"><AlbumSheet /></div>
+      <div class="pane tree-pane" :class.own="!!tree"><Tree :if="tree" :phone="true" :top="treeTop" /><Library :else /></div>
+      <div class="pane sheet-pane"><Sheet /></div>
       <!-- The separator between them, wider screens only: drag it, or move it with its keys. -->
       <div :if="!narrow" class="splitter" :class.dragging="splitting" :style="`left: ${splitterLeft(splitWidth)}`" role="separator" tabindex="0"
            aria-orientation="vertical" :aria-label="t('workspace.split')"
@@ -305,7 +323,7 @@
     </div>
     <div :if="narrow && search.open" class="search-layer"><SearchPanel sheet /></div>
   </div>
-  <div class="footbar"><DeckKeys place="footer" /></div>
+  <div :if="footbar" class="footbar"><DeckKeys place="footer" /></div>
 </div>
 
 <style scoped>
@@ -330,6 +348,7 @@
   @media (min-width: 641px) {
     .welcome-body { max-width: 46rem; }
   }
+  .welcome-tabs { justify-self: center; max-width: 100%; }
   .welcome-lead { margin: 0; font-size: var(--mm-text-md); color: var(--mm-fg); }
   /* With the options side by side, the question over them spans both: its size follows the
      welcome's width (English fills the line; a longer translation takes two, balanced). */
@@ -342,6 +361,12 @@
   @media (max-width: 480px) {
     .welcome-logo { width: 6.5rem; margin-bottom: var(--mm-space-2); }
   }
+  /* Colibrí's welcome (`sourceTabs`): on the page's own ground, one narrow column; the bird smaller,
+     the question a heading over the tabs and the rows of what to open (the owner, 2026-12-16). */
+  .welcome.colibri, .workspace.bare { background: transparent; }
+  .welcome.colibri .welcome-body { max-width: 30rem; gap: var(--mm-space-4); }
+  .welcome.colibri .welcome-logo { width: 6rem; margin-bottom: 0; }
+  .welcome.colibri .welcome-lead { padding: 0; font-size: var(--mm-text-lg); font-weight: var(--mm-weight-medium); line-height: 1.35; text-align: center; text-wrap: balance; }
   /* The last session coming back: in the welcome's place, its tabs listed, each ticked as it opens. */
   .opening { display: flex; flex: 1 1 auto; justify-content: center; min-height: 0; overflow: auto; padding: var(--mm-space-6) var(--mm-space-4); background: var(--mm-sheet); }
   .opening-body { display: grid; justify-items: center; align-content: start; gap: var(--mm-space-3); width: 100%; max-width: 20rem; padding-top: var(--mm-space-6); color: var(--mm-fg-muted); }
@@ -459,6 +484,8 @@
   /* A scrollbar that takes room (the desktop app on macOS draws its own, base.css) takes as much on
      the left too: the rows keep even sides. Overlay scrollbars take none either way. */
   .tree-pane { border-right: var(--mm-border-width) solid var(--mm-border); background: var(--mm-surface); }
+  /* Colibrí's list (`tree`) on the page's own ground; it scrolls its rows itself. */
+  .tree-pane.own { overflow: hidden; background: transparent; }
   /* The details are laid out by their own width (album-sheet.html), not the window's. */
   .sheet-pane { container: sheet / inline-size; background: var(--mm-sheet); }
 

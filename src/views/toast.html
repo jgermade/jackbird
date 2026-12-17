@@ -1,27 +1,63 @@
-<script :setup lang="ts">
-  // The toast (lib/toast.ts): a short word over the app's bottom, centred, gone by itself; a click
+<script :setup="{ place = 'bottom' }: Props" lang="ts">
+  // The toast (lib/toast.ts): a short word at the app's right, gone by itself; a click
   // takes it away sooner. A status: screen readers say it, politely.
+  //
+  // Over it, floating as it does, in either look, the library's notices (the owner, 2026-12-17:
+  // always floating, never in a list's room): the session coming back, an error and a word
+  // (lib/library.ts): an error until the next one or its ×, a word for a while (or its ×).
+  //
+  // At the right and as wide always (20rem; on a phone across it, within the app's margin): `place` "top" under Deck's top (how
+  // far down it ends in --toast-top, views/app.html), "bottom" over Colibrí's player (--toast-lift)
+  // (the owner, 2026-12-17).
+  type Props = { place?: "top" | "bottom" }
   const { toast, hideToast } = await import("../lib/toast")
+  const { library } = await import("../lib/library")
+  const { t } = await import("../lib/i18n")
+  const Reel = await import("./look-busy.html")
+  // The last renaming can be undone from its own notice (lib/rename.ts): its Undo key, beside its ×.
+  const { renaming, undoRenaming } = await import("../lib/rename")
+  const undoable = (message: string | null): boolean => renaming.undo > 0 && !!message && message === renaming.undoNotice
+  // A word (not an error) goes by itself after a while, as a toast does, so it does not stay over
+  // the keys under it (the owner, 2026-12-17: the notices float now); an error stays until its ×.
+  const WORD_MS = 8000
+  let wordTimer = 0
+  const keepWord = (word: string | null): void => {
+    clearTimeout(wordTimer)
+    // One that can be undone stays, as an error does, until its × or the next.
+    if (word && !undoable(word)) wordTimer = window.setTimeout(() => { if (library.infoMessage === word) library.infoMessage = null }, WORD_MS)
+  }
+  $: keepWord(library.infoMessage)
+  $destroyed(() => clearTimeout(wordTimer))
 </script>
 
-<div class="toasts" role="status" aria-live="polite">
-  <button :if="toast.text" :key="toast.id" type="button" class="toast" @click="hideToast()">{{ toast.text }}</button>
+<div class="toasts" :class="place === 'top' ? 'at-top' : 'at-bottom'">
+  <p :if="library.restoring" class="toast notice" role="status"><Reel :size="14" /> {{ t("library.restoring") }}</p>
+  <p :if="library.errorMessage" class="toast notice bad" role="alert"><span class="notice-text">{{ library.errorMessage }}</span><button :if="undoable(library.errorMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.errorMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
+  <p :if="library.infoMessage" class="toast notice" role="status"><span class="notice-text">{{ library.infoMessage }}</span><button :if="undoable(library.infoMessage)" type="button" class="undo" :disabled="library.saving" @click="undoRenaming()">{{ t("rename.undo") }}</button><button type="button" class="dismiss" :aria-label="t('library.dismiss')" :title="t('library.dismiss')" @click="library.infoMessage = null"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg></button></p>
+  <div class="said" role="status" aria-live="polite">
+    <button :if="toast.text" :key="toast.id" type="button" class="toast" @click="hideToast()">{{ toast.text }}</button>
+  </div>
 </div>
 
 <style scoped>
   .toasts {
     position: fixed;
     z-index: 30;
-    left: 50%;
-    bottom: calc(var(--mm-space-6) + env(safe-area-inset-bottom, 0px));
+    right: var(--mm-space-4);
     display: grid;
-    justify-items: center;
-    width: min(32rem, calc(100vw - 2 * var(--mm-space-4)));
-    transform: translateX(-50%);
+    gap: var(--mm-space-2);
+    width: min(20rem, calc(100vw - 2 * var(--mm-space-4)));
     pointer-events: none;
   }
+  /* Under Deck's top. */
+  .at-top { top: var(--toast-top, var(--mm-space-6)); }
+  /* Over what Colibrí keeps along the bottom: its layouts measure their player and bars and say how
+     tall in --toast-lift (views/colibri/desktop.html, phone.html). */
+  .at-bottom { bottom: calc(var(--toast-lift, var(--mm-space-6)) + env(safe-area-inset-bottom, 0px)); }
+  /* All as tall (2.5rem): a word alone as one with its ×. */
   .toast {
-    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 2.5rem;
     padding: var(--mm-space-2) var(--mm-space-4);
     border: var(--mm-border-width) solid var(--mm-border-strong);
     border-radius: var(--mm-radius-md);
@@ -29,13 +65,32 @@
     box-shadow: var(--mm-shadow-lg);
     color: var(--mm-fg);
     font: var(--mm-text-sm) / var(--mm-leading-tight) var(--mm-font-sans);
-    text-align: center;
+    text-align: left;
     cursor: pointer;
     pointer-events: auto;
     animation: toast-in var(--mm-duration) var(--mm-ease);
   }
+  .said { display: contents; }
+  /* A notice: its words on the left, its × on the right; an error in the bad colour. */
+  .notice { display: flex; align-items: center; gap: var(--mm-space-2); margin: 0; padding-right: var(--mm-space-2); text-align: left; cursor: default; }
+  /* Its kind on its left edge (Deck's notices had it, the owner, 2026-12-17): a word or the session
+     coming back in the accent, an error in the bad colour. */
+  .notice { border-left: 3px solid var(--mm-accent); }
+  .notice.bad { border-color: color-mix(in srgb, var(--mm-bad) 40%, transparent); background: color-mix(in srgb, var(--mm-bad-soft) 92%, var(--mm-surface)); color: var(--mm-bad); }
+  .notice.bad { border-left-color: var(--mm-bad-led); }
+  .notice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .dismiss { display: inline-grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; margin: -.375rem 0; padding: 0; border: 0; border-radius: var(--mm-radius-md); background: transparent; color: inherit; cursor: pointer; }
+  .dismiss svg { width: 1rem; height: 1rem; }
+  /* Undo (a renaming's notice): a small key in the notice's colour, before its ×. */
+  .undo { flex: none; min-height: 1.75rem; margin: -.375rem 0; padding: 0 var(--mm-space-2); border: var(--mm-border-width) solid currentColor; border-radius: var(--mm-radius-md); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  .undo:disabled { opacity: .5; cursor: default; }
+  .undo:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
+  @media (hover: hover) { .dismiss:hover, .undo:hover:not(:disabled) { background: var(--mm-hover); } }
+  .dismiss:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 1px; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   /* A phone's keys are at the bottom: over them. */
-  @media (max-width: 720px) { .toasts { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); } }
+  /* On a phone, across it within the app's margin (the owner, 2026-12-17). */
+  @media (max-width: 720px) { .toasts { left: var(--mm-space-4); width: auto; } }
+  @media (max-width: 720px) { .at-bottom { bottom: calc(var(--toast-lift, 5.5rem) + env(safe-area-inset-bottom, 0px)); } }
 </style>

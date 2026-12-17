@@ -1,0 +1,60 @@
+<script :setup="{ density = 'comfortable' }: Props" lang="ts">
+  // A list drawn small, for Preferences' rows (ChoiceCard's picture): songs at the height a density
+  // gives them (half of helpers/density.ts' song row: 2.25, 2.75 or 3.25rem), each a cover and two
+  // lines, so a denser list shows more of them. In the tokens of the look and tone in use. The song
+  // playing, lit, goes down the list while ChoiceCard says so (`--play`); still with reduced motion.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing). See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { density?: "compact" | "comfortable" | "spacious" | string }
+
+  const HEIGHTS: Record<string, string> = { compact: "1.125rem", comfortable: "1.375rem", spacious: "1.625rem" }
+  const ROWS = [0, 1, 2, 3, 4, 5, 6]
+  const WIDTHS = [70, 55, 82, 64, 48, 76, 60]
+  $: height = HEIGHTS[density] ?? HEIGHTS.comfortable
+</script>
+
+<span class="mini-rows" :style="`--h: ${height}`" aria-hidden="true">
+  <i class="now"></i>
+  <span :each="row in ROWS" :key="row" class="row">
+    <i class="cover"></i>
+    <span class="lines"><i class="title" :style="`width: ${WIDTHS[row]}%`"></i><i class="artist" :style="`width: ${WIDTHS[row] * .6}%`"></i></span>
+  </span>
+</span>
+
+<style scoped>
+  .mini-rows { position: relative; display: block; height: 100%; overflow: hidden; padding: 0 6%; background: var(--mm-surface); }
+  i { display: block; font-style: normal; }
+  .row { position: relative; display: flex; align-items: center; gap: 6%; height: var(--h); border-bottom: 1px solid var(--mm-border); transition: height var(--mm-duration-slow) var(--mm-ease); }
+  .cover { flex: none; height: 64%; aspect-ratio: 1; border-radius: 2px; background: var(--mm-border-strong); }
+  .lines { display: grid; flex: 1; gap: 2px; }
+  .title { height: 3px; border-radius: 1px; background: var(--mm-fg-muted); }
+  .artist { height: 2px; border-radius: 1px; background: var(--mm-border-strong); }
+  /* The song playing: a soft band of the orange behind its row, stepping down the list. */
+  .now {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--h);
+    background: var(--mm-accent-soft);
+    border-left: 2px solid var(--mm-accent);
+    transform: translateY(var(--h));
+    animation-name: walk;
+    animation-duration: 6s;
+    animation-timing-function: var(--mm-ease);
+    animation-iteration-count: infinite;
+    animation-play-state: var(--play, paused);
+  }
+  @keyframes walk {
+    0%, 22% { transform: translateY(calc(var(--h) * 1)); }
+    28%, 47% { transform: translateY(calc(var(--h) * 2)); }
+    53%, 72% { transform: translateY(calc(var(--h) * 3)); }
+    78%, 97% { transform: translateY(calc(var(--h) * 4)); }
+    100% { transform: translateY(calc(var(--h) * 1)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .now { animation: none; }
+  }
+</style>

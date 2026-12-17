@@ -1,0 +1,112 @@
+<script :setup="{ label = '', sub = '', chosen = false, badge = '' }: Props" lang="ts">
+  // One option of a setting, drawn: a picture of what it does over its name, the chosen one ringed
+  // in the orange with a badge in its corner ("In use"). Several side by side in an element with
+  // `role="radiogroup"` make a choice: each is a radio, the chosen one takes the Tab, and the arrow
+  // keys, Home and End move to another and choose it, as Segmented's.
+  //
+  //   <div role="radiogroup" aria-label="Tone" class="cards">
+  //     <ChoiceCard :each="tone in TONES" :key="tone" :label="name(tone)" :chosen="tone === chosen" badge="In use" @choose="choose(tone)">
+  //       <MiniWindow :tone="tone" />
+  //     </ChoiceCard>
+  //   </div>
+  //
+  // The picture is its slot, on the sunken ground, in a frame twice as wide as tall (or as
+  // `--frame-ratio` says); the card lifts a little under
+  // the pointer and the picture's own motion (if any) plays there and while it is chosen
+  // (`--play`, `running` there and `paused` elsewhere: a picture's animations take
+  // `animation-play-state: var(--play, paused)`).
+  //
+  // Both looks': imports nothing, draws only with the tokens they share, so Deck's card is on its
+  // sheet and Colibrí's on its grey. See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { label?: string; sub?: string; chosen?: boolean | ""; badge?: string }
+
+  const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
+  $: isChosen = flag(chosen)
+
+  // The arrows move among the group's radios, and choose as they go.
+  const KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+  const key = (event: KeyboardEvent) => {
+    const here = event.currentTarget as HTMLElement
+    const group = here.closest("[role='radiogroup']")
+    if (!group) return
+    const radios = [...group.querySelectorAll<HTMLElement>("[role='radio']")]
+    const at = radios.indexOf(here)
+    const to = event.key === "Home" ? 0 : event.key === "End" ? radios.length - 1 : event.key in KEYS ? (at + KEYS[event.key] + radios.length) % radios.length : -1
+    if (to < 0) return
+    event.preventDefault()
+    radios[to].focus()
+    radios[to].click()
+  }
+</script>
+
+<button type="button" role="radio" class="choice-card" :class.chosen="isChosen" :aria-checked="isChosen ? 'true' : 'false'" :tabindex="isChosen ? 0 : -1" @click="$emit('choose')" @keydown="key($event)">
+  <span class="frame" :class.live="isChosen"><slot></slot></span>
+  <span class="words">
+    <span class="label">{{ label }}</span>
+    <span :if="sub" class="sub">{{ sub }}</span>
+  </span>
+  <span :if="isChosen && badge" class="badge">{{ badge }}</span>
+</button>
+
+<style scoped>
+  .choice-card {
+    position: relative;
+    display: grid;
+    gap: var(--mm-space-1);
+    min-width: 0;
+    padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-2);
+    border: var(--mm-border-width) solid var(--mm-border);
+    border-radius: var(--mm-radius-md);
+    background: var(--mm-surface);
+    color: var(--mm-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform var(--mm-duration) var(--mm-ease), box-shadow var(--mm-duration) var(--mm-ease), border-color var(--mm-duration) var(--mm-ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .choice-card:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+  .choice-card.chosen { border-color: var(--mm-accent); box-shadow: 0 0 0 1px var(--mm-accent); }
+  .frame {
+    display: block;
+    overflow: hidden;
+    aspect-ratio: var(--frame-ratio, 2);
+    border-radius: calc(var(--mm-radius-md) - var(--mm-space-1));
+    background: var(--mm-sunken);
+  }
+  .frame.live { --play: running; }
+  /* The name, and under it, muted, what it means. */
+  .words { display: grid; gap: 0; padding: 0 var(--mm-space-1); line-height: 1.25; }
+  .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .label { font-size: var(--mm-text-sm); font-weight: var(--mm-weight-medium); }
+  .chosen .label { color: var(--mm-accent-ink); }
+  .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
+  /* "In use", over the picture's corner, coming in with a small spring. */
+  .badge {
+    position: absolute;
+    top: var(--mm-space-2);
+    right: var(--mm-space-2);
+    padding: 0 var(--mm-space-2);
+    border-radius: var(--mm-radius-full);
+    background: var(--mm-accent);
+    color: var(--mm-on-accent-key);
+    font-size: var(--mm-text-xs);
+    font-weight: var(--mm-weight-medium);
+    line-height: 1.25rem;
+    box-shadow: var(--mm-key-shadow-signal);
+    animation: badge-in var(--mm-duration-slow) cubic-bezier(.3, 1.6, .5, 1);
+  }
+  @keyframes badge-in { from { opacity: 0; transform: scale(.6); } }
+  @media (hover: hover) {
+    .choice-card:hover { transform: translateY(-2px); box-shadow: var(--mm-shadow-md); }
+    .choice-card.chosen:hover { box-shadow: 0 0 0 1px var(--mm-accent), var(--mm-shadow-md); }
+    .choice-card:hover .frame { --play: running; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .choice-card, .badge { transition: none; animation: none; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: reduce) {
+    .choice-card:hover { transform: none; }
+  }
+</style>

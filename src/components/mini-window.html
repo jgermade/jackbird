@@ -1,0 +1,128 @@
+<script :setup="{ look = 'colibri', tone = 'light' }: Props" lang="ts">
+  // The app drawn small, for Preferences' choices (ChoiceCard's picture): in a look (Colibrí: the
+  // grey sidebar, a grid of covers, the dark glass bar with its seek line; Deck: the chassis with
+  // its display, the list under it) and a tone (light, dark, or automatic: both, the dark one
+  // coming over the light one like evening and going back). Its colours are its own, not the
+  // tokens: it shows a tone and a look other than the ones in use.
+  //
+  // Both looks' Preferences show it (src/components/: imports nothing).
+  //
+  // It moves where ChoiceCard says (`--play: running`): Colibrí's seek line fills and its tiles
+  // take the light in turn, Deck's display bars dance, Automatic's evening comes and goes. With
+  // reduced motion, still.
+  //
+  // See RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { look?: "deck" | "colibri" | string; tone?: "light" | "dark" | "auto" | string }
+
+  const TILES = [0, 1, 2, 3, 4, 5]
+  const ROWS = [0, 1, 2, 3]
+  const BARS = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+  $: tones = tone === "auto" ? ["light", "dark"] : [tone === "dark" ? "dark" : "light"]
+  $: isDeck = look === "deck"
+</script>
+
+<span class="mini-window" :class.auto="tone === 'auto'" aria-hidden="true">
+  <span :each="one in tones" :key="one" class="win" :class="`${isDeck ? 'deck' : 'colibri'} ${one}`">
+    <span :if="!isDeck" class="parts">
+      <span class="side">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <i :each="row in ROWS" :key="row" class="nav" :class.lit="row === 1"></i>
+      </span>
+      <span class="main">
+        <i :each="tile in TILES" :key="tile" class="tile" :style="`--at: ${tile}`"></i>
+      </span>
+      <span class="bar"><i class="seek"></i><i class="play"></i><i class="line"></i></span>
+    </span>
+    <span :else class="parts">
+      <span class="plate">
+        <span class="display"><i :each="bar in BARS" :key="bar" class="level" :style="`--at: ${bar}`"></i></span>
+        <span class="knobs"><i></i><i></i></span>
+      </span>
+      <span class="list">
+        <i :each="row in ROWS" :key="row" class="row" :class.lit="row === 0"></i>
+      </span>
+    </span>
+  </span>
+</span>
+
+<style scoped>
+  .mini-window { position: relative; display: block; width: 100%; height: 100%; }
+  .win {
+    position: absolute;
+    inset: 8% 6% 0;
+    overflow: hidden;
+    border-radius: .5rem .5rem 0 0;
+    box-shadow: 0 0 0 1px var(--edge), 0 6px 18px rgba(0, 0, 0, .18);
+    background: var(--bg);
+  }
+  i { display: block; font-style: normal; }
+  .parts { position: absolute; inset: 0; display: grid; }
+
+  /* Automatic: the dark window over the light one, cut on a slant that sweeps across and back. */
+  .auto .win.dark {
+    clip-path: polygon(70% 0, 100% 0, 100% 100%, 40% 100%);
+    animation: evening 6s ease-in-out infinite alternate;
+    animation-play-state: var(--play, paused);
+  }
+  @keyframes evening {
+    from { clip-path: polygon(85% 0, 100% 0, 100% 100%, 55% 100%); }
+    to { clip-path: polygon(45% 0, 100% 0, 100% 100%, 15% 100%); }
+  }
+
+  /* Colibrí: the sidebar, the covers, the bar of dark glass with its seek line along its top. */
+  .colibri .parts { grid-template-columns: 30% 1fr; grid-template-rows: 1fr 18%; }
+  .colibri.light { --bg: #dddddd; --side: #e4e4e4; --ink: #c4c4c4; --tile: #c9cacb; --tile-hi: #f0f0f0; --edge: rgba(0, 0, 0, .12); }
+  .colibri.dark { --bg: #1b1c1d; --side: #222324; --ink: #3a3b3e; --tile: #2f3032; --tile-hi: #45474a; --edge: rgba(255, 255, 255, .1); }
+  .colibri { --accent: #eb6019; }
+  .side { display: grid; align-content: start; gap: 9%; padding: 12% 10%; background: var(--side); }
+  .lights { display: flex; gap: 6%; margin-bottom: 6%; }
+  .lights i { width: 9%; aspect-ratio: 1; border-radius: 50%; background: #ec6a5e; }
+  .lights i:nth-child(2) { background: #f4bf4f; }
+  .lights i:nth-child(3) { background: #61c554; }
+  .nav { height: .25rem; border-radius: 1px; background: var(--ink); }
+  .nav.lit { width: 75%; background: var(--accent); }
+  .main { display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 8%; padding: 10%; }
+  .tile {
+    aspect-ratio: 1;
+    border-radius: 2px;
+    background: var(--tile);
+    animation: tile 4.8s ease-in-out infinite;
+    animation-delay: calc(var(--at) * .8s);
+    animation-play-state: var(--play, paused);
+  }
+  @keyframes tile { 0%, 30%, 100% { background: var(--tile); } 12% { background: var(--tile-hi); } }
+  .bar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6%; background: rgba(12, 13, 14, .86); }
+  .seek { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; animation: seek 7s linear infinite; animation-play-state: var(--play, paused); transform: scaleX(.35); }
+  @keyframes seek { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .play { width: 7%; aspect-ratio: 1; border-radius: 50%; background: #ececec; }
+  .line { position: absolute; right: 6%; width: 14%; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .35); }
+
+  /* Deck: the chassis with its display of levels and two knobs, the list on its sheet below. */
+  .deck .parts { grid-template-rows: 42% 1fr; }
+  .deck.light { --bg: #fbfbfa; --plate: linear-gradient(#eef0ef, #d4d7d6); --screen: #bfc9ac; --level: #1d2916; --bezel: #2b2e2d; --row: #e7e9e8; --knob: #c4c8c7; --edge: rgba(0, 0, 0, .14); }
+  .deck.dark { --bg: #1a1b1d; --plate: linear-gradient(#2c2e31, #1f2022); --screen: #061210; --level: #5ff2d6; --bezel: #000000; --row: #26282a; --knob: #3d4044; --edge: rgba(255, 255, 255, .1); }
+  .deck { --accent: #f05a1a; }
+  .plate { display: grid; grid-template-columns: 1fr 22%; align-items: stretch; gap: 6%; padding: 3% 7%; background: var(--plate); border-bottom: 1px solid var(--edge); }
+  .display { display: flex; align-items: stretch; gap: 5%; min-height: 0; padding: 2px 4px; border: 2px solid var(--bezel); border-radius: 3px; background: var(--screen); box-sizing: border-box; }
+  .level {
+    flex: 1;
+    background: var(--level);
+    transform-origin: bottom;
+    transform: scaleY(calc(.3 + .07 * var(--at)));
+    animation: level .9s ease-in-out infinite alternate;
+    animation-delay: calc(var(--at) * -.23s);
+    animation-play-state: var(--play, paused);
+  }
+  .deck.dark .level { box-shadow: 0 0 4px rgba(95, 242, 214, .55); }
+  @keyframes level { 0% { transform: scaleY(.25); } 45% { transform: scaleY(1); } 100% { transform: scaleY(.5); } }
+  .knobs { display: flex; align-self: center; justify-content: space-around; }
+  .knobs i { width: 38%; aspect-ratio: 1; border-radius: 50%; background: var(--knob); box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .3); }
+  .list { display: grid; align-content: start; gap: 12%; padding: 8% 7%; }
+  .row { height: .25rem; border-radius: 1px; background: var(--row); }
+  .row.lit { background: var(--accent); width: 60%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .win, .tile, .seek, .level { animation: none !important; }
+  }
+</style>

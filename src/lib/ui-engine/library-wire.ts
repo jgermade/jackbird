@@ -6,7 +6,7 @@
 
 import type { Levels } from "../../helpers/levels";
 import type { OutputKind } from "../../helpers/output";
-import type { AudioProps, Density, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type { AudioProps, Density, Look, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
 import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
@@ -308,6 +308,7 @@ export type Settings = {
  * keep. `language` is "" for the browser's.
  */
 export type Preferences = {
+  look: Look;
   tone: Theme | "auto";
   language: string;
   density: Density;
@@ -564,7 +565,7 @@ export type Me = { id: number; name: string; email: string | null; confirmed: bo
 export type Profile = { id: number; name: string; role: Role };
 export type SessionInfo = { id: number; agent: string; created: number; seen: number };
 /** One of one's passkeys, or a key another app signs in with. */
-export type KeyInfo = { id: number; name: string; created: number; used: number | null };
+export type KeyInfo = { id: number; name: string; created: number; used: number | null; aaguid?: string; agent?: string };
 export type AccountView = {
   active: boolean;
   signin: boolean;
@@ -582,6 +583,7 @@ export type AccountView = {
   passkeys: KeyInfo[];
   keys: KeyInfo[];
   newKey: string;
+  newEmail?: string;
 };
 /** How a request to the service treats the session's token (`ask`: a sign-in; `keep`: one answered kept; `forget`: a sign-out). */
 export type TokenUse = "send" | "ask" | "keep" | "forget";
@@ -604,7 +606,10 @@ export type AccountAct =
   | { type: "renamePasskey"; id: number; name: string }
   | { type: "removePasskey"; id: number }
   | { type: "addKey"; name: string }
-  | { type: "removeKey"; id: number };
+  | { type: "removeKey"; id: number }
+  | { type: "changeEmail"; email: string; lang: string }
+  | { type: "checkEmailCode"; code: string }
+  | { type: "keepEmail" };
 
 /** The people panel (library/people.rs). */
 export type Change = { at: number; person: string; action: string; root: string; path: string };

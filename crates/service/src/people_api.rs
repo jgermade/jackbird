@@ -321,6 +321,94 @@ async fn rename_me(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// What changing one's address carries between asking for the code and typing it.
+#[derive(Serialize, Deserialize)]
+struct NewAddress {
+    id: String,
+    person: i64,
+    email: String,
+}
+
+/// One's own address changed (2026-12-16). With sign-in off, at once; with it on, a code goes to
+/// the new address first (`{ attempt }`), typed at `me/email/check`: the address one signs in
+/// with is never one nobody confirmed. An address someone else has is refused.
+async fn change_my_email(
+    State(service): Shared,
+    Extension(client): Extension<Client>,
+    Extension(person): Extension<Person>,
+    Json(body): Json<AskCode>,
+) -> Answer<Response> {
+    let email = normalize_email(&body.email);
+    if !email.contains('@') {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "email",
+            "not an email address",
+        ));
+    }
+    if person.email.as_deref() == Some(email.as_str()) {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    if service
+        .store
+        .person_by_email(&email)
+        .is_some_and(|other| other.id != person.id)
+    {
+        return Err(refused(Refusal::Taken));
+    }
+    if !service.settings().signin {
+        service.store.set_email(person.id, Some(&email)).map_err(refused)?;
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    limited(&service, &client, &email)?;
+    let attempt = NewAddress {
+        id: attempt_id(),
+        person: person.id,
+        email: email.clone(),
+    };
+    let code = six_digits();
+    send(
+        &service,
+        &email,
+        compose(
+            Kind::NewAddress,
+            lang_or_english(&body.lang),
+            &code,
+            &site(&service),
+            "",
+        ),
+    )
+    .await?;
+    service.codes.add(&attempt.id, &code);
+    Ok(Json(json!({ "attempt": service.signer.sign("email", &attempt, CODE_SECONDS) })).into_response())
+}
+
+#[derive(Deserialize)]
+struct AddressCode {
+    attempt: String,
+    code: String,
+}
+
+/// The code sent to one's new address, typed: it is one's address now, confirmed.
+async fn check_my_email(
+    State(service): Shared,
+    Extension(person): Extension<Person>,
+    Json(body): Json<AddressCode>,
+) -> Answer<StatusCode> {
+    let attempt: NewAddress = service
+        .signer
+        .verify("email", &body.attempt)
+        .filter(|attempt: &NewAddress| attempt.person == person.id)
+        .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "expired", "ask for a new code"))?;
+    checked(&service, &attempt.id, &body.code)?;
+    service
+        .store
+        .set_email(person.id, Some(&attempt.email))
+        .map_err(refused)?;
+    service.store.confirm(person.id).map_err(refused)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[derive(Deserialize)]
 struct Id {
     id: i64,
@@ -398,6 +486,8 @@ pub fn own() -> Router<Arc<Service>> {
     Router::new()
         .route("/me/settings", post(set_my_settings))
         .route("/me", get(me).post(rename_me))
+        .route("/me/email", post(change_my_email))
+        .route("/me/email/check", post(check_my_email))
         .route("/me/sessions/end", post(end_session))
         .route("/media/token", get(media_token))
         .route("/me/keys", get(my_keys).post(add_key))

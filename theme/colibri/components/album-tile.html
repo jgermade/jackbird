@@ -1,0 +1,57 @@
+<script :setup="{ title = '', artist = '', cover = '', meta = '', playLabel = '', round = false }: Props" lang="ts">
+  // An album in a grid (a server's albums, a search's): its cover as wide as the tile, the title
+  // and the artist under it, a muted line after (a year, a count of songs). The tile opens the album
+  // (`open`); ▶ on the cover plays it (`play`), shown while pointed at, always on a touch screen.
+  //
+  //   <AlbumTile :title="album.title" :artist="album.artist" :cover="album.cover" :meta="album.year"
+  //              :playLabel="`Play ${album.title}`" @open="show(album.id)" @play="play(album.id)" />
+  //
+  // Without `playLabel` there is no ▶. `round`: an artist's tile, the picture a circle, the line
+  // under the name (`artist`) what they have (their songs).
+  //
+  // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md.
+
+  type Props = { title?: string; artist?: string; cover?: string; meta?: string | number; playLabel?: string; round?: boolean | "" }
+
+  const Cover = await import("./cover.html")
+  const IconKey = await import("./icon-key.html")
+  const { ICONS } = await import("../icons")
+
+  $: line = meta !== "" && meta !== null && meta !== undefined ? `${artist} · ${meta}` : artist
+</script>
+
+<div class="album-tile">
+  <button type="button" class="open" @click="$emit('open')">
+    <Cover :src="cover" :name="title" size="fill" :round="round === '' || round === true" />
+    <span class="title">{{ title }}</span>
+    <span class="artist">{{ line }}</span>
+  </button>
+  <span :if="playLabel" class="play"><IconKey :icon="ICONS.play" filled variant="signal" :label="playLabel" @click="$emit('play')" /></span>
+</div>
+
+<style scoped>
+  .album-tile { position: relative; min-width: 0; }
+  .open {
+    display: grid;
+    gap: var(--mm-space-1);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mm-fg);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: var(--mm-radius-lg); }
+  .title { margin-top: var(--mm-space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--mm-weight-medium); font-size: var(--mm-text-md); }
+  .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  /* ▶ sits on the cover's lower right corner (the cover is square: as tall as the tile is wide). */
+  .play { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: flex-end; justify-content: flex-end; aspect-ratio: 1; padding: var(--mm-space-2); pointer-events: none; opacity: 0; transition: opacity var(--mm-duration) var(--mm-ease); }
+  .play > * { pointer-events: auto; }
+  .album-tile:focus-within .play { opacity: 1; }
+  @media (hover: hover) { .album-tile:hover .play { opacity: 1; } }
+  @media (hover: none) { .play { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .play { transition: none; } }
+</style>

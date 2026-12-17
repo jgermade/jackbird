@@ -1,0 +1,73 @@
+<script :setup lang="ts">
+  // The foot of the desktop's sidebar (the owner, 2026-12-16, in place of Deck's server and iPod
+  // feet): the open catalogue's source and how full it is, as a UsageRow. One's music on a server:
+  // the server's name, the space it takes (of the quota, a bar then) and its songs; a key to the
+  // server's details. An iPod: its name, how full its drive is (a bar split by what fills it, in the
+  // desktop app) and its songs; a key to its sheet, its eject key at the right (the desktop app),
+  // and, with Rockbox on it, which library it shows (Apple or Rockbox) under it. Nothing for any
+  // other catalogue. Over the same stores as Deck's feet (lib/usage.ts, lib/ipod-info.ts).
+
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const Segmented = await import("../../../theme/colibri/components/segmented.html")
+  const UsageRow = await import("../../../theme/colibri/components/usage-row.html")
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { formatDriveSize, ipodUsage, libraryCounts } = await import("../../helpers/ipod")
+  const { t, tn } = await import("../../lib/i18n")
+  const { preferences } = await import("../../lib/preferences")
+  const { serverName } = await import("../../lib/adding")
+  const { openServerDetails, showsServerSheet } = await import("../../lib/server-details")
+  const { usage, usageAsker } = await import("../../lib/usage")
+  const { hasRockbox, infoOf, libraryOf, loadIpodInfo, showIpodLibrary, showIpodSheet, showsIpodSheet, spaceBar } = await import("../../lib/ipod-info")
+  const { ejectIpod, ipods, ipodsHere } = await import("../../lib/ipod")
+  const { activeRoot } = await import("../../lib/workspace")
+
+  // Read through functions: the active root is boxed (lib/workspace.ts).
+  const root = () => activeRoot.value.data
+  const size = (bytes: number): string => formatDriveSize(bytes, preferences.language)
+
+  // One's own music on a server (not someone's shared with one); asked as it shows and as its songs
+  // change, as Deck's foot asks.
+  const isServer = (): boolean => root()?.source.kind === "library" && root()?.source.shelf === undefined
+  const askUsage = usageAsker()
+  $: askUsage(isServer(), root()?.source.server, root()?.id ?? "", root()?.tracks.length ?? 0)
+  const serverSub = (): string =>
+    `${usage.quota ? t("usage.ofQuota", { used: size(usage.bytes), quota: size(usage.quota) }) : t("usage.used", { used: size(usage.bytes) })} · ${tn("tracks.count", usage.songs)}`
+  const serverParts = () => [{ label: t("usage.music"), amount: usage.bytes, caption: size(usage.bytes), tone: usage.bytes > (usage.quota ?? 0) * 0.9 ? "accent" : "info" }]
+
+  // An iPod: its drive read once per root.
+  const isIpod = (): boolean => !!root()?.source.ipod
+  const askIpod = (id: string | undefined): void => {
+    if (id && isIpod()) void loadIpodInfo(id)
+  }
+  $: askIpod(root()?.id)
+  const ipodSub = (): string => {
+    const counts = libraryCounts(root()?.tracks ?? [])
+    const info = infoOf(root())
+    const drive = ipodUsage(info?.total ?? null, info?.free ?? null, counts.bytes)
+    const space = drive.total !== null && drive.used !== null ? t("ipod.foot.space", { used: size(drive.used), total: size(drive.total) }) : t("ipod.foot.music", { size: size(drive.music) })
+    return `${space} · ${tn("tracks.count", counts.songs)}`
+  }
+  const canEject = (): boolean => ipodsHere() && !root()?.source.ipod?.web
+  const libraries = () => [
+    { id: "apple", label: t("ipod.library.apple"), title: t("ipod.library.appleTitle") },
+    { id: "rockbox", label: t("ipod.library.rockbox"), title: t("ipod.library.rockboxTitle") }
+  ]
+  const chooseLibrary = (which: string): void => void showIpodLibrary(root()!.id, which === "rockbox" ? "rockbox" : "apple")
+</script>
+
+<div :if="isServer() && usage.loaded" class="source-foot">
+  <UsageRow compact :label="serverName()" :sub="serverSub()" :icon="ICONS.server" :parts="serverParts()" :max="usage.quota ?? 0"
+            :meterLabel="t('usage.meter')" :title="t('usage.open', { name: serverName() })" :active="showsServerSheet(root())" @choose="openServerDetails()" />
+</div>
+<div :if="isIpod()" class="source-foot">
+  <UsageRow compact :label="root().label" :sub="ipodSub()" :icon="ICONS.device" :parts="spaceBar(root())?.parts ?? []" :max="spaceBar(root())?.max ?? 0"
+            :meterLabel="t('ipod.foot.meter')" :title="t('ipod.foot.open', { name: root().label })" :active="showsIpodSheet(root())" @choose="showIpodSheet()">
+    <IconKey :if="canEject()" :icon="ICONS.eject" size="sm" :disabled="ipods.busy" :label="t('ipod.ejectLabel', { name: root().label })" @click="ejectIpod(root().source.ipod.path)" />
+  </UsageRow>
+  <Segmented :if="hasRockbox(root())" choice :label="t('ipod.library.label')" :items="libraries()" :model="libraryOf(root())" @change="chooseLibrary($event.detail)" />
+</div>
+
+<style scoped>
+  .source-foot { display: grid; gap: var(--mm-space-2); }
+</style>
