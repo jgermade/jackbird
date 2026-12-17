@@ -1,0 +1,35 @@
+[package]
+name = "jackbird-analysis"
+description = "What a song sounds like, measured from its audio: tempo, key, loudness, energy, brightness, and their mirror (RECORD/2026-12-15.song-classification.WIP.md, 1b, 1c)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# A file analysed whole, decoded by jackbird-audio (FLAC, MP3, AAC, ALAC).
+decode = ["dep:jackbird-audio"]
+# A folder's songs classified (`pass`): read, analysed and tagged through jackbird-core.
+folder = ["decode", "dep:jackbird-core"]
+
+[dependencies]
+realfft = "=3.5.1"
+ebur128 = "=0.1.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.145"
+jackbird-tags = { path = "../tags" }
+jackbird-audio = { path = "../audio", default-features = false, optional = true }
+jackbird-core = { path = "../core", optional = true }
+
+[dev-dependencies]
+
+[[example]]
+name = "analyse"
+required-features = ["decode"]
+
+[[example]]
+name = "keys"
+required-features = ["decode"]
+
+[lints]
+workspace = true

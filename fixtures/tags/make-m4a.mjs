@@ -164,7 +164,7 @@ const fullList = () =>
     box("xqzw", data(TYPE.implicit, [1, 2, 3, 0xff]))
   );
 const EMPTY = { title: "", artist: "", album: "", year: "", genre: "", track: "", disc: "", albumArtist: "", compilation: "", composer: "", comment: "", lyrics: "", bpm: "" };
-const FULL = { ...EMPTY, title: "Before", artist: "Artist", album: "Album", year: "1959", genre: "Jazz", track: "3/12", disc: "1/2", albumArtist: "Album Artist", compilation: "1", composer: "Composer", comment: "A comment", lyrics: "La la la", bpm: "120", mbRecordingId: UUID };
+const FULL = { ...EMPTY, title: "Before", artist: "Artist", album: "Album", year: "1959", genre: "Jazz", track: "3/12", disc: "1/2", albumArtist: "Album Artist", compilation: "1", composer: "Composer", comment: "A comment", lyrics: "La la la", bpm: "120", mbRecordingId: UUID, replaygainTrackGain: "-6.50 dB" };
 const COVER1 = { file: "covers/cover1.jpg", mime: "image/jpeg" };
 
 // ---------------------------------------------------------------- files

@@ -103,6 +103,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView dco_decode_box_autoadd_chosen_view(dynamic raw);
 
   @protected
+  Classification dco_decode_box_autoadd_classification(dynamic raw);
+
+  @protected
   CopyView dco_decode_box_autoadd_copy_view(dynamic raw);
 
   @protected
@@ -238,6 +241,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreferencesChange dco_decode_box_autoadd_preferences_change(dynamic raw);
 
   @protected
+  Progress dco_decode_box_autoadd_progress(dynamic raw);
+
+  @protected
   QueueView dco_decode_box_autoadd_queue_view(dynamic raw);
 
   @protected
@@ -323,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView dco_decode_chosen_view(dynamic raw);
+
+  @protected
+  Classification dco_decode_classification(dynamic raw);
 
   @protected
   ClosedRoot dco_decode_closed_root(dynamic raw);
@@ -628,6 +637,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SearchResult> dco_decode_list_search_result(dynamic raw);
 
   @protected
+  List<SearchSuggestion> dco_decode_list_search_suggestion(dynamic raw);
+
+  @protected
   List<SensorShown> dco_decode_list_sensor_shown(dynamic raw);
 
   @protected
@@ -641,6 +653,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw);
+
+  @protected
+  List<SoundFact> dco_decode_list_sound_fact(dynamic raw);
 
   @protected
   List<Text> dco_decode_list_text(dynamic raw);
@@ -739,6 +754,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChosenView? dco_decode_opt_box_autoadd_chosen_view(dynamic raw);
 
   @protected
+  Classification? dco_decode_opt_box_autoadd_classification(dynamic raw);
+
+  @protected
   CoverState? dco_decode_opt_box_autoadd_cover_state(dynamic raw);
 
   @protected
@@ -809,6 +827,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlayerStatus? dco_decode_opt_box_autoadd_player_status(dynamic raw);
+
+  @protected
+  Progress? dco_decode_opt_box_autoadd_progress(dynamic raw);
 
   @protected
   ReleaseTrack? dco_decode_opt_box_autoadd_release_track(dynamic raw);
@@ -967,6 +988,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Profile dco_decode_profile(dynamic raw);
 
   @protected
+  Progress dco_decode_progress(dynamic raw);
+
+  @protected
   QueueItem dco_decode_queue_item(dynamic raw);
 
   @protected
@@ -1021,6 +1045,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchResult dco_decode_search_result(dynamic raw);
 
   @protected
+  SearchSuggestion dco_decode_search_suggestion(dynamic raw);
+
+  @protected
   SearchView dco_decode_search_view(dynamic raw);
 
   @protected
@@ -1069,7 +1096,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Sound dco_decode_sound(dynamic raw);
 
   @protected
+  SoundFact dco_decode_sound_fact(dynamic raw);
+
+  @protected
   SpectrumLook dco_decode_spectrum_look(dynamic raw);
+
+  @protected
+  SuggestionKind dco_decode_suggestion_kind(dynamic raw);
 
   @protected
   TargetKind dco_decode_target_kind(dynamic raw);
@@ -1208,6 +1241,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView sse_decode_box_autoadd_chosen_view(SseDeserializer deserializer);
+
+  @protected
+  Classification sse_decode_box_autoadd_classification(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CopyView sse_decode_box_autoadd_copy_view(SseDeserializer deserializer);
@@ -1365,6 +1403,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Progress sse_decode_box_autoadd_progress(SseDeserializer deserializer);
+
+  @protected
   QueueView sse_decode_box_autoadd_queue_view(SseDeserializer deserializer);
 
   @protected
@@ -1458,6 +1499,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ChosenView sse_decode_chosen_view(SseDeserializer deserializer);
+
+  @protected
+  Classification sse_decode_classification(SseDeserializer deserializer);
 
   @protected
   ClosedRoot sse_decode_closed_root(SseDeserializer deserializer);
@@ -1791,6 +1835,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SearchSuggestion> sse_decode_list_search_suggestion(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SensorShown> sse_decode_list_sensor_shown(SseDeserializer deserializer);
 
   @protected
@@ -1808,6 +1857,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer);
+
+  @protected
+  List<SoundFact> sse_decode_list_sound_fact(SseDeserializer deserializer);
 
   @protected
   List<Text> sse_decode_list_text(SseDeserializer deserializer);
@@ -1914,6 +1966,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Classification? sse_decode_opt_box_autoadd_classification(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CoverState? sse_decode_opt_box_autoadd_cover_state(
     SseDeserializer deserializer,
   );
@@ -2014,6 +2071,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlayerStatus? sse_decode_opt_box_autoadd_player_status(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Progress? sse_decode_opt_box_autoadd_progress(SseDeserializer deserializer);
 
   @protected
   ReleaseTrack? sse_decode_opt_box_autoadd_release_track(
@@ -2198,6 +2258,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Profile sse_decode_profile(SseDeserializer deserializer);
 
   @protected
+  Progress sse_decode_progress(SseDeserializer deserializer);
+
+  @protected
   QueueItem sse_decode_queue_item(SseDeserializer deserializer);
 
   @protected
@@ -2254,6 +2317,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchResult sse_decode_search_result(SseDeserializer deserializer);
 
   @protected
+  SearchSuggestion sse_decode_search_suggestion(SseDeserializer deserializer);
+
+  @protected
   SearchView sse_decode_search_view(SseDeserializer deserializer);
 
   @protected
@@ -2302,7 +2368,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Sound sse_decode_sound(SseDeserializer deserializer);
 
   @protected
+  SoundFact sse_decode_sound_fact(SseDeserializer deserializer);
+
+  @protected
   SpectrumLook sse_decode_spectrum_look(SseDeserializer deserializer);
+
+  @protected
+  SuggestionKind sse_decode_suggestion_kind(SseDeserializer deserializer);
 
   @protected
   TargetKind sse_decode_target_kind(SseDeserializer deserializer);
@@ -2463,6 +2535,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_chosen_view(
     ChosenView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_classification(
+    Classification self,
     SseSerializer serializer,
   );
 
@@ -2707,6 +2785,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_progress(Progress self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_queue_view(
     QueueView self,
     SseSerializer serializer,
@@ -2840,6 +2921,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_chosen_view(ChosenView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_classification(Classification self, SseSerializer serializer);
 
   @protected
   void sse_encode_closed_root(ClosedRoot self, SseSerializer serializer);
@@ -3253,6 +3337,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_search_suggestion(
+    List<SearchSuggestion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sensor_shown(
     List<SensorShown> self,
     SseSerializer serializer,
@@ -3279,6 +3369,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_shared_shelf(
     List<SharedShelf> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sound_fact(
+    List<SoundFact> self,
     SseSerializer serializer,
   );
 
@@ -3396,6 +3492,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_chosen_view(
     ChosenView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_classification(
+    Classification? self,
     SseSerializer serializer,
   );
 
@@ -3528,6 +3630,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_player_status(
     PlayerStatus? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_progress(
+    Progress? self,
     SseSerializer serializer,
   );
 
@@ -3757,6 +3865,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_profile(Profile self, SseSerializer serializer);
 
   @protected
+  void sse_encode_progress(Progress self, SseSerializer serializer);
+
+  @protected
   void sse_encode_queue_item(QueueItem self, SseSerializer serializer);
 
   @protected
@@ -3817,6 +3928,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_result(SearchResult self, SseSerializer serializer);
 
   @protected
+  void sse_encode_search_suggestion(
+    SearchSuggestion self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_search_view(SearchView self, SseSerializer serializer);
 
   @protected
@@ -3868,7 +3985,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_sound(Sound self, SseSerializer serializer);
 
   @protected
+  void sse_encode_sound_fact(SoundFact self, SseSerializer serializer);
+
+  @protected
   void sse_encode_spectrum_look(SpectrumLook self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_suggestion_kind(
+    SuggestionKind self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_target_kind(TargetKind self, SseSerializer serializer);

@@ -28,8 +28,10 @@ pub use jackbird_ui_engine::domain::rename::RenamePlan;
 pub use jackbird_ui_engine::domain::rename::RenameStatus;
 pub use jackbird_ui_engine::domain::roles::Role;
 pub use jackbird_ui_engine::domain::scope::Crumb;
+pub use jackbird_ui_engine::domain::suggest::{SearchSuggestion, SuggestionKind};
 pub use jackbird_ui_engine::domain::transition::Transition;
 pub use jackbird_ui_engine::domain::types::AudioProps;
+pub use jackbird_ui_engine::domain::types::Classification;
 pub use jackbird_ui_engine::domain::types::LibraryView;
 pub use jackbird_ui_engine::domain::types::Playlist;
 pub use jackbird_ui_engine::domain::types::PlaylistEntry;
@@ -96,6 +98,7 @@ pub use jackbird_ui_engine::library::PlaylistMode;
 pub use jackbird_ui_engine::library::Preferences;
 pub use jackbird_ui_engine::library::PreferencesChange;
 pub use jackbird_ui_engine::library::Profile;
+pub use jackbird_ui_engine::library::Progress;
 pub use jackbird_ui_engine::library::QueueView;
 pub use jackbird_ui_engine::library::Replace;
 pub use jackbird_ui_engine::library::Resume;
@@ -178,6 +181,17 @@ pub struct _RootView {
     pub selected: Vec<String>,
     /// The track a range extends from.
     pub anchor: Option<String>,
+    /// Its songs being classified: how many of how many.
+    pub classifying: Option<Progress>,
+}
+
+/// How far a long work has gone.
+#[frb(mirror(Progress))]
+pub struct _Progress {
+    /// How many are done.
+    pub done: u32,
+    /// Of how many.
+    pub total: u32,
 }
 
 /// What the library says to the person: an error, and a word.
@@ -370,6 +384,33 @@ pub struct _Track {
     pub audio: Option<AudioProps>,
     /// Its tags not read yet.
     pub pending: Option<bool>,
+    /// How it is classified, once its folder's songs are.
+    pub classification: Option<Classification>,
+}
+
+/// What a song sounds like and how it is classified (`Classification`).
+#[frb(mirror(Classification))]
+pub struct _Classification {
+    /// Beats a minute.
+    pub bpm: Option<f64>,
+    /// Its key, as DJ programs write it.
+    pub key: Option<String>,
+    /// Its place on the Camelot wheel.
+    pub camelot: Option<String>,
+    /// Its styles.
+    pub style: Option<String>,
+    /// Its loudness, LUFS.
+    pub loudness: Option<f64>,
+    /// ReplayGain's track gain, dB.
+    pub replay_gain: Option<f64>,
+    /// Its true peak, dBTP.
+    pub true_peak: Option<f64>,
+    /// Its RMS level, dBFS.
+    pub energy: Option<f64>,
+    /// Its spectral centroid, Hz.
+    pub brightness: Option<f64>,
+    /// Notes started a second.
+    pub onsets: Option<f64>,
 }
 
 /// One entry of a playlist (`PlaylistEntry`).
@@ -480,6 +521,12 @@ pub struct _ViewLabels {
     pub all_songs: String,
     /// The language.
     pub locale: String,
+    /// The automatic lists' "By tempo".
+    pub by_tempo: String,
+    /// "By key".
+    pub by_key: String,
+    /// "Not classified yet".
+    pub unclassified: String,
 }
 
 /// What the shelf is laid out with: the interface's words and preferences.
@@ -635,6 +682,38 @@ pub struct _SearchView {
     pub results: Vec<SearchResult>,
     /// How many songs answer.
     pub total: u32,
+    /// What the filter being written can be, or the filters a word begins.
+    pub suggestions: Vec<SearchSuggestion>,
+}
+
+/// One suggestion of the search's (`SearchSuggestion`).
+#[frb(mirror(SearchSuggestion))]
+pub struct _SearchSuggestion {
+    /// The query once taken.
+    pub query: String,
+    /// What it writes.
+    pub text: String,
+    /// What it shows; empty for a filter's name.
+    pub label: String,
+    /// Which filter.
+    pub kind: SuggestionKind,
+    /// A filter's name, not a value.
+    pub name: bool,
+    /// How many songs it finds.
+    pub count: Option<u32>,
+}
+
+/// Which filter a suggestion is of (`SuggestionKind`).
+#[frb(mirror(SuggestionKind))]
+pub enum _SuggestionKind {
+    /// A tempo.
+    Bpm,
+    /// A key.
+    Key,
+    /// A genre.
+    Genre,
+    /// A style.
+    Style,
 }
 
 /// A song of a group of copies.
@@ -2074,6 +2153,8 @@ pub struct _Preferences {
     pub bit_perfect: bool,
     /// An Android phone's player: jackbird's own in place of Media3's (M0).
     pub own_player: bool,
+    /// A phone classifies its folders' songs only while it charges.
+    pub classify_only_charging: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -2110,6 +2191,7 @@ pub struct _PreferencesChange {
     pub output_device: Option<String>,
     pub bit_perfect: Option<bool>,
     pub own_player: Option<bool>,
+    pub classify_only_charging: Option<bool>,
     pub rename_pattern: Option<String>,
     pub rename_direction: Option<Direction>,
     pub drop_pattern: Option<String>,

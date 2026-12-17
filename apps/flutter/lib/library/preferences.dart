@@ -298,6 +298,20 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
           onChanged: (on) => prefer(PreferencesChange(articlesLast: on)),
         ),
       ),
+      // Only Android tells when the phone charges; iOS keeps classifying.
+      if (widget.model.onPhone && Platform.isAndroid)
+        setting(
+          context,
+          words('preferences.classifyCharging'),
+          DeckCheck(
+            key: const ValueKey('classify-charging'),
+            label: words(
+              now.classifyOnlyCharging ? 'preferences.classifyChargingOn' : 'preferences.classifyChargingOff',
+            ),
+            on: now.classifyOnlyCharging,
+            onChanged: (on) => prefer(PreferencesChange(classifyOnlyCharging: on)),
+          ),
+        ),
       setting(
         context,
         words('lookup.sources'),

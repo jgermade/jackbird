@@ -6,12 +6,39 @@
 
 import type { Levels } from "../../helpers/levels";
 import type { OutputKind } from "../../helpers/output";
-import type { AudioProps, Density, Look, PeakFall, SpectrumLook, Theme, Transition, Crumb, ListCard, LibraryView, PlaybackQueue, Playlist, Track, TrackMetadata, WizardTreeRow } from "../../types";
+import type {
+  AudioProps,
+  Classification,
+  Density,
+  Look,
+  PeakFall,
+  SpectrumLook,
+  Theme,
+  Transition,
+  Crumb,
+  ListCard,
+  LibraryView,
+  PlaybackQueue,
+  Playlist,
+  Track,
+  TrackMetadata,
+  WizardTreeRow,
+} from "../../types";
 import type { Role } from "../../helpers/roles";
 import type { Text } from "./wire";
 
 /** What a root's source can do. */
-export type Caps = { bulk?: boolean; listed?: boolean; readOnly?: boolean; sums?: boolean; ipod?: boolean; ipodApple?: boolean; allTracks?: boolean; family?: boolean; shared?: boolean };
+export type Caps = {
+  bulk?: boolean;
+  listed?: boolean;
+  readOnly?: boolean;
+  sums?: boolean;
+  ipod?: boolean;
+  ipodApple?: boolean;
+  allTracks?: boolean;
+  family?: boolean;
+  shared?: boolean;
+};
 
 /** Whose tags a save changes in the family library: everyone's, or one's own version. */
 export type Scope = "family" | "mine";
@@ -23,13 +50,44 @@ export type SaveItem = { track: string; metadata: TrackMetadata };
 export type TargetKind = "server" | "folder" | "ipod";
 export type DropTarget = { root: string; kind: TargetKind; label: string };
 /** Where a song's bytes are: dropped (the page keeps them under a handle), or a file of another tab. */
-export type SongSource = { type: "dropped"; handle: string } | { type: "track"; root: string; path: string };
+export type SongSource =
+  | { type: "dropped"; handle: string }
+  | { type: "track"; root: string; path: string };
 /** A song dropped, as the page read it. */
-export type DroppedSongIn = { handle: string; name: string; size: number; from: string; read: TrackMetadata };
+export type DroppedSongIn = {
+  handle: string;
+  name: string;
+  size: number;
+  from: string;
+  read: TrackMetadata;
+};
 /** A text field of the tags (`TextField`). */
-export type TagField = "title" | "artist" | "album" | "year" | "genre" | "trackNumber" | "discNumber" | "albumArtist" | "compilation" | "composer" | "comment" | "lyrics" | "bpm";
-export type DropSongView = { from: string; to: string; missing: TagField[]; tags: TrackMetadata };
-export type DropReport = { added: number; existing: number; failed: { from: string; why: string }[]; leftOut: number };
+export type TagField =
+  | "title"
+  | "artist"
+  | "album"
+  | "year"
+  | "genre"
+  | "trackNumber"
+  | "discNumber"
+  | "albumArtist"
+  | "compilation"
+  | "composer"
+  | "comment"
+  | "lyrics"
+  | "bpm";
+export type DropSongView = {
+  from: string;
+  to: string;
+  missing: TagField[];
+  tags: TrackMetadata;
+};
+export type DropReport = {
+  added: number;
+  existing: number;
+  failed: { from: string; why: string }[];
+  leftOut: number;
+};
 export type DropView = {
   here: DropTarget | null;
   refusal: Text | null;
@@ -50,7 +108,12 @@ export type DropView = {
   report: DropReport | null;
   error: Text | null;
 };
-export type CopyTab = { id: string; label: string; kind: TargetKind | null; why: Text | null };
+export type CopyTab = {
+  id: string;
+  label: string;
+  kind: TargetKind | null;
+  why: Text | null;
+};
 export type CopyView = { open: boolean; label: Text; tabs: CopyTab[] };
 export type CopyResult = "added" | "existing" | "failed";
 
@@ -72,7 +135,15 @@ export type LookupField =
   | "mbRecordingId"
   | "discogsReleaseId";
 /** One track of a release, where it is on it. */
-export type ReleaseTrack = { disc: number; number: number; title: string; artist: string; lengthMs: number | null; recordingId?: string; releaseTrackId?: string };
+export type ReleaseTrack = {
+  disc: number;
+  number: number;
+  title: string;
+  artist: string;
+  lengthMs: number | null;
+  recordingId?: string;
+  releaseTrackId?: string;
+};
 /** A release as either source gives it: a search's summary (no tracks) or the whole of it. */
 export type Release = {
   source: LookupSource;
@@ -91,8 +162,20 @@ export type Release = {
 };
 export type Candidate = { release: Release; fit: number };
 export type LookupChange = { field: LookupField; from: string; to: string };
-export type LookupPlanView = { trackId: string; name: string; track: ReleaseTrack | null; changes: LookupChange[] };
-export type ChosenView = { release: Release; fit: number; plans: LookupPlanView[]; columns: LookupField[]; ids: LookupField[]; unpaired: number };
+export type LookupPlanView = {
+  trackId: string;
+  name: string;
+  track: ReleaseTrack | null;
+  changes: LookupChange[];
+};
+export type ChosenView = {
+  release: Release;
+  fit: number;
+  plans: LookupPlanView[];
+  columns: LookupField[];
+  ids: LookupField[];
+  unpaired: number;
+};
 export type CoverState = "loading" | "ready" | "none" | "discogs";
 export type LookupView = {
   album: string;
@@ -131,10 +214,23 @@ export type DeleteWay = "trash" | "quarantine" | "list";
 export type Direction = "toName" | "fromName" | "lookup";
 
 /** What renaming a track would do (domain/rename.rs). */
-export type RenamePlan = { trackId: string; from: string; to: string; name: string; shownFrom: string; shown: string; status: "ok" | "same" | "empty" | "clash" };
+export type RenamePlan = {
+  trackId: string;
+  from: string;
+  to: string;
+  name: string;
+  shownFrom: string;
+  shown: string;
+  status: "ok" | "same" | "empty" | "clash";
+};
 
 /** What reading a track's name would set. */
-export type ReadPlan = { trackId: string; from: string; tags: Record<string, string>; status: "ok" | "same" | "nomatch" };
+export type ReadPlan = {
+  trackId: string;
+  from: string;
+  tags: Record<string, string>;
+  status: "ok" | "same" | "nomatch";
+};
 
 /** The Rename tab while it shows (library/rename.rs): the plans, the reading's columns, what can run, the examples. */
 export type RenameView = {
@@ -181,7 +277,12 @@ export type LibraryIntent =
   | { type: "people"; act: PeopleAct; job?: number }
   | { type: "server"; act: ServerAct }
   | { type: "mine"; act: MineAct; job?: number }
-  | { type: "rootOnServer"; root: string; server: string; shelf?: number | null }
+  | {
+      type: "rootOnServer";
+      root: string;
+      server: string;
+      shelf?: number | null;
+    }
   | {
       type: "addRoot";
       id?: string;
@@ -197,11 +298,24 @@ export type LibraryIntent =
   | { type: "refreshRoot"; root: string }
   | { type: "rescanRoot"; root: string }
   | { type: "closeRoot"; root: string }
-  | { type: "artistPicture"; root: string; artist: string; picture?: string | null }
+  | {
+      type: "artistPicture";
+      root: string;
+      artist: string;
+      picture?: string | null;
+    }
   | { type: "tracksGone"; root: string; tracks: string[] }
   | { type: "openMenu"; target: MenuFor; facts?: MenuFacts }
   | { type: "chooseMenu"; id: string }
-  | { type: "playTracks"; root: string; tracks: string[]; at?: number; label?: string; toggle?: boolean; shuffle?: boolean }
+  | {
+      type: "playTracks";
+      root: string;
+      tracks: string[];
+      at?: number;
+      label?: string;
+      toggle?: boolean;
+      shuffle?: boolean;
+    }
   | { type: "queueAt"; at: number }
   | { type: "queueAdvanced"; at: number }
   | { type: "queueNext" }
@@ -219,7 +333,12 @@ export type LibraryIntent =
   | { type: "playing"; on: boolean }
   | { type: "resumeQueue" }
   | { type: "cueCurrent" }
-  | { type: "setQueue"; queue?: PlaybackQueue | null; index?: number; repeat?: Repeat }
+  | {
+      type: "setQueue";
+      queue?: PlaybackQueue | null;
+      index?: number;
+      repeat?: Repeat;
+    }
   | { type: "restorePlayback"; saved?: string | null }
   | { type: "restorePreferences"; saved: Record<string, unknown> }
   | ({ type: "prefer" } & PreferencesChange)
@@ -242,7 +361,13 @@ export type LibraryIntent =
   | { type: "treeKey"; key: string; shift?: boolean; levels?: boolean }
   | { type: "restored"; active: string | null }
   | { type: "play"; row?: string | null; track?: string | null; how: How }
-  | { type: "saveTags"; job: number; root: string; items: SaveItem[]; scope?: Scope }
+  | {
+      type: "saveTags";
+      job: number;
+      root: string;
+      items: SaveItem[];
+      scope?: Scope;
+    }
   | { type: "openDialog"; tab: Tab; track?: string | null }
   | { type: "closeDialog" }
   | { type: "dialogTab"; tab: Tab }
@@ -261,9 +386,19 @@ export type LibraryIntent =
   | { type: "undoRename"; job: number }
   | { type: "deleteTracks"; job: number }
   | { type: "ipodWritable"; root: string; writable: boolean }
-  | { type: "dropPatterns"; pattern: string; readPattern: string; compilationPattern: string }
+  | {
+      type: "dropPatterns";
+      pattern: string;
+      readPattern: string;
+      compilationPattern: string;
+    }
   | { type: "dropStarted" }
-  | { type: "dropRead"; songs: DroppedSongIn[]; leftOut: number; error?: string | null }
+  | {
+      type: "dropRead";
+      songs: DroppedSongIn[];
+      leftOut: number;
+      error?: string | null;
+    }
   | { type: "dropTag"; index: number; tag: TagField; value: string }
   | { type: "readDropNames" }
   | { type: "closeDrop" }
@@ -283,13 +418,47 @@ export type LibraryIntent =
   | { type: "applyLookup"; job: number }
   | { type: "readNames"; job: number }
   | { type: "loadPlaylists"; root: string; files: string[] }
-  | { type: "createPlaylist"; job?: number | null; root: string; name: string; tracks: string[] }
-  | { type: "addToPlaylist"; job?: number | null; root: string; path: string; tracks: string[] }
-  | { type: "movePlaylistEntry"; job?: number | null; root: string; path: string; from: number; to: number }
-  | { type: "removePlaylistEntry"; job?: number | null; root: string; path: string; index: number }
+  | {
+      type: "createPlaylist";
+      job?: number | null;
+      root: string;
+      name: string;
+      tracks: string[];
+    }
+  | {
+      type: "addToPlaylist";
+      job?: number | null;
+      root: string;
+      path: string;
+      tracks: string[];
+    }
+  | {
+      type: "movePlaylistEntry";
+      job?: number | null;
+      root: string;
+      path: string;
+      from: number;
+      to: number;
+    }
+  | {
+      type: "removePlaylistEntry";
+      job?: number | null;
+      root: string;
+      path: string;
+      index: number;
+    }
   | { type: "toggleLike"; job?: number | null; root: string; track: string }
   | { type: "exportList"; root: string; name: string; tracks: string[] }
-  | { type: "openPlaylistDialog"; mode: PlaylistMode; root?: string | null; tracks?: string[]; path?: string | null; name?: string; label?: string; sub?: boolean }
+  | {
+      type: "openPlaylistDialog";
+      mode: PlaylistMode;
+      root?: string | null;
+      tracks?: string[];
+      path?: string | null;
+      name?: string;
+      label?: string;
+      sub?: boolean;
+    }
   | { type: "closePlaylistDialog" }
   | { type: "playlistName"; name: string }
   | { type: "playlistRoot"; root: string }
@@ -298,7 +467,18 @@ export type LibraryIntent =
 
 /** The words and preferences the shelf is laid out with (library/shelf.rs). */
 export type Settings = {
-  labels: { unknownArtist: string; unknownAlbum: string; variousArtists: string; missing: string; liked: string; allSongs: string; locale: string };
+  labels: {
+    unknownArtist: string;
+    unknownAlbum: string;
+    variousArtists: string;
+    missing: string;
+    liked: string;
+    allSongs: string;
+    locale: string;
+    byTempo: string;
+    byKey: string;
+    unclassified: string;
+  };
   untitled: string;
 };
 
@@ -327,6 +507,8 @@ export type Preferences = {
   bitPerfect: boolean;
   /** jackbird's own player on an Android phone (M0), in place of Media3's: the Flutter app's and the Android app's. */
   ownPlayer: boolean;
+  /** A phone classifies its folders' songs only while it charges (on until turned off). */
+  classifyOnlyCharging: boolean;
   renamePattern: string;
   renameDirection: Direction;
   dropPattern: string;
@@ -336,7 +518,9 @@ export type Preferences = {
 };
 
 /** What `prefer` changes: the fields given (`showView`: one view's key on or off; the last one shown stays). */
-export type PreferencesChange = Partial<Preferences> & { showView?: { view: LibraryView; on: boolean } };
+export type PreferencesChange = Partial<Preferences> & {
+  showView?: { view: LibraryView; on: boolean };
+};
 
 /** What a `play` does with the tracks it finds; `list` only hands them back. */
 export type How = "play" | "next" | "end" | "cue" | "list";
@@ -345,7 +529,13 @@ export type How = "play" | "next" | "end" | "cue" | "list";
 
 /** What the session keeps of the open roots (library/session.rs): the host adds each one's handle and grouping. */
 export type Kept = {
-  roots: { id: string; label: string; view: LibraryView; expandedAlbums: string[]; activeRowKey: string | null }[];
+  roots: {
+    id: string;
+    label: string;
+    view: LibraryView;
+    expandedAlbums: string[];
+    activeRowKey: string | null;
+  }[];
   activeRootId: string | null;
 };
 
@@ -364,19 +554,54 @@ export type LibraryEffect =
   | { type: "export"; name: string; text: string }
   | { type: "wait"; root: string; ms: number }
   | { type: "sums"; root: string; paths: string[] }
+  | {
+      type: "classify";
+      root: string;
+      songs: { path: string; audioChecksum: string }[];
+    }
   | { type: "release"; root: string }
   | { type: "keep"; session: Kept }
-  | { type: "saveTags"; root: string; path: string; previous: TrackMetadata; metadata: TrackMetadata; scope: Scope; expected: string | null }
+  | {
+      type: "saveTags";
+      root: string;
+      path: string;
+      previous: TrackMetadata;
+      metadata: TrackMetadata;
+      scope: Scope;
+      expected: string | null;
+    }
   | { type: "stat"; root: string; path: string }
   | { type: "mkdir"; root: string; path: string }
   | { type: "rename"; root: string; from: string; to: string }
   | { type: "trash"; root: string; path: string }
-  | { type: "copyIn"; root: string; song: SongSource; path: string; tags: TrackMetadata }
+  | {
+      type: "copyIn";
+      root: string;
+      song: SongSource;
+      path: string;
+      tags: TrackMetadata;
+    }
   | { type: "sendStaged"; root: string; any: boolean }
-  | { type: "fetch"; url: string; headers: Record<string, string>; delayMs: number }
+  | {
+      type: "fetch";
+      url: string;
+      headers: Record<string, string>;
+      delayMs: number;
+    }
   | { type: "fetchCover"; url: string; max: number }
-  | { type: "service"; server: string; path: string; body: unknown; token: TokenUse; delayMs: number }
-  | { type: "passkey"; create: boolean; options: { publicKey: Record<string, unknown> & { challenge: string } } };
+  | {
+      type: "service";
+      server: string;
+      path: string;
+      body: unknown;
+      token: TokenUse;
+      delayMs: number;
+    }
+  | {
+      type: "passkey";
+      create: boolean;
+      options: { publicKey: Record<string, unknown> & { challenge: string } };
+    };
 
 export type Inspection = {
   size: number;
@@ -389,18 +614,48 @@ export type Inspection = {
 
 export type LibraryOutcome =
   | { type: "meta"; text: string | null; older: boolean }
-  | { type: "walked"; files: { path: string; size: number; modified: number }[] }
+  | {
+      type: "walked";
+      files: { path: string; size: number; modified: number }[];
+    }
   | { type: "missing"; names: string[] }
   | { type: "listed"; tracks: (Inspection & { path: string })[] | null }
   | { type: "inspected"; inspection: Inspection }
   | {
       type: "tags";
       done: boolean;
-      tracks: { path: string; size: number; lastModified: number; metadata: TrackMetadata; audio?: AudioProps | null }[];
+      tracks: {
+        path: string;
+        size: number;
+        lastModified: number;
+        metadata: TrackMetadata;
+        audio?: AudioProps | null;
+      }[];
       covered?: { path: string; cover: string }[];
       unread?: { path: string; message: string }[];
     }
-  | { type: "sums"; done: boolean; sums: { path: string; size: number; lastModified: number; fullChecksum: string; audioChecksum: string }[]; unread?: { path: string; message: string }[] }
+  | {
+      type: "sums";
+      done: boolean;
+      sums: {
+        path: string;
+        size: number;
+        lastModified: number;
+        fullChecksum: string;
+        audioChecksum: string;
+      }[];
+      unread?: { path: string; message: string }[];
+    }
+  | {
+      type: "classified";
+      done: boolean;
+      songs: {
+        path: string;
+        classification: Classification;
+        tagged?: Inspection;
+      }[];
+      unread?: { path: string; message: string }[];
+    }
   | { type: "texts"; texts: { path: string; text: string }[] }
   | { type: "saved"; inspection: Inspection }
   | { type: "stat"; found: boolean }
@@ -413,7 +668,8 @@ export type LibraryOutcome =
   | { type: "failed"; code: string; message: string }
   | { type: "finished" };
 
-export type LibraryInput = { intent: LibraryIntent } | { done: { id: number; outcome: LibraryOutcome } };
+export type LibraryInput =
+  { intent: LibraryIntent } | { done: { id: number; outcome: LibraryOutcome } };
 
 export type LibraryRequest = { id: number; effect: LibraryEffect };
 
@@ -430,22 +686,74 @@ export type RootView = {
   activeRowKey: string | null;
   selected: string[];
   anchor: string | null;
+  /** Its songs being classified: how many of how many (library/classify.rs). */
+  classifying?: { done: number; total: number };
 };
 
 /** What Details shows, by id: `trackIds` only when `ordered` (else its albums name them). */
-export type ScopeView = { label: string; trackIds: string[]; ordered: boolean; whole: boolean };
+export type ScopeView = {
+  label: string;
+  trackIds: string[];
+  ordered: boolean;
+  whole: boolean;
+};
 
 /** An album of Details, its discs' tracks by id. */
-export type AlbumView = { key: string; title: string; artist: string; year: string; genre: string; coverDataUrl: string | null; discs: { number: number; trackIds: string[] }[] };
+export type AlbumView = {
+  key: string;
+  title: string;
+  artist: string;
+  year: string;
+  genre: string;
+  coverDataUrl: string | null;
+  discs: { number: number; trackIds: string[] }[];
+};
 
 /** A song found, as the queue draws a track. */
-export type SearchResult = { id: string; title: string; artist: string; album: string; duration: string; codec: string; cover: string | null };
+export type SearchResult = {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  duration: string;
+  codec: string;
+  cover: string | null;
+};
 
 /** An artist or an album found: its name, what goes under it, a song of it (to go to it), a cover. */
-export type SearchGroup = { key: string; kind: "artist" | "album"; title: string; sub: string; trackId: string; cover: string | null; count: number };
+export type SearchGroup = {
+  key: string;
+  kind: "artist" | "album";
+  title: string;
+  sub: string;
+  trackId: string;
+  cover: string | null;
+  count: number;
+};
+
+/**
+ * What the search suggests as a filter is written (domain/suggest.rs): a filter a word begins
+ * (`name`), or a value of the one being written, with how many songs it finds. `query` is the
+ * whole query once it is taken.
+ */
+export type SearchSuggestion = {
+  query: string;
+  text: string;
+  label: string;
+  kind: "bpm" | "key" | "genre" | "style";
+  name: boolean;
+  count?: number;
+};
 
 /** What the search finds in the active root (library/find.rs). */
-export type SearchView = { query: string; artists: SearchGroup[]; albums: SearchGroup[]; results: SearchResult[]; total: number };
+export type SearchView = {
+  query: string;
+  artists: SearchGroup[];
+  albums: SearchGroup[];
+  results: SearchResult[];
+  total: number;
+  suggestions: SearchSuggestion[];
+};
 
 /** What changed of the active root's shelf (a part left out is as it was; another root, every part). */
 export type ShelfPatch = {
@@ -500,21 +808,36 @@ export type LibraryPatch =
   | ({ part: "playlistDialog" } & PlaylistDialogView)
   | { part: "jobDone"; job: number; ok: boolean; stale: boolean };
 
-export type LibraryOutput = { requests: LibraryRequest[]; patches: LibraryPatch[] };
+export type LibraryOutput = {
+  requests: LibraryRequest[];
+  patches: LibraryPatch[];
+};
 
 /** What a menu is for (library/menus.rs). */
 export type MenuFor =
   | { type: "row"; key: string }
   | { type: "track"; track: string }
   | { type: "album"; title: string; tracks: string[] }
-  | { type: "list"; kind: "all" | "liked" | "playlist"; name: string; path?: string | null; tracks: string[] }
+  | {
+      type: "list";
+      kind: "all" | "liked" | "playlist";
+      name: string;
+      path?: string | null;
+      tracks: string[];
+    }
   | { type: "shown"; artist?: string | null };
 
 /** What only the interface knows yet, given with the menu. */
 export type MenuFacts = { sendToIpod?: boolean };
 
 /** An item of a menu: its glyph and row are the interface's, by its id. */
-export type MenuItem = { id: string; label: Text; danger: boolean; rule: boolean; disabled: boolean };
+export type MenuItem = {
+  id: string;
+  label: Text;
+  danger: boolean;
+  rule: boolean;
+  disabled: boolean;
+};
 
 /** Which pane comes into view (a phone's). */
 export type Pane = "library" | "details";
@@ -561,11 +884,31 @@ export type PlayerAct = "play" | "toggle" | "restart";
 export type Replace = "keep" | "save" | "replace";
 
 /** The account (library/account.rs). */
-export type Me = { id: number; name: string; email: string | null; confirmed: boolean; role: Role; enabled: boolean; quota: number | null };
+export type Me = {
+  id: number;
+  name: string;
+  email: string | null;
+  confirmed: boolean;
+  role: Role;
+  enabled: boolean;
+  quota: number | null;
+};
 export type Profile = { id: number; name: string; role: Role };
-export type SessionInfo = { id: number; agent: string; created: number; seen: number };
+export type SessionInfo = {
+  id: number;
+  agent: string;
+  created: number;
+  seen: number;
+};
 /** One of one's passkeys, or a key another app signs in with. */
-export type KeyInfo = { id: number; name: string; created: number; used: number | null; aaguid?: string; agent?: string };
+export type KeyInfo = {
+  id: number;
+  name: string;
+  created: number;
+  used: number | null;
+  aaguid?: string;
+  agent?: string;
+};
 export type AccountView = {
   active: boolean;
   signin: boolean;
@@ -612,13 +955,44 @@ export type AccountAct =
   | { type: "keepEmail" };
 
 /** The people panel (library/people.rs). */
-export type Change = { at: number; person: string; action: string; root: string; path: string };
-export type SmtpShown = { host: string; port: number; security: string; username: string; from: string; password: boolean };
-export type InstanceSettings = { signin: boolean; address: string; network: boolean; proxies: string[] };
+export type Change = {
+  at: number;
+  person: string;
+  action: string;
+  root: string;
+  path: string;
+};
+export type SmtpShown = {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+  from: string;
+  password: boolean;
+};
+export type InstanceSettings = {
+  signin: boolean;
+  address: string;
+  network: boolean;
+  proxies: string[];
+};
 export type TrashedSong = { id: number; path: string; by: string; at: number };
 /** A job in the background: `problems` are the scrub's damaged files or the export's songs not written. */
-export type JobState = { running: boolean; done: number; total: number; at: number | null; error: string | null; problems: number; written: number };
-export type Backups = { folder: string; snapshots: string[]; scrub: JobState; export: JobState };
+export type JobState = {
+  running: boolean;
+  done: number;
+  total: number;
+  at: number | null;
+  error: string | null;
+  problems: number;
+  written: number;
+};
+export type Backups = {
+  folder: string;
+  snapshots: string[];
+  scrub: JobState;
+  export: JobState;
+};
 export type PeopleView = {
   open: boolean;
   list: Me[];
@@ -641,9 +1015,25 @@ export type PeopleAct =
   | { type: "loadTrash" }
   | { type: "loadBackups" }
   | { type: "addPerson"; name: string; email: string; role: Role; lang: string }
-  | { type: "updatePerson"; id: number; name?: string; email?: string; role?: Role; quota?: number | null; lang: string }
+  | {
+      type: "updatePerson";
+      id: number;
+      name?: string;
+      email?: string;
+      role?: Role;
+      quota?: number | null;
+      lang: string;
+    }
   | { type: "removePerson"; id: number }
-  | { type: "saveSmtp"; host: string; port: number; security: string; username: string; password: string; from: string }
+  | {
+      type: "saveSmtp";
+      host: string;
+      port: number;
+      security: string;
+      username: string;
+      password: string;
+      from: string;
+    }
   | { type: "testSmtp"; to: string }
   | { type: "saveSettings"; address?: string; network?: boolean }
   | { type: "sendSetupCode"; email: string; lang: string }
@@ -657,12 +1047,38 @@ export type PeopleAct =
   | { type: "exportLibrary"; path: string };
 
 /** Sharing one's music, one's usage and the server's update (library/server.rs). */
-export type SharingView = { loaded: boolean; everyone: boolean; people: number[]; candidates: { id: number; name: string }[]; busy: boolean; error: Text | null };
-export type UsageView = { loaded: boolean; songs: number; bytes: number; quota: number | null; disk: { total: number; free: number } | null };
+export type SharingView = {
+  loaded: boolean;
+  everyone: boolean;
+  people: number[];
+  candidates: { id: number; name: string }[];
+  busy: boolean;
+  error: Text | null;
+};
+export type UsageView = {
+  loaded: boolean;
+  songs: number;
+  bytes: number;
+  quota: number | null;
+  disk: { total: number; free: number } | null;
+};
 /** Whether the server can update itself, and if not, why. */
 export type UpdateWay = "yes" | "container" | "system" | "manual" | "readonly";
-export type UpdateView = { loaded: boolean; version: string; latest: string; newer: boolean; can: UpdateWay | null; error: Text | null; busy: boolean; done: string };
-export type ServerView = { sharing: SharingView; usage: UsageView; update: UpdateView };
+export type UpdateView = {
+  loaded: boolean;
+  version: string;
+  latest: string;
+  newer: boolean;
+  can: UpdateWay | null;
+  error: Text | null;
+  busy: boolean;
+  done: string;
+};
+export type ServerView = {
+  sharing: SharingView;
+  usage: UsageView;
+  update: UpdateView;
+};
 export type ServerAct =
   | { type: "loadSharing" }
   | { type: "shareWithEveryone"; on: boolean }
@@ -672,10 +1088,31 @@ export type ServerAct =
   | { type: "update" };
 
 /** One's own in the family library (library/mine.rs). */
-export type MySettings = { theme: "light" | "dark" | null; language: string | null; mine: boolean };
-export type LayerSuggestion = { id: number; title: string; artist: string; album: string; by: string; at: number };
-export type SongLayers = { ownFields: string[]; suggestions: LayerSuggestion[]; favourite: boolean };
-export type MineView = { settings: MySettings | null; ownVersion: boolean; layersPath: string; layers: SongLayers | null; error: Text | null };
+export type MySettings = {
+  theme: "light" | "dark" | null;
+  language: string | null;
+  mine: boolean;
+};
+export type LayerSuggestion = {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  by: string;
+  at: number;
+};
+export type SongLayers = {
+  ownFields: string[];
+  suggestions: LayerSuggestion[];
+  favourite: boolean;
+};
+export type MineView = {
+  settings: MySettings | null;
+  ownVersion: boolean;
+  layersPath: string;
+  layers: SongLayers | null;
+  error: Text | null;
+};
 export type MineAct =
   | { type: "start" }
   | { type: "toggleFavourite"; path: string }

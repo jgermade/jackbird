@@ -161,6 +161,19 @@ fn replace_fields(text: &str, mut with: impl FnMut(&str) -> Option<String>) -> S
         .collect()
 }
 
+/// The first of a genre text's genres, several joined by `;`; the text as it is when it has one.
+fn first_genre(genre: &str) -> &str {
+    if genre.contains(';') {
+        genre
+            .split(';')
+            .map(str::trim)
+            .find(|value| !value.is_empty())
+            .unwrap_or_default()
+    } else {
+        genre
+    }
+}
+
 /// A track's name by `pattern`, before it is made safe; an unknown `%word%` stays as typed.
 pub fn fill_pattern(pattern: &str, track: &Track, width: usize) -> String {
     let tags = &track.metadata;
@@ -171,7 +184,8 @@ pub fn fill_pattern(pattern: &str, track: &Track, width: usize) -> String {
             "album" => tags.album.clone(),
             "album_artist" => tags.album_artist.clone(),
             "year" => tags.year.clone(),
-            "genre" => tags.genre.clone(),
+            // The first of several genres ("Trip Hop; Downtempo"): one name for a folder.
+            "genre" => first_genre(&tags.genre).into(),
             "track" => {
                 track_number(&tags.track_number).map_or(String::new(), |number| format!("{:0>width$}", whole(number)))
             }

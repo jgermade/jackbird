@@ -27,6 +27,7 @@ permissions = [
   "allow-folder-upload",
   "allow-clipboard-image",
   "allow-safe-area",
+  "allow-charging",
   "allow-spectrum",
   "allow-register-listener",
   "allow-remove-listener",

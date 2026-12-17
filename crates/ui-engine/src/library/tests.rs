@@ -5,7 +5,8 @@ use crate::domain::lists::ListKind;
 use crate::domain::order::Repeat;
 use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::roles::Role;
-use crate::domain::types::{Ordered, TreeRow};
+use crate::domain::types::{Classification, Ordered, TreeRow};
+use crate::domain::views::ViewLabels;
 use std::sync::{Arc, Mutex};
 
 /// A clock the test moves.
@@ -1775,6 +1776,89 @@ fn the_lists_view_shows_its_cards() {
 }
 
 #[test]
+fn the_lists_view_has_automatic_lists_once_songs_are_classified() {
+    let mut library = library();
+    shelf_root(&mut library);
+    library.input(intent(Intent::Settings(Settings {
+        labels: ViewLabels {
+            all_songs: "All songs".into(),
+            by_tempo: "By tempo".into(),
+            by_key: "By key".into(),
+            unclassified: "Not classified yet".into(),
+            ..ViewLabels::default()
+        },
+        ..Settings::default()
+    })));
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let autos = |rows: &[TreeRow]| -> Vec<String> {
+        rows.iter()
+            .filter(|row| row.key.starts_with("@auto:") && row.depth == 0)
+            .map(|row| format!("{} {}", row.label, row.meta.clone().unwrap_or_default()))
+            .collect()
+    };
+    let rows = shelf(&output).unwrap().rows.clone().unwrap();
+    assert!(autos(&rows).is_empty(), "none while nothing is classified");
+    // A/a at 128 in 8A, B/c at 100 in 5A, A/b tagged 95 (not classified), top.mp3 nothing.
+    let mut tracks: Vec<Track> = library.tracks("r").unwrap().to_vec();
+    let classified = |bpm: f64, camelot: &str| {
+        Some(Classification {
+            bpm: Some(bpm),
+            camelot: Some(camelot.into()),
+            ..Classification::default()
+        })
+    };
+    tracks[0].classification = classified(128.0, "8A");
+    tracks[1].metadata.bpm = "95".into();
+    tracks[2].classification = classified(100.0, "5A");
+    put(&mut library, tracks);
+    library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let rows = shelf(&output).unwrap().rows.clone().unwrap();
+    assert_eq!(
+        autos(&rows),
+        vec![
+            "By tempo 3",
+            "By key 2",
+            "90–110 BPM 2",
+            "125–140 BPM 1",
+            "Not classified yet 2"
+        ]
+    );
+    assert!(
+        rows.iter()
+            .filter(|row| row.key.starts_with("@auto:"))
+            .all(|row| row.all_songs == Some(true))
+    );
+    // Their cards in Details, in their order: slowest first; the wheel's order.
+    let lists = shelf(&output).unwrap().lists.clone().unwrap();
+    let card = |key: &str| lists.iter().find(|card| card.key == key).unwrap().track_ids.clone();
+    assert_eq!(card("@auto:tempo"), vec!["A/b.mp3", "B/c.mp3", "A/a.mp3"]);
+    assert_eq!(card("@auto:key"), vec!["B/c.mp3", "A/a.mp3"]);
+    assert_eq!(card("@auto:unclassified"), vec!["A/b.mp3", "top.mp3"]);
+    assert!(
+        lists
+            .iter()
+            .filter(|card| card.key.starts_with("@auto:"))
+            .all(|card| card.kind == ListKind::All)
+    );
+    // One chosen: its card alone, and its rows keyed by it when open.
+    let output = library.input(intent(Intent::CurrentRow {
+        row: Some("@auto:key".into()),
+    }));
+    let lists = shelf(&output).unwrap().lists.clone().unwrap();
+    assert_eq!(
+        lists.iter().map(|card| card.key.as_str()).collect::<Vec<_>>(),
+        vec!["@auto:key"]
+    );
+}
+
+#[test]
 fn while_a_root_is_read_the_shelf_waits_between_layouts() {
     let clock = Arc::new(Mutex::new(NOW));
     let mut library = Library::new(Box::new(Fixed(clock.clone())), Box::new(Plain));
@@ -1869,6 +1953,65 @@ fn the_search_finds_songs_artists_and_albums_in_the_active_root() {
     let output = search(&mut library, "  ");
     let view = searched(&output).unwrap();
     assert!(view.results.is_empty() && view.total == 0);
+}
+
+#[test]
+fn the_search_filters_by_tempo_key_genre_and_style() {
+    let mut library = library();
+    shelf_root(&mut library);
+    // A/a: 124 BPM, A minor, deep house; A/b: tagged 90, not classified; the rest, neither.
+    let mut tracks: Vec<Track> = library.tracks("r").unwrap()[..2].to_vec();
+    tracks[0].metadata.genre = "Electronic; House".into();
+    tracks[0].classification = Some(Classification {
+        bpm: Some(124.0),
+        key: Some("Am".into()),
+        camelot: Some("8A".into()),
+        style: Some("Deep House".into()),
+        ..Classification::default()
+    });
+    tracks[1].metadata.bpm = "90".into();
+    put(&mut library, tracks);
+    let ids = |library: &mut Library, query: &str| -> (Vec<String>, u32, usize) {
+        let output = search(library, query);
+        let view = searched(&output).expect("what it finds");
+        (
+            view.results.iter().map(|found| found.id.clone()).collect(),
+            view.total,
+            view.artists.len() + view.albums.len(),
+        )
+    };
+    assert_eq!(ids(&mut library, "bpm:120-128"), (vec!["A/a.mp3".into()], 1, 0));
+    assert_eq!(ids(&mut library, "key:am").0, vec!["A/a.mp3".to_string()]);
+    assert_eq!(
+        ids(&mut library, "style:\"deep house\" genre:house").0,
+        vec!["A/a.mp3".to_string()]
+    );
+    assert_eq!(ids(&mut library, "bpm:-100").0, vec!["A/b.mp3".to_string()]);
+    // Words and filters: both.
+    assert_eq!(
+        ids(&mut library, "bpm:80- a").0,
+        vec!["A/a.mp3".to_string(), "A/b.mp3".into()]
+    );
+    assert_eq!(ids(&mut library, "bpm:80- top").1, 0);
+    assert_eq!(ids(&mut library, "key:9A").1, 0);
+    // A filter being written: suggested, not searched; the words before it still are.
+    let output = search(&mut library, "key:");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.total, 0);
+    let texts: Vec<&str> = view.suggestions.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(texts, vec!["key:8A"]);
+    assert_eq!(view.suggestions[0].count, Some(1));
+    let output = search(&mut library, "top bpm:");
+    let view = searched(&output).unwrap();
+    assert_eq!(view.total, 1, "top.mp3, by its words");
+    // The bands of the songs the filters let through (the words do not narrow them): 90 is in
+    // two, 124 in one.
+    let bands: Vec<&str> = view.suggestions.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(bands, vec!["bpm:-90", "bpm:90-110", "bpm:110-125"]);
+    assert_eq!(
+        searched(&search(&mut library, "a sty")).unwrap().suggestions[0].query,
+        "a style:"
+    );
 }
 
 #[test]
@@ -4335,6 +4478,7 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
     assert!(!sent.auto_mini);
     assert_eq!(sent.output, crate::domain::output::OutputKind::Exclusive);
     assert!(sent.own_player && !sent.bit_perfect, "the phone's own player, as kept");
+    assert!(sent.classify_only_charging, "not kept: only while charging");
     assert_eq!(sent.rename_pattern, "%title%");
     assert_eq!(sent.rename_direction, Direction::FromName);
     assert_eq!(
@@ -4357,6 +4501,14 @@ fn the_preferences_are_sent_once_restored_and_whenever_they_change() {
         ..PreferencesChange::default()
     })));
     assert!(!preferences_sent(&output).expect("changed").own_player);
+
+    // A phone classifying unplugged too, and kept so.
+    let output = library.input(intent(Intent::Prefer(PreferencesChange {
+        classify_only_charging: Some(false),
+        ..PreferencesChange::default()
+    })));
+    assert!(!preferences_sent(&output).expect("changed").classify_only_charging);
+    assert!(!preferences_of(&serde_json::json!({ "classifyOnlyCharging": false })).classify_only_charging);
 
     // Deck again; a look not understood is Deck's.
     let output = library.input(intent(Intent::Prefer(PreferencesChange {
@@ -5861,6 +6013,173 @@ fn artists_are_named_with_the_last_until_turned_off() {
         saved: serde_json::json!({}),
     }));
     assert!(library.prefs.now.articles_last);
+}
+fn classify_of(output: &Output) -> Option<(u64, Vec<ToClassify>)> {
+    output.requests.iter().find_map(|request| match &request.effect {
+        Effect::Classify { songs, .. } => Some((request.id, songs.clone())),
+        _ => None,
+    })
+}
+
+/// The root in front, ready and past its checksums (the verifier's first pause over): what that
+/// gives.
+fn classifying(library: &mut Library, caps: Caps) -> Output {
+    let output = ready_root(library, caps);
+    let (wait, _) = wait_of(&output).expect("the verifier's pause");
+    done(library, wait, Outcome::Finished)
+}
+
+#[test]
+fn a_folders_songs_are_classified_once_past_their_checksums() {
+    let mut library = library();
+    let caps = Caps {
+        sums: true,
+        ..Caps::default()
+    };
+    let output = ready_root(&mut library, caps);
+    assert!(classify_of(&output).is_none(), "not before the checksums are settled");
+    let (wait, _) = wait_of(&output).unwrap();
+    let output = done(&mut library, wait, Outcome::Finished);
+    let (id, songs) = classify_of(&output).expect("asked once past them");
+    assert_eq!(songs.len(), 4);
+    assert_eq!(songs[0].path, "A/a.mp3");
+    assert_eq!(songs[0].audio_checksum, "aA/a.mp3");
+    let progress = |library: &Library| library.root("r").unwrap().classifying;
+    assert_eq!(progress(&library), Some(Progress { done: 0, total: 4 }));
+
+    // A batch: its classifications on their tracks.
+    let classification = Classification {
+        bpm: Some(120.5),
+        key: Some("Am".into()),
+        camelot: Some("8A".into()),
+        ..Classification::default()
+    };
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Classified {
+            done: false,
+            songs: vec![ClassifiedFound {
+                path: "A/a.mp3".into(),
+                classification: classification.clone(),
+                tagged: None,
+            }],
+            unread: vec![],
+        },
+    );
+    let (_, put, _) = tracks_patch(&output).expect("the track put");
+    assert_eq!(put, vec!["A/a.mp3".to_string()]);
+    // How far, shown with the root.
+    let shown = output.patches.iter().find_map(|patch| match patch {
+        Patch::Roots { roots } => roots[0].classifying,
+        _ => None,
+    });
+    assert_eq!(shown, Some(Progress { done: 1, total: 4 }));
+    let track = |library: &Library, path: &str| {
+        library
+            .tracks("r")
+            .unwrap()
+            .iter()
+            .find(|track| track.id == path)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(track(&library, "A/a.mp3").classification, Some(classification.clone()));
+
+    // The last: a song whose tags were written, recorded as read again, and `.meta/` written.
+    let tagged = Inspection {
+        size: 12.0,
+        last_modified: Some(9.0),
+        full_checksum: "after".into(),
+        audio_checksum: "aA/b.mp3".into(),
+        metadata: Some(TrackMetadata {
+            title: "A/b.mp3".into(),
+            bpm: "121".into(),
+            ..TrackMetadata::default()
+        }),
+        audio: None,
+    };
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Classified {
+            done: true,
+            songs: vec![ClassifiedFound {
+                path: "A/b.mp3".into(),
+                classification: Classification {
+                    bpm: Some(121.0),
+                    ..Classification::default()
+                },
+                tagged: Some(tagged),
+            }],
+            unread: vec![],
+        },
+    );
+    let b = track(&library, "A/b.mp3");
+    assert_eq!(b.metadata.bpm, "121");
+    assert_eq!(b.full_checksum.as_deref(), Some("after"));
+    assert_eq!(b.size, 12.0);
+    assert_eq!(b.classification.and_then(|found| found.bpm), Some(121.0));
+    assert!(
+        effects(&output)
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteMeta { .. }))
+    );
+    assert_eq!(progress(&library), None, "over");
+    // The first keeps its own.
+    assert_eq!(track(&library, "A/a.mp3").classification, Some(classification));
+
+    // Once a session: not asked again as the root comes in front again.
+    library.input(intent(Intent::ActivateRoot { root: None }));
+    let output = library.input(intent(Intent::ActivateRoot { root: Some("r".into()) }));
+    assert!(classify_of(&output).is_none());
+    let (wait, _) = wait_of(&output).unwrap();
+    assert!(classify_of(&done(&mut library, wait, Outcome::Finished)).is_none());
+}
+
+#[test]
+fn only_a_folder_written_to_is_classified() {
+    for caps in [
+        Caps::default(),
+        Caps {
+            sums: true,
+            read_only: true,
+            ..Caps::default()
+        },
+        Caps {
+            sums: true,
+            family: true,
+            ..Caps::default()
+        },
+    ] {
+        let mut library = library();
+        assert!(classify_of(&classifying(&mut library, caps)).is_none(), "{caps:?}");
+    }
+}
+
+#[test]
+fn a_hosts_failure_ends_the_run_and_a_closed_roots_is_dropped() {
+    let caps = Caps {
+        sums: true,
+        ..Caps::default()
+    };
+    let mut library = library();
+    let (id, _) = classify_of(&classifying(&mut library, caps)).unwrap();
+    let output = done(
+        &mut library,
+        id,
+        Outcome::Failed {
+            code: "io".into(),
+            message: "no".into(),
+        },
+    );
+    assert!(tracks_patch(&output).is_none());
+    assert!(library.classifier.is_none());
+
+    let mut library = self::library();
+    classify_of(&classifying(&mut library, caps)).unwrap();
+    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    assert!(library.classifier.is_none());
 }
 
 /// Runs a renaming's job to its end, every name free and every move made; gives the moves asked

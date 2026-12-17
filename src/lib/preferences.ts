@@ -92,7 +92,9 @@ export const preferences = $reactive({
   transition: transitionOf(readStored(STORAGE_KEYS.transition)),
   crossfadeSeconds: crossfadeSecondsOf(readStored(STORAGE_KEYS.crossfadeSeconds)),
   /** The mini player opened by itself when the tab is left while playing (lib/compact.ts): on until turned off. */
-  autoMini: readStored(STORAGE_KEYS.autoMini) !== "off"
+  autoMini: readStored(STORAGE_KEYS.autoMini) !== "off",
+  /** A phone classifies its folders' songs only while it charges (lib/charging.ts): on until turned off. */
+  classifyOnlyCharging: readStored(STORAGE_KEYS.classifyOnlyCharging) !== "off"
 });
 
 function apply(): void {
@@ -153,6 +155,7 @@ export function preferencesKept(): Record<string, unknown> {
     outputDevice: readStored(STORAGE_KEYS.outputDevice) ?? "",
     bitPerfect: readStored(STORAGE_KEYS.phoneBitPerfect) === "on",
     ownPlayer: readStored(STORAGE_KEYS.phoneOwnPlayer) === "on",
+    classifyOnlyCharging: readStored(STORAGE_KEYS.classifyOnlyCharging) !== "off",
     renamePattern: readStored(STORAGE_KEYS.renamePattern),
     renameDirection: readStored(STORAGE_KEYS.renameDirection),
     dropPattern: readStored(STORAGE_KEYS.dropPattern),
@@ -183,6 +186,7 @@ export function followPreferences(sent: Preferences): void {
   preferences.spectrumLook = sent.spectrumLook;
   preferences.peakFall = sent.peakFall;
   preferences.autoMini = sent.autoMini;
+  preferences.classifyOnlyCharging = sent.classifyOnlyCharging;
   preferences.transition = sent.transition;
   preferences.crossfadeSeconds = sent.crossfadeSeconds;
   if (isEmbed) return;
@@ -204,6 +208,7 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.outputDevice, sent.outputDevice);
   keep(STORAGE_KEYS.phoneBitPerfect, sent.bitPerfect ? "on" : "");
   keep(STORAGE_KEYS.phoneOwnPlayer, sent.ownPlayer ? "on" : "");
+  keep(STORAGE_KEYS.classifyOnlyCharging, sent.classifyOnlyCharging ? "" : "off");
   keep(STORAGE_KEYS.renamePattern, sent.renamePattern);
   keep(STORAGE_KEYS.renameDirection, sent.renameDirection);
   keep(STORAGE_KEYS.dropPattern, sent.dropPattern);
@@ -258,6 +263,12 @@ export function setArticlesLast(on: boolean): void {
 export function setAutoMini(on: boolean): void {
   preferences.autoMini = on;
   prefer({ autoMini: on });
+}
+
+/** Whether a phone classifies its folders' songs only while it charges. */
+export function setClassifyOnlyCharging(on: boolean): void {
+  preferences.classifyOnlyCharging = on;
+  prefer({ classifyOnlyCharging: on });
 }
 
 /** Shows a view's key in the library's head, or hides it; the last one shown stays. */

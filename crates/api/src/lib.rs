@@ -426,6 +426,8 @@ pub fn edit_for(previous: &Metadata, metadata: Metadata) -> Edit {
         discogs_release_id: given(&previous.discogs_release_id, metadata.discogs_release_id),
         jackbird_track_id: given(&previous.jackbird_track_id, metadata.jackbird_track_id),
         cover,
+        // Key, style and ReplayGain: not in the app's metadata yet, left as the file has them.
+        ..Edit::default()
     }
 }
 

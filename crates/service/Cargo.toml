@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 jackbird-api = { path = "../api" }
 jackbird-core = { path = "../core" }
+jackbird-tags = { path = "../tags" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs", "io-util"] }
 tower-http = { version = "=0.7.1", features = ["fs", "compression-gzip", "compression-br"] }
@@ -36,6 +37,8 @@ webauthn-rs = { version = "=0.5.5", features = ["danger-allow-state-serialisatio
 openssl = { version = "=0.10.82", features = ["vendored"] }
 if-addrs = "=0.15.0"
 jackbird-store = { path = "../store" }
+# Each song's tempo, key and loudness, worked out once in the background (analyse.rs). Pure Rust.
+jackbird-analysis = { path = "../analysis", features = ["decode"] }
 serde_urlencoded = "=0.7.1"
 tokio-util = { version = "=0.7.20", features = ["io"] }
 futures-util = { version = "=0.3.34", default-features = false }
@@ -48,7 +51,6 @@ sysinfo = { version = "=0.38.4", default-features = false, features = ["system",
 windows-service = "=0.8.1"
 
 [dev-dependencies]
-jackbird-tags = { path = "../tags" }
 p256 = { version = "=0.14.0", features = ["ecdsa"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros"] }
 

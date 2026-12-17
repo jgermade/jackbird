@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'library_wire.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -19,6 +20,16 @@ String say({required Text text, required String language}) =>
 /// (without capitals, accents or marks): `src/helpers/search.ts`'s `highlightParts`.
 List<Lit> lit({required String text, required String query}) =>
     RustLib.instance.api.crateApiTextsLit(text: text, query: query);
+
+/// How a song sounds, as its classification says, in `language`: its tempo, key, style, loudness,
+/// ReplayGain, peak, energy, brightness and onsets, those known (`track_facts::sound_facts`).
+List<SoundFact> soundFacts({
+  required Classification classification,
+  required String language,
+}) => RustLib.instance.api.crateApiTextsSoundFacts(
+  classification: classification,
+  language: language,
+);
 
 /// A piece of a text, and whether a word of a search is found in it.
 class Lit {
@@ -37,4 +48,23 @@ class Lit {
           runtimeType == other.runtimeType &&
           text == other.text &&
           hit == other.hit;
+}
+
+/// One fact of how a song sounds: its label and its text.
+class SoundFact {
+  final String label;
+  final String text;
+
+  const SoundFact({required this.label, required this.text});
+
+  @override
+  int get hashCode => label.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SoundFact &&
+          runtimeType == other.runtimeType &&
+          label == other.label &&
+          text == other.text;
 }

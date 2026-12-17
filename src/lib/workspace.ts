@@ -37,6 +37,10 @@ preferences.$effect(() => {
       missing: t("playlist.missing"),
       liked: t("likes.list"),
       allSongs: t("lists.allSongs"),
+      // The automatic lists' (crates/ui-engine's domain/lists.rs).
+      byTempo: t("lists.byTempo"),
+      byKey: t("lists.byKey"),
+      unclassified: t("lists.unclassified"),
       locale: preferences.language
     },
     untitled: t("album.untitled")

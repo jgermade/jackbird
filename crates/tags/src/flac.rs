@@ -38,6 +38,11 @@ fn keys(field: Field) -> &'static [&'static str] {
         Field::MbRecordingId => &["MUSICBRAINZ_TRACKID"],
         Field::DiscogsReleaseId => &["DISCOGS_RELEASE_ID"],
         Field::JackbirdTrackId => &["JACKBIRD_TRACK_ID"],
+        // As Mixed In Key, Traktor and beets write them.
+        Field::Key => &["INITIALKEY"],
+        Field::Style => &["STYLE"],
+        Field::ReplayGainTrackGain => &["REPLAYGAIN_TRACK_GAIN"],
+        Field::ReplayGainTrackPeak => &["REPLAYGAIN_TRACK_PEAK"],
     }
 }
 
@@ -63,6 +68,16 @@ fn numbered(comments: &Comments, [number, total, other]: [&str; 3]) -> String {
     }
 }
 
+/// Every entry of a key that holds one value each (GENRE, STYLE), joined by `; `.
+fn listed(comments: &Comments, key: &str) -> String {
+    comments
+        .values(key)
+        .into_iter()
+        .filter(|value| !value.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(crate::GENRE_SEPARATOR)
+}
+
 fn fields_of(comments: &Comments) -> Fields {
     let get = |key: &str| comments.get(key).unwrap_or_default();
     Fields {
@@ -70,7 +85,8 @@ fn fields_of(comments: &Comments) -> Fields {
         artist: get("ARTIST"),
         album: get("ALBUM"),
         year: comments.get("DATE").unwrap_or_else(|| get("YEAR")),
-        genre: get("GENRE"),
+        // Every GENRE, one genre each.
+        genre: listed(comments, "GENRE"),
         track: numbered(comments, ["TRACKNUMBER", "TRACKTOTAL", "TOTALTRACKS"]),
         disc: numbered(comments, ["DISCNUMBER", "DISCTOTAL", "TOTALDISCS"]),
         album_artist: comments.get("ALBUMARTIST").unwrap_or_else(|| get("ALBUM ARTIST")),
@@ -86,6 +102,10 @@ fn fields_of(comments: &Comments) -> Fields {
         mb_recording_id: get("MUSICBRAINZ_TRACKID"),
         discogs_release_id: get("DISCOGS_RELEASE_ID"),
         jackbird_track_id: get("JACKBIRD_TRACK_ID"),
+        key: get("INITIALKEY"),
+        style: listed(comments, "STYLE"),
+        replaygain_track_gain: get("REPLAYGAIN_TRACK_GAIN"),
+        replaygain_track_peak: get("REPLAYGAIN_TRACK_PEAK"),
     }
 }
 
@@ -181,6 +201,21 @@ fn apply(comments: &mut Comments, field: Field, value: &str) {
                 "ALBUMARTIST"
             };
             set_first(comments, key, value);
+        }
+        // One GENRE a genre (a STYLE a style): the first where the first was, the others after it.
+        Field::Genre | Field::Style => {
+            let values = crate::genre::values(value);
+            set_first(comments, all[0], values[0]);
+            let first = comments.positions(all[0])[0];
+            let others: Vec<usize> = comments.positions(all[0]).into_iter().skip(1).collect();
+            for index in others.into_iter().rev() {
+                comments.entries.remove(index);
+            }
+            let written =
+                String::from_utf8_lossy(meta::key(&comments.entries[first]).unwrap_or(all[0].as_bytes())).into_owned();
+            for (offset, value) in values[1..].iter().enumerate() {
+                comments.entries.insert(first + 1 + offset, entry(&written, value));
+            }
         }
         _ => set_first(comments, all[0], value),
     }

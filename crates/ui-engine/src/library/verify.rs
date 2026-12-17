@@ -109,7 +109,15 @@ impl Library {
         self.pause(if bulk { BULK_AFTER_MS } else { START_AFTER_MS }, requests);
     }
 
-    fn active_ready(&self) -> Option<&super::Root> {
+    /// Whether the verifier has the checksums of this root (in front) worked out in bulk, or had
+    /// none to work out: it is past them.
+    pub(super) fn sums_settled(&self, root: &str) -> bool {
+        self.verifier
+            .as_ref()
+            .is_some_and(|run| run.root == root && matches!(run.phase, Phase::One { .. } | Phase::Done))
+    }
+
+    pub(super) fn active_ready(&self) -> Option<&super::Root> {
         let root = self.active.as_deref().and_then(|id| self.root(id))?;
         (!root.loading && !root.tracks.is_empty() && !root.caps.ipod).then_some(root)
     }

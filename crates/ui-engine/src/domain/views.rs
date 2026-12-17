@@ -3,7 +3,7 @@
 
 use super::albums::year_order;
 use super::formats::codec_label;
-use super::lists::{ALL_SONGS_KEY, playlist_key, songs_by_title, sorted_playlists};
+use super::lists::{ALL_SONGS_KEY, AutoLabels, auto_lists, playlist_key, songs_by_title, sorted_playlists};
 use super::metadata::is_compilation;
 use super::playlists::is_liked_path;
 use super::tracks::{by_difference, order_detail_playlist};
@@ -31,6 +31,23 @@ pub struct ViewLabels {
     pub all_songs: String,
     /// The language.
     pub locale: String,
+    /// The automatic lists' "By tempo" (domain/lists.rs).
+    pub by_tempo: String,
+    /// "By key".
+    pub by_key: String,
+    /// "Not classified yet".
+    pub unclassified: String,
+}
+
+impl ViewLabels {
+    /// The automatic lists' names.
+    pub fn auto(&self) -> AutoLabels {
+        AutoLabels {
+            by_tempo: self.by_tempo.clone(),
+            by_key: self.by_key.clone(),
+            unclassified: self.unclassified.clone(),
+        }
+    }
 }
 
 /// The groups open: these keys, or every one.
@@ -582,6 +599,37 @@ pub fn build_view_rows(
                         ..TreeRow::default()
                     };
                     track_row(&mut rows, track, ALL_SONGS_KEY, 1, sub, extras);
+                }
+            }
+            // The automatic lists, drawn as "All songs" is; a song's row keyed by its list too, as
+            // it may be in several open at once.
+            for list in auto_lists(tracks, &labels.auto()) {
+                let group = Group {
+                    key: list.key.clone(),
+                    label: list.name.clone(),
+                    meta: list.tracks.len().to_string(),
+                    tracks: list.tracks.clone(),
+                    known: true,
+                };
+                let extras = TreeRow {
+                    all_songs: Some(true),
+                    ..TreeRow::default()
+                };
+                if !group_row(&mut rows, &group, None, 0, extras) {
+                    continue;
+                }
+                for track in &list.tracks {
+                    let sub = by_whom(track);
+                    let extras = TreeRow {
+                        framed: Some(true),
+                        cover: track.metadata.cover_data_url.clone().filter(|cover| !cover.is_empty()),
+                        sub: some(sub.clone()),
+                        ..TreeRow::default()
+                    };
+                    track_row(&mut rows, track, &list.key, 1, sub, extras);
+                    if let Some(row) = rows.last_mut() {
+                        row.key = format!("{}#{}", list.key, track.id);
+                    }
                 }
             }
             for playlist in sorted_playlists(playlists, &labels.locale, collator) {

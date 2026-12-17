@@ -45,6 +45,11 @@ pub(crate) fn places(field: Field) -> &'static [Place] {
         Field::MbRecordingId => &[Freeform("MusicBrainz Track Id")],
         Field::DiscogsReleaseId => &[Freeform("DISCOGS_RELEASE_ID")],
         Field::JackbirdTrackId => &[Freeform("jackbird track_id")],
+        // As Mixed In Key, Picard and foobar2000 write them.
+        Field::Key => &[Freeform("initialkey")],
+        Field::Style => &[Freeform("STYLE")],
+        Field::ReplayGainTrackGain => &[Freeform("replaygain_track_gain")],
+        Field::ReplayGainTrackPeak => &[Freeform("replaygain_track_peak")],
     }
 }
 

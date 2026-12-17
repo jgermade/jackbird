@@ -409,6 +409,7 @@ macro_rules! commands {
             engine::library_reset,
             engine::library_native,
             engine::library_may_write,
+            engine::library_charging,
             engine::library_token,
             pick_folder,
             open_root,

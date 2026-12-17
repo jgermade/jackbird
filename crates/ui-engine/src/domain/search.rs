@@ -242,7 +242,8 @@ fn fold_char(c: char) -> String {
 
 /// `text` in pieces, those where a word of `query` is found marked, to light them.
 pub fn highlight_parts(text: &str, query: &str) -> Vec<Part> {
-    let words = query_words(query);
+    // Its filters (`bpm:120-128`, `key:8A`: domain/filters.rs) light nothing.
+    let words = query_words(&super::filters::parse_query(query).words);
     if text.is_empty() {
         return Vec::new();
     }

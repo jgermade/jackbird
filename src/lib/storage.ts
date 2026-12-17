@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   phoneBitPerfect: "jackbird.phoneBitPerfect",
   /** An Android phone's "jackbird's own player" (crates/audio through AAudio, in place of Media3's). */
   phoneOwnPlayer: "jackbird.phoneOwnPlayer",
+  classifyOnlyCharging: "jackbird.classifyOnlyCharging",
   /** The library pane's width beside the album sheet, in rem (src/helpers/split.ts). */
   splitWidth: "jackbird.splitWidth",
   /** The compact mode's state (src/helpers/compact.ts): whether it was on, its place, "on top". */

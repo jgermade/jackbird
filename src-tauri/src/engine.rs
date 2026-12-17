@@ -59,6 +59,13 @@ pub fn library_may_write(host: State<'_, LibraryHost>, may: bool) {
     host.may_write(may);
 }
 
+/// Whether the phone charges (the plugin's `charging`, as the page hears it; none: not known): a
+/// phone classifies its folders' songs only while it charges, unless the person says otherwise.
+#[tauri::command]
+pub fn library_charging(host: State<'_, LibraryHost>, charging: Option<bool>) {
+    host.charging(charging);
+}
+
 /// The session's token the page keeps for a server (none: no session there): the requests the
 /// engine makes of that server natively send it.
 #[tauri::command]

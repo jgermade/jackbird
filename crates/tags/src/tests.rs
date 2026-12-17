@@ -735,6 +735,10 @@ fn fields_and_edits_by_field() {
         mb_recording_id: "mc".into(),
         discogs_release_id: "dr".into(),
         jackbird_track_id: "jt".into(),
+        key: "Am".into(),
+        style: "s".into(),
+        replaygain_track_gain: "-1.00 dB".into(),
+        replaygain_track_peak: "1.000000".into(),
     };
     let edit = Edit::all(&fields);
     for field in Field::ALL {
@@ -1140,4 +1144,98 @@ fn reads_and_writes_the_ids_in_a_flacs_comments() {
             "Airbag"
         ]
     );
+}
+
+/// A FLAC with these comments, a STREAMINFO and a frame's first bytes.
+fn flac_with(entries: &[&str]) -> Vec<u8> {
+    let streaminfo = jackbird_flac::Block {
+        kind: 0,
+        body: vec![0; 34],
+    };
+    let mut comments = jackbird_flac::Comments::new("test");
+    comments.entries = entries.iter().map(|entry| entry.as_bytes().to_vec()).collect();
+    let block = jackbird_flac::Block {
+        kind: 4,
+        body: comments.to_bytes(),
+    };
+    let mut bytes = jackbird_flac::write(&[streaminfo, block]).unwrap();
+    bytes.extend_from_slice(&[0xff, 0xf8, 1, 2]);
+    bytes
+}
+
+fn comments_of(bytes: &[u8]) -> Vec<String> {
+    let metadata = jackbird_flac::read(bytes).unwrap();
+    let block = metadata.blocks.iter().find(|block| block.kind == 4).unwrap();
+    jackbird_flac::Comments::parse(&block.body)
+        .unwrap()
+        .entries
+        .iter()
+        .map(|entry| String::from_utf8_lossy(entry).into_owned())
+        .collect()
+}
+
+fn genre(value: &str) -> Edit {
+    Edit {
+        genre: Some(value.into()),
+        ..Edit::default()
+    }
+}
+
+#[test]
+fn a_flac_has_one_genre_entry_a_genre() {
+    let bytes = flac_with(&["TITLE=x", "Genre=Trip Hop", "ARTIST=y", "GENRE=Downtempo", "GENRE="]);
+    assert_eq!(read(&bytes).unwrap().fields.genre, "Trip Hop; Downtempo");
+    assert_eq!(genres(&read(&bytes).unwrap().fields.genre), ["Trip Hop", "Downtempo"]);
+    // Written: the first where the first was, its key as written, the others after it.
+    let written = write(&bytes, &genre("Electronic;Trip Hop ; Ambient")).unwrap();
+    assert_eq!(
+        comments_of(&written),
+        [
+            "TITLE=x",
+            "Genre=Electronic",
+            "Genre=Trip Hop",
+            "Genre=Ambient",
+            "ARTIST=y"
+        ]
+    );
+    assert_eq!(read(&written).unwrap().fields.genre, "Electronic; Trip Hop; Ambient");
+    // One genre: one entry; none: none.
+    let one = write(&written, &genre("Ambient")).unwrap();
+    assert_eq!(comments_of(&one), ["TITLE=x", "Genre=Ambient", "ARTIST=y"]);
+    let none = write(&one, &genre("")).unwrap();
+    assert_eq!(comments_of(&none), ["TITLE=x", "ARTIST=y"]);
+    // The genres as they read, given again, write nothing.
+    assert_eq!(write(&bytes, &genre("Trip Hop; Downtempo")).unwrap(), bytes);
+    assert_eq!(write(&bytes, &genre("Trip Hop;Downtempo")).unwrap(), bytes);
+}
+
+#[test]
+fn an_id3v24_tag_holds_several_genres_in_one_frame_and_v23_one_text() {
+    let mut two = vec![0];
+    two.extend(b"Trip Hop\0Downtempo");
+    let v24 = file(
+        Version::V24,
+        &[text("TIT2", "x"), Frame::new("TCON", two), text("TPE1", "Some/One")],
+    );
+    let fields = read(&v24).unwrap().fields;
+    assert_eq!(fields.genre, "Trip Hop; Downtempo");
+    // Other frames' values are still joined by `/`.
+    assert_eq!(fields.artist, "Some/One");
+    let written = write(&v24, &genre("Electronic; Ambient")).unwrap();
+    let tcon = frames_of(&written)
+        .into_iter()
+        .find(|frame| frame.id == "TCON")
+        .unwrap();
+    assert_eq!(tcon.body, b"\0Electronic\0Ambient");
+    assert_eq!(read(&written).unwrap().fields.genre, "Electronic; Ambient");
+    assert_eq!(ids(&written), ["TIT2", "TCON", "TPE1"]);
+    // v2.3 has one text.
+    let v23 = file(Version::V23, &[text("TCON", "(17)")]);
+    let written = write(&v23, &genre("Rock ;Pop")).unwrap();
+    let tcon = frames_of(&written)
+        .into_iter()
+        .find(|frame| frame.id == "TCON")
+        .unwrap();
+    assert_eq!(tcon.body, b"\0Rock; Pop");
+    assert_eq!(genres(&read(&v23).unwrap().fields.genre), ["Rock"]);
 }

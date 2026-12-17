@@ -30,9 +30,25 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     for name in ["mp3-v24-padded.mp3", "flac-full.flac"] {
         std::fs::copy(fixtures.join(name), folder.join(name)).unwrap();
     }
+    // The FLAC with two genres (one GENRE each), the MP3 with one ("Jazz").
+    let flac = std::fs::read(folder.join("flac-full.flac")).unwrap();
+    let two = jackbird_tags::Edit {
+        genre: Some("Jazz; Bebop".into()),
+        ..jackbird_tags::Edit::default()
+    };
+    std::fs::write(
+        folder.join("flac-full.flac"),
+        jackbird_tags::write(&flac, &two).unwrap(),
+    )
+    .unwrap();
     library
         .import_folder(&folder, "Music", "owner", None, |_, _| ())
         .unwrap();
+    // Analysed (the service's worker, `analyse.rs`): each blob once.
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&library, &mut failed, || false), 2);
+    assert!(failed.is_empty());
+    assert_eq!(crate::analyse::analyse_pending(&library, &mut failed, || false), 0);
     let (service, app, _, [_, _, _, listener]) = family_with(Some(library)).await;
 
     // The listener makes a key for the app; it is shown once.
@@ -110,6 +126,38 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     assert_eq!(song["song"]["albumId"], album_id.as_str());
     let everything = rest(&app, &with("search3", "&query=%22%22&songCount=100")).await;
     assert_eq!(everything["searchResult3"]["song"].as_array().unwrap().len(), 2);
+    // Each song's genres, the first as `genre`; a song counts under each of its genres.
+    let mut genres: Vec<Value> = everything["searchResult3"]["song"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|song| json!([song["genre"], song["genres"]]))
+        .collect();
+    genres.sort_by_key(|pair| pair[1].as_array().map_or(0, Vec::len));
+    assert_eq!(
+        genres,
+        [
+            json!(["Jazz", [{ "name": "Jazz" }]]),
+            json!(["Jazz", [{ "name": "Jazz" }, { "name": "Bebop" }]])
+        ]
+    );
+    // Each song's ReplayGain, from its analysis.
+    for song in everything["searchResult3"]["song"].as_array().unwrap() {
+        let gain = &song["replayGain"];
+        assert!(gain["trackGain"].is_f64(), "{song}");
+        assert!(
+            gain["trackPeak"].as_f64().is_some_and(|peak| peak > 0.0 && peak < 2.0),
+            "{song}"
+        );
+    }
+    let listed = rest(&app, &with("getGenres", "")).await;
+    assert_eq!(
+        listed["genres"]["genre"],
+        json!([
+            { "value": "Bebop", "songCount": 1, "albumCount": 0 },
+            { "value": "Jazz", "songCount": 2, "albumCount": 0 }
+        ])
+    );
     let newest = rest(&app, &with("getAlbumList2", "&type=newest&size=5")).await;
     assert!(!newest["albumList2"]["album"].as_array().unwrap().is_empty());
 
