@@ -400,9 +400,10 @@
       </div>
       <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
       <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
-                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }"
+                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: phone ? '' : t('lists.shuffleLabel', { name: shownArtist() }) }" :corner="phone"
                   @play="playShown()" @shuffle="shuffleShown()">
-        <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
+        <Menu :label="t('menu.folder', { title: shownArtist() })" :items="phone ? albumItems : menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })"
+              @select="$event.detail === SHUFFLE_ID ? shuffleShown() : chooseMenu($event.detail)" />
       </ArtistHead>
     </header>
 
@@ -648,6 +649,8 @@
   /* A phone's album (the owner, 2026-12-17): its ▶ at the card's top right, its ⋮ under it; the lone
      disc's head on a line of its own then (no keys' line beside the title to share). */
   .album.corner { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cover who keys" "discs discs discs"; }
+  /* Its name at the cover's top (the owner, 2026-12-17), the keys gone to the corner. */
+  .album.corner .who { align-self: start; }
   .corner-keys { grid-area: keys; align-self: start; display: grid; justify-items: center; gap: var(--mm-space-1); }
   .album.corner .disc-head.lone { margin-top: 0; }
 
