@@ -249,6 +249,8 @@
       .map((row) => ({ key: row.key, name: row.label || "—", picture: pictureOf(row.label) || (coverSrc(row.cover ?? null) ?? ""), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
+  // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
+  const loneAlbum = (): boolean => !listing() && !gridShown() && albums().length === 1
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
   let gridWidth = 0
   let tileHeight = 0
@@ -390,7 +392,7 @@
           </span>
         </nav>
         <div :if="(!shownArtist() || phone) && !nothingHere()" class="keys">
-          <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+          <button :if="!loneAlbum()" type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
             <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
           </button>
