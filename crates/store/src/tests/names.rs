@@ -205,7 +205,13 @@ fn each_exports_by_their_names_others_music_in_its_owners_folder() {
                 if entry.path().is_dir() {
                     folders.push(entry.path());
                 } else {
-                    found.push(entry.path().strip_prefix(&to).unwrap().to_string_lossy().into_owned());
+                    // Joined by `/` on every system, Windows' `\` too.
+                    let relative = entry.path().strip_prefix(&to).unwrap().to_path_buf();
+                    let parts: Vec<String> = relative
+                        .components()
+                        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                        .collect();
+                    found.push(parts.join("/"));
                 }
             }
         }
