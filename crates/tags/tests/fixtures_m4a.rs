@@ -25,7 +25,7 @@ struct Case {
 }
 
 /// The wire's names of the fields (`src/helpers/tagwire.ts`), as `cases-m4a.json` has them.
-const KEYS: [(Field, &str); 20] = [
+const KEYS: [(Field, &str); 24] = [
     (Field::Title, "title"),
     (Field::Artist, "artist"),
     (Field::Album, "album"),
@@ -46,6 +46,10 @@ const KEYS: [(Field, &str); 20] = [
     (Field::MbRecordingId, "mbRecordingId"),
     (Field::DiscogsReleaseId, "discogsReleaseId"),
     (Field::JackbirdTrackId, "jackbirdTrackId"),
+    (Field::Key, "key"),
+    (Field::Style, "style"),
+    (Field::ReplayGainTrackGain, "replaygainTrackGain"),
+    (Field::ReplayGainTrackPeak, "replaygainTrackPeak"),
 ];
 
 fn cases() -> Vec<Case> {
@@ -102,6 +106,10 @@ fn set(fields: &mut Fields, field: Field, value: String) {
         Field::MbRecordingId => &mut fields.mb_recording_id,
         Field::DiscogsReleaseId => &mut fields.discogs_release_id,
         Field::JackbirdTrackId => &mut fields.jackbird_track_id,
+        Field::Key => &mut fields.key,
+        Field::Style => &mut fields.style,
+        Field::ReplayGainTrackGain => &mut fields.replaygain_track_gain,
+        Field::ReplayGainTrackPeak => &mut fields.replaygain_track_peak,
     };
     *slot = value;
 }
@@ -455,6 +463,10 @@ fn every_field_at_once() {
         mb_recording_id: "a5".into(),
         discogs_release_id: "12345".into(),
         jackbird_track_id: "jb-1".into(),
+        key: "8A".into(),
+        style: "Deep House; Minimal".into(),
+        replaygain_track_gain: "+1.50 dB".into(),
+        replaygain_track_peak: "0.5".into(),
     };
     for case in cases() {
         let out = saved(&case, &Edit::all(&wanted));
@@ -468,7 +480,7 @@ fn emptied_fields_go_and_the_rest_stays() {
         let out = saved(&case, &Edit::all(&Fields::default()));
         assert_eq!(read(&out).unwrap().fields, Fields::default(), "{}", case.name);
         // The items jackbird has no field for stay: in the full list, ©too, soar, apID, xqzw and
-        // two freeform items (iTunSMPB, a ReplayGain value).
+        // iTunSMPB (its ReplayGain gain is a field since 2026-12-15, emptied with the rest).
         if case.name == "m4a-faststart-padded" {
             let (boxes, _) = jackbird_mp4::top_level(&out, out.len() as u64).unwrap();
             let moov = boxes
@@ -478,7 +490,7 @@ fn emptied_fields_go_and_the_rest_stays() {
                 .content();
             let items = jackbird_mp4::tags(&out[moov.start as usize..moov.end as usize]).unwrap();
             let kinds: Vec<String> = items.iter().map(|item| jackbird_mp4::name(&item.kind)).collect();
-            assert_eq!(kinds, ["covr", "----", "----", "\u{a9}too", "soar", "apID", "xqzw"]);
+            assert_eq!(kinds, ["covr", "----", "\u{a9}too", "soar", "apID", "xqzw"]);
         }
     }
 }
@@ -693,7 +705,7 @@ fn a_corpus_of_m4a_files_reads() {
     let mut files = Vec::new();
     m4a_files(Path::new(&folder), &mut files);
     assert!(!files.is_empty(), "no .m4a under {folder}");
-    let mut filled = [0usize; 20];
+    let mut filled = [0usize; 24];
     let (mut covers, mut heads, mut moov_last, mut head_bytes) = (0, 0, 0, 0u64);
     let mut codecs = std::collections::BTreeMap::<String, usize>::new();
     let mut failures = Vec::new();

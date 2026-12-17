@@ -17,6 +17,8 @@
 //! - **Importing** copies (a folder of the machine) or moves (an upload, already in `tmp/`) a file
 //!   in; the same audio with other tags is kept beside the song as a suggestion, until F3.
 //!
+//! - **Analysed**: each blob's analysis (tempo, key, loudness), kept by its name (`analysed`).
+//!
 //! Like `jackbird-core`, it touches the file system (`AGENTS.md`); it adds SQLite
 //! (`catalogue.db`, in the library's folder, so the folder is the whole library).
 
@@ -32,6 +34,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod analysed;
 mod convention;
 mod flatten;
 mod names;
@@ -40,6 +43,7 @@ mod safety;
 #[cfg(test)]
 mod tests;
 
+pub use analysed::ToAnalyse;
 pub use convention::{CONVENTION, conventional_path};
 pub use own::{FAVOURITES, Layers, OWN, RECENT, Scope, Shares, Viewer, is_own};
 pub use safety::{Exported, Saved, Stale, TrashedSong, keep_backups, today};
@@ -186,6 +190,8 @@ impl From<&FieldsJson> for Fields {
             mb_recording_id: fields.mb_recording_id.clone(),
             discogs_release_id: fields.discogs_release_id.clone(),
             jackbird_track_id: fields.jackbird_track_id.clone(),
+            // Key, style and ReplayGain: not kept by the library yet (1d).
+            ..Fields::default()
         }
     }
 }
@@ -646,6 +652,7 @@ impl Library {
             .and_then(|()| db.execute_batch(SCHEMA))
             .and_then(|()| db.execute_batch(own::SCHEMA))
             .and_then(|()| db.execute_batch(names::SCHEMA))
+            .and_then(|()| db.execute_batch(analysed::SCHEMA))
             .map_err(store_error)?;
         // F3: who brought a suggestion (added to F1's table).
         let _ = db.execute_batch("alter table suggestions add column person integer");
@@ -1379,6 +1386,11 @@ impl Library {
             mb_recording_id: layer.mb_recording_id.clone(),
             discogs_release_id: layer.discogs_release_id.clone(),
             jackbird_track_id: layer.jackbird_track_id.clone(),
+            // Key, style and ReplayGain: no layer has them yet (1d), left as the file has them.
+            key: None,
+            style: None,
+            replaygain_track_gain: None,
+            replaygain_track_peak: None,
             cover: match &layer.cover {
                 None => CoverEdit::Keep,
                 Some(CoverLayer::Remove) => CoverEdit::Remove,

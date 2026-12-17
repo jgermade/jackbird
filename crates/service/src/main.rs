@@ -251,6 +251,8 @@ async fn run_server(
     }
     // F4: the night's snapshot, the trash's expiry, the weekly scrub.
     jackbird_service::safety_api::spawn_timers(std::sync::Arc::clone(&service));
+    // Each song's tempo, key and loudness, once (the classification's 1d).
+    jackbird_service::analyse::spawn_analysis(std::sync::Arc::clone(&service));
     let mut network = service.network.subscribe();
     // The home network's addresses it listens on, as the apps are told them (`GET /api/network`).
     let shared = std::sync::Arc::clone(&service);

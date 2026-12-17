@@ -4,7 +4,7 @@
 
 use super::js::{encode_uri_component, form_encode, number, number_text};
 use super::search::{category, is_letter_or_number, is_mark};
-use super::types::{Track, TrackMetadata};
+use super::types::{GENRE_SEPARATOR, Track, TrackMetadata};
 use crate::text::Collator;
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use icu_properties::props::GeneralCategory;
@@ -180,16 +180,32 @@ fn credit(value: &Value) -> String {
         .into()
 }
 
-fn top_genre(lists: &[&Value]) -> String {
+/// How many genres a release is given at most.
+const GENRES_KEPT: usize = 3;
+
+/// The genres most said, from the first list that has any: the one with the most votes, and those
+/// with at least half its votes, [`GENRES_KEPT`] at most, joined by `; `
+/// (RECORD/2026-12-15.song-classification.WIP.md, 1a).
+fn top_genres(lists: &[&Value]) -> String {
     for genres in lists {
-        let mut genres = list(genres);
-        genres.sort_by_key(|genre| std::cmp::Reverse(whole(field(genre, "count")).unwrap_or(0)));
-        if let Some(best) = genres.first() {
-            let name = text(field(best, "name"));
-            if !name.is_empty() {
-                return titled(&name);
+        let mut genres: Vec<(i64, String)> = list(genres)
+            .into_iter()
+            .map(|genre| (whole(field(genre, "count")).unwrap_or(0), text(field(genre, "name"))))
+            .filter(|(_, name)| !name.is_empty())
+            .collect();
+        genres.sort_by_key(|(count, _)| std::cmp::Reverse(*count));
+        let Some(&(best, _)) = genres.first() else { continue };
+        let mut kept: Vec<String> = Vec::new();
+        for (count, name) in genres {
+            let name = titled(&name);
+            if kept.len() == GENRES_KEPT || count * 2 < best {
+                break;
+            }
+            if !kept.iter().any(|known| known.eq_ignore_ascii_case(&name)) {
+                kept.push(name);
             }
         }
+        return kept.join(GENRE_SEPARATOR);
     }
     String::new()
 }
@@ -292,7 +308,7 @@ pub fn music_brainz_release(json: &Value) -> Release {
         format: format_of(&media),
         track_count: Some(tracks.len() as i64),
         disc_count: (media.len() as i64).max(1),
-        genre: top_genre(&[field(release, "genres"), field(group, "genres")]),
+        genre: top_genres(&[field(release, "genres"), field(group, "genres")]),
         tracks,
         release_group_id: some(text(field(group, "id"))),
         artist_id: first_artist_id(release),

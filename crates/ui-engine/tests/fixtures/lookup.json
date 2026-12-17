@@ -1473,7 +1473,7 @@
             "format": "CD",
             "trackCount": 12,
             "discCount": 1,
-            "genre": "Alternative Rock",
+            "genre": "Alternative Rock; Art Rock",
             "tracks": [
               {
                 "disc": 1,
@@ -3617,7 +3617,7 @@
             "format": "CD",
             "trackCount": 12,
             "discCount": 1,
-            "genre": "Alternative Rock",
+            "genre": "Alternative Rock; Art Rock",
             "tracks": [
               {
                 "disc": 1,
@@ -12194,7 +12194,7 @@
             "format": "CD",
             "trackCount": 12,
             "discCount": 1,
-            "genre": "Alternative Rock",
+            "genre": "Alternative Rock; Art Rock",
             "tracks": [
               {
                 "disc": 1,

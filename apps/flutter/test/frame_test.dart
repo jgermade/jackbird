@@ -187,7 +187,9 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('head-view:albumsByArtist')), findsNothing);
     expect(find.byKey(const ValueKey('head-view:files')), findsOneWidget);
-    expect(model.sent, isEmpty);
+    // No view set: only the engine told its words, in the language the preferences hold.
+    expect(model.sent, [isA<LibraryIntent_Settings>()]);
+    model.sent.clear();
     // The view in use hidden: the root goes to the first one shown.
     model.apply([
       LibraryPatch.roots(roots: [root('a', active: true, view: LibraryView.compilations)]),
@@ -366,6 +368,7 @@ void main() {
         ),
       ],
       total: 1,
+      suggestions: [],
     ),
   );
 

@@ -142,6 +142,8 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
   private val mixing = Executors.newSingleThreadExecutor()
   /** The player (PhonePlayer, core/); what it says, the page hears as the plugin's events. */
   private val player = PhonePlayer(activity) { event, fields -> trigger(event, json(fields)) }
+  /** Whether the phone charges (core/Charging.kt): the page tells the engine's host (lib/charging.ts). */
+  private val charging = Charging(activity) { on -> trigger("charging", JSObject().apply { put("charging", on) }) }
 
   /**
    * The system's bars and the camera's cutout over the page, in CSS pixels (Android draws apps edge
@@ -180,7 +182,12 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
       insets
     }
     ViewCompat.requestApplyInsets(webView)
+    charging.start()
   }
+
+  /** Whether the phone charges now (`charging` absent: not known yet); then the `charging` event. */
+  @Command
+  fun charging(invoke: Invoke) = invoke.resolve(JSObject().apply { charging.now?.let { put("charging", it) } })
 
   /** A call answered as PhonePlayer answers it. */
   private fun done(invoke: Invoke): Done = { result ->

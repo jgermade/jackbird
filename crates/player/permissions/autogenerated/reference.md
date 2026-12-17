@@ -28,6 +28,7 @@ Every command of the phone's player, and its events.
 - `allow-folder-upload`
 - `allow-clipboard-image`
 - `allow-safe-area`
+- `allow-charging`
 - `allow-spectrum`
 - `allow-register-listener`
 - `allow-remove-listener`
@@ -40,6 +41,32 @@ Every command of the phone's player, and its events.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`jackbird-player:allow-charging`
+
+</td>
+<td>
+
+Enables the charging command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`jackbird-player:deny-charging`
+
+</td>
+<td>
+
+Denies the charging command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>

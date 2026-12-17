@@ -356,6 +356,7 @@ Preferences preferences({
   songsInFolders: songsInFolders,
   songsInViews: false,
   articlesLast: true,
+  classifyOnlyCharging: true,
   spectrumLook: spectrumLook,
   peakFall: peakFall,
   autoMini: true,

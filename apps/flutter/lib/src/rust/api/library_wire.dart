@@ -600,6 +600,81 @@ class ChosenView {
           unpaired == other.unpaired;
 }
 
+/// What a song sounds like and how it is classified (`Classification`).
+class Classification {
+  /// Beats a minute.
+  final double? bpm;
+
+  /// Its key, as DJ programs write it.
+  final String? key;
+
+  /// Its place on the Camelot wheel.
+  final String? camelot;
+
+  /// Its styles.
+  final String? style;
+
+  /// Its loudness, LUFS.
+  final double? loudness;
+
+  /// ReplayGain's track gain, dB.
+  final double? replayGain;
+
+  /// Its true peak, dBTP.
+  final double? truePeak;
+
+  /// Its RMS level, dBFS.
+  final double? energy;
+
+  /// Its spectral centroid, Hz.
+  final double? brightness;
+
+  /// Notes started a second.
+  final double? onsets;
+
+  const Classification({
+    this.bpm,
+    this.key,
+    this.camelot,
+    this.style,
+    this.loudness,
+    this.replayGain,
+    this.truePeak,
+    this.energy,
+    this.brightness,
+    this.onsets,
+  });
+
+  @override
+  int get hashCode =>
+      bpm.hashCode ^
+      key.hashCode ^
+      camelot.hashCode ^
+      style.hashCode ^
+      loudness.hashCode ^
+      replayGain.hashCode ^
+      truePeak.hashCode ^
+      energy.hashCode ^
+      brightness.hashCode ^
+      onsets.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Classification &&
+          runtimeType == other.runtimeType &&
+          bpm == other.bpm &&
+          key == other.key &&
+          camelot == other.camelot &&
+          style == other.style &&
+          loudness == other.loudness &&
+          replayGain == other.replayGain &&
+          truePeak == other.truePeak &&
+          energy == other.energy &&
+          brightness == other.brightness &&
+          onsets == other.onsets;
+}
+
 /// A tab "Copy to…" offers.
 class CopyTab {
   /// The root.
@@ -2588,6 +2663,9 @@ class Preferences {
   /// An Android phone's player: jackbird's own in place of Media3's (M0).
   final bool ownPlayer;
 
+  /// A phone classifies its folders' songs only while it charges.
+  final bool classifyOnlyCharging;
+
   /// The rename tab's pattern.
   final String renamePattern;
 
@@ -2624,6 +2702,7 @@ class Preferences {
     required this.outputDevice,
     required this.bitPerfect,
     required this.ownPlayer,
+    required this.classifyOnlyCharging,
     required this.renamePattern,
     required this.renameDirection,
     required this.dropPattern,
@@ -2651,6 +2730,7 @@ class Preferences {
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
+      classifyOnlyCharging.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2680,6 +2760,7 @@ class Preferences {
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
+          classifyOnlyCharging == other.classifyOnlyCharging &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2709,6 +2790,7 @@ class PreferencesChange {
   final String? outputDevice;
   final bool? bitPerfect;
   final bool? ownPlayer;
+  final bool? classifyOnlyCharging;
   final String? renamePattern;
   final Direction? renameDirection;
   final String? dropPattern;
@@ -2735,6 +2817,7 @@ class PreferencesChange {
     this.outputDevice,
     this.bitPerfect,
     this.ownPlayer,
+    this.classifyOnlyCharging,
     this.renamePattern,
     this.renameDirection,
     this.dropPattern,
@@ -2763,6 +2846,7 @@ class PreferencesChange {
       outputDevice.hashCode ^
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
+      classifyOnlyCharging.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2793,6 +2877,7 @@ class PreferencesChange {
           outputDevice == other.outputDevice &&
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
+          classifyOnlyCharging == other.classifyOnlyCharging &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2825,6 +2910,28 @@ class Profile {
           id == other.id &&
           name == other.name &&
           role == other.role;
+}
+
+/// How far a long work has gone.
+class Progress {
+  /// How many are done.
+  final int done;
+
+  /// Of how many.
+  final int total;
+
+  const Progress({required this.done, required this.total});
+
+  @override
+  int get hashCode => done.hashCode ^ total.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Progress &&
+          runtimeType == other.runtimeType &&
+          done == other.done &&
+          total == other.total;
 }
 
 /// One track of the queue: which open root it is in, and its id there.
@@ -3278,6 +3385,9 @@ class RootView {
   /// The track a range extends from.
   final String? anchor;
 
+  /// Its songs being classified: how many of how many.
+  final Progress? classifying;
+
   const RootView({
     required this.id,
     required this.label,
@@ -3291,6 +3401,7 @@ class RootView {
     this.activeRowKey,
     required this.selected,
     this.anchor,
+    this.classifying,
   });
 
   @override
@@ -3306,7 +3417,8 @@ class RootView {
       expandedAlbums.hashCode ^
       activeRowKey.hashCode ^
       selected.hashCode ^
-      anchor.hashCode;
+      anchor.hashCode ^
+      classifying.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3324,7 +3436,8 @@ class RootView {
           expandedAlbums == other.expandedAlbums &&
           activeRowKey == other.activeRowKey &&
           selected == other.selected &&
-          anchor == other.anchor;
+          anchor == other.anchor &&
+          classifying == other.classifying;
 }
 
 /// Whose tags a save changes in the family library: everyone's (an editor's) or one's own version.
@@ -3487,6 +3600,57 @@ class SearchResult {
           cover == other.cover;
 }
 
+/// One suggestion of the search's (`SearchSuggestion`).
+class SearchSuggestion {
+  /// The query once taken.
+  final String query;
+
+  /// What it writes.
+  final String text;
+
+  /// What it shows; empty for a filter's name.
+  final String label;
+
+  /// Which filter.
+  final SuggestionKind kind;
+
+  /// A filter's name, not a value.
+  final bool name;
+
+  /// How many songs it finds.
+  final int? count;
+
+  const SearchSuggestion({
+    required this.query,
+    required this.text,
+    required this.label,
+    required this.kind,
+    required this.name,
+    this.count,
+  });
+
+  @override
+  int get hashCode =>
+      query.hashCode ^
+      text.hashCode ^
+      label.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchSuggestion &&
+          runtimeType == other.runtimeType &&
+          query == other.query &&
+          text == other.text &&
+          label == other.label &&
+          kind == other.kind &&
+          name == other.name &&
+          count == other.count;
+}
+
 /// What the query finds in the active root.
 class SearchView {
   /// What was searched.
@@ -3504,12 +3668,16 @@ class SearchView {
   /// How many songs answer.
   final int total;
 
+  /// What the filter being written can be, or the filters a word begins.
+  final List<SearchSuggestion> suggestions;
+
   const SearchView({
     required this.query,
     required this.artists,
     required this.albums,
     required this.results,
     required this.total,
+    required this.suggestions,
   });
 
   @override
@@ -3518,7 +3686,8 @@ class SearchView {
       artists.hashCode ^
       albums.hashCode ^
       results.hashCode ^
-      total.hashCode;
+      total.hashCode ^
+      suggestions.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3529,7 +3698,8 @@ class SearchView {
           artists == other.artists &&
           albums == other.albums &&
           results == other.results &&
-          total == other.total;
+          total == other.total &&
+          suggestions == other.suggestions;
 }
 
 @freezed
@@ -3929,6 +4099,21 @@ enum SpectrumLook {
   lines,
 }
 
+/// Which filter a suggestion is of (`SuggestionKind`).
+enum SuggestionKind {
+  /// A tempo.
+  bpm,
+
+  /// A key.
+  key,
+
+  /// A genre.
+  genre,
+
+  /// A style.
+  style,
+}
+
 /// What a drop's root is.
 enum TargetKind {
   /// One's own music on a server: uploaded.
@@ -4008,6 +4193,9 @@ class Track {
   /// Its tags not read yet.
   final bool? pending;
 
+  /// How it is classified, once its folder's songs are.
+  final Classification? classification;
+
   const Track({
     required this.id,
     required this.name,
@@ -4021,6 +4209,7 @@ class Track {
     required this.metadata,
     this.audio,
     this.pending,
+    this.classification,
   });
 
   @override
@@ -4036,7 +4225,8 @@ class Track {
       lastVerifiedAt.hashCode ^
       metadata.hashCode ^
       audio.hashCode ^
-      pending.hashCode;
+      pending.hashCode ^
+      classification.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4054,7 +4244,8 @@ class Track {
           lastVerifiedAt == other.lastVerifiedAt &&
           metadata == other.metadata &&
           audio == other.audio &&
-          pending == other.pending;
+          pending == other.pending &&
+          classification == other.classification;
 }
 
 /// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
@@ -4584,6 +4775,15 @@ class ViewLabels {
   /// The language.
   final String locale;
 
+  /// The automatic lists' "By tempo".
+  final String byTempo;
+
+  /// "By key".
+  final String byKey;
+
+  /// "Not classified yet".
+  final String unclassified;
+
   const ViewLabels({
     required this.unknownArtist,
     required this.unknownAlbum,
@@ -4592,6 +4792,9 @@ class ViewLabels {
     required this.liked,
     required this.allSongs,
     required this.locale,
+    required this.byTempo,
+    required this.byKey,
+    required this.unclassified,
   });
 
   @override
@@ -4602,7 +4805,10 @@ class ViewLabels {
       missing.hashCode ^
       liked.hashCode ^
       allSongs.hashCode ^
-      locale.hashCode;
+      locale.hashCode ^
+      byTempo.hashCode ^
+      byKey.hashCode ^
+      unclassified.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4615,7 +4821,10 @@ class ViewLabels {
           missing == other.missing &&
           liked == other.liked &&
           allSongs == other.allSongs &&
-          locale == other.locale;
+          locale == other.locale &&
+          byTempo == other.byTempo &&
+          byKey == other.byKey &&
+          unclassified == other.unclassified;
 }
 
 /// Which file is being written: the `at`-th (from 1) of `total`; `total` 0 when none is.

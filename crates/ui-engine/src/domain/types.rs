@@ -138,6 +138,10 @@ fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// What joins a song's genres in its genre text (`"Trip Hop; Downtempo"`), as `jackbird_tags`
+/// reads and writes them (`GENRE_SEPARATOR` there).
+pub const GENRE_SEPARATOR: &str = "; ";
+
 /// A track's tags (`TrackMetadata`): the text fields, the cover, and the ids a file may carry.
 /// A field a record kept before it existed reads as empty.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
@@ -328,6 +332,48 @@ pub struct Track {
     /// Its tags not read yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<bool>,
+    /// What it sounds like and how it is classified, once the folder's songs are
+    /// (RECORD/2026-12-15.song-classification.WIP.md, 1d). Not kept in `.meta/mp3-manager.json`:
+    /// `.meta/analysis/` holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub classification: Option<Classification>,
+}
+
+/// What a song sounds like, and how it is classified: its tags' values where they have them, else
+/// what lookups found, else what its analysis measured (`jackbird_analysis::mirror`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Classification {
+    /// Its tempo, in beats a minute (a tag's whole number, or the analysis' to a hundredth).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bpm: Option<f64>,
+    /// Its key, as DJ programs write it: `Am`, `F#`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// Its key's place on the Camelot wheel: `8A`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camelot: Option<String>,
+    /// Its styles, several joined by `; ` (Discogs' "Deep House").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    /// EBU R128's integrated loudness, in LUFS.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loudness: Option<f64>,
+    /// ReplayGain 2.0's track gain, in dB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay_gain: Option<f64>,
+    /// Its true peak, in dBTP.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub true_peak: Option<f64>,
+    /// Its RMS level, in dBFS: how loud it is all along.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy: Option<f64>,
+    /// Its spectral centroid, in Hz: higher sounds brighter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brightness: Option<f64>,
+    /// How many notes start a second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub onsets: Option<f64>,
 }
 
 /// One entry of a playlist (`PlaylistEntry`).

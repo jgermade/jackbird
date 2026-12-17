@@ -24,6 +24,7 @@
 //! the desktop app speaks.
 
 pub mod access;
+pub mod analyse;
 pub mod auth;
 pub mod config;
 pub mod install;

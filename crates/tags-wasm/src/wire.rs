@@ -3,7 +3,7 @@
 //! length as a `u32`.
 //!
 //! - A read's result: the format (`u8`: 0 MP3, 1 FLAC, 2 MPEG-4), the fields as
-//!   strings in [`Field::ALL`]'s order, then `u8` 1 and the cover's MIME type
+//!   strings in [`Field::WIRE`]'s order, then `u8` 1 and the cover's MIME type
 //!   and bytes, or `u8` 0; then `u8` 1 and the audio (its length in ms, bit
 //!   rate and sample rate as `u32`, its channels, bits and whether its bit rate
 //!   varies as `u8`), or `u8` 0.
@@ -47,7 +47,7 @@ pub fn tags(tags: &Tags, audio: Option<Audio>) -> Vec<u8> {
         Format::Flac => 1,
         Format::Mp4 => 2,
     });
-    for field in Field::ALL {
+    for field in Field::WIRE {
         put_bytes(&mut out, tags.fields.get(field).as_bytes());
     }
     match &tags.cover {
@@ -185,8 +185,8 @@ impl<'a> Reader<'a> {
 }
 
 fn edit(reader: &mut Reader<'_>) -> Result<Edit, String> {
-    let mut values: Vec<Option<String>> = Vec::with_capacity(Field::ALL.len());
-    for _ in Field::ALL {
+    let mut values: Vec<Option<String>> = Vec::with_capacity(Field::WIRE.len());
+    for _ in Field::WIRE {
         values.push(match reader.byte()? {
             0 => None,
             1 => Some(reader.string()?),
@@ -226,7 +226,9 @@ fn edit(reader: &mut Reader<'_>) -> Result<Edit, String> {
         mb_recording_id: next(),
         discogs_release_id: next(),
         jackbird_track_id: next(),
+        // Not on the wire: the web app leaves them as they are.
         cover,
+        ..Edit::default()
     })
 }
 
@@ -345,6 +347,7 @@ mod tests {
                     data: vec![9, 8, 7],
                     mime: "image/png".into()
                 }),
+                ..Edit::default()
             }
         );
         assert_eq!(layout, layout_flac());

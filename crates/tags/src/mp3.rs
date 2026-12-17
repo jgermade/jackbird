@@ -2,7 +2,8 @@
 
 use jackbird_id3::{
     self as id3, Comment, FileId, Frame, Picture, UserText, Version, decode_comment, decode_file_id, decode_picture,
-    decode_text, decode_user_text, encode_comment, encode_file_id, encode_picture, encode_text, encode_user_text,
+    decode_text, decode_user_text, encode_comment, encode_file_id, encode_picture, encode_text, encode_texts,
+    encode_user_text,
 };
 
 use crate::year::{self, Timestamp};
@@ -27,6 +28,7 @@ fn reader_ids(version: Version, field: Field) -> &'static [&'static str] {
         (Version::V22, Field::Comment) => &["COM"],
         (Version::V22, Field::Lyrics) => &["ULT"],
         (Version::V22, Field::Bpm) => &["TBP"],
+        (Version::V22, Field::Key) => &["TKE"],
         (Version::V23, Field::Year) => &["TYER", "TDRC"],
         (Version::V24, Field::Year) => &["TDRC", "TYER"],
         (_, field) => &managed(field)[..1],
@@ -58,8 +60,12 @@ fn managed(field: Field) -> &'static [&'static str] {
         | Field::MbAlbumArtistId
         | Field::MbReleaseTrackId
         | Field::DiscogsReleaseId
-        | Field::JackbirdTrackId => &["TXXX"],
+        | Field::JackbirdTrackId
+        | Field::Style
+        | Field::ReplayGainTrackGain
+        | Field::ReplayGainTrackPeak => &["TXXX"],
         Field::MbRecordingId => &["UFID"],
+        Field::Key => &["TKEY"],
     }
 }
 
@@ -81,6 +87,10 @@ fn keyed(field: Field) -> Option<Key> {
         Field::MbRecordingId => Key::Owner("http://musicbrainz.org"),
         Field::DiscogsReleaseId => Key::Text("DISCOGS_RELEASE_ID"),
         Field::JackbirdTrackId => Key::Text("jackbird track_id"),
+        Field::Style => Key::Text("STYLE"),
+        // As foobar2000 and Picard write them (read without case: beets writes them lower).
+        Field::ReplayGainTrackGain => Key::Text("REPLAYGAIN_TRACK_GAIN"),
+        Field::ReplayGainTrackPeak => Key::Text("REPLAYGAIN_TRACK_PEAK"),
         _ => return None,
     })
 }
@@ -133,10 +143,26 @@ fn picture_id(version: Version) -> &'static str {
     if version == Version::V22 { "PIC" } else { "APIC" }
 }
 
-/// A frame's text values joined by `/`; `None` when its content cannot be read.
+/// A frame's text values joined by `/` (a genre's by `; `: they are genres apart, and `/` is in
+/// genres' names); `None` when its content cannot be read.
 fn text_of(version: Version, unsynchronised: bool, frame: &Frame) -> Option<String> {
     let content = frame.content(version, unsynchronised).ok()?;
-    Some(decode_text(&content).join("/"))
+    let values = decode_text(&content);
+    Some(if is_genre(&frame.id) {
+        values
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .collect::<Vec<_>>()
+            .join(crate::GENRE_SEPARATOR)
+    } else {
+        values.join("/")
+    })
+}
+
+/// Whether a frame holds the genre (`TCON`, v2.2's `TCO`).
+fn is_genre(id: &str) -> bool {
+    id == "TCON" || id == "TCO"
 }
 
 /// The frame a field is read from (the first readable one of its ids, in
@@ -215,6 +241,10 @@ fn fields_of(version: Version, unsynchronised: bool, frames: &[Frame]) -> Fields
         mb_recording_id: text(Field::MbRecordingId),
         discogs_release_id: text(Field::DiscogsReleaseId),
         jackbird_track_id: text(Field::JackbirdTrackId),
+        key: text(Field::Key),
+        style: text(Field::Style),
+        replaygain_track_gain: text(Field::ReplayGainTrackGain),
+        replaygain_track_peak: text(Field::ReplayGainTrackPeak),
     }
 }
 
@@ -367,6 +397,9 @@ pub(crate) fn write(
                 .into_iter()
                 .map(|(id, text)| make(id, encode_text(&text, version)))
                 .collect()
+        } else if *field == Field::Genre && version == Version::V24 {
+            // v2.4 holds several genres in one frame, one value each; v2.3 one text.
+            vec![make(family[0], encode_texts(&crate::genre::values(value)))]
         } else {
             vec![make(family[0], encode_text(value, version))]
         };

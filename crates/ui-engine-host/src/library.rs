@@ -25,6 +25,7 @@ use jackbird_ui_engine::text::Icu;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -99,6 +100,8 @@ struct State {
     /// The iPods' Apple libraries, answered here (`ipod_root`), by the root's id.
     #[cfg(feature = "ipod")]
     ipods: HashMap<String, crate::ipod_root::OnIpod>,
+    /// The folders being classified (`classify`), each with what stops it, by the root's id.
+    classifying: HashMap<String, Arc<AtomicBool>>,
 }
 
 /// One native effect, with its folder.
@@ -119,6 +122,8 @@ struct Shared {
     covers: Mutex<Option<PathBuf>>,
     /// Each server's media token, and when it was given (the page's `mediaToken`).
     grants: Mutex<HashMap<String, (String, Instant)>>,
+    /// When the songs may be classified (a phone: while charging, by the person's preference).
+    power: crate::classify::Power,
 }
 
 /// The library's engine, running.
@@ -153,12 +158,14 @@ impl LibraryHost {
                 servers: HashMap::new(),
                 #[cfg(feature = "ipod")]
                 ipods: HashMap::new(),
+                classifying: HashMap::new(),
             }),
             publish: Box::new(publish),
             jobs: Mutex::new(jobs),
             sessions: Sessions::default(),
             covers: Mutex::new(None),
             grants: Mutex::default(),
+            power: crate::classify::Power::default(),
         });
         let host = LibraryHost { shared };
         for _ in 0..WORKERS {
@@ -419,6 +426,18 @@ impl LibraryHost {
         self.state().may_write
     }
 
+    /// Whether a folder's songs are classified only while the phone charges: the person's
+    /// preference (`classifyOnlyCharging`) says, as the engine sends it; this, for a test.
+    pub fn classify_only_while_charging(&self, only: bool) {
+        self.shared.power.only_while_charging(only);
+    }
+
+    /// Whether the phone charges now: a phone's app says, as it changes. A computer's never does
+    /// (none: not known, it classifies), so the preference has no say there.
+    pub fn charging(&self, charging: Option<bool>) {
+        self.shared.power.charging(charging);
+    }
+
     /// The session's token the embedder keeps for a server (none: no session there).
     pub fn token(&self, server: &str, token: Option<String>) {
         self.shared.sessions.set(server, token);
@@ -480,6 +499,14 @@ impl LibraryHost {
         let (sent, jobs) = {
             let mut state = self.state();
             let output = state.library.input(input);
+            // A phone classifies only while charging, as the person's preferences say.
+            for patch in &output.patches {
+                if let Patch::Preferences(preferences) = patch {
+                    self.shared
+                        .power
+                        .only_while_charging(preferences.classify_only_charging);
+                }
+            }
             state.seq += 1;
             let mut sent = Sent {
                 seq: state.seq,
@@ -511,6 +538,9 @@ impl LibraryHost {
                     Effect::Fetch { .. } | Effect::FetchCover { .. } => lookup.push(request),
                     Effect::Release { root } => {
                         state.native.remove(root);
+                        if let Some(stop) = state.classifying.remove(root) {
+                            stop.store(true, Ordering::Relaxed);
+                        }
                         #[cfg(feature = "ipod")]
                         state.ipods.remove(root);
                         // A folder of a server's machine is closed there too, as the page does.
@@ -682,6 +712,34 @@ impl LibraryHost {
                     self.give(id, outcome, Sent::default());
                 }
             }
+            // On a thread of its own: a folder's first can take an hour.
+            Effect::Classify { songs, .. } => {
+                let stop = Arc::new(AtomicBool::new(false));
+                if let Some(earlier) = lock(&self.shared.state)
+                    .classifying
+                    .insert(root_id.clone(), stop.clone())
+                {
+                    earlier.store(true, Ordering::Relaxed);
+                }
+                let host = self.clone();
+                thread::spawn(move || {
+                    let read = |path: &str| match inspect(&root, path, None, may_write).0 {
+                        Outcome::Inspected { inspection } => Some(inspection),
+                        _ => None,
+                    };
+                    crate::classify::classify(&root, songs, may_write, &stop, &host.shared.power, read, |outcome| {
+                        host.give(id, outcome, Sent::default())
+                    });
+                    let mut state = lock(&host.shared.state);
+                    if state
+                        .classifying
+                        .get(&root_id)
+                        .is_some_and(|current| Arc::ptr_eq(current, &stop))
+                    {
+                        state.classifying.remove(&root_id);
+                    }
+                });
+            }
             Effect::WriteMeta { text, .. } => {
                 // A listener may not write the folder (S3): not kept, read again next time.
                 let error = if may_write {
@@ -797,6 +855,7 @@ fn root_of(effect: &Effect) -> Option<&str> {
         | Effect::DeletePlaylist { root, .. }
         | Effect::Wait { root, .. }
         | Effect::Sums { root, .. }
+        | Effect::Classify { root, .. }
         | Effect::SaveTags { root, .. }
         | Effect::Stat { root, .. }
         | Effect::Mkdir { root, .. }
@@ -1451,6 +1510,132 @@ mod tests {
             }
         }
         assert_eq!(count, files);
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_folders_songs_are_classified_here_and_the_library_takes_them() {
+        let at = folder("classify");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        host.native("r".into(), Root::open(&at).unwrap());
+        let first = add(&host);
+        // Read, checksummed, then classified: every song comes back with its classification.
+        let files = audio_files(&at);
+        let mut classified = std::collections::BTreeMap::new();
+        let mut next = Some(first);
+        let started = Instant::now();
+        while classified.len() < files {
+            assert!(
+                started.elapsed() < Duration::from_secs(120),
+                "{} of {files} classified",
+                classified.len()
+            );
+            let one = next.take().unwrap_or_else(|| {
+                sent.recv_timeout(Duration::from_secs(60))
+                    .expect("the host stopped sending")
+            });
+            for request in one.requests {
+                let outcome = match request.effect {
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
+                    _ => Outcome::Finished,
+                };
+                next = Some(host.input(Input::Done(Done {
+                    id: request.id,
+                    outcome,
+                })));
+            }
+            for patch in one.patches {
+                if let Patch::Tracks { put, .. } = patch {
+                    for track in put {
+                        if let Some(found) = track.classification {
+                            classified.insert(track.relative_path.clone(), (found, track.metadata));
+                        }
+                    }
+                }
+            }
+        }
+        // Each analysed (the fixtures' audio is a short tone: a loudness, a gain), its tags filled
+        // where they lacked a gain, kept where they had one.
+        for (path, (found, _)) in &classified {
+            assert!(
+                found.loudness.is_some() && found.replay_gain.is_some(),
+                "{path}: {found:?}"
+            );
+        }
+        let fields = |path: &str| {
+            jackbird_core::read_tags(&Root::open(&at).unwrap(), path)
+                .unwrap()
+                .tags
+                .0
+        };
+        assert!(fields("flac-no-comments.flac").replaygain_track_gain.ends_with(" dB"));
+        assert_eq!(fields("flac-full.flac").replaygain_track_gain, "-6.50 dB");
+        // The mirror, beside `.meta/mp3-manager.json`.
+        assert!(std::fs::read_dir(at.join(".meta/analysis")).unwrap().count() > 0);
+        let _ = std::fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn a_phone_unplugged_classifies_nothing_until_it_charges() {
+        let at = folder("charging");
+        let (publish, sent) = channel();
+        let host = LibraryHost::start(move |one| {
+            let _ = publish.send(one);
+        });
+        // A phone, only while charging (the preference), unplugged.
+        host.classify_only_while_charging(true);
+        host.charging(Some(false));
+        host.native("r".into(), Root::open(&at).unwrap());
+        let files = audio_files(&at);
+        let mut classified = std::collections::BTreeSet::new();
+        let mut next = Some(add(&host));
+        // Read and checksummed as ever; then nothing classified for a while.
+        let mut quiet = Instant::now();
+        let mut plugged = false;
+        let started = Instant::now();
+        while classified.len() < files {
+            assert!(
+                started.elapsed() < Duration::from_secs(180),
+                "{} of {files}",
+                classified.len()
+            );
+            if !plugged && quiet.elapsed() > Duration::from_secs(5) {
+                assert!(classified.is_empty(), "classified unplugged: {classified:?}");
+                host.charging(Some(true));
+                plugged = true;
+            }
+            let one = match next.take() {
+                Some(one) => one,
+                None => match sent.recv_timeout(Duration::from_millis(500)) {
+                    Ok(one) => one,
+                    Err(_) => continue,
+                },
+            };
+            if !one.requests.is_empty() {
+                quiet = Instant::now();
+            }
+            for request in one.requests {
+                let outcome = match request.effect {
+                    Effect::ReadPlaylists { .. } => Outcome::Texts { texts: vec![] },
+                    _ => Outcome::Finished,
+                };
+                next = Some(host.input(Input::Done(Done {
+                    id: request.id,
+                    outcome,
+                })));
+            }
+            for patch in one.patches {
+                if let Patch::Tracks { put, .. } = patch {
+                    for track in put.into_iter().filter(|track| track.classification.is_some()) {
+                        classified.insert(track.relative_path);
+                    }
+                }
+            }
+        }
+        assert!(plugged, "classified only once charging");
         let _ = std::fs::remove_dir_all(&at);
     }
 

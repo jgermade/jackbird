@@ -47,6 +47,13 @@ pub fn encode_text(value: &str, version: Version) -> Vec<u8> {
     }
 }
 
+/// A v2.4 text frame's content holding several `values`, each ended by a terminator but the last:
+/// ISO-8859-1 when every character fits in it, else UTF-8. One value is [`encode_text`]'s.
+pub fn encode_texts(values: &[&str]) -> Vec<u8> {
+    let joined = values.join("\0");
+    encode_text(&joined, Version::V24)
+}
+
 pub(crate) fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|&byte| char::from(byte)).collect()
 }

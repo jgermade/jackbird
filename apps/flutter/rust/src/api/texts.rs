@@ -2,7 +2,8 @@
 //! D6): the catalogues the web app reads (`locales/*.json`), built in, filled as
 //! `src/helpers/i18n.ts` fills them. English is the fallback for a text a translation lacks, and a
 //! key in neither is shown as it is. Also a search's words lit in a text (`lit`), as the page lights
-//! them in what it finds.
+//! them in what it finds. And how a song sounds, labelled (`sound_facts`), as the page's track
+//! information says it.
 
 use flutter_rust_bridge::frb;
 use jackbird_ui_engine::Text;
@@ -90,6 +91,33 @@ pub fn lit(text: String, query: String) -> Vec<Lit> {
         .map(|part| Lit {
             text: part.text,
             hit: part.hit,
+        })
+        .collect()
+}
+
+/// One fact of how a song sounds: its label and its text.
+pub struct SoundFact {
+    pub label: String,
+    pub text: String,
+}
+
+/// How a song sounds, as its classification says, in `language`: its tempo, key, style, loudness,
+/// ReplayGain, peak, energy, brightness and onsets, those known (`track_facts::sound_facts`).
+#[frb(sync)]
+pub fn sound_facts(
+    classification: jackbird_ui_engine::domain::types::Classification,
+    language: String,
+) -> Vec<SoundFact> {
+    let track = jackbird_ui_engine::domain::types::Track {
+        classification: Some(classification),
+        ..Default::default()
+    };
+    let t = |key: &str| lookup(&language, key).unwrap_or(key).to_string();
+    jackbird_ui_engine::domain::track_facts::sound_facts(&track, &t, &language)
+        .into_iter()
+        .map(|fact| SoundFact {
+            label: fact.label,
+            text: fact.text,
         })
         .collect()
 }

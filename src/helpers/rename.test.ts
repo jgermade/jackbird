@@ -20,6 +20,12 @@ describe("fillPattern", () => {
     assert.equal(fillPattern("%ALBUM_ARTIST%", soWhat), "");
   });
 
+  it("puts the first of several genres", () => {
+    const two = { ...soWhat, metadata: { ...soWhat.metadata, genre: "Cool Jazz; Modal Jazz" } };
+    assert.equal(fillPattern("%genre%/%album%", two), "Cool Jazz/Kind of Blue");
+    assert.equal(fillPattern("%genre%", { ...soWhat, metadata: { ...soWhat.metadata, genre: " ; Bebop" } }), "Bebop");
+  });
+
   it("pads the track number to the width it is given, and reads fields in any case", () => {
     assert.equal(fillPattern("%TRACK%", soWhat, 3), "001");
     assert.equal(fillPattern("%Title%", soWhat), "So What");

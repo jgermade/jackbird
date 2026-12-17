@@ -30,6 +30,11 @@ function trackNumber(value: string): number | null {
   return match ? Number(match[0]) : null;
 }
 
+/** The first of a genre text's genres, several joined by `;`; the text as it is when it has one. */
+function firstGenre(genre: string): string {
+  return genre.includes(";") ? (genre.split(";").find((value) => value.trim() !== "") ?? "").trim() : genre;
+}
+
 /** A track's name by `pattern`, before it is made safe; an unknown `%word%` stays as typed. */
 export function fillPattern(pattern: string, track: Named, width = 2): string {
   const number = trackNumber(track.metadata.trackNumber);
@@ -39,7 +44,8 @@ export function fillPattern(pattern: string, track: Named, width = 2): string {
     album: track.metadata.album,
     album_artist: track.metadata.albumArtist,
     year: track.metadata.year,
-    genre: track.metadata.genre,
+    // The first of several genres ("Trip Hop; Downtempo"): one name for a folder.
+    genre: firstGenre(track.metadata.genre),
     track: number === null ? "" : String(number).padStart(width, "0"),
     disc: String(inferDiscNumber(track as Track)),
     composer: track.metadata.composer,

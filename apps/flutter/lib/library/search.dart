@@ -3,6 +3,9 @@
 // under the tabs, over the panes (`SearchLayer`); on a computer, a dialog (`showSearchDialog`). The tabs'
 // bar's key opens it and closes it, as it was left: its query kept, to go on from it. A choice
 // closes it and shows what was chosen in Details: an artist or an album its group, a song itself.
+// Above what it finds, what the engine suggests as a filter is written (`key:` → the library's
+// keys with their counts): a tap, or Enter, takes it into the field
+// (RECORD/2026-12-15.song-classification.WIP.md, 1e).
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,9 +20,20 @@ import 'form.dart' show DialogFrame;
 import 'frame.dart' show counted, words;
 import 'queue.dart' show codecInk;
 
-/// The first of what the search finds, chosen (Enter in its field): an artist, an album, a song.
+/// A suggestion taken: the query it makes, in the field and to the engine.
+void takeSuggestion(LibraryModel model, SearchSuggestion one) {
+  model.searchTaken.value = one.query;
+  model.send(engine.LibraryIntent.search(query: one.query));
+}
+
+/// The first of what the search finds, chosen (Enter in its field): a suggestion, else an artist,
+/// an album, a song.
 void chooseFirst(LibraryModel model, VoidCallback onChosen) {
   final found = model.found;
+  if (found.suggestions.firstOrNull case final one?) {
+    takeSuggestion(model, one);
+    return;
+  }
   final group = found.artists.firstOrNull ?? found.albums.firstOrNull;
   if (group != null) {
     chooseGroup(model, group, onChosen);
@@ -62,9 +76,31 @@ class _SearchFieldState extends State<SearchField> {
   late final field = TextEditingController(text: widget.model.found.query)
     ..selection = TextSelection(baseOffset: 0, extentOffset: widget.model.found.query.length);
 
+  final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.model.searchTaken.addListener(taken);
+  }
+
+  /// A suggestion taken: its query in the field, the caret at its end, the focus kept.
+  void taken() {
+    final query = widget.model.searchTaken.value;
+    if (query == null) return;
+    widget.model.searchTaken.value = null;
+    field.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    focus.requestFocus();
+  }
+
   @override
   void dispose() {
+    widget.model.searchTaken.removeListener(taken);
     field.dispose();
+    focus.dispose();
     super.dispose();
   }
 
@@ -89,6 +125,7 @@ class _SearchFieldState extends State<SearchField> {
               child: TextField(
                 key: const ValueKey('search'),
                 controller: field,
+                focusNode: focus,
                 autofocus: true,
                 style: style,
                 cursorColor: tone.accent,
@@ -265,7 +302,14 @@ class Found extends StatelessWidget {
     final more = found.total - found.results.length;
     // Built as they come into view, as the songs found can be many.
     final lines = <Widget Function()>[
-      if (typed && found.total == 0 && found.artists.isEmpty && found.albums.isEmpty) () => note(words('search.none')),
+      if (typed && found.total == 0 && found.artists.isEmpty && found.albums.isEmpty && found.suggestions.isEmpty)
+        () => note(words('search.none')),
+      if (found.suggestions.isNotEmpty) ...[
+        () => head('search.filters'),
+        for (final one in found.suggestions)
+          () =>
+              SuggestionRow(key: ValueKey('suggested:${one.text}'), one: one, onTap: () => takeSuggestion(model, one)),
+      ],
       if (found.artists.isNotEmpty) ...[
         () => head('search.artists'),
         for (final one in found.artists) () => group(one),
@@ -384,6 +428,58 @@ class FoundRow extends StatelessWidget {
             SizedBox(width: context.rem(DeckRem.space3)),
             end,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A filter suggested: what it writes, what it is (a value's label, or what the filter does), and
+/// how many songs it finds. Tapped, the field keeps the focus.
+class SuggestionRow extends StatelessWidget {
+  const SuggestionRow({super.key, required this.one, required this.onTap});
+  final SearchSuggestion one;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.tone;
+    final mono = DeckText.mono(context, size: DeckRem.textXs, weight: DeckType.weightMedium, color: tone.accentInk);
+    return TextFieldTapRegion(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: BoxConstraints(minHeight: context.rem(2.5)),
+          padding: EdgeInsets.symmetric(horizontal: context.rem(DeckRem.space3), vertical: context.rem(DeckRem.space1)),
+          decoration: BoxDecoration(
+            color: tone.surface,
+            border: Border(bottom: BorderSide(color: tone.border)),
+          ),
+          child: Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: context.rem(5.5)),
+                child: Text(one.text, style: mono),
+              ),
+              SizedBox(width: context.rem(DeckRem.space3)),
+              Expanded(
+                child: Text(
+                  one.name ? words('search.filter.${one.kind.name}') : one.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DeckText.sans(context, size: DeckRem.textSm, color: tone.fg),
+                ),
+              ),
+              if (one.count case final count?) ...[
+                SizedBox(width: context.rem(DeckRem.space3)),
+                Text(
+                  '$count',
+                  style: DeckText.mono(context, size: DeckRem.textXs, color: tone.fgMuted),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

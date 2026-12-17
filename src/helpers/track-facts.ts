@@ -16,12 +16,38 @@ export type FactKey =
   | "field.year" | "field.genre" | "field.composer" | "field.bpm" | "field.comment" | "field.lyrics"
   | "info.relativePath" | "info.fileName" | "info.format" | "info.duration" | "info.bitrate" | "info.sampleRate"
   | "info.channels" | "info.mono" | "info.stereo" | "info.bits" | "editor.size" | "info.fullChecksum" | "info.audioChecksum" | "info.lastVerified"
+  | "info.tempo" | "info.key" | "info.style" | "info.loudness" | "info.replayGain" | "info.truePeak" | "info.energy" | "info.brightness" | "info.onsets"
   | `id.${IdField}`;
 
 /** `href`: where the fact can be looked at (an id's page in its database). */
 export type Fact = { label: string; text: string; mono?: boolean; long?: boolean; href?: string };
 
-export type TrackFacts = { tags: Fact[]; where: Fact[]; quality: Fact[]; file: Fact[]; ids: Fact[] };
+export type TrackFacts = { tags: Fact[]; where: Fact[]; quality: Fact[]; sound?: Fact[]; file: Fact[]; ids: Fact[] };
+
+/**
+ * How a track sounds, as its classification says (RECORD/2026-12-15.song-classification.WIP.md,
+ * 1e): only what is known; none when it is not classified. As crates/ui-engine's `sound_facts`.
+ */
+export function soundFacts(track: Track, t: (key: FactKey) => string, language: string): Fact[] {
+  const found = track.classification;
+  if (!found) return [];
+  const number = (value: number, digits: number, unit: string): string =>
+    `${value.toLocaleString(language, { maximumFractionDigits: digits })} ${unit}`;
+  const key = found.camelot && found.key ? `${found.camelot} · ${found.key}` : (found.camelot ?? found.key);
+  const gain = (value: number): string => `${value > 0 ? "+" : ""}${number(value, 2, "dB")}`;
+  const facts: [FactKey, string | undefined][] = [
+    ["info.tempo", found.bpm === undefined ? undefined : number(found.bpm, 2, "BPM")],
+    ["info.key", key],
+    ["info.style", found.style || undefined],
+    ["info.loudness", found.loudness === undefined ? undefined : number(found.loudness, 1, "LUFS")],
+    ["info.replayGain", found.replayGain === undefined ? undefined : gain(found.replayGain)],
+    ["info.truePeak", found.truePeak === undefined ? undefined : number(found.truePeak, 1, "dBTP")],
+    ["info.energy", found.energy === undefined ? undefined : number(found.energy, 1, "dBFS")],
+    ["info.brightness", found.brightness === undefined ? undefined : number(found.brightness, 0, "Hz")],
+    ["info.onsets", found.onsets === undefined ? undefined : number(found.onsets, 1, "/s")]
+  ];
+  return facts.flatMap(([label, text]) => (text ? [{ label: t(label), text }] : []));
+}
 
 /** The ids shown, in this order, and the page of each in its database (none for jackbird's own). */
 const ID_PAGES: [IdField, ((id: string) => string) | null][] = [
@@ -76,6 +102,7 @@ export function trackFacts(track: Track, t: (key: FactKey) => string, language: 
       { label: t("info.channels"), text: channels },
       ...(audio?.bits ? [{ label: t("info.bits"), text: `${audio.bits} bits` }] : [])
     ],
+    sound: soundFacts(track, t, language),
     file: [
       { label: t("editor.size"), text: formatBytes(track.size) },
       { label: t("info.fullChecksum"), text: track.fullChecksum || track.checksum || none, mono: true },
@@ -86,7 +113,7 @@ export function trackFacts(track: Track, t: (key: FactKey) => string, language: 
   };
 }
 
-/** A track's facts in one list, in the selection dialog's order: tags, where, quality, file, ids. */
+/** A track's facts in one list, in the selection dialog's order: tags, where, quality, sound, file, ids. */
 export function allFacts(facts: TrackFacts): Fact[] {
-  return [...facts.tags, ...facts.where, ...facts.quality, ...facts.file, ...facts.ids];
+  return [...facts.tags, ...facts.where, ...facts.quality, ...(facts.sound ?? []), ...facts.file, ...facts.ids];
 }

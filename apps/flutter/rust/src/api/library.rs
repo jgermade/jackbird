@@ -1969,6 +1969,8 @@ pub fn start_library(patches: StreamSink<Vec<LibraryPatch>>) {
                 bridge.deliver(sent);
             }
         });
+        // Whether the phone charges, if Dart said it before the library started.
+        host.charging(*CHARGING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let files: Files = Box::new(|root, track| match bridge() {
             Ok(bridge) => bridge.file_of(root, track),
             Err(_) => File::Missing,
@@ -2408,6 +2410,18 @@ pub fn library_drop(paths: Vec<String>) -> Result<(), String> {
 pub fn library_may_write(may: bool) -> Result<(), String> {
     bridge()?.host.may_write(may);
     Ok(())
+}
+
+/// Whether the phone charges, as Dart last said (it may say so before the library starts).
+static CHARGING: Mutex<Option<bool>> = Mutex::new(None);
+
+/// Whether the phone charges (Android's battery, `jackbird/player/events`; none: not known): a phone
+/// classifies its folders' songs only while it charges, unless the person says otherwise.
+pub fn library_charging(charging: Option<bool>) {
+    *CHARGING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = charging;
+    if let Ok(bridge) = bridge() {
+        bridge.host.charging(charging);
+    }
 }
 
 /// The session's token the app keeps for a server (none: no session there): the engine's requests

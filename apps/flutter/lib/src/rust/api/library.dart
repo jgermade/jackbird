@@ -167,6 +167,11 @@ Future<void> libraryDrop({required List<String> paths}) =>
 Future<void> libraryMayWrite({required bool may}) =>
     RustLib.instance.api.crateApiLibraryLibraryMayWrite(may: may);
 
+/// Whether the phone charges (Android's battery, `jackbird/player/events`; none: not known): a phone
+/// classifies its folders' songs only while it charges, unless the person says otherwise.
+Future<void> libraryCharging({bool? charging}) =>
+    RustLib.instance.api.crateApiLibraryLibraryCharging(charging: charging);
+
 /// The session's token the app keeps for a server (none: no session there): the engine's requests
 /// to that server send it.
 Future<void> libraryToken({required String server, String? token}) => RustLib

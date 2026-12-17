@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { track } from "./fixtures.test-support.ts";
-import { allFacts, idFacts, trackFacts } from "./track-facts.ts";
+import { allFacts, idFacts, soundFacts, trackFacts } from "./track-facts.ts";
 
 // The key itself as its text: what is asked for shows in the result.
 const t = (key: string): string => key;
@@ -84,5 +84,33 @@ describe("a track's ids", () => {
   it("follows the other facts in the selection's list", () => {
     const facts = trackFacts(track("a.mp3", { mbAlbumId: "x" }), t, "en");
     assert.equal(allFacts(facts).at(-1)?.label, "id.mbAlbumId");
+  });
+});
+
+describe("soundFacts", () => {
+  const classification = { bpm: 123.956, camelot: "8A", key: "Am", style: "Deep House", loudness: -10.75, replayGain: -7.25, truePeak: -0.24, energy: -12.5, brightness: 1834.4, onsets: 6.51 };
+  const song = { ...track("a.flac", {}), classification };
+
+  // The same texts as crates/ui-engine's `sound_facts` test.
+  it("says what is known of how it sounds, in the language's way", () => {
+    const facts = soundFacts(song, t, "en");
+    assert.deepEqual(
+      facts.map((fact) => [fact.label, fact.text]),
+      [
+        ["info.tempo", "123.96 BPM"],
+        ["info.key", "8A · Am"],
+        ["info.style", "Deep House"],
+        ["info.loudness", "-10.8 LUFS"],
+        ["info.replayGain", "-7.25 dB"],
+        ["info.truePeak", "-0.2 dBTP"],
+        ["info.energy", "-12.5 dBFS"],
+        ["info.brightness", "1,834 Hz"],
+        ["info.onsets", "6.5 /s"]
+      ]
+    );
+    assert.equal(textOf(soundFacts(song, t, "es"), "info.tempo"), "123,96 BPM");
+    assert.equal(textOf(soundFacts({ ...song, classification: { replayGain: 1.5 } }, t, "en"), "info.replayGain"), "+1.5 dB");
+    assert.deepEqual(soundFacts(track("b.flac", {}), t, "en"), []);
+    assert.deepEqual(allFacts(trackFacts(song, t, "en")).filter((fact) => fact.label === "info.key").length, 1);
   });
 });

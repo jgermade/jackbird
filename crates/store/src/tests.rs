@@ -476,3 +476,49 @@ fn m4a_songs_are_imported_served_and_edited() {
     assert!(matches!(refused, Err(Error::Tags(_))), "{refused:?}");
     assert_eq!(library.song("Music/aac.m4a").unwrap(), before);
 }
+
+#[test]
+fn each_blob_is_analysed_once_and_kept() {
+    let library = Library::open(&scratch()).unwrap();
+    let folder = music();
+    library
+        .import_folder(&folder, "Music", "Owner", None, |_, _| {})
+        .unwrap();
+    let pending = library.to_analyse().unwrap();
+    assert_eq!(pending.len(), 4, "the four songs' audio");
+    assert!(pending.iter().all(|one| one.path.is_file()), "{pending:?}");
+    let analysis = jackbird_analysis::Analysis {
+        version: jackbird_analysis::VERSION,
+        seconds: 1.0,
+        tempo: None,
+        key: None,
+        loudness: Some(-11.0),
+        loudness_range: None,
+        true_peak: None,
+        rms: None,
+        brightness: None,
+        onsets: None,
+    };
+    library.set_analysis(&pending[0].blob, &analysis).unwrap();
+    assert_eq!(library.analysis(&pending[0].blob).unwrap(), Some(analysis.clone()));
+    assert_eq!(library.to_analyse().unwrap().len(), 3);
+    // An older analyser's: analysed again.
+    let older = jackbird_analysis::Analysis {
+        version: jackbird_analysis::VERSION - 1,
+        ..analysis.clone()
+    };
+    library.set_analysis(&pending[1].blob, &older).unwrap();
+    assert_eq!(library.to_analyse().unwrap().len(), 3);
+    assert_eq!(library.analyses().unwrap().len(), 2);
+    // A song in the trash: not analysed.
+    let song = library
+        .songs()
+        .unwrap()
+        .into_iter()
+        .find(|song| song.blob == pending[2].blob)
+        .unwrap();
+    library.delete(&song.path).unwrap();
+    let left: Vec<String> = library.to_analyse().unwrap().into_iter().map(|one| one.blob).collect();
+    assert_eq!(left, vec![pending[1].blob.clone(), pending[3].blob.clone()]);
+    let _ = fs::remove_dir_all(folder);
+}

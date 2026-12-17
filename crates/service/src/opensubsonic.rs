@@ -10,7 +10,7 @@
 //! made from their names, as the catalogue has no albums or artists of its own. Answers are JSON
 //! (`f=json`) or XML, the API's default.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -231,6 +231,8 @@ struct Catalogue {
     artists: BTreeMap<String, (String, Vec<String>)>,
     albums: BTreeMap<String, Album>,
     starred: HashSet<String>,
+    /// Each blob's analysis, by the blob's name (`analyse.rs`).
+    analyses: HashMap<String, jackbird_analysis::Analysis>,
 }
 
 fn catalogue(library: &Library, person: i64) -> Result<Catalogue, jackbird_core::Error> {
@@ -274,11 +276,13 @@ fn catalogue(library: &Library, person: i64) -> Result<Catalogue, jackbird_core:
         });
     }
     let starred = library.favourites(person)?.into_iter().collect();
+    let analyses = library.analyses()?;
     Ok(Catalogue {
         songs,
         artists,
         albums,
         starred,
+        analyses,
     })
 }
 
@@ -294,6 +298,16 @@ fn non_empty(text: &str, otherwise: &str) -> String {
 /// "3/12" or "3" as 3.
 fn track_number(text: &str) -> Option<u32> {
     text.split('/').next()?.trim().parse().ok()
+}
+
+/// A song's or an album's genres: `genre`, the first (as Subsonic's clients read one), and
+/// OpenSubsonic's `genres`, every one (`[{"name": …}]`); none when there are none.
+fn genres_into(value: &mut Value, genre: &str) {
+    let genres = jackbird_tags::genres(genre);
+    if let Some(first) = genres.first() {
+        value["genre"] = json!(first);
+        value["genres"] = json!(genres.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>());
+    }
 }
 
 fn year_of(text: &str) -> Option<u32> {
@@ -325,6 +339,34 @@ fn iso(milliseconds: u64) -> String {
         rest % 3600 / 60,
         rest % 60
     )
+}
+
+/// A song's tempo and gain, OpenSubsonic's `bpm` and `replayGain` (`trackGain`, `trackPeak`): the
+/// tag's tempo, else the analysis'; the gain and peak, the analysis' (`analyse.rs`).
+fn classified_into(value: &mut Value, bpm: &str, analysis: Option<&jackbird_analysis::Analysis>) {
+    let tagged = bpm
+        .trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|bpm| *bpm > 0.0);
+    let analysed = analysis
+        .and_then(|analysis| analysis.tempo.as_ref())
+        .map(|tempo| tempo.bpm);
+    if let Some(bpm) = tagged.or(analysed) {
+        value["bpm"] = json!(bpm.round() as u32);
+    }
+    let Some(analysis) = analysis else { return };
+    let mut gain = serde_json::Map::new();
+    if let Some(track) = analysis.replay_gain() {
+        gain.insert("trackGain".into(), json!((track * 100.0).round() / 100.0));
+    }
+    if let Some(peak) = analysis.true_peak {
+        gain.insert("trackPeak".into(), json!((10f64.powf(peak / 20.0) * 1e6).round() / 1e6));
+    }
+    if !gain.is_empty() {
+        value["replayGain"] = Value::Object(gain);
+    }
 }
 
 impl Catalogue {
@@ -360,9 +402,8 @@ impl Catalogue {
         if let Some(year) = year_of(&fields.year) {
             value["year"] = json!(year);
         }
-        if !fields.genre.trim().is_empty() {
-            value["genre"] = json!(fields.genre.trim());
-        }
+        genres_into(&mut value, &fields.genre);
+        classified_into(&mut value, &fields.bpm, self.analyses.get(&song.blob));
         if self.starred.contains(&song.path) {
             value["starred"] = json!(iso(song.changed));
         }
@@ -390,9 +431,7 @@ impl Catalogue {
             if let Some(year) = year_of(&fields.year) {
                 value["year"] = json!(year);
             }
-            if !fields.genre.trim().is_empty() {
-                value["genre"] = json!(fields.genre.trim());
-            }
+            genres_into(&mut value, &fields.genre);
         }
         value
     }
@@ -684,9 +723,10 @@ fn browse(catalogue: &Catalogue, method: &str, params: &Params) -> Response {
         }
         "getGenres" => {
             let mut genres: BTreeMap<String, usize> = BTreeMap::new();
+            // A song counts under each of its genres.
             for (_, fields) in &catalogue.songs {
-                if !fields.genre.trim().is_empty() {
-                    *genres.entry(fields.genre.trim().to_string()).or_default() += 1;
+                for genre in jackbird_tags::genres(&fields.genre) {
+                    *genres.entry(genre).or_default() += 1;
                 }
             }
             let list: Vec<Value> = genres
