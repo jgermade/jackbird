@@ -256,7 +256,6 @@
   "likes.list": "Liked songs",
   "lists.allSongs": "All songs",
   "lists.play": "Play",
-  "lists.playAll": "Play all",
   "lists.shuffle": "Shuffle",
   "lists.playLabel": "Play {name}",
   "lists.shuffleLabel": "Shuffle {name}",
@@ -1073,5 +1072,9 @@
   "colibri.emptyViewBody": "This view, or this folder, has no songs.",
   "colibri.wholeCatalogue": "Show the whole catalogue",
   "colibri.asList": "Show as a list",
-  "colibri.playAllShort": "All"
+  "lists.playAllShort": "All",
+  "views.listsCount.one": "{count} list",
+  "views.listsCount.other": "{count} lists",
+  "views.artistsCount.one": "{count} artist",
+  "views.artistsCount.other": "{count} artists"
 }

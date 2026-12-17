@@ -1,4 +1,4 @@
-<script :setup="{ name = '', picture = '', covers = [], facts = [], liked = null, labels = {} }: Props" lang="ts">
+<script :setup="{ name = '', picture = '', covers = [], facts = [], liked = null, labels = {}, keys = true }: Props" lang="ts">
   // The head of an artist's page: their picture (round; their initial without one), "Artist" over
   // their name, what jackbird knows of them as chips (albums, songs, years, genres), and ▶ plays them
   // all, ♥, ⋮. Nothing a streaming service counts (listeners): jackbird has no source for it.
@@ -10,13 +10,14 @@
   // Without a picture, `covers` (their albums' covers) make a round mosaic of up to four; with
   // fewer than two, their initial. Events: `play`, `shuffle` (only with `labels.shuffle`), `like`
   // (only when `liked` is given), `more` (the ⋮'s native event, only with `labels.more`; without
-  // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu).
+  // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu). `keys` false: none of
+  // them (a phone's, the owner, 2026-12-17: the sheet's Play all and ⋮ over it do the same).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Labels = { eyebrow?: string; play?: string; shuffle?: string; like?: string; more?: string }
-  type Props = { name?: string; picture?: string; covers?: string[]; facts?: string[]; liked?: boolean | "" | null; labels?: Labels }
+  type Props = { name?: string; picture?: string; covers?: string[]; facts?: string[]; liked?: boolean | "" | null; labels?: Labels; keys?: boolean | "" }
 
   const Chip = await import("./chip.html")
   const Cover = await import("./cover.html")
@@ -31,12 +32,12 @@
 
 <header class="artist-head">
   <span :if="tiles.length > 0" class="mosaic" aria-hidden="true"><img :each="(tile, at) in tiles" :key="at" :src="tile" alt="" draggable="false" /></span>
-  <Cover :else :src="picture" :name="name" size="lg" round />
+  <span :else class="pic"><Cover :src="picture" :name="name" size="fill" round /></span>
   <div class="who">
     <span :if="labels.eyebrow" class="eyebrow">{{ labels.eyebrow }}</span>
     <h2>{{ name }}</h2>
     <div :if="facts.length > 0" class="facts"><Chip :each="fact in facts" :key="fact">{{ fact }}</Chip></div>
-    <div class="keys">
+    <div :if="keys !== false && keys !== 'false'" class="keys">
       <IconKey :icon="ICONS.play" filled variant="signal" size="lg" :label="labels.play ?? 'Play all'" @click="$emit('play')" />
       <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />
       <IconKey :if="labels.shuffle" :icon="ICONS.shuffle" :label="labels.shuffle" @click="$emit('shuffle')" />
@@ -47,14 +48,21 @@
 </header>
 
 <style scoped>
-  .artist-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--mm-space-5); color: var(--mm-fg); }
+  .artist-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--mm-space-4); color: var(--mm-fg); }
   .slot { display: contents; }
-  .mosaic { display: grid; grid-template-columns: 1fr 1fr; width: 9rem; height: 9rem; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); box-shadow: var(--mm-shadow-md); }
+  .mosaic, .pic { width: var(--artist-side, 6rem); }
+  .pic { display: block; }
+  .mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; border-radius: var(--mm-radius-full); background: var(--mm-chip); box-shadow: var(--mm-shadow-md); }
   .mosaic img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .who { display: grid; gap: var(--mm-space-2); min-width: 0; }
   .eyebrow { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   h2 { margin: 0; overflow-wrap: anywhere; font-family: var(--mm-font-label); font-stretch: var(--mm-stretch-heading); font-weight: var(--mm-weight-bold); font-size: var(--mm-text-2xl); line-height: var(--mm-leading-tight); }
   .facts { display: flex; flex-wrap: wrap; gap: var(--mm-space-1); }
   .keys { display: flex; align-items: center; gap: var(--mm-space-2); margin-top: var(--mm-space-1); }
-  @media (max-width: 30rem) { .artist-head { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+  /* A phone's (the owner, 2026-12-17: "ocupa demasiado alto"): the picture smaller and the rest beside
+     it, as an album's card, rather than stacked under it; the name a step smaller. */
+  @media (max-width: 30rem) {
+    .artist-head { --artist-side: 4.5rem; align-items: start; gap: var(--mm-space-4); }
+    h2 { font-size: var(--mm-text-xl); }
+  }
 </style>

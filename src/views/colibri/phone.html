@@ -305,6 +305,12 @@
   .fold { min-height: 0; overflow: hidden; }
   .head.gone { grid-template-rows: 0fr; }
   @media (prefers-reduced-motion: reduce) { .head { transition: none; } }
+  /* Each in its own row, the header there or not (the owner, 2026-12-17: the sheet's albums went
+     under the player): without the header the screen fell in the first row, sized by its content,
+     and the foot in the one that fills. */
+  .head { grid-row: 1; }
+  .screen { grid-row: 2; }
+  .foot { grid-row: 3; }
   .screen { position: relative; min-height: 0; overflow: hidden; background: var(--mm-main); }
   .screen { background-position: right var(--mm-space-4) bottom var(--mm-space-6), 0 0; --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
   .work { --mm-bg: transparent; --mm-sheet: transparent; }

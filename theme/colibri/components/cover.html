@@ -1,7 +1,7 @@
 <script :setup="{ src = '', name = '', size = 'md', round = false, flat = false }: Props" lang="ts">
   // A cover (or an artist's picture): the image when there is one, else a tile of the name's
   // initial on the chip's grey, never an empty box. Square with rounded corners, or a circle
-  // (`round`, an artist). `size`: `sm` (a row, the mini player), `md` (the player bar), `lg` (an
+  // (`round`, an artist). `size`: `xs` (a tree's row), `sm` (a row, the mini player), `md` (the player bar), `lg` (an
   // album's head), `fill` (as wide as its box).
   //
   //   <Cover :src="album.cover" :name="album.title" size="lg" />
@@ -13,7 +13,7 @@
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { src?: string; name?: string; size?: "sm" | "md" | "lg" | "fill"; round?: boolean | ""; flat?: boolean | "" }
+  type Props = { src?: string; name?: string; size?: "xs" | "sm" | "md" | "lg" | "fill"; round?: boolean | ""; flat?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "♪").toUpperCase()
@@ -37,6 +37,7 @@
     background: var(--mm-chip);
     box-shadow: var(--mm-shadow-md);
   }
+  .size-xs { --side: 2rem; border-radius: .5rem; box-shadow: none; }
   .size-sm { --side: 2.5rem; border-radius: var(--mm-radius-key); box-shadow: none; }
   .size-lg { --side: 9rem; border-radius: var(--mm-radius-lg); }
   .flat { box-shadow: none; }

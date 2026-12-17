@@ -193,6 +193,16 @@
   const openArtistTile = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   // What it shows, played: Play, Shuffle and its ⋮ (lib/workspace.ts `detailPlayList`).
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
+  // The context's line: a list's own; the Lists, how many; the artists' grid, how many; else the albums and songs.
+  const contextLine = (): string => {
+    if (listing()) return lists().length === 1 && crumbs().length > 1 ? listLine(lists()[0]) : tn("views.listsCount", lists().length)
+    if (wholeGrid() === "artists") return tn("views.artistsCount", artistTiles().length)
+    const count = albums().length
+    const tracks = scope()?.tracks.length ?? 0
+    return [count > 0 ? tn("album.count", count) : "", tracks > 0 ? tn("tracks.count", tracks) : ""].filter(Boolean).join(" · ")
+  }
+  // One album shown, not an artist's page: its own ▶ plays what Play all would.
+  const loneAlbum = (): boolean => !shownArtist() && !wholeGrid() && albums().length === 1
   const playShown = () => {
     const shown = detailPlayList()
     playTrackIds(shown.trackIds, shown.label)
@@ -300,24 +310,34 @@
           <svg :elseif="view() === 'compilations'" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="8" r="4.75" /><path d="M10 3.6a4.75 4.75 0 0 1 0 8.8M12.75 3.6a4.75 4.75 0 0 1 0 8.8" /></g><circle cx="6" cy="8" r=".8" fill="currentColor" /></svg>
           <svg :else viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
         </button>
-        <span :if="crumbs().length === 0" class="crumb sep current">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
-        <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="crumb sep" :class.current="at === crumbs().length - 1">
-          <button :if="at < crumbs().length - 1" type="button" class="crumb-link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
-          <span :else aria-current="location"><img :if="at === crumbs().length - 1 && artistPictureSrc()" class="crumb-picture" :src="artistPictureSrc()" alt="" />{{ crumb.label }}</span>
+        <!-- Every step but the last (the owner, 2026-12-17): the context under it names where one is. -->
+        <span :each="crumb in crumbs().slice(0, -1)" :key="crumb.key ?? '@top'" class="crumb sep">
+          <button type="button" class="crumb-link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
         </span>
       </nav>
       <!-- What it shows, played (the owner, 2026-11-25): Play all, and its ⋮ (shuffle, play next, add
            to the queue; an artist's picture while it shows an artist). Not in
            Lists, whose cards have their own. -->
-      <span :if="!listing()" class="sheet-actions">
+      <span :if="!listing() && !loneAlbum()" class="sheet-actions">
         <!-- Play all, a plain key at the normal size (on a phone its glyph alone); Shuffle in its ⋮,
              as tall as Play all, its list a little further below (the owner, 2026-12-16). -->
-        <span class="play"><Key :square="phone" :label="t('lists.playLabel', { name: sheetName() })" :title="phone ? t('lists.playAll') : ''" @click="playShown()">
-          <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
-          <span :if="!phone">{{ t("lists.playAll") }}</span>
-        </Key></span>
         <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist()?.label ?? null })" @select="chooseShown($event.detail)" />
       </span>
+      <!-- What is shown (the owner, 2026-12-17, as Colibrí's): an artist's picture, the name, how much
+           it holds; Play all at its right, under the ⋮ (none over one album: its own ▶ plays it). -->
+      <!-- One album: no context, its name said, not shown (the album's card shows its own). -->
+      <h2 :if="loneAlbum()" class="said" aria-current="location">{{ sheetName() }}</h2>
+      <div :if="!loneAlbum()" class="context">
+        <img :if="artistPictureSrc()" class="context-picture" :src="artistPictureSrc()" alt="" />
+        <div class="context-text">
+          <h2 aria-current="location">{{ sheetName() }}</h2>
+          <p :if="contextLine()" class="context-line">{{ contextLine() }}</p>
+        </div>
+      </div>
+      <span :if="!listing() && !loneAlbum()" class="play"><Key :label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
+        <span>{{ t("lists.playAllShort") }}</span>
+      </Key></span>
       </div>
       <!-- The Lists view: its lists, each a card. -->
       <div :if="listing()" class="cards">
@@ -524,12 +544,18 @@
   /* The breadcrumb: the view's glyph, then the steps, each after a chevron; the last in the ink,
      the ones before it links in the muted ink. */
   /* The breadcrumb, and at its right the details' actions (an artist's picture). */
-  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-width: 0; }
+  /* The breadcrumb and the ⋮ on a line; under them the context at the left and Play all at the right. */
+  .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--mm-space-3); min-width: 0; }
+  .sheet-head > .crumbs { grid-row: 1; grid-column: 1; }
+  .sheet-head > .sheet-actions { grid-row: 1; grid-column: 2; justify-self: end; }
+  .sheet-head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sheet-head > .context { grid-row: 2; grid-column: 1; display: flex; align-items: start; gap: var(--mm-space-3); min-width: 0; }
+  .sheet-head > .play { grid-row: 2; grid-column: 2; justify-self: end; align-self: start; }
+  .context-picture { flex: none; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px var(--mm-border); }
+  .context-text { display: grid; gap: var(--mm-space-1); min-width: 0; }
+  .context h2 { margin: 0; overflow: hidden; font-size: var(--mm-text-xl); text-overflow: ellipsis; white-space: nowrap; }
+  .context-line { margin: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
   .sheet-actions { display: flex; flex: none; align-items: center; gap: var(--mm-space-2); }
-  /* On a phone, Play all (a glyph alone there) half as wide again as a square key. */
-  .sheet-actions .play { display: contents; --mm-key-square-width: calc(1.5 * (var(--mm-control-md) + .375rem)); }
-  /* The artist's picture beside their name: round. */
-  .crumb-picture { width: 1.5rem; height: 1.5rem; margin-right: var(--mm-space-2); border-radius: 50%; object-fit: cover; vertical-align: middle; box-shadow: 0 0 0 1px var(--mm-border); }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-space-1) var(--mm-space-2); min-width: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
   /* The view's glyph: a key only with a way back (its ‹ before it, both in the accent). */
   .crumb-glyph { display: inline-flex; flex: none; align-items: center; gap: var(--mm-space-1); margin: 0; padding: 0; border: 0; background: none; color: var(--mm-fg-muted); font: inherit; }
@@ -540,7 +566,6 @@
   .crumb-glyph svg { width: 1rem; height: 1rem; }
   .crumb { display: inline-flex; align-items: center; gap: var(--mm-space-2); min-width: 0; overflow-wrap: anywhere; }
   .crumb.sep::before { content: "›"; color: var(--mm-fg-subtle); }
-  .crumb.current { color: var(--mm-fg); font-weight: var(--mm-weight-medium); }
   .crumb-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .crumb-link:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: 2px; }
   @media (hover: hover) { .crumb-link:hover { color: var(--mm-fg); text-decoration: underline; } }

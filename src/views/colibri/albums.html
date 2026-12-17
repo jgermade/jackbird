@@ -14,6 +14,7 @@
   const IpodSheet = await import("./ipod-sheet.html")
   const Check = await import("../../../theme/colibri/components/check.html")
   const AlbumTile = await import("../../../theme/colibri/components/album-tile.html")
+  const PerchedBird = await import("../../../theme/colibri/components/perched-bird.html")
   const ArtistHead = await import("../../../theme/colibri/components/artist-head.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const Chip = await import("../../../theme/colibri/components/chip.html")
@@ -150,6 +151,15 @@
   // past the whole view, a key back to it.
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
+  // The context's glyph and line: a list's own; a grid of artists, how many; else the albums and songs.
+  const contextIcon = (): string => (oneList() ? listIcon(lists()[0]) : crumbs().length > 1 && view() === "files" ? ICONS.folder : VIEW_ICONS[view()] ?? ICONS.folder)
+  const contextLine = (): string => {
+    if (oneList()) return listLine(lists()[0])
+    if (listing()) return tn("views.listsCount", lists().length)
+    if (artistsWhole()) return tn("views.artistsCount", artistTiles().length)
+    const tracks = scope()?.tracks.length ?? 0
+    return [albums().length > 0 ? tn("album.count", albums().length) : "", tracks > 0 ? tn("tracks.count", tracks) : ""].filter(Boolean).join(" · ")
+  }
   const goTo = (key: string | null) => {
     if (!phone) return key === null ? showWhole() : setCurrentRow(key)
     const top = treeLevels.value.data.open[0]
@@ -248,6 +258,12 @@
       .map((row) => ({ key: row.key, name: row.label || "—", picture: pictureOf(row.label) || (coverSrc(row.cover ?? null) ?? ""), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
+  // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
+  // The sheet's own keys (Play all, the grid's, ⋮): not over an empty sheet (an artist's page too,
+  // at every width since 2026-12-17: its head has none).
+  const sheetKeys = (): boolean => !nothingHere()
+  // Not an artist's page: its Play all stays, one album or more (the owner, 2026-12-17).
+  const loneAlbum = (): boolean => !shownArtist() && !listing() && !gridShown() && albums().length === 1
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
   let gridWidth = 0
   let tileHeight = 0
@@ -342,12 +358,15 @@
   // The head's ⋮ (the owner, 2026-12-16, as Deck's): Shuffle among the engine's items, after Play (or
   // first), in place of its key beside Play all.
   const SHUFFLE_ID = "@shuffleShown"
+  const GRID_ID = "@gridShown"
   const shownItems = () => {
     const items = menuItems()
     const at = items.findIndex((item) => item.id === "play") + 1
-    return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: ICONS.shuffle }, ...items.slice(at)]
+    // Grid or list, where the view has both (the owner, 2026-12-17: in the ⋮, not a key beside it).
+    const shape = gridable() ? [{ id: GRID_ID, label: grid ? t("colibri.asList") : t("colibri.asGrid"), icon: grid ? ICONS.list : ICONS.grid, rule: true }] : []
+    return [...items.slice(0, at), { id: SHUFFLE_ID, label: t("lists.shuffle"), icon: ICONS.shuffle }, ...items.slice(at), ...shape]
   }
-  const chooseShown = (id: string) => (id === SHUFFLE_ID ? shuffleShown() : chooseMenu(id))
+  const chooseShown = (id: string) => (id === SHUFFLE_ID ? shuffleShown() : id === GRID_ID ? turnGrid() : chooseMenu(id))
   // An album's keys on a phone (the owner, 2026-12-17): ▶ at the card's top right, its ⋮ under it,
   // Shuffle in the ⋮ (after Play, as the head's) in place of its key.
   const albumItems = () => {
@@ -365,8 +384,7 @@
 <section :else class="sheet">
   <div class="albums">
     <header class="head">
-      <!-- One line (the owner, 2026-12-16): the trail at the left, the sheet's keys at the right; its name
-           said, not shown (the trail ends with it). -->
+      <!-- One line (the owner, 2026-12-16): the trail at the left, the sheet's keys at the right. -->
       <div class="line">
         <nav class="trail" :aria-label="t('crumbs.label')">
           <button :if="phone" type="button" class="back" :aria-label="t('library.title')" @click="toLibrary()">
@@ -381,28 +399,36 @@
             </span>
           </span>
           <span class="steps">
-            <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
-            <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
-              <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
-              <span :else aria-current="location">{{ crumb.label }}</span>
+            <span :each="crumb in crumbs().slice(0, -1)" :key="crumb.key ?? '@top'" class="step">
+              <button type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
             </span>
           </span>
         </nav>
-        <div :if="!shownArtist() && !nothingHere()" class="keys">
-          <button type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
-            <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
-          </button>
-          <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
+        <div :if="sheetKeys() && (!loneAlbum() || gridable())" class="keys">
           <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseShown($event.detail)" />
         </div>
       </div>
-      <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
-      <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
-                  :labels="{ eyebrow: t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }"
+      <!-- Play all under the ⋮, at the right (the owner, 2026-12-17); an artist's head beside it. -->
+      <button :if="sheetKeys() && !loneAlbum()" type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
+        <span>{{ t("lists.playAllShort") }}</span>
+      </button>
+      <!-- What is shown, beside Play all (the owner, 2026-12-17): its glyph, its name, how much it holds;
+           an artist's head in its place on an artist's page. The trail no longer ends with it. -->
+      <!-- One album: no context, its name said, not shown (the album's card shows its own). -->
+      <h2 :if="loneAlbum()" class="said" aria-current="location">{{ sheetName() }}</h2>
+      <div :if="!shownArtist() && !loneAlbum()" class="context">
+        <span class="context-tile" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path :d="contextIcon()" /></svg></span>
+        <div class="context-text">
+          <h2 aria-current="location">{{ sheetName() }}</h2>
+          <p :if="contextLine()" class="context-line">{{ contextLine() }}</p>
+        </div>
+      </div>
+      <div :if="shownArtist()" class="artist"><ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
+                  :labels="{ eyebrow: '', play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="false"
                   @play="playShown()" @shuffle="shuffleShown()">
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
-      </ArtistHead>
+      </ArtistHead></div>
     </header>
 
 
@@ -505,6 +531,9 @@
         </article>
       </div>
     </div>
+
+    <!-- The end of the sheet: the bird at rest, under the last album (no words). -->
+    <span :if="!nothingHere()" class="end" aria-hidden="true"><PerchedBird /></span>
   </div>
 </section>
 
@@ -530,12 +559,29 @@
   .grid-row { display: grid; column-gap: var(--mm-space-4); align-items: start; box-sizing: border-box; overflow: hidden; }
   /* A folder's folders: a glass card of rows, as an explorer's. */
   .slot { min-width: 0; }
+  /* The end: the perched bird, small and in the middle, in the room kept free under the last album. */
+  .end { justify-self: center; width: 6.25rem; margin-top: var(--mm-space-4); pointer-events: none; }
 
   /* The head: the trail, the scope's name large, its keys. */
-  .head { display: grid; gap: var(--mm-space-2); min-width: 0; }
-  .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
-  .line .keys { flex: none; margin-left: auto; }
+  /* Its one column as wide as the sheet (the owner, 2026-12-17): a long trail scrolls in it rather
+     than widening the head and pushing its ends (‹, the keys) out of the screen. */
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--mm-space-2) var(--mm-space-4); min-width: 0; }
+  .line { grid-column: 1 / -1; }
+  /* Play all on a row of its own under the line, at its right end (under the ⋮); an artist's head
+     on that row at the left. */
+  .head > .play-all { grid-row: 2; grid-column: 2; justify-self: end; align-self: start; }
+  .head > .artist { grid-row: 2; grid-column: 1; min-width: 0; }
   .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .head > .context { grid-row: 2; grid-column: 1; display: flex; align-items: start; gap: var(--mm-space-3); min-width: 0; }
+  .context-tile { display: grid; flex: none; place-items: center; width: var(--mm-control-lg); aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .context-tile svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .context-text { display: grid; gap: var(--mm-space-1); min-width: 0; }
+  .context h2 { overflow: hidden; font-size: var(--mm-text-xl); text-overflow: ellipsis; white-space: nowrap; }
+  .context-line { margin: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
+  /* Play all and its ⋮ together (the owner, 2026-12-17: "un poco separados"): the ⋮ key's own room
+     around its dots is gap enough. */
+  .line .keys { flex: none; gap: 0; margin-left: auto; }
   /* The trail on one line, the keys kept beside it (the owner, 2026-12-17): its start (‹ and the
      view's glyph) fixed, its steps scrolled sideways where they do not fit; no scroll bar drawn, its
      end (where the sheet is) in view as it changes. */
@@ -549,7 +595,6 @@
   .steps > .step:first-child::before { content: "›"; color: var(--mm-fg-subtle); }
   .step { display: inline-flex; flex: none; align-items: center; gap: var(--mm-space-2); }
   .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
-  .step.here { color: var(--mm-fg); }
   .view-glyph { display: inline-grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin-left: calc(-1 * var(--mm-space-1)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); }
   .view-glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   button.view-glyph { color: var(--mm-accent-ink); cursor: pointer; }
@@ -640,12 +685,14 @@
   /* A phone's album (the owner, 2026-12-17): its ▶ at the card's top right, its ⋮ under it; the lone
      disc's head on a line of its own then (no keys' line beside the title to share). */
   .album.corner { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cover who keys" "discs discs discs"; }
+  /* Its name at the cover's top (the owner, 2026-12-17), the keys gone to the corner. */
+  .album.corner .who { align-self: start; }
   .corner-keys { grid-area: keys; align-self: start; display: grid; justify-items: center; gap: var(--mm-space-1); }
   .album.corner .disc-head.lone { margin-top: 0; }
 
   @container (min-width: 40rem) {
     .album {
-      grid-template-columns: 11rem minmax(0, 1fr);
+      grid-template-columns: 8.25rem minmax(0, 1fr);
       grid-template-rows: auto 1fr;
       grid-template-areas: "cover who" "cover discs";
       align-items: start;

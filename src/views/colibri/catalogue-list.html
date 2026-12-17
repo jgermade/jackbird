@@ -23,6 +23,7 @@
   const NavRow = await import("../../../theme/colibri/components/nav-row.html")
   const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const SourceFoot = await import("./source-foot.html")
+  const PerchedBird = await import("../../../theme/colibri/components/perched-bird.html")
   const Menu = await import("../../../theme/default/components/menu.html")
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
   const { ICONS } = await import("../../../theme/colibri/icons")
@@ -80,12 +81,16 @@
       default: return row.expanded ? ICONS.folderOpen : ICONS.folder
     }
   }
+  // A tile (an artist, an album: the owner, 2026-12-17, "mejor mostrar los Cover, tal como hace
+  // Deck"): its cover or picture, else its icon on a tile; a folder, a list, a song: its icon alone.
+  const navTile = (row: Row): boolean => !row.liked && !row.allSongs && row.kind !== "track" && ["artists", "albums", "compilations", "albumsByArtist"].includes(row.inView ?? "")
   // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
   // album's artist) shows nothing in its place.
   const navMeta = (row: Row): string | number => row.trackIds?.length ?? (row.sub ? "" : (row.meta ?? ""))
   // The sheet's trail past the catalogue: its first step, the row it opens from (none: the whole view).
   const litKey = (): string | null => (detailCrumbs.value.data as { key?: string | null }[]).find((crumb) => !!crumb.key)?.key ?? null
-  const navPx = (): number => 3 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  // A row's height: the phone's 3rem, the desktop's tree's 2.5rem (bare, as Deck's).
+  const navPx = (): number => (phone ? 3 : 2.5) * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
   // On the phone, what was chosen is shown: the panes turn to the sheet.
   const toSheet = () => {
     if (phone) ui.pane = "details"
@@ -303,15 +308,17 @@
     </div>
   </div>
   <div :else class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
-    <NavRow :if="shown()" :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
+    <NavRow :if="shown()" bare :rowKey="WHOLE" :label="wholeLabel()" :icon="wholeIcon()" :meta="shown().tracks.length" :active="litKey() === null" @choose="chooseWhole()" />
     <div class="nav-list">
-      <NavRow :each="row in navRows()" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
+      <NavRow :each="row in navRows()" bare :tile="navTile(row)" :key="row.key" :rowKey="row.key" :window="navPx()" :label="row.label || '—'" :meta="navMeta(row)" :icon="navIcon(row)" :picture="navPicture(row)"
               :round="!!row.round" :depth="row.depth" :active="row.key === currentKey()" @choose="follow(row)">
         <template :slot.end>
           <Menu :label="t(row.kind === 'track' ? 'menu.track' : 'menu.folder', { title: row.label || '—' })" :items="menuItems" @open="openMenu({ type: 'row', key: row.key })" @select="chooseMenu($event.detail)" />
         </template>
       </NavRow>
     </div>
+    <!-- The list's end (the owner, 2026-12-17: "un motivo que indique el final"): the sheet's bird. -->
+    <span :if="navRows().length > 0" class="end" aria-hidden="true"><PerchedBird /></span>
     <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
     <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
   </div>
@@ -334,11 +341,18 @@
   .views { display: flex; align-items: center; gap: var(--mm-space-2); }
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  /* Over the foot, a light shadow inside the list's box, at its bottom (the owner, 2026-12-17: in
+     place of a faded edge; an inset keeps the boxes' edges): the rows pass under it. */
+  /* Room under the last row (the owner, 2026-12-17), clear of the shadow. */
+  .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-5); }
+  .end { display: block; width: 3rem; margin: var(--mm-space-3) auto 0; opacity: .55; pointer-events: none; }
+  .catalogue:not(.phone):has(.feet) .list { box-shadow: inset 0 -1rem 1rem -1rem color-mix(in srgb, var(--mm-fg) 22%, transparent); }
   .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
   /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
      under a line, its row compact (the owner, 2026-12-17). */
   .catalogue:not(.phone) .feet {
-    margin: 0 calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
+    /* Its top on the list's bottom (no gap between them: the list's shadow lies on its line). */
+    margin: calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
     padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
     border-top: var(--mm-border-width) solid var(--mm-glass-rim);
     background: color-mix(in srgb, var(--mm-fg) 4%, transparent);

@@ -130,13 +130,14 @@ async function songsShown(page, title) {
     });
     for (const title of ["Before", "Totals"]) {
       const before = served.length;
-      await page.getByText(title, { exact: true }).first().click();
+      await page.getByText(title, { exact: true }).filter({ visible: true }).first().click();
       await page.waitForTimeout(1500);
       if (!served.slice(before).some((status) => status === 200 || status === 206)) fail(`${title} was not served: ${served.slice(before)}`);
     }
     const long = extra.length > 0 ? "Blue Tone" : null;
     if (long) {
-      await page.getByText(long, { exact: true }).first().click();
+      // The visible one: the queue, hidden at this width, can hold it too, before it in the page.
+      await page.getByText(long, { exact: true }).filter({ visible: true }).first().click();
       await page.waitForTimeout(3500);
       const shown = await page.evaluate(() => document.body.innerText.toUpperCase());
       const meters = await page.evaluate(() =>
