@@ -1,6 +1,12 @@
-//! A song's key: its chromagram (each frame's spectrum, 55 Hz to 2 kHz, folded into the 12
-//! semitones of an octave, each frame weighing alike), matched against Krumhansl and Kessler's
-//! profiles of the 24 major and minor keys; the best correlation names it.
+//! A song's key: its chromagram (each frame's spectrum, E2 to B5, gathered into semitones; of those,
+//! only the ones louder than both their neighbours, folded into the 12 of an octave; each frame
+//! weighing alike), matched against Albrecht and Shanahan's profiles of the 24 major and minor
+//! keys; the best correlation names it.
+//!
+//! Measured against GiantSteps' 604 songs with a key (Beatport's electronic music, keys by hand;
+//! `examples/keys.rs`, RECORD/2026-12-15.song-classification.WIP.md): MIREX 62.2 %, the same key
+//! 52.3 %. Krumhansl and Kessler's profiles over 55 Hz to 2 kHz, all of each semitone, gave 47.7 %
+//! and 35.0 % (the 597 songs it could read a key for then).
 
 use serde::{Deserialize, Serialize};
 
@@ -11,13 +17,20 @@ use crate::spectrum;
 const FRAME: usize = 8192;
 const HOP: usize = 4096;
 
-/// The notes looked at: A1 to about B6.
-const LOWEST: f64 = 55.0;
-const HIGHEST: f64 = 2_000.0;
+/// The notes looked at, as MIDI numbers: E2 (82 Hz) to B5 (988 Hz). Under it, a kick drum's and
+/// a bass's body; over it, mostly harmonics and cymbals (from A1 or up to B6, a point or two less).
+const LOWEST: i64 = 40;
+const HIGHEST: i64 = 83;
 
-/// How much of a key each scale degree is, from the tonic (Krumhansl and Kessler, 1982).
-const MAJOR: [f64; 12] = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-const MINOR: [f64; 12] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+/// How much of a key each scale degree is, from the tonic (Albrecht and Shanahan, 2013: the notes'
+/// durations in 490 pieces of known key).
+const MAJOR: [f64; 12] = [
+    0.238, 0.006, 0.111, 0.006, 0.137, 0.094, 0.016, 0.214, 0.009, 0.080, 0.008, 0.081,
+];
+const MINOR: [f64; 12] = [
+    0.220, 0.006, 0.104, 0.123, 0.019, 0.103, 0.012, 0.214, 0.062, 0.022, 0.061, 0.052,
+];
+const SEMITONES: usize = (HIGHEST - LOWEST + 1) as usize;
 
 /// The tonics' names, by pitch class from C: majors flat where DJs write them so, minors sharp.
 const MAJOR_NAMES: [&str; 12] = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -110,15 +123,20 @@ impl Key {
 /// The key of `mono`, at `rate`; none when it holds no pitch.
 pub(crate) fn key(mono: &[f32], rate: f64) -> Option<Key> {
     let bins = FRAME / 2 + 1;
-    // Each bin's pitch class and how near its semitone it is (1 on it, 0 halfway to the next).
-    let classes: Vec<Option<(usize, f32)>> = (0..bins)
+    // Each bin's semitone (from LOWEST) and how near it is to it (1 on it, 0 halfway to the next).
+    let semitones: Vec<Option<(usize, f32)>> = (0..bins)
         .map(|bin| {
             let hz = bin as f64 * rate / FRAME as f64;
-            (LOWEST..=HIGHEST).contains(&hz).then(|| {
-                let pitch = 12.0 * (hz / 440.0).log2() + 69.0;
-                let nearest = pitch.round();
-                let class = (nearest as i64).rem_euclid(12) as usize;
-                (class, (1.0 - 2.0 * (pitch - nearest).abs()) as f32)
+            if hz <= 0.0 {
+                return None;
+            }
+            let pitch = 12.0 * (hz / 440.0).log2() + 69.0;
+            let nearest = pitch.round();
+            ((LOWEST..=HIGHEST).contains(&(nearest as i64))).then(|| {
+                (
+                    (nearest as i64 - LOWEST) as usize,
+                    (1.0 - 2.0 * (pitch - nearest).abs()) as f32,
+                )
             })
         })
         .collect();
@@ -126,10 +144,19 @@ pub(crate) fn key(mono: &[f32], rate: f64) -> Option<Key> {
     let mut loudest = 0.0_f32;
     let mut frames: Vec<[f32; 12]> = Vec::new();
     spectrum::frames(mono, FRAME, HOP, |magnitudes| {
+        let mut notes = [0.0_f32; SEMITONES];
+        for (magnitude, semitone) in magnitudes.iter().zip(&semitones) {
+            if let Some((semitone, near)) = semitone {
+                notes[*semitone] += magnitude * near;
+            }
+        }
+        // Only the notes louder than both their neighbours: a note's own, not its spread.
         let mut frame = [0.0_f32; 12];
-        for (magnitude, class) in magnitudes.iter().zip(&classes) {
-            if let Some((class, near)) = class {
-                frame[*class] += magnitude * near;
+        for (at, note) in notes.iter().enumerate() {
+            let below = if at > 0 { notes[at - 1] } else { 0.0 };
+            let above = notes.get(at + 1).copied().unwrap_or(0.0);
+            if *note >= below && *note >= above {
+                frame[(LOWEST as usize + at) % 12] += note;
             }
         }
         let most = frame.iter().copied().fold(0.0, f32::max);

@@ -166,7 +166,10 @@ fn brighter_and_busier_read_so() {
 fn an_analysis_goes_as_json_and_comes_back() {
     let analysis = analysed(RATE, 20.0, beat(120.0));
     let json = serde_json::to_string(&analysis).unwrap();
-    assert!(json.contains("\"version\":1"), "{json}");
+    assert!(
+        json.contains(&format!("\"version\":{}", jackbird_analysis::VERSION)),
+        "{json}"
+    );
     // Read back, it is what the text says (each float read as serde_json reads it).
     let back: Analysis = serde_json::from_str(&json).unwrap();
     assert_eq!(

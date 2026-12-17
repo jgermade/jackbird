@@ -33,7 +33,8 @@ pub use key::Key;
 pub use tempo::Tempo;
 
 /// The analyser's version: an analysis made by an older one is made again.
-pub const VERSION: u32 = 1;
+/// 2: the key from Albrecht and Shanahan's profiles, each frame's prominent notes, E2 to B5.
+pub const VERSION: u32 = 2;
 
 /// How much of a song its tempo and key are read from: its first ten minutes (a long mix's
 /// tempo and key are its start's).

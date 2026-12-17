@@ -27,5 +27,9 @@ jackbird-core = { path = "../core", optional = true }
 name = "analyse"
 required-features = ["decode"]
 
+[[example]]
+name = "keys"
+required-features = ["decode"]
+
 [lints]
 workspace = true
