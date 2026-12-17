@@ -399,9 +399,11 @@
             <span :each="crumb in crumbs().slice(0, -1)" :key="crumb.key ?? '@top'" class="step">
               <button type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
             </span>
+            <!-- One album: no context under the line, so the trail ends with where it is again. -->
+            <span :if="loneAlbum() && crumbs().length > 0" class="step here" aria-current="location">{{ sheetName() }}</span>
           </span>
         </nav>
-        <div :if="sheetKeys()" class="keys">
+        <div :if="sheetKeys() && !loneAlbum()" class="keys">
           <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
           <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseShown($event.detail)" />
         </div>
@@ -413,7 +415,7 @@
       </button>
       <!-- What is shown, beside Play all (the owner, 2026-12-17): its glyph, its name, how much it holds;
            an artist's head in its place on an artist's page. The trail no longer ends with it. -->
-      <div :if="!shownArtist()" class="context">
+      <div :if="!shownArtist() && !loneAlbum()" class="context">
         <span class="context-tile" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path :d="contextIcon()" /></svg></span>
         <div class="context-text">
           <h2 aria-current="location">{{ sheetName() }}</h2>
@@ -589,6 +591,7 @@
   .steps::-webkit-scrollbar { display: none; }
   .steps > .step:first-child::before { content: "›"; color: var(--mm-fg-subtle); }
   .step { display: inline-flex; flex: none; align-items: center; gap: var(--mm-space-2); }
+  .step.here { color: var(--mm-fg); }
   .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
   .view-glyph { display: inline-grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin-left: calc(-1 * var(--mm-space-1)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); }
   .view-glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
