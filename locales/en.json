@@ -1073,5 +1073,9 @@
   "colibri.emptyViewBody": "This view, or this folder, has no songs.",
   "colibri.wholeCatalogue": "Show the whole catalogue",
   "colibri.asList": "Show as a list",
-  "colibri.playAllShort": "All"
+  "colibri.playAllShort": "All",
+  "colibri.listsCount.one": "{count} list",
+  "colibri.listsCount.other": "{count} lists",
+  "colibri.artistsCount.one": "{count} artist",
+  "colibri.artistsCount.other": "{count} artists"
 }

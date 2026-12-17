@@ -152,7 +152,8 @@ async function console_(method, route, body) {
           cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
           panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
           steps: sheet ? sheet.querySelectorAll(".trail .steps > .step").length : 0,
-          here: sheet?.querySelector(".trail .here")?.textContent.trim() ?? "",
+          // Where it is: the context's name over the sheet (the trail ends before it since 2026-12-17).
+          here: sheet?.querySelector(".head .context h2")?.textContent.trim() ?? "",
           folders: sheet ? sheet.querySelectorAll("c79-folder-row").length : 0
         };
       });
@@ -172,7 +173,7 @@ async function console_(method, route, body) {
         panes.scrollTo({ left: at * panes.clientWidth, behavior: "smooth" });
       }, at).then(() => wait(600)); // the pane in view is taken on scrollend, a moment after the scroll stops
     // The sheet come to show a folder (its trail ends with it).
-    const shows = (name) => page.waitForFunction((name) => document.querySelector(".colibri-phone .sheet-pane .sheet .trail .here")?.textContent.trim() === name, name, { timeout: 10000 }).catch(() => {});
+    const shows = (name) => page.waitForFunction((name) => document.querySelector(".colibri-phone .sheet-pane .sheet .head .context h2")?.textContent.trim() === name, name, { timeout: 10000 }).catch(() => {});
 
     // The list's levels, as Deck's: a group entered adds a page at the right, the levels open stacked
     // over it, each with its ‹.
@@ -302,12 +303,18 @@ async function console_(method, route, body) {
           return !!steps && !!glyph && steps.getBoundingClientRect().height < 40 && steps.scrollLeft + steps.clientWidth >= steps.scrollWidth - 1 && glyph.getBoundingClientRect().right <= steps.getBoundingClientRect().left;
         })(),
         tabs: !!document.querySelector(".sheet-pane .tabs"),
-        playAll: document.querySelector(".sheet-pane .head .play-all")?.textContent.trim() ?? "", headKeys: (() => { const keys = document.querySelector(".sheet-pane .head .keys"); const trail = document.querySelector(".sheet-pane .head .trail"); return !!keys && !!trail && Math.abs(keys.getBoundingClientRect().top + keys.getBoundingClientRect().height / 2 - (trail.getBoundingClientRect().top + trail.getBoundingClientRect().height / 2)) < 4; })(),
+        albums: document.querySelectorAll(".sheet-pane .album:not(.list)").length,
+        playAll: document.querySelector(".sheet-pane .head .play-all")?.textContent.trim() ?? "",
+        // Play all under the ⋮, their right ends together (the owner, 2026-12-17).
+        playUnder: (() => { const play = document.querySelector(".sheet-pane .head > .play-all")?.getBoundingClientRect(); const keys = document.querySelector(".sheet-pane .head .keys")?.getBoundingClientRect(); return !!play && !!keys && play.top >= keys.bottom - 1 && Math.abs(play.right - keys.right) < 2; })(),
+        headKeys: (() => { const keys = document.querySelector(".sheet-pane .head .keys"); const trail = document.querySelector(".sheet-pane .head .trail"); return !!keys && !!trail && Math.abs(keys.getBoundingClientRect().top + keys.getBoundingClientRect().height / 2 - (trail.getBoundingClientRect().top + trail.getBoundingClientRect().height / 2)) < 4; })(),
         corner: keys.length, rowKeys: !!album?.querySelector(".album-keys"),
         topRight: keys.length === 2 && box ? Math.round(box.right - keys[0].right) <= 24 && Math.round(keys[0].top - box.top) <= 24 && keys[1].top > keys[0].bottom - 1 : false,
       };
     });
-    check("the sheet: its trail one line, its steps at their end beside the fixed glyph; no views over it, All and ⋮ beside it; an album's ▶ at its top right, its ⋮ under it", sheet.trail && !sheet.tabs && sheet.headKeys && sheet.playAll === "All" && sheet.corner === 2 && !sheet.rowKeys && sheet.topRight, JSON.stringify(sheet));
+    check("the sheet: its trail one line, its steps at their end beside the fixed glyph; no views over it, ⋮ beside it; an album's ▶ at its top right, its ⋮ under it", sheet.trail && !sheet.tabs && sheet.headKeys && sheet.corner === 2 && !sheet.rowKeys && sheet.topRight, JSON.stringify(sheet));
+    // Play all: none over one album (its own ▶ plays the same), else "All" under the ⋮.
+    check("Play all: none over one album, else All under the ⋮", sheet.albums === 1 ? sheet.playAll === "" : sheet.playAll === "All" && sheet.playUnder, JSON.stringify(sheet));
     await page.screenshot({ path: path.join(shots, "colibri-phone-details.png") });
     // The same sheet on a desktop's width: no folders there either (the owner, 2026-12-17).
     await page.setViewportSize({ width: 1280, height: 800 });

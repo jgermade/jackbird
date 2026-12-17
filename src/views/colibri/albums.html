@@ -151,6 +151,15 @@
   // past the whole view, a key back to it.
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const sheetName = (): string => crumbs().at(-1)?.label ?? t(VIEW_LABELS[view()] ?? "views.files")
+  // The context's glyph and line: a list's own; a grid of artists, how many; else the albums and songs.
+  const contextIcon = (): string => (oneList() ? listIcon(lists()[0]) : crumbs().length > 1 && view() === "files" ? ICONS.folder : VIEW_ICONS[view()] ?? ICONS.folder)
+  const contextLine = (): string => {
+    if (oneList()) return listLine(lists()[0])
+    if (listing()) return tn("colibri.listsCount", lists().length)
+    if (artistsWhole()) return tn("colibri.artistsCount", artistTiles().length)
+    const tracks = scope()?.tracks.length ?? 0
+    return [albums().length > 0 ? tn("album.count", albums().length) : "", tracks > 0 ? tn("tracks.count", tracks) : ""].filter(Boolean).join(" · ")
+  }
   const goTo = (key: string | null) => {
     if (!phone) return key === null ? showWhole() : setCurrentRow(key)
     const top = treeLevels.value.data.open[0]
@@ -250,6 +259,9 @@
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
   // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
+  // The sheet's own keys (Play all, the grid's, ⋮): not over an empty sheet, nor over an artist's
+  // page on a desktop (its head has them).
+  const sheetKeys = (): boolean => (!shownArtist() || phone) && !nothingHere()
   // Not an artist's page: its Play all stays, one album or more (the owner, 2026-12-17).
   const loneAlbum = (): boolean => !shownArtist() && !listing() && !gridShown() && albums().length === 1
   // The grid's width and a tile's height, measured (a tile's cover is as wide as its column).
@@ -369,8 +381,7 @@
 <section :else class="sheet">
   <div class="albums">
     <header class="head">
-      <!-- One line (the owner, 2026-12-16): the trail at the left, the sheet's keys at the right; its name
-           said, not shown (the trail ends with it). -->
+      <!-- One line (the owner, 2026-12-16): the trail at the left, the sheet's keys at the right. -->
       <div class="line">
         <nav class="trail" :aria-label="t('crumbs.label')">
           <button :if="phone" type="button" class="back" :aria-label="t('library.title')" @click="toLibrary()">
@@ -385,28 +396,35 @@
             </span>
           </span>
           <span class="steps">
-            <span :if="crumbs().length === 0" class="step here">{{ t(VIEW_LABELS[view()] ?? "views.files") }}</span>
-            <span :each="(crumb, at) in crumbs()" :key="crumb.key ?? '@top'" class="step" :class.here="at === crumbs().length - 1">
-              <button :if="at < crumbs().length - 1" type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
-              <span :else aria-current="location">{{ crumb.label }}</span>
+            <span :each="crumb in crumbs().slice(0, -1)" :key="crumb.key ?? '@top'" class="step">
+              <button type="button" class="link" @click="goTo(crumb.key)">{{ crumb.label }}</button>
             </span>
           </span>
         </nav>
-        <div :if="(!shownArtist() || phone) && !nothingHere()" class="keys">
-          <button :if="!loneAlbum()" type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
-            <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
-          </button>
+        <div :if="sheetKeys()" class="keys">
           <IconKey :if="gridable()" :icon="grid ? ICONS.list : ICONS.grid" :label="grid ? t('colibri.asList') : t('colibri.asGrid')" @click="turnGrid()" />
           <Menu size="md" :label="t('menu.folder', { title: sheetName() })" :items="shownItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseShown($event.detail)" />
         </div>
       </div>
-      <h2 :if="!shownArtist()" class="said">{{ sheetName() }}</h2>
-      <ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
+      <!-- Play all under the ⋮, at the right (the owner, 2026-12-17); an artist's head beside it. -->
+      <button :if="sheetKeys() && !loneAlbum()" type="button" class="play-all" :aria-label="t('lists.playLabel', { name: sheetName() })" @click="playShown()">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.play" /></svg>
+        <span>{{ phone ? t("colibri.playAllShort") : t("lists.playAll") }}</span>
+      </button>
+      <!-- What is shown, beside Play all (the owner, 2026-12-17): its glyph, its name, how much it holds;
+           an artist's head in its place on an artist's page. The trail no longer ends with it. -->
+      <div :if="!shownArtist()" class="context">
+        <span class="context-tile" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path :d="contextIcon()" /></svg></span>
+        <div class="context-text">
+          <h2 aria-current="location">{{ sheetName() }}</h2>
+          <p :if="contextLine()" class="context-line">{{ contextLine() }}</p>
+        </div>
+      </div>
+      <div :if="shownArtist()" class="artist"><ArtistHead :if="shownArtist()" :name="shownArtist()" :picture="pictureOf(shownArtist())" :covers="coversOf()" :facts="factsOf()"
                   :labels="{ eyebrow: phone ? '' : t('colibri.artist'), play: t('lists.playLabel', { name: shownArtist() }), shuffle: t('lists.shuffleLabel', { name: shownArtist() }) }" :keys="!phone"
                   @play="playShown()" @shuffle="shuffleShown()">
         <Menu :label="t('menu.folder', { title: shownArtist() })" :items="menuItems" @open="openMenu({ type: 'shown', artist: shownArtist() })" @select="chooseMenu($event.detail)" />
-      </ArtistHead>
+      </ArtistHead></div>
     </header>
 
 
@@ -543,12 +561,22 @@
   /* The head: the trail, the scope's name large, its keys. */
   /* Its one column as wide as the sheet (the owner, 2026-12-17): a long trail scrolls in it rather
      than widening the head and pushing its ends (‹, the keys) out of the screen. */
-  .head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mm-space-2); min-width: 0; }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--mm-space-2) var(--mm-space-4); min-width: 0; }
+  .line { grid-column: 1 / -1; }
+  /* Play all on a row of its own under the line, at its right end (under the ⋮); an artist's head
+     on that row at the left. */
+  .head > .play-all { grid-row: 2; grid-column: 2; justify-self: end; align-self: start; }
+  .head > .artist { grid-row: 2; grid-column: 1; min-width: 0; }
+  .head > .context { grid-row: 2; grid-column: 1; display: flex; align-items: start; gap: var(--mm-space-3); min-width: 0; }
+  .context-tile { display: grid; flex: none; place-items: center; width: var(--mm-control-lg); aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .context-tile svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .context-text { display: grid; gap: var(--mm-space-1); min-width: 0; }
+  .context h2 { overflow: hidden; font-size: var(--mm-text-xl); text-overflow: ellipsis; white-space: nowrap; }
+  .context-line { margin: 0; overflow: hidden; color: var(--mm-fg-muted); font-size: var(--mm-text-sm); text-overflow: ellipsis; white-space: nowrap; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2) var(--mm-space-4); min-height: var(--mm-control-lg); }
   /* Play all and its ⋮ together (the owner, 2026-12-17: "un poco separados"): the ⋮ key's own room
      around its dots is gap enough. */
   .line .keys { flex: none; gap: 0; margin-left: auto; }
-  .head .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The trail on one line, the keys kept beside it (the owner, 2026-12-17): its start (‹ and the
      view's glyph) fixed, its steps scrolled sideways where they do not fit; no scroll bar drawn, its
      end (where the sheet is) in view as it changes. */
@@ -562,7 +590,6 @@
   .steps > .step:first-child::before { content: "›"; color: var(--mm-fg-subtle); }
   .step { display: inline-flex; flex: none; align-items: center; gap: var(--mm-space-2); }
   .step + .step::before { content: "›"; color: var(--mm-fg-subtle); }
-  .step.here { color: var(--mm-fg); }
   .view-glyph { display: inline-grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); margin-left: calc(-1 * var(--mm-space-1)); padding: 0; border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); }
   .view-glyph svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   button.view-glyph { color: var(--mm-accent-ink); cursor: pointer; }
