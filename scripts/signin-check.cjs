@@ -169,9 +169,12 @@ async function songsShown(page, title = "Before") {
     await page.locator("#setup-code").fill(await codeFor("owner@example.com", before));
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Turn sign-in on" }).click()]);
     await songsShown(page);
-    const invited = mails().filter((mail) => /invited/.test(mail.subject)).flatMap((mail) => mail.to);
-    console.log("owner: sign-in is on, still in; invitations to", invited.join(", "));
-    if (!invited.includes("editor@example.com") || !invited.includes("kids@example.com")) fail("the invitations were not sent");
+    // The invitations go out in the background: waited for, as the codes are (a slow runner, Windows's, is behind).
+    const invitedNow = () => mails().filter((mail) => /invited/.test(mail.subject)).flatMap((mail) => mail.to);
+    const bothInvited = () => ["editor@example.com", "kids@example.com"].every((to) => invitedNow().includes(to));
+    for (let step = 0; step < 300 && !bothInvited(); step += 1) await wait(100);
+    console.log("owner: sign-in is on, still in; invitations to", invitedNow().join(", "));
+    if (!bothInvited()) fail("the invitations were not sent");
 
     // ── The editor, in another browser: a code, a passkey, a save.
     const editor = await browser.newContext({ viewport: { width: 1440, height: 900 } });
