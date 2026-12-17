@@ -224,32 +224,6 @@ fn artist_label(name: &str, articles_last: bool) -> String {
     }
 }
 
-fn artists_of<'a>(
-    tracks: &[&'a Track],
-    labels: &ViewLabels,
-    articles_last: bool,
-    collator: &dyn Collator,
-) -> Vec<Group<'a>> {
-    grouped(
-        tracks,
-        &artist_key,
-        &|track| artist_label(&track.metadata.artist, articles_last),
-        &|_| String::new(),
-        &labels.locale,
-        collator,
-    )
-    .into_iter()
-    .map(|group| Group {
-        label: if group.label.is_empty() {
-            labels.unknown_artist.clone()
-        } else {
-            group.label.clone()
-        },
-        ..group
-    })
-    .collect()
-}
-
 fn artist_count<T: Borrow<Track>>(tracks: &[T]) -> usize {
     tracks
         .iter()
@@ -476,19 +450,6 @@ pub fn build_view_rows(
             });
         };
     match view {
-        LibraryView::Artists => {
-            for artist in artists_of(&refs, labels, articles_last, collator) {
-                if group_row(&mut rows, &artist, None, 0, artist_extras(&artist)) {
-                    for track in &artist.tracks {
-                        let extras = TreeRow {
-                            sub: some(by_whom(track)),
-                            ..TreeRow::default()
-                        };
-                        track_row(&mut rows, track, &artist.key, 1, track.metadata.album.clone(), extras);
-                    }
-                }
-            }
-        }
         LibraryView::AlbumsByArtist => {
             let keys = album_keys(&refs);
             for found in album_artists_of(&refs, &keys, labels, articles_last, collator) {

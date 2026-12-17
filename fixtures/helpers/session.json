@@ -163,14 +163,14 @@
       ]
     },
     {
-      "name": "reads a saved view as one there is: Songs, gone, as Lists; the unknown as Files",
+      "name": "reads a saved view as one there is: Songs, gone, as Lists; Artists, gone, as Albums by artist; the unknown as Files",
       "fn": "knownView",
       "calls": [
         [
           [
             "artists"
           ],
-          "artists"
+          "albumsByArtist"
         ],
         [
           [

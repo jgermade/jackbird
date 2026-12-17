@@ -146,7 +146,7 @@
   $destroyed(watchMedia("(max-width: 720px)", (matches) => {
     phone = matches
   }))
-  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   // The trail opens with the glyph of the view the sheet was opened in (the owner, 2026-12-16, as Deck's):
   // past the whole view, a key back to it.
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
@@ -251,7 +251,7 @@
   // with their picture (round), their songs under their name; a tile opens the artist (on a
   // computer, as a click on its row: it opens in the tree too). Always a grid, no key to turn it.
   type ArtistTile = { key: string; name: string; picture: string; meta: string }
-  const artistsWhole = (): boolean => !!scope().whole && (view() === "artists" || view() === "albumsByArtist")
+  const artistsWhole = (): boolean => !!scope().whole && (view() === "albumsByArtist")
   const artistTiles = (): ArtistTile[] =>
     (rows() as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
       .filter((row) => row.depth === 0 && row.kind === "album")

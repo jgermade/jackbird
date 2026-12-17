@@ -184,7 +184,6 @@ each folder keeps its own across visits. The number after them is how many track
 
 - **Files**: its folders, as above.
 - **Playlists**: its playlist files (see [Playlists](#playlists)).
-- **Artists**: each artist, opening into their tracks, by album.
 - **Albums by artist**: each artist, their albums, then the tracks.
 - **Albums**: each album with its artist beside it ("Various artists" when it has several). An album
   is the tracks that share the album tag in one folder, a "Disc 1" or "CD 2" folder counting as

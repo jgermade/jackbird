@@ -4288,10 +4288,9 @@ impl SseDecode for crate::api::library_wire::LibraryView {
         return match inner {
             0 => crate::api::library_wire::LibraryView::Files,
             1 => crate::api::library_wire::LibraryView::Playlists,
-            2 => crate::api::library_wire::LibraryView::Artists,
-            3 => crate::api::library_wire::LibraryView::AlbumsByArtist,
-            4 => crate::api::library_wire::LibraryView::Albums,
-            5 => crate::api::library_wire::LibraryView::Compilations,
+            2 => crate::api::library_wire::LibraryView::AlbumsByArtist,
+            3 => crate::api::library_wire::LibraryView::Albums,
+            4 => crate::api::library_wire::LibraryView::Compilations,
             _ => unreachable!("Invalid variant for LibraryView: {}", inner),
         };
     }
@@ -9628,10 +9627,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Libr
         match self.0 {
             crate::api::library_wire::LibraryView::Files => 0.into_dart(),
             crate::api::library_wire::LibraryView::Playlists => 1.into_dart(),
-            crate::api::library_wire::LibraryView::Artists => 2.into_dart(),
-            crate::api::library_wire::LibraryView::AlbumsByArtist => 3.into_dart(),
-            crate::api::library_wire::LibraryView::Albums => 4.into_dart(),
-            crate::api::library_wire::LibraryView::Compilations => 5.into_dart(),
+            crate::api::library_wire::LibraryView::AlbumsByArtist => 2.into_dart(),
+            crate::api::library_wire::LibraryView::Albums => 3.into_dart(),
+            crate::api::library_wire::LibraryView::Compilations => 4.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -13398,10 +13396,9 @@ impl SseEncode for crate::api::library_wire::LibraryView {
             match self {
                 crate::api::library_wire::LibraryView::Files => 0,
                 crate::api::library_wire::LibraryView::Playlists => 1,
-                crate::api::library_wire::LibraryView::Artists => 2,
-                crate::api::library_wire::LibraryView::AlbumsByArtist => 3,
-                crate::api::library_wire::LibraryView::Albums => 4,
-                crate::api::library_wire::LibraryView::Compilations => 5,
+                crate::api::library_wire::LibraryView::AlbumsByArtist => 2,
+                crate::api::library_wire::LibraryView::Albums => 3,
+                crate::api::library_wire::LibraryView::Compilations => 4,
                 _ => {
                     unimplemented!("");
                 }

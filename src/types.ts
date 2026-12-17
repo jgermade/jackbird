@@ -99,7 +99,7 @@ export type WizardTreeRow = {
 };
 
 /** How the library lists a root: its folders, or grouped by tags, or its playlists. */
-export type LibraryView = "files" | "playlists" | "artists" | "albumsByArtist" | "albums" | "compilations";
+export type LibraryView = "files" | "playlists" | "albumsByArtist" | "albums" | "compilations";
 
 /** One entry of a playlist: its path in the root when it resolves, and what the file said of it. */
 export type PlaylistEntry = {

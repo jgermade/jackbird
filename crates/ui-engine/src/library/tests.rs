@@ -1745,8 +1745,7 @@ fn the_settings_hide_the_songs_and_a_view_groups_them() {
     let root = library.root("r").unwrap();
     assert_eq!(root.view, LibraryView::Albums);
     assert!(root.active_row_key.as_deref().unwrap().starts_with("@album:"));
-    // Its artist: in Albums by artist while Artists is not shown (the default), by the album's
-    // artist there; in Artists once it is shown.
+    // Its artist: in Albums by artist, by the album's artist there.
     library.input(intent(Intent::GoToGroup {
         track: "A/a.mp3".into(),
         group: Group::Artist,
@@ -1754,19 +1753,11 @@ fn the_settings_hide_the_songs_and_a_view_groups_them() {
     let root = library.root("r").unwrap();
     assert_eq!(root.view, LibraryView::AlbumsByArtist);
     assert!(root.active_row_key.as_deref().unwrap().starts_with("@artist:"));
-    library.input(intent(Intent::Prefer(PreferencesChange {
-        shown_views: Some(vec![
-            LibraryView::Files,
-            LibraryView::Artists,
-            LibraryView::AlbumsByArtist,
-        ]),
-        ..PreferencesChange::default()
-    })));
-    library.input(intent(Intent::GoToGroup {
-        track: "A/a.mp3".into(),
-        group: Group::Artist,
-    }));
-    assert_eq!(library.root("r").unwrap().view, LibraryView::Artists);
+    // A view kept as Artists (no more, 2026-12-17) reads as Albums by artist.
+    assert_eq!(
+        serde_json::from_str::<LibraryView>("\"artists\"").unwrap(),
+        LibraryView::AlbumsByArtist
+    );
     // Albums by artist: one artist open at a time.
     library.input(intent(Intent::SetView {
         view: LibraryView::AlbumsByArtist,
@@ -5895,12 +5886,8 @@ fn artists_are_named_with_the_last_until_turned_off() {
     };
     let named = |rows: Vec<(String, String)>| rows.into_iter().map(|(label, _)| label).collect::<Vec<_>>();
     assert_eq!(
-        named(artists(LibraryView::Artists, true)),
-        vec!["Beatles, The", "Blur", "Someone", "Television"]
-    );
-    assert_eq!(
-        named(artists(LibraryView::Artists, false)),
-        vec!["Blur", "Someone", "Television", "The Beatles"]
+        named(artists(LibraryView::AlbumsByArtist, false)),
+        vec!["Blur", "Television", "The Beatles", "The Who"]
     );
     assert_eq!(
         artists(LibraryView::AlbumsByArtist, true),

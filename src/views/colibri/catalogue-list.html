@@ -42,7 +42,7 @@
   const { artistName } = await import("../../helpers/views")
 
   type Row = { key: string; kind: string; label: string; depth: number; album?: string; expanded?: boolean; leaf?: boolean; trackId?: string; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
-  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const shown = () => activeRoot.value.data
   // The picker's catalogues (`top`), as the desktop's: an iPod, a server's library, a folder; each one's
@@ -73,7 +73,6 @@
     if (row.liked) return ICONS.heart
     if (row.allSongs || row.kind === "track") return ICONS.song
     switch (row.inView) {
-      case "artists": return ICONS.artist
       case "albums": return ICONS.album
       case "compilations": return ICONS.compilation
       case "albumsByArtist": return row.depth === 0 ? ICONS.artist : ICONS.album
@@ -83,7 +82,7 @@
   }
   // A tile (an artist, an album: the owner, 2026-12-17, "mejor mostrar los Cover, tal como hace
   // Deck"): its cover or picture, else its icon on a tile; a folder, a list, a song: its icon alone.
-  const navTile = (row: Row): boolean => !row.liked && !row.allSongs && row.kind !== "track" && ["artists", "albums", "compilations", "albumsByArtist"].includes(row.inView ?? "")
+  const navTile = (row: Row): boolean => !row.liked && !row.allSongs && row.kind !== "track" && ["albums", "compilations", "albumsByArtist"].includes(row.inView ?? "")
   // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
   // album's artist) shows nothing in its place.
   const navMeta = (row: Row): string | number => row.trackIds?.length ?? (row.sub ? "" : (row.meta ?? ""))
@@ -236,7 +235,7 @@
   const WHOLE = "@whole"
   // The whole view's row: in Albums "All albums", in Artists and Albums by artist "All artists" (the owner, 2026-12-17:
   // each opens a grid in the sheet, of covers or of artists), with the view's icon; else the view's name.
-  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const byArtist = (): boolean => view() === "albumsByArtist"
   const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : t(VIEW_LABELS[view()] ?? "views.files"))
   const wholeIcon = (): string => (view() === "albums" ? ICONS.album : byArtist() ? ICONS.artist : ICONS.library)
   const keyed = (key: string) => $self(`.list [data-key="${CSS.escape(key)}"]`) as HTMLElement | null

@@ -46,7 +46,6 @@ DeckRows rowsFor(LibraryModel model) => switch (model.preferences?.density) {
 const views = [
   LibraryView.files,
   LibraryView.playlists,
-  LibraryView.artists,
   LibraryView.albumsByArtist,
   LibraryView.albums,
   LibraryView.compilations,

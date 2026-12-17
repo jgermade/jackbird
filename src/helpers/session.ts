@@ -16,7 +16,7 @@ export type SessionRoot<Handle> = {
   view?: LibraryView;
 };
 
-const VIEWS: readonly LibraryView[] = ["files", "playlists", "artists", "albumsByArtist", "albums", "compilations"];
+const VIEWS: readonly LibraryView[] = ["files", "playlists", "albumsByArtist", "albums", "compilations"];
 
 /**
  * A saved view as one there is: the Songs view, gone, is now the lists' "All songs"
@@ -24,6 +24,8 @@ const VIEWS: readonly LibraryView[] = ["files", "playlists", "artists", "albumsB
  */
 export function knownView(view: unknown): LibraryView {
   if (view === "songs") return "playlists";
+  // Artists, gone (the owner, 2026-12-17): Albums by artist.
+  if (view === "artists") return "albumsByArtist";
   return VIEWS.includes(view as LibraryView) ? (view as LibraryView) : "files";
 }
 

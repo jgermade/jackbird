@@ -196,8 +196,6 @@ pub enum _LibraryView {
     Files,
     /// Its playlists.
     Playlists,
-    /// By artist.
-    Artists,
     /// By album artist, then album.
     AlbumsByArtist,
     /// By album.

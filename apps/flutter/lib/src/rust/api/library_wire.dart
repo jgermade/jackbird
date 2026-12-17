@@ -1415,9 +1415,6 @@ enum LibraryView {
   /// Its playlists.
   playlists,
 
-  /// By artist.
-  artists,
-
   /// By album artist, then album.
   albumsByArtist,
 
