@@ -117,7 +117,9 @@ impl Library {
         // version (F3); in someone's music shared with one, one saves one's own version (SH-D4).
         dialog.scope = if editor && !shared { Scope::Family } else { Scope::Mine };
         let may_change = editor && !read_only;
-        dialog.tab = if may_change || (family && tab == DialogTab::Edit) {
+        // In the family library one edits one's own version and renames for oneself (each one's
+        // names, 2026-12-17).
+        dialog.tab = if may_change || (family && matches!(tab, DialogTab::Edit | DialogTab::Rename)) {
             tab
         } else {
             DialogTab::Info

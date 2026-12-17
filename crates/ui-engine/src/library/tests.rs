@@ -4051,6 +4051,11 @@ fn in_music_shared_with_one_songs_are_added_to_ones_own_not_to_a_list() {
         !ids.contains(&"adopt".to_owned()) && !ids.contains(&"playlist".to_owned()),
         "{ids:?}"
     );
+    // Each renames for themselves (their names, 2026-12-17); removing stays the owner's.
+    assert!(
+        ids.contains(&"rename".to_owned()) && !ids.contains(&"remove".to_owned()),
+        "{ids:?}"
+    );
 }
 
 #[test]

@@ -191,10 +191,12 @@ const CHANGES: [&str; 9] = [
     "out",
 ];
 /// In the family library, anyone edits their own version and keeps their own playlists (F3).
-const LIBRARY_CHANGES: [&str; 2] = ["rename", "remove"];
+/// What one may not do in a family library one may not change (renaming is each one's own there,
+/// their names: 2026-12-17).
+const LIBRARY_CHANGES: [&str; 1] = ["remove"];
 
 /// What a listener may not do in someone's music shared with them.
-const SHARED_CHANGES: [&str; 3] = ["rename", "remove", "adopt"];
+const SHARED_CHANGES: [&str; 2] = ["remove", "adopt"];
 
 impl Library {
     /// A menu opened: its items, by what it is for.
@@ -363,8 +365,10 @@ impl Library {
         ];
         if !playlist {
             items.push(self.add_item(1));
+            // Copying apart from adding (the owner, 2026-12-17: "falta el borde entre añadir y
+            // copiar"), as in a track's menu.
             if self.can_copy() {
-                items.push(item("copyTo", Text::counted("menu.copyTo", 1)));
+                items.push(ruled(item("copyTo", Text::counted("menu.copyTo", 1))));
             }
         }
         items.push(ruled(item("details", Text::new("menu.openInDetails"))));
@@ -382,7 +386,7 @@ impl Library {
             self.add_item(1),
         ];
         if self.can_copy() {
-            items.push(item("copyTo", Text::counted("menu.copyTo", 1)));
+            items.push(ruled(item("copyTo", Text::counted("menu.copyTo", 1))));
         }
         items.push(ruled(item("artist", Text::new("menu.goToArtist"))));
         items.push(item("show", Text::new("menu.showInLibrary")));

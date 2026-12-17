@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod flatten;
+mod names;
 mod own;
 mod safety;
 #[cfg(test)]
@@ -642,6 +643,7 @@ impl Library {
         db.execute_batch("pragma foreign_keys = on; pragma journal_mode = wal;")
             .and_then(|()| db.execute_batch(SCHEMA))
             .and_then(|()| db.execute_batch(own::SCHEMA))
+            .and_then(|()| db.execute_batch(names::SCHEMA))
             .map_err(store_error)?;
         // F3: who brought a suggestion (added to F1's table).
         let _ = db.execute_batch("alter table suggestions add column person integer");
@@ -1070,8 +1072,13 @@ impl Library {
 
     /// Every file: its songs and its small files.
     pub fn walk(&self) -> Result<Vec<Entry>, Error> {
+        self.walk_seen(None)
+    }
+
+    /// Every file, the songs where `person` sees them (their names).
+    pub(crate) fn walk_seen(&self, person: Option<i64>) -> Result<Vec<Entry>, Error> {
         let mut out: Vec<Entry> = self
-            .songs()?
+            .songs_seen(person)?
             .iter()
             .map(|song| Entry {
                 path: song.path.clone(),
@@ -1086,13 +1093,18 @@ impl Library {
 
     /// One folder's entries.
     pub fn list(&self, relative: &str) -> Result<Vec<Entry>, Error> {
+        self.list_seen(relative, None)
+    }
+
+    /// One folder's entries, the songs where `person` sees them.
+    pub(crate) fn list_seen(&self, relative: &str, person: Option<i64>) -> Result<Vec<Entry>, Error> {
         let prefix = if relative.trim_matches('/').is_empty() {
             String::new()
         } else {
             format!("{}/", clean(relative)?)
         };
         let mut out: Vec<Entry> = Vec::new();
-        for song in self.songs()? {
+        for song in self.songs_seen(person)? {
             let Some(rest) = song.path.strip_prefix(&prefix) else {
                 continue;
             };
@@ -1133,12 +1145,18 @@ impl Library {
 
     /// A path's size and date: a song's, a folder of songs', or a small file's.
     pub fn stat(&self, relative: &str) -> Result<Option<Stat>, Error> {
+        self.stat_seen(relative, None)
+    }
+
+    /// A path's size and date, the songs where `person` sees them.
+    pub(crate) fn stat_seen(&self, relative: &str, person: Option<i64>) -> Result<Option<Stat>, Error> {
         let path = clean(relative)?;
-        if let Some(song) = self.song(&path) {
-            return Ok(Some(Library::stat_of(&song)));
+        let seen = self.songs_seen(person)?;
+        if let Some(song) = seen.iter().find(|song| song.path == path) {
+            return Ok(Some(Library::stat_of(song)));
         }
         let prefix = format!("{path}/");
-        if let Some(song) = self.songs()?.iter().find(|song| song.path.starts_with(&prefix)) {
+        if let Some(song) = seen.iter().find(|song| song.path.starts_with(&prefix)) {
             return Ok(Some(Stat {
                 folder: true,
                 size: 0,
@@ -1289,7 +1307,7 @@ impl Library {
     /// cover by name. Only a layer that removes the file's cover reads a song's file again.
     pub fn tracks_as(&self, viewer: Viewer) -> Result<Vec<Listed>, Error> {
         Ok(self
-            .songs()?
+            .songs_seen(viewer.person)?
             .into_iter()
             .map(|song| {
                 let (layer, version) = self.seen(&song, viewer);

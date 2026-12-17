@@ -327,6 +327,14 @@ impl Library {
                     return self.end_change(running, false, None);
                 };
                 playlist.entries = entries;
+                // The family library keeps its lists by song (the service, 2026-12-17): they follow
+                // a renamed song there by themselves, and need not be written (nor could be, in
+                // someone else's music).
+                if self.root(&root).is_some_and(|one| one.caps.family) {
+                    let playlists = with_playlist(&before, &playlist);
+                    self.set_playlists(&root, playlists);
+                    return self.end_change(running, true, None);
+                }
                 self.write_playlist(running, playlist, requests);
             }
             Change::Like { track } => {

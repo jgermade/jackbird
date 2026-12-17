@@ -363,6 +363,27 @@ async function report(page) {
       console.log("restic is not installed here: its part is skipped");
     }
 
+    // ── Each one's names (2026-12-17): the listener renames a song of the owner's music, for
+    // themselves alone; the owner still finds it where it was.
+    const before = await listener.evaluate(async (shelf) => (await (await fetch(`/api/library/walk?shelf=${shelf}`)).json()).map((entry) => entry.path), shelf);
+    await listener.reload();
+    await listener.getByText("Second edit by the owner").first().waitFor({ timeout: 30000 });
+    const renameKey = listener.locator('button[aria-label="More for Second edit by the owner"]:visible').first();
+    for (let tries = 0; tries < 3 && (await listener.getByRole("menuitem").count()) === 0; tries += 1) {
+      await renameKey.click();
+      await wait(800);
+    }
+    await listener.getByRole("menuitem", { name: "Rename…" }).first().click();
+    await listener.locator("#rename-pattern").fill("Kids/%title%");
+    await listener.getByRole("button", { name: "Rename 1 file" }).click();
+    await listener.getByText("1 file renamed.").first().waitFor({ timeout: 15000 });
+    const after = await listener.evaluate(async (shelf) => (await (await fetch(`/api/library/walk?shelf=${shelf}`)).json()).map((entry) => entry.path), shelf);
+    const ownerNames = await owner.evaluate(async () => (await (await fetch("/api/library/walk")).json()).map((entry) => entry.path));
+    if (!after.includes("Kids/Second edit by the owner.flac") && !after.includes("Kids/Second edit by the owner.mp3")) fail(`the listener's name is not theirs: ${after}`);
+    if (ownerNames.some((one) => one.startsWith("Kids/"))) fail("the owner sees the listener's name");
+    if (!before.every((one) => ownerNames.includes(one) || one.startsWith("My playlists"))) fail(`the owner's names changed: ${ownerNames}`);
+    console.log("the listener renamed a song for themselves; the owner's names are as they were");
+
     // ── A restart: the library is as it was.
     service.kill();
     await new Promise((resolve) => service.on("exit", resolve));

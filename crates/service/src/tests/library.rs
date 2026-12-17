@@ -278,18 +278,29 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         std::fs::read(fixtures.join("flac-full.flac")).unwrap()
     );
 
-    // Renames and removals are the shelf's owner's; the log names who did what.
-    for cookie in [&listener, &editor] {
+    // Renames are each one's own (their names, 2026-12-17): anyone renames a song for themselves,
+    // and no one else sees it so.
+    for (cookie, to) in [(&listener, "Music/Kids.flac"), (&editor, "Theirs/Full.flac")] {
         assert_eq!(
             call(Method::POST, "/api/library/rename")
                 .header("cookie", cookie)
-                .json(json!({ "from": path, "to": "Music/Full.flac", "shelf": shelf }))
+                .json(json!({ "from": path, "to": to, "shelf": shelf }))
                 .on(&app)
                 .await
                 .0,
-            StatusCode::FORBIDDEN
+            StatusCode::NO_CONTENT
+        );
+        assert!(
+            super::library::walked(&app, cookie, &format!("?shelf={shelf}"))
+                .await
+                .contains(&to.to_owned())
         );
     }
+    assert!(
+        super::library::walked(&app, &owner, "")
+            .await
+            .contains(&path.to_owned())
+    );
     assert_eq!(
         call(Method::POST, "/api/library/rename")
             .header("cookie", &owner)
@@ -298,6 +309,16 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
             .await
             .0,
         StatusCode::NO_CONTENT
+    );
+    assert!(
+        super::library::walked(&app, &owner, "")
+            .await
+            .contains(&"Music/Full.flac".to_owned())
+    );
+    assert!(
+        super::library::walked(&app, &listener, &format!("?shelf={shelf}"))
+            .await
+            .contains(&"Music/Kids.flac".to_owned())
     );
     let (_, log) = call(Method::GET, "/api/log").header("cookie", &owner).value(&app).await;
     let actions: Vec<(&str, &str)> = log
@@ -311,7 +332,6 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         ("Owner", "share"),
         ("editor", "upload"),
         ("Owner", "save"),
-        ("Owner", "rename"),
     ] {
         assert!(actions.contains(&expected), "{expected:?} in {actions:?}");
     }
