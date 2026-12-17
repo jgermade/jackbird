@@ -80,6 +80,10 @@ with **Back to the family's version**. In **Preferences**, **Account**, **Your v
 between yours and the family's, and **Clear what I played** empties your history. A song you bring
 that the library already has, with other tags, shows you your tags, and editors see them as a
 suggestion they can **Apply for everyone**. Your theme and language follow you to every device.
+In someone's music shared with you, editors and up have **Add to my collection** in a song's, a
+folder's and an album's menu (in place of **Add to playlist…**: your playlists hold your own
+music's songs): the songs join your music in the same folders, as the same stored files (no copy,
+counted in your quota), with the tags their library shows.
 
 **Keeping the library safe.** When two people edit the same song, the second save is refused
 and the song's tags as they are now are shown, to apply yours again: nothing is saved over

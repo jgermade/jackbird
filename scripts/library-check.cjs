@@ -197,6 +197,23 @@ async function report(page) {
     else await editor.locator("header").getByRole("tab", { name: /Owner's music/ }).first().click();
     await editor.getByText("Before").first().waitFor({ timeout: 30000 });
 
+    // ── "Add to my collection" (2026-12-17) in place of "Add to playlist…" there: the song joins
+    // the editor's own music (the same stored file), and a word says so.
+    // The first click can land while the upload's word is going (it takes it away): again if so.
+    const more = editor.locator('button[aria-label="More for Before"]:visible').first();
+    for (let tries = 0; tries < 3 && (await editor.getByRole("menuitem").count()) === 0; tries += 1) {
+      await more.click();
+      await wait(800);
+    }
+    await editor.screenshot({ path: path.join(home, "adopt-menu.png") });
+    if ((await editor.getByRole("menuitem", { name: "Add to playlist…" }).count()) > 0) fail("a list is offered over the owner's music");
+    await editor.getByRole("menuitem", { name: "Add to my collection" }).click();
+    await editor.getByText("Added to your collection").first().waitFor({ timeout: 15000 });
+    const mine = await editor.evaluate(async () => (await (await fetch("/api/library/walk")).json()).map((entry) => entry.path));
+    // Their upload, and now the owner's song.
+    if (mine.filter((one) => /\.(mp3|flac)$/.test(one)).length < 2) fail(`not in the editor's own music: ${mine}`);
+    console.log("editor added a song of the owner's music to their own collection");
+
     // ── Its owner retitles a song, for everyone.
     await retitle(owner, "Before", "Retitled by the owner");
     await owner.screenshot({ path: path.join(home, "edit.png") });
@@ -207,6 +224,14 @@ async function report(page) {
     const listener = await person(browser, "kids@example.com");
     await openShared(listener);
     await listener.getByText("Retitled by the owner").first().waitFor({ timeout: 30000 });
+    const listenerMore = listener.locator('button[aria-label="More for Retitled by the owner"]:visible').first();
+    for (let tries = 0; tries < 3 && (await listener.getByRole("menuitem").count()) === 0; tries += 1) {
+      await listenerMore.click();
+      await wait(800);
+    }
+    await listener.getByRole("menuitem", { name: "Info…" }).first().waitFor();
+    if ((await listener.getByRole("menuitem", { name: /Add to (playlist|my collection)/ }).count()) > 0) fail("a listener is offered adding");
+    await listener.keyboard.press("Escape");
     const served = [];
     listener.on("response", (response) => {
       if (response.url().includes("/api/library/media?")) served.push(response.status());

@@ -127,6 +127,13 @@ pub enum MenuAct {
         /// The songs.
         tracks: Vec<String>,
     },
+    /// Songs of someone's music shared with one, to add to one's own (the service's `adopt`).
+    Adopt {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
+    },
     /// Songs to take off an iPod (the iPod's dialog).
     RemoveFromIpod {
         /// Their root.
@@ -186,6 +193,9 @@ const CHANGES: [&str; 9] = [
 /// In the family library, anyone edits their own version and keeps their own playlists (F3).
 const LIBRARY_CHANGES: [&str; 2] = ["rename", "remove"];
 
+/// What a listener may not do in someone's music shared with them.
+const SHARED_CHANGES: [&str; 3] = ["rename", "remove", "adopt"];
+
 impl Library {
     /// A menu opened: its items, by what it is for.
     pub(super) fn open_menu(&mut self, target: MenuFor, facts: MenuFacts) {
@@ -222,7 +232,12 @@ impl Library {
     fn allowed(&self, items: Vec<MenuItem>) -> Vec<MenuItem> {
         let caps = self.active_root().map(|root| root.caps).unwrap_or_default();
         let left_out: &[&str] = if caps.family && caps.shared {
-            &LIBRARY_CHANGES
+            // Adding to one's own music is an editor's, as an upload is.
+            if self.can(Role::Editor) {
+                &LIBRARY_CHANGES
+            } else {
+                &SHARED_CHANGES
+            }
         } else if self.can(Role::Editor) && !caps.read_only {
             &[]
         } else if caps.family {
@@ -234,6 +249,20 @@ impl Library {
             .into_iter()
             .filter(|item| !left_out.contains(&item.id.as_str()))
             .collect()
+    }
+
+    /// Where songs are added: a list of one's own, or, in someone's music shared with one, one's
+    /// own music ("Añadir a mi colección", the owner, 2026-12-17: one's lists hold one's own
+    /// music's songs only, SH-D8, so adding theirs to one failed).
+    fn add_item(&self, count: u32) -> MenuItem {
+        let shared = self
+            .active_root()
+            .is_some_and(|root| root.caps.family && root.caps.shared);
+        if shared {
+            item("adopt", Text::counted("menu.adopt", count))
+        } else {
+            item("playlist", Text::counted("menu.addToPlaylist", count))
+        }
     }
 
     /// Whether the active root's songs have another tab to be copied to.
@@ -271,7 +300,7 @@ impl Library {
         let mut items = vec![
             item("next", Text::counted("menu.playNext", count)),
             item("queue", Text::counted("menu.addToQueue", count)),
-            item("playlist", Text::counted("menu.addToPlaylist", count)),
+            self.add_item(count),
             ruled(item("album", Text::new("menu.goToAlbum"))),
             item("artist", Text::new("menu.goToArtist")),
         ];
@@ -333,7 +362,7 @@ impl Library {
             item("queue", Text::counted("menu.addToQueue", 1)),
         ];
         if !playlist {
-            items.push(item("playlist", Text::counted("menu.addToPlaylist", 1)));
+            items.push(self.add_item(1));
             if self.can_copy() {
                 items.push(item("copyTo", Text::counted("menu.copyTo", 1)));
             }
@@ -350,7 +379,7 @@ impl Library {
             item("play", Text::new("menu.play")),
             item("next", Text::counted("menu.playNext", 1)),
             item("queue", Text::counted("menu.addToQueue", 1)),
-            item("playlist", Text::counted("menu.addToPlaylist", 1)),
+            self.add_item(1),
         ];
         if self.can_copy() {
             items.push(item("copyTo", Text::counted("menu.copyTo", 1)));
@@ -498,6 +527,10 @@ impl Library {
             }
             "show" => self.reveal(root, track),
             "copyTo" => self.copy_asked(root, targets, label),
+            "adopt" => self.act(MenuAct::Adopt {
+                root: root.into(),
+                tracks: targets,
+            }),
             "sendToIpod" => self.act(MenuAct::SendToIpod {
                 root: root.into(),
                 tracks: targets,
@@ -545,10 +578,15 @@ impl Library {
             }
             "next" => self.play(Some(key), None, How::Next),
             "queue" => self.play(Some(key), None, How::End),
-            "playlist" | "copyTo" => {
+            "playlist" | "copyTo" | "adopt" => {
                 if let Some(found) = self.to_play(Some(key), None) {
                     if id == "playlist" {
                         self.ask_playlist(root, found.track_ids, found.label);
+                    } else if id == "adopt" {
+                        self.act(MenuAct::Adopt {
+                            root: root.into(),
+                            tracks: found.track_ids,
+                        });
                     } else {
                         self.copy_asked(root, found.track_ids, found.label);
                     }
@@ -614,6 +652,10 @@ impl Library {
             }
             "playlist" => self.ask_playlist(root, tracks.to_vec(), title.clone()),
             "copyTo" => self.copy_asked(root, tracks.to_vec(), title.clone()),
+            "adopt" => self.act(MenuAct::Adopt {
+                root: root.into(),
+                tracks: tracks.to_vec(),
+            }),
             "artist" => self.go_to_group(&first, Group::Artist),
             "show" => self.reveal(root, &first),
             _ => {}

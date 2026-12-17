@@ -525,6 +525,7 @@ export type MenuAct =
   | { type: "revealed"; root: string; track: string }
   | { type: "copyAsked" }
   | { type: "sendToIpod"; root: string; tracks: string[] }
+  | { type: "adopt"; root: string; tracks: string[] }
   | { type: "removeFromIpod"; root: string; tracks: string[] }
   | { type: "artistPicture"; artist: string };
 

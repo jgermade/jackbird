@@ -949,11 +949,59 @@ async fn apply_suggestion(
     Ok(Json(found.into()))
 }
 
+#[derive(Deserialize)]
+struct Adopt {
+    /// Whose music they are in (shared with the asker).
+    shelf: i64,
+    /// Their places there.
+    paths: Vec<String>,
+}
+
+/// Songs of someone's music shared with one added to one's own (2026-12-17): the same stored
+/// files, no copy (`Library::adopt`); within one's quota, as an upload would be.
+async fn adopt(
+    State(service): Shared,
+    Extension(person): Extension<Person>,
+    Json(body): Json<Adopt>,
+) -> Answer<Json<Report>> {
+    let library = library(&service)?;
+    let from = Shelf::of(&library, &person, Some(body.shelf))?;
+    if from.own {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "own",
+            "this music is yours already",
+        ));
+    }
+    let paths: Vec<String> = body
+        .paths
+        .iter()
+        .map(|path| from.inner(path))
+        .filter(|path| !is_own(path))
+        .collect();
+    let coming = paths
+        .iter()
+        .filter_map(|path| library.song(path))
+        .map(|song| song.size)
+        .sum();
+    within_quota(&service, &library, person.id, coming)?;
+    let (to, worker) = (person.id, Arc::clone(&library));
+    let report = blocking(move || worker.adopt(&paths, to)).await?;
+    service.store.log(
+        &person.name,
+        "adopt",
+        "Library",
+        &format!("{} added, {} there", report.added, report.existing),
+    );
+    Ok(Json(report))
+}
+
 /// Routes of editors and up.
 pub fn editors() -> Router<Arc<Service>> {
     Router::new()
         .route("/library/mkdir", post(mkdir))
         .route("/library/upload", post(upload))
+        .route("/library/adopt", post(adopt))
         .route("/library/suggestions/apply", post(apply_suggestion))
 }
 

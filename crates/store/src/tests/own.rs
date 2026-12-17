@@ -408,3 +408,32 @@ fn shelf_paths_and_back() {
     assert_eq!(on_shelf("A/x.mp3"), None);
     assert_eq!(on_shelf("@x/A"), None);
 }
+
+#[test]
+fn songs_shared_with_one_join_ones_own_music_as_the_same_file() {
+    let library = Library::open(&scratch()).unwrap();
+    let song = fixtures().join("flac-full.flac");
+    library
+        .import_file(&song, "@1/A/x.flac", "Ana", Some(1), false)
+        .unwrap();
+    library.save("@1/A/x.flac", &retitle("Ana's title")).unwrap();
+    let report = library
+        .adopt(&["@1/A/x.flac".to_owned(), "@1/A/gone.flac".to_owned()], 2)
+        .unwrap();
+    assert_eq!((report.added, report.existing, report.unreadable.len()), (1, 0, 1));
+    let mine = library.song("@2/A/x.flac").unwrap();
+    let theirs = library.song("@1/A/x.flac").unwrap();
+    // The same stored file, the sharer's version as one's own family's.
+    assert_eq!(mine.blob, theirs.blob);
+    assert_eq!(mine.family.title.as_deref(), Some("Ana's title"));
+    assert_eq!(library.shelf_usage(2).unwrap().0, 1);
+    // Again: already there; from the trash, back.
+    library.delete("@2/A/x.flac").unwrap();
+    let again = library.adopt(&["@1/A/x.flac".to_owned()], 2).unwrap();
+    assert_eq!((again.added, again.existing), (0, 1));
+    assert!(library.song("@2/A/x.flac").is_some());
+    // The sharer's trash emptied: one's own keeps the file.
+    library.delete("@1/A/x.flac").unwrap();
+    library.empty_trash(None).unwrap();
+    assert!(library.outgoing("@2/A/x.flac").unwrap().blob.exists());
+}

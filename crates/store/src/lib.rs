@@ -990,6 +990,51 @@ impl Library {
         Ok(report)
     }
 
+    /// Songs of someone's shelf shared with one added to one's own (the owner, 2026-12-17: "Añadir
+    /// a mi colección"; RECORD/2026-11-03.deck-design-system.WIP.md, 2026-11-19, proposal A): each
+    /// a new song on `shelf` at the same place, with the same stored file (no copy, no space) and
+    /// the version the sharer's library shows as its family's. The same audio on `shelf` already:
+    /// there (brought back from the trash). `paths` are the catalogue's (`@<sharer>/…`).
+    pub fn adopt(&self, paths: &[String], shelf: i64) -> Result<Report, Error> {
+        let mut report = Report::default();
+        for path in paths {
+            let Some(song) = self.song(path) else {
+                report.unreadable.push((path.clone(), "not in the library".into()));
+                continue;
+            };
+            let inner = on_shelf(&song.path).map_or(song.path.as_str(), |(_, inner)| inner);
+            let wanted = shelf_path(shelf, inner);
+            if let Some(there) = self.song_by_blob(&song.blob, &wanted) {
+                self.db()
+                    .execute(
+                        "update songs set trashed = null, trashed_by = null where id = ?1",
+                        [there.id],
+                    )
+                    .map_err(store_error)?;
+                report.count(path, &Imported::Existing(there.path));
+                continue;
+            }
+            let place = self.free_path(&wanted);
+            let at = now() as i64;
+            self.db()
+                .execute(
+                    "insert into songs (path, blob, format, size, added, changed, file, family) values (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7)",
+                    params![
+                        place,
+                        song.blob,
+                        song.format,
+                        song.size as i64,
+                        at,
+                        serde_json::to_string(&song.file).unwrap_or_default(),
+                        serde_json::to_string(&song.family).unwrap_or_default()
+                    ],
+                )
+                .map_err(store_error)?;
+            report.count(path, &Imported::Added(place));
+        }
+        Ok(report)
+    }
+
     /// The other tags brought with a song's audio.
     pub fn suggestions(&self, path: &str) -> Result<Vec<Suggestion>, Error> {
         let song = self.song_or_not_found(path)?;

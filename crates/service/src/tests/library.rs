@@ -936,3 +936,49 @@ async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
         (StatusCode::NOT_FOUND, Some("not-shared"))
     );
 }
+
+/// Songs of someone's music shared with one added to one's own (2026-12-17): editors and up, the
+/// same stored files; one's own music, or a listener, refused.
+#[tokio::test]
+async fn songs_shared_with_one_join_ones_own_music() {
+    let library = jackbird_store::Library::open(&scratch()).unwrap();
+    let (_, app, _, [owner, _, editor, listener]) = family_with(Some(library)).await;
+    call(Method::POST, "/api/library/import")
+        .header("cookie", &owner)
+        .json(json!({ "path": two_songs().display().to_string(), "name": "Music" }))
+        .on(&app)
+        .await;
+    for _ in 0..100 {
+        let state = call(Method::GET, "/api/library/import")
+            .header("cookie", &owner)
+            .value(&app)
+            .await
+            .1;
+        if state["running"] == false {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let shelf = own_shelf(&app, &owner).await;
+    share_with_everyone(&app, &owner).await;
+    let adopt = |cookie: &str, shelf: i64| {
+        call(Method::POST, "/api/library/adopt")
+            .header("cookie", cookie)
+            .json(json!({ "shelf": shelf, "paths": ["Music/flac-full.flac"] }))
+    };
+    let (status, report) = adopt(&editor, shelf).value(&app).await;
+    assert_eq!(
+        (status, report["added"].as_u64()),
+        (StatusCode::OK, Some(1)),
+        "{report}"
+    );
+    assert!(
+        walked(&app, &editor, "")
+            .await
+            .contains(&"Music/flac-full.flac".to_owned())
+    );
+    let (_, again) = adopt(&editor, shelf).value(&app).await;
+    assert_eq!(again["existing"].as_u64(), Some(1));
+    assert_eq!(adopt(&owner, shelf).on(&app).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(adopt(&listener, shelf).on(&app).await.0, StatusCode::FORBIDDEN);
+}
