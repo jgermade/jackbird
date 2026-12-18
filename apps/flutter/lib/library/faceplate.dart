@@ -508,6 +508,7 @@ class _MarkState extends State<_Mark> {
         bands: bands,
         active: player.playing,
         lines: preferences?.spectrumLook == SpectrumLook.lines,
+        solid: preferences?.spectrumLook == SpectrumLook.solid,
         peaks: motion == null ? null : Peaks(hold: motion.holdMs, speed: motion.speed),
         onSettled: settled,
       );

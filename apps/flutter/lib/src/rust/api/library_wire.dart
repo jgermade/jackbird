@@ -4097,6 +4097,9 @@ enum SpectrumLook {
 
   /// Thin lines.
   lines,
+
+  /// Solid columns over a solid ground, their peaks thin lines.
+  solid,
 }
 
 /// Which filter a suggestion is of (`SuggestionKind`).

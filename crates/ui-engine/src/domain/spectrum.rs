@@ -113,10 +113,13 @@ pub enum SpectrumLook {
     Segments,
     /// Thin lines.
     Lines,
+    /// Solid columns over a solid ground, their peaks thin lines.
+    Solid,
 }
 
-/// The display spectrum's looks, the default first: stacked segments, or fine horizontal lines.
-pub const SPECTRUM_LOOKS: [SpectrumLook; 2] = [SpectrumLook::Segments, SpectrumLook::Lines];
+/// The display spectrum's looks, the default first: stacked segments, fine horizontal lines, or
+/// solid columns.
+pub const SPECTRUM_LOOKS: [SpectrumLook; 3] = [SpectrumLook::Segments, SpectrumLook::Lines, SpectrumLook::Solid];
 
 /// The look a saved value names, else segments.
 pub fn spectrum_look_of(value: &Value) -> SpectrumLook {

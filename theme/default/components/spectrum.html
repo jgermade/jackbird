@@ -9,7 +9,9 @@
   //
   // `look`: "segments" (the default) stacks the fine segments above; "lines"
   // draws the columns in finer horizontal lines, thinner and closer, the
-  // peak one of them. `peaks`: `{ hold, speed }`, held `hold` ms, then
+  // peak one of them; "solid" draws each column whole, lit from the
+  // bottom over its unlit ground, and its peak a thin line (a CSS pixel).
+  // `peaks`: `{ hold, speed }`, held `hold` ms, then
   // falling `speed` of the height a second (600 ms and 0.4 by default), or
   // `null` for none drawn. Both are read on every frame, so a change shows
   // at once.
@@ -32,7 +34,7 @@
   type Peaks = { hold: number; speed: number }
   // The peaks' motion unless told otherwise: held 600 ms, then falling 0.4 of the height a second.
   const DEFAULT_PEAKS: Peaks = { hold: 600, speed: 0.4 }
-  type Props = { source?: ((bands: number) => number[] | null) | null; bands?: number; active?: boolean | ""; look?: "segments" | "lines"; peaks?: Peaks | null; settled?: (() => void) | null }
+  type Props = { source?: ((bands: number) => number[] | null) | null; bands?: number; active?: boolean | ""; look?: "segments" | "lines" | "solid"; peaks?: Peaks | null; settled?: (() => void) | null }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   // A peak's motion: as given, none for `null`, the default for anything else.
@@ -115,6 +117,21 @@
       const segmentHeight = lines ? unit : (height - gap * (segments - 1)) / segments
       const top = (segment: number) => height - (segment + 1) * segmentHeight - segment * gap
       context.clearRect(0, 0, width, height)
+      if (look === "solid") {
+        // Each column its ground whole, its level lit over it from the bottom, its peak a line a
+        // CSS pixel tall resting at the highest it reached (drawn only above the column).
+        shown.forEach((level, band) => {
+          const x = band * (columnWidth + columnGap)
+          const high = Math.round(level * height)
+          context.fillStyle = unlit
+          context.fillRect(x, 0, columnWidth, height - high)
+          context.fillStyle = lit
+          context.fillRect(x, height - high, columnWidth, high)
+          const crest = tops[band] ? Math.round(tops[band].level * height) : 0
+          if (crest > high) context.fillRect(x, height - crest, columnWidth, line.size)
+        })
+        return shown.some((level) => level > 0) || tops.some((peak) => peak.level > 0)
+      }
       shown.forEach((level, band) => {
         const litSegments = Math.round(level * segments)
         const peakSegment = tops[band] ? Math.min(segments, Math.round(tops[band].level * segments)) - 1 : -1

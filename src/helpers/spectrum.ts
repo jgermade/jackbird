@@ -90,8 +90,8 @@ export function foldBands(levels: readonly number[], groups: number): number[] {
   });
 }
 
-/** The display spectrum's looks, the default first: stacked segments, or fine horizontal lines. */
-export const SPECTRUM_LOOKS: readonly SpectrumLook[] = ["segments", "lines"];
+/** The display spectrum's looks, the default first: stacked segments, fine horizontal lines, or solid columns. */
+export const SPECTRUM_LOOKS: readonly SpectrumLook[] = ["segments", "lines", "solid"];
 
 /** The look a saved value names, else segments. */
 export function spectrumLookOf(value: unknown): SpectrumLook {

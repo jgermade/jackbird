@@ -212,7 +212,7 @@ export type Density = "compact" | "comfortable" | "spacious";
 export type Language = "en" | "es";
 
 /** How the display's spectrum draws its columns (helpers/spectrum.ts): stacked segments, or fine horizontal lines. */
-export type SpectrumLook = "segments" | "lines";
+export type SpectrumLook = "segments" | "lines" | "solid";
 
 /** How the display's spectrum's peaks fall (helpers/spectrum.ts), or none drawn. */
 export type PeakFall = "none" | "fast" | "slow" | "very-slow";
