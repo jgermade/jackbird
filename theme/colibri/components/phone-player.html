@@ -419,7 +419,7 @@
   </div>
   <div class="tools">
     <span class="tool"><IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" /></span>
-    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="48" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
+    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="32" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
     <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
   </div>
 </div></div>
