@@ -4,7 +4,9 @@
 // each, its peak, a lit segment held a moment at the highest it reached, then falling slowly.
 // Decorative: the music is what it shows.
 //
-// `lines` draws the columns in finer horizontal lines, thinner and closer, the peak one of them.
+// `lines` draws the columns in finer horizontal lines, thinner and closer, the peak one of them;
+// `solid` each column whole, lit from the bottom over its unlit ground, its peak a thin line (a
+// logical pixel).
 // `peaks`: held `hold` ms, then falling `speed` of the height a second (600 ms and 0.4 unless
 // given), or null for none drawn.
 //
@@ -48,6 +50,7 @@ class Spectrum extends StatefulWidget {
     this.bands = 16,
     this.active = false,
     this.lines = false,
+    this.solid = false,
     this.peaks = Peaks.standard,
     this.onSettled,
   });
@@ -56,6 +59,7 @@ class Spectrum extends StatefulWidget {
   final int bands;
   final bool active;
   final bool lines;
+  final bool solid;
   final Peaks? peaks;
   final VoidCallback? onSettled;
 
@@ -232,6 +236,7 @@ class _SpectrumState extends State<Spectrum> with SingleTickerProviderStateMixin
         painter: _Columns(
           _drawn,
           lines: widget.lines,
+          solid: widget.solid,
           lit: tone.displayFg,
           unlit: tone.displayDim,
           ratio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
@@ -242,10 +247,11 @@ class _SpectrumState extends State<Spectrum> with SingleTickerProviderStateMixin
 }
 
 class _Columns extends CustomPainter {
-  _Columns(this.drawn, {required this.lines, required this.lit, required this.unlit, required this.ratio})
+  _Columns(this.drawn, {required this.lines, this.solid = false, required this.lit, required this.unlit, required this.ratio})
     : super(repaint: drawn);
   final _Drawn drawn;
   final bool lines;
+  final bool solid;
   final Color lit;
   final Color unlit;
   final double ratio;
@@ -276,6 +282,20 @@ class _Columns extends CustomPainter {
     final off = Paint()..color = unlit;
     canvas.save();
     canvas.scale(1 / ratio);
+    if (solid) {
+      // Each column its ground whole, its level lit over it from the bottom, its peak a line a
+      // logical pixel tall resting at the highest it reached (drawn only above the column).
+      for (var band = 0; band < count; band++) {
+        final x = band * (columnWidth + pixel);
+        final high = (shown[band] * height).roundToDouble();
+        canvas.drawRect(Rect.fromLTWH(x, 0, columnWidth, height - high), off);
+        canvas.drawRect(Rect.fromLTWH(x, height - high, columnWidth, high), on);
+        final crest = band < tops.length ? (tops[band].level * height).roundToDouble() : 0.0;
+        if (crest > high) canvas.drawRect(Rect.fromLTWH(x, height - crest, columnWidth, pixel), on);
+      }
+      canvas.restore();
+      return;
+    }
     for (var band = 0; band < count; band++) {
       final litSegments = (shown[band] * segments).round();
       final peak = band < tops.length ? math.min(segments, (tops[band].level * segments).round()) - 1 : -1;
@@ -290,5 +310,5 @@ class _Columns extends CustomPainter {
 
   @override
   bool shouldRepaint(_Columns old) =>
-      old.drawn != drawn || old.lines != lines || old.lit != lit || old.unlit != unlit || old.ratio != ratio;
+      old.drawn != drawn || old.lines != lines || old.solid != solid || old.lit != lit || old.unlit != unlit || old.ratio != ratio;
 }

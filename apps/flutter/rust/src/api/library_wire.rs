@@ -2086,6 +2086,8 @@ pub enum _SpectrumLook {
     Segments,
     /// Thin lines.
     Lines,
+    /// Solid columns over a solid ground, their peaks thin lines.
+    Solid,
 }
 
 /// How the display spectrum's peaks fall, or none.

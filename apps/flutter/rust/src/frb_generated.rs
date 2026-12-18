@@ -7662,6 +7662,7 @@ impl SseDecode for crate::api::library_wire::SpectrumLook {
         return match inner {
             0 => crate::api::library_wire::SpectrumLook::Segments,
             1 => crate::api::library_wire::SpectrumLook::Lines,
+            2 => crate::api::library_wire::SpectrumLook::Solid,
             _ => unreachable!("Invalid variant for SpectrumLook: {}", inner),
         };
     }
@@ -11917,6 +11918,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Spec
         match self.0 {
             crate::api::library_wire::SpectrumLook::Segments => 0.into_dart(),
             crate::api::library_wire::SpectrumLook::Lines => 1.into_dart(),
+            crate::api::library_wire::SpectrumLook::Solid => 2.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -16409,6 +16411,7 @@ impl SseEncode for crate::api::library_wire::SpectrumLook {
             match self {
                 crate::api::library_wire::SpectrumLook::Segments => 0,
                 crate::api::library_wire::SpectrumLook::Lines => 1,
+                crate::api::library_wire::SpectrumLook::Solid => 2,
                 _ => {
                     unimplemented!("");
                 }

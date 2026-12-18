@@ -11,7 +11,9 @@
   // dots, its ground, are faint (`--unlit-alpha`, 0.3 unless an element around it sets 0 to 1).
   //
   // The spectrum's preferences, as Deck's display reads them: `look` "segments" (the default) draws
-  // the square dots; "lines" twice as many rows, each a flat dash as wide as a dot. `peaks`
+  // the square dots; "lines" twice as many rows, each a flat dash as wide as a dot; "solid" each
+  // column whole, as wide as a dot and as tall as the dots' rows, lit from the bottom over its
+  // faint ground, its peak a thin line (a CSS pixel) in the orange. `peaks`
   // (`{ hold, speed }`: held `hold` ms at the highest its column reached, then falling `speed` of
   // the height a second) puts one dot over each column in the orange (`--peak`); `null`, the
   // default, none.
@@ -20,7 +22,7 @@
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type Peaks = { hold: number; speed: number }
-  type Props = { source?: ((bands: number) => number[] | null) | null; bands?: number; rows?: number; active?: boolean | ""; label?: string; look?: "segments" | "lines"; peaks?: Peaks | null }
+  type Props = { source?: ((bands: number) => number[] | null) | null; bands?: number; rows?: number; active?: boolean | ""; label?: string; look?: "segments" | "lines" | "solid"; peaks?: Peaks | null }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
 
@@ -89,6 +91,28 @@
       const dotY = fine ? cellY * 0.55 : dotX
       const left = (width - cellX * columns) / 2
       const top = (height - cellY * lines) / 2
+      if (look === "solid") {
+        // From the first row's dot to the last's, the column's level lit from the bottom.
+        const span = cellY * lines - (cellY - dotY)
+        const bottom = top + (cellY - dotY) / 2 + span
+        const line = 1
+        for (let x = 0; x < columns; x++) {
+          const at = left + x * cellX + (cellX - dotX) / 2
+          const high = shown[x] * span
+          context.fillStyle = unlit
+          context.globalAlpha = faint
+          context.fillRect(at, bottom - span, dotX, span - high)
+          context.globalAlpha = 1
+          context.fillStyle = lit
+          context.fillRect(at, bottom - high, dotX, high)
+          // The peak, as the dots' one: over its column while it has one, never inside it.
+          if (motion && tops[x].level > 0.001) {
+            context.fillStyle = peak
+            context.fillRect(at, bottom - Math.max(tops[x].level * span, high + line), dotX, line)
+          }
+        }
+        return moving
+      }
       for (let x = 0; x < columns; x++) {
         const on = Math.round(shown[x] * lines)
         // The peak's row from the bottom (1 the lowest), over the lit ones; 0 for none.

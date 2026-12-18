@@ -15,7 +15,7 @@
   const { showsServerSheet } = await import("../lib/server-details")
 
   const { t, tn } = await import("../lib/i18n")
-  const { coverSrc } = await import("../lib/covers")
+  const { coverThumb } = await import("../lib/covers")
   const { library } = await import("../lib/library")
   const { playback } = await import("../lib/playback")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
@@ -176,7 +176,7 @@
   }
   const artistPictureSrc = (): string | null => {
     const artist = shownArtist()
-    return artist ? coverSrc(root()?.artistPictures[artistName(artist.label)] ?? null) : null
+    return artist ? coverThumb(root()?.artistPictures[artistName(artist.label)] ?? null, 144) : null
   }
   // "All albums" and "All artists" (the owner, 2026-12-17: the library's first row in Albums and
   // Artists): the whole view as a grid, of covers (a tile opens its album, as "Go to album") or of
@@ -187,7 +187,7 @@
   const artistTiles = (): ArtistTile[] =>
     (treeRows.value.data as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
       .filter((row) => row.depth === 0 && row.kind === "album")
-      .map((row) => ({ key: row.key, name: row.label || "—", picture: coverSrc(root()?.artistPictures[artistName(row.label)] ?? null) ?? coverSrc(row.cover ?? null), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
+      .map((row) => ({ key: row.key, name: row.label || "—", picture: coverThumb(root()?.artistPictures[artistName(row.label)] ?? null, 208) ?? coverThumb(row.cover ?? null, 208), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
   const openAlbumTile = (album: { discs: { tracks: Track[] }[] }) => {
     const first = album.discs[0]?.tracks[0]
     if (first) goToGroup(first.id, "album")
@@ -392,7 +392,7 @@
                   </td>
                   <!-- Its cover (2026-11-25), else an empty frame of its size, so the titles line up. -->
                   <td class="entry-cover-cell">
-                    <img :if="coverSrc(entry.cover ?? null)" class="entry-cover" :src="coverSrc(entry.cover ?? null)" alt="" draggable="false" />
+                    <img :if="coverThumb(entry.cover ?? null, 32)" class="entry-cover" :src="coverThumb(entry.cover ?? null, 32)" alt="" draggable="false" />
                     <span :else class="entry-cover entry-frame" aria-hidden="true"></span>
                   </td>
                   <td>
@@ -420,7 +420,7 @@
       <div :elseif="wholeGrid() === 'albums'" class="tiles">
         <button :each="album in albums()" :key="album.key" type="button" class="tile" @click="openAlbumTile(album)">
           <span class="tile-cover">
-            <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" alt="" loading="lazy" draggable="false" />
+            <img :if="coverThumb(album.coverDataUrl, 208)" :src="coverThumb(album.coverDataUrl, 208)" alt="" loading="lazy" draggable="false" />
             <span :else class="no-cover" aria-hidden="true"><span class="band"><Stripes variant="band" /></span></span>
           </span>
           <span class="tile-title">{{ album.title }}</span>
@@ -443,7 +443,7 @@
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="near(at) ? null : `height: ${boxHeight(album)}px`">
       <article :if="near(at)" class="album">
         <div class="cover" :draggable="phone ? null : 'true'" @dragstart="dragSongs($event, albumMenuFor(album))">
-          <img :if="coverSrc(album.coverDataUrl)" :src="coverSrc(album.coverDataUrl)" :alt="t('album.coverOf', { title: album.title })" draggable="false" />
+          <img :if="coverThumb(album.coverDataUrl, 144)" :src="coverThumb(album.coverDataUrl, 144)" :alt="t('album.coverOf', { title: album.title })" draggable="false" />
           <div :else class="no-cover" aria-hidden="true">
             <span class="band"><Stripes variant="band" /></span>
           </div>
@@ -623,6 +623,8 @@
   /* All albums, all artists: a grid of tiles, each a cover (a circle for an artist) as wide as its
      column, the name and a muted line under it. A tile out of view is not laid out. */
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--mm-space-5) var(--mm-space-4); padding-top: var(--mm-space-2); }
+  /* On a phone, three across, as Colibrí's (the owner, 2026-12-18). */
+  @media (max-width: 720px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mm-space-4) var(--mm-space-3); } }
   .tile { display: grid; align-content: start; gap: var(--mm-space-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 13rem; }
   .tile:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 3px; border-radius: var(--mm-radius-key); }
   .tile-cover { display: block; aspect-ratio: 1; overflow: hidden; margin-bottom: var(--mm-space-1); border-radius: var(--mm-radius-key); background: var(--mm-display-bezel); box-shadow: var(--mm-shadow-md); }

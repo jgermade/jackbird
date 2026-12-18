@@ -33,7 +33,7 @@
   const { allFacts, trackFacts } = await import("../helpers/track-facts")
   const { calculateBpm, canChange, closeSelection, confirmField, editor, inSharedMusic, saveEdits, selectTab, setCompilation, setCover, setField, setScope } = await import("../lib/editor")
   const { t, tn } = await import("../lib/i18n")
-  const { coverSrc } = await import("../lib/covers")
+  const { coverSrc, coverThumb } = await import("../lib/covers")
   const { can } = await import("../lib/account")
   const { loadSongExtras, songExtras } = await import("../lib/importing")
   const { applySuggestion, backToFamily, loadLayers, mine } = await import("../lib/mine")
@@ -403,7 +403,7 @@
 
     <div :elseif="ui.selectionTab === 'info'" class="info">
       <div :if="single()" class="one">
-        <img :if="coverSrc(single().metadata.coverDataUrl)" class="cover" :src="coverSrc(single().metadata.coverDataUrl)" :alt="t('album.coverOf', { title: single().name })" />
+        <img :if="coverThumb(single().metadata.coverDataUrl, 256)" class="cover" :src="coverThumb(single().metadata.coverDataUrl, 256)" :alt="t('album.coverOf', { title: single().name })" />
         <dl class="info-facts">
           <div :each="fact in facts(single())" :key="fact.label">
             <dt>{{ fact.label }}</dt>

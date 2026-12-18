@@ -488,6 +488,7 @@
   "preferences.spectrumLook": "Look",
   "preferences.spectrumLook.segments": "Segments",
   "preferences.spectrumLook.lines": "Fine lines",
+  "preferences.spectrumLook.solid": "Solid",
   "transition.title": "Between songs",
   "transition.label": "Between songs",
   "transition.normal": "Standard",
