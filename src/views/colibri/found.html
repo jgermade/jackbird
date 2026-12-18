@@ -13,7 +13,7 @@
   const { t, tn } = await import("../../lib/i18n")
   const { library } = await import("../../lib/library")
   const { chooseGroup, chooseResult, search, searchResults, SEARCH_LIMIT } = await import("../../lib/search")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
 
   // Read through functions: the results are boxed (see Opaque).
   const found = () => searchResults.value.data
@@ -37,14 +37,14 @@
   <div :each="section in sections()" :key="section.id" class="part">
     <span :if="section.groups.length > 0" class="mm-legend">{{ section.label }}</span>
     <div class="rows">
-      <NavRow :each="group in section.groups" :key="group.key" :label="group.title" :meta="groupSub(group)" :picture="coverSrc(group.cover) ?? ''"
+      <NavRow :each="group in section.groups" :key="group.key" :label="group.title" :meta="groupSub(group)" :picture="coverThumb(group.cover, 48) ?? ''"
               :icon="group.kind === 'artist' ? ICONS.artist : ICONS.album" :round="group.kind === 'artist'" @choose="show(() => chooseGroup(group.trackId, group.kind))" />
     </div>
   </div>
   <div :if="found().results.length > 0" class="part">
     <span class="mm-legend">{{ t("search.songs") }}</span>
     <div class="rows">
-      <QueueRow :each="result in found().results" :key="result.id" :title="result.title" :sub="resultSub(result)" :length="result.duration" :cover="coverSrc(result.cover) ?? ''"
+      <QueueRow :each="result in found().results" :key="result.id" :title="result.title" :sub="resultSub(result)" :length="result.duration" :cover="coverThumb(result.cover, 40) ?? ''"
                 @play="show(() => chooseResult(result.id))" />
     </div>
   </div>

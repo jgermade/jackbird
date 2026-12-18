@@ -169,6 +169,72 @@ export function coverSrc(value: string | null | undefined): string | null {
   return found.url;
 }
 
+/** The small pictures made from the covers (`coverThumb`), by name and side in pixels: the blob URL, or its making. */
+const thumbs = new Map<string, string | Promise<void>>();
+let bumping = 0;
+/** Many small pictures come in together: one redraw for them, at the next frame. */
+const bumpSoon = (): void => {
+  if (bumping) return;
+  bumping = requestAnimationFrame(() => {
+    bumping = 0;
+    covers.version += 1;
+  });
+};
+
+/** A kept picture cut square at its middle and drawn `side` pixels wide; null when it is no larger, or cannot be. */
+async function makeThumb(name: string, side: number): Promise<string | null> {
+  const found = kept.get(name);
+  if (!found) return null;
+  try {
+    // Decoded off the page's thread; drawn small once, so a list's rows never decode the whole.
+    const bitmap = await createImageBitmap(new Blob([found.data as Uint8Array<ArrayBuffer>], { type: found.mime }));
+    const whole = Math.min(bitmap.width, bitmap.height);
+    if (whole <= side * 1.25) {
+      bitmap.close();
+      return null;
+    }
+    const canvas = new OffscreenCanvas(side, side);
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(bitmap, (bitmap.width - whole) / 2, (bitmap.height - whole) / 2, whole, whole, 0, 0, side, side);
+    bitmap.close();
+    const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What an <img> shows for a cover drawn `size` CSS pixels wide (a row's, a player's): a picture
+ * made that small (for the screen's density, square), not the whole one the file holds, often
+ * ten times wider and decoded whole for each row that shows it (the owner, 2026-12-18). Null
+ * while it is being made (the row shows its initial, as with no cover), then the small picture;
+ * the whole one where it is no larger or where it cannot be made. Reads `covers.version`, as
+ * `coverSrc` does.
+ */
+export function coverThumb(value: string | null | undefined, size: number): string | null {
+  const whole = coverSrc(value);
+  const name = refName(value);
+  if (!whole || !name || typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") return whole;
+  const density = Math.min(3, Math.max(1, globalThis.devicePixelRatio || 1));
+  const side = Math.ceil((size * density) / 16) * 16;
+  const key = `${name}@${side}`;
+  const made = thumbs.get(key);
+  if (typeof made === "string") return made;
+  if (!made) {
+    thumbs.set(
+      key,
+      makeThumb(name, side).then((url) => {
+        thumbs.set(key, url ?? whole);
+        bumpSoon();
+      })
+    );
+  }
+  return null;
+}
+
 /** A cover as a data URL, for what takes a picture whole (a tag to write); null when it cannot be had. */
 export async function coverDataUrl(value: string | null): Promise<string | null> {
   const name = refName(value);

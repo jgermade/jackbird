@@ -16,10 +16,14 @@
   const { library } = await import("../../lib/library")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
+  const { rowPixels } = await import("../../helpers/density")
+  // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue and the phone's),
+  // each 3.5rem: `--queue-row-height` in the stylesheet, in pixels here.
+  const queuePx = (): number => rowPixels(3.5, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)"))
   const { playback } = await import("../../lib/playback")
   const { isEmbed } = await import("../../lib/platform")
   const { next, nowPlaying, playAt, previous, queueEntries, readSpectrum, togglePlay } = await import("../../lib/player")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
 
@@ -60,17 +64,19 @@
 </script>
 
 <section class="colibri-compact" :class.window="compact.mode === 'window'" :aria-label="t('compact.label')" @pointerdown="dragWindow($event)">
-  <MiniPlayer :title="current?.title ?? ''" :artist="playback.error || (current?.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
+  <MiniPlayer :title="current?.title ?? ''" :artist="playback.error || (current?.artist ?? '')" :cover="coverThumb(playing?.cover, 48) ?? ''" :playing="playback.playing"
               :progress="playback.duration > 0 ? playback.position / playback.duration : 0" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" :liked="liked()"
               :listed="compact.list" :back="back" :onTop="compact.mode === 'window' ? compact.onTop : null" :labels="LABELS"
               @open="goBack()" @toggle="togglePlay()" @previous="previous()" @next="next()" @like="like()"
               @queue="setCompactList(!compact.list)" @back="goBack()" @onTop="setOnTop(!compact.onTop)">
     <template :slot.played>
-      <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
+      <div class="rows windowed"><QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" /></div>
     </template>
     <div class="rows" data-no-drag>
-      <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
-      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" @play="playAt(entry.index)" />
+      <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
+    </div>
+    <div class="rows windowed" data-no-drag>
+      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
     </div>
   </MiniPlayer>
 </section>
@@ -78,4 +84,8 @@
 <style scoped>
   .colibri-compact { height: 100%; min-height: 0; background: var(--mm-ground); }
   .rows { display: grid; gap: var(--mm-space-1); }
+  /* Drawn a window at a time: every row one height, no gap (the window's arithmetic is rows of
+     `queuePx`). */
+  .windowed { gap: 0; --queue-row-height: 3.5rem; }
+  @supports (width: round(1rem, 2px)) { .windowed { --queue-row-height: round(3.5rem, 2px); } }
 </style>
