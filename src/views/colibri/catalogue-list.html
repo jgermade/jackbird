@@ -397,6 +397,9 @@
     border-bottom: var(--mm-border-width) solid var(--mm-border);
     background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground);
   }
+  /* Out to the page's edges by its margins: `.page > *`'s max-width (the list's width) cut it short
+     at the right by the page's padding. */
+  .page > .levels { max-width: none; }
   /* An open level: its ‹ (the way back), each a step further in, then its row (to the sheet). */
   .level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-1); padding-left: calc(var(--at) * var(--mm-space-3)); }
   .back { display: grid; place-items: center; width: var(--mm-control-md); height: var(--mm-control-md); padding: 0; border: 0; border-radius: var(--mm-radius-md); background: transparent; color: var(--mm-accent); cursor: pointer; }
