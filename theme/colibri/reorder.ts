@@ -43,11 +43,15 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
   const rows = [...list.children].map(rowOf).filter((one): one is HTMLElement => one !== null)
   const from = rows.indexOf(row)
   if (from < 0) return
+  // A list drawn a window at a time (jq79's `:window`) stands a spacer for the rows above it not
+  // drawn: they count, so `moved` names places in the whole list.
+  const first = list.firstElementChild as HTMLElement | null
   event.preventDefault()
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   const boxes = rows.map((one) => one.getBoundingClientRect())
   // How far the others slide to make room: the lifted row's place, its height and the gap after.
   const room = rows.length > 1 ? Math.abs(boxes[from === 0 ? 1 : from].top - boxes[from === 0 ? 0 : from - 1].top) : boxes[from].height
+  const skipped = first && !rowOf(first) && first.getAttribute("aria-hidden") === "true" && room > 0 ? Math.round(first.offsetHeight / room) : 0
   const scroller = scrollParent(list)
   const startScroll = scroller?.scrollTop ?? 0
   const startY = event.clientY
@@ -109,7 +113,7 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
     }
     row.classList.remove("lifted")
     for (const name of ["position", "zIndex", "boxShadow", "background", "borderRadius"] as const) row.style[name] = ""
-    if (drop && to !== from) moved(from, to)
+    if (drop && to !== from) moved(from + skipped, to + skipped)
   }
   const up = () => end(true)
   const cancel = () => end(false)

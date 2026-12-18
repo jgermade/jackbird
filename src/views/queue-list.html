@@ -23,7 +23,7 @@
   const Stripes = await import("../../theme/default/components/stripes.html")
 
   const { t } = await import("../lib/i18n")
-  const { coverSrc } = await import("../lib/covers")
+  const { coverThumb } = await import("../lib/covers")
   const { playback } = await import("../lib/playback")
   const { markInQueue, moveInQueue, playAt, queueEntries, readRowSpectrum, removeFromQueue } = await import("../lib/player")
   const { ui } = await import("../lib/ui")
@@ -272,7 +272,7 @@
             <svg viewBox="0 0 10 16" fill="currentColor"><circle cx="3" cy="3" r="1.2" /><circle cx="7" cy="3" r="1.2" /><circle cx="3" cy="8" r="1.2" /><circle cx="7" cy="8" r="1.2" /><circle cx="3" cy="13" r="1.2" /><circle cx="7" cy="13" r="1.2" /></svg>
           </span>
           <span class="art" aria-hidden="true">
-            <img :if="coverSrc(entry.cover)" :src="coverSrc(entry.cover)" alt="" />
+            <img :if="coverThumb(entry.cover, 48)" :src="coverThumb(entry.cover, 48)" alt="" />
             <span :else class="no-cover"><span class="band"><Stripes variant="band" /></span></span>
           </span>
           <span class="text">

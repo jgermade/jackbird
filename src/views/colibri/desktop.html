@@ -35,9 +35,13 @@
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
+  const { rowPixels } = await import("../../helpers/density")
+  // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue and the phone's),
+  // each 3.5rem: `--queue-row-height` in the stylesheet, in pixels here.
+  const queuePx = (): number => rowPixels(3.5, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)"))
   const { activeRoot, clearSelection } = await import("../../lib/workspace")
   const { SESSION_KEYS, STORAGE_KEYS, readSession, readStored, writeSession, writeStored } = await import("../../lib/storage")
   const { parseViewState } = await import("../../helpers/session")
@@ -372,12 +376,12 @@
     <div class="panel-body">
       <div :if="side === 'queue'" class="queue">
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
-        <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
+        <div :if="played.length > 0" class="upcoming windowed"><QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" /></div>
         <span :if="playing" class="mm-legend">{{ t("colibri.nowPlaying") }}</span>
-        <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
+        <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
         <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
-        <div class="upcoming">
-          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''"
+        <div class="upcoming windowed">
+          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                     :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
         </div>
         <p :if="entries.length === 0" class="empty">{{ t("colibri.queueEmpty") }}</p>
@@ -403,7 +407,7 @@
   </aside>
 
   <div class="bar">
-    <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverSrc(playing?.cover) ?? ''"
+    <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverThumb(playing?.cover, 48) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
                :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
                :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)"
@@ -479,6 +483,10 @@
   .panel-body { min-height: 0; padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px)) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; }
   .queue, .upcoming { display: grid; gap: var(--mm-space-1); }
   .queue > .mm-legend { margin: var(--mm-space-3) 0 var(--mm-space-1); }
+  /* Drawn a window at a time: every row one height, no gap (the window's arithmetic is rows of
+     `queuePx`). */
+  .windowed { gap: 0; --queue-row-height: 3.5rem; }
+  @supports (width: round(1rem, 2px)) { .windowed { --queue-row-height: round(3.5rem, 2px); } }
   .empty { margin: var(--mm-space-4) 0; color: var(--mm-fg-muted); }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--mm-space-2) var(--mm-space-3); margin: var(--mm-space-2) 0; }
   .words { margin: var(--mm-space-2) 0; white-space: pre-line; line-height: 1.6; color: var(--mm-fg); }

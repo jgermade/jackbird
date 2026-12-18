@@ -26,7 +26,7 @@
   const { ICONS } = await import("../../../theme/colibri/icons")
 
   const { t, tn } = await import("../../lib/i18n")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
   const { playback } = await import("../../lib/playback")
   const { nowPlaying, readRowSpectrum } = await import("../../lib/player")
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
@@ -176,8 +176,8 @@
   }
   // An artist's page (T3, step 2): the scope is an artist's group. Their picture, else a mosaic of
   // their albums' covers; what jackbird knows of them: albums, songs, years, genres.
-  const pictureOf = (name: string): string => coverSrc(root()?.artistPictures[artistName(name)] ?? null) ?? ""
-  const coversOf = (): string[] => [...new Set(albums().map((album) => coverSrc(album.coverDataUrl) ?? "").filter(Boolean))].slice(0, 4)
+  const pictureOf = (name: string): string => coverThumb(root()?.artistPictures[artistName(name)] ?? null, 208) ?? ""
+  const coversOf = (): string[] => [...new Set(albums().map((album) => coverThumb(album.coverDataUrl, 144) ?? "").filter(Boolean))].slice(0, 4)
   const factsOf = (): string[] => {
     const all = albums()
     const years = all.map((album) => parseInt(album.year, 10)).filter((year) => year > 0)
@@ -255,7 +255,7 @@
   const artistTiles = (): ArtistTile[] =>
     (rows() as unknown as { key: string; kind: string; label: string; depth: number; meta?: string; cover?: string }[])
       .filter((row) => row.depth === 0 && row.kind === "album")
-      .map((row) => ({ key: row.key, name: row.label || "—", picture: pictureOf(row.label) || (coverSrc(row.cover ?? null) ?? ""), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
+      .map((row) => ({ key: row.key, name: row.label || "—", picture: pictureOf(row.label) || (coverThumb(row.cover ?? null, 208) ?? ""), meta: /^\d+$/.test(row.meta ?? "") ? tn("tracks.count", Number(row.meta)) : (row.meta ?? "") }))
   const openArtist = (tile: ArtistTile) => (phone ? setCurrentRow(tile.key) : followRow(tile.key))
   const gridShown = (): boolean => (grid && gridable()) || artistsWhole()
   // One album shown: its own ▶ plays what Play all would (the owner, 2026-12-17), so the line's goes.
@@ -271,7 +271,8 @@
   // A tile at least 9rem wide, as Deck's grid (album-sheet.html's `.tiles`; the owner, 2026-12-17:
   // "haz que se vean igual en los dos, como se ve en Deck": Colibrí's 9.5rem made a column fewer).
   const TILE_LEAST = 9
-  const columns = (): number => Math.max(2, Math.floor((gridWidth + gapPx) / (TILE_LEAST * rootPx() + gapPx)))
+  // On a phone, three across (the owner, 2026-12-18: "en mobile, pasa de 2 a 3 columnas").
+  const columns = (): number => (phone ? 3 : Math.max(2, Math.floor((gridWidth + gapPx) / (TILE_LEAST * rootPx() + gapPx))))
   const gridRowPx = (): number => {
     const across = columns()
     const tile = tileHeight || (gridWidth - gapPx * (across - 1)) / across + 3.25 * rootPx()
@@ -456,7 +457,7 @@
     <!-- The whole list as a grid: a row of tiles at a time. -->
     <div :elseif="gridShown()" class="grid">
       <div :each="row in gridRows()" :key="row.key" :window="gridRowPx()" class="grid-row" :style="`grid-template-columns: repeat(${columns()}, minmax(0, 1fr)); height: ${gridRowPx()}px`">
-        <AlbumTile :each="album in row.albums" :key="album.key" :title="album.title" :artist="album.artist || t('album.unknownArtist')" :cover="coverSrc(album.coverDataUrl) ?? ''"
+        <AlbumTile :each="album in row.albums" :key="album.key" :title="album.title" :artist="album.artist || t('album.unknownArtist')" :cover="coverThumb(album.coverDataUrl, 208) ?? ''"
                    :meta="album.year" :playLabel="t('lists.playLabel', { name: album.title })" @open="openAlbum(album)" @play="playTrackIds(idsOf(album), album.title)" />
       </div>
     </div>
@@ -495,7 +496,7 @@
       <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="windowed.near(at) ? null : `height: ${windowed.boxHeight(album)}px`">
         <article :if="windowed.near(at)" class="album" :class.corner="phone" :aria-label="album.title">
-          <span class="cover"><Cover :src="coverSrc(album.coverDataUrl) ?? ''" :name="album.title" size="fill" /></span>
+          <span class="cover"><Cover :src="coverThumb(album.coverDataUrl, 160) ?? ''" :name="album.title" size="fill" /></span>
           <div class="who">
             <h3>{{ album.title }}</h3>
             <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>

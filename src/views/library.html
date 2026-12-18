@@ -19,7 +19,7 @@
   const { viewShown } = await import("../helpers/shown-views")
   type LibraryView = Parameters<typeof viewShown>[0]
   const ViewGlyph = await import("../components/view-glyph.html")
-  const { coverSrc } = await import("../lib/covers")
+  const { coverThumb } = await import("../lib/covers")
   // Whether the stylesheet rounds the rows' heights to whole pixels (tokens.css).
   const ROUNDS: boolean = typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)")
   const { preferences } = await import("../lib/preferences")
@@ -103,7 +103,7 @@
   // "Artist - Album", an album's artist or year. A track's row ends with its menu alone (the owner,
   // 2026-11-16); a group's meta shows where it has no line under its name. A cover goes in place of
   // the glyph once its picture is in (lib/covers.ts).
-  const rowCover = (row: Row): string | null => (row.cover ? coverSrc(row.cover) : null)
+  const rowCover = (row: Row): string | null => (row.cover ? coverThumb(row.cover, 48) : null)
   const rowSub = (row: Row): string => row.sub ?? ""
   const rowMeta = (row: Row): string => (row.missing ? (row.meta ?? "") : row.kind === "track" || row.sub ? "" : (row.meta ?? ""))
   // Nothing listed: still loading (no tab in front yet, or its folder still read), or truly empty.

@@ -145,7 +145,8 @@
     const bar = top + at.offsetHeight + foot + (parseFloat(style.paddingBottom) || 0)
     const box = root.getBoundingClientRect()
     const high = box.height
-    const u0 = at.getBoundingClientRect().top - box.top
+    // Where the song would be were it not held at the queue's edge (sticky): its place in the list.
+    const u0 = scrolls ? list.getBoundingClientRect().top - box.top + songAt() - list.scrollTop : at.getBoundingClientRect().top - box.top
     const q0 = scrolls ? list.scrollTop : 0
     const most = u0 + q0 // the song's offset with every played song in view
     const way = high - bar + top - u0 // how far the song travels to its place
@@ -285,13 +286,15 @@
     return Math.round(Math.min(played.offsetHeight, pad + 1.6 * rem))
   }
   let peek = 0
+  // The song's place in the list, under the played ones (not where `sticky` holds it).
+  const songAt = (): number => ($self(".list > .played") as HTMLElement | null)?.offsetHeight ?? 0
   const toSong = () => {
     const root = $self(".phone-player") as HTMLElement | null
     const list = $self(".list") as HTMLElement | null
     const at = $self(".song") as HTMLElement | null
     peek = shown === "queue" ? peekOf() : 0
     root?.style.setProperty("--phone-peek-now", `${peek}px`)
-    if (list && at && shown === "queue") list.scrollTop = at.offsetTop - list.offsetTop - peek
+    if (list && at && shown === "queue") list.scrollTop = songAt() - peek
   }
   const go = async (next: View) => {
     if (next !== "bar" && next !== "queue" && next !== "details") next = "bar"
@@ -318,9 +321,10 @@
     // A pull that closed it already brought it here.
     if (landed) {
       landed = false
+      hold()
       return
     }
-    if (still()) return
+    if (still()) return hold()
     for (const opened of $$self(".played, .queue, .details, .actions")) {
       ;(opened as HTMLElement).animate({ opacity: [0, 1] }, { ...GLIDE, delay: 100, fill: "backwards" })
     }
@@ -347,7 +351,7 @@
       return
     }
     // The panel grows or shrinks from its bottom edge: what is at its top rides with it.
-    root.animate({ height: [`${fromHeight}px`, `${toHeight}px`] }, GLIDE)
+    root.animate({ height: [`${fromHeight}px`, `${toHeight}px`] }, GLIDE).finished.then(hold, () => {})
   }
   $: go(view)
 
@@ -359,21 +363,36 @@
     const now = root.getBoundingClientRect().height
     const was = tall
     tall = now
-    if (!was || Math.abs(now - was) < 1 || still() || root.getAnimations().length) return
-    root.animate({ height: [`${was}px`, `${now}px`] }, GLIDE)
+    if (!was || Math.abs(now - was) < 1 || still() || moving(root)) return hold()
+    root.animate({ height: [`${was}px`, `${now}px`] }, GLIDE).finished.then(hold, () => {})
   })
   const watch = () => {
     seen.disconnect()
-    for (const part of $$self(".song, .played, .queue, .details-in, .actions")) seen.observe(part as Element)
+    for (const part of $$self(".song, .played, .queue, .details-in, .actions, .tools")) seen.observe(part as Element)
+  }
+
+  // The room the player takes in the page is the bar's, whatever its view (the owner, 2026-12-18:
+  // the queue opened slowly): the slot holds the bar's height, measured while the bar shows and
+  // still, and the panel, anchored at its bottom, grows up over what is above it. Before, the panel
+  // grew in the page's flow, and every frame of its glide laid out again all that shared the
+  // screen with it (the library's panes, a step shorter each frame).
+  const moving = (root: HTMLElement): boolean => root.getAnimations().some((one) => !(one instanceof CSSAnimation))
+  const hold = () => {
+    const root = $self(".phone-player") as HTMLElement | null
+    const slot = $self(".phone-slot") as HTMLElement | null
+    if (!root || !slot || shown !== "bar" || dragging || root.style.height || moving(root)) return
+    slot.style.height = `${root.offsetHeight}px`
+    slot.classList.add("held")
   }
   requestAnimationFrame(() => {
     watch()
+    hold()
     ;($self(".phone-player") as HTMLElement | null)?.addEventListener("click", swallow, true)
   })
   $destroyed(() => seen.disconnect())
 </script>
 
-<div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
+<div class="phone-slot"><div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
   <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
           :aria-expanded="shown === 'queue' ? 'true' : 'false'" @click="grip()"><i></i></button>
   <div class="list">
@@ -403,9 +422,12 @@
     <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="48" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
     <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
   </div>
-</div>
+</div></div>
 
 <style scoped>
+  /* Its room in the page: the bar's (`hold`), the panel over it, anchored at its bottom. */
+  .phone-slot { position: relative; display: grid; align-items: end; }
+  .phone-slot.held > .phone-player { position: absolute; left: 0; right: 0; bottom: 0; }
   .phone-player {
     position: relative;
     /* In a box taller than it, it sits at the bottom. */
@@ -434,8 +456,9 @@
   }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
-  .view-queue { background: var(--mm-surface); }
-  .view-details { background: var(--mm-surface); }
+  /* Open, it is opaque: no blur to work out under it on every frame of its glide. */
+  .view-queue { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .view-details { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
   /* The grip: the line that says it can be pulled. */
   .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
@@ -461,6 +484,9 @@
     row-gap: var(--mm-space-1);
     touch-action: none;
   }
+  /* In the queue, the song held at the list's top as the next songs scroll up under it (the owner,
+     2026-12-18: "haría sticky la pista en curso", "fijarla arriba"), on the panel's own ground. */
+  .view-queue .song { position: sticky; z-index: 1; top: 0; background: var(--mm-surface); box-shadow: 0 0 0 var(--mm-space-2) var(--mm-surface); }
   .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }

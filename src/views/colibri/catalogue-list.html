@@ -34,7 +34,7 @@
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { addTarget, openImport } = await import("../../lib/importing")
   const { ui } = await import("../../lib/ui")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
   const { activeRoot, detailCrumbs, enterLevel, followRow, leaveLevel, playFromTree, setCurrentRow, setView, showWhole, toggleFolder, treeLevels, treeRows } = await import("../../lib/workspace")
   const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../../helpers/levels")
   const { Opaque } = await import("../../lib/opaque")
@@ -65,9 +65,9 @@
   // it its albums, in Playlists a list, a song a note; else a folder (open while open).
   const artistPicture = (row: Row): string => {
     const pictures = (shown() as { artistPictures?: Record<string, string> } | null)?.artistPictures
-    return row.round ? (coverSrc(pictures?.[artistName(row.label)]) ?? "") : ""
+    return row.round ? (coverThumb(pictures?.[artistName(row.label)], 48) ?? "") : ""
   }
-  const navPicture = (row: Row): string => (row.cover ? (coverSrc(row.cover) ?? "") : artistPicture(row))
+  const navPicture = (row: Row): string => (row.cover ? (coverThumb(row.cover, 48) ?? "") : artistPicture(row))
   const navIcon = (row: Row): string => {
     if (navPicture(row)) return ""
     if (row.liked) return ICONS.heart

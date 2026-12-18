@@ -11,7 +11,7 @@
   const Stripes = await import("../../theme/default/components/stripes.html")
 
   const { t } = await import("../lib/i18n")
-  const { coverSrc } = await import("../lib/covers")
+  const { coverThumb } = await import("../lib/covers")
   const { preferences } = await import("../lib/preferences")
   const { ui } = await import("../lib/ui")
   const { activeRoot, revealTrack } = await import("../lib/workspace")
@@ -53,7 +53,7 @@
     <div :if="track()" class="body">
       <header class="hero">
         <div class="cover">
-          <img :if="coverSrc(track().metadata.coverDataUrl)" :src="coverSrc(track().metadata.coverDataUrl)" :alt="t('album.coverOf', { title: track().metadata.album || track().name })" />
+          <img :if="coverThumb(track().metadata.coverDataUrl, 256)" :src="coverThumb(track().metadata.coverDataUrl, 256)" :alt="t('album.coverOf', { title: track().metadata.album || track().name })" />
           <div :else class="no-cover" aria-hidden="true"><span class="band"><Stripes variant="band" /></span></div>
         </div>
         <div class="who">

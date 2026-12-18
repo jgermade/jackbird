@@ -13,6 +13,8 @@
   // keyboard's way to move it, as Deck's queue). Without `gripLabel` there is no grip (a song that is not
   // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed; the one playing (`current`) has its title in the orange.
   //
+  // A list drawn a window at a time sets `--queue-row-height` around its rows: each is that tall.
+  //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
@@ -70,6 +72,10 @@
     align-items: center;
     gap: var(--mm-space-3);
     min-height: var(--mm-row);
+    /* One height for every row where a list draws them a window at a time (jq79's `:window`): the
+       list sets `--queue-row-height`, in step with the pixels it gives `:window`. */
+    height: var(--queue-row-height, auto);
+    box-sizing: border-box;
     padding: var(--mm-space-1) 0;
     border-radius: var(--mm-radius-md);
     color: var(--mm-fg);

@@ -28,12 +28,13 @@
   const { library } = await import("../../lib/library")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
+  const { rowPixels } = await import("../../helpers/density")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, shuffleQueue, togglePlay } = await import("../../lib/player")
-  const { coverSrc } = await import("../../lib/covers")
+  const { coverThumb } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
   const { locatePlaying } = await import("../../lib/ipod-info")
@@ -53,6 +54,12 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
+  // The queue's rows drawn a window at a time (jq79's `:window`, as Deck's queue: the owner's has
+  // 2,300 songs, and every row drawn at once held the queue's opening for a second), each one
+  // height: QUEUE_ROW rem, `--queue-row-height` in the stylesheet, in pixels here.
+  const QUEUE_ROW = 3.5
+  const rootPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const queuePx = (): number => rowPixels(QUEUE_ROW, rootPx(), typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)"))
   // The panes, with a catalogue open: the list's own top (the logo, the catalogue picker,
   // Preferences: catalogue-list.html's `top`) in place of a screen header.
   $: panes = !!active
@@ -174,14 +181,14 @@
 
   <div class="foot">
     <div :if="view === 'bar'" class="selection"><SelectionBar /></div>
-    <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
+    <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverThumb(playing?.cover, 48) ?? ''" :playing="playback.playing"
                  :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" place="edge" :view="view" :labels="LABELS"
                  :liked="liked()" :searching="searching" @like="like()" @search="toggleSearch()"
                  @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
       <template :slot.played>
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
-        <div class="rows">
-          <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
+        <div class="rows windowed">
+          <QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" />
         </div>
       </template>
       <div class="queue-head">
@@ -191,8 +198,8 @@
           <QueueMenu />
         </span>
       </div>
-      <div class="rows">
-        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''"
+      <div class="rows windowed">
+        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>
@@ -270,6 +277,10 @@
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }
   .rows { display: grid; gap: var(--mm-space-1); }
+  /* Drawn a window at a time: every row one height, no gap (the window's arithmetic is rows of
+     `queuePx`). */
+  .rows.windowed { gap: 0; --queue-row-height: 3.5rem; }
+  @supports (width: round(1rem, 2px)) { .rows.windowed { --queue-row-height: round(3.5rem, 2px); } }
   .queue-keys { display: inline-flex; align-items: center; gap: var(--mm-space-1); }
   .queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 var(--mm-space-1); }
   .details-head { display: flex; justify-content: flex-end; }
