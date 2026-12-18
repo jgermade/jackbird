@@ -1,0 +1,13 @@
+[package]
+name = "jackbird-pattern"
+description = "jackbird's naming patterns: %field%, %a | b% (the first with a value) and ( ) groups left out when a field in them has none"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

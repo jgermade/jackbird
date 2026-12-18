@@ -29,9 +29,9 @@ pub enum LibraryView {
     Files,
     /// Its playlists.
     Playlists,
-    /// By artist.
-    Artists,
-    /// By album artist, then album.
+    /// By album artist, then album. (A view by artist alone, "artists", is no more: the owner,
+    /// 2026-12-17, "el modo sólo Artistas no hace falta"; kept as it, it opens this one.)
+    #[serde(alias = "artists")]
     AlbumsByArtist,
     /// By album.
     Albums,

@@ -1607,7 +1607,7 @@ extension MenuActPatterns on MenuAct {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( MenuAct_Pane value)?  pane,TResult Function( MenuAct_Revealed value)?  revealed,TResult Function( MenuAct_CopyAsked value)?  copyAsked,TResult Function( MenuAct_SendToIpod value)?  sendToIpod,TResult Function( MenuAct_RemoveFromIpod value)?  removeFromIpod,TResult Function( MenuAct_ArtistPicture value)?  artistPicture,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( MenuAct_Pane value)?  pane,TResult Function( MenuAct_Revealed value)?  revealed,TResult Function( MenuAct_CopyAsked value)?  copyAsked,TResult Function( MenuAct_SendToIpod value)?  sendToIpod,TResult Function( MenuAct_RemoveFromIpod value)?  removeFromIpod,TResult Function( MenuAct_ArtistPicture value)?  artistPicture,TResult Function( MenuAct_Adopt value)?  adopt,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case MenuAct_Pane() when pane != null:
@@ -1616,7 +1616,8 @@ return revealed(_that);case MenuAct_CopyAsked() when copyAsked != null:
 return copyAsked(_that);case MenuAct_SendToIpod() when sendToIpod != null:
 return sendToIpod(_that);case MenuAct_RemoveFromIpod() when removeFromIpod != null:
 return removeFromIpod(_that);case MenuAct_ArtistPicture() when artistPicture != null:
-return artistPicture(_that);case _:
+return artistPicture(_that);case MenuAct_Adopt() when adopt != null:
+return adopt(_that);case _:
   return orElse();
 
 }
@@ -1634,7 +1635,7 @@ return artistPicture(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( MenuAct_Pane value)  pane,required TResult Function( MenuAct_Revealed value)  revealed,required TResult Function( MenuAct_CopyAsked value)  copyAsked,required TResult Function( MenuAct_SendToIpod value)  sendToIpod,required TResult Function( MenuAct_RemoveFromIpod value)  removeFromIpod,required TResult Function( MenuAct_ArtistPicture value)  artistPicture,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( MenuAct_Pane value)  pane,required TResult Function( MenuAct_Revealed value)  revealed,required TResult Function( MenuAct_CopyAsked value)  copyAsked,required TResult Function( MenuAct_SendToIpod value)  sendToIpod,required TResult Function( MenuAct_RemoveFromIpod value)  removeFromIpod,required TResult Function( MenuAct_ArtistPicture value)  artistPicture,required TResult Function( MenuAct_Adopt value)  adopt,}){
 final _that = this;
 switch (_that) {
 case MenuAct_Pane():
@@ -1643,7 +1644,8 @@ return revealed(_that);case MenuAct_CopyAsked():
 return copyAsked(_that);case MenuAct_SendToIpod():
 return sendToIpod(_that);case MenuAct_RemoveFromIpod():
 return removeFromIpod(_that);case MenuAct_ArtistPicture():
-return artistPicture(_that);}
+return artistPicture(_that);case MenuAct_Adopt():
+return adopt(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -1657,7 +1659,7 @@ return artistPicture(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( MenuAct_Pane value)?  pane,TResult? Function( MenuAct_Revealed value)?  revealed,TResult? Function( MenuAct_CopyAsked value)?  copyAsked,TResult? Function( MenuAct_SendToIpod value)?  sendToIpod,TResult? Function( MenuAct_RemoveFromIpod value)?  removeFromIpod,TResult? Function( MenuAct_ArtistPicture value)?  artistPicture,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( MenuAct_Pane value)?  pane,TResult? Function( MenuAct_Revealed value)?  revealed,TResult? Function( MenuAct_CopyAsked value)?  copyAsked,TResult? Function( MenuAct_SendToIpod value)?  sendToIpod,TResult? Function( MenuAct_RemoveFromIpod value)?  removeFromIpod,TResult? Function( MenuAct_ArtistPicture value)?  artistPicture,TResult? Function( MenuAct_Adopt value)?  adopt,}){
 final _that = this;
 switch (_that) {
 case MenuAct_Pane() when pane != null:
@@ -1666,7 +1668,8 @@ return revealed(_that);case MenuAct_CopyAsked() when copyAsked != null:
 return copyAsked(_that);case MenuAct_SendToIpod() when sendToIpod != null:
 return sendToIpod(_that);case MenuAct_RemoveFromIpod() when removeFromIpod != null:
 return removeFromIpod(_that);case MenuAct_ArtistPicture() when artistPicture != null:
-return artistPicture(_that);case _:
+return artistPicture(_that);case MenuAct_Adopt() when adopt != null:
+return adopt(_that);case _:
   return null;
 
 }
@@ -1683,7 +1686,7 @@ return artistPicture(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( Pane pane)?  pane,TResult Function( String root,  String track)?  revealed,TResult Function()?  copyAsked,TResult Function( String root,  List<String> tracks)?  sendToIpod,TResult Function( String root,  List<String> tracks)?  removeFromIpod,TResult Function( String artist)?  artistPicture,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( Pane pane)?  pane,TResult Function( String root,  String track)?  revealed,TResult Function()?  copyAsked,TResult Function( String root,  List<String> tracks)?  sendToIpod,TResult Function( String root,  List<String> tracks)?  removeFromIpod,TResult Function( String artist)?  artistPicture,TResult Function( String root,  List<String> tracks)?  adopt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case MenuAct_Pane() when pane != null:
 return pane(_that.pane);case MenuAct_Revealed() when revealed != null:
@@ -1691,7 +1694,8 @@ return revealed(_that.root,_that.track);case MenuAct_CopyAsked() when copyAsked 
 return copyAsked();case MenuAct_SendToIpod() when sendToIpod != null:
 return sendToIpod(_that.root,_that.tracks);case MenuAct_RemoveFromIpod() when removeFromIpod != null:
 return removeFromIpod(_that.root,_that.tracks);case MenuAct_ArtistPicture() when artistPicture != null:
-return artistPicture(_that.artist);case _:
+return artistPicture(_that.artist);case MenuAct_Adopt() when adopt != null:
+return adopt(_that.root,_that.tracks);case _:
   return orElse();
 
 }
@@ -1709,7 +1713,7 @@ return artistPicture(_that.artist);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( Pane pane)  pane,required TResult Function( String root,  String track)  revealed,required TResult Function()  copyAsked,required TResult Function( String root,  List<String> tracks)  sendToIpod,required TResult Function( String root,  List<String> tracks)  removeFromIpod,required TResult Function( String artist)  artistPicture,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( Pane pane)  pane,required TResult Function( String root,  String track)  revealed,required TResult Function()  copyAsked,required TResult Function( String root,  List<String> tracks)  sendToIpod,required TResult Function( String root,  List<String> tracks)  removeFromIpod,required TResult Function( String artist)  artistPicture,required TResult Function( String root,  List<String> tracks)  adopt,}) {final _that = this;
 switch (_that) {
 case MenuAct_Pane():
 return pane(_that.pane);case MenuAct_Revealed():
@@ -1717,7 +1721,8 @@ return revealed(_that.root,_that.track);case MenuAct_CopyAsked():
 return copyAsked();case MenuAct_SendToIpod():
 return sendToIpod(_that.root,_that.tracks);case MenuAct_RemoveFromIpod():
 return removeFromIpod(_that.root,_that.tracks);case MenuAct_ArtistPicture():
-return artistPicture(_that.artist);}
+return artistPicture(_that.artist);case MenuAct_Adopt():
+return adopt(_that.root,_that.tracks);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1731,7 +1736,7 @@ return artistPicture(_that.artist);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( Pane pane)?  pane,TResult? Function( String root,  String track)?  revealed,TResult? Function()?  copyAsked,TResult? Function( String root,  List<String> tracks)?  sendToIpod,TResult? Function( String root,  List<String> tracks)?  removeFromIpod,TResult? Function( String artist)?  artistPicture,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( Pane pane)?  pane,TResult? Function( String root,  String track)?  revealed,TResult? Function()?  copyAsked,TResult? Function( String root,  List<String> tracks)?  sendToIpod,TResult? Function( String root,  List<String> tracks)?  removeFromIpod,TResult? Function( String artist)?  artistPicture,TResult? Function( String root,  List<String> tracks)?  adopt,}) {final _that = this;
 switch (_that) {
 case MenuAct_Pane() when pane != null:
 return pane(_that.pane);case MenuAct_Revealed() when revealed != null:
@@ -1739,7 +1744,8 @@ return revealed(_that.root,_that.track);case MenuAct_CopyAsked() when copyAsked 
 return copyAsked();case MenuAct_SendToIpod() when sendToIpod != null:
 return sendToIpod(_that.root,_that.tracks);case MenuAct_RemoveFromIpod() when removeFromIpod != null:
 return removeFromIpod(_that.root,_that.tracks);case MenuAct_ArtistPicture() when artistPicture != null:
-return artistPicture(_that.artist);case _:
+return artistPicture(_that.artist);case MenuAct_Adopt() when adopt != null:
+return adopt(_that.root,_that.tracks);case _:
   return null;
 
 }
@@ -2141,6 +2147,85 @@ class _$MenuAct_ArtistPictureCopyWithImpl<$Res>
   return _then(MenuAct_ArtistPicture(
 artist: null == artist ? _self.artist : artist // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MenuAct_Adopt extends MenuAct {
+  const MenuAct_Adopt({required this.root, required  List<String> tracks}): _tracks = tracks,super._();
+  
+
+/// Their root.
+ final  String root;
+/// The songs.
+ final  List<String> _tracks;
+/// The songs.
+ List<String> get tracks {
+  if (_tracks is EqualUnmodifiableListView) return _tracks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tracks);
+}
+
+
+/// Create a copy of MenuAct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MenuAct_AdoptCopyWith<MenuAct_Adopt> get copyWith => _$MenuAct_AdoptCopyWithImpl<MenuAct_Adopt>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MenuAct_Adopt&&(identical(other.root, root) || other.root == root)&&const DeepCollectionEquality().equals(other.tracks, _tracks));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,root,const DeepCollectionEquality().hash(_tracks));
+}
+
+@override
+String toString() {
+    return 'MenuAct.adopt(root: $root, tracks: $tracks)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MenuAct_AdoptCopyWith<$Res> implements $MenuActCopyWith<$Res> {
+  factory $MenuAct_AdoptCopyWith(MenuAct_Adopt value, $Res Function(MenuAct_Adopt) _then) = _$MenuAct_AdoptCopyWithImpl;
+@useResult
+$Res call({
+ String root, List<String> tracks
+});
+
+
+
+
+}
+/// @nodoc
+class _$MenuAct_AdoptCopyWithImpl<$Res>
+    implements $MenuAct_AdoptCopyWith<$Res> {
+  _$MenuAct_AdoptCopyWithImpl(this._self, this._then);
+
+  final MenuAct_Adopt _self;
+  final $Res Function(MenuAct_Adopt) _then;
+
+/// Create a copy of MenuAct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? root = null,Object? tracks = null,}) {
+  return _then(MenuAct_Adopt(
+root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as String,tracks: null == tracks ? _self._tracks : tracks // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

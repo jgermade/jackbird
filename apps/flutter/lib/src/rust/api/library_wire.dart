@@ -1490,9 +1490,6 @@ enum LibraryView {
   /// Its playlists.
   playlists,
 
-  /// By artist.
-  artists,
-
   /// By album artist, then album.
   albumsByArtist,
 
@@ -1919,6 +1916,15 @@ sealed class MenuAct with _$MenuAct {
     /// The artist.
     required String artist,
   }) = MenuAct_ArtistPicture;
+
+  /// Songs of someone's music shared with one, to add to one's own (the service's `adopt`).
+  const factory MenuAct.adopt({
+    /// Their root.
+    required String root,
+
+    /// The songs.
+    required List<String> tracks,
+  }) = MenuAct_Adopt;
 }
 
 /// What only the interface knows yet, given with the menu.

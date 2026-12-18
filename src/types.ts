@@ -139,7 +139,6 @@ export type WizardTreeRow = {
 export type LibraryView =
   | "files"
   | "playlists"
-  | "artists"
   | "albumsByArtist"
   | "albums"
   | "compilations";

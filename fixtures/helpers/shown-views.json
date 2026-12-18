@@ -2,7 +2,7 @@
   "module": "shown-views",
   "cases": [
     {
-      "name": "shows every view but Artists until chosen",
+      "name": "shows every view until chosen",
       "fn": "shownViewsOf",
       "calls": [
         [
@@ -20,7 +20,7 @@
       ]
     },
     {
-      "name": "reads the ones kept, known only, in their order; none reads as the default",
+      "name": "reads the ones kept, known only, in their order (Artists, gone, as Albums by artist); none reads as the default",
       "fn": "shownViewsOf",
       "calls": [
         [
@@ -29,7 +29,7 @@
           ],
           [
             "files",
-            "artists",
+            "albumsByArtist",
             "albums"
           ]
         ],
@@ -77,12 +77,12 @@
               "files",
               "albums"
             ],
-            "artists",
+            "albumsByArtist",
             true
           ],
           [
             "files",
-            "artists",
+            "albumsByArtist",
             "albums"
           ]
         ],
@@ -129,7 +129,7 @@
         ],
         [
           [
-            "artists",
+            "albumsByArtist",
             [
               "playlists",
               "albums"
@@ -139,10 +139,10 @@
         ],
         [
           [
-            "artists",
+            "albumsByArtist",
             []
           ],
-          "artists"
+          "albumsByArtist"
         ]
       ]
     }

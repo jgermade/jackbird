@@ -247,8 +247,17 @@ async fn export(
     let worker = Arc::clone(&service);
     let by = person.name.clone();
     let to = PathBuf::from(&body.path);
+    // By the exporter's names, each other's music in a folder of its owner's name (2026-12-17).
+    let me = person.id;
+    let owners: std::collections::HashMap<i64, String> = service
+        .store
+        .people()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| (one.id, one.name))
+        .collect();
     tokio::task::spawn_blocking(move || {
-        let result = library.export(&to, |done, total| {
+        let result = library.export(&to, Some(me), &owners, |done, total| {
             let mut state = lock(&worker.exporting);
             state.done = done;
             state.total = total;

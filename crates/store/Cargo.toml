@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 jackbird-core = { path = "../core" }
 jackbird-tags = { path = "../tags" }
+jackbird-pattern = { path = "../pattern" }
 # Each blob's analysis kept (its type only: the service analyses).
 jackbird-analysis = { path = "../analysis" }
 rusqlite = { version = "=0.40.2", features = ["bundled"] }

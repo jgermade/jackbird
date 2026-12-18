@@ -18,7 +18,9 @@ use crate::domain::selection::{Mode, Selection, next_selection, select_many};
 use crate::domain::tracks::collect_folder_paths;
 use crate::domain::tree::{TreeKeyAction, build_wizard_rows, tree_key_action};
 use crate::domain::types::{LibraryView, TreeRow, TreeRowKind};
-use crate::domain::views::{Expanded, ViewLabels, album_key_in, album_keys, artist_key, build_view_rows, track_place};
+use crate::domain::views::{
+    Expanded, ViewLabels, album_artist_of, album_key_in, album_keys, build_view_rows, track_place,
+};
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -603,15 +605,30 @@ impl Library {
         }
     }
 
-    /// A track's album or artist: the library on Albums or Artists, that group the current row.
+    /// A track's album or artist: the library on Albums or Albums by artist, that group the current
+    /// row (the artist by the album's artist there: the owner, 2026-12-17, "'Ir al artista' debería
+    /// cambiar al modo artistas").
     pub(super) fn go_to_group(&mut self, track: &str, group: Group) {
+        let various = self.settings.labels.various_artists.clone();
         let Some(root) = self.active_root_mut() else { return };
         let Some(found) = root.tracks.iter().find(|one| one.id == track) else {
             return;
         };
         let (view, key) = match group {
             Group::Album => (LibraryView::Albums, album_key_in(&album_keys(&root.tracks), found)),
-            Group::Artist => (LibraryView::Artists, artist_key(found)),
+            Group::Artist => {
+                let keys = album_keys(&root.tracks);
+                let album = album_key_in(&keys, found);
+                let members: Vec<_> = root
+                    .tracks
+                    .iter()
+                    .filter(|one| album_key_in(&keys, one) == album)
+                    .collect();
+                (
+                    LibraryView::AlbumsByArtist,
+                    format!("@artist:{}", album_artist_of(&members, &various).to_lowercase()),
+                )
+            }
         };
         root.view = view;
         root.active_row_key = Some(key);

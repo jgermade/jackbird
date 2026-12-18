@@ -1,18 +1,18 @@
-//! Which of the library's views have their key in its head (Settings, Library): every one but
-//! Artists unless chosen otherwise (the owner, 2026-11-24), and never none. Kept as their names,
+//! Which of the library's views have their key in its head (Settings, Library): every one unless
+//! chosen otherwise, and never none (Artists alone, once left out by default, is no more: the
+//! owner, 2026-12-17). Kept as their names,
 //! comma-separated. From `src/helpers/shown-views.ts`.
 
 use super::types::LibraryView::{self, *};
 
 /// The views, in the order their keys stand.
-pub const VIEW_ORDER: [LibraryView; 6] = [Files, Playlists, Artists, AlbumsByArtist, Albums, Compilations];
+pub const VIEW_ORDER: [LibraryView; 5] = [Files, Playlists, AlbumsByArtist, Albums, Compilations];
 
 /// A view's name, as kept.
 fn name(view: LibraryView) -> &'static str {
     match view {
         Files => "files",
         Playlists => "playlists",
-        Artists => "artists",
         AlbumsByArtist => "albumsByArtist",
         Albums => "albums",
         Compilations => "compilations",
@@ -21,16 +21,17 @@ fn name(view: LibraryView) -> &'static str {
 
 /// The views shown when none were chosen.
 pub fn default_shown() -> Vec<LibraryView> {
-    VIEW_ORDER.into_iter().filter(|&view| view != Artists).collect()
+    VIEW_ORDER.to_vec()
 }
 
 /// The views shown, from what was kept: the known ones, in their order; the default when none.
 pub fn shown_views_of(raw: Option<&str>) -> Vec<LibraryView> {
     let Some(raw) = raw else { return default_shown() };
     let kept: Vec<&str> = raw.split(',').map(str::trim).collect();
+    // Artists, gone (2026-12-17), kept: as Albums by artist.
     let shown: Vec<LibraryView> = VIEW_ORDER
         .into_iter()
-        .filter(|&view| kept.contains(&name(view)))
+        .filter(|&view| kept.contains(&name(view)) || (view == AlbumsByArtist && kept.contains(&"artists")))
         .collect();
     if shown.is_empty() { default_shown() } else { shown }
 }

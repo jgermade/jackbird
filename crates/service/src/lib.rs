@@ -159,6 +159,13 @@ impl Service {
             if let Err(error) = library.uploads_to_root() {
                 eprintln!("jackbird-service: the uploads could not move to their library's root: {error}");
             }
+            // The catalogue by the convention, each one's places kept as their names (2026-12-17):
+            // once there are shelves.
+            if owner.is_some()
+                && let Err(error) = library.conventional()
+            {
+                eprintln!("jackbird-service: the library could not move to the convention: {error}");
+            }
         }
         let (network, _) = tokio::sync::watch::channel(settings.signin && settings.network);
         let instance = {

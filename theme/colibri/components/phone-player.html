@@ -10,11 +10,16 @@
   peaks = null,
   place = 'bar',
   view = 'bar',
+  liked = null,
+  searching = null,
   labels = {}
 }: Props" lang="ts">
   // The phone's player, in three views of one panel. Its content (the song: the cover, the title
-  // over the artist, a spectrum of dots, previous, play or pause (the large orange key) and next, the
-  // progress under the names) never changes, and what opens with it is all that differs.
+  // over the artist, previous, play or pause (the large orange key) and next, the progress under the
+  // names) never changes, and what opens with it is all that differs. At its foot, in every view, a
+  // row of its own (the owner, 2026-12-17, in place of the tab bar): the search key (`searching`,
+  // lit while true; none when `null`), the spectrum of dots across the middle, and ♥ (`liked`; none
+  // when `null`), going up as `like` and `search`. Dark in either tone, as the desktop's player bar.
   // - `bar`: across the bottom of the screen (over the tab bar, `place` bar, or alone on the edge,
   //   `place` edge, clear of the home indicator), crowned by a grip. Its ground is the thinner glass,
   //   blurred: the screen shows through.
@@ -42,15 +47,15 @@
   // `queue`; pulling it down, from anywhere on it (the panel follows the finger until the song is
   // back in its place; the queue, or the details, scrolled back to their top first),
   // or the grip while open, for `bar`. A change of what it holds moves its height too. A pull is not a tap: the click that
-  // ends it does nothing more. Other events: `toggle`, `previous`, `next`. `spectrum` is the levels'
-  // source DotSpectrum reads (Deck's `readSpectrum`); it goes under 19rem of width (the names come
-  // first). `labels` names the keys (`{ open, close, play, pause, previous, next, queue, hideQueue }`).
+  // ends it does nothing more. Other events: `toggle`, `previous`, `next`, `like`, `search`.
+  // `spectrum` is the levels' source DotSpectrum reads (Deck's `readSpectrum`). `labels` names the
+  // keys (`{ open, close, play, pause, previous, next, queue, hideQueue, like, search }`).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
   type View = "bar" | "queue" | "details"
-  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "queue" | "hideQueue", string>>
+  type Labels = Partial<Record<"open" | "close" | "play" | "pause" | "previous" | "next" | "queue" | "hideQueue" | "like" | "search", string>>
   type Props = {
     title?: string
     artist?: string
@@ -63,6 +68,8 @@
     peaks?: { hold: number; speed: number } | null
     place?: "bar" | "edge"
     view?: View
+    liked?: boolean | "" | null
+    searching?: boolean | "" | null
     labels?: Labels
   }
 
@@ -134,7 +141,8 @@
     const style = getComputedStyle(root)
     const rim = parseFloat(style.borderTopWidth) || 0
     const top = rim + handle.offsetHeight // the song's top in the bar
-    const bar = top + at.offsetHeight + (parseFloat(style.paddingBottom) || 0)
+    const foot = ($self(".tools") as HTMLElement | null)?.offsetHeight ?? 0 // the row under the list, in every view
+    const bar = top + at.offsetHeight + foot + (parseFloat(style.paddingBottom) || 0)
     const box = root.getBoundingClientRect()
     const high = box.height
     const u0 = at.getBoundingClientRect().top - box.top
@@ -365,7 +373,7 @@
   $destroyed(() => seen.disconnect())
 </script>
 
-<div class="phone-player" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
+<div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
   <button type="button" class="grip" :aria-label="isOpen ? say('hideQueue', 'Close') : say('queue', 'Show the queue')"
           :aria-expanded="shown === 'queue' ? 'true' : 'false'" @click="grip()"><i></i></button>
   <div class="list">
@@ -379,7 +387,6 @@
           <span class="artist">{{ artist }}</span>
         </span>
       </button>
-      <span :if="spectrum" class="spectrum"><DotSpectrum :source="spectrum" :active="isPlaying" :look="spectrumLook" :peaks="peaks" /></span>
       <span class="keys">
         <IconKey :icon="ICONS.previous" filled :label="say('previous', 'Previous')" @click="$emit('previous')" />
         <IconKey :icon="isPlaying ? ICONS.pause : ICONS.play" filled variant="signal" size="lg" :label="isPlaying ? say('pause', 'Pause') : say('play', 'Play')" @click="$emit('toggle')" />
@@ -391,6 +398,11 @@
     <div :if="shown === 'details'" class="details"><div class="details-in"><slot.details></slot.details></div></div>
     <div :if="shown === 'details'" class="actions"><slot.actions></slot.actions></div>
   </div>
+  <div class="tools">
+    <span class="tool"><IconKey :if="searching !== null && searching !== undefined" :icon="ICONS.search" :label="say('search', 'Search')" :pressed="flag(searching)" @click="$emit('search')" /></span>
+    <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="48" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
+    <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
+  </div>
 </div>
 
 <style scoped>
@@ -399,16 +411,18 @@
     /* In a box taller than it, it sits at the bottom. */
     align-self: end;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: hidden;
     padding: 0 var(--mm-space-3) var(--mm-space-3);
     border-width: var(--mm-border-width) var(--mm-border-width) 0;
     border-style: solid;
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
-    background: var(--mm-glass-thin);
-    backdrop-filter: blur(var(--mm-glass-blur));
-    -webkit-backdrop-filter: blur(var(--mm-glass-blur));
+    /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17). */
+    background: var(--mm-glass-deep);
+    backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
+    -webkit-backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
+    color: var(--mm-fg);
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
     transition: background-color .3s ease;
@@ -440,7 +454,7 @@
 
   .song {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
     column-gap: var(--mm-space-2);
@@ -453,13 +467,16 @@
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-weight: var(--mm-weight-bold); font-size: var(--mm-text-md); }
   .artist { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .spectrum { grid-row: 1; grid-column: 2; width: 2.75rem; height: 1.75rem; }
-  .keys { grid-row: 1; grid-column: 3; display: flex; align-items: center; gap: var(--mm-space-1); }
+  .keys { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: var(--mm-space-1); }
   /* Under the names, from where they start (past the cover, 3rem, and the gap) to the keys' end. */
-  .progress { grid-row: 2; grid-column: 1 / -1; margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
+  /* A little below the names (the owner, 2026-12-17: "bájala un poco"). */
+  .progress { grid-row: 2; grid-column: 1 / -1; margin-top: var(--mm-space-2); margin-left: calc(3rem + var(--mm-space-3)); pointer-events: none; height: .1875rem; border-radius: var(--mm-radius-full); background: var(--mm-chip); }
   .progress b { display: block; height: 100%; border-radius: inherit; background: var(--mm-accent); }
-  /* On a narrow phone the names come before the spectrum, which goes. */
-  @container (max-width: 19rem) { .spectrum { display: none; } }
+  /* The foot: the search key at the start, the spectrum across the middle, ♥ at the end (the owner); each key's
+     room kept when it is not there, so the spectrum stays centred. */
+  .tools { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem; align-items: center; gap: var(--mm-space-2); margin-top: var(--mm-space-3); }
+  .tool { display: grid; place-items: center; }
+  .spectrum { height: 2rem; }
 
   @keyframes player-in { from { transform: translateY(100%); } }
   @media (prefers-reduced-motion: reduce) { .phone-player { transition: none; animation: none; } }

@@ -12,7 +12,6 @@
   const Faceplate = await import("./faceplate.html")
   const Workspace = await import("./workspace.html")
   const SelectionDialog = await import("./selection-dialog.html")
-  const QueueDialog = await import("./queue-dialog.html")
   const PlaylistDialog = await import("./playlist-dialog.html")
   const ReplaceQueueDialog = await import("./replace-queue-dialog.html")
   const PreferencesDialog = await import("./preferences-dialog.html")
@@ -31,7 +30,8 @@
   const TrackInfoDialog = await import("./track-info-dialog.html")
   const { t } = await import("../lib/i18n")
   const { compact, compactMarker } = await import("../lib/compact")
-  const { embedKind } = await import("../lib/platform")
+  const { embedKind, isDesktop } = await import("../lib/platform")
+  const { nowPlaying } = await import("../lib/player")
   const { preferences } = await import("../lib/preferences")
   const { watchMedia } = await import("../lib/media")
   // Colibrí's layouts (T2: views/colibri/desktop.html, and views/colibri/phone.html on a screen as
@@ -97,22 +97,6 @@
   }
   $: small = compact.mode === "window" || compact.mode === "page"
 
-  // The toasts (views/toast.html) hang under Deck's top (the faceplate and the roots' bar), at the
-  // right (the owner, 2026-12-17): how far down it ends, in --toast-top.
-  const headed = new ResizeObserver(([entry]) => {
-    const bottom = entry?.target.getBoundingClientRect().bottom ?? 0
-    document.documentElement.style.setProperty("--toast-top", `calc(${Math.ceil(bottom)}px + var(--mm-space-3))`)
-  })
-  void (async () => {
-    await $mounted()
-    const top = $self(".app > .top") as HTMLElement | null
-    if (top) headed.observe(top)
-  })()
-  $destroyed(() => {
-    headed.disconnect()
-    document.documentElement.style.removeProperty("--toast-top")
-  })
-
   // While the window or the page is compact, the root's size follows the window (tokens.css).
   const scaled = (on: boolean, list: boolean) => {
     if (on) document.documentElement.setAttribute("data-mm-compact", compactMarker(list))
@@ -120,10 +104,14 @@
   }
   $: scaled(small, compact.list)
 
+  // The tab's title (the owner, 2026-12-17): in the browser, what plays, "Title - Artist"; the
+  // app's name otherwise, and always in the desktop app (its window's title).
   const title = (text: string) => {
     document.title = text
   }
-  $: title(t("app.name"))
+  const tabTitle = (playing: typeof nowPlaying.value): string =>
+    !isDesktop && playing ? [playing.title, playing.artist].filter(Boolean).join(" - ") : t("app.name")
+  $: title(tabTitle(nowPlaying.value))
 </script>
 
 <div :if="handset" class="status-bar" aria-hidden="true">
@@ -147,7 +135,6 @@
   <div :if="!colibri" class="body" :class.gone="small"><Workspace /></div>
   <div id="compact-slot" class="slot" hidden><Compact :if="compact.mode === 'pip' && !colibri" /><ColibriCompact :if="compact.mode === 'pip' && colibri && ColibriCompact" /></div>
   <SelectionDialog />
-  <QueueDialog />
   <ReplaceQueueDialog />
   <CopyDialog />
   <PlaylistDialog />
@@ -162,7 +149,7 @@
   <DuplicatesDialog />
   <SearchDialog :if="!colibri" />
   <TrackInfoDialog />
-  <Toast :if="!small" :place="colibri ? 'bottom' : 'top'" />
+  <Toast :if="!small" place="bottom" />
 </main>
 <!-- Embedded: the compact player, outside the window (which turns and clips what it holds). -->
 <div :if="embed" class="mini" :class.listed="compact.list"><Compact :if="!colibri" /><ColibriCompact :if="colibri && ColibriCompact" /></div>

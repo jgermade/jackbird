@@ -1746,11 +1746,19 @@ fn the_settings_hide_the_songs_and_a_view_groups_them() {
     let root = library.root("r").unwrap();
     assert_eq!(root.view, LibraryView::Albums);
     assert!(root.active_row_key.as_deref().unwrap().starts_with("@album:"));
+    // Its artist: in Albums by artist, by the album's artist there.
     library.input(intent(Intent::GoToGroup {
         track: "A/a.mp3".into(),
         group: Group::Artist,
     }));
-    assert_eq!(library.root("r").unwrap().view, LibraryView::Artists);
+    let root = library.root("r").unwrap();
+    assert_eq!(root.view, LibraryView::AlbumsByArtist);
+    assert!(root.active_row_key.as_deref().unwrap().starts_with("@artist:"));
+    // A view kept as Artists (no more, 2026-12-17) reads as Albums by artist.
+    assert_eq!(
+        serde_json::from_str::<LibraryView>("\"artists\"").unwrap(),
+        LibraryView::AlbumsByArtist
+    );
     // Albums by artist: one artist open at a time.
     library.input(intent(Intent::SetView {
         view: LibraryView::AlbumsByArtist,
@@ -2924,6 +2932,8 @@ fn the_form_is_merged_into_each_track_and_the_dialog_closes_when_saved() {
     let output = done(&mut library, write, Outcome::Finished);
     assert_eq!(job_done(&output), Some((5, true, false)));
     assert!(!dialog(&output).unwrap().open, "closed once saved");
+    // The selection let go once saved (2026-12-17), not when the dialog opened.
+    assert!(root_view(&output).unwrap().selected.is_empty());
 
     // One track: its BPM goes into the form.
     library.input(intent(Intent::ClearSelection));
@@ -3047,6 +3057,8 @@ fn the_rename_tab_plans_while_it_shows_and_renames_one_file_at_a_time() {
     assert_eq!(job_done(&output), Some((3, true, false)));
     assert_eq!(notice(&output).unwrap().info, Some(Text::counted("message.renamed", 2)));
     assert!(!dialog(&output).unwrap().open, "closed once renamed");
+    // The selection let go once renamed (2026-12-17).
+    assert!(root_view(&output).unwrap().selected.is_empty());
     assert!(!library.busy());
 }
 
@@ -4140,6 +4152,51 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
 }
 
 #[test]
+fn in_music_shared_with_one_songs_are_added_to_ones_own_not_to_a_list() {
+    let shared = Caps {
+        family: true,
+        shared: true,
+        ..Caps::default()
+    };
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let mut library = library();
+    shelf_root_with(&mut library, shared);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut library, row.clone(), editor());
+    assert!(
+        ids.contains(&"adopt".to_owned()) && !ids.contains(&"playlist".to_owned()),
+        "{ids:?}"
+    );
+    let output = library.input(intent(Intent::ChooseMenu { id: "adopt".into() }));
+    assert!(output.patches.iter().any(|patch| matches!(
+        patch,
+        Patch::MenuAct(MenuAct::Adopt { tracks, .. }) if tracks == &vec!["A/a.mp3".to_owned()]
+    )));
+    // A folder's menu too.
+    let folder = menu(&mut library, MenuFor::Row { key: "folder:A".into() }, editor());
+    assert!(
+        folder.contains(&"adopt".to_owned()) && !folder.contains(&"playlist".to_owned()),
+        "{folder:?}"
+    );
+    // A listener adds nothing.
+    let mut listening = signed_in_as("listener");
+    shelf_root_with(&mut listening, shared);
+    listening.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut listening, row, MenuFacts::default());
+    assert!(
+        !ids.contains(&"adopt".to_owned()) && !ids.contains(&"playlist".to_owned()),
+        "{ids:?}"
+    );
+    // Each renames for themselves (their names, 2026-12-17); removing stays the owner's.
+    assert!(
+        ids.contains(&"rename".to_owned()) && !ids.contains(&"remove".to_owned()),
+        "{ids:?}"
+    );
+}
+
+#[test]
 fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
     let mut library = library();
     shelf_root(&mut library);
@@ -4163,6 +4220,18 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
     // Chosen again without a menu open: nothing.
     let output = library.input(intent(Intent::ChooseMenu { id: "next".into() }));
     assert!(played(&output).is_none());
+    // A selected track dropped on the queue: the selection, at its end (2026-12-17); a track
+    // outside it, that track alone.
+    let output = library.input(intent(Intent::DropOnQueue { target: row.clone() }));
+    let (tracks, _) = played(&output).unwrap();
+    assert_eq!(tracks[tracks.len() - 2..], ["A/a.mp3".to_string(), "B/c.mp3".into()]);
+    let output = library.input(intent(Intent::DropOnQueue {
+        target: MenuFor::Track {
+            track: "top.mp3".into(),
+        },
+    }));
+    let (tracks, _) = played(&output).unwrap();
+    assert_eq!(tracks.last().map(String::as_str), Some("top.mp3"));
 
     // Rename: the dialog on the selection.
     menu(&mut library, row.clone(), editor());
@@ -4187,6 +4256,7 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
             .patches
             .contains(&Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }))
     );
+    assert_eq!(library.active_root().unwrap().view, LibraryView::Albums);
 
     // Not offered to a listener: not done.
     sign_in_as(&mut library, "listener");
@@ -5984,12 +6054,8 @@ fn artists_are_named_with_the_last_until_turned_off() {
     };
     let named = |rows: Vec<(String, String)>| rows.into_iter().map(|(label, _)| label).collect::<Vec<_>>();
     assert_eq!(
-        named(artists(LibraryView::Artists, true)),
-        vec!["Beatles, The", "Blur", "Someone", "Television"]
-    );
-    assert_eq!(
-        named(artists(LibraryView::Artists, false)),
-        vec!["Blur", "Someone", "Television", "The Beatles"]
+        named(artists(LibraryView::AlbumsByArtist, false)),
+        vec!["Blur", "Television", "The Beatles", "The Who"]
     );
     assert_eq!(
         artists(LibraryView::AlbumsByArtist, true),

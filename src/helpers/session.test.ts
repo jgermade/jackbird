@@ -35,7 +35,7 @@ describe("session tabs", () => {
 
 describe("knownView", () => {
   it("reads a saved view as one there is: Songs, gone, as Lists; the unknown as Files", () => {
-    assert.equal(knownView("artists"), "artists");
+    assert.equal(knownView("artists"), "albumsByArtist");
     assert.equal(knownView("playlists"), "playlists");
     assert.equal(knownView("songs"), "playlists");
     assert.equal(knownView("nope"), "files");

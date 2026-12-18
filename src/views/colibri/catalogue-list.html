@@ -42,7 +42,7 @@
   const { artistName } = await import("../../helpers/views")
 
   type Row = { key: string; kind: string; label: string; depth: number; album?: string; expanded?: boolean; leaf?: boolean; trackId?: string; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
-  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const shown = () => activeRoot.value.data
   // The picker's catalogues (`top`), as the desktop's: an iPod, a server's library, a folder; each one's
@@ -73,7 +73,6 @@
     if (row.liked) return ICONS.heart
     if (row.allSongs || row.kind === "track") return ICONS.song
     switch (row.inView) {
-      case "artists": return ICONS.artist
       case "albums": return ICONS.album
       case "compilations": return ICONS.compilation
       case "albumsByArtist": return row.depth === 0 ? ICONS.artist : ICONS.album
@@ -83,7 +82,7 @@
   }
   // A tile (an artist, an album: the owner, 2026-12-17, "mejor mostrar los Cover, tal como hace
   // Deck"): its cover or picture, else its icon on a tile; a folder, a list, a song: its icon alone.
-  const navTile = (row: Row): boolean => !row.liked && !row.allSongs && row.kind !== "track" && ["artists", "albums", "compilations", "albumsByArtist"].includes(row.inView ?? "")
+  const navTile = (row: Row): boolean => !row.liked && !row.allSongs && row.kind !== "track" && ["albums", "compilations", "albumsByArtist"].includes(row.inView ?? "")
   // Its count: the songs it holds; a row that says something else under its name in Deck's tree (an
   // album's artist) shows nothing in its place.
   const navMeta = (row: Row): string | number => row.trackIds?.length ?? (row.sub ? "" : (row.meta ?? ""))
@@ -211,7 +210,10 @@
     }
   })()
   $: levelsTick = alignOnLevels(levels(), panels(), `${shown()?.id ?? ""}\n${view()}`, phone)
-  const footed = (): boolean => !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
+  // The source's foot (a server's or an iPod's space) at the end of Files' list only, at its bottom
+  // while the list is shorter (the owner, 2026-12-17: "lo dejamos sólo al final de la lista de
+  // archivos, quedando siempre abajo").
+  const footed = (): boolean => view() === "files" && !!(shown()?.source?.ipod || shown()?.source?.kind === "library")
   // A song found, or "Show in library": its first-level row brought into view.
   const showLit = (() => {
     let seen: number | null = null
@@ -233,7 +235,7 @@
   const WHOLE = "@whole"
   // The whole view's row: in Albums "All albums", in Artists and Albums by artist "All artists" (the owner, 2026-12-17:
   // each opens a grid in the sheet, of covers or of artists), with the view's icon; else the view's name.
-  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const byArtist = (): boolean => view() === "albumsByArtist"
   const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : t(VIEW_LABELS[view()] ?? "views.files"))
   const wholeIcon = (): string => (view() === "albums" ? ICONS.album : byArtist() ? ICONS.artist : ICONS.library)
   const keyed = (key: string) => $self(`.list [data-key="${CSS.escape(key)}"]`) as HTMLElement | null
@@ -305,6 +307,8 @@
         </NavRow>
       </div>
       <p :if="at === 0 && shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+      <!-- The source's foot at the list's end (see `footed`): it scrolls with the rows. -->
+      <div :if="at === 0 && footed()" class="foot-room"><div class="feet"><SourceFoot /></div></div>
     </div>
   </div>
   <div :else class="list tree-list" :aria-label="t('library.title')" @keydown="arrows($event)">
@@ -321,15 +325,19 @@
     <span :if="navRows().length > 0" class="end" aria-hidden="true"><PerchedBird /></span>
     <!-- Empty and read: the sheet says so (and what to do); the list only says while it reads. -->
     <p :if="shown() && shown().tracks.length === 0 && busy()" class="nav-empty">{{ t("tree.loadingLibrary") }}</p>
+    <div :if="footed()" class="foot-room"><div class="feet"><SourceFoot /></div></div>
   </div>
-  <div :if="footed()" class="feet"><SourceFoot /></div>
 </div>
 
 <style scoped>
   /* In the sidebar, its room below the catalogue picker (the sidebar's padding at its sides: the list
      reaches its edges); on the phone, the whole pane, the list scrolling between the views and the foot. */
   .catalogue { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--mm-space-3); min-height: 0; }
-  .catalogue.phone { height: 100%; padding: var(--mm-space-3) var(--mm-space-4) var(--mm-space-4); }
+  .catalogue.phone { height: 100%; padding: var(--mm-space-3) var(--mm-space-4) 0; }
+  /* The phone's list down to the player and behind its round top (the owner, 2026-12-17: "el
+     listado de carpetas no llega hasta el footer", "debería pasar por detrás del componente de
+     reproducción"): over the room phone.html keeps under it (`--under-player`), each page's last
+     row clear of it once scrolled to the end. */
   /* A phone's list on the desktop sidebar's ground (the owner, 2026-12-17: "el aside de 900px no tiene
      fondo de puntos"): the page's ground under the sidebar's tint, no dots. */
   .catalogue.phone { background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground); }
@@ -341,22 +349,13 @@
   .views { display: flex; align-items: center; gap: var(--mm-space-2); }
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
-  /* Over the foot, a light shadow inside the list's box, at its bottom (the owner, 2026-12-17: in
-     place of a faded edge; an inset keeps the boxes' edges): the rows pass under it. */
   /* Room under the last row (the owner, 2026-12-17), clear of the shadow. */
-  .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-5); }
+  .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-3); }
+  /* With the foot at its end, the list down to the player bar, as the sidebar's foot was (the owner,
+     2026-12-17: "en desktop está un poco separado de la parte de abajo"). */
+  .catalogue:not(.phone) .list:has(.feet) { margin-bottom: calc(var(--mm-space-4) * -1); padding-bottom: var(--mm-space-2); }
   .end { display: block; width: 3rem; margin: var(--mm-space-3) auto 0; opacity: .55; pointer-events: none; }
-  .catalogue:not(.phone):has(.feet) .list { box-shadow: inset 0 -1rem 1rem -1rem color-mix(in srgb, var(--mm-fg) 22%, transparent); }
   .phone .list { margin: 0 calc(var(--mm-space-4) * -1); padding: var(--mm-space-2) var(--mm-space-4); border-top-color: var(--mm-border); }
-  /* The foot in the sidebar: a band from edge to edge down to the player bar, on its own ground
-     under a line, its row compact (the owner, 2026-12-17). */
-  .catalogue:not(.phone) .feet {
-    /* Its top on the list's bottom (no gap between them: the list's shadow lies on its line). */
-    margin: calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1);
-    padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-3);
-    border-top: var(--mm-border-width) solid var(--mm-glass-rim);
-    background: color-mix(in srgb, var(--mm-fg) 4%, transparent);
-  }
   /* The whole view's row apart from the rows under it (the owner, 2026-12-17: "hay dos filas
      pegadas"): both lit, they met edge to edge. */
   .nav-list { margin-top: var(--mm-space-1); }
@@ -375,8 +374,16 @@
     scrollbar-width: none;
   }
   .pages::-webkit-scrollbar { display: none; }
-  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4) calc(var(--mm-space-4) + var(--under-player, 0px)); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
   .page:not(.current) { overflow-y: hidden; }
+  /* The foot at the end of the list (and of the phone's top page), under a line: at the bottom while
+     the rows are fewer than the room. */
+  .list, .page { display: flex; flex-direction: column; }
+  /* Never wider than the list (a long name kept on its line made a scrollbar across). */
+  .list > *, .page > * { flex: none; min-width: 0; max-width: 100%; }
+  .list, .page { overflow-x: hidden; }
+  .foot-room { margin-top: auto; padding-top: var(--mm-space-4); }
+  .feet { padding-top: var(--mm-space-3); border-top: var(--mm-border-width) solid var(--mm-border); }
   .page:not(:last-child) { border-right: var(--mm-border-width) solid var(--mm-border); }
   /* The levels open above a page: they stay at its top while its rows scroll, under a line. */
   .levels {

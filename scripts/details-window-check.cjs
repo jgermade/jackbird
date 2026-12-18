@@ -162,6 +162,8 @@ async function console_(method, route, body) {
     await page.getByText(/\d+ added, \d+ already there/).waitFor({ timeout: 600000 });
     console.log("import:", await page.getByText(/\d+ added, \d+ already there/).textContent());
     await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
+    // Colibrí: the source's foot is at the end of Files' list only (2026-12-17).
+    if (COLIBRI) await page.getByRole("tab", { name: "Files", exact: true }).first().click();
     for (let step = 0; ; step += 1) {
       const foot = (await page.locator(".server-foot, .source-foot").first().textContent().catch(() => "")) ?? "";
       if (step % 10 === 0) console.log("foot:", foot.replace(/\s+/g, " ").trim());

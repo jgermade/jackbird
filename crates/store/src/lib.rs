@@ -35,13 +35,16 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod analysed;
+mod convention;
 mod flatten;
+mod names;
 mod own;
 mod safety;
 #[cfg(test)]
 mod tests;
 
 pub use analysed::ToAnalyse;
+pub use convention::{CONVENTION, conventional_path};
 pub use own::{FAVOURITES, Layers, OWN, RECENT, Scope, Shares, Viewer, is_own};
 pub use safety::{Exported, Saved, Stale, TrashedSong, keep_backups, today};
 
@@ -648,6 +651,7 @@ impl Library {
         db.execute_batch("pragma foreign_keys = on; pragma journal_mode = wal;")
             .and_then(|()| db.execute_batch(SCHEMA))
             .and_then(|()| db.execute_batch(own::SCHEMA))
+            .and_then(|()| db.execute_batch(names::SCHEMA))
             .and_then(|()| db.execute_batch(analysed::SCHEMA))
             .map_err(store_error)?;
         // F3: who brought a suggestion (added to F1's table).
@@ -936,15 +940,29 @@ impl Library {
             let _ = fs::remove_file(source);
         }
         let size = fs::metadata(&blob).map_err(|error| Error::Io(error.to_string()))?.len();
-        let path = self.free_path(&wanted);
+        // On a shelf, the catalogue's place is the convention's, and the one asked for the
+        // importer's name (2026-12-17); off one (a library from before shelves), as asked.
+        let shelved = on_shelf(&wanted).is_some();
+        let path = if shelved {
+            self.conventional_place(&wanted, &fields, format)
+        } else {
+            self.free_path(&wanted)
+        };
         let at = now() as i64;
-        self.db()
-            .execute(
+        let id = {
+            let db = self.db();
+            db.execute(
                 "insert into songs (path, blob, format, size, added, changed, file) values (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
                 params![path, hash, format, size as i64, at, serde_json::to_string(&fields).unwrap_or_default()],
             )
             .map_err(store_error)?;
-        Ok(Imported::Added(path))
+            db.last_insert_rowid()
+        };
+        // The importer's name; when none is told, the shelf's owner's (who put it there).
+        match on_shelf(&wanted).map(|(shelf, _)| person.unwrap_or(shelf)) {
+            Some(person) => Ok(Imported::Added(self.name_for(person, id, &wanted, &path)?)),
+            None => Ok(Imported::Added(path)),
+        }
     }
 
     /// Puts a blob in place: copied (or moved) into `tmp/`, its audio hashed again, renamed in.
@@ -997,6 +1015,52 @@ impl Library {
         Ok(report)
     }
 
+    /// Songs of someone's shelf shared with one added to one's own (the owner, 2026-12-17: "Añadir
+    /// a mi colección"; RECORD/2026-11-03.deck-design-system.WIP.md, 2026-11-19, proposal A): each
+    /// a new song on `shelf` at the same place, with the same stored file (no copy, no space) and
+    /// the version the sharer's library shows as its family's. The same audio on `shelf` already:
+    /// there (brought back from the trash). `paths` are the catalogue's (`@<sharer>/…`).
+    pub fn adopt(&self, paths: &[String], shelf: i64) -> Result<Report, Error> {
+        let mut report = Report::default();
+        for path in paths {
+            let Some(song) = self.song(path) else {
+                report.unreadable.push((path.clone(), "not in the library".into()));
+                continue;
+            };
+            let inner = on_shelf(&song.path).map_or(song.path.as_str(), |(_, inner)| inner);
+            let wanted = shelf_path(shelf, inner);
+            if let Some(there) = self.song_by_blob(&song.blob, &wanted) {
+                self.db()
+                    .execute(
+                        "update songs set trashed = null, trashed_by = null where id = ?1",
+                        [there.id],
+                    )
+                    .map_err(store_error)?;
+                report.count(path, &Imported::Existing(there.path));
+                continue;
+            }
+            // Its place on one's shelf by the convention (2026-12-17).
+            let place = self.conventional_place(&wanted, &song.fields(), &song.format);
+            let at = now() as i64;
+            self.db()
+                .execute(
+                    "insert into songs (path, blob, format, size, added, changed, file, family) values (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7)",
+                    params![
+                        place,
+                        song.blob,
+                        song.format,
+                        song.size as i64,
+                        at,
+                        serde_json::to_string(&song.file).unwrap_or_default(),
+                        serde_json::to_string(&song.family).unwrap_or_default()
+                    ],
+                )
+                .map_err(store_error)?;
+            report.count(path, &Imported::Added(place));
+        }
+        Ok(report)
+    }
+
     /// The other tags brought with a song's audio.
     pub fn suggestions(&self, path: &str) -> Result<Vec<Suggestion>, Error> {
         let song = self.song_or_not_found(path)?;
@@ -1032,8 +1096,13 @@ impl Library {
 
     /// Every file: its songs and its small files.
     pub fn walk(&self) -> Result<Vec<Entry>, Error> {
+        self.walk_seen(None)
+    }
+
+    /// Every file, the songs where `person` sees them (their names).
+    pub(crate) fn walk_seen(&self, person: Option<i64>) -> Result<Vec<Entry>, Error> {
         let mut out: Vec<Entry> = self
-            .songs()?
+            .songs_seen(person)?
             .iter()
             .map(|song| Entry {
                 path: song.path.clone(),
@@ -1048,13 +1117,18 @@ impl Library {
 
     /// One folder's entries.
     pub fn list(&self, relative: &str) -> Result<Vec<Entry>, Error> {
+        self.list_seen(relative, None)
+    }
+
+    /// One folder's entries, the songs where `person` sees them.
+    pub(crate) fn list_seen(&self, relative: &str, person: Option<i64>) -> Result<Vec<Entry>, Error> {
         let prefix = if relative.trim_matches('/').is_empty() {
             String::new()
         } else {
             format!("{}/", clean(relative)?)
         };
         let mut out: Vec<Entry> = Vec::new();
-        for song in self.songs()? {
+        for song in self.songs_seen(person)? {
             let Some(rest) = song.path.strip_prefix(&prefix) else {
                 continue;
             };
@@ -1095,12 +1169,18 @@ impl Library {
 
     /// A path's size and date: a song's, a folder of songs', or a small file's.
     pub fn stat(&self, relative: &str) -> Result<Option<Stat>, Error> {
+        self.stat_seen(relative, None)
+    }
+
+    /// A path's size and date, the songs where `person` sees them.
+    pub(crate) fn stat_seen(&self, relative: &str, person: Option<i64>) -> Result<Option<Stat>, Error> {
         let path = clean(relative)?;
-        if let Some(song) = self.song(&path) {
-            return Ok(Some(Library::stat_of(&song)));
+        let seen = self.songs_seen(person)?;
+        if let Some(song) = seen.iter().find(|song| song.path == path) {
+            return Ok(Some(Library::stat_of(song)));
         }
         let prefix = format!("{path}/");
-        if let Some(song) = self.songs()?.iter().find(|song| song.path.starts_with(&prefix)) {
+        if let Some(song) = seen.iter().find(|song| song.path.starts_with(&prefix)) {
             return Ok(Some(Stat {
                 folder: true,
                 size: 0,
@@ -1251,7 +1331,7 @@ impl Library {
     /// cover by name. Only a layer that removes the file's cover reads a song's file again.
     pub fn tracks_as(&self, viewer: Viewer) -> Result<Vec<Listed>, Error> {
         Ok(self
-            .songs()?
+            .songs_seen(viewer.person)?
             .into_iter()
             .map(|song| {
                 let (layer, version) = self.seen(&song, viewer);

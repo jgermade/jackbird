@@ -10,7 +10,15 @@ fn add(library: &Library, fixture: &str, extra: usize, path: &str) {
     let source = scratch().join(fixture);
     distinct(fixture, &source, extra);
     let imported = library.import_file(&source, path, "test", Some(1), false).unwrap();
-    assert!(matches!(imported, Imported::Added(_)), "{path}: {imported:?}");
+    let Imported::Added(seen) = imported else {
+        panic!("{path}: {imported:?}")
+    };
+    // A library from before the convention: the song where it was put, no one's names.
+    let place = library.resolve(&seen, Some(1));
+    let db = library.db();
+    db.execute("update songs set path = ?2 where path = ?1", [&place, path])
+        .unwrap();
+    db.execute("delete from names", []).unwrap();
 }
 
 fn paths(library: &Library) -> Vec<String> {

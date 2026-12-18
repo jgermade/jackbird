@@ -50,7 +50,7 @@
   const { VIEW_ORDER } = await import("../helpers/shown-views")
   // The library's views, each a box ticked or not: on, its key is in the library's head. The last one
   // on cannot go off: the library shows at least one.
-  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   const isShown = (view: string): boolean => preferences.shownViews.includes(view as never)
   const lastShown = (view: string): boolean => isShown(view) && preferences.shownViews.length === 1
   const { isDesktop, isPhone } = await import("../lib/platform")

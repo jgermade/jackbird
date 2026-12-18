@@ -80,6 +80,19 @@ with **Back to the family's version**. In **Preferences**, **Account**, **Your v
 between yours and the family's, and **Clear what I played** empties your history. A song you bring
 that the library already has, with other tags, shows you your tags, and editors see them as a
 suggestion they can **Apply for everyone**. Your theme and language follow you to every device.
+In someone's music shared with you, editors and up have **Add to my collection** in a song's, a
+folder's and an album's menu (in place of **Add to playlist…**: your playlists hold your own
+music's songs): the songs join your music in the same folders, as the same stored files (no copy,
+counted in your quota), with the tags their library shows.
+Renaming songs or folders in the library (yours or someone's shared with you) is yours alone:
+you see and list them by your names, everyone else by theirs or the library's own. Playlists keep
+their songs whoever renames them.
+The library's own names follow one convention:
+`Album artist (or artist)/Year - Album/Disc-Track - Title`, the year, the disc (only for an album
+of more than one) and the track left out when unknown, and "Unknown artist", "Unknown album" or
+the file's name in place of what is missing. Whoever uploads songs sees them by the names they
+gave them; a library from before is moved to the convention once, and its owner keeps seeing it
+as it was.
 
 **Keeping the library safe.** When two people edit the same song, the second save is refused
 and the song's tags as they are now are shown, to apply yours again: nothing is saved over
@@ -89,7 +102,8 @@ owners restore them; after 30 days they go for good. Every night after 03:00 (UT
 keeps a copy of its databases in the library's `backups/` folder (7 daily, 4 weekly, 12 monthly),
 and once a week it checks every song's file against its name, so a failing disk shows up in
 **Backups** and the log. Owners can take a copy or run the check from **Backups**, and **Export**
-the whole library to a folder as `Artist/Album/NN - Title`, with the family's tags.
+the whole library to a folder by their own names (the convention where they renamed nothing),
+each other person's music in a folder of their name, with the family's tags.
 
 **A copy away from home, with [restic](https://restic.net).** Everything the library is lives in
 its folder (Backups shows where). Copy it, encrypted, to a USB disk or a storage service:
@@ -170,7 +184,6 @@ each folder keeps its own across visits. The number after them is how many track
 
 - **Files**: its folders, as above.
 - **Playlists**: its playlist files (see [Playlists](#playlists)).
-- **Artists**: each artist, opening into their tracks, by album.
 - **Albums by artist**: each artist, their albums, then the tracks.
 - **Albums**: each album with its artist beside it ("Various artists" when it has several). An album
   is the tracks that share the album tag in one folder, a "Disc 1" or "CD 2" folder counting as
@@ -240,7 +253,9 @@ bar at the bottom: the gear, the transport keys, then the list key.
 
 Playing a track queues its folder (or the albums on the right) from that track. The queue can hold
 tracks of every open folder. The list key opens it, and closes it again; it stays down while the
-queue is open. On a computer the queue is a dialog; on a phone, a panel over the library that
+queue is open. On a computer the queue is a panel on the right of Details (its left edge drags
+to widen it; × closes it), and songs dragged from the library or Details (a row, an album's
+track, an album's cover) and dropped on it are added at its end; on a phone, a panel over the library that
 leaves the bottom bar in view and in use, its gear turned into **Clear upcoming** while the queue
 is open.
 
@@ -307,9 +322,10 @@ all of them (the whole album, when it has one disc), or deselects them when they
 a dash when only some are. Moving through the library, or playing, leaves the selection as
 it is, so tracks from several folders can be selected together. **Escape** clears it.
 
-While tracks are selected, the right end of the tab bar shows a key with their number (✎ "3 tracks
-selected"; on a phone, the number alone), and a × that clears the selection. The key opens the
-selection's dialog, whose tabs are, each marked on top with its colour:
+While tracks are selected, a plate floats over the bottom of the library with their number ("3
+tracks selected"), an **Edit** key and a × that clears the selection. **Edit** opens the
+selection's dialog; once it saves or renames, the selection is let go (closed without changes, it
+stays). Its tabs are, each marked on top with its colour:
 
 - **Info** (green): each file's relative path, name and size, its full checksum, its audio checksum
   (without the ID3 tag) and when it was last verified; for several tracks, the totals and the list.
@@ -345,8 +361,9 @@ The **Info** tab says each track's format.
 
 The selection's dialog has a **Rename** tab (also **Rename…** in a track's ⋮ menu): it names each
 selected file from its tags by a pattern, in the syntax of mp3tag, foobar2000 and MusicBrainz
-Picard. The fields are `%title%`, `%artist%`, `%album%`, `%year%`, `%genre%`, `%track%`, `%disc%`
-and `%filename%` (the current name); `%track%` is padded with zeros to the album's width ("07" of
+Picard. The fields are `%title%`, `%artist%`, `%album_artist%`, `%album%`, `%year%`, `%genre%`, `%track%`,
+`%disc%` and `%filename%` (the current name); `%album_artist | artist%` is the first of them that
+is known, and a part in parentheses, `(%disc%-)`, is left out when a field in it is unknown; `%track%` is padded with zeros to the album's width ("07" of
 12), so names sort as the tracks play. The select beside the pattern holds ready-made ones
 (`%track% - %title%`, the first, `%artist% - %title%` and others); the last pattern used is kept for
 the next time.

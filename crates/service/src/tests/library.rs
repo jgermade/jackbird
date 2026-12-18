@@ -6,6 +6,9 @@
 
 use std::time::Duration;
 
+/// Where the convention puts `two_songs`'s FLAC: what anyone but who imported it sees.
+const CONVENTION_FLAC: &str = "Album Artist/1959 - Album/03 - Before.flac";
+
 use super::people::family_with;
 use super::*;
 
@@ -148,7 +151,11 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         .header("cookie", &listener)
         .value(&app)
         .await;
-    assert_eq!(songs(walked), ["Music/flac-full.flac", "Music/mp3-v24-padded.mp3"]);
+    // Not theirs: where the convention puts them (the owner sees them by the names they gave).
+    assert_eq!(
+        songs(walked),
+        [CONVENTION_FLAC, "Album Artist/1959 - Album/1-03 - Before.mp3"]
+    );
     let (_, walked) = call(Method::GET, "/api/library/walk")
         .header("cookie", &editor)
         .value(&app)
@@ -171,7 +178,7 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
 
     // Its owner retitles a song; the editor and the listener may not (it is not theirs); the
     // listener sees the new title.
-    let path = "Music/flac-full.flac";
+    let path = CONVENTION_FLAC;
     let (_, before) = call(Method::POST, "/api/library/inspect")
         .header("cookie", &listener)
         .json(json!({ "path": path, "shelf": shelf }))
@@ -245,7 +252,7 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         headers[header::CONTENT_DISPOSITION]
             .to_str()
             .unwrap()
-            .contains("flac-full.flac")
+            .contains("03 - Before.flac")
     );
     assert_eq!(tags_of(&file).fields.title, "Retitled by Luis");
     let (status, _, tail) = call(
@@ -278,26 +285,49 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         std::fs::read(fixtures.join("flac-full.flac")).unwrap()
     );
 
-    // Renames and removals are the shelf's owner's; the log names who did what.
-    for cookie in [&listener, &editor] {
+    // Renames are each one's own (their names, 2026-12-17): anyone renames a song for themselves,
+    // and no one else sees it so.
+    for (cookie, to) in [(&listener, "Music/Kids.flac"), (&editor, "Theirs/Full.flac")] {
         assert_eq!(
             call(Method::POST, "/api/library/rename")
                 .header("cookie", cookie)
-                .json(json!({ "from": path, "to": "Music/Full.flac", "shelf": shelf }))
+                .json(json!({ "from": path, "to": to, "shelf": shelf }))
                 .on(&app)
                 .await
                 .0,
-            StatusCode::FORBIDDEN
+            StatusCode::NO_CONTENT
+        );
+        assert!(
+            super::library::walked(&app, cookie, &format!("?shelf={shelf}"))
+                .await
+                .contains(&to.to_owned())
         );
     }
+    // The owner sees it by the name they gave it.
+    let owners = "Music/flac-full.flac";
+    assert!(
+        super::library::walked(&app, &owner, "")
+            .await
+            .contains(&owners.to_owned())
+    );
     assert_eq!(
         call(Method::POST, "/api/library/rename")
             .header("cookie", &owner)
-            .json(json!({ "from": path, "to": "Music/Full.flac" }))
+            .json(json!({ "from": owners, "to": "Music/Full.flac" }))
             .on(&app)
             .await
             .0,
         StatusCode::NO_CONTENT
+    );
+    assert!(
+        super::library::walked(&app, &owner, "")
+            .await
+            .contains(&"Music/Full.flac".to_owned())
+    );
+    assert!(
+        super::library::walked(&app, &listener, &format!("?shelf={shelf}"))
+            .await
+            .contains(&"Music/Kids.flac".to_owned())
     );
     let (_, log) = call(Method::GET, "/api/log").header("cookie", &owner).value(&app).await;
     let actions: Vec<(&str, &str)> = log
@@ -311,7 +341,6 @@ async fn a_family_library_imports_plays_and_shares_an_edit() {
         ("Owner", "share"),
         ("editor", "upload"),
         ("Owner", "save"),
-        ("Owner", "rename"),
     ] {
         assert!(actions.contains(&expected), "{expected:?} in {actions:?}");
     }
@@ -356,7 +385,7 @@ async fn each_person_has_their_own_version_favourites_plays_and_playlists() {
     }
     let shelf = own_shelf(&app, &owner).await;
     share_with_everyone(&app, &owner).await;
-    let path = "Music/flac-full.flac";
+    let path = CONVENTION_FLAC;
     let inspect = |cookie: &str| {
         call(Method::POST, "/api/library/inspect")
             .header("cookie", cookie)
@@ -468,10 +497,10 @@ async fn each_person_has_their_own_version_favourites_plays_and_playlists() {
     let (_, _, favourites) = read(&listener, "My playlists/Favourites.m3u").on(&app).await;
     assert_eq!(
         String::from_utf8(favourites).unwrap(),
-        "#EXTM3U\n../Music/flac-full.flac\n"
+        format!("#EXTM3U\n../{CONVENTION_FLAC}\n")
     );
     let (_, _, recent) = read(&listener, "My playlists/Recently played.m3u").on(&app).await;
-    assert!(String::from_utf8(recent).unwrap().contains("flac-full.flac"));
+    assert!(String::from_utf8(recent).unwrap().contains(CONVENTION_FLAC));
     let (_, _, editors) = read(&editor, "My playlists/Favourites.m3u").on(&app).await;
     assert_eq!(String::from_utf8(editors).unwrap(), "#EXTM3U\n");
     let write = |cookie: &str, file: &str| {
@@ -548,7 +577,7 @@ async fn edits_on_old_versions_are_refused_and_the_library_is_kept_safe() {
     }
     let shelf = own_shelf(&app, &owner).await;
     share_with_everyone(&app, &owner).await;
-    let path = "Music/flac-full.flac";
+    let path = CONVENTION_FLAC;
     let (_, read) = call(Method::POST, "/api/library/inspect")
         .header("cookie", &editor)
         .json(json!({ "path": path, "shelf": shelf }))
@@ -628,7 +657,7 @@ async fn edits_on_old_versions_are_refused_and_the_library_is_kept_safe() {
         StatusCode::FORBIDDEN
     );
     assert_eq!(
-        call(Method::POST, format!("/api/library/delete?path={}", enc(path)))
+        call(Method::POST, "/api/library/delete?path=Music%2Fflac-full.flac")
             .header("cookie", &owner)
             .on(&app)
             .await
@@ -935,4 +964,46 @@ async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
         (status, body["code"].as_str()),
         (StatusCode::NOT_FOUND, Some("not-shared"))
     );
+}
+
+/// Songs of someone's music shared with one added to one's own (2026-12-17): editors and up, the
+/// same stored files; one's own music, or a listener, refused.
+#[tokio::test]
+async fn songs_shared_with_one_join_ones_own_music() {
+    let library = jackbird_store::Library::open(&scratch()).unwrap();
+    let (_, app, _, [owner, _, editor, listener]) = family_with(Some(library)).await;
+    call(Method::POST, "/api/library/import")
+        .header("cookie", &owner)
+        .json(json!({ "path": two_songs().display().to_string(), "name": "Music" }))
+        .on(&app)
+        .await;
+    for _ in 0..100 {
+        let state = call(Method::GET, "/api/library/import")
+            .header("cookie", &owner)
+            .value(&app)
+            .await
+            .1;
+        if state["running"] == false {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let shelf = own_shelf(&app, &owner).await;
+    share_with_everyone(&app, &owner).await;
+    let adopt = |cookie: &str, shelf: i64| {
+        call(Method::POST, "/api/library/adopt")
+            .header("cookie", cookie)
+            .json(json!({ "shelf": shelf, "paths": [CONVENTION_FLAC] }))
+    };
+    let (status, report) = adopt(&editor, shelf).value(&app).await;
+    assert_eq!(
+        (status, report["added"].as_u64()),
+        (StatusCode::OK, Some(1)),
+        "{report}"
+    );
+    assert!(walked(&app, &editor, "").await.contains(&CONVENTION_FLAC.to_owned()));
+    let (_, again) = adopt(&editor, shelf).value(&app).await;
+    assert_eq!(again["existing"].as_u64(), Some(1));
+    assert_eq!(adopt(&owner, shelf).on(&app).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(adopt(&listener, shelf).on(&app).await.0, StatusCode::FORBIDDEN);
 }

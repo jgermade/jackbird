@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Colibrí's phone, its panes checked unattended (RECORD/2026-12-15.colibri-theme.WIP.md, 2026-12-17): the
 // same service and Music as phone-panels-check.cjs (40 folders, each with two of two folders of songs),
-// signed in and imported in Colibrí's look, then at a phone's size. My music shows the catalogues as
-// cards; one opens the library's panes at the catalogue's list, with no screen header: the list's own top
-// (the logo, the catalogue picker, Preferences; My music's tab again goes back to the cards); a row of
+// signed in and imported in Colibrí's look, then at a phone's size. The library's panes are the only
+// screen (no catalogue cards, no tab bar): the catalogue's list, with no screen header but the list's own
+// top (the logo, the catalogue picker, Preferences); the player's search key (or the slim bar's, nothing
+// playing) lays the search over the panes and takes it away, the panes kept under it; a row of
 // the list turns the panes to the sheet, the top going with the list (the sheet's trail says where one
 // is); folders are entered in the list's levels, not in the sheet (it lists none on a phone); the
 // trail's ‹ and a swipe go back to the list; a reload keeps the sheet and its folder. The list's levels are pages, as
@@ -132,6 +133,8 @@ async function console_(method, route, body) {
     await page.getByRole("button", { name: "Open this folder" }).click();
     await page.getByText(/\d+ added, \d+ already there/).waitFor({ timeout: 120000 });
     await page.getByRole("dialog", { name: "Add music" }).getByRole("button", { name: "Close" }).click();
+    // The source's foot is at the end of Files' list only (2026-12-17).
+    await page.getByRole("tab", { name: "Files", exact: true }).first().click();
     await page.locator(".source-foot, .server-foot").getByText(/320 (tracks|songs)/).first().waitFor({ timeout: 180000 });
 
     // Colibrí, at a phone's size.
@@ -150,6 +153,8 @@ async function console_(method, route, body) {
           // The list's top on the screen (its pane in view), not slid away with it.
           topInView: !!top && top.getBoundingClientRect().left >= 0 && top.getBoundingClientRect().right <= innerWidth + 1,
           cards: document.querySelectorAll(".colibri-phone c79-catalogue-card").length,
+          tabBar: document.querySelectorAll(".colibri-phone c79-tab-bar").length,
+          search: !!document.querySelector(".colibri-phone .screen > .search"),
           panes: panes ? Math.round(panes.scrollLeft / panes.clientWidth) : null,
           steps: sheet ? sheet.querySelectorAll(".trail .steps > .step").length : 0,
           // Where it is: the context's name over the sheet (the trail ends before it since 2026-12-17).
@@ -214,10 +219,8 @@ async function console_(method, route, body) {
       await shows(name);
     };
     let now = await settled();
-    check("My music: the catalogues as cards under the screen's header", now.cards >= 1 && now.header > 0 && !now.picker && now.panes === null, JSON.stringify(now));
-    await page.locator("c79-catalogue-card").first().click();
-    now = await settled();
-    check("a card opens the panes at the list: no screen header, the list's top (logo, picker, Preferences) in view", now.panes === 0 && now.header === 0 && now.picker && now.topInView, JSON.stringify(now));
+    check("the panes at the list, the only screen: no cards, no tab bar, no screen header, the list's top (logo, picker, Preferences) in view",
+      now.panes === 0 && now.cards === 0 && now.tabBar === 0 && now.header === 0 && now.picker && now.topInView, JSON.stringify(now));
     await page.screenshot({ path: path.join(shots, "colibri-phone-1.png") });
     // The view as Files (the list's Segmented), then its whole row (the first NavRow).
     await page.locator(".colibri-phone .catalogue").getByRole("tab", { name: "Files", exact: true }).click();
@@ -370,10 +373,16 @@ async function console_(method, route, body) {
     await page.keyboard.press("Escape");
     await swipeTo(0);
     await settled();
-    // My music's tab again: back to the cards.
-    await page.locator(".colibri-phone c79-tab-bar button").first().click();
+    // The search key, at the player's foot (or the slim bar's): the search over the panes, then gone.
+    const searchKey = page.locator(".colibri-phone .foot").getByRole("button", { name: "Search", exact: true });
+    await searchKey.click();
     now = await settled();
-    check("My music's tab again goes back to the cards", now.cards >= 1 && now.panes === null, JSON.stringify(now));
+    const focused = await page.evaluate(() => document.activeElement?.closest?.(".search") !== null || !!document.querySelector(".colibri-phone .search input:focus"));
+    await page.screenshot({ path: path.join(shots, "colibri-phone-search.png") });
+    check("the search key lays the search over the panes, the panes kept under it", now.search && now.panes !== null && focused, JSON.stringify({ ...now, focused }));
+    await searchKey.click();
+    now = await settled();
+    check("the search key again takes it away, the panes as they were", !now.search && now.panes !== null, JSON.stringify(now));
     console.log(checks.every(Boolean) ? "all checks passed" : "some checks failed");
     if (!checks.every(Boolean)) process.exitCode = 1;
   } finally {

@@ -55,7 +55,7 @@ pub enum GroupKind {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchGroup {
-    /// Its key in Artists or Albums.
+    /// Its key: the artist's or the album's.
     pub key: String,
     /// An artist or an album.
     pub kind: GroupKind,

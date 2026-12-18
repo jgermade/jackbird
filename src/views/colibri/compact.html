@@ -69,7 +69,7 @@
       <QueueRow :each="entry in played" :key="`p${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" played @play="playAt(entry.index)" />
     </template>
     <div class="rows" data-no-drag>
-      <QueueRow :if="playing" :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
+      <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverSrc(playing.cover) ?? ''" />
       <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverSrc(entry.cover) ?? ''" @play="playAt(entry.index)" />
     </div>
   </MiniPlayer>

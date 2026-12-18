@@ -1912,7 +1912,7 @@
                   "B/2.mp3",
                   "A/1.mp3"
                 ],
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:B/2.mp3",
@@ -1922,7 +1922,7 @@
                 "parentKey": "@artist:x",
                 "depth": 1,
                 "trackId": "B/2.mp3",
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:A/1.mp3",
@@ -2061,7 +2061,7 @@
                   "B/2.mp3",
                   "A/1.mp3"
                 ],
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:B/2.mp3",
@@ -2071,7 +2071,7 @@
                 "parentKey": "@artist:x",
                 "depth": 1,
                 "trackId": "B/2.mp3",
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:A/1.mp3",
@@ -2210,7 +2210,7 @@
                   "B/2.mp3",
                   "A/1.mp3"
                 ],
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:B/2.mp3",
@@ -2220,7 +2220,7 @@
                 "parentKey": "@artist:x",
                 "depth": 1,
                 "trackId": "B/2.mp3",
-                "inView": "artists"
+                "inView": "albumsByArtist"
               },
               {
                 "key": "track:A/1.mp3",

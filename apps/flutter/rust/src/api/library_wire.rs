@@ -210,8 +210,6 @@ pub enum _LibraryView {
     Files,
     /// Its playlists.
     Playlists,
-    /// By artist.
-    Artists,
     /// By album artist, then album.
     AlbumsByArtist,
     /// By album.
@@ -1358,6 +1356,13 @@ pub enum _MenuAct {
     ArtistPicture {
         /// The artist.
         artist: String,
+    },
+    /// Songs of someone's music shared with one, to add to one's own (the service's `adopt`).
+    Adopt {
+        /// Their root.
+        root: String,
+        /// The songs.
+        tracks: Vec<String>,
     },
 }
 

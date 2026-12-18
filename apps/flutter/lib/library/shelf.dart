@@ -22,7 +22,6 @@ import 'ipod.dart' show IpodFoot;
 const viewLabels = {
   LibraryView.files: 'views.files',
   LibraryView.playlists: 'views.playlists',
-  LibraryView.artists: 'views.artists',
   LibraryView.albumsByArtist: 'views.albumsByArtist',
   LibraryView.albums: 'views.albums',
   LibraryView.compilations: 'views.compilations',
@@ -118,7 +117,6 @@ class HeadKeys extends StatelessWidget {
 const viewGlyphs = {
   LibraryView.files: '<path d="M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>',
   LibraryView.playlists: '<path d="M2 4h8M2 7.5h8M2 11h5M12.25 12.5V5.5l2-.75" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/><circle cx="11" cy="12.5" r="1.3"/>',
-  LibraryView.artists: '<circle cx="8" cy="5.25" r="2.5" fill="none" stroke="#000" stroke-width="1.4"/><path d="M3 13.75c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/>',
   LibraryView.albumsByArtist: '<circle cx="5" cy="4.5" r="2" fill="none" stroke="#000" stroke-width="1.4"/><path d="M1.5 11.5c.4-2 1.8-3.25 3.5-3.25" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/><circle cx="11" cy="10.5" r="3.75" fill="none" stroke="#000" stroke-width="1.4"/><circle cx="11" cy="10.5" r=".8"/>',
   LibraryView.albums:
       '<circle cx="8" cy="8" r="6" fill="none" stroke="#000" stroke-width="1.4"/><circle cx="8" cy="8" r="1.4"/>',
@@ -457,7 +455,6 @@ RowGlyph glyphOf(TreeRow row) {
   if (row.liked ?? false) return RowGlyph.liked;
   if (row.allSongs ?? false) return RowGlyph.songs;
   return switch (row.inView) {
-    LibraryView.artists => RowGlyph.artist,
     LibraryView.albums || LibraryView.compilations => RowGlyph.album,
     LibraryView.albumsByArtist => row.depth == 0 ? RowGlyph.artist : RowGlyph.album,
     LibraryView.playlists => RowGlyph.playlist,

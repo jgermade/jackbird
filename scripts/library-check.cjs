@@ -197,6 +197,23 @@ async function report(page) {
     else await editor.locator("header").getByRole("tab", { name: /Owner's music/ }).first().click();
     await editor.getByText("Before").first().waitFor({ timeout: 30000 });
 
+    // ── "Add to my collection" (2026-12-17) in place of "Add to playlist…" there: the song joins
+    // the editor's own music (the same stored file), and a word says so.
+    // The first click can land while the upload's word is going (it takes it away): again if so.
+    const more = editor.locator('button[aria-label="More for Before"]:visible').first();
+    for (let tries = 0; tries < 3 && (await editor.getByRole("menuitem").count()) === 0; tries += 1) {
+      await more.click();
+      await wait(800);
+    }
+    await editor.screenshot({ path: path.join(home, "adopt-menu.png") });
+    if ((await editor.getByRole("menuitem", { name: "Add to playlist…" }).count()) > 0) fail("a list is offered over the owner's music");
+    await editor.getByRole("menuitem", { name: "Add to my collection" }).click();
+    await editor.getByText("Added to your collection").first().waitFor({ timeout: 15000 });
+    const mine = await editor.evaluate(async () => (await (await fetch("/api/library/walk")).json()).map((entry) => entry.path));
+    // Their upload, and now the owner's song.
+    if (mine.filter((one) => /\.(mp3|flac)$/.test(one)).length < 2) fail(`not in the editor's own music: ${mine}`);
+    console.log("editor added a song of the owner's music to their own collection");
+
     // ── Its owner retitles a song, for everyone.
     await retitle(owner, "Before", "Retitled by the owner");
     await owner.screenshot({ path: path.join(home, "edit.png") });
@@ -207,6 +224,14 @@ async function report(page) {
     const listener = await person(browser, "kids@example.com");
     await openShared(listener);
     await listener.getByText("Retitled by the owner").first().waitFor({ timeout: 30000 });
+    const listenerMore = listener.locator('button[aria-label="More for Retitled by the owner"]:visible').first();
+    for (let tries = 0; tries < 3 && (await listener.getByRole("menuitem").count()) === 0; tries += 1) {
+      await listenerMore.click();
+      await wait(800);
+    }
+    await listener.getByRole("menuitem", { name: "Info…" }).first().waitFor();
+    if ((await listener.getByRole("menuitem", { name: /Add to (playlist|my collection)/ }).count()) > 0) fail("a listener is offered adding");
+    await listener.keyboard.press("Escape");
     const served = [];
     listener.on("response", (response) => {
       if (response.url().includes("/api/library/media?")) served.push(response.status());
@@ -214,6 +239,10 @@ async function report(page) {
     await listener.getByText("Retitled by the owner", { exact: true }).first().click();
     await wait(1500);
     if (!served.some((status) => status === 200 || status === 206)) fail(`the song was not served: ${served}`);
+    // The tab says what plays: "Title - Artist" (the owner, 2026-12-17).
+    const tab = await listener.title();
+    if (!/^.+ - .+$/.test(tab) || tab === "jackbird") fail(`the tab's title is ${tab}`);
+    console.log("the tab's title:", tab);
     await listener.getByRole("button", { name: "More for Retitled by the owner" }).first().click();
     await listener.getByRole("menuitem", { name: "Info…" }).first().click();
     const link = listener.getByRole("link", { name: "Download" });
@@ -252,7 +281,7 @@ async function report(page) {
       return [await read("My playlists/Favourites.m3u"), await read("My playlists/Recently played.m3u")];
     }, shelf);
     console.log("listener's favourites and plays:", JSON.stringify(own));
-    if (!own[0].includes("flac-full.flac") && !own[0].includes(".mp3")) fail("no favourite");
+    if (!/\.(flac|mp3)\n/.test(own[0])) fail("no favourite");
     if (own[1].trim() === "#EXTM3U") fail("no play counted");
     const theirs = await editor.evaluate(async (shelf) => (await fetch(`/api/library/read?path=My%20playlists%2FFavourites.m3u&shelf=${shelf}`)).text(), shelf);
     if (theirs.trim() !== "#EXTM3U") fail("the editor sees the listener's favourites");
@@ -296,7 +325,8 @@ async function report(page) {
     await owner.getByRole("tab", { name: "Server", exact: true }).click();
     // The trash and the backups: keys of the server's head, each over the details (2026-11-25).
     await owner.getByRole("button", { name: "Trash", exact: true }).click();
-    await owner.getByText("ape.mp3", { exact: true }).waitFor({ timeout: 15000 });
+    // The server's trash shows the catalogue's place, by the convention (2026-12-17).
+    await owner.getByText(/03 - Before\.mp3$/).first().waitFor({ timeout: 15000 });
     await owner.getByRole("button", { name: "Restore" }).first().click();
     await owner.getByText("The trash is empty.").first().waitFor({ timeout: 15000 });
     // Back in the editor's own music, where it was.
@@ -337,6 +367,29 @@ async function report(page) {
     } else {
       console.log("restic is not installed here: its part is skipped");
     }
+
+    // ── Each one's names (2026-12-17): the listener renames a song of the owner's music, for
+    // themselves alone; the owner still finds it where it was.
+    // The owner's names before: the listener sees the owner's music by the convention instead.
+    const before = await owner.evaluate(async () => (await (await fetch("/api/library/walk")).json()).map((entry) => entry.path));
+    await listener.reload();
+    await listener.getByText("Second edit by the owner").first().waitFor({ timeout: 30000 });
+    const renameKey = listener.locator('button[aria-label="More for Second edit by the owner"]:visible').first();
+    for (let tries = 0; tries < 3 && (await listener.getByRole("menuitem").count()) === 0; tries += 1) {
+      await renameKey.click();
+      await wait(800);
+    }
+    await listener.getByRole("menuitem", { name: "Rename…" }).first().click();
+    await listener.locator("#rename-pattern").fill("Kids/%title%");
+    await listener.getByRole("button", { name: "Rename 1 file" }).click();
+    await listener.getByText("1 file renamed.").first().waitFor({ timeout: 15000 });
+    const after = await listener.evaluate(async (shelf) => (await (await fetch(`/api/library/walk?shelf=${shelf}`)).json()).map((entry) => entry.path), shelf);
+    const ownerNames = await owner.evaluate(async () => (await (await fetch("/api/library/walk")).json()).map((entry) => entry.path));
+    // The pattern names the song's last folders: "Kids/" in place of the album's.
+    if (!after.some((one) => /(^|\/)Kids\/Second edit by the owner\.(flac|mp3)$/.test(one))) fail(`the listener's name is not theirs: ${after}`);
+    if (ownerNames.some((one) => one.includes("Kids/"))) fail("the owner sees the listener's name");
+    if (!before.every((one) => ownerNames.includes(one) || one.startsWith("My playlists"))) fail(`the owner's names changed: ${ownerNames}`);
+    console.log("the listener renamed a song for themselves; the owner's names are as they were");
 
     // ── A restart: the library is as it was.
     service.kill();

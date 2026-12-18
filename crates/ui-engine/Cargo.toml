@@ -8,6 +8,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+# Naming patterns: `%a | b%` and `( )` groups, shared with the library's convention (crates/store).
+jackbird-pattern = { path = "../pattern" }
 # CLDR's collation for the native hosts (feature `icu`, on by default); the wasm engine leaves it out
 # and sorts with the page's own `Intl.Collator` (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1).
 icu_collator = { version = "2", default-features = false, features = ["compiled_data"], optional = true }

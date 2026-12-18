@@ -29,6 +29,9 @@
   const { ui } = await import("../lib/ui")
   const { nowPlaying, readRowSpectrum } = await import("../lib/player")
   const { chooseMenu, menuItems, openMenu } = await import("../lib/menus")
+  // A row of songs dragged to the queue (lib/queue-drop.ts): on a computer.
+  const { dragSongs } = await import("../lib/queue-drop")
+  const drags = (row: Row): boolean => !phone && (row.kind === "album" || !!row.trackId || !!row.playlist)
   const { rescanRoot } = await import("../lib/roots")
   const {
     activeRoot,
@@ -80,7 +83,7 @@
 
   // The views, as keys in the head: the open one is down.
   const view = (): string => root()?.view ?? "files"
-  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", artists: "views.artists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
   // A view hidden in Settings while a root is listed in it: the root goes to the first one shown.
   const keepShown = (shown: readonly string[], current: string) => {
     const next = viewShown(current as LibraryView, shown as LibraryView[])
@@ -120,7 +123,6 @@
     if (row.liked) return "liked"
     if (row.allSongs) return "songs"
     switch (row.inView) {
-      case "artists": return "artist"
       case "albums":
       case "compilations": return "album"
       case "albumsByArtist": return row.depth === 0 ? "artist" : "album"
@@ -203,7 +205,7 @@
   }
   // Over Albums', Artists' and Albums by artist's rows, their whole view (the owner, 2026-12-17, as Colibrí's): "All
   // albums", "All artists"; a click shows it in Details, a grid of covers or of artists.
-  const byArtist = (): boolean => view() === "artists" || view() === "albumsByArtist"
+  const byArtist = (): boolean => view() === "albumsByArtist"
   const wholeLabel = (): string => (view() === "albums" ? t("views.allAlbums") : byArtist() ? t("views.allArtists") : "")
   const openWhole = () => {
     showWhole()
@@ -430,6 +432,8 @@
              :muted="!!row.missing"
              :loading="!!row.pending"
              no-toggle
+             :drags="drags(row)"
+             @drag="dragSongs($event.detail, { type: 'row', key: row.key })"
              @select="open(row, $event.detail)"
              @pick="pick(row, $event.detail)">
       <template :slot.action>

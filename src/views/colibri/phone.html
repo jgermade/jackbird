@@ -1,24 +1,20 @@
 <script :setup lang="ts">
-  // Colibrí's phone (T2, RECORD/2026-12-15.colibri-theme.WIP.md): a screen with its header, the
-  // player along the bottom (its bar, the queue dropped up, or the song's details) and the tab bar
-  // under it, with Colibrí's four places:
-  // - My music: the catalogues as cards (the hummingbird hovers under them); a tap on one opens it,
-  //   the library's panes (Colibrí's catalogue list, then its sheet), with ‹ back.
-  // - Lists: the open catalogue's playlists, in the same panes.
-  // - Search: its own screen: the field, then the artists and albums found (a tap shows the group in
-  //   the panes, in Artists or Albums) and the songs (a tap shows the song in Details).
-  // - Queue: drops the queue up from the player; the place under it stays.
-  // The same stores as Deck's and the desktop's: only the pieces are placed otherwise. app.html
-  // fetches it only when the look is Colibrí on a screen as narrow as a phone's.
-
-  const CatalogueCard = await import("../../../theme/colibri/components/catalogue-card.html")
-  const Hummingbird = await import("../../../theme/colibri/components/hummingbird.html")
+  // Colibrí's phone (T2, RECORD/2026-12-15.colibri-theme.WIP.md): the library's panes (Colibrí's
+  // catalogue list, its own top with the catalogue picker, then its sheet: Details) and the player
+  // along the bottom, and no other screen (the owner, 2026-12-17: no tab bar, no catalogue cards;
+  // only the settings' dialogs over it):
+  // - The search: a pull down on the panes (or Ctrl/⌘ F, or the player's key) lays it over them,
+  //   what is under it kept: the field, then the artists and albums found (a tap shows the group in
+  //   the panes) and the songs (a tap shows the song in Details). The key closes it again.
+  // - The queue: the player's own, pulled up (or its grip, or its key in the details).
+  // - The player's foot: the search key, the spectrum, ♥. With nothing playing, a slim bar of the
+  //   same ground holds the search key alone.
+  // With no catalogue yet, a header (Add music, Preferences) over the workspace's welcome.
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
   const PhonePlayer = await import("../../../theme/colibri/components/phone-player.html")
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
   const ScreenHeader = await import("../../../theme/colibri/components/screen-header.html")
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
-  const TabBar = await import("../../../theme/colibri/components/tab-bar.html")
   const Workspace = await import("../workspace.html")
   const CatalogueList = await import("./catalogue-list.html")
   const Found = await import("./found.html")
@@ -32,12 +28,9 @@
   const { library } = await import("../../lib/library")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
-  const { closeRoot, selectRoot } = await import("../../lib/roots")
   const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
-  const { setView } = await import("../../lib/workspace")
   const { ui } = await import("../../lib/ui")
-  const { readSession, SESSION_KEYS, writeSession } = await import("../../lib/storage")
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, shuffleQueue, togglePlay } = await import("../../lib/player")
   const { coverSrc } = await import("../../lib/covers")
@@ -46,28 +39,13 @@
   const { locatePlaying } = await import("../../lib/ipod-info")
   const Albums = await import("./albums.html")
 
-  type Place = "mine" | "lists" | "search" | "queue"
   type View = "bar" | "queue" | "details"
 
-  // Where the screen is (never "queue": that one only drops the player's queue up), whether My
-  // music shows the open catalogue (else the cards), and the player's view.
-  // Both kept across a reload (the session's, as the panes' own place is: views/workspace.html), so a
-  // reload inside a catalogue stays there, as Deck's does.
-  const kept = ((): { place?: string; inside?: boolean } => {
-    try {
-      return JSON.parse(readSession(SESSION_KEYS.colibriPhone) ?? "{}")
-    } catch {
-      return {}
-    }
-  })()
-  let place: Exclude<Place, "queue"> = kept.place === "lists" || kept.place === "search" ? kept.place : "mine"
-  let inside = kept.inside === true
-  $: writeSession(SESSION_KEYS.colibriPhone, JSON.stringify({ place, inside }))
+  // Whether the search lies over the panes, and the player's view.
+  let searching = false
   let view: View = "bar"
-  // Whether the player's details show the song's lyrics in place of its facts (their key, by ♥).
+  // Whether the player's details show the song's lyrics in place of its facts (their key).
   let lyricsShown = false
-  // The open catalogue's way of listing before Lists showed its playlists: My music goes back to it.
-  let listedBefore: string = "files"
 
   $: active = library.roots.find((root) => root.id === library.activeRootId) ?? null
   $: current = nowPlaying.value
@@ -75,83 +53,45 @@
   $: playing = entries.find((entry) => entry.state === "current") ?? null
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
-  // The tab lit: the queue's while it is dropped up, else the place's.
-  $: lit = view === "queue" ? "queue" : place
-  // The panes show on My music once a catalogue is open, on Lists, and on Search (its own layer).
-  $: panes = (place === "mine" && inside && !!active) || (place === "lists" && !!active)
-  // In a catalogue on My music, the screen's header gives way to the list's own top (the logo, the
-  // catalogue picker, Preferences: catalogue-list.html's `top`).
-  const catalogueTop = (): boolean => place === "mine" && inside && panes
+  // The panes, with a catalogue open: the list's own top (the logo, the catalogue picker,
+  // Preferences: catalogue-list.html's `top`) in place of a screen header.
+  $: panes = !!active
 
-  const PLACES = [
-    { id: "mine", get label() { return t("colibri.place.mine") }, icon: ICONS.library },
-    { id: "lists", get label() { return t("colibri.place.lists") }, icon: ICONS.lists },
-    { id: "search", get label() { return t("colibri.place.search") }, icon: ICONS.search },
-    { id: "queue", get label() { return t("colibri.place.queue") }, icon: ICONS.queue }
-  ]
-
-  const listAs = (wanted: string) => {
-    const root = active
-    if (root && root.view !== wanted) setView(wanted as Parameters<typeof setView>[0])
-  }
-  const go = (to: Place) => {
-    if (to === "queue") {
-      view = view === "queue" ? "bar" : "queue"
-      return
-    }
-    view = "bar"
-    if (place === "lists" && to !== "lists") listAs(listedBefore)
-    if (to === "lists" && place !== "lists") {
-      listedBefore = active?.view && active.view !== "playlists" ? active.view : "files"
-      listAs("playlists")
-    }
-    place = to
-  }
-  // A second tap on the place shown: My music goes back to the cards; Search puts the focus in its field.
-  const again = (to: Place) => {
-    if (to === "queue") return go("queue")
-    if (to === "mine") inside = false
-    if (to === "search") focusKey += 1
-    view = "bar"
-  }
-  // The search: a second tap on its tab puts the focus in the field. A result chosen shows it in
-  // the panes, on My music.
+  // The search's key: opens the layer over the screen (the player folded down to its bar, the focus
+  // in the field), or closes it; the screen under it stays as it was.
   let focusKey = 0
-  // Deck's ways in to its search (a pull down on the panes, Ctrl or ⌘ with F): here, Search's place.
+  const openSearch = () => {
+    view = "bar"
+    searching = true
+    focusKey += 1
+  }
+  const toggleSearch = () => (searching ? (searching = false) : openSearch())
+  // Deck's ways in to its search (a pull down on the panes, Ctrl or ⌘ with F): the layer.
   const asked = (open: boolean) => {
     if (!open) return
     closeSearch()
-    go("search")
+    openSearch()
   }
   $: asked(search.open)
+  // The veil under the search, or under the queue or the details pulled up: a tap on it closes them.
+  const closeOver = () => {
+    searching = false
+    view = "bar"
+  }
+  // A result chosen: the layer goes, the result shown in the panes.
   const shown = () => {
-    place = "mine"
-    inside = true
+    searching = false
   }
 
-  // The song playing, shown in its catalogue: the player folds down over My music, open on it.
+  // The song playing, shown in its catalogue: the player folds down over the screen, open on it.
   const locate = () => {
-    go("mine")
-    inside = true
+    view = "bar"
+    searching = false
     void locatePlaying()
   }
 
-  const choose = (id: string) => {
-    selectRoot(id)
-    inside = true
-  }
-
-  const kindOf = (root: (typeof library.roots)[number]): "library" | "server" | "folder" | "device" =>
-    root.source?.ipod ? "device" : root.source?.kind === "library" ? "server" : "folder"
-  const countOf = (root: (typeof library.roots)[number]): string =>
-    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : tn("tracks.count", root.tracks.length)
   const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
 
-  const title = (): string => {
-    if (place === "lists") return t("colibri.place.lists")
-    if (place === "search") return t("colibri.place.search")
-    return inside && active ? active.label : t("colibri.place.mine")
-  }
 
   // The heart: whether the song playing is in its folder's liked songs; only for one who may write.
   const liked = (): boolean | null => {
@@ -195,7 +135,9 @@
     get previous() { return t("playback.previous") },
     get next() { return t("playback.next") },
     get queue() { return t("colibri.showQueue") },
-    get hideQueue() { return t("colibri.closePanel") }
+    get hideQueue() { return t("colibri.closePanel") },
+    get like() { return current ? t("likes.like", { title: current.title }) : "" },
+    get search() { return t("colibri.place.search") }
   }
 
   const subOf = (entry: (typeof entries)[number]): string => [entry.artist, entry.album].filter(Boolean).join(" · ")
@@ -212,36 +154,29 @@
 </script>
 
 <div class="colibri-phone" :class.with-song="!!current">
-  <div :if="!catalogueTop()" class="head" :class.gone="panes && ui.pane === 'details'" :inert="panes && ui.pane === 'details'"><div class="fold">
-    <ScreenHeader :title="title()" :backLabel="place === 'mine' && inside ? t('colibri.catalogues') : ''" @back="inside = false">
-      <IconKey :if="place === 'mine' && !inside && canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
+  <div :if="!panes" class="head">
+    <ScreenHeader :title="t('colibri.place.mine')">
+      <IconKey :if="canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
       <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
     </ScreenHeader>
-  </div></div>
+  </div>
 
   <div class="screen">
-    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" :treeTop="catalogueTop()" /></div>
-    <div :elseif="place === 'mine'" class="home">
-      <span class="home-bird" aria-hidden="true"><Hummingbird :flying="playback.playing" :source="readSpectrum" :step="2" /></span>
-      <div class="cards">
-        <CatalogueCard :each="root in library.roots" :key="root.id" :kind="kindOf(root)" :name="root.label" :count="countOf(root)"
-                       :status="root.loadingMetadata ? 'busy' : 'ok'" :active="root.id === library.activeRootId"
-                       :closeLabel="t('roots.close', { name: root.label })" @open="choose(root.id)" @close="closeRoot(root.id)" />
-      </div>
-      <div :if="library.roots.length === 0" class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
-    </div>
-    <div :elseif="place === 'search'" class="search" role="search">
+    <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" :treeTop="true" /></div>
+    <div :else class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
+    <div :if="searching || view !== 'bar'" class="scrim" aria-hidden="true" @click="closeOver()"></div>
+    <div :if="searching" class="search" role="search">
       <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"
                    @input="setQuery($event.detail)" @clear="setQuery('')" />
       <Found @chosen="shown()" />
     </div>
-    <p :else class="empty">{{ t("colibri.noCatalogue") }}</p>
   </div>
 
   <div class="foot">
     <div :if="view === 'bar'" class="selection"><SelectionBar /></div>
     <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverSrc(playing?.cover) ?? ''" :playing="playback.playing"
-                 :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" place="bar" :view="view" :labels="LABELS"
+                 :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" place="edge" :view="view" :labels="LABELS"
+                 :liked="liked()" :searching="searching" @like="like()" @search="toggleSearch()"
                  @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
       <template :slot.played>
         <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
@@ -276,11 +211,12 @@
       </template>
       <template :slot.actions>
         <IconKey :icon="ICONS.lyrics" :label="t('colibri.lyrics')" :pressed="lyricsShown" @click="lyricsShown = !lyricsShown" />
-        <IconKey :if="liked() !== null" :icon="ICONS.heart" :label="t('likes.like', { title: current.title })" :pressed="!!liked()" @click="like()" />
         <IconKey :icon="ICONS.queue" :label="t('colibri.showQueue')" @click="view = 'queue'" />
       </template>
     </PhonePlayer>
-    <TabBar :label="t('app.name')" :items="PLACES" :model="lit" @change="go($event.detail)" @again="again($event.detail)" />
+    <div :else class="idle" data-tone="dark">
+      <IconKey :icon="ICONS.search" :label="t('colibri.place.search')" :pressed="searching" @click="toggleSearch()" />
+    </div>
   </div>
 </div>
 
@@ -296,15 +232,7 @@
   }
   /* The screen's room as the desktop's main area (the owner, 2026-12-17): its ground (`--mm-main`,
      in dark lighter toward the bottom right under the dots) and its cards (`--mm-main-card`, their
-     shadow). The dots anchored at the home bird's corner, one on every second pixel's centre; the
-     workspace's own grounds give way to it. */
-  /* The screen's header goes while the panes show the sheet (the owner, 2026-12-17): the sheet's
-     trail says where one is and its ‹ goes back to the list, where the header (‹ to the catalogues,
-     the name, Preferences) comes back. It folds away rather than jumping. */
-  .head { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--mm-duration) var(--mm-ease); }
-  .fold { min-height: 0; overflow: hidden; }
-  .head.gone { grid-template-rows: 0fr; }
-  @media (prefers-reduced-motion: reduce) { .head { transition: none; } }
+     shadow). The workspace's own grounds give way to it. */
   /* Each in its own row, the header there or not (the owner, 2026-12-17: the sheet's albums went
      under the player): without the header the screen fell in the first row, sized by its content,
      and the foot in the one that fills. */
@@ -315,20 +243,28 @@
   .screen { background-position: right var(--mm-space-4) bottom var(--mm-space-6), 0 0; --mm-glass: var(--mm-main-card); --mm-shadow-md: var(--mm-main-card-shadow); }
   .work { --mm-bg: transparent; --mm-sheet: transparent; }
   .work { height: 100%; min-height: 0; }
-  /* The catalogues, and the bird hovering under them, darting about the screen's room. */
-  .home { position: relative; isolation: isolate; height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
-  /* 30 pixels of .375rem, as the desktop's: on the dots. */
-  .home-bird { position: absolute; z-index: -1; right: var(--mm-space-4); bottom: var(--mm-space-6); width: 11.25rem; pointer-events: none; }
-  .cards { display: grid; gap: var(--mm-space-3); }
   .nothing { height: 100%; }
-  .search { display: grid; align-content: start; gap: var(--mm-space-3); height: 100%; padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-6); overflow: auto; overscroll-behavior: contain; }
-  .empty { margin: var(--mm-space-6) var(--mm-space-4); color: var(--mm-fg-muted); }
+  /* The veil over the panes, under the search and under the queue or the details pulled up (the
+     owner, 2026-12-17): the overlay's shade, faded in; a tap on it closes what is over it. */
+  .scrim { position: absolute; z-index: 1; inset: 0; background: var(--mm-overlay); animation: scrim-in var(--mm-duration) var(--mm-ease); }
+  @keyframes scrim-in { from { opacity: 0; } }
+  /* The search: a panel dropped down from the top over the veil (as a pull down asks for it), its
+     results scrolling in it, the panes under the veil as they were. */
+  .search { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: grid; align-content: start; gap: var(--mm-space-3); max-height: calc(100% - var(--mm-space-8) - var(--under-player, 0px)); padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; border-radius: 0 0 var(--mm-radius-lg) var(--mm-radius-lg); background: var(--mm-surface); box-shadow: var(--mm-shadow-md); animation: search-in var(--mm-duration) var(--mm-ease); }
+  @keyframes search-in { from { transform: translateY(-1.5rem); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .scrim, .search { animation: none; } }
   .foot { position: relative; z-index: 1; display: grid; align-content: end; }
+  /* Nothing playing: the player's ground, slim, its search key at the start, clear of the home
+     indicator. */
+  .idle { display: flex; justify-content: flex-start; padding: var(--mm-space-2) var(--mm-space-3) max(var(--mm-space-2), env(safe-area-inset-bottom)); border-top: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-glass-deep); color: var(--mm-fg); }
   /* The screen's room goes on under the player's round top corners, down to it (the owner,
      2026-12-17: "el área de detalles debería llegar hasta el footer"): the player overlaps it by
      its radius and the screen keeps that much free at its foot, the dots kept on the bird. */
   .with-song .foot { margin-top: calc(-1 * var(--mm-radius-lg)); }
-  .with-song .screen { padding-bottom: var(--mm-radius-lg); }
+  .with-song .screen { padding-bottom: var(--mm-radius-lg); --under-player: var(--mm-radius-lg); }
+  /* The panes too, behind its round top (the owner, 2026-12-17: the list "debería pasar por detrás
+     del componente de reproducción"): each keeps `--under-player` free at its end. */
+  .with-song .work { height: calc(100% + var(--under-player)); }
   .with-song .screen { background-position: right var(--mm-space-4) bottom calc(var(--mm-space-6) + var(--mm-radius-lg)), 0 0; }
   /* The tracks chosen: a pill floating over the player, its middle. */
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }

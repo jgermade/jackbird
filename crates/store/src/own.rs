@@ -354,7 +354,10 @@ impl Library {
     fn set_favourites(&self, person: i64, shelf: i64, paths: &[String]) -> Result<(), Error> {
         let ids: Vec<i64> = paths
             .iter()
-            .filter_map(|path| self.song(&shelf_path(shelf, path)).or_else(|| self.song(path)))
+            .filter_map(|path| {
+                self.song(&self.resolve(&shelf_path(shelf, path), Some(person)))
+                    .or_else(|| self.song(&self.resolve(path, Some(person))))
+            })
             .map(|song| song.id)
             .collect();
         let at = now() as i64;
@@ -440,7 +443,7 @@ impl Library {
         let mut out = vec![
             file(
                 FAVOURITES,
-                m3u(shelf, &self.favourites(person)?).len(),
+                m3u(shelf, &self.seen_all(&self.favourites(person)?, person)).len(),
                 self.latest("select max(at) from favourites where person = ?1", person),
             ),
             file(
@@ -471,26 +474,37 @@ impl Library {
 
     fn read_own(&self, person: i64, shelf: i64, path: &str) -> Result<Vec<u8>, Error> {
         match path {
-            FAVOURITES => Ok(m3u(shelf, &self.favourites(person)?)),
+            FAVOURITES => Ok(m3u(shelf, &self.seen_all(&self.favourites(person)?, person))),
             RECENT => Ok(m3u(
                 shelf,
-                &self
-                    .history(person, RECENT_PLAYS)?
-                    .into_iter()
-                    .map(|(path, _)| path)
-                    .collect::<Vec<_>>(),
+                &self.seen_all(
+                    &self
+                        .history(person, RECENT_PLAYS)?
+                        .into_iter()
+                        .map(|(path, _)| path)
+                        .collect::<Vec<_>>(),
+                    person,
+                ),
             )),
-            _ => self
-                .db()
-                .query_row(
-                    "select bytes from own_files where person = ?1 and path = ?2",
-                    params![person, path],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(store_error)?
-                .ok_or_else(|| Error::NotFound(path.to_owned())),
+            _ => {
+                let kept: Option<Vec<u8>> = self
+                    .db()
+                    .query_row(
+                        "select bytes from own_files where person = ?1 and path = ?2",
+                        params![person, path],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(store_error)?;
+                let bytes = kept.ok_or_else(|| Error::NotFound(path.to_owned()))?;
+                Ok(self.playlist_read(&shelf_path(shelf, OWN), &bytes, Some(person)))
+            }
         }
+    }
+
+    /// Catalogue paths where `person` sees each.
+    fn seen_all(&self, paths: &[String], person: i64) -> Vec<String> {
+        paths.iter().map(|path| self.seen_path(path, Some(person))).collect()
     }
 
     fn person_of(viewer: Viewer, path: &str) -> Result<i64, Error> {
@@ -501,7 +515,7 @@ impl Library {
 
     /// Every file, as a person sees the library: with their own folder.
     pub fn walk_as(&self, viewer: Viewer) -> Result<Vec<Entry>, Error> {
-        let mut out = self.walk()?;
+        let mut out = self.walk_seen(viewer.person)?;
         if let Some(person) = viewer.person {
             out.retain(|entry| !is_own(&entry.path));
             out.extend(self.own_entries(person, viewer.shelf_of(person))?);
@@ -524,7 +538,7 @@ impl Library {
             });
         }
         let mut out: Vec<Entry> = self
-            .list(relative)?
+            .list_seen(relative, Some(person))?
             .into_iter()
             .filter(|entry| !is_own(&entry.path))
             .collect();
@@ -557,7 +571,7 @@ impl Library {
                 .into_iter()
                 .find(|entry| entry.path == path)
                 .map(|entry| entry.stat)),
-            _ => self.stat(&path),
+            _ => self.stat_seen(&path, viewer.person),
         }
     }
 
@@ -568,7 +582,12 @@ impl Library {
             let person = Library::person_of(viewer, &path)?;
             return self.read_own(person, viewer.shelf_of(person), &path);
         }
-        self.read(&path)
+        let bytes = self.read(&path)?;
+        Ok(if names::is_playlist(&path) {
+            self.playlist_read(names::folder_of(&path), &bytes, viewer.person)
+        } else {
+            bytes
+        })
     }
 
     /// Writes a small file: in one's own folder, one's playlist (their favourites, written to
@@ -576,6 +595,12 @@ impl Library {
     pub fn write_as(&self, relative: &str, bytes: &[u8], viewer: Viewer) -> Result<(), Error> {
         let path = clean(relative)?;
         if !is_own(&path) {
+            if names::is_playlist(&path) {
+                return self.write(
+                    &path,
+                    &self.playlist_kept(names::folder_of(&path), bytes, viewer.person),
+                );
+            }
             return self.write(&path, bytes);
         }
         let person = Library::person_of(viewer, &path)?;
@@ -583,6 +608,8 @@ impl Library {
             FAVOURITES => self.set_favourites(person, viewer.shelf_of(person), &entries_of(bytes)),
             RECENT => Err(Error::Outside(format!("{path}: what was played is not written"))),
             _ => {
+                let shelf = viewer.shelf_of(person);
+                let bytes = &self.playlist_kept(&shelf_path(shelf, OWN), bytes, Some(person));
                 self.db()
                     .execute(
                         "insert into own_files (person, path, bytes, changed) values (?1, ?2, ?3, ?4)

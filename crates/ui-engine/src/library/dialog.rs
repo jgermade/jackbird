@@ -117,7 +117,9 @@ impl Library {
         // version (F3); in someone's music shared with one, one saves one's own version (SH-D4).
         dialog.scope = if editor && !shared { Scope::Family } else { Scope::Mine };
         let may_change = editor && !read_only;
-        dialog.tab = if may_change || (family && tab == DialogTab::Edit) {
+        // In the family library one edits one's own version and renames for oneself (each one's
+        // names, 2026-12-17).
+        dialog.tab = if may_change || (family && matches!(tab, DialogTab::Edit | DialogTab::Rename)) {
             tab
         } else {
             DialogTab::Info
@@ -240,13 +242,17 @@ impl Library {
         self.save_tags(job, &root, items, scope, requests);
     }
 
-    /// A save ended: the dialog's closes it when it all worked; a song read again fills the form
-    /// as it is now.
+    /// A save or a renaming ended: the dialog's closes it when it all worked, and lets the
+    /// selection go when it was on it (the owner, 2026-12-17: "que se quite la selección sólo si
+    /// se aplican cambios (guardar o renombrar)"); a song read again fills the form as it is now.
     pub(super) fn dialog_saved(&mut self, job: u64, ok: bool, stale: bool) {
         if self.dialog.job == Some(job) {
             self.dialog.job = None;
             if ok {
                 self.dialog.open = false;
+                if self.dialog.targets.take().is_none() {
+                    self.clear_selection();
+                }
             }
         }
         if stale && self.dialog.open {

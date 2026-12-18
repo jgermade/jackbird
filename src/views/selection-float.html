@@ -1,0 +1,53 @@
+<script :setup lang="ts">
+  // The tracks chosen in the open catalogue, in Deck: a floating plate over the bottom of the
+  // library while there are any, as Colibrí's pill (views/colibri/selection-bar.html; the owner,
+  // 2026-12-17, "para indicar las seleccionadas en Deck, usaría un elemento flotante, igual que en
+  // Colibrí"), in Deck's metal: how many, Edit (the selection's dialog: its tags, its renaming, its
+  // copy) and × to let them go. The selection goes once the dialog saves or renames (the engine).
+
+  const Key = await import("../../theme/default/components/key.html")
+
+  const { t, tn } = await import("../lib/i18n")
+  const { openSelection } = await import("../lib/editor")
+  const { activeRoot, clearSelection } = await import("../lib/workspace")
+
+  const count = (): number => activeRoot.value.data?.selectedTrackIds.length ?? 0
+</script>
+
+<div :if="count() > 0" class="selection-float" role="region" :aria-label="tn('selection.count', count())">
+  <span class="count" aria-live="polite">{{ tn("selection.count", count()) }}</span>
+  <Key size="sm" variant="primary" :label="tn('selection.open', count())" :title="tn('selection.open', count())" @click="openSelection('edit')">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2.9 13.1 6.4 5.85 13.65H2.35v-3.5L9.6 2.9z" /><path d="M8.35 4.15 11.85 7.65" stroke-linecap="round" /></svg>
+    <span>{{ t("actions.edit") }}</span>
+  </Key>
+  <Key size="sm" variant="ghost" square :label="t('actions.clearSelection')" :title="t('actions.clearSelection')" @click="clearSelection()">
+    <svg class="icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+  </Key>
+</div>
+
+<style scoped>
+  /* A small plate of the chassis, raised over the list: its highlight on top, a shadow under. */
+  .selection-float {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mm-space-2);
+    max-width: 100%;
+    padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-1) var(--mm-space-4);
+    border: var(--mm-border-width) solid var(--mm-chassis-lo);
+    border-radius: var(--mm-radius-full);
+    background: linear-gradient(var(--mm-chassis-hi), var(--mm-chassis));
+    box-shadow: inset 0 1px 0 var(--mm-chassis-hi), 0 .5rem 1.5rem rgba(0, 0, 0, .22);
+    color: var(--mm-fg);
+  }
+  .count {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--mm-font-mono);
+    font-size: var(--mm-text-sm);
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .icon { width: .875rem; height: .875rem; }
+</style>

@@ -1970,6 +1970,10 @@ const _: fn() = || {
         crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
             let _: String = artist;
         }
+        crate::api::library_wire::MenuAct::Adopt { root, tracks } => {
+            let _: String = root;
+            let _: Vec<String> = tracks;
+        }
     }
     {
         let MenuFacts = None::<crate::api::library_wire::MenuFacts>.unwrap();
@@ -4403,10 +4407,9 @@ impl SseDecode for crate::api::library_wire::LibraryView {
         return match inner {
             0 => crate::api::library_wire::LibraryView::Files,
             1 => crate::api::library_wire::LibraryView::Playlists,
-            2 => crate::api::library_wire::LibraryView::Artists,
-            3 => crate::api::library_wire::LibraryView::AlbumsByArtist,
-            4 => crate::api::library_wire::LibraryView::Albums,
-            5 => crate::api::library_wire::LibraryView::Compilations,
+            2 => crate::api::library_wire::LibraryView::AlbumsByArtist,
+            3 => crate::api::library_wire::LibraryView::Albums,
+            4 => crate::api::library_wire::LibraryView::Compilations,
             _ => unreachable!("Invalid variant for LibraryView: {}", inner),
         };
     }
@@ -5454,6 +5457,14 @@ impl SseDecode for crate::api::library_wire::MenuAct {
             5 => {
                 let mut var_artist = <String>::sse_decode(deserializer);
                 return crate::api::library_wire::MenuAct::ArtistPicture { artist: var_artist };
+            }
+            6 => {
+                let mut var_root = <String>::sse_decode(deserializer);
+                let mut var_tracks = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::library_wire::MenuAct::Adopt {
+                    root: var_root,
+                    tracks: var_tracks,
+                };
             }
             _ => {
                 unimplemented!("");
@@ -9886,10 +9897,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Libr
         match self.0 {
             crate::api::library_wire::LibraryView::Files => 0.into_dart(),
             crate::api::library_wire::LibraryView::Playlists => 1.into_dart(),
-            crate::api::library_wire::LibraryView::Artists => 2.into_dart(),
-            crate::api::library_wire::LibraryView::AlbumsByArtist => 3.into_dart(),
-            crate::api::library_wire::LibraryView::Albums => 4.into_dart(),
-            crate::api::library_wire::LibraryView::Compilations => 5.into_dart(),
+            crate::api::library_wire::LibraryView::AlbumsByArtist => 2.into_dart(),
+            crate::api::library_wire::LibraryView::Albums => 3.into_dart(),
+            crate::api::library_wire::LibraryView::Compilations => 4.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -10225,6 +10235,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Menu
             crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
                 [5.into_dart(), artist.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::library_wire::MenuAct::Adopt { root, tracks } => [
+                6.into_dart(),
+                root.into_into_dart().into_dart(),
+                tracks.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -13756,10 +13772,9 @@ impl SseEncode for crate::api::library_wire::LibraryView {
             match self {
                 crate::api::library_wire::LibraryView::Files => 0,
                 crate::api::library_wire::LibraryView::Playlists => 1,
-                crate::api::library_wire::LibraryView::Artists => 2,
-                crate::api::library_wire::LibraryView::AlbumsByArtist => 3,
-                crate::api::library_wire::LibraryView::Albums => 4,
-                crate::api::library_wire::LibraryView::Compilations => 5,
+                crate::api::library_wire::LibraryView::AlbumsByArtist => 2,
+                crate::api::library_wire::LibraryView::Albums => 3,
+                crate::api::library_wire::LibraryView::Compilations => 4,
                 _ => {
                     unimplemented!("");
                 }
@@ -14626,6 +14641,11 @@ impl SseEncode for crate::api::library_wire::MenuAct {
             crate::api::library_wire::MenuAct::ArtistPicture { artist } => {
                 <i32>::sse_encode(5, serializer);
                 <String>::sse_encode(artist, serializer);
+            }
+            crate::api::library_wire::MenuAct::Adopt { root, tracks } => {
+                <i32>::sse_encode(6, serializer);
+                <String>::sse_encode(root, serializer);
+                <Vec<String>>::sse_encode(tracks, serializer);
             }
             _ => {
                 unimplemented!("");

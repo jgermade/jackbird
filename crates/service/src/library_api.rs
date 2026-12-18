@@ -81,6 +81,11 @@ impl Shelf {
         }
     }
 
+    /// The catalogue's place of the song the person sees at `path` (their names, 2026-12-17).
+    fn song(&self, library: &Library, person: &Person, path: &str) -> String {
+        library.resolve(&self.inner(path), Some(person.id))
+    }
+
     /// How `person` sees this shelf.
     fn viewer(&self, person: &Person) -> Viewer {
         viewer(person).on(self.owner)
@@ -237,7 +242,7 @@ async fn inspect(
     Json(body): Json<Inspect>,
 ) -> Answer<Json<InspectionJson>> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, body.shelf)?.inner(&body.path);
+    let path = Shelf::of(&library, &person, body.shelf)?.song(&library, &person, &body.path);
     let found = blocking(move || library.inspect_as(&path, body.known.as_deref(), viewer(&person))).await?;
     Ok(Json(found.into()))
 }
@@ -329,7 +334,7 @@ fn etag(body: &[u8]) -> String {
 /// likes; a song with no picture is not found.
 async fn cover(State(service): Shared, Extension(person): Extension<Person>, Query(at): Query<At>) -> Answer<Response> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, at.shelf)?.inner(&at.path);
+    let path = Shelf::of(&library, &person, at.shelf)?.song(&library, &person, &at.path);
     let shown = at.path.clone();
     let found = blocking(move || library.cover_as(&path, viewer(&person))).await?;
     let Some(picture) = found else {
@@ -362,7 +367,7 @@ async fn suggestions(
     Query(at): Query<At>,
 ) -> Answer<Json<Value>> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, at.shelf)?.inner(&at.path);
+    let path = Shelf::of(&library, &person, at.shelf)?.song(&library, &person, &at.path);
     let found = blocking(move || library.suggestions(&path)).await?;
     Ok(Json(json!(found)))
 }
@@ -374,7 +379,7 @@ async fn layers(
     Query(at): Query<At>,
 ) -> Answer<Json<Value>> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, at.shelf)?.inner(&at.path);
+    let path = Shelf::of(&library, &person, at.shelf)?.song(&library, &person, &at.path);
     let found = blocking(move || library.layers(&path, Some(person.id))).await?;
     Ok(Json(json!(found)))
 }
@@ -391,7 +396,7 @@ async fn forget_mine(
     Json(body): Json<Path>,
 ) -> Answer<StatusCode> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, body.shelf)?.inner(&body.path);
+    let path = Shelf::of(&library, &person, body.shelf)?.song(&library, &person, &body.path);
     blocking(move || library.forget_mine(&path, person.id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -409,7 +414,7 @@ async fn favourite(
     Json(body): Json<Favourite>,
 ) -> Answer<StatusCode> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, body.shelf)?.inner(&body.path);
+    let path = Shelf::of(&library, &person, body.shelf)?.song(&library, &person, &body.path);
     blocking(move || library.set_favourite(person.id, &path, body.on)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -420,7 +425,7 @@ async fn played(
     Json(body): Json<Path>,
 ) -> Answer<StatusCode> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, body.shelf)?.inner(&body.path);
+    let path = Shelf::of(&library, &person, body.shelf)?.song(&library, &person, &body.path);
     blocking(move || library.played(person.id, &path)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -528,7 +533,7 @@ async fn media(
     request: Request,
 ) -> Answer<Response> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, at.shelf)?.inner(&at.path);
+    let path = Shelf::of(&library, &person, at.shelf)?.song(&library, &person, &at.path);
     let out = blocking(move || library.outgoing_as(&path, viewer(&person))).await?;
     send(out, request.headers(), false).await
 }
@@ -540,7 +545,7 @@ async fn download(
     request: Request,
 ) -> Answer<Response> {
     let library = library(&service)?;
-    let path = Shelf::of(&library, &person, at.shelf)?.inner(&at.path);
+    let path = Shelf::of(&library, &person, at.shelf)?.song(&library, &person, &at.path);
     let out = blocking(move || library.outgoing_as(&path, viewer(&person))).await?;
     send(out, request.headers(), true).await
 }
@@ -632,6 +637,7 @@ pub fn listeners() -> Router<Arc<Service>> {
         .route("/library/write", post(write))
         .route("/library/delete", post(delete))
         .route("/library/rename", post(rename))
+        .route("/library/mkdir", post(mkdir))
         .route("/library/save", post(save))
 }
 
@@ -690,13 +696,13 @@ async fn delete(
     shelf.writable()?;
     let path = shelf.inner(&at.path);
     let seen = shelf.viewer(&person);
-    let by = person.name.clone();
+    let (by, id) = (person.name.clone(), person.id);
     blocking(move || {
         if is_own(path.trim_matches('/')) {
             library.delete_as(&path, seen)
         } else {
-            // To the trash (F4).
-            library.delete_by(&path, &by)
+            // To the trash (F4), what the person sees there (their names).
+            library.delete_seen(&path, &by, Some(id))
         }
     })
     .await?;
@@ -713,7 +719,11 @@ async fn mkdir(
 ) -> Answer<StatusCode> {
     let library = library(&service)?;
     let shelf = Shelf::of(&library, &person, at.shelf)?;
-    shelf.writable()?;
+    // A folder of songs needs none (each one's names, 2026-12-17: a rename into a new folder asks
+    // for it first); one of small files is the shelf's owner's, an editor's.
+    if shelf.writable().is_err() || person.role < Role::Editor {
+        return Ok(StatusCode::NO_CONTENT);
+    }
     let path = shelf.inner(&at.path);
     blocking(move || library.mkdir(&path)).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -731,15 +741,25 @@ async fn rename(
     Extension(person): Extension<Person>,
     Json(body): Json<Rename>,
 ) -> Answer<StatusCode> {
-    may_write(&person, &body.from)?;
-    may_write(&person, &body.to)?;
     let library = library(&service)?;
     let shelf = Shelf::of(&library, &person, body.shelf)?;
-    shelf.writable()?;
     let (from, to) = (shelf.inner(&body.from), shelf.inner(&body.to));
-    let seen = shelf.viewer(&person);
-    blocking(move || library.rename_as(&from, &to, seen)).await?;
-    if !is_own(body.from.trim_matches('/')) {
+    // Songs, and folders of them, are renamed for the person alone (their names, 2026-12-17):
+    // anyone, in any music they see. The small files under a folder move with it when they are the
+    // person's to move (the shelf's owner, an editor).
+    let files = shelf.writable().is_ok() && person.role >= Role::Editor;
+    let owned = !is_own(&body.from) && !is_own(&body.to);
+    let (worker, (source, target), id) = (Arc::clone(&library), (from.clone(), to.clone()), person.id);
+    let named = owned && blocking(move || worker.rename_seen(&source, &target, id, files)).await?;
+    if !named {
+        may_write(&person, &body.from)?;
+        may_write(&person, &body.to)?;
+        shelf.writable()?;
+        let seen = shelf.viewer(&person);
+        blocking(move || library.rename_as(&from, &to, seen)).await?;
+    }
+    // One's own names are one's own: only what changes for everyone goes in the log.
+    if !named && !is_own(body.from.trim_matches('/')) {
         service.store.log(
             &person.name,
             "rename",
@@ -787,7 +807,7 @@ async fn save(
         shelf.writable()?;
     }
     let edit = edit_for(&body.previous, body.metadata);
-    let path = shelf.inner(&body.path);
+    let path = shelf.song(&library, &person, &body.path);
     let (seen, expected, by) = (viewer(&person), body.expected.clone(), person.name.clone());
     let saved = blocking(move || library.save_checked(&path, &edit, scope, seen, expected.as_deref(), &by)).await?;
     match saved {
@@ -943,17 +963,64 @@ async fn apply_suggestion(
     let library = library(&service)?;
     let shelf = Shelf::of(&library, &person, body.shelf)?;
     shelf.writable()?;
-    let path = shelf.inner(&body.path);
+    let path = shelf.song(&library, &person, &body.path);
     let found = blocking(move || library.apply_suggestion(&path, body.id)).await?;
     service.store.log(&person.name, "save", "Library", &body.path);
     Ok(Json(found.into()))
 }
 
+#[derive(Deserialize)]
+struct Adopt {
+    /// Whose music they are in (shared with the asker).
+    shelf: i64,
+    /// Their places there.
+    paths: Vec<String>,
+}
+
+/// Songs of someone's music shared with one added to one's own (2026-12-17): the same stored
+/// files, no copy (`Library::adopt`); within one's quota, as an upload would be.
+async fn adopt(
+    State(service): Shared,
+    Extension(person): Extension<Person>,
+    Json(body): Json<Adopt>,
+) -> Answer<Json<Report>> {
+    let library = library(&service)?;
+    let from = Shelf::of(&library, &person, Some(body.shelf))?;
+    if from.own {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "own",
+            "this music is yours already",
+        ));
+    }
+    let paths: Vec<String> = body
+        .paths
+        .iter()
+        .map(|path| from.song(&library, &person, path))
+        .filter(|path| !is_own(path))
+        .collect();
+    let coming = paths
+        .iter()
+        .filter_map(|path| library.song(path))
+        .map(|song| song.size)
+        .sum();
+    within_quota(&service, &library, person.id, coming)?;
+    let (to, worker) = (person.id, Arc::clone(&library));
+    let report = blocking(move || worker.adopt(&paths, to)).await?;
+    service.store.log(
+        &person.name,
+        "adopt",
+        "Library",
+        &format!("{} added, {} there", report.added, report.existing),
+    );
+    Ok(Json(report))
+}
+
 /// Routes of editors and up.
 pub fn editors() -> Router<Arc<Service>> {
     Router::new()
-        .route("/library/mkdir", post(mkdir))
         .route("/library/upload", post(upload))
+        .route("/library/adopt", post(adopt))
         .route("/library/suggestions/apply", post(apply_suggestion))
 }
 

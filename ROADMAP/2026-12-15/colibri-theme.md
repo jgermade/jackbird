@@ -15,6 +15,12 @@ Colibrí is whole.
   player, player bar, search field, screen header, sidebar row). Next: those in the demo, then the
   concept's screens put together from them, then screenshots to the owner. Details in the record's
   last entry.
+- **Status (2026-12-17).** T0–T3 done, and on the way the owner's requests in both looks: names
+  by a convention with each person's own names, export by them, the Artists view removed, Deck's
+  floating selection, the tab's title while playing, and Deck's queue as a panel beside Details
+  with songs dragged to it. Next, in a new session and branch: T4 (Explorar); Colibrí's desktop
+  queue taking drops and its catalogue rows draggable; the owner's open questions (which "Ir al
+  álbum" failure, the grey pill, the adopt defaults). Details in the record's last entries.
 - **Not in it.** UPnP/DLNA, a streaming service's numbers, artists' pictures without the online
   option, Flutter (a step of its own after).
 - **Dates are estimates**, each step shown to the owner before the next.
