@@ -656,10 +656,15 @@
      for the pane they scroll in, and draw them all. */
   .mm-table-wrap { overflow-x: clip; }
   /* On a phone the menu's ⋮ and the disc's box reach the line's end (the owner, 2026-12-19): the
-     key, a square wider than its glyph, runs past the row by the glyph's spare room, drawn past the
-     cut, and the disc's box sits over that ⋮, after the count of tracks. */
+     key, a square wider than its glyph, runs past the row by the glyph's spare room (the cut moved
+     out by as much), and the disc's box sits over that ⋮, after the count of tracks. The track's box sits on the
+     line's start. */
   @media (max-width: 720px) {
-    .mm-table-wrap { --menu-spill: calc((var(--mm-key-square-width, calc(var(--mm-control-sm) + .375rem)) - 1rem) / 2); overflow-clip-margin: var(--menu-spill); }
+    .mm-table-wrap { --menu-spill: calc((var(--mm-key-square-width, calc(var(--mm-control-sm) + .375rem)) - 1rem) / 2); margin-inline: calc(-1 * var(--mm-space-2)) calc(-1 * var(--menu-spill)); padding-inline: var(--mm-space-2) var(--menu-spill); }
+    /* The box on the line's start (the owner, 2026-12-19); the room to touch it as wide as before,
+       its left part past the line. */
+    .mm-table td.pick-cell { position: relative; padding-left: 0; }
+    .mm-table td.pick-cell::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--mm-space-2); }
     .mm-table .menu-cell { text-align: right; }
     .menu-spill { display: inline-block; margin-right: calc(-1 * var(--menu-spill)); }
     .disc-pick > .mm-legend { order: -1; }
