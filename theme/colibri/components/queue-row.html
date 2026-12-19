@@ -22,7 +22,7 @@
 
   const Cover = await import("./cover.html")
   const { ICONS } = await import("../icons")
-  const { holdToDrag } = await import("../../default/hold")
+  const { holdToDrag } = await import("../hold")
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: isPlayed = flag(played)
@@ -32,7 +32,7 @@
     event.stopPropagation()
     $emit("grab", event)
   }
-  // A touch held on the row (not its grip nor its keys) picks it up as the grip does (../../default/hold.ts).
+  // A touch held on the row (not its grip nor its keys) picks it up as the grip does (../hold.ts).
   const hold = (event: PointerEvent) => {
     if (!gripLabel || (event.target as Element | null)?.closest(".grip, button")) return
     holdToDrag(event, (press) => $emit("grab", press))
