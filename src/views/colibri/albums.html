@@ -640,9 +640,10 @@
     background: var(--mm-glass);
     box-shadow: var(--mm-shadow-md);
   }
-  .cover { grid-area: cover; width: 7rem; }
+  /* At the card's top, beside a long name too (the owner, 2026-12-19: "el cover mejor arriba"). */
+  .cover { grid-area: cover; align-self: start; width: 7rem; }
   /* A list's tile, where an album has its cover: its glyph on the sunken ground; Liked's in the orange. */
-  .list-tile { grid-area: cover; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .list-tile { grid-area: cover; align-self: start; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
   .list-tile svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
   .list-tile.liked { background: var(--mm-accent-soft); color: var(--mm-accent); }
   /* Nothing to show: a tile, a heading, a line, and the rows of what to do, in a narrow column. */
