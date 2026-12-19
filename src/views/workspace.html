@@ -499,6 +499,9 @@
   .tree-pane.own { overflow: hidden; background: transparent; }
   /* The details are laid out by their own width (album-sheet.html), not the window's. */
   .sheet-pane { container: sheet / inline-size; background: var(--mm-sheet); }
+  /* Colibrí's phone lays its player over the panes' foot (views/colibri/phone.html): the details
+     keep its height free at their end, so their last row scrolls clear of it. */
+  .sheet-pane { padding-bottom: var(--under-player, 0px); }
 
   /* Phones: one pane per screen width, in a row that snaps as it is swiped. */
   @media (max-width: 720px) {

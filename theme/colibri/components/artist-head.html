@@ -36,7 +36,7 @@
   <div class="who">
     <span :if="labels.eyebrow" class="eyebrow">{{ labels.eyebrow }}</span>
     <h2>{{ name }}</h2>
-    <div :if="facts.length > 0" class="facts"><Chip :each="fact in facts" :key="fact">{{ fact }}</Chip></div>
+    <div :if="facts.length > 0" class="facts"><Chip :each="fact in facts" :key="fact" small>{{ fact }}</Chip></div>
     <div :if="keys !== false && keys !== 'false'" class="keys">
       <IconKey :icon="ICONS.play" filled variant="signal" size="lg" :label="labels.play ?? 'Play all'" @click="$emit('play')" />
       <IconKey :if="likes" :icon="ICONS.heart" :label="labels.like ?? 'Like'" :pressed="flag(liked)" @click="$emit('like')" />

@@ -71,11 +71,12 @@
 
   <!-- While no folder is open: the sources' tabs, a folder or a server (their content is the
        workspace's welcome, views/sources-panel.html), instead of the roots and the key to add one. -->
-  <Tabs :if="!hasRoots && !library.restoring && sourceTabs().length > 1" :label="t('sources.tabs')" :items="sourceTabs()" :model="shownTab()" @change="chooseTab($event.detail)" />
+  <Tabs :if="!hasRoots && !library.restoring && sourceTabs().length > 1" compact :label="t('sources.tabs')" :items="sourceTabs()" :model="shownTab()" @change="chooseTab($event.detail)" />
   <!-- The roots' bar: hidden while nothing is open or to import (the welcome is the page then),
        and while the session comes back with none of its folders in yet (the page says what is
-       opening): an empty bar, else. -->
-  <Tabs :elseif="hasRoots || (!library.restoring && importing.available && can('editor'))" :label="t('faceplate.roots')" :items="tabs" :model="library.activeRootId" :closable="!isEmbed"
+       opening): an empty bar, else. On a phone (720px and below) a drop-down of them (`compact`, the
+       owner, 2026-12-19: "en Deck mobile, pon las pestañas como un dropdown"). -->
+  <Tabs :elseif="hasRoots || (!library.restoring && importing.available && can('editor'))" compact :label="t('faceplate.roots')" :items="tabs" :model="library.activeRootId" :closable="!isEmbed"
         :add-label="folderLabel" :add-disabled="library.loading || !canAdd()" @add="openAdding()"
         @change="selectRoot($event.detail)" @close="closeRoot($event.detail)">
     <template :slot.end>
@@ -205,5 +206,7 @@
     .deck { grid-template-columns: minmax(0, 1fr); grid-template-areas: "screen"; }
     .brand-mark { display: none; }
     .controls { display: none; }
+    /* The roots' drop-down opens another source itself: no key beside it (the owner, 2026-12-19). */
+    .open-folder { display: none; }
   }
 </style>

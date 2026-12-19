@@ -34,7 +34,8 @@
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
-  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
+  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
+  const { carriesSongs, dropSongs } = await import("../../lib/queue-drop")
   const { coverThumb } = await import("../../lib/covers")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
@@ -287,12 +288,34 @@
   }
 
   // The queue's rows: a click plays one; its grip, or Alt with an arrow, moves it among those to come.
+  // Dragged by its grip out of the panel and let go there, it leaves the queue (the owner,
+  // 2026-12-19: "si se arrastra una canción de la cola fuera de la cola, la quite").
   const subOf = (entry: (typeof entries)[number]): string => [entry.artist, entry.album].filter(Boolean).join(" · ")
   const moveUpcoming = (event: PointerEvent) => {
     const list = upcoming
+    const area = $self("aside.panel")
     dragRow(event, (from, to) => {
       if (list[from] && list[to]) moveInQueue(list[from].index, list[to].index)
-    })
+    }, area ? { area, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined)
+  }
+  // Songs dragged onto the queue (the owner: "estaba pendiente poder arrastrar canciones
+  // directamente a la cola"): a song, an album or a row of the catalogue (lib/queue-drop.ts), dropped
+  // on the queue's panel or on the player bar, goes to the queue's end, as "Add to queue" does. While
+  // they are over it, it says so.
+  let dropping = false
+  const dragOver = (event: DragEvent) => {
+    if (!carriesSongs(event)) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
+    dropping = true
+  }
+  const dragLeave = (event: DragEvent) => {
+    const into = event.relatedTarget as Node | null
+    if (!into || !(event.currentTarget as HTMLElement).contains(into)) dropping = false
+  }
+  const drop = (event: DragEvent) => {
+    dropping = false
+    dropSongs(event)
   }
   // The player bar floats over the bottom of the page (the owner, 2026-12-16): its height, measured,
   // is `--bar-h`, the room the scrolling areas keep at their end so what they hold scrolls behind it
@@ -364,7 +387,8 @@
     <DropZone :if="split" />
   </main>
 
-  <aside :if="side !== 'none'" class="panel" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')">
+  <aside :if="side !== 'none'" class="panel" :class.dropping="dropping && side === 'queue'" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')"
+         @dragover="side === 'queue' && dragOver($event)" @dragleave="dragLeave($event)" @drop="drop($event)">
     <div class="panel-head">
       <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
       <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
@@ -406,7 +430,7 @@
          @pointerdown="resize.start($event, 'panel')" @keydown="resize.key($event, 'panel')" @dblclick="resize.reset('panel')"></div>
   </aside>
 
-  <div class="bar">
+  <div class="bar" :class.dropping="dropping" @dragover="dragOver($event)" @dragleave="dragLeave($event)" @drop="drop($event)">
     <PlayerBar :title="current?.title ?? ''" :artist="playback.error || (current ? [current.artist, playing?.album].filter(Boolean).join(' · ') : '')" :cover="coverThumb(playing?.cover, 48) ?? ''"
                :liked="liked()" :playing="playback.playing" :repeat="playback.repeat" :position="playback.position" :duration="playback.duration"
                :volume="null" :fullscreen="false" :mini="miniLabel" :side="side" :lyricsShown="lyricsShown" :labels="LABELS"
@@ -499,6 +523,8 @@
   .sidebar > .edge { right: 0; }
   .sidebar > .edge::after { left: auto; right: 0; }
   .panel > .edge { left: -.25rem; }
+  /* Songs dragged over the queue's panel or the player bar: the drop is taken there, ringed in orange. */
+  .panel.dropping, .bar.dropping { box-shadow: inset 0 0 0 2px var(--mm-accent); }
   .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: transparent; transition: background var(--mm-duration) var(--mm-ease); }
   @media (hover: hover) { .edge:hover::after { background: var(--mm-accent); } }
   .edge.dragging::after, .edge:focus-visible::after { background: var(--mm-accent); }

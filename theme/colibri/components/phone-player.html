@@ -89,158 +89,176 @@
 
   const ask = (next: View) => $emit("view", next)
 
-  // Pulling the panel. From the bar, up past PULL asks for the queue. Open, anywhere on it (the
-  // grip, the song, the queue's rows, the details; not a row's own grip, which moves the row),
-  // down, the panel follows the finger: the song moves with it, back to
-  // its place in the bar. Above the song, the played songs scroll back into view first (the
-  // panel's top stays), then the top comes down with it, and at the end slips over the played
-  // ones again, so the song lands where the bar has it and the panel is the bar's height. Let
-  // go with the top down past CLOSE (or flicked down), it closes; less, the top goes back up.
-  // In the details, scrolled down, a pull scrolls them back to their top first. Up, or down while
-  // only scrolling, the queue (or the details) scrolls, and coasts on when let go.
-  const PULL = 24
+  // Pulling the panel (the owner, 2026-12-19: "mientras se arrastre siempre vaya debajo del dedo,
+  // hasta que se levante de la pantalla"): its top follows the finger, in plain script, frame by
+  // frame, and only once the finger is lifted does it glide, open or shut, by how far it went and
+  // how fast.
+  // - From the bar, a pull up opens the queue under the finger: the panel grows with it, the song at
+  //   its top, and the last played song peeks in over it as it reaches its full height.
+  // - Open, a pull down from the grip, the song, the foot or the details' keys brings the top down
+  //   with the finger, to the bar's height at most: in the queue the song meets the top as it lands.
+  // - On the queue's rows or the details, the finger scrolls what is under it; down past its top,
+  //   the panel comes down with it from there. Let go while only scrolling, it coasts on.
+  // Let go past CLOSE down (or flicked down), it shuts; opening, past a third of the way up (or
+  // flicked up), it opens; else it goes back.
+  const PULL = 6 // how far a press moves before it is a pull
   const CLOSE = 48
+  const FLICK = 0.4 // px per ms
   let pulled = false
   let dragging = false
   let landed = false
   let tall = 0 // the panel's height last seen, to move from
   let coast = 0 // the frame of a coasting list
+  // A pull that opens the queue: `go` tells it the open height once the queue is drawn.
+  let following: { drawn: (full: number) => void } | null = null
   const ease = (t: number) => 1 - Math.pow(1 - t, 3)
+  // The bar's height: the room the slot holds (`hold`), or worked out from its parts.
+  const barHeight = (root: HTMLElement): number => {
+    const slot = $self(".phone-slot") as HTMLElement | null
+    if (slot?.classList.contains("held")) return slot.offsetHeight
+    const style = getComputedStyle(root)
+    const part = (name: string) => ($self(name) as HTMLElement | null)?.offsetHeight ?? 0
+    return (parseFloat(style.borderTopWidth) || 0) + part(".grip") + part(".song") + part(".tools") + (parseFloat(style.paddingBottom) || 0)
+  }
   const pull = (event: PointerEvent) => {
     if (event.button !== 0) return
     const target = event.target as Element | null
     if (target?.closest(".list .grip")) return
-    cancelAnimationFrame(coast)
-    const from = event.clientY
-    pulled = false
-    if (shown === "bar") {
-      const move = (moved: PointerEvent) => {
-        const by = moved.clientY - from
-        if (Math.abs(by) > 6) pulled = true
-        if (by < -PULL) {
-          ask("queue")
-          done()
-        }
-      }
-      const done = () => {
-        removeEventListener("pointermove", move)
-        removeEventListener("pointerup", done)
-        removeEventListener("pointercancel", done)
-      }
-      addEventListener("pointermove", move)
-      addEventListener("pointerup", done)
-      addEventListener("pointercancel", done)
-      return
-    }
     const root = $self(".phone-player") as HTMLElement | null
-    const list = $self(".list") as HTMLElement | null
-    const at = $self(".song") as HTMLElement | null
-    const handle = $self(".grip") as HTMLElement | null
-    if (!root || !list || !at || !handle) return
-    const scrolls = shown === "queue"
-    const style = getComputedStyle(root)
-    const rim = parseFloat(style.borderTopWidth) || 0
-    const top = rim + handle.offsetHeight // the song's top in the bar
-    const foot = ($self(".tools") as HTMLElement | null)?.offsetHeight ?? 0 // the row under the list, in every view
-    const bar = top + at.offsetHeight + foot + (parseFloat(style.paddingBottom) || 0)
-    const box = root.getBoundingClientRect()
-    const high = box.height
-    // Where the song would be were it not held at the queue's edge (sticky): its place in the list.
-    const u0 = scrolls ? list.getBoundingClientRect().top - box.top + songAt() - list.scrollTop : at.getBoundingClientRect().top - box.top
-    const q0 = scrolls ? list.scrollTop : 0
-    const most = u0 + q0 // the song's offset with every played song in view
-    const way = high - bar + top - u0 // how far the song travels to its place
-    // In the details, what scrolls is the details themselves (the song and the keys stay): a pull
-    // down scrolls them back to their top first, then brings the panel's top down.
-    const inner = shown === "details" ? ($self(".details") as HTMLElement | null) : null
-    const s0 = inner?.scrollTop ?? 0
-    const pane = inner ?? (scrolls ? list : null) // what a drag that is not a pull scrolls
+    if (!root) return
+    cancelAnimationFrame(coast)
+    pulled = false
+    const from = event.clientY
+    const opening = shown === "bar"
+    const startH = root.getBoundingClientRect().height
+    const barH = Math.min(startH, barHeight(root))
+    const list = () => $self(".list") as HTMLElement | null
+    const handle = opening || !!target?.closest(".grip, .song, .tools, .actions")
+    const pane = handle ? null : shown === "queue" ? list() : ($self(".details") as HTMLElement | null)
+    const s0 = pane?.scrollTop ?? 0
     const room = pane ? pane.scrollHeight - pane.clientHeight : 0
-    const fall = way > 0 ? Math.max(1, (most - top) / way) : 1
-    let d = 0
+    let fullH = opening ? 0 : startH
+    let height = startH
+    // The queue's scroll at the open height (opening: the last played song peeking over the song).
+    let topFrom = shown === "queue" ? (list()?.scrollTop ?? 0) : 0
     let last = from
     let lastAt = event.timeStamp
     let speed = 0
-    // The panel `d` pixels into the pull (under 0: the queue, or the details, scrolled on).
-    const place = (to: number): number => {
-      if (to < 0) {
-        root.style.height = ""
-        if (pane) pane.scrollTop = Math.min(room, (inner ? s0 : q0) - to)
-        return 0
+    let ready: Promise<void> = Promise.resolve()
+    // The panel `h` tall. In the queue its scroll goes with it: at the bar's height the song at the
+    // top (where the bar has it), at the open height where it was.
+    const size = (h: number) => {
+      height = h
+      root.style.height = `${h}px`
+      const queue = shown === "queue" ? list() : null
+      if (!queue || !(fullH > barH)) return
+      const k = Math.min(1, Math.max(0, (h - barH) / (fullH - barH)))
+      queue.scrollTop = songAt() + (topFrom - songAt()) * k
+    }
+    const startOpening = () => {
+      let opened = () => {}
+      ready = new Promise<void>((done) => (opened = done))
+      following = {
+        drawn: (full) => {
+          fullH = Math.max(full, barH)
+          topFrom = songAt() - peek
+          size(Math.min(height, fullH))
+          opened()
+        }
       }
-      if (inner) {
-        const back = Math.min(to, s0)
-        inner.scrollTop = s0 - back
-        to -= back
-      }
-      to = Math.min(Math.max(way, 0), to)
-      // The song's offset from the top: it rises as the played songs come back into view, and
-      // falls back to the bar's at the end, as the top slips over them.
-      const u = Math.min(u0 + to, most, top + (way - to) * fall)
-      root.style.height = `${high - u0 - to + u}px`
-      if (scrolls) list.scrollTop = most - u
-      return high - (high - u0 - to + u) // how far the top came down
+      ask("queue")
     }
     const move = (moved: PointerEvent) => {
       const by = moved.clientY - from
-      if (!pulled && Math.abs(by) > 6) {
+      if (!pulled) {
+        if (Math.abs(by) <= PULL) return
         pulled = true
+        // Down on the bar: nothing to pull, but not a tap either.
+        if (opening && by > 0) return
         dragging = true
+        root.dataset.pulled = ""
+        if (opening) startOpening()
       }
-      if (!pulled) return
+      if (!dragging) return
       const dt = moved.timeStamp - lastAt
       if (dt > 0) speed = (moved.clientY - last) / dt
       last = moved.clientY
       lastAt = moved.timeStamp
-      d = pane ? by : Math.max(0, by)
-      place(d)
+      if (opening) return size(Math.max(barH, fullH ? Math.min(fullH, startH - by) : startH - by))
+      if (!pane) return size(Math.min(startH, Math.max(barH, startH - by)))
+      // What is under the finger scrolls; down past its top, the panel comes down from there.
+      const back = Math.max(0, Math.min(by, s0))
+      pane.scrollTop = by < 0 ? Math.min(room, s0 - by) : s0 - back
+      const rest = by - back
+      if (rest <= 0) {
+        height = startH
+        root.style.height = ""
+        return
+      }
+      topFrom = 0
+      size(Math.min(startH, Math.max(barH, startH - rest)))
     }
-    const glide = (d0: number, d1: number, end: () => void) => {
-      const span = still() ? 0 : 120 + 200 * Math.min(1, Math.abs(d1 - d0) / Math.max(way, 1))
+    const glide = (to: number, end: () => void) => {
+      const h0 = height
+      const span = still() ? 0 : 120 + 200 * Math.min(1, Math.abs(to - h0) / Math.max(1, Math.abs(startH - barH) || fullH - barH))
       const t0 = performance.now()
       const step = (now: number) => {
         const t = span ? Math.min(1, (now - t0) / span) : 1
-        place(d0 + (d1 - d0) * ease(t))
+        size(h0 + (to - h0) * ease(t))
         if (t < 1) return void requestAnimationFrame(step)
         end()
       }
       requestAnimationFrame(step)
     }
-    const done = () => {
+    const shut = () => {
+      dragging = false
+      landed = true
+      ask("bar")
+    }
+    const done = async () => {
       removeEventListener("pointermove", move)
       removeEventListener("pointerup", done)
       removeEventListener("pointercancel", done)
       if (!dragging) return
       if (performance.now() - lastAt > 80) speed = 0
-      const down = place(d)
-      if (down > CLOSE || (down > 0 && speed > 0.5)) {
-        glide(d, s0 + way, () => {
+      if (opening) {
+        await ready
+        const k = (height - barH) / Math.max(1, fullH - barH)
+        const open = speed < -FLICK || (k > 1 / 3 && speed < FLICK)
+        glide(open ? fullH : barH, () => {
+          following = null
+          if (!open) return shut()
           dragging = false
-          landed = true
-          ask("bar")
+          delete root.dataset.pulled
+          root.style.height = ""
+          tall = fullH
         })
-      } else if (down > 0) {
-        // Back to where the top is up and every played song (or the details' top) is in view.
-        glide(d, inner ? s0 : Math.max(0, most - u0), () => {
+        return
+      }
+      const down = startH - height
+      if ((down > CLOSE && speed > -FLICK) || (down > 0 && speed > FLICK)) return glide(barH, shut)
+      if (down > 0) {
+        return glide(startH, () => {
           dragging = false
+          delete root.dataset.pulled
           root.style.height = ""
         })
-      } else {
-        dragging = false
-        root.style.height = ""
-        if (!pane || still()) return
-        // The list (or the details) coasts on, slowing, and stops at its ends.
-        let v = speed
-        let then = performance.now()
-        const roll = (now: number) => {
-          const dt = now - then
-          then = now
-          pane.scrollTop -= v * dt
-          v *= Math.pow(0.95, dt / 16)
-          if (Math.abs(v) > 0.02 && pane.scrollTop > 0 && pane.scrollTop < room) coast = requestAnimationFrame(roll)
-        }
-        coast = requestAnimationFrame(roll)
       }
+      dragging = false
+      delete root.dataset.pulled
+      root.style.height = ""
+      if (!pane || still()) return
+      // The list (or the details) coasts on, slowing, and stops at its ends.
+      let v = speed
+      let then = performance.now()
+      const roll = (now: number) => {
+        const dt = now - then
+        then = now
+        pane.scrollTop -= v * dt
+        v *= Math.pow(0.95, dt / 16)
+        if (Math.abs(v) > 0.02 && pane.scrollTop > 0 && pane.scrollTop < room) coast = requestAnimationFrame(roll)
+      }
+      coast = requestAnimationFrame(roll)
     }
     addEventListener("pointermove", move)
     addEventListener("pointerup", done)
@@ -318,6 +336,9 @@
     watch()
     const toHeight = root.getBoundingClientRect().height
     tall = toHeight
+    // A pull opening it: the finger holds its height, and moves it from here.
+    if (following) return following.drawn(toHeight)
+    delete root.dataset.pulled
     // A pull that closed it already brought it here.
     if (landed) {
       landed = false
@@ -441,9 +462,11 @@
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
     /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17). */
-    background: var(--mm-glass-deep);
-    backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
-    -webkit-backdrop-filter: blur(calc(var(--mm-glass-blur) * 1.5)) saturate(1.4);
+    background: color-mix(in srgb, var(--mm-glass-deep) 85%, transparent);
+    /* The library goes on behind it (views/colibri/phone.html): a little blur, so what passes under
+       it is still made out (the owner, 2026-12-19). */
+    backdrop-filter: blur(calc(var(--mm-glass-blur) * .75)) saturate(1.4);
+    -webkit-backdrop-filter: blur(calc(var(--mm-glass-blur) * .75)) saturate(1.4);
     color: var(--mm-fg);
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
@@ -460,6 +483,8 @@
   .view-queue { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .view-details { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
+  /* The bar is pulled up from anywhere on it: the browser keeps its hands off the drag. */
+  .view-bar { touch-action: none; }
   /* The grip: the line that says it can be pulled. */
   .grip { display: grid; place-items: center; height: var(--mm-space-4); padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
   .grip i { width: 2.25rem; height: .25rem; border-radius: var(--mm-radius-full); background: var(--mm-fg-subtle); opacity: .5; }
@@ -470,6 +495,8 @@
   .list { min-height: 0; }
   .view-queue .list { max-height: calc(var(--phone-queue-height, 60vh) + var(--phone-peek-now, 0px)); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
   .view-details .list { display: flex; flex-direction: column; min-height: var(--phone-queue-height, 60vh); max-height: var(--phone-details-height, 80vh); }
+  /* Pulled down, the details go with the panel's height, the song at the top, the keys cut off. */
+  [data-pulled].view-details .list { min-height: 0; overflow: hidden; }
   .played { display: var(--phone-played-shown, block); padding-bottom: var(--mm-space-3); }
   .queue { margin-top: var(--mm-space-3); }
   .details { flex: 1 1 auto; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
@@ -488,6 +515,9 @@
      2026-12-18: "haría sticky la pista en curso", "fijarla arriba"), on the panel's own ground. */
   .view-queue .song { position: sticky; z-index: 1; top: 0; background: var(--mm-surface); box-shadow: 0 0 0 var(--mm-space-2) var(--mm-surface); }
   .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
+  /* The cover's shadow crisp, not a halo (the owner, 2026-12-19: "tiene la sombra muy difusa"): the
+     small one in place of the cover's own. */
+  .open { --mm-shadow-md: var(--mm-shadow-sm); }
   .open:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; border-radius: var(--mm-radius-md); }
   .names { display: grid; min-width: 0; }
   .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,8 @@
-<script :setup="{ chosen = null, button = false }: Props" lang="ts">
+<script :setup="{ chosen = null, button = false, small = false }: Props" lang="ts">
   // A chip: a short fact as a pill, a year or a genre under an album's title. Plain text by
   // default; a chip that does something (a genre that opens its songs) is a `button`, and one that
-  // is chosen among others (a filter) gives `chosen`, the orange's soft ground while on.
+  // is chosen among others (a filter) gives `chosen`, the orange's soft ground while on. `small`: a size
+  // down, for facts listed several to a line in little room (an artist's head).
   //
   //   <Chip>1959</Chip>
   //   <Chip button @click="openGenre('Jazz')">Jazz</Chip>
@@ -13,7 +14,7 @@
   // **Part of Colibrí** (theme/colibri/): imports nothing, draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { chosen?: boolean | "" | null; button?: boolean | "" }
+  type Props = { chosen?: boolean | "" | null; button?: boolean | ""; small?: boolean | "" }
 
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   $: choosing = chosen !== null && chosen !== undefined
@@ -24,8 +25,8 @@
   const press = (event: MouseEvent) => $emit("click", event)
 </script>
 
-<button :if="acts" type="button" class="chip acts" :class.on="isSelected" :aria-pressed="choosing ? String(isSelected) : null" @click="press($event)"><slot></slot></button>
-<span :else class="chip"><slot></slot></span>
+<button :if="acts" type="button" class="chip acts" :class.small="flag(small)" :class.on="isSelected" :aria-pressed="choosing ? String(isSelected) : null" @click="press($event)"><slot></slot></button>
+<span :else class="chip" :class.small="flag(small)"><slot></slot></span>
 
 <style scoped>
   .chip {
@@ -40,6 +41,7 @@
     font: var(--mm-weight-medium) var(--mm-text-sm) / 1 var(--mm-font-sans);
     white-space: nowrap;
   }
+  .small { min-height: 1.25rem; padding: 0 var(--mm-space-2); font-size: var(--mm-text-xs); }
   .acts { cursor: pointer; transition: background var(--mm-duration) var(--mm-ease); }
   @media (hover: hover) { .acts:not(.on):hover { background: var(--mm-border); } }
   .acts:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
