@@ -413,6 +413,9 @@
   // How far open the panel is, 0 at the bar to 1 half the screen up, as it moves (pulled,
   // gliding, animated): `shade`, for the veil behind it to fade with it (the owner, 2026-12-19: "el
   // overlay de la cola debería aparecer/desaparecer gradualmente acompañando a la apertura/cierre").
+  // Its own ground goes with it, from the bar's glass to the open panel's opaque surface (`--open`;
+  // the owner, 2026-12-19: "la transparencia de fondo también sea progresiva"), the blur under it
+  // dropped once it is opaque (`data-solid`): none to work out on every frame while it stays open.
   let shadeWas = -1
   const shading = new ResizeObserver(() => {
     const root = $self(".phone-player") as HTMLElement | null
@@ -421,6 +424,8 @@
     if (Math.abs(k - shadeWas) < 0.01 && k !== 0 && k !== 1) return
     if (k === shadeWas) return
     shadeWas = k
+    root.style.setProperty("--open", k.toFixed(3))
+    root.toggleAttribute("data-solid", k >= 1)
     $emit("shade", k)
   })
   requestAnimationFrame(() => {
@@ -488,8 +493,9 @@
     border-style: solid;
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
-    /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17). */
-    background: color-mix(in srgb, var(--mm-glass-deep) 85%, transparent);
+    /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17); as it
+       opens, the surface comes over the glass with it (`--open`), opaque once it is open. */
+    background: color-mix(in srgb, var(--mm-surface) calc(var(--open, 0) * 100%), color-mix(in srgb, var(--mm-glass-deep) 85%, transparent));
     /* The library goes on behind it (views/colibri/phone.html): a little blur, so what passes under
        it is still made out (the owner, 2026-12-19). */
     backdrop-filter: blur(calc(var(--mm-glass-blur) * .75)) saturate(1.4);
@@ -497,7 +503,6 @@
     color: var(--mm-fg);
     box-shadow: var(--mm-shadow-up);
     container-type: inline-size;
-    transition: background-color .3s ease;
     /* It rises from the bottom when it first appears, a song begun (the owner, 2026-12-17). */
     animation: player-in .32s var(--mm-ease);
     /* A surface pulled and scrolled by hand: a drag does not select its text. */
@@ -506,9 +511,8 @@
   }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
-  /* Open, it is opaque: no blur to work out under it on every frame of its glide. */
-  .view-queue { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .view-details { background: var(--mm-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* Open all the way, it is opaque: no blur to work out under it. */
+  .phone-player[data-solid] { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
   /* The bar is pulled up from anywhere on it: the browser keeps its hands off the drag. */
   .view-bar { touch-action: none; }
@@ -543,7 +547,7 @@
   }
   /* In the queue, the song held at the list's top as the next songs scroll up under it (the owner,
      2026-12-18: "haría sticky la pista en curso", "fijarla arriba"), on the panel's own ground. */
-  .view-queue .song { position: sticky; z-index: 1; top: 0; background: var(--mm-surface); box-shadow: 0 0 0 var(--mm-space-2) var(--mm-surface); }
+  .view-queue .song { --ground: color-mix(in srgb, var(--mm-surface) calc(var(--open, 1) * 100%), transparent); position: sticky; z-index: 1; top: 0; background: var(--ground); box-shadow: 0 0 0 var(--mm-space-2) var(--ground); }
   .open { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--mm-space-3); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mm-fg); text-align: left; font: inherit; cursor: pointer; }
   /* The cover's shadow crisp, not a halo (the owner, 2026-12-19: "tiene la sombra muy difusa"): the
      small one in place of the cover's own. */
