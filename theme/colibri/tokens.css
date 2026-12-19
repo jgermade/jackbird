@@ -83,7 +83,9 @@
      the sidebar on the ground, the main area lighter and its cards darker than it. */
   --mm-sidebar: var(--mm-glass);
   /* The sidebar's head, above the list: lighter (the owner, 2026-12-19). */
-  --mm-sidebar-head: rgb(255 255 255 / .6);
+  --mm-sidebar-head: rgb(255 255 255 / .92);
+  /* That head's colour as one, opaque (the glass under it is near #f7f7f7). */
+  --mm-sidebar-head-solid: #fefefe;
   /* The same grid of dots as in dark, in a faint dark over the ground (the owner, 2026-12-17: tried in
      light): one every second pixel of the bird, .75rem apart (.5rem, smaller, under 960px). The
      second layer is empty: the main area positions two. */
@@ -184,6 +186,7 @@
   --mm-glass-rim: rgba(255, 255, 255, .06);
   --mm-sidebar: transparent;
   --mm-sidebar-head: transparent;
+  --mm-sidebar-head-solid: var(--mm-surface);
   /* Lighter toward the bottom right, under a faint grid of dots .75rem apart, two of the bird's pixels, each a quarter of the way in so
      it sits on a pixel's centre (the owner, 2026-12-16). */
   --mm-main:

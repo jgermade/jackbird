@@ -115,7 +115,8 @@
     left: var(--mm-space-1);
     width: calc((100% - 2 * var(--mm-space-1)) / var(--count));
     border-radius: var(--mm-radius-full);
-    background: var(--mm-surface);
+    /* `--segment-pill`, set around it, matches the ground it sits on (the sidebar's head). */
+    background: var(--segment-pill, var(--mm-surface));
     box-shadow: var(--mm-key-shadow);
     transform: translateX(calc(100% * var(--at)));
     transition: transform calc(var(--mm-duration) * 1.5) var(--mm-ease);

@@ -362,7 +362,8 @@
   /* On a computer the sidebar's head, from its top down to the list's line, lighter than the rest
      (the owner, 2026-12-19): a wash behind the views, up past the sidebar's top (cut there), out to
      its sides and down to the line, under the head's keys. */
-  .catalogue:not(.phone) .views { position: relative; }
+  /* The chosen view's pill the head's colour (the owner, 2026-12-19). */
+  .catalogue:not(.phone) .views { position: relative; --segment-pill: var(--mm-sidebar-head-solid); }
   .catalogue:not(.phone) .views::before { content: ""; position: absolute; z-index: -1; inset: -100vh calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1); background: var(--mm-sidebar-head); pointer-events: none; }
   .view-keys { flex: 1; min-width: 0; }
   .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
