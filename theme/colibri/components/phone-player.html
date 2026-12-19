@@ -264,6 +264,9 @@
     addEventListener("pointerup", done)
     addEventListener("pointercancel", done)
   }
+  const fresh = () => {
+    pulled = false
+  }
   // A click that ends a pull (on a row, the song, the grip) is not a click.
   const swallow = (event: MouseEvent) => {
     if (!pulled) return
@@ -423,7 +426,11 @@
     if (root) shading.observe(root)
     watch()
     hold()
-    ;($self(".phone-player") as HTMLElement | null)?.addEventListener("click", swallow, true)
+    root?.addEventListener("click", swallow, true)
+    // Every press starts afresh, even one that never reaches `pull` (a menu's key stops its
+    // press): a pull that ended with no click after it (a touch that scrolled the list) left
+    // `pulled` set, and the next tap's click was taken (the queue's ⋮ wanted two).
+    root?.addEventListener("pointerdown", fresh, true)
   })
   $destroyed(() => {
     seen.disconnect()
