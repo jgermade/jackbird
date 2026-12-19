@@ -312,7 +312,8 @@
   /* The phone's list down to the player and behind its round top (the owner, 2026-12-17: "el
      listado de carpetas no llega hasta el footer", "debería pasar por detrás del componente de
      reproducción"): over the room phone.html keeps under it (`--under-player`), each page's last
-     row clear of it once scrolled to the end. */
+     row clear of it once scrolled to the end, with a little more room above it (the owner,
+     2026-12-19: "aumenta un poco el espacio entre el último elemento y el reproductor"). */
   /* A phone's list on the desktop sidebar's ground (the owner, 2026-12-17: "el aside de 900px no tiene
      fondo de puntos"): the page's ground under the sidebar's tint, no dots. */
   .catalogue.phone { background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground); }
@@ -343,7 +344,7 @@
     scrollbar-width: none;
   }
   .pages::-webkit-scrollbar { display: none; }
-  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4) calc(var(--mm-space-4) + var(--under-player, 0px)); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  .page { flex: 0 0 100%; min-width: 0; padding: var(--mm-space-2) var(--mm-space-4) calc(var(--mm-space-6) + var(--under-player, 0px)); overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
   .page:not(.current) { overflow-y: hidden; }
   /* The foot at the end of the list (and of the phone's top page), under a line: at the bottom while
      the rows are fewer than the room. */
