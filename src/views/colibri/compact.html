@@ -76,7 +76,7 @@
       <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
     </div>
     <div class="rows windowed" data-no-drag>
-      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
+      <QueueRow :each="entry in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
     </div>
   </MiniPlayer>
 </section>

@@ -405,7 +405,7 @@
         <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
         <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
         <div class="upcoming next windowed">
-          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+          <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                     :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
         </div>
         <p :if="entries.length === 0" class="empty">{{ t("colibri.queueEmpty") }}</p>

@@ -259,7 +259,7 @@
         </span>
       </div>
       <div class="rows windowed">
-        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>

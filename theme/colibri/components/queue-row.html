@@ -1,4 +1,4 @@
-<script :setup="{ title = '', sub = '', length = '', cover = '', played = false, current = false, gripLabel = '', moreLabel = '' }: Props" lang="ts">
+<script :setup="{ title = '', sub = '', length = '', cover = '', played = false, suggested = false, current = false, gripLabel = '', moreLabel = '' }: Props" lang="ts">
   // A song waiting in the phone's queue, under the player: a grip (⠿) at its left, which drags it to
   // another place, then its cover, smaller than the player's, the two side by side as wide as the
   // player's cover, so the titles start where the player's names do (as Deck's queue lines its
@@ -11,14 +11,14 @@
   // event (the owner moves the song; the grip does not scroll the list under a finger: see
   // theme/colibri/reorder.ts); Alt with Up or Down, on the row, as `nudge` with -1 or 1 (the
   // keyboard's way to move it, as Deck's queue). Without `gripLabel` there is no grip (a song that is not
-  // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed; the one playing (`current`) has its title in the orange.
+  // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed; one the queue `suggested` (not queued on purpose), a little (as Deck's queue); the one playing (`current`) has its title in the orange.
   //
   // A list drawn a window at a time sets `--queue-row-height` around its rows: each is that tall.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { title?: string; sub?: string; length?: string; cover?: string; played?: boolean | ""; current?: boolean | ""; gripLabel?: string; moreLabel?: string }
+  type Props = { title?: string; sub?: string; length?: string; cover?: string; played?: boolean | ""; suggested?: boolean | ""; current?: boolean | ""; gripLabel?: string; moreLabel?: string }
 
   const Cover = await import("./cover.html")
   const { ICONS } = await import("../icons")
@@ -53,7 +53,7 @@
   }
 </script>
 
-<div class="queue-row" :class.played="isPlayed" :class.current="flag(current)" role="button" tabindex="0" @click="play()" @keydown="key($event)" @pointerdown="hold($event)" @contextmenu="$event.preventDefault()">
+<div class="queue-row" :class.played="isPlayed" :class.suggested="flag(suggested)" :class.current="flag(current)" role="button" tabindex="0" @click="play()" @keydown="key($event)" @pointerdown="hold($event)" @contextmenu="$event.preventDefault()">
   <span class="lead">
     <span :if="gripLabel" class="grip" :title="gripLabel" aria-hidden="true" @pointerdown="grab($event)" @click="$event.stopPropagation()">
       <svg viewBox="0 0 6 16"><circle cx="1.5" cy="4" r="1" /><circle cx="4.5" cy="4" r="1" /><circle cx="1.5" cy="8" r="1" /><circle cx="4.5" cy="8" r="1" /><circle cx="1.5" cy="12" r="1" /><circle cx="4.5" cy="12" r="1" /></svg>
@@ -99,6 +99,7 @@
   .names { display: grid; min-width: 0; }
   /* Played: dimmed, as Deck's queue dims them. */
   .played .lead, .played .names, .played .length { opacity: .55; }
+  .suggested .lead, .suggested .names, .suggested .length { opacity: .8; }
   /* The one playing (`current`): its title in the orange (the owner, 2026-12-17). */
   .current .title { color: var(--mm-accent-ink); font-weight: var(--mm-weight-medium); }
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
