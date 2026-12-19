@@ -21,7 +21,7 @@
   const { playback } = await import("../lib/playback")
   const { hasNext, hasPrevious, nowPlaying, next, previous, togglePlay } = await import("../lib/player")
   const { locatePlaying } = await import("../lib/ipod-info")
-  const { ui } = await import("../lib/ui")
+  const { toggleQueuePanel, ui } = await import("../lib/ui")
   const { compact, compactKeys, compactPlace, toggleCompact } = await import("../lib/compact")
   const COMPACT_LABELS = { window: "compact.window", pip: "compact.float", page: "compact.page" } as const
   $: compactLabel = compactPlace ? t(COMPACT_LABELS[compactPlace]) : ""
@@ -60,12 +60,12 @@
       </Key>
     </KeyBank>
   </div>
-  <Key :if="place === 'footer'" square :label="queueLabel" :title="queueLabel" :pressed="ui.queueOpen" :disabled="!playback.queue && !ui.queueOpen" @click="ui.queueOpen = !ui.queueOpen">
+  <Key :if="place === 'footer'" square :label="queueLabel" :title="queueLabel" :pressed="ui.queueOpen" :disabled="!playback.queue && !ui.queueOpen" @click="toggleQueuePanel()">
     <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" /></svg>
   </Key>
   <!-- The header's other keys, small, in a 2 × 2 grid: the queue and the preferences, and under them the track playing shown in the library and the compact player. -->
   <div :if="place === 'header'" class="extras">
-    <Key square size="sm" :label="queueLabel" :title="queueLabel" :pressed="ui.queueOpen" @click="ui.queueOpen = !ui.queueOpen">
+    <Key square size="sm" :label="queueLabel" :title="queueLabel" :pressed="ui.queueOpen" @click="toggleQueuePanel()">
       <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" /></svg>
     </Key>
     <Key square size="sm" :label="t('preferences.open')" :title="t('preferences.title')" @click="ui.preferencesOpen = true">
