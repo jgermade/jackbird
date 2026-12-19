@@ -99,6 +99,29 @@
     searching = false
     view = "bar"
   }
+  // Over the open queue or details, a pull down that starts on the scrim brings the panel down as
+  // one from its grip does (the owner: "para bajar la cola, debería poder empezar a arrastrar con
+  // el dedo en el overlay"): the press is handed to the grip, whose pull then follows the finger.
+  // A tap still closes; the click that ends a pull does not. Not reactive: plain closure state.
+  const scrimPull = (() => {
+    let from: { x: number; y: number } | null = null
+    const down = (event: PointerEvent) => {
+      from = null
+      if (searching || view === "bar" || event.button !== 0) return
+      from = { x: event.clientX, y: event.clientY }
+      const grip = document.querySelector(".phone-player .grip")
+      grip?.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, button: 0, buttons: 1, clientX: event.clientX, clientY: event.clientY,
+        pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary
+      }))
+    }
+    const click = (event: MouseEvent) => {
+      const pulled = !!from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6
+      from = null
+      if (!pulled) closeOver()
+    }
+    return { down, click }
+  })()
   // A result chosen: the layer goes, the result shown in the panes.
   const shown = () => {
     searching = false
@@ -202,7 +225,7 @@
   <div class="screen">
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" :treeTop="true" /></div>
     <div :else class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
-    <div class="scrim" :class.on="searching || view !== 'bar'" :class.searching="searching" aria-hidden="true" @click="closeOver()"></div>
+    <div class="scrim" :class.on="searching || view !== 'bar'" :class.searching="searching" aria-hidden="true" @pointerdown="scrimPull.down($event)" @click="scrimPull.click($event)"></div>
     <div :if="searching" class="search" role="search">
       <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"
                    @input="setQuery($event.detail)" @clear="setQuery('')" />
@@ -291,7 +314,8 @@
   /* Under the queue or the details it follows the player's opening and closing, pulled or not (the
      owner, 2026-12-19), still fading as it closes; taps reach it only while something is open
      over it. */
-  .scrim.on { pointer-events: auto; }
+  /* On, it takes the finger: a tap closes, a pull down brings the panel down. */
+  .scrim.on { pointer-events: auto; touch-action: none; }
   /* Under the search, whole, faded in. */
   .scrim.searching { opacity: 1; animation: scrim-in var(--mm-duration) var(--mm-ease); }
   @keyframes scrim-in { from { opacity: 0; } }
