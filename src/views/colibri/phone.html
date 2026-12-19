@@ -72,6 +72,20 @@
     searching = true
     focusKey += 1
   }
+  // The keyboard up (the owner, 2026-12-19: "en modo de búsqueda, mejor que el reproductor no se
+  // ponga encima del teclado"): the viewport a fifth shorter than the tallest seen at this width
+  // (Android resizes the page for it, `interactive-widget=resizes-content`; iOS the visual
+  // viewport). While it is up over the search, the player gives way: back once it goes down.
+  let keyboardUp = false
+  let tallest = { width: 0, height: 0 }
+  const measureKeyboard = () => {
+    const width = window.innerWidth
+    const height = window.visualViewport?.height ?? window.innerHeight
+    if (width !== tallest.width) tallest = { width, height }
+    else if (height > tallest.height) tallest = { width, height }
+    const up = height < tallest.height * 0.8
+    if (up !== keyboardUp) keyboardUp = up
+  }
   const toggleSearch = () => (searching ? (searching = false) : openSearch())
   // Deck's ways in to its search (a pull down on the panes, Ctrl or ⌘ with F): the layer.
   const asked = (open: boolean) => {
@@ -140,9 +154,14 @@
     await $mounted()
     const foot = $self(".foot") as HTMLElement | null
     if (foot) lift.observe(foot)
+    measureKeyboard()
+    window.addEventListener("resize", measureKeyboard)
+    window.visualViewport?.addEventListener("resize", measureKeyboard)
   })()
   $destroyed(() => {
     lift.disconnect()
+    window.removeEventListener("resize", measureKeyboard)
+    window.visualViewport?.removeEventListener("resize", measureKeyboard)
     document.documentElement.style.removeProperty("--toast-lift")
   })
 
@@ -172,7 +191,7 @@
   }
 </script>
 
-<div class="colibri-phone" :class.with-song="!!current">
+<div class="colibri-phone" :class.with-song="!!current" :class.typing="searching && keyboardUp">
   <div :if="!panes" class="head">
     <ScreenHeader :title="t('colibri.place.mine')">
       <IconKey :if="canOpen()" :icon="ICONS.plus" :label="t('picker.addRoot')" @click="openAdding()" />
@@ -295,6 +314,8 @@
   .with-song .foot { grid-row: 3; }
   .with-song .nothing { height: calc(100% - var(--under-player)); }
   .with-song .screen { background-position: right var(--mm-space-4) bottom calc(var(--mm-space-6) + var(--under-player)), 0 0; }
+  /* The search typed into, the keyboard up: the player (or the idle bar) gives way to it. */
+  .typing .foot { display: none; }
   /* The tracks chosen: a pill floating over the player, its middle. */
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }

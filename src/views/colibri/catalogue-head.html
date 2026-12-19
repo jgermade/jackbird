@@ -1,0 +1,93 @@
+<script :setup="{ phone = false, mac = false }: Props" lang="ts">
+  // The catalogue's head (the owner, 2026-12-19: "esto debería ser un componente separado del de
+  // abajo"), over its list (catalogue-list.html): a line with the logo (the metal bird), the
+  // catalogue chosen as a dropdown (the open ones with their ×, Add music, Open another
+  // catalogue…) and a key (on a computer the search, `search`; on a phone Preferences); under it,
+  // with a catalogue open, its views as a Segmented of icons and its rescan. Lighter than the list
+  // (`--mm-sidebar-head`), the chosen view's pill its colour, a line under it; the same on a phone.
+  // `mac`: the desktop app on macOS, the window's keys over its top left.
+  type Props = { phone?: boolean; mac?: boolean }
+
+  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
+  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
+  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
+  const Segmented = await import("../../../theme/colibri/components/segmented.html")
+  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
+  const { ICONS } = await import("../../../theme/colibri/icons")
+
+  const { t } = await import("../../lib/i18n")
+  const { library } = await import("../../lib/library")
+  const { closeRoot, rescanRoot, selectRoot } = await import("../../lib/roots")
+  const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
+  const { addTarget, openImport } = await import("../../lib/importing")
+  const { ui } = await import("../../lib/ui")
+  const { activeRoot, setView } = await import("../../lib/workspace")
+  const { preferences } = await import("../../lib/preferences")
+
+  const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
+  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
+
+  const shown = () => activeRoot.value.data
+  // The picker's catalogues: an iPod, a server's library, a folder; each one's songs, or how far its
+  // reading is.
+  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
+  const countOf = (root: (typeof library.roots)[number]): string =>
+    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
+  const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
+  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
+  const view = (): string => shown()?.view ?? "files"
+  const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
+  const chooseView = (name: string) => setView(name as Parameters<typeof setView>[0])
+  const busy = (): boolean => !!shown()?.loadingMetadata
+</script>
+
+<div class="catalogue-head" :class.phone="phone" :class.mac="mac" data-tauri-drag-region>
+  <div class="top" data-tauri-drag-region>
+    <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
+    <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
+              :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
+      <div class="rows">
+        <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
+                :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
+                @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
+      </div>
+      <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
+        <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
+        <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
+      </div>
+    </Dropdown></span>
+    <IconKey :if="phone" :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
+    <IconKey :else :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="$emit('search')" />
+  </div>
+  <div :if="shown()" class="views">
+    <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
+    <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
+  </div>
+</div>
+
+<style scoped>
+  /* Out to the sidebar's (or the pane's) edges, from its top: the room the sidebar keeps at its top
+     (the window's on macOS, the status bar's on a phone) inside it, its line under the views. */
+  .catalogue-head {
+    display: grid;
+    gap: var(--mm-space-3);
+    padding: calc(var(--mm-space-5) + var(--mm-safe-top, 0px)) var(--mm-space-3) var(--mm-space-3);
+    border-bottom: var(--mm-border-width) solid var(--mm-glass-rim);
+    background: var(--mm-sidebar-head);
+    --segment-pill: var(--mm-sidebar-head-solid);
+  }
+  .catalogue-head.mac { padding-top: var(--mm-space-2); }
+  .catalogue-head.phone { padding: var(--mm-space-3) var(--mm-space-4); }
+  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
+  .mac .top { padding-left: 4.5rem; }
+  /* The logo: the metal bird, as wide as the dropdown is tall. */
+  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
+  .picker { flex: 1; min-width: 0; }
+  .rows { display: grid; gap: var(--mm-space-1); }
+  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  .views { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .view-keys { flex: 1; min-width: 0; }
+  /* A narrow sidebar (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the
+     catalogue's name. */
+  @media (max-width: 960px) { .catalogue-head:not(.phone) .logo { display: none; } }
+</style>

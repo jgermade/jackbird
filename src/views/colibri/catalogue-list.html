@@ -1,8 +1,7 @@
 <script :setup="{ phone = false, top = false }: Props" lang="ts">
   // The catalogue's list (T3), Colibrí's in place of Deck's tree: the desktop's sidebar under the
-  // catalogue picker, and the phone's library pane (the owner, 2026-12-16: "Lista del móvil"). Its
-  // views as a Segmented of icons (those Preferences shows), its rescan beside it; under them a row
-  // for the whole view, then the view's first level as NavRows: artists with their picture (round),
+  // catalogue picker, and the phone's library pane (the owner, 2026-12-16: "Lista del móvil"), under its
+  // head (catalogue-head.html: the catalogue picker, the views and the rescan): a row for the whole view, then the view's first level as NavRows: artists with their picture (round),
   // albums with their cover, folders and lists with their icon, each with its count. A row opens what
   // it names in the sheet (the engine's current row, as Deck's tree does); the one the sheet shows,
   // or holds what it shows, is lit. Deeper levels are the sheet's (its folders, its trail). Under the
@@ -12,16 +11,13 @@
   // Each row's ⋮ (the owner, 2026-12-16): Deck's tree's menu for the row (lib/menus.ts, the engine's
   // items: play, queue, send, show in…), the same both looks share.
   // `phone`: a row chosen also turns the panes to the sheet (Details), as Deck's tree does there.
-  // `top` (the phone's My music, the owner, 2026-12-17): over the views, the desktop sidebar's top in
-  // the screen title's place: the logo, the catalogue picker (the catalogues with their ×, Add music,
-  // Open another catalogue…) and Preferences. The phone's list is on the sidebar's ground, no dots.
+  // On a phone its head over it (catalogue-head.html: the logo, the catalogue picker, Preferences and
+  // the views), in the screen title's place; on a computer the sidebar holds that head. `top` is
+  // kept for the workspace that passes it. The phone's list is on the sidebar's ground, no dots.
   type Props = { phone?: boolean; top?: boolean }
 
-  const IconKey = await import("../../../theme/colibri/components/icon-key.html")
-  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
-  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
+  const CatalogueHead = await import("./catalogue-head.html")
   const NavRow = await import("../../../theme/colibri/components/nav-row.html")
-  const Segmented = await import("../../../theme/colibri/components/segmented.html")
   const SourceFoot = await import("./source-foot.html")
   const PerchedBird = await import("../../../theme/colibri/components/perched-bird.html")
   const Menu = await import("../../../theme/default/components/menu.html")
@@ -31,32 +27,17 @@
   const { ICONS } = await import("../../../theme/colibri/icons")
 
   const { t } = await import("../../lib/i18n")
-  const { library } = await import("../../lib/library")
-  const { closeRoot, rescanRoot, selectRoot } = await import("../../lib/roots")
-  const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
-  const { addTarget, openImport } = await import("../../lib/importing")
   const { ui } = await import("../../lib/ui")
   const { coverThumb } = await import("../../lib/covers")
-  const { activeRoot, detailCrumbs, enterLevel, followRow, leaveLevel, playFromTree, setCurrentRow, setView, showWhole, toggleFolder, treeLevels, treeRows } = await import("../../lib/workspace")
+  const { activeRoot, detailCrumbs, enterLevel, followRow, leaveLevel, playFromTree, setCurrentRow, showWhole, toggleFolder, treeLevels, treeRows } = await import("../../lib/workspace")
   const { aheadAfter, levelPanels, NOTHING_AHEAD } = await import("../../helpers/levels")
   const { Opaque } = await import("../../lib/opaque")
-  const { preferences } = await import("../../lib/preferences")
   const { artistName } = await import("../../helpers/views")
 
   type Row = { key: string; kind: string; label: string; depth: number; album?: string; expanded?: boolean; leaf?: boolean; trackId?: string; meta?: string; sub?: string; trackIds?: string[]; cover?: string; round?: boolean; liked?: boolean; allSongs?: boolean; inView?: string; playlist?: string }
   const VIEW_LABELS: Record<string, string> = { files: "views.files", playlists: "views.playlists", albumsByArtist: "views.albumsByArtist", albums: "views.albums", compilations: "views.compilations" }
-  const VIEW_ICONS: Record<string, string> = { files: ICONS.folder, playlists: ICONS.lists, artists: ICONS.artist, albumsByArtist: ICONS.artist, albums: ICONS.album, compilations: ICONS.compilation }
   const shown = () => activeRoot.value.data
-  // The picker's catalogues (`top`), as the desktop's: an iPod, a server's library, a folder; each one's
-  // songs, or how far its reading is.
-  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
-  const countOf = (root: (typeof library.roots)[number]): string =>
-    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
-  const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
-  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
   const view = (): string => shown()?.view ?? "files"
-  const viewItems = () => preferences.shownViews.map((name) => ({ id: name, label: t(VIEW_LABELS[name] ?? "views.files"), icon: VIEW_ICONS[name] ?? ICONS.folder }))
-  const chooseView = (name: string) => setView(name as Parameters<typeof setView>[0])
   const busy = (): boolean => !!shown()?.loadingMetadata
   // The desktop's list: the tree, nested as Deck's (the owner, 2026-12-17: "en el aside de desktop
   // prefiero un árbol anidado como Deck"): a group opened lists what it holds under it, a step in.
@@ -278,26 +259,8 @@
 </script>
 
 <div class="catalogue" :class.phone="phone">
-  <div :if="top" class="top">
-    <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
-    <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
-              :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
-      <div class="rows">
-        <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
-                :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
-                @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
-      </div>
-      <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
-        <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
-        <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
-      </div>
-    </Dropdown></span>
-    <IconKey :icon="ICONS.settings" :label="t('preferences.title')" @click="ui.preferencesOpen = true" />
-  </div>
-  <div :if="shown()" class="views">
-    <span class="view-keys"><Segmented icons :label="t('views.label')" :items="viewItems()" :model="view()" @change="chooseView($event.detail)" /></span>
-    <IconKey :icon="ICONS.refresh" size="sm" :label="t('library.rescan')" :disabled="busy()" @click="rescanRoot(shown().id)" />
-  </div>
+  <!-- A phone: its head over the list (catalogue-head.html); on a computer the sidebar holds it. -->
+  <div :if="phone" class="head"><CatalogueHead :phone="true" /></div>
   <!-- A phone: a page per level, the last in view (see `settle`). -->
   <div :if="phone" class="pages" :aria-label="t('library.title')" @scrollend="settle($event)">
     <div :each="(panel, at) in pages()" :key="panel.parentKey ?? ''" class="page" :class.current="isLast(at)" :inert="!isLast(at)" :aria-hidden="isLast(at) ? null : 'true'">
@@ -353,20 +316,9 @@
   /* A phone's list on the desktop sidebar's ground (the owner, 2026-12-17: "el aside de 900px no tiene
      fondo de puntos"): the page's ground under the sidebar's tint, no dots. */
   .catalogue.phone { background: linear-gradient(var(--mm-sidebar), var(--mm-sidebar)), var(--mm-ground); }
-  .top { display: flex; align-items: center; gap: var(--mm-space-2); }
-  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
-  .picker { flex: 1; min-width: 0; }
-  .rows { display: grid; gap: var(--mm-space-1); }
-  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
-  .views { display: flex; align-items: center; gap: var(--mm-space-2); }
-  /* On a computer the sidebar's head, from its top down to the list's line, lighter than the rest
-     (the owner, 2026-12-19): a wash behind the views, up past the sidebar's top (cut there), out to
-     its sides and down to the line, under the head's keys. */
-  /* The chosen view's pill the head's colour (the owner, 2026-12-19). */
-  .catalogue:not(.phone) .views { position: relative; --segment-pill: var(--mm-sidebar-head-solid); }
-  .catalogue:not(.phone) .views::before { content: ""; position: absolute; z-index: -1; inset: -100vh calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1); background: var(--mm-sidebar-head); pointer-events: none; }
-  .view-keys { flex: 1; min-width: 0; }
-  .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; border-top: var(--mm-border-width) solid var(--mm-glass-rim); }
+  /* The phone's head out to the pane's sides, from its top; the pages straight under its line. */
+  .head { margin: calc(var(--mm-space-3) * -1) calc(var(--mm-space-4) * -1) calc(var(--mm-space-3) * -1); }
+  .list { flex: 1 1 auto; min-height: 8rem; margin: 0 calc(var(--mm-space-3) * -1); padding: var(--mm-space-2) var(--mm-space-3); overflow: auto; overscroll-behavior: contain; }
   /* Room under the last row (the owner, 2026-12-17), clear of the shadow. */
   .catalogue:not(.phone) .list { padding-bottom: var(--mm-space-3); }
   /* With the foot at its end, the list down to the player bar, as the sidebar's foot was (the owner,
@@ -387,7 +339,6 @@
     margin: 0 calc(var(--mm-space-4) * -1);
     overflow-x: auto;
     overflow-y: hidden;
-    border-top: var(--mm-border-width) solid var(--mm-border);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }

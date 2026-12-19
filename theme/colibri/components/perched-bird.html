@@ -8,6 +8,12 @@
   //
   // It fills its box's width and keeps its shape (25 by 15 pixels).
   //
+  // Only when the list is longer than its pane (the owner, 2026-12-19: "que aparezca después de que
+  // salga el último elemento, y solamente si el contenido desborda"): where its box starts lies past
+  // the pane's room (its nearest scrolling ancestor, less the padding at its end); else not drawn,
+  // its box keeping no room. Now and then (every eight to fourteen seconds) it pecks twice at its
+  // twig: the bird tipped forward on its feet, the twig still; not with reduced motion.
+  //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
@@ -34,12 +40,66 @@
   const WIDTH = ROWS[0].length
   const HEIGHT = ROWS.length
   const PIXELS = ROWS.flatMap((row, y) => Array.from(row).flatMap((cell, x) => (cell === "#" ? [{ x, y }] : [])))
+  // The bird (down to its feet, row 10) and the twig with its leaf (rows 11 on).
+  const BIRD = PIXELS.filter((pixel) => pixel.y <= 10)
+  const TWIG = PIXELS.filter((pixel) => pixel.y > 10)
+  // Each one's own pace, so two birds never peck together.
+  const pace = `--peck-every: ${(8 + Math.random() * 6).toFixed(1)}s; --peck-delay: ${(-Math.random() * 8).toFixed(1)}s`
+
+  let overflowing = false
+  const scrollerOf = (from: Element | null): HTMLElement | null => {
+    for (let at = from?.parentElement ?? null; at; at = at.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at
+    }
+    return null
+  }
+  let scroller: HTMLElement | null = null
+  // Its box: the nearest ancestor drawn as one (the component's own element is `display: contents`).
+  const boxOf = (from: Element | null): HTMLElement | null => {
+    let at = from?.parentElement ?? null
+    while (at && getComputedStyle(at).display === "contents") at = at.parentElement
+    return at
+  }
+  const measure = () => {
+    const box = boxOf($self(".perched-bird"))
+    if (!box || !scroller) return
+    const style = getComputedStyle(box)
+    const start = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - parseFloat(style.marginTop || "0")
+    const room = scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom || "0")
+    const past = start > room + 1
+    if (past !== overflowing) overflowing = past
+  }
+  const watch = new ResizeObserver(() => measure())
+  void (async () => {
+    await $mounted()
+    const svg = $self(".perched-bird") as SVGElement | null
+    scroller = scrollerOf(svg)
+    if (!svg || !scroller) return
+    watch.observe(scroller)
+    for (const child of Array.from(scroller.children)) watch.observe(child)
+    const holder = boxOf(svg)?.parentElement
+    if (holder) watch.observe(holder)
+    measure()
+  })()
+  $destroyed(() => watch.disconnect())
 </script>
 
-<svg class="perched-bird" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" aria-hidden="true" focusable="false">
-  <rect :each="pixel in PIXELS" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
+<svg class="perched-bird" :class.shown="overflowing" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :style="pace" aria-hidden="true" focusable="false">
+  <g class="bird"><rect :each="pixel in BIRD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
+  <rect :each="pixel in TWIG" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
 </svg>
 
 <style scoped>
-  .perched-bird { display: block; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
+  .perched-bird { display: none; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
+  .perched-bird.shown { display: block; }
+  /* The peck: tipped forward on its feet (16, 11) till the beak's tip meets the twig, twice, quick. */
+  .bird { transform-box: view-box; transform-origin: 16px 11px; animation: peck var(--peck-every, 10s) var(--peck-delay, 0s) infinite; }
+  @keyframes peck {
+    0%, 88% { transform: none; animation-timing-function: ease-in; }
+    90% { transform: rotate(-30deg); animation-timing-function: ease-out; }
+    92.5% { transform: rotate(-6deg); animation-timing-function: ease-in; }
+    94.5% { transform: rotate(-30deg); animation-timing-function: ease-out; }
+    97%, 100% { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bird { animation: none; } }
 </style>

@@ -8,11 +8,9 @@
 
   const Hummingbird = await import("../../../theme/colibri/components/hummingbird.html")
   const IconKey = await import("../../../theme/colibri/components/icon-key.html")
-  const NavRow = await import("../../../theme/colibri/components/nav-row.html")
   const PlayerBar = await import("../../../theme/colibri/components/player-bar.html")
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
   const SearchField = await import("../../../theme/colibri/components/search-field.html")
-  const Dropdown = await import("../../../theme/colibri/components/dropdown.html")
   const Menu = await import("../../../theme/default/components/menu.html")
   const Workspace = await import("../workspace.html")
   const Albums = await import("./albums.html")
@@ -21,16 +19,13 @@
   const SelectionBar = await import("./selection-bar.html")
   const DropZone = await import("../drop-zone.html")
   const CatalogueList = await import("./catalogue-list.html")
+  const CatalogueHead = await import("./catalogue-head.html")
   const { ICONS } = await import("../../../theme/colibri/icons")
-  // The logo at the top of the sidebar: the metal bird on its jack (the owner, 2026-12-16).
-  const logoUrl: string = (await import("../../assets/brand/jackbird-metal.svg?url")).default
   const { dragRow } = await import("../../../theme/colibri/reorder")
 
   const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
   const { library } = await import("../../lib/library")
-  const { closeRoot, selectRoot } = await import("../../lib/roots")
-  const { openAdding, sourcesHere, adding } = await import("../../lib/adding")
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
@@ -52,7 +47,6 @@
   // wordmark's row and the hummingbird's room) moves the window, as Deck's faceplate does.
   const macWindow: boolean = isDesktop && !isPhone && /Mac/.test(navigator.userAgent)
   const { dragEntered, dragExited, dragMoved, dropped } = await import("../../lib/dropping")
-  const { addTarget, openImport } = await import("../../lib/importing")
   const { locatePlaying } = await import("../../lib/ipod-info")
   const { compactKeys, compactPlace, toggleCompact } = await import("../../lib/compact")
   const { toggleLike } = await import("../../lib/playlists")
@@ -199,12 +193,6 @@
   $: played = entries.filter((entry) => entry.state === "played")
   $: upcoming = entries.filter((entry) => entry.state === "queued" || entry.state === "suggested")
 
-  // The catalogues: each open source, its kind's icon and its songs (or how far its reading is).
-  const iconOf = (root: (typeof library.roots)[number]): string => (root.source?.ipod ? ICONS.device : root.source?.kind === "library" ? ICONS.server : ICONS.folder)
-  const countOf = (root: (typeof library.roots)[number]): string =>
-    root.loadingMetadata ? `${root.loadedCount}/${root.total ?? root.tracks.length}` : String(root.tracks.length)
-  const canOpen = (): boolean => sourcesHere().length > 0 || adding.shared.length > 0
-
   // The search (the owner, 2026-12-16: a key in the player bar, not a field in the sidebar): open, the
   // main area shows its field and what it finds in place of the panes (kept as they were, hidden); a
   // result chosen, the key again, its × or Escape brings them back. Deck's way in (Ctrl or ⌘ with F,
@@ -235,9 +223,6 @@
     if (id === "preferences") ui.preferencesOpen = true
     else if (id === "duplicates") ui.duplicatesOpen = true
   }
-
-  // The catalogue chosen, as the sidebar's dropdown names it (none open: "Catalogues").
-  const chosenRoot = () => library.roots.find((root) => root.id === library.activeRootId) ?? null
 
   // The heart: whether the song playing is in its folder's liked songs; only for one who may write.
   const liked = (): boolean | null => {
@@ -339,25 +324,10 @@
 </script>
 
 <div class="colibri-desktop" :class.side-open="side !== 'none'" :style="widthsStyle">
-  <aside class="sidebar" :class.mac-window="macWindow" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
-    <!-- One line (the owner, 2026-12-16): the window's keys (macOS), the logo (the metal bird), the
-         catalogue chosen as a dropdown of the open ones and the ways to open another. -->
-    <div class="top" data-tauri-drag-region>
-      <img class="logo" :src="logoUrl" :alt="t('app.name')" :title="t('app.name')" draggable="false" />
-      <span class="picker"><Dropdown :label="chosenRoot()?.label ?? t('colibri.catalogues')" :meta="chosenRoot() ? countOf(chosenRoot()) : ''"
-                :icon="chosenRoot() ? iconOf(chosenRoot()) : ICONS.library" :title="t('colibri.catalogues')">
-        <div class="rows">
-          <NavRow :each="root in library.roots" :key="root.id" :label="root.label" :meta="countOf(root)" :icon="iconOf(root)"
-                  :active="root.id === library.activeRootId" :closeLabel="t('roots.close', { name: root.label })"
-                  @choose="selectRoot(root.id)" @close="closeRoot(root.id)" />
-        </div>
-        <div :if="canOpen() || addTarget() !== null" class="rows more" :class.ruled="library.roots.length > 0">
-          <NavRow :if="addTarget() !== null" :label="t('import.open')" :icon="ICONS.addSongs" @choose="openImport()" />
-          <NavRow :if="canOpen()" :label="t('colibri.openCatalogue')" :icon="ICONS.plus" @choose="openAdding()" />
-        </div>
-      </Dropdown></span>
-      <IconKey :icon="ICONS.search" size="sm" :label="t('search.openKeys')" @click="turnSearch()" />
-    </div>
+  <aside class="sidebar" :aria-label="t('colibri.sidebar')" data-tauri-drag-region>
+    <!-- Its head (catalogue-head.html): the logo, the catalogue chosen, the search key and the
+         catalogue's views, lighter, a line under it. -->
+    <div class="head"><CatalogueHead :mac="macWindow" @search="turnSearch()" /></div>
     <CatalogueList :if="split" />
     <div :if="!(split && footed())" class="nest" aria-hidden="true" data-tauri-drag-region>
       <span class="side-bird"><Hummingbird :flying="playback.playing" :source="readSpectrum" /></span>
@@ -458,24 +428,17 @@
     flex-direction: column;
     gap: var(--mm-space-3);
     min-height: 0;
-    padding: calc(var(--mm-space-5) + var(--mm-safe-top, 0px)) var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px));
+    padding: 0 var(--mm-space-3) calc(var(--mm-space-4) + var(--bar-h, 0px));
     overflow: auto;
     border-right: var(--mm-border-width) solid var(--mm-glass-rim);
     background: var(--mm-sidebar);
     backdrop-filter: blur(var(--mm-glass-blur));
   }
-  /* The top line; on macOS from the window's top, the window's keys (about 4.5rem) at its left. */
-  .top { display: flex; align-items: center; gap: var(--mm-space-2); min-height: var(--mm-control-lg); }
-  .sidebar.mac-window { padding-top: var(--mm-space-2); }
-  .sidebar.mac-window .top { padding-left: 4.5rem; }
-  .picker { flex: 1; min-width: 0; }
-  /* The logo: the metal bird, as wide as the dropdown is tall. */
-  .logo { flex: none; width: 2.5rem; height: 2.25rem; object-fit: contain; pointer-events: none; }
-  .more.ruled { margin-top: var(--mm-space-2); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
+  /* The head out to the sidebar's sides, from its top; the list straight under its line. */
+  .head { margin: 0 calc(var(--mm-space-3) * -1) calc(var(--mm-space-3) * -1); }
   /* The empty room under the catalogues: the bird hovers there and darts about it. */
   .nest { position: relative; flex: 1 1 auto; min-height: 6rem; }
   .side-bird { position: absolute; bottom: var(--mm-space-4); left: var(--mm-space-4); width: 5.5rem; }
-  .rows { display: grid; gap: var(--mm-space-1); }
   /* The sidebar, the main area and the cards in it, as the scheme has them (tokens.css: in dark the
      sidebar on the ground, the main area lighter, its cards darker): the glass the sheet's and the
      search's cards are drawn with is `--mm-main-card` there, their shadow `--mm-main-card-shadow`; the
@@ -544,9 +507,8 @@
   @media (max-width: 960px) {
     .colibri-desktop, .colibri-desktop.side-open { grid-template-columns: 15rem minmax(0, 1fr); }
     .sidebar > .edge { display: none; }
-    /* Narrower (the owner, 2026-12-16: crowded at 800px): the logo gives its room to the catalogue's
-       name (the bird is in the main area), and the main area's bird is half as wide, its dots closer. */
-    .logo { display: none; }
+    /* Narrower (the owner, 2026-12-16: crowded at 800px): the sidebar's logo gives its room to the
+       catalogue's name (catalogue-head.html), and the main area's bird is half as wide, its dots closer. */
     /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and two thirds as big),
        every second pixel's centre still, anchored at the bird's corner as above. */
     .main-bird { width: 7.5rem; }
