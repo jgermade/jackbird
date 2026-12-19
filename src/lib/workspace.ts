@@ -5,7 +5,7 @@
 // store. The actions are the engine's intents; what plays becomes the engine's queue (lib/player.ts).
 
 import { $computed, $toRaw } from "jq79";
-import type { Levels } from "../helpers/levels";
+import { insideLevel, type Inside, type Levels } from "../helpers/levels";
 import { dialogTrackIds } from "../helpers/selection";
 import type { AlbumGroup, Crumb, LibraryView, ListCard, Track, RootWorkspace, Scope, WizardTreeRow } from "../types";
 import { t } from "./i18n";
@@ -198,13 +198,26 @@ export function followRow(rowKey: string): void {
   act({ type: "followRow", row: rowKey });
 }
 
-/** A tap on a folder's row on a phone: its content takes the list, and it becomes current. */
+// What was open inside each level left on a phone, by its key: entered again, it is open again (the
+// owner, 2026-12-19: going up a level and back, the row chosen was no longer chosen, and the folder
+// open inside it was closed). Kept for this run of the app only.
+const inside = new Map<string, Inside>();
+
+/** A tap on a folder's row on a phone: its content takes the list, and it becomes current; what was open inside it when it was left opens again. */
 export function enterLevel(rowKey: string): void {
   act({ type: "enterLevel", row: rowKey });
+  const kept = inside.get(rowKey);
+  if (!kept) return;
+  inside.delete(rowKey);
+  for (const level of kept.levels) act({ type: "enterLevel", row: level });
+  if (kept.current) act({ type: "currentRow", row: kept.current });
 }
 
 /** A tap on an open level's row on a phone: it closes, and the level holding it becomes current. */
 export function leaveLevel(rowKey: string): void {
+  const open = shelf.levels.data.open.map((row) => row.key);
+  const kept = insideLevel(rowKey, open, shelf.crumbs.data.map((crumb) => crumb.key));
+  if (kept) inside.set(rowKey, kept);
   act({ type: "leaveLevel", row: rowKey });
 }
 

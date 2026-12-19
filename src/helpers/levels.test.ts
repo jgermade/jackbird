@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { aheadAfter, NOTHING_AHEAD, type Ahead, type LevelPanel } from "./levels.ts";
+import { aheadAfter, insideLevel, NOTHING_AHEAD, type Ahead, type LevelPanel } from "./levels.ts";
 import type { WizardTreeRow } from "../types.ts";
 
 const row = (key: string) => ({ key }) as WizardTreeRow;
@@ -36,5 +36,21 @@ describe("aheadAfter", () => {
   it("is as it was while the levels open are", () => {
     const ahead = aheadAfter(open, panels, open.slice(0, 1), NOTHING_AHEAD, true);
     assert.equal(aheadAfter(open.slice(0, 1), panels.slice(0, 2), [row("artist")], ahead, true), ahead);
+  });
+});
+
+describe("insideLevel", () => {
+  it("keeps the row chosen under a level as it is left", () => {
+    assert.deepEqual(insideLevel("band", ["rock", "band"], [null, "rock", "band", "first"]), { levels: [], current: "first" });
+  });
+
+  it("keeps the levels entered under it, and the row chosen in the last", () => {
+    assert.deepEqual(insideLevel("rock", ["rock", "band", "first"], [null, "rock", "band", "first", "disc"]), { levels: ["band", "first"], current: "disc" });
+    assert.deepEqual(insideLevel("rock", ["rock", "band"], [null, "rock", "band"]), { levels: ["band"], current: null });
+  });
+
+  it("keeps nothing when nothing was open inside it, or it was not in the trail", () => {
+    assert.equal(insideLevel("band", ["rock", "band"], [null, "rock", "band"]), null);
+    assert.equal(insideLevel("band", ["rock"], [null, "rock"]), null);
   });
 });
