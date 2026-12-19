@@ -11,8 +11,8 @@ use super::{Library, Patch, Request};
 use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, shuffled_order, upcoming};
 use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
-    PlaybackQueue, QueueItem, QueuePosition, add_at, add_to, clear_played, clear_upcoming, drop_items, has_queued, jump_to,
-    mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
+    PlaybackQueue, QueueItem, QueuePosition, add_at, add_to, clear_played, clear_upcoming, drop_items, has_queued,
+    jump_to, mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
     shuffle_upcoming,
 };
 use crate::domain::session::parse_playback_state;

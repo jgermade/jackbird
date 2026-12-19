@@ -572,7 +572,10 @@ mod tests {
         };
         let new = [item("music", "n")];
         // Between the two queued.
-        assert_eq!(ids(&add_at(&position, &new, 4, "x"))[3..6], ["music:q1", "music:n", "music:q2"]);
+        assert_eq!(
+            ids(&add_at(&position, &new, 4, "x"))[3..6],
+            ["music:q1", "music:n", "music:q2"]
+        );
         // Among the suggested, or past the end: after the last queued.
         let late = add_at(&position, &new, 9, "x");
         assert_eq!(ids(&late)[5..7], ["music:n", "music:s1"]);
