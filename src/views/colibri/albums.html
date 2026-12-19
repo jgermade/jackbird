@@ -504,7 +504,7 @@
           <div class="who">
             <h3>{{ album.title }}</h3>
             <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
-            <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip">{{ chip }}</Chip></div>
+            <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip" :small="phone">{{ chip }}</Chip></div>
             <div :if="!phone" class="album-keys">
               <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />
               <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: album.title })" @click="shuffleTrackIds(idsOf(album))" />
