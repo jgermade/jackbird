@@ -123,6 +123,9 @@
   // owner, 2026-12-19: "debería mostrar el contenido de la biblioteca por detrás, con un poco de
   // blur"), each keeping its height free at its end (`--under-player`): set only when it changes,
   // since every change lays the panes out again (the player's room is the bar's, phone-player.html).
+  // The veil under the queue or the details as open as the player is (phone-player.html's
+  // `shade`), each frame of its move: set on the element, not through the page's state.
+  const shade = (k: number) => ($self(".scrim") as HTMLElement | null)?.style.setProperty("--shade", String(k))
   let underPlayer = -1
   const lift = new ResizeObserver(([entry]) => {
     const height = Math.ceil(entry?.target.getBoundingClientRect().height ?? 0)
@@ -180,7 +183,7 @@
   <div class="screen">
     <div :if="panes" class="work"><Workspace :footbar="false" :sourceTabs="true" :sheet="Albums" :tree="CatalogueList" :treeTop="true" /></div>
     <div :else class="nothing"><Workspace :footbar="false" :sourceTabs="true" /></div>
-    <div :if="searching || view !== 'bar'" class="scrim" aria-hidden="true" @click="closeOver()"></div>
+    <div class="scrim" :class.on="searching || view !== 'bar'" :class.searching="searching" aria-hidden="true" @click="closeOver()"></div>
     <div :if="searching" class="search" role="search">
       <SearchField :label="t('search.label')" :placeholder="t('search.placeholder')" :clearLabel="t('colibri.clear')" :model="search.query" :focusKey="focusKey"
                    @input="setQuery($event.detail)" @clear="setQuery('')" />
@@ -193,11 +196,14 @@
     <PhonePlayer :if="current" :title="current.title" :artist="playback.error || (current.artist ?? '')" :cover="coverThumb(playing?.cover, 48) ?? ''" :playing="playback.playing"
                  :position="playback.position" :duration="playback.duration" :spectrum="readSpectrum" :spectrumLook="preferences.spectrumLook" :peaks="peakMotion(preferences.peakFall)" place="edge" :view="view" :labels="LABELS"
                  :liked="liked()" :searching="searching" @like="like()" @search="toggleSearch()"
-                 @view="view = $event.detail" @toggle="togglePlay()" @previous="previous()" @next="next()">
+                 @view="view = $event.detail" @shade="shade($event.detail)" @toggle="togglePlay()" @previous="previous()" @next="next()">
+      <!-- Nothing at all while none was played: the player leaves no room above the song then. -->
       <template :slot.played>
-        <span :if="played.length > 0" class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
-        <div class="rows windowed">
-          <QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" />
+        <div :if="played.length > 0" class="played-in">
+          <span class="mm-legend">{{ tn("colibri.played", played.length) }}</span>
+          <div class="rows windowed">
+            <QueueRow :each="entry in played" :key="`p${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" played @play="playAt(entry.index)" />
+          </div>
         </div>
       </template>
       <div class="queue-head">
@@ -262,13 +268,19 @@
   .nothing { height: 100%; }
   /* The veil over the panes, under the search and under the queue or the details pulled up (the
      owner, 2026-12-17): the overlay's shade, faded in; a tap on it closes what is over it. */
-  .scrim { position: absolute; z-index: 1; inset: 0; background: var(--mm-overlay); animation: scrim-in var(--mm-duration) var(--mm-ease); }
+  .scrim { position: absolute; z-index: 1; inset: 0; background: var(--mm-overlay); opacity: var(--shade, 0); pointer-events: none; }
+  /* Under the queue or the details it follows the player's opening and closing, pulled or not (the
+     owner, 2026-12-19), still fading as it closes; taps reach it only while something is open
+     over it. */
+  .scrim.on { pointer-events: auto; }
+  /* Under the search, whole, faded in. */
+  .scrim.searching { opacity: 1; animation: scrim-in var(--mm-duration) var(--mm-ease); }
   @keyframes scrim-in { from { opacity: 0; } }
   /* The search: a panel dropped down from the top over the veil (as a pull down asks for it), its
      results scrolling in it, the panes under the veil as they were. */
   .search { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: grid; align-content: start; gap: var(--mm-space-3); max-height: calc(100% - var(--mm-space-8) - var(--under-player, 0px)); padding: var(--mm-space-2) var(--mm-space-4) var(--mm-space-4); overflow: auto; overscroll-behavior: contain; border-radius: 0 0 var(--mm-radius-lg) var(--mm-radius-lg); background: var(--mm-surface); box-shadow: var(--mm-shadow-md); animation: search-in var(--mm-duration) var(--mm-ease); }
   @keyframes search-in { from { transform: translateY(-1.5rem); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .scrim, .search { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .scrim.searching, .search { animation: none; } }
   .foot { position: relative; z-index: 1; display: grid; align-content: end; }
   /* Nothing playing: the player's ground, slim, its search key at the start, clear of the home
      indicator. */

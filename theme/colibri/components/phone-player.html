@@ -405,12 +405,30 @@
     slot.style.height = `${root.offsetHeight}px`
     slot.classList.add("held")
   }
+  // How far open the panel is, 0 at the bar to 1 half the screen up, as it moves (pulled,
+  // gliding, animated): `shade`, for the veil behind it to fade with it (the owner, 2026-12-19: "el
+  // overlay de la cola debería aparecer/desaparecer gradualmente acompañando a la apertura/cierre").
+  let shadeWas = -1
+  const shading = new ResizeObserver(() => {
+    const root = $self(".phone-player") as HTMLElement | null
+    if (!root) return
+    const k = Math.min(1, Math.max(0, (root.getBoundingClientRect().height - barHeight(root)) / (innerHeight / 2)))
+    if (Math.abs(k - shadeWas) < 0.01 && k !== 0 && k !== 1) return
+    if (k === shadeWas) return
+    shadeWas = k
+    $emit("shade", k)
+  })
   requestAnimationFrame(() => {
+    const root = $self(".phone-player") as HTMLElement | null
+    if (root) shading.observe(root)
     watch()
     hold()
     ;($self(".phone-player") as HTMLElement | null)?.addEventListener("click", swallow, true)
   })
-  $destroyed(() => seen.disconnect())
+  $destroyed(() => {
+    seen.disconnect()
+    shading.disconnect()
+  })
 </script>
 
 <div class="phone-slot"><div class="phone-player" data-tone="dark" :class="`view-${shown} place-${place}`" @pointerdown="pull($event)">
@@ -498,6 +516,9 @@
   /* Pulled down, the details go with the panel's height, the song at the top, the keys cut off. */
   [data-pulled].view-details .list { min-height: 0; overflow: hidden; }
   .played { display: var(--phone-played-shown, block); padding-bottom: var(--mm-space-3); }
+  /* None played: no room above the song, so a scroll of the queue does not move it (the owner,
+     2026-12-19: "pese a no haber canciones previas, al hacer scroll se desplaza la pista actual"). */
+  .played:not(:has(*)) { display: none; }
   .queue { margin-top: var(--mm-space-3); }
   .details { flex: 1 1 auto; min-height: 0; margin-top: var(--mm-space-4); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: none; }
   .actions { flex: none; margin-top: var(--mm-space-3); padding-top: var(--mm-space-2); border-top: var(--mm-border-width) solid var(--mm-border); }
