@@ -388,7 +388,9 @@
   .opening-tabs .pending { justify-self: center; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; animation: opening-pulse 1.2s ease-in-out infinite; }
   @keyframes opening-pulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .opening-tabs .pending { animation: none; } }
-  .stage { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  /* Clipped, so what is dragged down inside it (a phone's queue panel) goes under the keys
+     below, not over them. */
+  .stage { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: clip; }
   /* The selection's plate: centred under the library (the window's middle on a phone), clear of
      the bottom edge; only the plate takes the pointer. */
   .selection { position: absolute; z-index: 3; left: 50%; bottom: var(--mm-space-4); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
