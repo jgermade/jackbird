@@ -217,6 +217,24 @@ pub fn add_to(position: &QueuePosition, items: &[QueueItem], source_label: &str)
     }
 }
 
+/// `items`, queued on purpose, at `at` (a place among the queue's items: the songs dropped on the
+/// queue where they were let go, the owner, 2026-12-19), kept among the ones queued on purpose:
+/// never before the one after the current, nor past the last queued (the suggested come after them
+/// all); with no queue, as `play_next_in`.
+pub fn add_at(position: &QueuePosition, items: &[QueueItem], at: i64, source_label: &str) -> QueuePosition {
+    if items.is_empty() {
+        return position.clone();
+    }
+    match &position.queue {
+        None => play_next_in(position, items, source_label),
+        Some(queue) => {
+            let first = position.index + 1;
+            let last = first + queued_count(position) as i64;
+            insert_at(position, queue, at.clamp(first, last), items)
+        }
+    }
+}
+
 /// A disc played from its `at`-th track, in place of the queue.
 pub fn replace_with(items: &[QueueItem], at: i64, source_label: &str) -> QueuePosition {
     if at < 0 || at as usize >= items.len() {
@@ -533,6 +551,38 @@ mod tests {
                 current_gone: false
             }
         );
+    }
+
+    #[test]
+    fn adding_at_a_place() {
+        // a, x, [b], q1, q2, s1: two queued on purpose after the one playing, then a suggested one.
+        let position = QueuePosition {
+            queue: Some(PlaybackQueue {
+                items: vec![
+                    item("music", "a"),
+                    item("music", "x"),
+                    item("music", "b"),
+                    queued("music", "q1"),
+                    queued("music", "q2"),
+                    item("music", "s1"),
+                ],
+                source_label: "Mix".into(),
+            }),
+            index: 2,
+        };
+        let new = [item("music", "n")];
+        // Between the two queued.
+        assert_eq!(ids(&add_at(&position, &new, 4, "x"))[3..6], ["music:q1", "music:n", "music:q2"]);
+        // Among the suggested, or past the end: after the last queued.
+        let late = add_at(&position, &new, 9, "x");
+        assert_eq!(ids(&late)[5..7], ["music:n", "music:s1"]);
+        assert_eq!(marks(&late), "qqqs");
+        // Before the one playing, or on it: right after it.
+        assert_eq!(ids(&add_at(&position, &new, 0, "x"))[3], "music:n");
+        assert_eq!(current(&add_at(&position, &new, 0, "x")), "music:b");
+        // No queue: it becomes one; nothing to add: as it was.
+        assert_eq!(ids(&add_at(&EMPTY, &new, 3, "x")), ["music:n"]);
+        assert_eq!(add_at(&position, &[], 4, "x"), position);
     }
 
     #[test]

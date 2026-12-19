@@ -31,6 +31,7 @@
   const { playback } = await import("../../lib/playback")
   const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, seekTo, shuffleQueue, togglePlay, turnRepeat } = await import("../../lib/player")
   const { carriesSongs, dropSongs } = await import("../../lib/queue-drop")
+  const { queueSlot } = await import("../../helpers/queue-slot")
   const { coverThumb } = await import("../../lib/covers")
   const { peakMotion } = await import("../../helpers/spectrum")
   const { preferences } = await import("../../lib/preferences")
@@ -296,11 +297,40 @@
   }
   const dragLeave = (event: DragEvent) => {
     const into = event.relatedTarget as Node | null
-    if (!into || !(event.currentTarget as HTMLElement).contains(into)) dropping = false
+    if (!into || !(event.currentTarget as HTMLElement).contains(into)) {
+      dropping = false
+      place = null
+    }
   }
   const drop = (event: DragEvent) => {
     dropping = false
+    place = null
     dropSongs(event)
+  }
+  // On the queue's panel they land where the line shows, among the ones queued on purpose (the
+  // owner, 2026-12-19: "sí, haz lo de elegir dónde va en la cola"; helpers/queue-slot.ts): the gap
+  // nearest the pointer, from right after the one playing to before the suggested ones. With
+  // nothing playing, nothing to place them by: they go to the end.
+  let place: { at: number; top: number } | null = null
+  const placeAt = (event: DragEvent) => {
+    const panel = event.currentTarget as HTMLElement
+    const rows = panel.querySelector<HTMLElement>(".upcoming.next")
+    if (!playing || !rows) return null
+    const queued = upcoming.filter((entry) => entry.state === "queued").length
+    const { slot, line } = queueSlot(event.clientY, rows.getBoundingClientRect().top, queuePx(), queued)
+    const body = panel.querySelector<HTMLElement>(".panel-body")!.getBoundingClientRect()
+    return { at: playing.index + 1 + slot, top: Math.min(body.bottom, Math.max(body.top, line)) - panel.getBoundingClientRect().top }
+  }
+  const panelOver = (event: DragEvent) => {
+    if (side !== "queue") return
+    dragOver(event)
+    if (dropping) place = placeAt(event)
+  }
+  const panelDrop = (event: DragEvent) => {
+    const at = side === "queue" ? placeAt(event)?.at : undefined
+    dropping = false
+    place = null
+    dropSongs(event, at)
   }
   // The player bar floats over the bottom of the page (the owner, 2026-12-16): its height, measured,
   // is `--bar-h`, the room the scrolling areas keep at their end so what they hold scrolls behind it
@@ -358,7 +388,7 @@
   </main>
 
   <aside :if="side !== 'none'" class="panel" :class.dropping="dropping && side === 'queue'" :aria-label="side === 'queue' ? t('queue.title') : t('colibri.song')"
-         @dragover="side === 'queue' && dragOver($event)" @dragleave="dragLeave($event)" @drop="drop($event)">
+         @dragover="panelOver($event)" @dragleave="dragLeave($event)" @drop="panelDrop($event)">
     <div class="panel-head">
       <span class="panel-title">{{ side === "queue" ? t("queue.title") : lyricsShown ? t("colibri.lyrics") : t("colibri.song") }}</span>
       <IconKey :if="side === 'details' && current" :icon="ICONS.locate" size="sm" :label="t('faceplate.locate')" @click="void locatePlaying()" />
@@ -374,7 +404,7 @@
         <span :if="playing" class="mm-legend">{{ t("colibri.nowPlaying") }}</span>
         <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" />
         <span :if="upcoming.length > 0" class="mm-legend">{{ tn("colibri.next", upcoming.length) }}</span>
-        <div class="upcoming windowed">
+        <div class="upcoming next windowed">
           <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                     :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
         </div>
@@ -396,6 +426,7 @@
         </dl>
       </div>
     </div>
+    <span :if="dropping && place" class="drop-line" :style="`top: ${place?.top ?? 0}px`" aria-hidden="true"></span>
     <div class="edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="t('colibri.resizePanel')" :title="t('colibri.resizePanel')"
          @pointerdown="resize.start($event, 'panel')" @keydown="resize.key($event, 'panel')" @dblclick="resize.reset('panel')"></div>
   </aside>
@@ -488,6 +519,8 @@
   .panel > .edge { left: -.25rem; }
   /* Songs dragged over the queue's panel or the player bar: the drop is taken there, ringed in orange. */
   .panel.dropping, .bar.dropping { box-shadow: inset 0 0 0 2px var(--mm-accent); }
+  /* Where the songs held over the queue would land. */
+  .drop-line { position: absolute; left: var(--mm-space-3); right: var(--mm-space-3); z-index: 4; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--mm-accent); pointer-events: none; }
   .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: transparent; transition: background var(--mm-duration) var(--mm-ease); }
   @media (hover: hover) { .edge:hover::after { background: var(--mm-accent); } }
   .edge.dragging::after, .edge:focus-visible::after { background: var(--mm-accent); }

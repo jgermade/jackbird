@@ -524,10 +524,15 @@ pub enum Intent {
     },
     /// What a row, a track, an album or a list stands for, dropped on the queue (the owner,
     /// 2026-12-17: "haz que se puedan arrastrar pistas desde biblioteca/detalles"): added at its
-    /// end, as its menu's "Add to queue" (a selected track: the selection).
+    /// end, as its menu's "Add to queue" (a selected track: the selection); with `at`, where it was
+    /// let go (the owner, 2026-12-19: "al arrastrar una canción a la cola, se puede elegir dónde
+    /// va?"): before the queue's `at`-th item, among the ones queued on purpose.
     DropOnQueue {
         /// What was dragged.
         target: MenuFor,
+        /// Where in the queue, as a place among its items; none: its end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<i64>,
     },
     /// Deletes the dialog's tracks as their root does ([`DeleteWay`]): a job, ended by
     /// [`Patch::JobDone`].
@@ -1786,6 +1791,8 @@ pub struct Library {
     keeping: bool,
     kept: Option<Kept>,
     keep_again: bool,
+    /// Where songs dropped on the queue go (`Intent::DropOnQueue`'s `at`), while they are queued.
+    drop_at: Option<i64>,
 }
 
 impl Library {
@@ -1836,6 +1843,7 @@ impl Library {
             keeping: false,
             kept: None,
             keep_again: false,
+            drop_at: None,
         };
         // Its parts start from the default preferences.
         library.apply_preferences();
@@ -2153,9 +2161,11 @@ impl Library {
                 self.events.push(Patch::Menu { items });
             }
             Intent::ChooseMenu { id } => self.choose_menu(&id, requests),
-            Intent::DropOnQueue { target } => {
+            Intent::DropOnQueue { target, at } => {
                 self.open_menu(target, MenuFacts::default());
+                self.drop_at = at;
                 self.choose_menu("queue", requests);
+                self.drop_at = None;
             }
             Intent::ReadNames { job } => self.read_names(job, requests),
             Intent::LoadPlaylists { root, files } => self.read_playlists(&root, &files, requests),

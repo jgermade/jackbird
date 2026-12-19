@@ -307,7 +307,7 @@ export type LibraryIntent =
   | { type: "tracksGone"; root: string; tracks: string[] }
   | { type: "openMenu"; target: MenuFor; facts?: MenuFacts }
   | { type: "chooseMenu"; id: string }
-  | { type: "dropOnQueue"; target: MenuFor }
+  | { type: "dropOnQueue"; target: MenuFor; at?: number }
   | {
       type: "playTracks";
       root: string;
