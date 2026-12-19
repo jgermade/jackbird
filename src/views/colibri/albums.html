@@ -720,6 +720,10 @@
   @container (max-width: 30rem) {
     .albums { padding: var(--mm-space-4) var(--mm-space-3) calc(var(--mm-space-8) + var(--mm-space-6)); }
     .album { --album-gap: var(--mm-space-3); padding: var(--mm-space-3); }
-    .cover { width: 5.5rem; }
+    /* On a phone, the covers and the names smaller (the owner, 2026-12-19: "en mobile haz los
+       cover y los títulos de los álbumes más pequeños"). */
+    .cover, .list-tile { width: 4.5rem; }
+    .list-tile svg { width: 2rem; height: 2rem; }
+    h3 { font-size: 1.125rem; }
   }
 </style>
