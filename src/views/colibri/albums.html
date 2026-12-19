@@ -30,6 +30,8 @@
   const { playback } = await import("../../lib/playback")
   const { nowPlaying, readRowSpectrum } = await import("../../lib/player")
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
+  // A song or an album dragged to the queue (lib/queue-drop.ts): on a computer.
+  const { dragSongs } = await import("../../lib/queue-drop")
   const { showsIpodSheet } = await import("../../lib/ipod-info")
   const { showsServerSheet } = await import("../../lib/server-details")
   const { artistName, artistOfKey } = await import("../../helpers/views")
@@ -183,7 +185,8 @@
     const years = all.map((album) => parseInt(album.year, 10)).filter((year) => year > 0)
     const first = years.length > 0 ? Math.min(...years) : 0
     const last = years.length > 0 ? Math.max(...years) : 0
-    const genres = [...new Set(all.map((album) => album.genre).filter(Boolean))].slice(0, 3)
+    // One chip a genre, however its tags spell it ("Post-hardcore", "Post-Hardcore").
+    const genres = [...new Map(all.map((album) => album.genre?.trim() ?? "").filter(Boolean).map((genre) => [genre.toLocaleLowerCase(), genre])).values()].slice(0, 3)
     return [
       tn("album.count", all.length),
       tn("tracks.count", scope().tracks.length),
@@ -484,6 +487,7 @@
                       :chosen="entry.missing ? null : isChosen(trackById(entry.trackId))" :chosenLabel="t('colibri.selected')" :found="!!entry.trackId && entry.trackId === found"
                       :infoLabel="entry.missing ? '' : t('trackInfo.open', { title: entry.title })" :infoTitle="entry.missing ? '' : codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio)"
                       :codec="entry.missing ? '' : codecFamily(codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio))"
+                      :drags="!phone && !entry.missing && !!entry.trackId" @drag="entry.trackId && dragSongs($event.detail, { type: 'track', track: entry.trackId })"
                       @play="entry.trackId && playFromList(list.trackIds, entry.trackId, list.name)" @pick="pick(trackById(entry.trackId), $event.detail)" @info="info(trackById(entry.trackId))">
               <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
             </TrackRow>
@@ -496,7 +500,7 @@
       <!-- An album near the view drawn; the others an empty box as tall as they would be. -->
       <div :each="(album, at) in albums()" :key="album.key" class="slot" :data-album="album.key" :style="windowed.near(at) ? null : `height: ${windowed.boxHeight(album)}px`">
         <article :if="windowed.near(at)" class="album" :class.corner="phone" :aria-label="album.title">
-          <span class="cover"><Cover :src="coverThumb(album.coverDataUrl, 160) ?? ''" :name="album.title" size="fill" /></span>
+          <span class="cover" :draggable="phone ? null : 'true'" @dragstart="dragSongs($event, { type: 'album', title: album.title, tracks: idsOf(album) })"><Cover :src="coverThumb(album.coverDataUrl, 160) ?? ''" :name="album.title" size="fill" /></span>
           <div class="who">
             <h3>{{ album.title }}</h3>
             <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
@@ -525,6 +529,7 @@
                           :playing="track.id === playingId()" :paused="!playback.playing" :spectrum="readRowSpectrum"
                           :chosen="isChosen(track)" :chosenLabel="t('colibri.selected')" :found="track.id === found"
                           :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)" :codec="codecFamily(codecLabel(track.relativePath, track.audio))"
+                          :drags="!phone" @drag="dragSongs($event.detail, { type: 'track', track: track.id })"
                           @play="playFromDetail(track.id)" @pick="pick(track, $event.detail)" @info="info(track)">
                   <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
                 </TrackRow>
@@ -655,12 +660,16 @@
   .chips { display: flex; flex-wrap: wrap; gap: var(--mm-space-1); }
   .album-keys { display: flex; align-items: center; gap: var(--mm-space-1); margin-top: var(--mm-space-1); }
   .discs { grid-area: discs; display: grid; gap: var(--mm-space-3); min-width: 0; }
+  /* On a phone (the owner, 2026-12-19): the songs' ⋮ (and the disc's box over them) a step nearer the
+     card's edge, under the album's ⋮; their boxes' left edge on the cover's (the row's lead: the step
+     out, less the box's inset in its 1.75rem column); each length nearer its ⋮. */
+  .album.corner .discs { margin-inline: calc(-1 * var(--mm-space-2)); --track-length-pull: var(--mm-space-2); --track-lead: calc(var(--mm-space-2) - .25rem); }
   .disc { display: grid; gap: var(--mm-space-1); }
   /* A disc's head: its fold (the disc and its songs), or with one disc only the count; its box at
      the right, over the songs' ⋮. */
   /* Its name or count at the left; at the right (the owner, 2026-12-16) "Select all" and its box, the
      box under the songs' ⋮. */
-  .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); padding-right: calc(var(--mm-space-2) + (var(--mm-control-sm) - 1.25rem) / 2); }
+  .disc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-space-3); min-height: var(--mm-control-sm); --menu-key: var(--mm-key-square-width, calc(var(--mm-control-sm) + .375rem)); padding-right: calc(var(--mm-space-2) + (var(--menu-key) - 1.25rem) / 2); }
   .disc-pick { display: flex; flex: none; align-items: center; margin-left: auto; gap: var(--mm-space-2); }
   .pick-text { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); cursor: pointer; user-select: none; }
   .fold {

@@ -7,7 +7,10 @@
 //   <QueueRow … @grab="dragRow($event.detail, (from, to) => (songs = moveItem(songs, from, to)))" />
 //
 // The rows are the `.queue-row`s beside the grabbed one in its list (each maybe in an element of
-// its own, as jq79 draws a component). Nothing moves
+// its own, as jq79 draws a component). With `away` (the owner, 2026-12-19: "si se arrastra una
+// canción de la cola fuera de la cola, la quite"), the row follows the pointer out of `away.area`
+// (the queue's panel) too, dimmed, the others back in their places, and let go out there it is the
+// owner's to remove, once (`away.removed(at)`). Nothing moves
 // under reduced motion but the lifted row. See RECORD/2026-12-15.colibri-theme.WIP.md.
 
 const EDGE = 40
@@ -28,7 +31,9 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
   return next
 }
 
-export function dragRow(event: PointerEvent, moved: (from: number, to: number) => void): void {
+export type DragAway = { area: Element; removed: (at: number) => void }
+
+export function dragRow(event: PointerEvent, moved: (from: number, to: number) => void, away?: DragAway): void {
   if (event.button !== 0) return
   const target = event.target as Element | null
   const row = target?.closest<HTMLElement>(".queue-row")
@@ -55,7 +60,10 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
   const scroller = scrollParent(list)
   const startScroll = scroller?.scrollTop ?? 0
   const startY = event.clientY
+  const startX = event.clientX
   let lastY = startY
+  let lastX = startX
+  let out = false
   let to = from
   let frame = 0
 
@@ -70,7 +78,17 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
 
   const update = () => {
     const by = lastY - startY + (scroller ? scroller.scrollTop - startScroll : 0)
-    row.style.transform = `translateY(${by}px)`
+    if (away) {
+      const box = away.area.getBoundingClientRect()
+      out = lastX < box.left || lastX > box.right || lastY < box.top || lastY > box.bottom
+    }
+    row.style.transform = out ? `translate(${lastX - startX}px, ${by}px)` : `translateY(${by}px)`
+    row.style.opacity = out ? ".5" : ""
+    if (out) {
+      to = from
+      for (const one of rows) if (one !== row) one.style.transform = ""
+      return
+    }
     // Where its middle is now, among the others' middles (where they were).
     const middle = boxes[from].top + boxes[from].height / 2 + by
     to = from
@@ -90,7 +108,7 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
   const tick = () => {
     if (scroller) {
       const box = scroller.getBoundingClientRect()
-      const step = lastY < box.top + EDGE ? -STEP : lastY > box.bottom - EDGE ? STEP : 0
+      const step = out ? 0 : lastY < box.top + EDGE ? -STEP : lastY > box.bottom - EDGE ? STEP : 0
       if (step) {
         scroller.scrollTop += step
         update()
@@ -100,6 +118,7 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
   }
   const move = (moving: PointerEvent) => {
     lastY = moving.clientY
+    lastX = moving.clientX
     update()
   }
   const end = (drop: boolean) => {
@@ -112,8 +131,9 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
       one.style.transform = ""
     }
     row.classList.remove("lifted")
-    for (const name of ["position", "zIndex", "boxShadow", "background", "borderRadius"] as const) row.style[name] = ""
-    if (drop && to !== from) moved(from + skipped, to + skipped)
+    for (const name of ["position", "zIndex", "boxShadow", "background", "borderRadius", "opacity"] as const) row.style[name] = ""
+    if (drop && out && away) away.removed(from + skipped)
+    else if (drop && to !== from) moved(from + skipped, to + skipped)
   }
   const up = () => end(true)
   const cancel = () => end(false)

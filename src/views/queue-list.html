@@ -75,12 +75,20 @@
     focused = Math.max(0, Math.min(entries().length - 1, index))
     requestAnimationFrame(() => reveal(focused, "nearest"))
   }
-  // On opening: the current track in view, and the keyboard on it.
-  const opened = (open: boolean) => {
-    if (!open) return
-    focused = Math.max(0, current())
-    requestAnimationFrame(() => reveal(focused, "center"))
-  }
+  // On opening: the current track in view, and the keyboard on it. Only as it opens: the effect
+  // reads the queue too (`current()`), and ran again at each change of it, a track removed
+  // included, scrolling back to the one playing (the owner, 2026-12-19: "se reestablece el scroll
+  // en lugar de quedar en el sitio").
+  const opened = (() => {
+    let was = false
+    return (open: boolean) => {
+      const opening = open && !was
+      was = open
+      if (!opening) return
+      focused = Math.max(0, current())
+      requestAnimationFrame(() => reveal(focused, "center"))
+    }
+  })()
   $: opened(ui.queueOpen)
 
   const play = (entry: Entry) => {

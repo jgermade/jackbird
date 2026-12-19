@@ -1,4 +1,4 @@
-<script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '', chosen = null, chosenLabel = '', found = false, infoLabel = '', infoTitle = '', spectrum = null, codec = '' }: Props" lang="ts">
+<script :setup="{ number = '', title = '', sub = '', length = '', playing = false, paused = false, moreLabel = '', chosen = null, chosenLabel = '', found = false, infoLabel = '', infoTitle = '', spectrum = null, codec = '', drags = false }: Props" lang="ts">
   // A song in a list: its number, its title (an artist under it when the list mixes them), its
   // length, and ⋮. The one playing sits on the orange's soft ground, its title in the orange and
   // its length turned into moving bars (still while paused), as Deck's (the owner, 2026-12-17). A click on the row plays it (`play`);
@@ -16,7 +16,8 @@
   // event (its Shift key); Space on the row does too, Enter plays. `chosenLabel` is said after the
   // title while chosen ("selected"). `infoLabel` makes the length a key that emits `info` (the
   // song's details), `infoTitle` its tooltip (the codec). `found` marks the row a moment (a song
-  // shown from the search).
+  // shown from the search). `drags` (a mouse's or a pen's) makes the row draggable: it emits `drag`
+  // with the native `dragstart` (songs dragged to the queue, lib/queue-drop.ts).
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -36,6 +37,7 @@
     infoTitle?: string
     spectrum?: ((bars: number) => number[] | null) | null
     codec?: string
+    drags?: boolean | ""
   }
 
   const EqBars = await import("../../default/components/eq-bars.html")
@@ -74,7 +76,7 @@
   }
 </script>
 
-<div class="track-row" :class.playing="isPlaying" :class.picks="picks" :class.chosen="isChosen" :class.found="flag(found)" role="button" tabindex="0"
+<div class="track-row" :draggable="flag(drags) ? 'true' : null" @dragstart="$emit('drag', $event)" :class.playing="isPlaying" :class.picks="picks" :class.chosen="isChosen" :class.found="flag(found)" role="button" tabindex="0"
      :aria-current="isPlaying ? 'true' : null" @click="click($event)" @keydown="key($event)">
   <span class="number">
     <span :if="picks" class="pick"><Check bare :chosen="isChosen" @pick="pick($event.detail)" /></span>
@@ -99,7 +101,8 @@
     align-items: center;
     gap: var(--mm-space-3);
     min-height: var(--mm-row);
-    padding: 0 var(--mm-space-2) 0 var(--mm-space-3);
+    /* `--track-lead`: the room before the number (a sheet on a phone sets it, its boxes under the cover). */
+    padding: 0 var(--mm-space-2) 0 var(--track-lead, var(--mm-space-3));
     border-radius: var(--mm-radius-md);
     color: var(--mm-fg);
     cursor: pointer;
@@ -112,7 +115,8 @@
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-size: var(--mm-text-md); }
   .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
-  .length { display: grid; justify-items: end; color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
+  /* `--track-length-pull`: how much nearer ⋮ the length sits than the row's gap (a sheet on a phone). */
+  .length { margin-right: calc(-1 * var(--track-length-pull, 0px)); display: grid; justify-items: end; color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   .more {
     display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
     border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg-muted); cursor: pointer;
@@ -134,7 +138,7 @@
      in the rows around (the owner, 2026-12-17). */
   .bars { display: grid; justify-items: center; width: 1.5rem; }
   /* The length as a key (the song's details). */
-  .info { margin: 0; padding: var(--mm-space-1) var(--mm-space-2); border: 0; border-radius: var(--mm-radius-full); background: transparent; cursor: pointer; }
+  .info { margin: 0 calc(-1 * var(--track-length-pull, 0px)) 0 0; padding: var(--mm-space-1) var(--mm-space-2); border: 0; border-radius: var(--mm-radius-full); background: transparent; cursor: pointer; }
   @media (hover: hover) { .info:hover { background: var(--mm-hover); color: var(--mm-fg); } }
   .info:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
   .slot { display: contents; line-height: 0; }

@@ -119,10 +119,19 @@
   }
 
   // The toasts (views/toast.html) rise over what this layout keeps along the bottom, as tall as it is
-  // (the phone's grows with its player), a space above it.
+  // (the phone's grows with its player), a space above it. The panes go on behind the player (the
+  // owner, 2026-12-19: "debería mostrar el contenido de la biblioteca por detrás, con un poco de
+  // blur"), each keeping its height free at its end (`--under-player`): set only when it changes,
+  // since every change lays the panes out again (the player's room is the bar's, phone-player.html).
+  let underPlayer = -1
   const lift = new ResizeObserver(([entry]) => {
-    const height = entry?.target.getBoundingClientRect().height ?? 0
-    document.documentElement.style.setProperty("--toast-lift", `calc(${Math.ceil(height)}px + var(--mm-space-3))`)
+    const height = Math.ceil(entry?.target.getBoundingClientRect().height ?? 0)
+    document.documentElement.style.setProperty("--toast-lift", `calc(${height}px + var(--mm-space-3))`)
+    const phone = $self(".colibri-phone") as HTMLElement | null
+    if (phone && height !== underPlayer) {
+      underPlayer = height
+      phone.style.setProperty("--player-room", `${height}px`)
+    }
   })
   void (async () => {
     await $mounted()
@@ -264,15 +273,16 @@
   /* Nothing playing: the player's ground, slim, its search key at the start, clear of the home
      indicator. */
   .idle { display: flex; justify-content: flex-start; padding: var(--mm-space-2) var(--mm-space-3) max(var(--mm-space-2), env(safe-area-inset-bottom)); border-top: var(--mm-border-width) solid var(--mm-glass-rim); background: var(--mm-glass-deep); color: var(--mm-fg); }
-  /* The screen's room goes on under the player's round top corners, down to it (the owner,
-     2026-12-17: "el área de detalles debería llegar hasta el footer"): the player overlaps it by
-     its radius and the screen keeps that much free at its foot, the dots kept on the bird. */
-  .with-song .foot { margin-top: calc(-1 * var(--mm-radius-lg)); }
-  .with-song .screen { padding-bottom: var(--mm-radius-lg); --under-player: var(--mm-radius-lg); }
-  /* The panes too, behind its round top (the owner, 2026-12-17: the list "debería pasar por detrás
-     del componente de reproducción"): each keeps `--under-player` free at its end. */
-  .with-song .work { height: calc(100% + var(--under-player)); }
-  .with-song .screen { background-position: right var(--mm-space-4) bottom calc(var(--mm-space-6) + var(--mm-radius-lg)), 0 0; }
+  /* The screen goes on behind the whole player, down to the bottom (the owner, 2026-12-17: "el área
+     de detalles debería llegar hasta el footer"; 2026-12-19: the library seen through its glass,
+     blurred): the player lies over the screen's foot, and the panes keep its height free at their
+     ends (`--under-player`, measured), so their last rows scroll clear of it. The dots kept on the
+     bird, above it. */
+  .head, .screen, .foot { grid-column: 1; }
+  .with-song .screen { grid-row: 2 / 4; --under-player: var(--player-room, var(--mm-radius-lg)); }
+  .with-song .foot { grid-row: 3; }
+  .with-song .nothing { height: calc(100% - var(--under-player)); }
+  .with-song .screen { background-position: right var(--mm-space-4) bottom calc(var(--mm-space-6) + var(--under-player)), 0 0; }
   /* The tracks chosen: a pill floating over the player, its middle. */
   .selection { position: absolute; left: 50%; bottom: calc(100% + var(--mm-space-3)); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
   .selection > * { pointer-events: auto; }
