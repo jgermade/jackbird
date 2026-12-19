@@ -504,7 +504,7 @@
           <div class="who">
             <h3>{{ album.title }}</h3>
             <p :if="!sameArtist(album)" class="artist">{{ album.artist || t("album.unknownArtist") }}</p>
-            <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip">{{ chip }}</Chip></div>
+            <div :if="chipsOf(album).length > 0" class="chips"><Chip :each="chip in chipsOf(album)" :key="chip" :small="phone">{{ chip }}</Chip></div>
             <div :if="!phone" class="album-keys">
               <IconKey :icon="ICONS.play" filled variant="signal" :label="t('lists.playLabel', { name: album.title })" @click="playTrackIds(idsOf(album), album.title)" />
               <IconKey :icon="ICONS.shuffle" :label="t('lists.shuffleLabel', { name: album.title })" @click="shuffleTrackIds(idsOf(album))" />
@@ -640,9 +640,10 @@
     background: var(--mm-glass);
     box-shadow: var(--mm-shadow-md);
   }
-  .cover { grid-area: cover; width: 7rem; }
+  /* At the card's top, beside a long name too (the owner, 2026-12-19: "el cover mejor arriba"). */
+  .cover { grid-area: cover; align-self: start; width: 7rem; }
   /* A list's tile, where an album has its cover: its glyph on the sunken ground; Liked's in the orange. */
-  .list-tile { grid-area: cover; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
+  .list-tile { grid-area: cover; align-self: start; display: grid; place-items: center; width: 7rem; aspect-ratio: 1; border-radius: var(--mm-radius-md); background: var(--mm-sunken); color: var(--mm-fg-muted); }
   .list-tile svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
   .list-tile.liked { background: var(--mm-accent-soft); color: var(--mm-accent); }
   /* Nothing to show: a tile, a heading, a line, and the rows of what to do, in a narrow column. */
@@ -719,6 +720,10 @@
   @container (max-width: 30rem) {
     .albums { padding: var(--mm-space-4) var(--mm-space-3) calc(var(--mm-space-8) + var(--mm-space-6)); }
     .album { --album-gap: var(--mm-space-3); padding: var(--mm-space-3); }
-    .cover { width: 5.5rem; }
+    /* On a phone, the covers and the names smaller (the owner, 2026-12-19: "en mobile haz los
+       cover y los títulos de los álbumes más pequeños"). */
+    .cover, .list-tile { width: 4.5rem; }
+    .list-tile svg { width: 2rem; height: 2rem; }
+    h3 { font-size: 1.125rem; }
   }
 </style>

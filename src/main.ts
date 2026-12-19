@@ -104,6 +104,8 @@ if (isPhone && /Android/.test(navigator.userAgent)) {
 } else if (!isDesktop || isPhone) {
   void import("./lib/keyboard").then((keyboard) => keyboard.followKeyboard());
 }
+// A long press on a row (a right click, with a mouse) opens its menu (lib/long-press.ts).
+void import("./lib/long-press").then((press) => press.followLongPress());
 // A phone's (mobile.yml), only in a build made for it.
 if (isPhone) {
   void import("./lib/phone-check").then((check) => check.runPhoneCheckIfBuilt());

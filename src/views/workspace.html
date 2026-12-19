@@ -53,7 +53,8 @@
   const { library } = await import("../lib/library")
   const { SESSION_KEYS, STORAGE_KEYS, readSession, readStored, writeSession, writeStored } = await import("../lib/storage")
   const { SPLIT, clampSplit, parseSplit, splitByKey } = await import("../helpers/split")
-  const { ui } = await import("../lib/ui")
+  const { shutQueuePanel, toggleQueuePanel, ui } = await import("../lib/ui")
+  const { playback } = await import("../lib/playback")
   const { clearSelection } = await import("../lib/workspace")
 
   const { watchMedia } = await import("../lib/media")
@@ -65,11 +66,101 @@
 
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], :popover-open")) return
-    if (narrow && ui.queueOpen) ui.queueOpen = false
+    if (narrow && ui.queueOpen) shutQueuePanel()
     else clearSelection()
   }
   window.addEventListener("keydown", escape)
   $destroyed(() => window.removeEventListener("keydown", escape))
+
+  // A phone: the queue panel (QueuePanel) is pulled up from the deck's footer, by its grip or
+  // anywhere on it but its keys, following the finger; the keys stay where they are, and the panel
+  // comes up from behind them. Let go past a quarter of its height, or with a flick, it opens;
+  // short of that it goes back down. Open, a pull down from the footer takes it down the same way
+  // (as its head does). A tap on the grip opens or closes it. The state lives in this closure: a
+  // top-level `let` would be a reactive field written on every move.
+  const lift = (() => {
+    let start: { y: number; t: number; id: number; grip: boolean } | null = null
+    let moved = 0
+    let dragging = false
+    let opening = false
+    const panel = () => document.querySelector(".queue-panel") as HTMLElement | null
+    const canOpen = () => !!playback.queue
+    const swallowClick = () => {
+      const stop = (event: Event) => {
+        event.stopPropagation()
+        event.preventDefault()
+      }
+      window.addEventListener("click", stop, { capture: true, once: true })
+      window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0)
+    }
+    const down = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      const grip = !!target?.closest(".lift")
+      if (event.button !== 0 || !narrow || (!grip && target?.closest("button, a, input, [role='menu']"))) return
+      opening = !ui.queueOpen
+      if (opening && !canOpen()) return
+      start = { y: event.clientY, t: event.timeStamp, id: event.pointerId, grip }
+      moved = 0
+      dragging = false
+      // Held from the press: the finger soon leaves the footer, upwards.
+      ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+    }
+    const move = (event: PointerEvent) => {
+      if (!start || event.pointerId !== start.id) return
+      const dy = event.clientY - start.y
+      moved = Math.max(0, opening ? -dy : dy)
+      if (!dragging && moved > 6) {
+        dragging = true
+        if (opening) {
+          ui.queueLifting = true
+          ui.queueOpen = true
+        }
+      }
+      const element = panel()
+      if (!dragging || !element) return
+      const height = element.offsetHeight
+      element.style.transform = `translateY(${opening ? Math.max(0, height - moved) : Math.min(height, moved)}px)`
+    }
+    // From where it was let go, it goes on up (open) or down (then closes).
+    const settle = (element: HTMLElement, open: boolean) => {
+      const from = element.style.transform || "translateY(100%)"
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+      const slide = still ? null : element.animate?.([{ transform: from }, { transform: open ? "translateY(0)" : "translateY(100%)" }], { duration: 200, easing: open ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, 1, 1)", fill: open ? "none" : "forwards" })
+      if (open) {
+        element.style.transform = ""
+        ui.queueLifting = false
+        return
+      }
+      const close = () => {
+        ui.queueOpen = false
+        ui.queueLifting = false
+      }
+      if (slide) slide.onfinish = close
+      else close()
+    }
+    const up = (event: PointerEvent) => {
+      if (!start || event.pointerId !== start.id) return
+      const speed = moved / Math.max(1, event.timeStamp - start.t)
+      const grip = start.grip
+      start = null
+      if (!dragging) {
+        // A tap on the grip.
+        if (grip && event.type === "pointerup" && (ui.queueOpen || canOpen())) toggleQueuePanel()
+        return
+      }
+      dragging = false
+      swallowClick()
+      const element = panel()
+      const far = moved > (element?.offsetHeight ?? 0) / 4 || speed > 0.6
+      const open = opening ? far : !far
+      if (element) settle(element, open)
+      else {
+        ui.queueOpen = open
+        ui.queueLifting = false
+      }
+    }
+    return { down, move, up }
+  })()
 
   // A phone: pulled down from the top of the library or of Details, the search's field comes down
   // under the tabs, following the finger; let go once it is all out, the search opens (its field
@@ -330,7 +421,10 @@
     </div>
     <div :if="narrow && search.open" class="search-layer"><SearchPanel sheet /></div>
   </div>
-  <div :if="footbar" class="footbar"><DeckKeys place="footer" /></div>
+  <div :if="footbar" class="footbar" @pointerdown="lift.down($event)" @pointermove="lift.move($event)" @pointerup="lift.up($event)" @pointercancel="lift.up($event)">
+    <span class="lift" :class.away="ui.queueOpen" aria-hidden="true"><i></i></span>
+    <DeckKeys place="footer" />
+  </div>
 </div>
 
 <style scoped>
@@ -388,7 +482,9 @@
   .opening-tabs .pending { justify-self: center; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; animation: opening-pulse 1.2s ease-in-out infinite; }
   @keyframes opening-pulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .opening-tabs .pending { animation: none; } }
-  .stage { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  /* Clipped, so what is dragged down inside it (a phone's queue panel) goes under the keys
+     below, not over them. */
+  .stage { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: clip; }
   /* The selection's plate: centred under the library (the window's middle on a phone), clear of
      the bottom edge; only the plate takes the pointer. */
   .selection { position: absolute; z-index: 3; left: 50%; bottom: var(--mm-space-4); max-width: calc(100% - 2 * var(--mm-space-4)); transform: translateX(-50%); pointer-events: none; }
@@ -516,6 +612,13 @@
     }
     /* The keyboard up (lib/keyboard.ts): the keys go under it, not on it. */
     html.keyboard-up .footbar { display: none; }
+    /* The queue is pulled up from the footer (as Colibrí's player is): the browser keeps its hands
+       off the drag, and the grip at its top says so. */
+    .footbar { position: relative; touch-action: none; }
+    .lift { position: absolute; top: 0; left: 50%; display: grid; place-items: center; width: 4rem; height: var(--mm-space-2); transform: translateX(-50%); cursor: grab; }
+    /* Open, the grip is the panel's own (its head's), the one that went up: none is left behind. */
+    .lift.away { visibility: hidden; }
+    .lift i { width: 2.25rem; height: .25rem; margin-top: .125rem; border-radius: var(--mm-radius-full); background: var(--mm-fg-subtle); opacity: .5; }
     .panes {
       display: flex;
       overflow-x: auto;

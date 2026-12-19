@@ -7,8 +7,8 @@
   //               :liked="liked" :labels="{ eyebrow: 'Artist', play: 'Play all', like: 'Like', more: 'More' }"
   //               @play="playAll()" @like="like()" @more="menu($event.detail)" />
   //
-  // Without a picture, `covers` (their albums' covers) make a round mosaic of up to four; with
-  // fewer than two, their initial. Events: `play`, `shuffle` (only with `labels.shuffle`), `like`
+  // Without a picture, `covers` (their albums' covers) make a round mosaic of up to four; one is
+  // shown alone, round; with none, their initial. Events: `play`, `shuffle` (only with `labels.shuffle`), `like`
   // (only when `liked` is given), `more` (the ⋮'s native event, only with `labels.more`; without
   // it the slot takes ⋮'s place: a menu of the owner's own, as Deck's Menu). `keys` false: none of
   // them (a phone's, the owner, 2026-12-17: the sheet's Play all and ⋮ over it do the same).
@@ -28,11 +28,14 @@
   $: likes = liked !== null && liked !== undefined
   // The mosaic's four tiles: the covers given, repeated to fill four (two make a checkerboard).
   $: tiles = !picture && covers.length >= 2 ? [0, 1, 2, 3].map((at) => covers[(at === 3 && covers.length === 2 ? 0 : at === 2 && covers.length === 2 ? 1 : at) % covers.length]) : []
+  // With no picture and one album's cover, that cover, round (the owner, 2026-12-19: "los artistas
+  // con un sólo álbum no muestran cover").
+  $: face = picture || (covers.length === 1 ? covers[0] : "")
 </script>
 
 <header class="artist-head">
   <span :if="tiles.length > 0" class="mosaic" aria-hidden="true"><img :each="(tile, at) in tiles" :key="at" :src="tile" alt="" draggable="false" /></span>
-  <span :else class="pic"><Cover :src="picture" :name="name" size="fill" round /></span>
+  <span :else class="pic"><Cover :src="face" :name="name" size="fill" round /></span>
   <div class="who">
     <span :if="labels.eyebrow" class="eyebrow">{{ labels.eyebrow }}</span>
     <h2>{{ name }}</h2>

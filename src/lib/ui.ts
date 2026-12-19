@@ -29,6 +29,8 @@ export const ui = $reactive({
   /** The section open in the preferences (views/preferences-dialog.html); not saved. */
   preferencesSection: "general",
   queueOpen: false,
+  /** A phone's queue panel being pulled up from the deck's footer (views/workspace.html): it starts out of sight, below. */
+  queueLifting: false,
   selectionOpen: false,
   selectionTab: "edit" as SelectionTab,
   /**
@@ -48,3 +50,25 @@ export const ui = $reactive({
   /** The track of the active root whose own info dialog is open (views/track-info-dialog.html), from its length in Details. */
   trackInfo: null as string | null
 });
+
+/**
+ * Closes a phone's queue panel (views/queue-panel.html) sliding down from where it is, as it came
+ * up; at once with reduced motion, or when no panel shows (the queue beside, on wider screens).
+ */
+export const shutQueuePanel = (): void => {
+  const panel = document.querySelector(".queue-panel") as HTMLElement | null
+  const from = panel ? getComputedStyle(panel).transform : "none"
+  const slide = panel && !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? panel.animate?.([{ transform: from === "none" ? "translateY(0)" : from }, { transform: "translateY(100%)" }], { duration: 200, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" })
+    : null
+  if (slide) slide.onfinish = () => {
+    ui.queueOpen = false
+  }
+  else ui.queueOpen = false
+}
+
+/** Opens the queue, or closes it (sliding down, on a phone: `shutQueuePanel`). */
+export const toggleQueuePanel = (): void => {
+  if (ui.queueOpen) shutQueuePanel()
+  else ui.queueOpen = true
+}

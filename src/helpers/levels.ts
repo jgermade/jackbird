@@ -72,3 +72,22 @@ export function aheadAfter(before: readonly WizardTreeRow[], panels: readonly Le
   }
   return NOTHING_AHEAD;
 }
+
+/** What was open inside a level when it was left: the levels entered under it, and the row chosen deepest. */
+export type Inside = { levels: string[]; current: string | null };
+
+/**
+ * What lies inside `level` as it is left (the owner, 2026-12-19: going up and back, "no se mantiene
+ * seleccionado ... y la carpeta se cierra al volver"): the open levels under it (`open`, the keys
+ * from the top one down) and the deepest step of the sheet's trail under it (`trail`, its keys), if
+ * that is not the last level itself. Null when nothing was open inside it.
+ */
+export function insideLevel(level: string, open: readonly string[], trail: readonly (string | null)[]): Inside | null {
+  const at = open.indexOf(level);
+  const levels = at < 0 ? [] : open.slice(at + 1);
+  const steps = trail.filter((key): key is string => !!key);
+  const from = steps.indexOf(level);
+  const deepest = from < 0 ? null : (steps.slice(from + 1).at(-1) ?? null);
+  const current = deepest !== null && deepest !== levels.at(-1) ? deepest : null;
+  return levels.length || current ? { levels, current } : null;
+}

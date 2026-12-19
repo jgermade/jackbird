@@ -6,7 +6,8 @@
   // comes from, with a key to save it as a playlist (W8); it is closed by
   // dragging its head down (its handle says so), as a sheet is: past a
   // quarter of its height, or with a flick, it slides out; short of that it
-  // springs back. The list key and Escape close it too. The queue's list
+  // springs back. The list key and Escape close it too, sliding it down; opened by a key, it slides up. It is also pulled up, and down, from the
+  // deck's footer, its keys staying where they are (views/workspace.html). The queue's list
   // (QueueList) fills the rest and scrolls. See RECORD/2026-11-04.github-actions-workflows.WIP.md
   // (the footers after W4) and RECORD/2026-11-03.deck-design-system.WIP.md (2026-11-17).
 
@@ -76,9 +77,16 @@
     }
     return { down, move, up }
   })()
+
+  // Opened by a key (not pulled up from the footer, which moves it itself), it slides up from
+  // behind the footer, as it slides down when closed (lib/ui.ts `shutQueuePanel`).
+  await $mounted()
+  if (!ui.queueLifting && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    ;($self(".queue-panel") as HTMLElement | null)?.animate?.([{ transform: "translateY(100%)" }, { transform: "translateY(0)" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" })
+  }
 </script>
 
-<section class="queue-panel" :aria-label="t('queue.title')">
+<section class="queue-panel" :class.lifting="ui.queueLifting" :aria-label="t('queue.title')">
   <header class="head" @pointerdown="drag.down($event)" @pointermove="drag.move($event)" @pointerup="drag.up($event)" @pointercancel="drag.up($event)">
     <span class="grab" aria-hidden="true"></span>
     <div class="heading">
@@ -104,6 +112,8 @@
     background: var(--mm-surface);
     color: var(--mm-fg);
   }
+  /* Pulled up from the deck's footer (views/workspace.html): out of sight below until the finger moves it. */
+  .queue-panel.lifting { transform: translateY(100%); }
   /* The head is where the panel is dragged down from: its handle says so (as a sheet's, theme/default/components/modal.html). */
   .head {
     position: relative;

@@ -4222,16 +4222,30 @@ fn a_menus_item_chosen_is_done_by_the_engine_or_asked_of_the_interface() {
     assert!(played(&output).is_none());
     // A selected track dropped on the queue: the selection, at its end (2026-12-17); a track
     // outside it, that track alone.
-    let output = library.input(intent(Intent::DropOnQueue { target: row.clone() }));
+    let output = library.input(intent(Intent::DropOnQueue {
+        target: row.clone(),
+        at: None,
+    }));
     let (tracks, _) = played(&output).unwrap();
     assert_eq!(tracks[tracks.len() - 2..], ["A/a.mp3".to_string(), "B/c.mp3".into()]);
     let output = library.input(intent(Intent::DropOnQueue {
         target: MenuFor::Track {
             track: "top.mp3".into(),
         },
+        at: None,
     }));
     let (tracks, _) = played(&output).unwrap();
     assert_eq!(tracks.last().map(String::as_str), Some("top.mp3"));
+    // Dropped at a place (2026-12-19): there, among the ones queued on purpose; before the one
+    // playing, right after it.
+    let output = library.input(intent(Intent::DropOnQueue {
+        target: MenuFor::Track {
+            track: "top.mp3".into(),
+        },
+        at: Some(0),
+    }));
+    let (tracks, index) = played(&output).unwrap();
+    assert_eq!(tracks[index as usize + 1], "top.mp3");
 
     // Rename: the dialog on the selection.
     menu(&mut library, row.clone(), editor());

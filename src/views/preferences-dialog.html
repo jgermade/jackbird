@@ -912,6 +912,7 @@
   .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Two looks, each as wide as a tone's card. */
   .cards.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 480px) { .cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* On a phone too, three in a row, as small as the looks' (the owner, 2026-12-19: "en mobile
+     prefiero las tres opciones más pequeñas, en una sola fila", "el mismo tamaño que las de Aspecto"). */
   @media (prefers-reduced-motion: reduce) { .lead-tile { animation: none; } }
 </style>

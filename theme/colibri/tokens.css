@@ -185,8 +185,9 @@
   --mm-glass: rgba(42, 43, 45, .78);
   --mm-glass-rim: rgba(255, 255, 255, .06);
   --mm-sidebar: transparent;
-  --mm-sidebar-head: transparent;
-  --mm-sidebar-head-solid: var(--mm-surface);
+  /* The sidebar's head almost black, as the light one is almost white (the owner, 2026-12-19). */
+  --mm-sidebar-head: rgb(14 14 15 / .92);
+  --mm-sidebar-head-solid: #0f0f10;
   /* Lighter toward the bottom right, under a faint grid of dots .75rem apart, two of the bird's pixels, each a quarter of the way in so
      it sits on a pixel's centre (the owner, 2026-12-16). */
   --mm-main:

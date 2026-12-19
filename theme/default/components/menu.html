@@ -271,5 +271,9 @@
     .list::backdrop { background: var(--mm-overlay); }
     .item { min-height: 3rem; padding: 0 var(--mm-space-5); font-size: var(--mm-text-md); }
     .row.shared .item { padding: var(--mm-space-1) var(--mm-space-3) var(--mm-space-1) var(--mm-space-5); }
+    /* Its rows tall, a hairline between each two (the owner, 2026-12-19: "en el menú contextual faltan
+       algunas líneas de separación"): Play and Shuffle, Go to artist and Show in library apart too. */
+    .row + .row { border-top: var(--mm-border-width) solid var(--mm-border); }
+    .row.shared:not(:last-child) { border-bottom: 0; }
   }
 </style>

@@ -16,6 +16,7 @@
   const { queueEntries, queueEyebrow, queueTitle } = await import("../lib/player")
   const { onQueueMenu, queueMenu } = await import("../lib/queue-menu")
   const { carriesSongs, dropSongs } = await import("../lib/queue-drop")
+  const { queueSlot } = await import("../helpers/queue-slot")
   const { STORAGE_KEYS, readStored, writeStored } = await import("../lib/storage")
   const { ui } = await import("../lib/ui")
 
@@ -67,21 +68,46 @@
     return { start, key, reset }
   })()
 
-  // Songs dragged over it: taken, and it says so.
+  // Songs dragged over it: taken, and it says so; they land where the line shows, among the ones
+  // queued on purpose (the owner, 2026-12-19: "sí, haz lo de elegir dónde va en la cola";
+  // helpers/queue-slot.ts): the gap nearest the pointer, from right after the one playing to
+  // before the suggested ones. With nothing playing, nothing to place them by: they go to the end.
   let over = false
+  let place: { at: number; top: number } | null = null
+  const placeAt = (event: DragEvent) => {
+    const side = event.currentTarget as HTMLElement
+    const entries = queueEntries.value.data
+    const playing = entries.find((entry) => entry.state === "current")
+    const queued = entries.filter((entry) => entry.state === "queued")
+    const rows = side.querySelector<HTMLElement>('ol[data-part="queued"]')
+    const after = side.querySelector<HTMLElement>('ol[data-part="current"]')
+    if (!playing || (!rows && !after)) return null
+    const box = (rows ?? after)!.getBoundingClientRect()
+    const top = rows ? box.top : box.bottom
+    const { slot, line } = queueSlot(event.clientY, top, rows && queued.length ? box.height / queued.length : 0, rows ? queued.length : 0)
+    const body = side.querySelector<HTMLElement>(".body")!.getBoundingClientRect()
+    const bounds = side.getBoundingClientRect()
+    return { at: playing.index + 1 + slot, top: Math.min(body.bottom, Math.max(body.top, line)) - bounds.top }
+  }
   const dragOver = (event: DragEvent) => {
     if (!carriesSongs(event)) return
     event.preventDefault()
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
     over = true
+    place = placeAt(event)
   }
   const dragLeave = (event: DragEvent) => {
     const into = event.relatedTarget as Node | null
-    if (!into || !(event.currentTarget as HTMLElement).contains(into)) over = false
+    if (!into || !(event.currentTarget as HTMLElement).contains(into)) {
+      over = false
+      place = null
+    }
   }
   const drop = (event: DragEvent) => {
+    const at = placeAt(event)?.at
     over = false
-    dropSongs(event)
+    place = null
+    dropSongs(event, at)
   }
   const empty = (): boolean => queueEntries.value.data.length === 0
 </script>
@@ -111,6 +137,7 @@
     </div>
     <QueueList :else />
   </div>
+  <span :if="over && place" class="drop-line" :style="`top: ${place?.top ?? 0}px`" aria-hidden="true"></span>
   <div class="edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="t('queue.resize')" :title="t('queue.resize')"
        :aria-valuenow="String(width)" :aria-valuemin="String(WIDTH.least)" :aria-valuemax="String(WIDTH.most)"
        @pointerdown="resize.start($event)" @keydown="resize.key($event)" @dblclick="resize.reset()"></div>
@@ -130,6 +157,8 @@
   }
   /* Songs held over it: its edge lit, inside. */
   .queue-side.over { box-shadow: inset 0 0 0 2px var(--mm-accent); }
+  /* Where the songs held over it would land. */
+  .drop-line { position: absolute; left: var(--mm-space-2); right: var(--mm-space-2); z-index: 4; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--mm-accent); pointer-events: none; }
   .head {
     display: flex;
     flex: none;
