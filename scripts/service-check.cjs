@@ -83,6 +83,35 @@ async function songsShown(page, title) {
   await page.getByText(title).first().waitFor({ timeout: 30000 });
 }
 
+// A song's title as drawn in Details, in the pane's view. Its albums are drawn a window at a time
+// (jq79's `:window`): the first frame draws a few past the view, the window then keeps those in
+// it, and the albums' order follows the scan's (a system's own order of a folder's files). A song
+// seen in that first frame below the view is gone a moment later, so the pane is scrolled until
+// the song is inside it, then it is clicked.
+async function drawnRow(page, title) {
+  for (let step = 0; step < 40; step++) {
+    const where = await page.evaluate((title) => {
+      const pane = document.querySelector(".sheet-pane");
+      if (!pane) return "none";
+      const box = pane.getBoundingClientRect();
+      const row = [...pane.querySelectorAll(".mm-title")].find((element) => element.textContent === title);
+      if (row) {
+        const top = row.getBoundingClientRect().top;
+        if (top >= box.top && top < box.bottom - 40) return "in";
+        pane.scrollTop += top - box.top - box.height / 3;
+        return "near";
+      }
+      if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 1) return "end";
+      pane.scrollTop += pane.clientHeight * 0.8;
+      return "on";
+    }, title);
+    if (where === "in" || where === "none") break;
+    if (where === "end") await page.evaluate(() => { document.querySelector(".sheet-pane").scrollTop = 0; });
+    await page.waitForTimeout(300);
+  }
+  return page.getByText(title, { exact: true }).filter({ visible: true }).first();
+}
+
 (async () => {
   let service = start();
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -137,7 +166,8 @@ async function songsShown(page, title) {
     const long = extra.length > 0 ? "Blue Tone" : null;
     if (long) {
       // The visible one: the queue, hidden at this width, can hold it too, before it in the page.
-      await page.getByText(long, { exact: true }).filter({ visible: true }).first().click();
+      // Details draws its albums a window at a time: scrolled to it when it is not drawn yet.
+      await (await drawnRow(page, long)).click();
       await page.waitForTimeout(3500);
       const shown = await page.evaluate(() => document.body.innerText.toUpperCase());
       const meters = await page.evaluate(() =>
