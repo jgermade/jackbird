@@ -129,7 +129,24 @@
   // What the sheet shows, or holds what it shows: lit (its trail's steps).
   const inTrail = (key: string): boolean => (detailCrumbs.value.data as { key?: string | null }[]).some((crumb) => crumb.key === key)
   const pickedShown = (): boolean => picked !== null && (picked === WHOLE ? litKey() === null : inTrail(picked))
-  const isLit = (row: Row): boolean => pickedShown() && picked !== WHOLE && inTrail(row.key)
+  // Of the trail's steps with a row in the list (the levels entered and their pages), only the
+  // deepest is lit (the owner, 2026-12-19: "no estaba arreglado que no haya dos grupos seleccionados
+  // a la vez?": an album chosen in an artist lit the artist's level too).
+  const listed = (() => {
+    let seen: { rows: Row[]; keys: Set<string> } | null = null
+    return (): Set<string> => {
+      const now = treeRows.value.data as Row[]
+      if (seen?.rows !== now) seen = { rows: now, keys: new Set(now.map((row) => row.key)) }
+      return seen.keys
+    }
+  })()
+  const deepestLit = (): string | null => {
+    const keys = listed()
+    const entered = new Set(allLevels().map((row) => row.key))
+    const steps = (detailCrumbs.value.data as { key?: string | null }[]).map((crumb) => crumb.key).filter((key): key is string => !!key && (keys.has(key) || entered.has(key)))
+    return steps.at(-1) ?? null
+  }
+  const isLit = (row: Row): boolean => pickedShown() && picked !== WHOLE && row.key === deepestLit()
   const wholeLit = (): boolean => (phone ? pickedShown() && picked === WHOLE : litKey() === null)
   const tap = (row: Row) => {
     if (row.kind === "album" && !row.leaf) enterLevel(row.key)
