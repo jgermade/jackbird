@@ -169,6 +169,8 @@
       ask("queue")
     }
     const move = (moved: PointerEvent) => {
+      // A song picked up (held: QueueRow) is dragged, not the panel nor the list under it.
+      if (!pulled && root.querySelector(".queue-row.lifted")) return
       const by = moved.clientY - from
       if (!pulled) {
         if (Math.abs(by) <= PULL) return

@@ -31,7 +31,9 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
   return next
 }
 
-export type DragAway = { area: Element; removed: (at: number) => void }
+// `clamp`: out of the area, the row stays at the edge of the list's scroller, dimmed (a phone's
+// list clips it: the row would be lost from sight).
+export type DragAway = { area: Element; removed: (at: number) => void; clamp?: boolean }
 
 export function dragRow(event: PointerEvent, moved: (from: number, to: number) => void, away?: DragAway): void {
   if (event.button !== 0) return
@@ -82,7 +84,14 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
       const box = away.area.getBoundingClientRect()
       out = lastX < box.left || lastX > box.right || lastY < box.top || lastY > box.bottom
     }
-    row.style.transform = out ? `translate(${lastX - startX}px, ${by}px)` : `translateY(${by}px)`
+    if (out && away?.clamp && scroller) {
+      const edge = scroller.getBoundingClientRect()
+      const scrolled = scroller.scrollTop - startScroll
+      // Where the row's top would be with `y`, kept between the scroller's edges.
+      const top = boxes[from].top - scrolled
+      const y = Math.min(edge.bottom - boxes[from].height - top, Math.max(edge.top - top, by - scrolled))
+      row.style.transform = `translateY(${y + scrolled}px)`
+    } else row.style.transform = out ? `translate(${lastX - startX}px, ${by}px)` : `translateY(${by}px)`
     row.style.opacity = out ? ".5" : ""
     if (out) {
       to = from

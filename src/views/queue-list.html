@@ -9,7 +9,9 @@
   // Enter) plays a track, the current one pauses or resumes. A track's grip
   // (⠿) drags it to another place (mouse, pen or touch): dropped among the
   // queued ones it is queued, among the suggested ones suggested; a played one
-  // may also go elsewhere among the played. The one playing has none. × removes a track (not the
+  // may also go elsewhere among the played. The one playing has none. A touch held on a row picks
+  // it up too (lib/hold.ts); taken out of the queue's panel (or column) and let go, it leaves the
+  // queue (the owner, 2026-12-19). The one playing has no grip. × removes a track (not the
   // current one). Up, Down, Home and End move between tracks, Alt with Up or
   // Down moves a track (a played one among the played; an upcoming one across the queued and the suggested parts'
   // edge it changes part first, where it is), Delete removes it.
@@ -27,6 +29,7 @@
   const { playback } = await import("../lib/playback")
   const { markInQueue, moveInQueue, playAt, queueEntries, readRowSpectrum, removeFromQueue } = await import("../lib/player")
   const { ui } = await import("../lib/ui")
+  const { holdToDrag } = await import("../../theme/default/hold")
   const { preferences } = await import("../lib/preferences")
   const { rowHeights, rowPixels } = await import("../helpers/density")
 
@@ -157,6 +160,9 @@
     let startY = 0
     let lastY = 0
     let pointX = 0
+    let realX = 0
+    let out = false
+    let area: HTMLElement | null = null
     let startScroll = 0
     let scroller: HTMLElement | null = null
     let frame = 0
@@ -185,13 +191,23 @@
       return { to: at, queued: entry.state === "queued", mark: at, before: at < from }
     }
     const update = () => {
-      const moved = lastY - startY + (scroller ? scroller.scrollTop - startScroll : 0)
+      let moved = lastY - startY + (scroller ? scroller.scrollTop - startScroll : 0)
       const lifted = rowAt(from)
+      // Out of the queue's panel (or its column), it leaves the queue when let go there: dimmed,
+      // kept at the panel's edge (on a phone nothing lies beyond it that the row could be seen over).
+      const box = area?.getBoundingClientRect()
+      out = !!box && (realX < box.left || realX > box.right || lastY < box.top || lastY > box.bottom)
       if (lifted) {
         lifted.classList.add("dragging")
+        lifted.classList.toggle("leaving", out)
+        if (box && out) {
+          const row = lifted.getBoundingClientRect()
+          const top = row.top - (parseFloat(lifted.style.transform.replace(/[^-\d.]/g, "")) || 0)
+          moved = Math.min(box.bottom - row.height - top, Math.max(box.top - top, moved))
+        }
         lifted.style.transform = `translateY(${moved}px)`
       }
-      target = aim()
+      target = out ? null : aim()
       unmark()
       const still = !target || (target.to === from && target.queued === (entries()[from]?.state === "queued"))
       if (still || !target) return
@@ -201,7 +217,7 @@
     // Near the list's top or bottom edge, it scrolls.
     const tick = () => {
       if (from < 0) return
-      if (scroller) {
+      if (scroller && !out) {
         const box = scroller.getBoundingClientRect()
         const step = lastY < box.top + EDGE ? -8 : lastY > box.bottom - EDGE ? 8 : 0
         if (step) {
@@ -214,10 +230,14 @@
     const moveTo = (event: PointerEvent) => {
       if (from < 0) return
       lastY = event.clientY
+      realX = event.clientX
       update()
     }
-    const end = (event: PointerEvent, drop: boolean) => {
-      const grip = event.currentTarget as HTMLElement
+    let handle: HTMLElement | null = null
+    const end = (_event: PointerEvent, drop: boolean) => {
+      const grip = handle
+      if (!grip) return
+      handle = null
       grip.removeEventListener("pointermove", moveTo)
       grip.removeEventListener("pointerup", release)
       grip.removeEventListener("pointercancel", cancel)
@@ -225,26 +245,33 @@
       const lifted = rowAt(from)
       if (lifted) {
         lifted.style.transform = ""
-        lifted.classList.remove("dragging")
+        lifted.classList.remove("dragging", "leaving")
       }
       unmark()
-      const [moved, landing] = [from, target]
+      const [moved, landing, leaving] = [from, target, out]
       from = -1
       target = null
-      if (drop && landing) move(moved, landing.to, landing.queued)
+      out = false
+      if (drop && leaving) remove(entries()[moved])
+      else if (drop && landing) move(moved, landing.to, landing.queued)
     }
     const release = (event: PointerEvent) => end(event, true)
     const cancel = (event: PointerEvent) => end(event, false)
 
-    const start = (index: number, event: PointerEvent) => {
+    // From its grip at once, or (a touch) from anywhere on its row once held (`hold`).
+    const start = (index: number, event: PointerEvent, from_: HTMLElement = event.currentTarget as HTMLElement) => {
       if (event.button !== 0 || from >= 0) return
-      const grip = event.currentTarget as HTMLElement
+      const grip = from_
       const list = grip.closest(".queue")
       if (!list) return
       event.preventDefault()
       from = index
       target = null
+      out = false
+      handle = grip
+      area = list.closest<HTMLElement>(".queue-panel, .queue-side") ?? (list as HTMLElement)
       startY = lastY = event.clientY
+      realX = event.clientX
       // Across the list's middle: what is under the pointer there is a row.
       const box = list.getBoundingClientRect()
       pointX = box.left + box.width / 2
@@ -257,7 +284,11 @@
       grip.addEventListener("pointercancel", cancel)
       frame = requestAnimationFrame(tick)
     }
-    return { start }
+    const hold = (entry: Entry, event: PointerEvent) => {
+      if (entry.state === "current" || (event.target as Element | null)?.closest(".grip, .keys")) return
+      holdToDrag(event, (press, row) => start(entry.index, press, row))
+    }
+    return { start, hold }
   })()
 
 </script>
@@ -273,7 +304,7 @@
         <li :each="entry in inPart(part.id)" :key="entry.index" :window="rowPx()" :id="itemId(entry.index)" :data-index="entry.index" role="option" class="item"
             :class.played="entry.state === 'played'" :class.suggested="entry.state === 'suggested'" :class.current="entry.state === 'current'"
             :class.missing="entry.missing" :class.focused="entry.index === focused"
-            :aria-selected="entry.state === 'current' ? 'true' : 'false'" @click="play(entry)">
+            :aria-selected="entry.state === 'current' ? 'true' : 'false'" @click="play(entry)" @pointerdown="drag.hold(entry, $event)" @contextmenu="$event.preventDefault()">
           <!-- Every track but the one playing is dragged; its larger cover takes the grip's place. -->
           <span :if="entry.state !== 'current'" class="grip" :title="t('queue.drag', { title: entry.title })" aria-hidden="true"
                 @pointerdown="drag.start(entry.index, $event)" @click.stop="null">
@@ -343,6 +374,8 @@
   .grip svg { width: .625rem; height: 1rem; }
   .item.dragging { z-index: 1; box-shadow: var(--mm-shadow-md); cursor: grabbing; opacity: .95; pointer-events: none; }
   .item.dragging .grip { cursor: grabbing; }
+  /* Out of the queue: let go, it leaves it. */
+  .item.dragging.leaving { opacity: .5; }
   .item.drop-before::before, .item.drop-after::after {
     content: "";
     position: absolute;

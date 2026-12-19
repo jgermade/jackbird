@@ -33,7 +33,7 @@
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
-  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, shuffleQueue, togglePlay } = await import("../../lib/player")
+  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, shuffleQueue, togglePlay } = await import("../../lib/player")
   const { coverThumb } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
@@ -202,11 +202,14 @@
   }
 
   const subOf = (entry: (typeof entries)[number]): string => [entry.artist, entry.album].filter(Boolean).join(" · ")
+  // Dragged (by its grip, or held) out of the player and let go there, a song leaves the queue
+  // (the owner, 2026-12-19: "permitir arrastrar fuera de la cola para quitar"), as on a computer.
   const moveUpcoming = (event: PointerEvent) => {
     const list = upcoming
+    const area = document.querySelector(".phone-player")
     dragRow(event, (from, to) => {
       if (list[from] && list[to]) moveInQueue(list[from].index, list[to].index)
-    })
+    }, area ? { area, clamp: true, removed: (at) => list[at] && removeFromQueue(list[at].index) } : undefined)
   }
   const nudge = (at: number, by: number) => {
     const list = upcoming
