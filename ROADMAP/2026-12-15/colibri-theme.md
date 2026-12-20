@@ -21,6 +21,12 @@ Colibrí is whole.
   with songs dragged to it. Next, in a new session and branch: T4 (Explorar); Colibrí's desktop
   queue taking drops and its catalogue rows draggable; the owner's open questions (which "Ir al
   álbum" failure, the grey pill, the adopt defaults). Details in the record's last entries.
+- **Status (2026-12-20).** PRs #104 and #105 merged (0.3.5, 0.3.6): the queue's drops and
+  pulls, the suggested songs' order, the list-end bird, folder shares on the server with copies made
+  by it, "Member" for editors. PR #106 open (Flutter asks the server to copy; "Add to my
+  collection" there). Next, in a new session and branch: #106's CI and merge; the phone queue's menu
+  on the first tap (the owner's device to ask); T4 (Explorar); passgate 0.3 in jackbird, as a plan of
+  its own. Details in the record's last entry.
 - **Not in it.** UPnP/DLNA, a streaming service's numbers, artists' pictures without the online
   option, Flutter (a step of its own after).
 - **Dates are estimates**, each step shown to the owner before the next.
