@@ -1,12 +1,13 @@
 //! The library's reading, as `roots.ts` does it: inputs in, effects and patches out.
 
 use super::*;
-use crate::domain::lists::ListKind;
+use crate::domain::lists::{ListKind, SmartList};
 use crate::domain::order::Repeat;
 use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::roles::Role;
 use crate::domain::types::{Classification, Ordered, TreeRow};
 use crate::domain::views::ViewLabels;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// A clock the test moves.
@@ -591,6 +592,10 @@ fn a_servers_library_is_listed_and_nothing_inspected() {
             tracks: Some(vec![Listed {
                 path: "a.mp3".into(),
                 inspection: inspection("s1", "Listed"),
+                classification: Some(Classification {
+                    bpm: Some(124.0),
+                    ..Classification::default()
+                }),
             }]),
         },
     );
@@ -600,6 +605,12 @@ fn a_servers_library_is_listed_and_nothing_inspected() {
             .any(|effect| matches!(effect, Effect::Inspect { .. }))
     );
     assert_eq!(library.tracks("r").unwrap()[0].metadata.title, "Listed");
+    let classified = library.tracks("r").unwrap()[0].classification.clone();
+    assert_eq!(
+        classified.and_then(|found| found.bpm),
+        Some(124.0),
+        "the service's classification"
+    );
     assert!(!library.root("r").unwrap().loading);
     assert!(
         effects(&output)
@@ -663,10 +674,51 @@ fn a_song_listed_with_another_version_is_read_again() {
             tracks: Some(vec![Listed {
                 path: "a.mp3".into(),
                 inspection: inspection("s2", "Mine"),
+                classification: None,
             }]),
         },
     );
     assert_eq!(library.tracks("r").unwrap()[0].metadata.title, "Mine");
+}
+
+#[test]
+fn a_song_listed_unchanged_takes_its_classification() {
+    let mut library = library();
+    let caps = Caps {
+        listed: true,
+        ..Caps::default()
+    };
+    let meta = meta_text(&[("a.mp3", record("s1", 10.0, 5.0, "One"))]);
+    let output = opened(&mut library, caps, Some(meta));
+    let list = id_of(&output, |effect| matches!(effect, Effect::ListTracks { .. }));
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    done(
+        &mut library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: vec![file("a.mp3", 10.0, 5.0)],
+        },
+    );
+    done(
+        &mut library,
+        list,
+        Outcome::Listed {
+            tracks: Some(vec![Listed {
+                path: "a.mp3".into(),
+                inspection: inspection("s1", "One"),
+                classification: Some(Classification {
+                    camelot: Some("8A".into()),
+                    ..Classification::default()
+                }),
+            }]),
+        },
+    );
+    let track = &library.tracks("r").unwrap()[0];
+    assert_eq!(track.metadata.title, "One", "not read again");
+    assert_eq!(
+        track.classification.as_ref().and_then(|found| found.camelot.as_deref()),
+        Some("8A")
+    );
 }
 
 #[test]
@@ -974,12 +1026,21 @@ fn closing_a_tab_releases_its_source_and_its_neighbour_comes_forward() {
         root: Some("nope".into()),
     }));
     assert_eq!(library.active.as_deref(), Some("b"));
-    let output = library.input(Input::Intent(Intent::CloseRoot { root: "b".into() }));
+    let output = library.input(Input::Intent(Intent::CloseRoot {
+        root: "b".into(),
+        sure: false,
+    }));
     assert_eq!(effects(&output), vec![&Effect::Release { root: "b".into() }]);
     assert_eq!(library.active.as_deref(), Some("c"));
-    library.input(Input::Intent(Intent::CloseRoot { root: "c".into() }));
+    library.input(Input::Intent(Intent::CloseRoot {
+        root: "c".into(),
+        sure: false,
+    }));
     assert_eq!(library.active.as_deref(), Some("a"));
-    library.input(Input::Intent(Intent::CloseRoot { root: "a".into() }));
+    library.input(Input::Intent(Intent::CloseRoot {
+        root: "a".into(),
+        sure: false,
+    }));
     assert_eq!(library.active, None);
     // Its outcomes are dropped.
     assert!(library.waiting.is_empty());
@@ -1558,12 +1619,13 @@ fn the_queue_is_edited_and_follows_the_library() {
     let mut library = library();
     shelf_root(&mut library);
     let tracks: Vec<String> = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"].map(String::from).to_vec();
+    // From a song of them: the others suggested.
     library.input(intent(Intent::PlayTracks {
         root: "r".into(),
         tracks,
         at: 0,
         label: String::new(),
-        toggle: false,
+        toggle: true,
         shuffle: false,
     }));
     assert_eq!(library.queue_view().label, None);
@@ -1614,8 +1676,33 @@ fn the_queue_is_edited_and_follows_the_library() {
     }));
     let view = library.queue_view();
     assert_eq!((view.label, view.repeat), (Some(Text::plain("Theirs")), Repeat::One));
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
-    assert!(library.queue_view().queue.is_none());
+    // Its song in the queue: asked first, and left open when the answer is no.
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: false,
+    }));
+    let view = library.queue_view();
+    assert_eq!(
+        view.closing,
+        Some(Closing {
+            root: "r".into(),
+            songs: 1,
+            playing: true,
+        })
+    );
+    assert!(view.queue.is_some());
+    library.input(intent(Intent::AnswerClose { close: false }));
+    let view = library.queue_view();
+    assert_eq!((view.closing, view.queue.is_some()), (None, true));
+    // Yes: closed, its song out of the queue.
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: false,
+    }));
+    library.input(intent(Intent::AnswerClose { close: true }));
+    let view = library.queue_view();
+    assert!(view.queue.is_none() && view.closing.is_none());
+    assert!(library.roots.is_empty());
 }
 
 #[test]
@@ -2066,7 +2153,10 @@ fn the_search_follows_the_roots_tracks() {
     let view = &library.search_sent.as_ref().unwrap();
     assert_eq!(view.total, 3, "found again without it");
     // No root in front: nothing.
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert_eq!(library.search_sent.as_ref().unwrap().total, 0);
 }
 
@@ -2487,7 +2577,10 @@ fn a_restored_session_puts_its_active_root_back_and_is_kept_as_it_changes() {
         root: Some("empty".into()),
     }));
     assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("empty"));
-    let output = library.input(intent(Intent::CloseRoot { root: "empty".into() }));
+    let output = library.input(intent(Intent::CloseRoot {
+        root: "empty".into(),
+        sure: true,
+    }));
     let session = kept(&output).expect("kept");
     assert_eq!(session.roots.len(), 1);
     assert_eq!(session.active_root_id.as_deref(), Some("full"));
@@ -2720,7 +2813,10 @@ fn one_save_at_a_time() {
     assert_eq!(job_done(&output), Some((2, false, false)));
     assert!(output.requests.is_empty());
     // Closing its root ends it.
-    let output = library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    let output = library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert_eq!(job_done(&output), Some((1, false, false)));
     assert!(!library.busy());
 }
@@ -4143,7 +4239,7 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     assert_eq!(
         all,
         vec![
-            "next", "queue", "playlist", "album", "artist", "edit", "info", "rename", "remove"
+            "next", "queue", "playlist", "album", "artist", "info", "edit", "rename", "remove"
         ]
     );
     // A listener: nothing that changes the files.
@@ -4365,6 +4461,7 @@ fn a_lists_menu_is_off_when_it_has_no_songs_and_an_entrys_moves_it() {
         vec![
             ("next", true),
             ("queue", true),
+            ("radio", true),
             ("renameList", false),
             ("export", true),
             ("delete", false)
@@ -4398,6 +4495,7 @@ fn the_menus_patches_go_as_json() {
                     track_id: "a.mp3".into(),
                     queued: Some(true),
                     mixed: None,
+                    disc: None,
                 }],
                 source_label: String::new(),
             }),
@@ -4409,6 +4507,7 @@ fn the_menus_patches_go_as_json() {
             has_previous: true,
             cue: Some("r:a.mp3".into()),
             asking: false,
+            closing: None,
             resume: Some(Resume { at: 12.5, play: true }),
             sound: Sound::default(),
         })),
@@ -6321,7 +6420,10 @@ fn a_hosts_failure_ends_the_run_and_a_closed_roots_is_dropped() {
 
     let mut library = self::library();
     classify_of(&classifying(&mut library, caps)).unwrap();
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert!(library.classifier.is_none());
 }
 
@@ -6386,4 +6488,474 @@ fn the_last_renaming_is_undone() {
     let output = library.input(intent(Intent::UndoRename { job: 9 }));
     assert_eq!(job_done(&output), Some((9, false, false)));
     assert!(effects(&output).is_empty());
+}
+
+/// A root of songs (path, genre, artist), titled by their paths.
+fn genred_root(library: &mut Library, songs: &[(&str, &str, &str)]) {
+    genred_root_as(library, "r", songs);
+}
+
+/// As [`genred_root`], a root of id `id` (opened and shown).
+fn genred_root_as(library: &mut Library, id: &str, songs: &[(&str, &str, &str)]) {
+    let records: Vec<(&str, MetaRecord)> = songs
+        .iter()
+        .map(|(path, genre, artist)| {
+            let mut one = record(path, 10.0, 5.0, path);
+            one.metadata.genre = (*genre).into();
+            one.metadata.artist = (*artist).into();
+            (*path, one)
+        })
+        .collect();
+    let output = library.input(Input::Intent(Intent::AddRoot {
+        id: Some(id.into()),
+        label: id.into(),
+        caps: Caps::default(),
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: true,
+    }));
+    let meta = id_of(&output, |effect| matches!(effect, Effect::ReadMeta { .. }));
+    let output = done(
+        library,
+        meta,
+        Outcome::Meta {
+            text: Some(meta_text(&records)),
+            older: false,
+        },
+    );
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: songs.iter().map(|(path, ..)| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(library, lists, Outcome::Texts { texts: vec![] });
+}
+
+#[test]
+fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
+    let mut library = library();
+    genred_root(
+        &mut library,
+        &[
+            ("A/a.mp3", "House", "One"),
+            ("A/b.mp3", "Deep House; House", "Two"),
+            ("B/c.mp3", "Rock", "Three"),
+            ("top.mp3", "", "Four"),
+        ],
+    );
+
+    // Offered for a song with genres (or a classification), not for one with neither.
+    let song = |track: &str| MenuFor::Track { track: track.into() };
+    assert!(menu(&mut library, song("A/a.mp3"), editor()).contains(&"alike".to_owned()));
+    assert!(!menu(&mut library, song("top.mp3"), editor()).contains(&"alike".to_owned()));
+
+    // Chosen: a list in Playlists' view, the current row, shown in Details.
+    menu(&mut library, song("A/a.mp3"), editor());
+    let output = library.input(intent(Intent::ChooseMenu { id: "alike".into() }));
+    assert!(
+        output
+            .patches
+            .contains(&Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }))
+    );
+    let root = library.active_root().unwrap();
+    assert_eq!(root.view, LibraryView::Playlists);
+    assert_eq!(root.active_row_key.as_deref(), Some("@auto:like:A/a.mp3"));
+    // Details: its card alone.
+    let cards = shelf(&output).and_then(|shelf| shelf.lists.clone()).expect("the cards");
+    assert_eq!(
+        cards.iter().map(|card| card.key.as_str()).collect::<Vec<_>>(),
+        ["@auto:like:A/a.mp3"]
+    );
+    assert_eq!(cards[0].track_ids[0], "A/a.mp3");
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    let list = rows
+        .iter()
+        .find(|row| row.key == "@auto:like:A/a.mp3")
+        .expect("the list");
+    assert_eq!(list.label, "≈ A/a.mp3");
+    let ids = list.track_ids.clone().unwrap();
+    // The seed first, then the house song, the rock song and the one with no genre after it.
+    assert_eq!(ids[..2], ["A/a.mp3".to_string(), "A/b.mp3".into()]);
+    assert_eq!(ids.len(), 4);
+    // Opened, its songs under it, keyed by the list.
+    let output = library.input(intent(Intent::ToggleFolder {
+        folder: "@auto:like:A/a.mp3".into(),
+    }));
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    assert!(keys(&rows).contains(&"@auto:like:A/a.mp3#A/b.mp3"));
+
+    // A folder's menu starts a radio from its songs, mixed (2c).
+    library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    let folder = MenuFor::Row { key: "folder:A".into() };
+    assert!(menu(&mut library, folder, editor()).contains(&"radio".to_owned()));
+    library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
+    let view = library.queue_view();
+    assert_eq!(view.label.map(|label| label.key).as_deref(), Some("radio.label"));
+    let items: Vec<String> = view
+        .queue
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|item| item.track_id)
+        .collect();
+    let mut seeds = items[..2].to_vec();
+    seeds.sort();
+    assert_eq!(seeds, ["A/a.mp3", "A/b.mp3"], "{items:?}");
+    assert_eq!(items.len(), 4, "the seeds, then the root's other two: {items:?}");
+}
+
+#[test]
+fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
+    let mut library = library();
+    let paths: Vec<String> = (0..80).map(|n| format!("s{n:02}.mp3")).collect();
+    let songs: Vec<(&str, &str, &str)> = paths
+        .iter()
+        .enumerate()
+        .map(|(n, path)| {
+            let genre = if n % 3 == 0 { "Rock" } else { "House" };
+            let artist = ["A", "B", "C", "D", "E", "F"][n % 6];
+            (path.as_str(), genre, artist)
+        })
+        .collect();
+    genred_root(&mut library, &songs);
+    let queue = |library: &Library| {
+        let view = library.queue_view();
+        let items: Vec<String> = view
+            .queue
+            .map(|queue| queue.items.into_iter().map(|item| item.track_id).collect())
+            .unwrap_or_default();
+        (items, view.index, view.label)
+    };
+
+    // Started from a song: it, then ten chosen, named after it.
+    menu(
+        &mut library,
+        MenuFor::Track {
+            track: "s01.mp3".into(),
+        },
+        editor(),
+    );
+    library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
+    let (items, index, label) = queue(&library);
+    assert_eq!(items.len(), 11, "{items:?}");
+    assert_eq!((items[0].as_str(), index), ("s01.mp3", 0));
+    assert_eq!(label.unwrap().key, "radio.label");
+    let unique: HashSet<&String> = items.iter().collect();
+    assert_eq!(unique.len(), items.len(), "no song twice: {items:?}");
+
+    // Near the end, ten more.
+    library.input(intent(Intent::QueueAt { at: 7 }));
+    let (items, ..) = queue(&library);
+    assert_eq!(items.len(), 21, "{items:?}");
+
+    // Skipped (Next early): never chosen again in this radio.
+    let current = items[7].clone();
+    library.input(intent(Intent::TrackProgress {
+        key: format!("r:{current}"),
+        at: 5.0,
+        length: 100.0,
+    }));
+    library.input(intent(Intent::QueueNext));
+    library.input(intent(Intent::QueueAt { at: 18 }));
+    let (items, ..) = queue(&library);
+    assert!(items.len() > 21);
+    assert_eq!(items.iter().filter(|id| **id == current).count(), 1, "{items:?}");
+
+    // Kept across a reload: it goes on in the tab that restores it, its skips kept.
+    let kept = library.kept_playback().unwrap();
+    assert!(
+        kept.radio
+            .as_ref()
+            .is_some_and(|radio| radio.skipped == [format!("r:{current}")])
+    );
+    let mut other = self::library();
+    genred_root(&mut other, &songs);
+    other.input(intent(Intent::RestorePlayback {
+        saved: Some(serde_json::to_string(&kept).unwrap()),
+    }));
+    let (before, ..) = queue(&other);
+    other.input(intent(Intent::QueueAt {
+        at: before.len() as u32 - 1,
+    }));
+    assert!(queue(&other).0.len() > before.len());
+
+    // Something else played: no longer a radio, the queue stays as it is.
+    menu(
+        &mut library,
+        MenuFor::Track {
+            track: "s02.mp3".into(),
+        },
+        editor(),
+    );
+    library.input(intent(Intent::ChooseMenu { id: "next".into() }));
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: vec!["s03.mp3".into(), "s04.mp3".into()],
+        at: 0,
+        label: String::new(),
+        toggle: false,
+        shuffle: false,
+    }));
+    library.input(intent(Intent::AnswerReplace {
+        choice: Some(Replace::Replace),
+    }));
+    let (items, ..) = queue(&library);
+    assert_eq!(items, ["s03.mp3", "s04.mp3"]);
+    library.input(intent(Intent::QueueAt { at: 1 }));
+    assert_eq!(queue(&library).0.len(), 2);
+}
+
+#[test]
+fn a_search_is_kept_as_a_smart_list_shown_in_lists_and_forgotten() {
+    let mut library = library();
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }, { "name": "", "query": "x" }] }),
+    }));
+    genred_root(
+        &mut library,
+        &[
+            ("A/a.mp3", "House", "One"),
+            ("A/b.mp3", "Rock", "Two"),
+            ("B/c.mp3", "Rock", "Three"),
+        ],
+    );
+    let kept = |output: &Output| {
+        output.patches.iter().find_map(|patch| match patch {
+            Patch::Preferences(preferences) => Some(preferences.smart_lists.clone()),
+            _ => None,
+        })
+    };
+    // The one kept is read back (the one with no name is not), and shown in Lists with its songs.
+    let output = library.input(intent(Intent::SetView {
+        view: LibraryView::Playlists,
+    }));
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    let list = rows
+        .iter()
+        .find(|row| row.key == "@smart:Rock")
+        .expect("the smart list");
+    assert_eq!(
+        list.track_ids.as_deref(),
+        Some(&["A/b.mp3".to_string(), "B/c.mp3".into()][..])
+    );
+    let cards = shelf(&output).and_then(|shelf| shelf.lists.clone()).expect("the cards");
+    assert!(
+        cards
+            .iter()
+            .any(|card| card.key == "@smart:Rock" && card.kind == ListKind::Smart)
+    );
+
+    // A search with a filter can be kept; then it is, said and sent with the preferences.
+    let output = search(&mut library, "genre:house");
+    assert!(searched(&output).unwrap().can_save);
+    let output = library.input(intent(Intent::SaveSmartList));
+    assert!(
+        output
+            .patches
+            .iter()
+            .any(|patch| matches!(patch, Patch::Toast(text) if text.key == "smart.saved"))
+    );
+    let lists = kept(&output).expect("kept");
+    assert_eq!(
+        lists.iter().map(|list| list.query.as_str()).collect::<Vec<_>>(),
+        ["genre:rock", "genre:house"]
+    );
+    assert!(!searched(&output).expect("the search again").can_save, "kept already");
+    let output = search(&mut library, "two");
+    assert!(
+        !searched(&output).unwrap().can_save,
+        "words alone are a search, not a list"
+    );
+
+    // Forgotten from its card's menu.
+    menu(
+        &mut library,
+        MenuFor::List {
+            kind: ListKind::Smart,
+            name: "Rock".into(),
+            path: None,
+            tracks: vec![],
+        },
+        editor(),
+    );
+    let output = library.input(intent(Intent::ChooseMenu {
+        id: "deleteSmart".into(),
+    }));
+    let lists = kept(&output).expect("kept");
+    assert_eq!(
+        lists.iter().map(|list| list.name.as_str()).collect::<Vec<_>>(),
+        ["genre:house"]
+    );
+}
+
+#[test]
+fn a_radio_of_a_servers_music_chooses_from_its_other_music_open_unless_turned_off() {
+    let mut library = library();
+    let songs = |prefix: &str| -> Vec<String> { (0..30).map(|n| format!("{prefix}{n:02}.mp3")).collect() };
+    let (mine, theirs) = (songs("m"), songs("t"));
+    let artists = ["A", "B", "C", "D", "E", "F"];
+    let of = |paths: &[String], from: usize| -> Vec<(String, &str)> {
+        paths
+            .iter()
+            .enumerate()
+            .map(|(n, path)| (path.clone(), artists[(n + from) % 6]))
+            .collect()
+    };
+    for (id, paths, from) in [("own", &mine, 0), ("shared", &theirs, 3)] {
+        let list = of(paths, from);
+        let songs: Vec<(&str, &str, &str)> = list
+            .iter()
+            .map(|(path, artist)| (path.as_str(), "House", *artist))
+            .collect();
+        genred_root_as(&mut library, id, &songs);
+        library.input(intent(Intent::RootOnServer {
+            root: id.into(),
+            server: "https://music.example".into(),
+            shelf: (id == "shared").then_some(7),
+        }));
+    }
+    let roots = |library: &mut Library| -> HashSet<String> {
+        library.input(intent(Intent::SelectRoot { root: "own".into() }));
+        menu(
+            library,
+            MenuFor::Track {
+                track: "m00.mp3".into(),
+            },
+            editor(),
+        );
+        library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
+        let view = library.queue_view();
+        view.queue.unwrap().items.into_iter().map(|item| item.root_id).collect()
+    };
+    // On (by default): ten chosen from both tabs' music.
+    assert_eq!(
+        roots(&mut library),
+        HashSet::from(["own".to_owned(), "shared".to_owned()])
+    );
+    // Off: only from its own tab.
+    library.input(intent(Intent::Prefer(PreferencesChange {
+        suggest_shared: Some(false),
+        ..PreferencesChange::default()
+    })));
+    assert_eq!(roots(&mut library), HashSet::from(["own".to_owned()]));
+}
+
+#[test]
+fn smart_lists_go_with_one_kept_on_the_service_signed_in() {
+    let mut library = own_music();
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }),
+    }));
+    let lists = |library: &Library| library.preferences_view().map(|now| now.smart_lists.clone()).unwrap();
+    let rock = SmartList {
+        name: "Rock".into(),
+        query: "genre:rock".into(),
+    };
+    // None kept there yet: the device's are kept there.
+    let asked = services(&mine_act(&mut library, MineAct::Start));
+    let me = serde_json::json!({ "id": 1, "settings": { "mine": true } });
+    let asked = services(&done(&mut library, asked[0].0, answered(me)));
+    assert_eq!(asked[0].2, "me/settings");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }))
+    );
+    assert_eq!(lists(&library), vec![rock.clone()]);
+    // Kept there (another device's): they are the ones.
+    let asked = services(&mine_act(&mut library, MineAct::Start));
+    let me = serde_json::json!({ "id": 1, "settings": { "smartLists": [{ "name": "Calm", "query": "energy:low" }] } });
+    let output = done(&mut library, asked[0].0, answered(me));
+    assert!(services(&output).is_empty(), "nothing to send back");
+    let calm = SmartList {
+        name: "Calm".into(),
+        query: "energy:low".into(),
+    };
+    assert_eq!(lists(&library), vec![calm.clone()]);
+    // A preferences' restore after it does not bring the device's back.
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }),
+    }));
+    assert_eq!(lists(&library), vec![calm.clone()]);
+    // One kept, then forgotten: the whole list sent each time.
+    library.input(intent(Intent::Search {
+        query: "year:1999".into(),
+    }));
+    let asked = services(&library.input(intent(Intent::SaveSmartList)));
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "smartLists": [
+            { "name": "Calm", "query": "energy:low" },
+            { "name": "year:1999", "query": "year:1999" },
+        ] }))
+    );
+    library.delete_smart_list("Calm", &mut Vec::new());
+    let mut requests = Vec::new();
+    library.delete_smart_list("year:1999", &mut requests);
+    assert_eq!(requests.len(), 1);
+    assert!(lists(&library).is_empty());
+}
+
+#[test]
+fn a_disc_played_whole_has_its_songs_next_and_another_replaces_it_unasked() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let parts = |library: &Library| -> Vec<(String, bool)> {
+        let queue = library.queue_view().queue.unwrap();
+        queue
+            .items
+            .into_iter()
+            .map(|item| (item.track_id, item.queued == Some(true)))
+            .collect()
+    };
+    let play = |library: &mut Library, tracks: &[&str], toggle: bool| {
+        library.input(intent(Intent::PlayTracks {
+            root: "r".into(),
+            tracks: tracks.iter().map(|id| id.to_string()).collect(),
+            at: 0,
+            label: "Album".into(),
+            toggle,
+            shuffle: false,
+        }));
+    };
+    // An album played: its songs after the first are next.
+    play(&mut library, &["A/a.mp3", "A/b.mp3", "B/c.mp3"], false);
+    assert_eq!(
+        parts(&library),
+        vec![
+            ("A/a.mp3".into(), false),
+            ("A/b.mp3".into(), true),
+            ("B/c.mp3".into(), true)
+        ]
+    );
+    // Another played: it replaces it, nobody asked (they were not queued by hand).
+    play(&mut library, &["top.mp3", "A/b.mp3"], false);
+    let view = library.queue_view();
+    assert!(!view.asking);
+    assert_eq!(
+        parts(&library),
+        vec![("top.mp3".into(), false), ("A/b.mp3".into(), true)]
+    );
+    // A song of it played: the others suggested.
+    play(&mut library, &["A/a.mp3", "A/b.mp3"], true);
+    assert_eq!(
+        parts(&library),
+        vec![("A/a.mp3".into(), false), ("A/b.mp3".into(), false)]
+    );
+    // Its row in the tree (an album, a folder): next too.
+    library.input(intent(Intent::Play {
+        row: Some("folder:A".into()),
+        track: None,
+        how: How::Play,
+    }));
+    assert_eq!(
+        parts(&library),
+        vec![("A/a.mp3".into(), false), ("A/b.mp3".into(), true)]
+    );
 }

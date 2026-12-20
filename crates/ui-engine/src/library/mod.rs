@@ -48,7 +48,7 @@ pub use lookup::{
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
 pub use mine::{LayerSuggestion, MineAct, MineView, MySettings, SongLayers};
 pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleView, SmtpShown, TrashedSong};
-pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
+pub use player::{AHEAD, Closing, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use preferences::{
     Density, Look, PeakFall, Preferences, PreferencesChange, ShowView, SpectrumLook, Tone, preferences_of,
@@ -76,7 +76,8 @@ use crate::domain::snapshot::{
 };
 use crate::domain::tracks::same_track_files;
 use crate::domain::types::{
-    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track, TrackMetadata,
+    AudioProps, Classification, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track,
+    TrackMetadata,
 };
 use crate::text::Collator;
 use crate::wire::Text;
@@ -173,10 +174,22 @@ pub enum Intent {
         /// The root.
         root: String,
     },
-    /// A tab closed: its neighbour becomes active.
+    /// A tab closed: its neighbour becomes active. Its songs in the queue leave it: unless `sure`,
+    /// with some there, it is not closed but asked about first (`QueueView::closing`; the owner,
+    /// 2026-12-20: "habría que advertir si quiere cerrar una pestaña que tiene alguna canción en la
+    /// cola").
     CloseRoot {
         /// The root.
         root: String,
+        /// Closed whatever its songs in the queue (the person said so, or nobody asked: a device
+        /// gone).
+        #[serde(default)]
+        sure: bool,
+    },
+    /// The answer about the tab asked about (`QueueView::closing`): closed, or left open.
+    AnswerClose {
+        /// Close it.
+        close: bool,
     },
     /// An artist's picture set (a cover's reference, as the page keeps the picture) or taken away.
     /// The interface writes `.meta/` after it ([`Intent::FlushMeta`]).
@@ -842,6 +855,8 @@ pub enum Intent {
     },
     /// Some preferences changed: the fields given.
     Prefer(PreferencesChange),
+    /// The search kept as a smart list (2d), named as it is written.
+    SaveSmartList,
     /// Where the player is in the track it holds (`root:track`), and the track's length (0 while
     /// unknown): what counts a play, and where the music is.
     TrackProgress {
@@ -1158,6 +1173,10 @@ pub struct Listed {
     /// What an inspection would say of it.
     #[serde(flatten)]
     pub inspection: Inspection,
+    /// How the service classified it (its tags and its analysis), when it has
+    /// (RECORD/2026-12-15.song-classification.WIP.md, 2e).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification: Option<Classification>,
 }
 
 /// A file's tags read in bulk (`TagsBatch`'s tracks).
@@ -1605,6 +1624,17 @@ struct Root {
     held_open: Vec<String>,
     /// Its songs being classified, how far.
     classifying: Option<Progress>,
+    /// "More like this" (RECORD/2026-12-15.song-classification.WIP.md, 2b), as made when asked.
+    like: Option<Like>,
+}
+
+/// A "More like this" list: its seed, its name, its songs' ids (the seed's first), as made when it
+/// was asked for; never written. Shown in Playlists' view after the automatic lists.
+#[derive(Clone, Debug, PartialEq)]
+struct Like {
+    seed: String,
+    label: String,
+    tracks: Vec<String>,
 }
 
 impl Root {
@@ -1941,6 +1971,44 @@ impl Library {
         self.request(effect, Some(wait), requests);
     }
 
+    /// A root closed: its songs out of the queue, its jobs ended, its neighbour active.
+    fn close_root(&mut self, root: String, requests: &mut Vec<Request>) {
+        let Some(index) = self.roots.iter().position(|item| item.id == root) else {
+            return;
+        };
+        if self.player.closing.as_ref() == Some(&root) {
+            self.player.closing = None;
+        }
+        self.drop_from_queue(|item| item.root_id == root);
+        self.roots.remove(index);
+        self.indexes.remove(&root);
+        self.waiting.retain(|_, wait| wait.root != root);
+        if self.active.as_deref() == Some(root.as_str()) {
+            self.active = self
+                .roots
+                .get(index)
+                .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
+                .map(|next| next.id.clone());
+        }
+        if self.save.as_ref().is_some_and(|job| job.root == root) {
+            self.save_closed();
+        }
+        if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
+            self.rename_closed();
+        }
+        if self.renamer.last.as_ref().is_some_and(|last| last.root == root) {
+            self.renamer.last = None;
+        }
+        if self.deleter.as_ref().is_some_and(|job| job.root == root) {
+            self.delete_closed();
+        }
+        if self.drops.job.as_ref().is_some_and(|job| job.root == root) {
+            self.drop_closed();
+        }
+        self.lists_closed(&root);
+        self.request(Effect::Release { root }, None, requests);
+    }
+
     fn intent(&mut self, intent: Intent, requests: &mut Vec<Request>) {
         match intent {
             Intent::AddRoot {
@@ -1995,6 +2063,7 @@ impl Library {
                         auto_opened: Vec::new(),
                         held_open: Vec::new(),
                         classifying: None,
+                        like: None,
                     }),
                 }
                 if activate {
@@ -2021,38 +2090,23 @@ impl Library {
                     self.hydrate(&root, true, requests);
                 }
             }
-            Intent::CloseRoot { root } => {
-                let Some(index) = self.roots.iter().position(|item| item.id == root) else {
+            Intent::CloseRoot { root, sure } => {
+                if !self.roots.iter().any(|item| item.id == root) {
+                    return;
+                }
+                if !sure && self.queued_of(&root) > 0 {
+                    self.player.closing = Some(root);
+                    return;
+                }
+                self.close_root(root, requests);
+            }
+            Intent::AnswerClose { close } => {
+                let Some(root) = self.player.closing.take() else {
                     return;
                 };
-                self.drop_from_queue(|item| item.root_id == root);
-                self.roots.remove(index);
-                self.indexes.remove(&root);
-                self.waiting.retain(|_, wait| wait.root != root);
-                if self.active.as_deref() == Some(root.as_str()) {
-                    self.active = self
-                        .roots
-                        .get(index)
-                        .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
-                        .map(|next| next.id.clone());
+                if close {
+                    self.close_root(root, requests);
                 }
-                if self.save.as_ref().is_some_and(|job| job.root == root) {
-                    self.save_closed();
-                }
-                if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
-                    self.rename_closed();
-                }
-                if self.renamer.last.as_ref().is_some_and(|last| last.root == root) {
-                    self.renamer.last = None;
-                }
-                if self.deleter.as_ref().is_some_and(|job| job.root == root) {
-                    self.delete_closed();
-                }
-                if self.drops.job.as_ref().is_some_and(|job| job.root == root) {
-                    self.drop_closed();
-                }
-                self.lists_closed(&root);
-                self.request(Effect::Release { root }, None, requests);
             }
             Intent::ArtistPicture { root, artist, picture } => self.artist_picture(&root, &artist, picture),
             Intent::TracksGone { root, tracks } => self.tracks_gone(&root, &tracks),
@@ -2117,6 +2171,7 @@ impl Library {
             Intent::RestorePlayback { saved } => self.restore_playback(saved.as_deref()),
             Intent::RestorePreferences { saved } => self.restore_preferences(&saved),
             Intent::Prefer(change) => self.prefer(change),
+            Intent::SaveSmartList => self.save_smart_list(requests),
             Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length, requests),
             Intent::SaveTags {
                 job,
@@ -2593,6 +2648,9 @@ impl Library {
         root.loading = !fully_cached;
         root.loaded = (audio.len() - to_read.len()) as u32;
         root.total = Some(audio.len() as u32);
+        if let Some(listed) = &listed {
+            classify_listed(root, listed);
+        }
         let (bulk, root_id) = (root.caps.bulk, root.id.clone());
 
         if !expired.is_empty() {
@@ -2642,6 +2700,10 @@ impl Library {
             for (path, inspection) in found {
                 let read_from = sums.get(&path).cloned().unwrap_or_default();
                 self.inspected(&root_id, &path, read_from, inspection);
+            }
+            // Read again, the tracks are new: their classification given again.
+            if let Some(root) = self.root_mut(&root_id) {
+                classify_listed(root, &listed);
             }
         }
         if bulk {
@@ -3087,4 +3149,20 @@ fn covers_named(snapshot: &MetaSnapshot) -> Vec<String> {
         }
     }
     names
+}
+
+/// A server's tracks given the classification its list says (2e): every one, as the service
+/// keeps it and `.meta/` does not; only those it changes touched.
+fn classify_listed(root: &mut Root, listed: &HashMap<String, Listed>) {
+    let mut touched = Vec::new();
+    for track in &mut root.tracks {
+        let classification = listed
+            .get(&track.relative_path)
+            .and_then(|song| song.classification.clone());
+        if track.classification != classification {
+            track.classification = classification;
+            touched.push(track.id.clone());
+        }
+    }
+    root.touch(&touched);
 }

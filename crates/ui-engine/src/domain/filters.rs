@@ -3,7 +3,13 @@
 //!
 //! - `bpm:128` (127.5 to 128.5), `bpm:120-128`, `bpm:140-` (140 or more), `bpm:-90`.
 //! - `key:8A` or `key:Am`: the same key either way, on the Camelot wheel (`key:a#m` is `key:bbm`).
-//! - `genre:house`, `style:"deep house"`: one of the song's genres or styles has the words.
+//! - `genre:house`, `style:"deep house"`: one of the song's genres or styles has the words (ID3v1's
+//!   numbered genres by their names: `(9)` is `genre:metal`).
+//! - `energy:high`, `energy:mid`, `energy:low` (or `alta`, `media`, `baja`): the root's songs in
+//!   thirds by their energy's rank (2d), so a quiet library has its own high third. Ranked by
+//!   [`rank_energy`] against the root, before [`passes`].
+//! - `year:1995`, `year:1990-1999`, `year:2000-`, `year:-1979`; `decade:90s`, `decade:1990s`,
+//!   `decade:1990` (the 1990s; `decade:00s` the 2000s): the tags' year.
 //!
 //! A song's tempo is its classification's (its tag's, else its analysis'), else its tag's; its key,
 //! its classification's. A filter that cannot be read (`bpm:fast`) stays a word.
@@ -22,6 +28,13 @@ pub enum Filter {
     Genre(String),
     /// A style's words, folded.
     Style(String),
+    /// A third of the root's songs by energy (0 low, 1 mid, 2 high), as written: [`rank_energy`] makes
+    /// it an `EnergyRange`.
+    Energy(u8),
+    /// Energy from (in) and to (out), as the root's thirds fall.
+    EnergyRange(f64, f64),
+    /// A year, from and to (both in).
+    Year(i32, i32),
 }
 
 /// A query parted: its filters, and the rest, its words.
@@ -134,7 +147,7 @@ pub fn parse_query(query: &str) -> Query {
         if piece.strip_suffix(':').is_some_and(|name| {
             matches!(
                 name.to_lowercase().as_str(),
-                "bpm" | "tempo" | "key" | "genre" | "style"
+                "bpm" | "tempo" | "key" | "genre" | "style" | "energy" | "year" | "decade"
             )
         }) {
             continue;
@@ -153,6 +166,9 @@ pub fn parse_query(query: &str) -> Query {
                 "style" => Some(fold_text(value))
                     .filter(|text| !text.is_empty())
                     .map(Filter::Style),
+                "energy" => energy_level(value).map(Filter::Energy),
+                "year" => year_range(value),
+                "decade" => decade(value),
                 _ => None,
             }
         });
@@ -163,6 +179,99 @@ pub fn parse_query(query: &str) -> Query {
     }
     parsed.words = words.join(" ");
     parsed
+}
+
+/// `high`, `mid`, `low` (and in Spanish): 2, 1, 0.
+fn energy_level(text: &str) -> Option<u8> {
+    match fold_text(text).as_str() {
+        "low" | "baja" | "bajo" => Some(0),
+        "mid" | "medium" | "middle" | "media" | "medio" => Some(1),
+        "high" | "alta" | "alto" => Some(2),
+        _ => None,
+    }
+}
+
+fn whole_year(text: &str) -> Option<i32> {
+    let text = text.trim();
+    (text.len() == 4 && text.chars().all(|c| c.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// `1995`, `1990-1999`, `2000-`, `-1979`.
+fn year_range(text: &str) -> Option<Filter> {
+    match text.split_once('-') {
+        Some((from, to)) => {
+            let from = if from.trim().is_empty() {
+                Some(i32::MIN)
+            } else {
+                whole_year(from)
+            }?;
+            let to = if to.trim().is_empty() {
+                Some(i32::MAX)
+            } else {
+                whole_year(to)
+            }?;
+            (from <= to).then_some(Filter::Year(from, to))
+        }
+        None => whole_year(text).map(|year| Filter::Year(year, year)),
+    }
+}
+
+/// `90s`, `1990s`, `1990`, `00s` (the 2000s; a two digits' decade from 30 is the 1900s').
+fn decade(text: &str) -> Option<Filter> {
+    let digits = text.trim().trim_end_matches(['s', 'S']).trim_end_matches('\'');
+    if !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let start: i32 = match digits.len() {
+        2 => {
+            let tens: i32 = digits.parse().ok()?;
+            if tens >= 30 { 1900 + tens } else { 2000 + tens }
+        }
+        4 => digits.parse().ok()?,
+        _ => return None,
+    };
+    (start % 10 == 0).then_some(Filter::Year(start, start + 9))
+}
+
+/// The filters with each `energy:` third made a range of the root's energies (`tracks`): its
+/// songs with an energy, by rank, in thirds; none known, a range nothing is in.
+pub fn rank_energy(filters: Vec<Filter>, tracks: &[Track]) -> Vec<Filter> {
+    if !filters.iter().any(|filter| matches!(filter, Filter::Energy(_))) {
+        return filters;
+    }
+    let mut energies: Vec<f64> = tracks.iter().filter_map(energy_of).collect();
+    energies.sort_by(f64::total_cmp);
+    let cut = |at: usize| energies.get(at * energies.len() / 3).copied();
+    filters
+        .into_iter()
+        .map(|filter| match filter {
+            Filter::Energy(_) if energies.is_empty() => Filter::EnergyRange(0.0, 0.0),
+            Filter::Energy(third) => {
+                let from = if third == 0 {
+                    f64::NEG_INFINITY
+                } else {
+                    cut(usize::from(third)).unwrap_or(f64::INFINITY)
+                };
+                let to = if third == 2 {
+                    f64::INFINITY
+                } else {
+                    cut(usize::from(third) + 1).unwrap_or(f64::INFINITY)
+                };
+                Filter::EnergyRange(from, to)
+            }
+            other => other,
+        })
+        .collect()
+}
+
+fn energy_of(track: &Track) -> Option<f64> {
+    track
+        .classification
+        .as_ref()
+        .and_then(|found| found.energy)
+        .filter(|energy| energy.is_finite())
 }
 
 /// A song's tempo: its classification's, else its tag's.
@@ -198,12 +307,22 @@ pub fn passes(track: &Track, filters: &[Filter]) -> bool {
     filters.iter().all(|filter| match filter {
         Filter::Bpm(from, to) => bpm_of(track).is_some_and(|bpm| bpm >= *from && bpm <= *to),
         Filter::Key(camelot) => camelot_of_track(track).as_ref() == Some(camelot),
-        Filter::Genre(words) => listed_has(&track.metadata.genre, words),
+        Filter::Genre(words) => super::alike::genres_of(&track.metadata.genre)
+            .iter()
+            .any(|name| format!(" {name} ").contains(&format!(" {words} "))),
         Filter::Style(words) => track
             .classification
             .as_ref()
             .and_then(|found| found.style.as_deref())
             .is_some_and(|style| listed_has(style, words)),
+        // Not ranked against a root: nothing is in it.
+        Filter::Energy(_) => false,
+        Filter::EnergyRange(from, to) => {
+            energy_of(track).is_some_and(|energy| energy >= *from && (energy < *to || to.is_infinite()))
+        }
+        Filter::Year(from, to) => {
+            jackbird_alike::year_of(&track.metadata.year).is_some_and(|year| year >= *from && year <= *to)
+        }
     })
 }
 
@@ -293,9 +412,89 @@ mod tests {
         assert!(passes_of(&tagged, "bpm:100"));
         assert!(!passes_of(&tagged, "key:8A"));
         assert!(!passes_of(&tagged, "style:house"));
+        // ID3v1's numbered genres, by their names.
+        let numbered = Track {
+            metadata: TrackMetadata {
+                genre: "(9); (20)Alternative".into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        assert!(passes_of(&numbered, "genre:metal"));
+        assert!(passes_of(&numbered, "genre:alternative"));
+        assert!(!passes_of(&numbered, "genre:9"));
     }
 
     fn passes_of(track: &Track, query: &str) -> bool {
         passes(track, &parse_query(query).filters)
+    }
+
+    #[test]
+    fn years_and_decades_are_read_and_passed() {
+        assert_eq!(parse_query("year:1995").filters, vec![Filter::Year(1995, 1995)]);
+        assert_eq!(parse_query("year:1990-1999").filters, vec![Filter::Year(1990, 1999)]);
+        assert_eq!(parse_query("year:2000-").filters, vec![Filter::Year(2000, i32::MAX)]);
+        assert_eq!(parse_query("year:-1979").filters, vec![Filter::Year(i32::MIN, 1979)]);
+        for (text, from) in [
+            ("90s", 1990),
+            ("1990s", 1990),
+            ("1990", 1990),
+            ("00s", 2000),
+            ("80's", 1980),
+        ] {
+            assert_eq!(
+                parse_query(&format!("decade:{text}")).filters,
+                vec![Filter::Year(from, from + 9)],
+                "{text}"
+            );
+        }
+        for not in ["year:95", "year:1999-1990", "decade:1995", "decade:x"] {
+            assert!(parse_query(not).filters.is_empty(), "{not}");
+        }
+        let track = Track {
+            metadata: TrackMetadata {
+                year: "1997-05-01".into(),
+                ..TrackMetadata::default()
+            },
+            ..Track::default()
+        };
+        assert!(passes_of(&track, "year:1997"));
+        assert!(passes_of(&track, "decade:90s year:1990-"));
+        assert!(!passes_of(&track, "decade:80s"));
+        assert!(!passes_of(&Track::default(), "year:1990-"), "no year, no pass");
+    }
+
+    #[test]
+    fn energy_is_ranked_in_thirds_of_the_root() {
+        let with = |energy: Option<f64>| Track {
+            classification: energy.map(|energy| Classification {
+                energy: Some(energy),
+                ..Classification::default()
+            }),
+            ..Track::default()
+        };
+        // Quiet songs all: the loudest third is still "high".
+        let tracks: Vec<Track> = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06]
+            .into_iter()
+            .map(|energy| with(Some(energy)))
+            .chain([with(None)])
+            .collect();
+        let third = |query: &str| -> Vec<usize> {
+            let filters = rank_energy(parse_query(query).filters, &tracks);
+            (0..tracks.len()).filter(|at| passes(&tracks[*at], &filters)).collect()
+        };
+        assert_eq!(third("energy:low"), [0, 1]);
+        assert_eq!(third("energy:mid"), [2, 3]);
+        assert_eq!(third("energy:high"), [4, 5]);
+        assert_eq!(third("energy:alta"), [4, 5]);
+        assert!(parse_query("energy:loud").filters.is_empty());
+        // Not ranked: nothing; none known: nothing.
+        assert!(!passes(&tracks[5], &parse_query("energy:high").filters));
+        assert!(third_of(&[with(None)], "energy:low").is_empty());
+    }
+
+    fn third_of(tracks: &[Track], query: &str) -> Vec<usize> {
+        let filters = rank_energy(parse_query(query).filters, tracks);
+        (0..tracks.len()).filter(|at| passes(&tracks[*at], &filters)).collect()
     }
 }

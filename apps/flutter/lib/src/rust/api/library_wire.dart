@@ -682,6 +682,36 @@ class Classification {
           onsets == other.onsets;
 }
 
+/// A tab asked about before it is closed: its songs in the queue would leave it.
+class Closing {
+  /// The root.
+  final String root;
+
+  /// How many of the queue's songs are its.
+  final int songs;
+
+  /// The song playing is one of them.
+  final bool playing;
+
+  const Closing({
+    required this.root,
+    required this.songs,
+    required this.playing,
+  });
+
+  @override
+  int get hashCode => root.hashCode ^ songs.hashCode ^ playing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Closing &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          songs == other.songs &&
+          playing == other.playing;
+}
+
 /// A tab "Copy to…" offers.
 class CopyTab {
   /// The root.
@@ -1631,6 +1661,9 @@ enum ListKind {
 
   /// A playlist.
   playlist,
+
+  /// A smart list: a search kept.
+  smart,
 }
 
 /// The interface's look: Deck, or Colibrí (the page's for now; Flutter keeps Deck).
@@ -2176,10 +2209,19 @@ class MySettings {
   /// Whether one sees one's own version of the songs (else the family's).
   final bool mine;
 
-  const MySettings({this.theme, this.language, required this.mine});
+  /// One's smart lists as the service keeps them; none until kept there.
+  final List<SmartList>? smartLists;
+
+  const MySettings({
+    this.theme,
+    this.language,
+    required this.mine,
+    this.smartLists,
+  });
 
   @override
-  int get hashCode => theme.hashCode ^ language.hashCode ^ mine.hashCode;
+  int get hashCode =>
+      theme.hashCode ^ language.hashCode ^ mine.hashCode ^ smartLists.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2188,7 +2230,8 @@ class MySettings {
           runtimeType == other.runtimeType &&
           theme == other.theme &&
           language == other.language &&
-          mine == other.mine;
+          mine == other.mine &&
+          smartLists == other.smartLists;
 }
 
 /// What the library says to the person: an error, and a word.
@@ -2673,6 +2716,9 @@ class Preferences {
   /// A phone classifies its folders' songs only while it charges.
   final bool classifyOnlyCharging;
 
+  /// A radio of a server's music chooses from that server's other music open too.
+  final bool suggestShared;
+
   /// The rename tab's pattern.
   final String renamePattern;
 
@@ -2690,6 +2736,9 @@ class Preferences {
 
   /// Where the album lookup looks.
   final List<LookupSource> lookupSources;
+
+  /// The smart lists: searches kept by name.
+  final List<SmartList> smartLists;
 
   const Preferences({
     required this.look,
@@ -2710,12 +2759,14 @@ class Preferences {
     required this.bitPerfect,
     required this.ownPlayer,
     required this.classifyOnlyCharging,
+    required this.suggestShared,
     required this.renamePattern,
     required this.renameDirection,
     required this.dropPattern,
     required this.dropReadPattern,
     required this.dropCompilationPattern,
     required this.lookupSources,
+    required this.smartLists,
   });
 
   @override
@@ -2738,12 +2789,14 @@ class Preferences {
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
       classifyOnlyCharging.hashCode ^
+      suggestShared.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
       dropReadPattern.hashCode ^
       dropCompilationPattern.hashCode ^
-      lookupSources.hashCode;
+      lookupSources.hashCode ^
+      smartLists.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2768,12 +2821,14 @@ class Preferences {
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
           classifyOnlyCharging == other.classifyOnlyCharging &&
+          suggestShared == other.suggestShared &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
           dropReadPattern == other.dropReadPattern &&
           dropCompilationPattern == other.dropCompilationPattern &&
-          lookupSources == other.lookupSources;
+          lookupSources == other.lookupSources &&
+          smartLists == other.smartLists;
 }
 
 /// What `prefer` changes: the fields given.
@@ -2798,6 +2853,7 @@ class PreferencesChange {
   final bool? bitPerfect;
   final bool? ownPlayer;
   final bool? classifyOnlyCharging;
+  final bool? suggestShared;
   final String? renamePattern;
   final Direction? renameDirection;
   final String? dropPattern;
@@ -2825,6 +2881,7 @@ class PreferencesChange {
     this.bitPerfect,
     this.ownPlayer,
     this.classifyOnlyCharging,
+    this.suggestShared,
     this.renamePattern,
     this.renameDirection,
     this.dropPattern,
@@ -2854,6 +2911,7 @@ class PreferencesChange {
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
       classifyOnlyCharging.hashCode ^
+      suggestShared.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2885,6 +2943,7 @@ class PreferencesChange {
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
           classifyOnlyCharging == other.classifyOnlyCharging &&
+          suggestShared == other.suggestShared &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2955,16 +3014,24 @@ class QueueItem {
   /// Queued by Shuffle, not by the person.
   final bool? mixed;
 
+  /// Came in with a disc played whole: next, but not queued by hand.
+  final bool? disc;
+
   const QueueItem({
     required this.rootId,
     required this.trackId,
     this.queued,
     this.mixed,
+    this.disc,
   });
 
   @override
   int get hashCode =>
-      rootId.hashCode ^ trackId.hashCode ^ queued.hashCode ^ mixed.hashCode;
+      rootId.hashCode ^
+      trackId.hashCode ^
+      queued.hashCode ^
+      mixed.hashCode ^
+      disc.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2974,7 +3041,8 @@ class QueueItem {
           rootId == other.rootId &&
           trackId == other.trackId &&
           queued == other.queued &&
-          mixed == other.mixed;
+          mixed == other.mixed &&
+          disc == other.disc;
 }
 
 /// The queue as the interfaces draw and play it.
@@ -3007,6 +3075,9 @@ class QueueView {
   /// Asking whether a disc played replaces the tracks queued on purpose.
   final bool asking;
 
+  /// Asking whether a tab whose songs are in the queue is closed.
+  final Closing? closing;
+
   /// Where the current track comes back to after a reload, until it is loaded there.
   final Resume? resume;
 
@@ -3023,6 +3094,7 @@ class QueueView {
     required this.hasPrevious,
     this.cue,
     required this.asking,
+    this.closing,
     this.resume,
     required this.sound,
   });
@@ -3038,6 +3110,7 @@ class QueueView {
       hasPrevious.hashCode ^
       cue.hashCode ^
       asking.hashCode ^
+      closing.hashCode ^
       resume.hashCode ^
       sound.hashCode;
 
@@ -3055,6 +3128,7 @@ class QueueView {
           hasPrevious == other.hasPrevious &&
           cue == other.cue &&
           asking == other.asking &&
+          closing == other.closing &&
           resume == other.resume &&
           sound == other.sound;
 }
@@ -3678,6 +3752,9 @@ class SearchView {
   /// What the filter being written can be, or the filters a word begins.
   final List<SearchSuggestion> suggestions;
 
+  /// It can be kept as a smart list: it has a filter, and no list keeps it yet.
+  final bool canSave;
+
   const SearchView({
     required this.query,
     required this.artists,
@@ -3685,6 +3762,7 @@ class SearchView {
     required this.results,
     required this.total,
     required this.suggestions,
+    required this.canSave,
   });
 
   @override
@@ -3694,7 +3772,8 @@ class SearchView {
       albums.hashCode ^
       results.hashCode ^
       total.hashCode ^
-      suggestions.hashCode;
+      suggestions.hashCode ^
+      canSave.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3706,7 +3785,8 @@ class SearchView {
           albums == other.albums &&
           results == other.results &&
           total == other.total &&
-          suggestions == other.suggestions;
+          suggestions == other.suggestions &&
+          canSave == other.canSave;
 }
 
 @freezed
@@ -3993,6 +4073,28 @@ enum SignInStep {
   code,
 }
 
+/// A smart list: a search kept by name.
+class SmartList {
+  /// Its name.
+  final String name;
+
+  /// The search, as typed.
+  final String query;
+
+  const SmartList({required this.name, required this.query});
+
+  @override
+  int get hashCode => name.hashCode ^ query.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SmartList &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          query == other.query;
+}
+
 /// Email as the service shows it (its password never: only whether there is one).
 class SmtpShown {
   /// The server.
@@ -4122,6 +4224,15 @@ enum SuggestionKind {
 
   /// A style.
   style,
+
+  /// An energy's third.
+  energy,
+
+  /// A year.
+  year,
+
+  /// A decade.
+  decade,
 }
 
 /// What a drop's root is.

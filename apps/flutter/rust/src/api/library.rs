@@ -438,10 +438,17 @@ pub enum LibraryIntent {
         /// The root.
         root: String,
     },
-    /// A tab closed.
+    /// A tab closed (unless `sure`, asked first when its songs are in the queue).
     CloseRoot {
         /// The root.
         root: String,
+        /// Closed whatever its songs in the queue.
+        sure: bool,
+    },
+    /// The answer about the tab asked about: closed, or left open.
+    AnswerClose {
+        /// Close it.
+        close: bool,
     },
     /// A root's `.meta/` written now.
     FlushMeta {
@@ -608,6 +615,8 @@ pub enum LibraryIntent {
     },
     /// Some preferences changed: the fields given.
     Prefer(PreferencesChange),
+    /// The search kept as a smart list (2d), named as it is written.
+    SaveSmartList,
     /// The answer about a disc waiting to replace the queue (none: nothing changes).
     AnswerReplace {
         /// Keep, save first, or replace.
@@ -941,7 +950,8 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::SelectRoot { root } => Intent::SelectRoot { root },
             LibraryIntent::RefreshRoot { root } => Intent::RefreshRoot { root },
             LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
-            LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
+            LibraryIntent::CloseRoot { root, sure } => Intent::CloseRoot { root, sure },
+            LibraryIntent::AnswerClose { close } => Intent::AnswerClose { close },
             LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
             LibraryIntent::ArtistPicture { root, artist, picture } => Intent::ArtistPicture { root, artist, picture },
             LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },
@@ -988,6 +998,7 @@ impl From<LibraryIntent> for Intent {
                 saved: serde_json::from_str(&saved).unwrap_or_default(),
             },
             LibraryIntent::Prefer(change) => Intent::Prefer(change),
+            LibraryIntent::SaveSmartList => Intent::SaveSmartList,
             LibraryIntent::AnswerReplace { choice } => Intent::AnswerReplace { choice },
             LibraryIntent::RemoveFromQueue { at } => Intent::RemoveFromQueue { at },
             LibraryIntent::MoveInQueue { from, to, queued } => Intent::MoveInQueue { from, to, queued },

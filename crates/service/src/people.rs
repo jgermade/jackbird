@@ -86,7 +86,25 @@ pub struct Settings {
     /// Whether they see their own version of the library's songs (else the family's).
     #[serde(default = "yes")]
     pub mine: bool,
+    /// Their smart lists (a search kept, named), as the interfaces keep them; none until one is
+    /// kept here (RECORD/2026-12-15.song-classification.WIP.md, 2d).
+    #[serde(default, rename = "smartLists", skip_serializing_if = "Option::is_none")]
+    pub smart_lists: Option<Vec<SmartList>>,
 }
+
+/// A smart list: a search kept under a name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct SmartList {
+    /// Its name.
+    pub name: String,
+    /// The search it is.
+    pub query: String,
+}
+
+/// The most smart lists kept for one person.
+pub const SMART_LISTS: usize = 200;
+/// The longest name or search of a smart list, in characters.
+pub const SMART_TEXT: usize = 300;
 
 fn yes() -> bool {
     true
@@ -98,6 +116,7 @@ impl Default for Settings {
             theme: None,
             language: None,
             mine: true,
+            smart_lists: None,
         }
     }
 }

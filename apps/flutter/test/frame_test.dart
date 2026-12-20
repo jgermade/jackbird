@@ -369,6 +369,7 @@ void main() {
       ],
       total: 1,
       suggestions: [],
+      canSave: false,
     ),
   );
 

@@ -34,7 +34,7 @@
   const { closeSearch, search, setQuery } = await import("../../lib/search")
   const { ui } = await import("../../lib/ui")
   const { playback } = await import("../../lib/playback")
-  const { moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, shuffleQueue, togglePlay } = await import("../../lib/player")
+  const { markInQueue, moveInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, shuffleQueue, togglePlay } = await import("../../lib/player")
   const { coverThumb } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
@@ -267,7 +267,7 @@
         </span>
       </div>
       <div class="rows windowed">
-        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
+        <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :addLabel="tn('menu.addToQueue', 1)" @add="markInQueue(entry.index, true)" :removeLabel="t('queue.remove', { title: entry.title })" @remove="removeFromQueue(entry.index)" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''"
                   :gripLabel="t('colibri.move', { title: entry.title })" @play="playAt(entry.index)" @grab="moveUpcoming($event.detail)" @nudge="nudge(at, $event.detail)" />
       </div>
       <template :slot.details>

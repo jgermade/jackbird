@@ -268,6 +268,8 @@ export type QueueItem = {
    * ones, mixed again by the next Shuffle, where the ones put there on purpose keep their place.
    */
   mixed?: boolean;
+  /** Came in with a disc played whole (an album, an artist): next, but not queued by hand. */
+  disc?: boolean;
 };
 
 /**
@@ -294,9 +296,11 @@ export type Inspection = {
 
 /**
  * A song as a server's library lists it (`/library/tracks`, `TrackJson` in crates/service): what
- * `inspect` gives of it, with its path; its cover by reference (`jackbird-cover:<name>`).
+ * `inspect` gives of it, with its path; its cover by reference (`jackbird-cover:<name>`); its
+ * classification, the service's from its tags and analysis
+ * (RECORD/2026-12-15.song-classification.WIP.md, 2e).
  */
-export type ListedTrack = Inspection & { path: string };
+export type ListedTrack = Inspection & { path: string; classification?: Classification };
 
 /** What the player's <audio> element plays a track from. */
 export type MediaHandle = {
@@ -497,7 +501,7 @@ export type ListEntry = {
 export type ListCard = {
   key: string;
   name: string;
-  kind: "all" | "liked" | "playlist";
+  kind: "all" | "liked" | "playlist" | "smart";
   /** A playlist's file (the liked songs' too); none for "All songs". */
   path?: string;
   entries: ListEntry[];

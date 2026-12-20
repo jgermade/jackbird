@@ -10,7 +10,7 @@
   const MiniPlayer = await import("../../../theme/colibri/components/mini-player.html")
   const QueueRow = await import("../../../theme/colibri/components/queue-row.html")
 
-  const { t } = await import("../../lib/i18n")
+  const { t, tn } = await import("../../lib/i18n")
   const { can } = await import("../../lib/account")
   const { compact, compactKeys, dragWindow, leaveCompact, setCompactList, setOnTop } = await import("../../lib/compact")
   const { library } = await import("../../lib/library")
@@ -22,7 +22,7 @@
   const queuePx = (): number => rowPixels(3.5, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, typeof CSS !== "undefined" && CSS.supports("width", "round(1rem, 2px)"))
   const { playback } = await import("../../lib/playback")
   const { isEmbed } = await import("../../lib/platform")
-  const { next, nowPlaying, playAt, previous, queueEntries, readSpectrum, togglePlay } = await import("../../lib/player")
+  const { markInQueue, next, nowPlaying, playAt, previous, queueEntries, readSpectrum, removeFromQueue, togglePlay } = await import("../../lib/player")
   const { coverThumb } = await import("../../lib/covers")
   const { toggleLike } = await import("../../lib/playlists")
   const { isLiked } = await import("../../helpers/playlists")
@@ -79,7 +79,7 @@
       <QueueRow :if="playing" current :title="playing.title" :sub="subOf(playing)" :length="playing.duration" :cover="coverThumb(playing.cover, 40) ?? ''" @play="togglePlay()" />
     </div>
     <div class="rows windowed" data-no-drag>
-      <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
+      <QueueRow :each="(entry, at) in upcoming" :key="`n${entry.index}`" :suggested="entry.state === 'suggested'" :addLabel="tn('menu.addToQueue', 1)" @add="markInQueue(entry.index, true)" :removeLabel="t('queue.remove', { title: entry.title })" @remove="removeFromQueue(entry.index)" :divide="divideAt(at)" :window="queuePx()" :title="entry.title" :sub="subOf(entry)" :length="entry.duration" :cover="coverThumb(entry.cover, 40) ?? ''" @play="playAt(entry.index)" />
     </div>
   </MiniPlayer>
 </section>

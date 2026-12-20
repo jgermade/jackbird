@@ -20,6 +20,12 @@ pub struct QueueItem {
     /// Queued by Shuffle, not by the person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mixed: Option<bool>,
+    /// Came in with a disc played whole (an album, an artist, a folder, a list; not a song of it
+    /// played): queued, next, but not by hand, so another disc played replaces it unasked (the
+    /// owner, 2026-12-20: "si se reproduce desde el álbum o el artista, las siguientes a la
+    /// primera no deberían ir como sugeridas, sino como siguientes").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc: Option<bool>,
 }
 
 impl QueueItem {
@@ -30,6 +36,23 @@ impl QueueItem {
     fn is_mixed(&self) -> bool {
         self.mixed == Some(true)
     }
+
+    fn is_disc(&self) -> bool {
+        self.disc == Some(true)
+    }
+}
+
+/// A disc's tracks played whole from the `at`-th: those after it queued, as the disc's.
+pub fn played_whole(items: &[QueueItem], at: usize) -> Vec<QueueItem> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(n, item)| QueueItem {
+            queued: (n > at).then_some(true),
+            disc: (n > at).then_some(true),
+            ..plain(item)
+        })
+        .collect()
 }
 
 /// What is playing, and where it came from.
@@ -91,6 +114,7 @@ fn marked(item: &QueueItem) -> QueueItem {
         track_id: item.track_id.clone(),
         queued: Some(true),
         mixed: None,
+        disc: None,
     }
 }
 
@@ -100,7 +124,13 @@ fn plain(item: &QueueItem) -> QueueItem {
         track_id: item.track_id.clone(),
         queued: None,
         mixed: None,
+        disc: None,
     }
+}
+
+/// A disc's track coming into the queue: suggested, or (played whole) queued as the disc's.
+fn incoming(item: &QueueItem) -> QueueItem {
+    if item.is_disc() { item.clone() } else { plain(item) }
 }
 
 /// The items from `from` on (none past the end, all from below 0 as `slice` reads a negative
@@ -132,12 +162,13 @@ pub fn queued_count(position: &QueuePosition) -> usize {
     count
 }
 
-/// Whether any of the queue's tracks, played ones included, was put there on purpose.
+/// Whether any of the queue's tracks, played ones included, was put there on purpose (by hand:
+/// not as a disc's played whole).
 pub fn has_queued(position: &QueuePosition) -> bool {
     position
         .queue
         .as_ref()
-        .is_some_and(|queue| queue.items.iter().any(QueueItem::is_queued))
+        .is_some_and(|queue| queue.items.iter().any(|item| item.is_queued() && !item.is_disc()))
 }
 
 /// The rule restored: after the current track, the queued ones first, then the suggested ones,
@@ -242,7 +273,7 @@ pub fn replace_with(items: &[QueueItem], at: i64, source_label: &str) -> QueuePo
     }
     QueuePosition {
         queue: Some(PlaybackQueue {
-            items: items[at as usize..].iter().map(plain).collect(),
+            items: items[at as usize..].iter().map(incoming).collect(),
             source_label: source_label.into(),
         }),
         index: 0,
@@ -266,7 +297,7 @@ pub fn play_from(position: &QueuePosition, items: &[QueueItem], at: i64, source_
         .cloned()
         .chain([plain(&items[at])])
         .chain(queued.iter().cloned())
-        .chain(items[at + 1..].iter().map(plain))
+        .chain(items[at + 1..].iter().map(incoming))
         .collect();
     QueuePosition {
         queue: Some(PlaybackQueue {

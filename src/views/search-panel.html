@@ -14,15 +14,16 @@
 
   const Stripes = await import("../../theme/default/components/stripes.html")
   const TextInput = await import("../../theme/default/components/text-input.html")
+  const Key = await import("../../theme/default/components/key.html")
 
   const { t, tn } = await import("../lib/i18n")
   const { coverThumb } = await import("../lib/covers")
-  const { SEARCH_LIMIT, chooseGroup, chooseResult, closeSearch, leaveSearch, search, searchResults, setQuery } = await import("../lib/search")
+  const { SEARCH_LIMIT, chooseGroup, chooseResult, closeSearch, leaveSearch, saveSmartList, search, searchResults, setQuery } = await import("../lib/search")
   const { highlightParts } = await import("../helpers/search")
 
   type Result = { id: string; title: string; artist: string; album: string; duration: string; codec: string; cover: string | null }
   type Group = { key: string; kind: "artist" | "album"; title: string; sub: string; trackId: string; cover: string | null; count: number }
-  type Suggestion = { query: string; text: string; label: string; kind: "bpm" | "key" | "genre" | "style"; name: boolean; count?: number }
+  type Suggestion = { query: string; text: string; label: string; kind: "bpm" | "key" | "genre" | "style" | "energy" | "year" | "decade"; name: boolean; count?: number }
   const flag = (v: unknown): boolean => v === "" || v === true || v === "true"
   const asSheet = (): boolean => flag(sheet)
 
@@ -32,6 +33,8 @@
   const albums = (): Group[] => searchResults.value.data.albums
   const total = (): number => searchResults.value.data.total
   const suggestions = (): Suggestion[] => searchResults.value.data.suggestions ?? []
+  // A search with a filter, not kept yet, can be kept as a smart list (2d).
+  const canSave = (): boolean => !!searchResults.value.data.canSave
   // A filter's name says what it does; a value, its label (`8A · Am`).
   const suggestionSub = (one: Suggestion): string => (one.name ? t(`search.filter.${one.kind}`) : one.label)
   const subtitle = (result: Result): string => [result.artist || t("album.unknownArtist"), result.album].filter(Boolean).join(" - ")
@@ -120,6 +123,9 @@
     <TextInput type="search" :label="t('search.label')" :placeholder="t('search.placeholder')" autocomplete="off" :model="search.query" @input="typed($event.detail)" />
   </div>
   <p :if="search.query.trim() && total() === 0 && suggestions().length === 0" class="none">{{ t("search.none") }}</p>
+  <div :if="canSave()" class="keep">
+    <Key size="sm" @click="saveSmartList()">{{ t("search.saveSmart") }}</Key>
+  </div>
   <div :if="listed().length > 0" class="results" role="listbox" :aria-label="t('search.results')" :aria-activedescendant="active >= 0 ? itemId(active) : null">
     <!-- The filters suggested first: a tap takes one into the field. -->
     <h3 :if="suggestions().length > 0" class="mm-legend heading" role="presentation">{{ t("search.filters") }}</h3>
@@ -167,6 +173,8 @@
   /* On a phone: under the tabs, the whole stage, its results scrolling under the field. */
   .search-panel.sheet { height: 100%; gap: 0; background: var(--mm-surface); }
   .field { display: flex; align-items: center; gap: var(--mm-space-2); }
+  .keep { display: flex; justify-content: flex-end; }
+  .sheet .keep { padding: var(--mm-space-2) var(--mm-space-3) 0; }
   .sheet .field { flex: none; padding: var(--mm-space-2) var(--mm-space-3); border-bottom: var(--mm-border-width) solid var(--mm-border); background: var(--mm-sunken); }
   .field > :nth-child(2) { flex: 1; min-width: 0; }
   /* The lens before the field. */

@@ -235,6 +235,9 @@ struct Catalogue {
     analyses: HashMap<String, jackbird_analysis::Analysis>,
 }
 
+/// How many songs of one artist getSimilarSongs gives at most (after a song asked for, its own).
+const SIMILAR_PER_ARTIST: usize = 3;
+
 fn catalogue(library: &Library, person: i64) -> Result<Catalogue, jackbird_core::Error> {
     // One's own shelf and those shared with one (SH-D7); a song on no shelf, as before shelves.
     let songs: Vec<(Song, FieldsJson)> = library
@@ -439,6 +442,68 @@ impl Catalogue {
     fn artist_json(&self, id: &str) -> Value {
         let (name, albums) = &self.artists[id];
         json!({ "id": id, "name": name, "albumCount": albums.len(), "coverArt": id })
+    }
+
+    /// Its songs as songs to compare (RECORD/2026-12-15.song-classification.WIP.md, 2e): their tags'
+    /// genres, year and artist, their tags' tempo, key and style else their analysis', and the rest
+    /// of their analysis; as the interfaces' engine takes a track (`domain/alike.rs`).
+    fn likeness(&self) -> jackbird_alike::Library {
+        let songs: Vec<jackbird_alike::Song> = self
+            .songs
+            .iter()
+            .map(|(song, fields)| {
+                let tagged = jackbird_analysis::mirror::Classified {
+                    bpm: fields.bpm.clone(),
+                    key: fields.key.clone(),
+                    style: fields.style.clone(),
+                    ..Default::default()
+                };
+                let found = jackbird_analysis::summary::Summary::of(&tagged, self.analyses.get(&song.blob));
+                let artist = fields.artist.trim();
+                jackbird_alike::Song {
+                    genres: jackbird_tags::genres(&fields.genre),
+                    styles: found
+                        .style
+                        .as_deref()
+                        .map(|styles| {
+                            styles
+                                .split(';')
+                                .map(str::trim)
+                                .filter(|one| !one.is_empty())
+                                .map(String::from)
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    bpm: found.bpm,
+                    key: found.camelot.as_deref().and_then(jackbird_alike::Key::parse),
+                    energy: found.energy,
+                    brightness: found.brightness,
+                    year: jackbird_alike::year_of(&fields.year),
+                    artist: (!artist.is_empty()).then(|| artist.to_owned()),
+                }
+            })
+            .collect();
+        jackbird_alike::Library::new(&songs)
+    }
+
+    /// The songs an id stands for: a song's, an album's, an artist's.
+    fn songs_of(&self, id: &str) -> Vec<usize> {
+        if let Some(at) = self.song_at(id) {
+            return vec![at];
+        }
+        if let Some(album) = self.albums.get(id) {
+            return album.songs.clone();
+        }
+        self.artists
+            .get(id)
+            .map(|(_, albums)| {
+                albums
+                    .iter()
+                    .filter_map(|album| self.albums.get(album))
+                    .flat_map(|album| album.songs.iter().copied())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn song_at(&self, id: &str) -> Option<usize> {
@@ -734,6 +799,39 @@ fn browse(catalogue: &Catalogue, method: &str, params: &Params) -> Response {
                 .map(|(name, count)| json!({ "value": name, "songCount": count, "albumCount": 0 }))
                 .collect();
             ok(params, json!({ "genres": { "genre": list } }))
+        }
+        "getSimilarSongs" | "getSimilarSongs2" => {
+            // A song's, an album's or an artist's (getSimilarSongs2's id is an artist's): the songs
+            // nearest them by jackbird's own likeness, the seeds first, at most three of one
+            // artist, as the interfaces' "More like this" (2e).
+            let seeds = catalogue.songs_of(id);
+            if seeds.is_empty() {
+                return failed(params, 70, "Not found");
+            }
+            let count = params.number("count", 50).clamp(1, 500);
+            let likeness = catalogue.likeness();
+            let found: Vec<usize> = match seeds.as_slice() {
+                [seed] => std::iter::once(*seed)
+                    .chain(
+                        likeness
+                            .nearest_varied(*seed, count - 1, SIMILAR_PER_ARTIST)
+                            .into_iter()
+                            .map(|(at, _)| at),
+                    )
+                    .collect(),
+                many => likeness
+                    .nearest_any(many, count, SIMILAR_PER_ARTIST)
+                    .into_iter()
+                    .map(|(at, _)| at)
+                    .collect(),
+            };
+            let songs: Vec<Value> = found.into_iter().map(|at| catalogue.song_json(at)).collect();
+            let key = if method == "getSimilarSongs" {
+                "similarSongs"
+            } else {
+                "similarSongs2"
+            };
+            ok(params, json!({ key: { "song": songs } }))
         }
         "search3" | "search2" => search(catalogue, method, params),
         _ => failed(params, 0, "This method is not part of jackbird's OpenSubsonic"),

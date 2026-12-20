@@ -2362,6 +2362,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "jackbird-alike"
+version = "0.1.0"
+
+[[package]]
 name = "jackbird-analysis"
 version = "0.1.0"
 dependencies = [
@@ -2496,6 +2500,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "if-addrs",
+ "jackbird-alike",
  "jackbird-analysis",
  "jackbird-api",
  "jackbird-core",
@@ -2563,6 +2568,8 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_properties",
+ "jackbird-alike",
+ "jackbird-id3",
  "jackbird-pattern",
  "serde",
  "serde_json",

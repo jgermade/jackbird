@@ -304,6 +304,29 @@ class Found extends StatelessWidget {
     final lines = <Widget Function()>[
       if (typed && found.total == 0 && found.artists.isEmpty && found.albums.isEmpty && found.suggestions.isEmpty)
         () => note(words('search.none')),
+      // A search with a filter, not kept yet: kept as a smart list (2d).
+      if (found.canSave)
+        () => Padding(
+          padding: EdgeInsets.fromLTRB(
+            context.rem(DeckRem.space3),
+            context.rem(DeckRem.space2),
+            context.rem(DeckRem.space3),
+            0,
+          ),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: DeckKey(
+              key: const ValueKey('save-smart-list'),
+              label: words('search.saveSmart'),
+              size: KeySize.sm,
+              onPressed: () => model.send(const engine.LibraryIntent.saveSmartList()),
+              child: Text(
+                words('search.saveSmart').toUpperCase(),
+                style: DeckText.label(context, color: tone.fg),
+              ),
+            ),
+          ),
+        ),
       if (found.suggestions.isNotEmpty) ...[
         () => head('search.filters'),
         for (final one in found.suggestions)

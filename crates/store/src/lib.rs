@@ -37,6 +37,7 @@ use sha2::{Digest, Sha256};
 mod analysed;
 mod convention;
 mod flatten;
+mod keyed;
 mod names;
 mod own;
 mod safety;
@@ -117,6 +118,14 @@ pub struct FieldsJson {
     /// Beats per minute.
     #[serde(default)]
     pub bpm: String,
+    /// The musical key, as the file's tags write it (`Am`, `8A`): read since 2026-12-20
+    /// (RECORD/2026-12-15.song-classification.WIP.md, 2e), filled once for the songs before
+    /// (`keys_and_styles`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    /// The styles, several joined by `; `: read since 2026-12-20, as the key.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub style: String,
     /// An id (MusicBrainz', Discogs', jackbird's own: `jackbird_tags::Field`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mb_album_id: String,
@@ -156,6 +165,8 @@ impl From<&Fields> for FieldsJson {
             comment: fields.comment.clone(),
             lyrics: fields.lyrics.clone(),
             bpm: fields.bpm.clone(),
+            key: fields.key.clone(),
+            style: fields.style.clone(),
             mb_album_id: fields.mb_album_id.clone(),
             mb_release_group_id: fields.mb_release_group_id.clone(),
             mb_album_artist_id: fields.mb_album_artist_id.clone(),
@@ -183,6 +194,8 @@ impl From<&FieldsJson> for Fields {
             comment: fields.comment.clone(),
             lyrics: fields.lyrics.clone(),
             bpm: fields.bpm.clone(),
+            key: fields.key.clone(),
+            style: fields.style.clone(),
             mb_album_id: fields.mb_album_id.clone(),
             mb_release_group_id: fields.mb_release_group_id.clone(),
             mb_album_artist_id: fields.mb_album_artist_id.clone(),
@@ -190,7 +203,7 @@ impl From<&FieldsJson> for Fields {
             mb_recording_id: fields.mb_recording_id.clone(),
             discogs_release_id: fields.discogs_release_id.clone(),
             jackbird_track_id: fields.jackbird_track_id.clone(),
-            // Key, style and ReplayGain: not kept by the library yet (1d).
+            // ReplayGain: not kept by the library yet (1d).
             ..Fields::default()
         }
     }
@@ -344,6 +357,9 @@ impl Layer {
             comment: pick(&self.comment, &file.comment),
             lyrics: pick(&self.lyrics, &file.lyrics),
             bpm: pick(&self.bpm, &file.bpm),
+            // The family's layer does not edit them yet: the file's.
+            key: file.key.clone(),
+            style: file.style.clone(),
             mb_album_id: pick(&self.mb_album_id, &file.mb_album_id),
             mb_release_group_id: pick(&self.mb_release_group_id, &file.mb_release_group_id),
             mb_album_artist_id: pick(&self.mb_album_artist_id, &file.mb_album_artist_id),

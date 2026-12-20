@@ -298,7 +298,8 @@ export type LibraryIntent =
   | { type: "activateRoot"; root: string | null }
   | { type: "refreshRoot"; root: string }
   | { type: "rescanRoot"; root: string }
-  | { type: "closeRoot"; root: string }
+  | { type: "closeRoot"; root: string; sure?: boolean }
+  | { type: "answerClose"; close: boolean }
   | {
       type: "artistPicture";
       root: string;
@@ -344,6 +345,8 @@ export type LibraryIntent =
   | { type: "restorePlayback"; saved?: string | null }
   | { type: "restorePreferences"; saved: Record<string, unknown> }
   | ({ type: "prefer" } & PreferencesChange)
+  /** The search kept as a smart list (2d), named as it is written. */
+  | { type: "saveSmartList" }
   | { type: "trackProgress"; key: string; at: number; length: number }
   | { type: "flushMeta"; root: string }
   | { type: "showTrack"; root: string; track: string; details?: boolean }
@@ -511,13 +514,20 @@ export type Preferences = {
   ownPlayer: boolean;
   /** A phone classifies its folders' songs only while it charges (on until turned off). */
   classifyOnlyCharging: boolean;
+  /** A radio of a server's music chooses from that server's other music open too (on until turned off). */
+  suggestShared: boolean;
   renamePattern: string;
   renameDirection: Direction;
   dropPattern: string;
   dropReadPattern: string;
   dropCompilationPattern: string;
   lookupSources: LookupSource[];
+  /** The smart lists (2d): searches kept by name, shown in every root's Lists. */
+  smartLists: SmartList[];
 };
+
+/** A smart list: a search kept by name (domain/lists.rs). */
+export type SmartList = { name: string; query: string };
 
 /** What `prefer` changes: the fields given (`showView`: one view's key on or off; the last one shown stays). */
 export type PreferencesChange = Partial<Preferences> & {
@@ -742,7 +752,7 @@ export type SearchSuggestion = {
   query: string;
   text: string;
   label: string;
-  kind: "bpm" | "key" | "genre" | "style";
+  kind: "bpm" | "key" | "genre" | "style" | "energy" | "year" | "decade";
   name: boolean;
   count?: number;
 };
@@ -755,6 +765,8 @@ export type SearchView = {
   results: SearchResult[];
   total: number;
   suggestions: SearchSuggestion[];
+  /** It can be kept as a smart list (2d): it has a filter, and no list keeps it yet. */
+  canSave: boolean;
 };
 
 /** What changed of the active root's shelf (a part left out is as it was; another root, every part). */
@@ -822,7 +834,7 @@ export type MenuFor =
   | { type: "album"; title: string; tracks: string[] }
   | {
       type: "list";
-      kind: "all" | "liked" | "playlist";
+      kind: "all" | "liked" | "playlist" | "smart";
       name: string;
       path?: string | null;
       tracks: string[];
@@ -858,6 +870,15 @@ export type MenuAct =
 export type Repeat = "off" | "all" | "one";
 
 /** The queue (library/player.rs): its `sourceLabel` empty, its name `label`. */
+/** A tab asked about before it is closed: its songs in the queue would leave it. */
+export type Closing = {
+  root: string;
+  /** How many of the queue's songs are its. */
+  songs: number;
+  /** The song playing is one of them. */
+  playing: boolean;
+};
+
 export type QueueView = {
   queue: PlaybackQueue | null;
   label: Text | null;
@@ -871,6 +892,8 @@ export type QueueView = {
   cue: string | null;
   /** Asking whether a disc played replaces the tracks queued on purpose. */
   asking: boolean;
+  /** Asking whether a tab whose songs are in the queue is closed (they would leave it). */
+  closing?: Closing | null;
   /** Where the current track comes back to after a reload, until it is loaded there. */
   resume: Resume | null;
   /** How one song follows another, as every player is told. */
@@ -1095,6 +1118,8 @@ export type MySettings = {
   theme: "light" | "dark" | null;
   language: string | null;
   mine: boolean;
+  /** One's smart lists as the service keeps them; none until kept there. */
+  smartLists?: SmartList[] | null;
 };
 export type LayerSuggestion = {
   id: number;

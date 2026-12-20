@@ -396,6 +396,7 @@ fn an_upload_is_moved_in() {
 }
 
 mod flatten;
+mod keyed;
 mod names;
 mod own;
 mod safety;

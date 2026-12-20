@@ -372,7 +372,7 @@ export async function ejectIpod(path: string): Promise<void> {
   ipods.busy = true;
   library.errorMessage = null;
   try {
-    for (const root of roots) closeRoot(root.id);
+    for (const root of roots) closeRoot(root.id, true);
     const { ejectDrive } = await import("./sources/ipod");
     await ejectDrive(path);
     ipods.found = ipods.found.filter((one) => one.path !== path);
@@ -389,6 +389,6 @@ export async function ejectIpod(path: string): Promise<void> {
 /** Closes an iPod's root when it is unplugged (it is gone from the iPods found). */
 export function closeUnpluggedIpods(): void {
   for (const root of ipodRoots()) {
-    if (!ipods.found.some((one) => one.path === root.source.ipod?.path)) closeRoot(root.id);
+    if (!ipods.found.some((one) => one.path === root.source.ipod?.path)) closeRoot(root.id, true);
   }
 }

@@ -487,7 +487,7 @@ impl App {
                 let before: Vec<String> = screen.library.model.roots.iter().map(|root| root.id.clone()).collect();
                 screen.library.open(folder, root, None, true);
                 for root in before {
-                    screen.library.send(Intent::CloseRoot { root });
+                    screen.library.send(Intent::CloseRoot { root, sure: true });
                 }
                 self.details = false;
             }

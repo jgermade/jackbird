@@ -33,6 +33,10 @@ const ICONS: Record<string, string> = {
   playlist: "M6 12.5V3.5l6-1.5v3M4.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M12.5 9v5M10 11.5h5",
   album: "M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5zM8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
   artist: "M8 2.75a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
+  /** "Start radio" (2c): a mast and its waves. */
+  radio: "M8 8v6M8 8a.75.75 0 1 0 0-.01M5.5 5.5a3.5 3.5 0 0 0 0 5M10.5 5.5a3.5 3.5 0 0 1 0 5M3.25 3.25a6.5 6.5 0 0 0 0 9.5M12.75 3.25a6.5 6.5 0 0 1 0 9.5",
+  /** "More like this" (RECORD/2026-12-15.song-classification.WIP.md, 2b): ≈, alike. */
+  alike: "M2.5 6.25c1.75-1.75 3.75-1.75 5.5 0s3.75 1.75 5.5 0M2.5 10.25c1.75-1.75 3.75-1.75 5.5 0s3.75 1.75 5.5 0",
   show: "M1.75 4.25v8.5h12.5v-7H7.5L6 4.25z",
   favourite: "M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z",
   edit: "M9.6 2.9 13.1 6.4 5.85 13.65H2.35v-3.5L9.6 2.9zM8.35 4.15l3.5 3.5",
@@ -43,6 +47,7 @@ const ICONS: Record<string, string> = {
   remove: "M2.5 4.5h11M6 4.5V2.75h4V4.5M4 4.5l.75 9h6.5l.75-9",
   details: "M3.5 1.75h9v12.5h-9zM5.75 5.25h4.5M5.75 8h4.5M5.75 10.75h3",
   delete: "M2.5 4.5h11M6 4.5V2.75h4V4.5M4 4.5l.75 9h6.5l.75-9",
+  deleteSmart: "M2.5 4.5h11M6 4.5V2.75h4V4.5M4 4.5l.75 9h6.5l.75-9",
   up: "M8 13V3M4 7l4-4 4 4",
   down: "M8 3v10M4 9l4 4 4-4",
   out: "M2.5 4h11M2.5 8h11M2.5 12h5M10 12.25h4.5",
@@ -53,7 +58,7 @@ const ICONS: Record<string, string> = {
 };
 
 /** Pairs that share a row, side by side. */
-const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "go", artist: "go", info: "file", rename: "file", up: "move", down: "move" };
+const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "go", artist: "go", info: "file", edit: "file", rename: "change", remove: "change", up: "move", down: "move" };
 
 /**
  * A menu opened (the theme's `Menu` says so before it draws its items): the engine makes them for

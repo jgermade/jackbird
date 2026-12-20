@@ -459,6 +459,30 @@ struct MySettings {
     theme: Option<String>,
     language: Option<String>,
     mine: Option<bool>,
+    /// The whole list, as the interface has it now.
+    #[serde(rename = "smartLists")]
+    smart_lists: Option<Vec<crate::people::SmartList>>,
+}
+
+/// Smart lists to keep: each named and with a search, not too long, one of each name, not too
+/// many (the first ones).
+fn kept_smart_lists(lists: Vec<crate::people::SmartList>) -> Vec<crate::people::SmartList> {
+    use crate::people::{SMART_LISTS, SMART_TEXT, SmartList};
+    let mut kept: Vec<SmartList> = Vec::new();
+    for list in lists {
+        let (name, query) = (list.name.trim(), list.query.trim());
+        let fits = |text: &str| !text.is_empty() && text.chars().count() <= SMART_TEXT;
+        if fits(name) && fits(query) && !kept.iter().any(|one| one.name == name) {
+            kept.push(SmartList {
+                name: name.to_owned(),
+                query: query.to_owned(),
+            });
+        }
+        if kept.len() == SMART_LISTS {
+            break;
+        }
+    }
+    kept
 }
 
 /// Changes one's settings (F3): what is not given stays.
@@ -476,6 +500,9 @@ async fn set_my_settings(
     }
     if let Some(mine) = body.mine {
         settings.mine = mine;
+    }
+    if let Some(lists) = body.smart_lists {
+        settings.smart_lists = Some(kept_smart_lists(lists));
     }
     service.store.set_settings(person.id, &settings).map_err(refused)?;
     Ok(Json(settings))

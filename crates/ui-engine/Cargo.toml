@@ -10,6 +10,10 @@ license.workspace = true
 [dependencies]
 # Naming patterns: `%a | b%` and `( )` groups, shared with the library's convention (crates/store).
 jackbird-pattern = { path = "../pattern" }
+# How alike songs are (phase 2 of RECORD/2026-12-15.song-classification.WIP.md), shared with the service.
+jackbird-alike = { path = "../alike" }
+# ID3v1's numbered genres named (`(9)`: Metal), for the likeness of songs and the `genre:` filter.
+jackbird-id3 = { path = "../id3" }
 # CLDR's collation for the native hosts (feature `icu`, on by default); the wasm engine leaves it out
 # and sorts with the page's own `Intl.Collator` (RECORD/2026-12-03.jackbird-rust-ui-engine.WIP.md, P1).
 icu_collator = { version = "2", default-features = false, features = ["compiled_data"], optional = true }

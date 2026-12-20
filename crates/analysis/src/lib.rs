@@ -24,6 +24,7 @@ pub mod mirror;
 #[cfg(feature = "folder")]
 pub mod pass;
 mod spectrum;
+pub mod summary;
 mod tempo;
 
 use decimate::Decimator;

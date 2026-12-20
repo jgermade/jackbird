@@ -5,7 +5,7 @@
 //! is dropped when a patch says they changed, or a module records a change).
 
 use super::{Library, Patch, Root};
-use crate::domain::filters::{parse_query, passes};
+use crate::domain::filters::{parse_query, passes, rank_energy};
 use crate::domain::format::format_duration;
 use crate::domain::formats::{codec_family, codec_label};
 use crate::domain::search::{Indexed, Searchable, query_words, rank_indexed, search_index};
@@ -89,6 +89,9 @@ pub struct SearchView {
     /// begins (domain/suggest.rs).
     #[serde(default)]
     pub suggestions: Vec<SearchSuggestion>,
+    /// It can be kept as a smart list (2d): it has a filter, and no list keeps it yet.
+    #[serde(default)]
+    pub can_save: bool,
 }
 
 /// A thing searched, folded once (what it is, by its place beside it).
@@ -239,7 +242,7 @@ impl Library {
     /// What the query finds in the active root, its index made (or kept) first.
     fn search_view(&mut self) -> SearchView {
         let query = self.query.clone();
-        // `bpm:`, `key:`, `genre:`, `style:` (domain/filters.rs): the songs that are so; the rest,
+        // `bpm:`, `key:`, `genre:`, `style:`, `energy:`, `year:`, `decade:` (domain/filters.rs): the songs that are so; the rest,
         // words. One being written at the end is not searched yet, but suggested.
         let parsed = parse_query(searched_part(&query));
         let words = query_words(&parsed.words);
@@ -267,7 +270,8 @@ impl Library {
         let (Some(root), Some(index)) = (self.root(&id), self.indexes.get(&id)) else {
             return SearchView::default();
         };
-        let filters = &parsed.filters;
+        // `energy:` in thirds of this root's songs.
+        let filters = &rank_energy(parsed.filters.clone(), &root.tracks);
         let keep = |at: usize| filters.is_empty() || passes(&root.tracks[at], filters);
         let (songs, total) = ranked(index.songs.iter(), &words, keep, SEARCH_LIMIT);
         // Artists and albums for words alone: a filter is the songs'.
@@ -286,6 +290,7 @@ impl Library {
             albums: groups(&index.albums),
             results: songs.into_iter().map(|at| result_of(&root.tracks[at])).collect(),
             total: total as u32,
+            can_save: self.can_save_smart(&query),
             query,
             suggestions: suggested,
         }

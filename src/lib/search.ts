@@ -36,12 +36,18 @@ export function setQuery(query: string): void {
   act({ type: "search", query });
 }
 
+/** The search kept as a smart list (RECORD/2026-12-15.song-classification.WIP.md, 2d): the engine names it, keeps it with the preferences and says so. */
+export function saveSmartList(): void {
+  act({ type: "saveSmartList" });
+}
+
 type Found = {
   artists: SearchGroup[];
   albums: SearchGroup[];
   results: SearchResult[];
   total: number;
   suggestions: SearchSuggestion[];
+  canSave: boolean;
 };
 const NOTHING: Found = {
   artists: [],
@@ -49,6 +55,7 @@ const NOTHING: Found = {
   results: [],
   total: 0,
   suggestions: [],
+  canSave: false,
 };
 
 /** What the query finds in the open tab: a few artists and albums, the first songs, and how many songs in all. */

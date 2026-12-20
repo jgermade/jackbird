@@ -55,6 +55,7 @@ class LibraryModel extends ChangeNotifier {
     results: const [],
     total: 0,
     suggestions: const [],
+    canSave: false,
   );
 
   /// A query the search's field takes (a suggestion chosen under it): set, then emptied by it.

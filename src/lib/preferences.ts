@@ -94,7 +94,9 @@ export const preferences = $reactive({
   /** The mini player opened by itself when the tab is left while playing (lib/compact.ts): on until turned off. */
   autoMini: readStored(STORAGE_KEYS.autoMini) !== "off",
   /** A phone classifies its folders' songs only while it charges (lib/charging.ts): on until turned off. */
-  classifyOnlyCharging: readStored(STORAGE_KEYS.classifyOnlyCharging) !== "off"
+  classifyOnlyCharging: readStored(STORAGE_KEYS.classifyOnlyCharging) !== "off",
+  /** A radio of a server's music chooses from that server's other music open too: on until turned off. */
+  suggestShared: readStored(STORAGE_KEYS.suggestShared) !== "off"
 });
 
 function apply(): void {
@@ -156,13 +158,26 @@ export function preferencesKept(): Record<string, unknown> {
     bitPerfect: readStored(STORAGE_KEYS.phoneBitPerfect) === "on",
     ownPlayer: readStored(STORAGE_KEYS.phoneOwnPlayer) === "on",
     classifyOnlyCharging: readStored(STORAGE_KEYS.classifyOnlyCharging) !== "off",
+    suggestShared: readStored(STORAGE_KEYS.suggestShared) !== "off",
     renamePattern: readStored(STORAGE_KEYS.renamePattern),
     renameDirection: readStored(STORAGE_KEYS.renameDirection),
     dropPattern: readStored(STORAGE_KEYS.dropPattern),
     dropReadPattern: readStored(STORAGE_KEYS.dropReadPattern),
     dropCompilationPattern: readStored(STORAGE_KEYS.dropCompilationPattern),
-    lookupSources: readStored(STORAGE_KEYS.lookupSources)
+    lookupSources: readStored(STORAGE_KEYS.lookupSources),
+    smartLists: storedJson(STORAGE_KEYS.smartLists)
   };
+}
+
+/** A JSON value kept under `key`; none when there is none, or it is not JSON (the engine reads it leniently). */
+function storedJson(key: string): unknown {
+  const text = readStored(key);
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Keeps `value` under `key` ("" forgets it), unless it is kept already. */
@@ -187,6 +202,7 @@ export function followPreferences(sent: Preferences): void {
   preferences.peakFall = sent.peakFall;
   preferences.autoMini = sent.autoMini;
   preferences.classifyOnlyCharging = sent.classifyOnlyCharging;
+  preferences.suggestShared = sent.suggestShared;
   preferences.transition = sent.transition;
   preferences.crossfadeSeconds = sent.crossfadeSeconds;
   if (isEmbed) return;
@@ -209,12 +225,14 @@ export function followPreferences(sent: Preferences): void {
   keep(STORAGE_KEYS.phoneBitPerfect, sent.bitPerfect ? "on" : "");
   keep(STORAGE_KEYS.phoneOwnPlayer, sent.ownPlayer ? "on" : "");
   keep(STORAGE_KEYS.classifyOnlyCharging, sent.classifyOnlyCharging ? "" : "off");
+  keep(STORAGE_KEYS.suggestShared, sent.suggestShared ? "" : "off");
   keep(STORAGE_KEYS.renamePattern, sent.renamePattern);
   keep(STORAGE_KEYS.renameDirection, sent.renameDirection);
   keep(STORAGE_KEYS.dropPattern, sent.dropPattern);
   keep(STORAGE_KEYS.dropReadPattern, sent.dropReadPattern);
   keep(STORAGE_KEYS.dropCompilationPattern, sent.dropCompilationPattern);
   keep(STORAGE_KEYS.lookupSources, sent.lookupSources.join(","));
+  keep(STORAGE_KEYS.smartLists, sent.smartLists?.length ? JSON.stringify(sent.smartLists) : "");
 }
 
 /** Deck's look, or Colibrí's. */
@@ -269,6 +287,11 @@ export function setAutoMini(on: boolean): void {
 export function setClassifyOnlyCharging(on: boolean): void {
   preferences.classifyOnlyCharging = on;
   prefer({ classifyOnlyCharging: on });
+}
+
+export function setSuggestShared(on: boolean): void {
+  preferences.suggestShared = on;
+  prefer({ suggestShared: on });
 }
 
 /** Shows a view's key in the library's head, or hides it; the last one shown stays. */

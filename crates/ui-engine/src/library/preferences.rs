@@ -16,10 +16,11 @@
 
 use super::lookup::SOURCES;
 use super::rename::Direction;
-use super::{Library, player::Sound};
+use super::{Library, Request, player::Sound};
 use crate::domain::drop::{
     DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, current_drop_pattern,
 };
+use crate::domain::lists::SmartList;
 use crate::domain::lookup::LookupSource;
 use crate::domain::output::OutputKind;
 use crate::domain::rename::RENAME_PRESETS;
@@ -112,6 +113,9 @@ pub struct Preferences {
     /// A phone classifies its folders' songs only while it charges (on until turned off;
     /// RECORD/2026-12-15.song-classification.WIP.md, 1d): the analysis keeps its cores busy.
     pub classify_only_charging: bool,
+    /// A radio from a server's music chooses from the other music of that server open in tabs too
+    /// (someone's shared with one, one's own): on until turned off (the owner, 2026-12-20).
+    pub suggest_shared: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -124,6 +128,8 @@ pub struct Preferences {
     pub drop_compilation_pattern: String,
     /// Where the album lookup looks (one at least).
     pub lookup_sources: Vec<LookupSource>,
+    /// The smart lists (2d): searches kept by name, shown in every root's Lists.
+    pub smart_lists: Vec<SmartList>,
 }
 
 impl Default for Preferences {
@@ -147,12 +153,14 @@ impl Default for Preferences {
             bit_perfect: false,
             own_player: false,
             classify_only_charging: true,
+            suggest_shared: true,
             rename_pattern: RENAME_PRESETS[0].into(),
             rename_direction: Direction::default(),
             drop_pattern: DEFAULT_DROP_PATTERN.into(),
             drop_read_pattern: DEFAULT_READ_PATTERN.into(),
             drop_compilation_pattern: DEFAULT_COMPILATION_PATTERN.into(),
             lookup_sources: SOURCES.to_vec(),
+            smart_lists: Vec::new(),
         }
     }
 }
@@ -210,6 +218,8 @@ pub struct PreferencesChange {
     pub own_player: Option<bool>,
     /// A phone classifies only while it charges.
     pub classify_only_charging: Option<bool>,
+    /// A radio chooses from the server's other music open too.
+    pub suggest_shared: Option<bool>,
     /// The rename tab's pattern.
     pub rename_pattern: Option<String>,
     /// The rename tab's way.
@@ -258,6 +268,24 @@ fn text(saved: &Value, key: &str) -> Option<String> {
         .map(Into::into)
 }
 
+/// The smart lists kept: each one understood with a name and a query, once by name.
+fn smart_lists_of(value: Option<&Value>) -> Vec<SmartList> {
+    let mut lists: Vec<SmartList> = Vec::new();
+    for one in value.and_then(Value::as_array).into_iter().flatten() {
+        let Ok(list) = serde_json::from_value::<SmartList>(one.clone()) else {
+            continue;
+        };
+        let (name, query) = (list.name.trim(), list.query.trim());
+        if !name.is_empty() && !query.is_empty() && !lists.iter().any(|kept| kept.name == name) {
+            lists.push(SmartList {
+                name: name.into(),
+                query: query.into(),
+            });
+        }
+    }
+    lists
+}
+
 /// The preferences an interface kept (an object of the fields, as `preferences` sends them), read
 /// leniently: each field not there, or not understood, takes its default.
 pub fn preferences_of(saved: &Value) -> Preferences {
@@ -283,6 +311,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         bit_perfect: field(saved, "bitPerfect").unwrap_or(default.bit_perfect),
         own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
         classify_only_charging: field(saved, "classifyOnlyCharging").unwrap_or(default.classify_only_charging),
+        suggest_shared: field(saved, "suggestShared").unwrap_or(default.suggest_shared),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
         drop_pattern: text(saved, "dropPattern")
@@ -291,6 +320,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         drop_read_pattern: text(saved, "dropReadPattern").unwrap_or(default.drop_read_pattern),
         drop_compilation_pattern: text(saved, "dropCompilationPattern").unwrap_or(default.drop_compilation_pattern),
         lookup_sources: known_list(saved.get("lookupSources"), &SOURCES).unwrap_or(default.lookup_sources),
+        smart_lists: smart_lists_of(saved.get("smartLists")),
     }
 }
 
@@ -318,6 +348,7 @@ impl Preferences {
             bit_perfect,
             own_player,
             classify_only_charging,
+            suggest_shared,
             rename_pattern,
             rename_direction,
             drop_pattern,
@@ -390,6 +421,9 @@ impl Preferences {
         if let Some(on) = classify_only_charging {
             self.classify_only_charging = on;
         }
+        if let Some(on) = suggest_shared {
+            self.suggest_shared = on;
+        }
         pattern(rename_pattern, &mut self.rename_pattern);
         if let Some(direction) = rename_direction {
             self.rename_direction = direction;
@@ -411,6 +445,10 @@ impl Library {
     /// The preferences an interface kept, handed over at start: from now on they are sent.
     pub(super) fn restore_preferences(&mut self, saved: &Value) {
         self.prefs.now = preferences_of(saved);
+        // One's smart lists heard from the service already: theirs, not the device's.
+        if let Some(lists) = self.kept_smart_lists() {
+            self.prefs.now.smart_lists = lists;
+        }
         self.prefs.restored = true;
         self.apply_preferences();
     }
@@ -448,6 +486,43 @@ impl Library {
         self.drops.compilation_pattern = now.drop_compilation_pattern.clone();
         self.lookup.sources = now.lookup_sources.clone();
         self.shelf_dirty = true;
+    }
+
+    /// The search kept as a smart list (2d), named as it is written, when it has a filter and is
+    /// not kept already; said in a toast.
+    pub(super) fn save_smart_list(&mut self, requests: &mut Vec<Request>) {
+        let query = self.query.trim().to_owned();
+        if !self.can_save_smart(&query) {
+            return;
+        }
+        self.prefs.now.smart_lists.push(SmartList {
+            name: query.clone(),
+            query: query.clone(),
+        });
+        self.shelf_dirty = true;
+        self.keep_smart_lists(requests);
+        self.events.push(super::Patch::Toast(
+            crate::wire::Text::new("smart.saved").with("name", &query),
+        ));
+    }
+
+    /// Whether a search can be kept as a smart list: it has a filter, and no list keeps it.
+    pub(super) fn can_save_smart(&self, query: &str) -> bool {
+        let query = query.trim();
+        !crate::domain::filters::parse_query(query).filters.is_empty()
+            && !self
+                .prefs
+                .now
+                .smart_lists
+                .iter()
+                .any(|list| list.query == query || list.name == query)
+    }
+
+    /// A smart list forgotten.
+    pub(super) fn delete_smart_list(&mut self, name: &str, requests: &mut Vec<Request>) {
+        self.prefs.now.smart_lists.retain(|list| list.name != name);
+        self.shelf_dirty = true;
+        self.keep_smart_lists(requests);
     }
 
     /// The preferences to send: once restored.
