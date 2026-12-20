@@ -1,8 +1,9 @@
 //! The radio's choices (RECORD/2026-12-15.song-classification.WIP.md, 2c): the songs that follow
 //! a queue, near its last songs and its seed, never one heard lately, the same artist or album too
-//! soon, or one the person skipped. Pure: the chance is given.
+//! soon, or one the person skipped. Pure: the chance is given. Its songs may be of several roots
+//! (a server's music open in several tabs): each is known by the key the caller gives it.
 
-use crate::domain::alike::library_of;
+use crate::domain::alike::library_of_refs;
 use crate::domain::search::fold_text;
 use crate::domain::types::Track;
 use jackbird_alike::Library;
@@ -40,12 +41,12 @@ const SKIPPED_COST: f64 = 0.15;
 /// The most seeds compared (an artist's whole work is a seed too).
 const SEEDS_COMPARED: usize = 20;
 
-/// What a radio goes on from: its seed's songs and the songs skipped, by id.
+/// What a radio goes on from: its seed's songs and the songs skipped, by their keys.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RadioFrom<'a> {
     /// The seed's songs.
     pub seeds: &'a [String],
-    /// The queue's songs of the radio's root, in order: the last ones are what it follows.
+    /// The queue's songs, in order: the last ones are what it follows.
     pub queue: &'a [String],
     /// The songs skipped.
     pub skipped: &'a [String],
@@ -60,18 +61,20 @@ fn album_of(track: &Track) -> Option<String> {
     (!album.is_empty()).then(|| format!("{}\u{1}{album}", artist_of(track)))
 }
 
-/// The next `count` songs of a radio, by id, in the order they play; fewer when the root has no
-/// more to give.
-pub fn radio_next(tracks: &[Track], from: &RadioFrom, count: usize, chance: &mut dyn FnMut() -> f64) -> Vec<String> {
-    if tracks.is_empty() || count == 0 {
+/// The next `count` songs of a radio among `tracks`, each known by its key in `keys` (the same
+/// order), as their keys, in the order they play; fewer when there are no more to give.
+pub fn radio_next(
+    tracks: &[&Track],
+    keys: &[String],
+    from: &RadioFrom,
+    count: usize,
+    chance: &mut dyn FnMut() -> f64,
+) -> Vec<String> {
+    if tracks.is_empty() || count == 0 || keys.len() != tracks.len() {
         return Vec::new();
     }
-    let library = library_of(tracks);
-    let at: HashMap<&str, usize> = tracks
-        .iter()
-        .enumerate()
-        .map(|(n, track)| (track.id.as_str(), n))
-        .collect();
+    let library = library_of_refs(tracks);
+    let at: HashMap<&str, usize> = keys.iter().enumerate().map(|(n, key)| (key.as_str(), n)).collect();
     let places = |ids: &[String]| -> Vec<usize> { ids.iter().filter_map(|id| at.get(id.as_str()).copied()).collect() };
     let seeds: Vec<usize> = places(from.seeds).into_iter().take(SEEDS_COMPARED).collect();
     let skipped = places(from.skipped);
@@ -82,7 +85,7 @@ pub fn radio_next(tracks: &[Track], from: &RadioFrom, count: usize, chance: &mut
             break;
         };
         queue.push(next);
-        chosen.push(tracks[next].id.clone());
+        chosen.push(keys[next].clone());
     }
     chosen
 }
@@ -90,7 +93,7 @@ pub fn radio_next(tracks: &[Track], from: &RadioFrom, count: usize, chance: &mut
 /// One song: by the rules, or, none passing them (a small root), by the rules on songs heard
 /// lately and skipped alone.
 fn pick(
-    tracks: &[Track],
+    tracks: &[&Track],
     library: &Library,
     seeds: &[usize],
     queue: &[usize],
@@ -102,19 +105,19 @@ fn pick(
         .iter()
         .rev()
         .take(ARTIST_GAP - 1)
-        .map(|at| artist_of(&tracks[*at]))
+        .map(|at| artist_of(tracks[*at]))
         .filter(|artist| !artist.is_empty())
         .collect();
     let albums: HashSet<String> = queue
         .iter()
         .rev()
         .take(ALBUM_GAP - 1)
-        .filter_map(|at| album_of(&tracks[*at]))
+        .filter_map(|at| album_of(tracks[*at]))
         .collect();
     let last: Vec<usize> = queue.iter().rev().take(LAST_WEIGHTS.len()).copied().collect();
     let open = |at: usize| !heard.contains(&at) && !skipped.contains(&at);
     let spaced = |at: usize| {
-        let track = &tracks[at];
+        let track = tracks[at];
         !artists.contains(&artist_of(track)) && album_of(track).is_none_or(|album| !albums.contains(&album))
     };
     let mut scored: Vec<(usize, f64)> = (0..tracks.len())
@@ -188,6 +191,13 @@ mod tests {
         }
     }
 
+    /// The radio over one root's songs, each known by its id.
+    fn next_of(tracks: &[Track], from: &RadioFrom, count: usize, chance: &mut dyn FnMut() -> f64) -> Vec<String> {
+        let refs: Vec<&Track> = tracks.iter().collect();
+        let keys: Vec<String> = tracks.iter().map(|track| track.id.clone()).collect();
+        radio_next(&refs, &keys, from, count, chance)
+    }
+
     fn ids(list: &[&str]) -> Vec<String> {
         list.iter().map(|id| id.to_string()).collect()
     }
@@ -212,7 +222,7 @@ mod tests {
             skipped: &[],
         };
         let mut chance = || 0.0;
-        let next = radio_next(&tracks, &from, 6, &mut chance);
+        let next = next_of(&tracks, &from, 6, &mut chance);
         assert_eq!(next.len(), 6);
         assert!(next.iter().all(|id| id.starts_with('h')), "{next:?}");
         assert!(
@@ -244,7 +254,7 @@ mod tests {
             queue: &seeds,
             skipped: &skipped,
         };
-        let next = radio_next(&tracks, &from, 5, &mut || 0.5);
+        let next = next_of(&tracks, &from, 5, &mut || 0.5);
         assert_eq!(next, ids(&["c"]));
     }
 
@@ -260,7 +270,7 @@ mod tests {
         // Across the chance, the house songs nearly always (the rock ones weigh next to nothing),
         // and not always the same one.
         let picks: Vec<String> = (0..100)
-            .map(|n| radio_next(&tracks, &from, 1, &mut || f64::from(n) / 100.0).remove(0))
+            .map(|n| next_of(&tracks, &from, 1, &mut || f64::from(n) / 100.0).remove(0))
             .collect();
         let house = picks.iter().filter(|id| id.starts_with('h')).count();
         assert!(house >= 95, "{picks:?}");

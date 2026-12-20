@@ -358,6 +358,7 @@ Preferences preferences({
   songsInViews: false,
   articlesLast: true,
   classifyOnlyCharging: true,
+  suggestShared: true,
   spectrumLook: spectrumLook,
   peakFall: peakFall,
   autoMini: true,

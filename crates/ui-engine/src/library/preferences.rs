@@ -113,6 +113,9 @@ pub struct Preferences {
     /// A phone classifies its folders' songs only while it charges (on until turned off;
     /// RECORD/2026-12-15.song-classification.WIP.md, 1d): the analysis keeps its cores busy.
     pub classify_only_charging: bool,
+    /// A radio from a server's music chooses from the other music of that server open in tabs too
+    /// (someone's shared with one, one's own): on until turned off (the owner, 2026-12-20).
+    pub suggest_shared: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -150,6 +153,7 @@ impl Default for Preferences {
             bit_perfect: false,
             own_player: false,
             classify_only_charging: true,
+            suggest_shared: true,
             rename_pattern: RENAME_PRESETS[0].into(),
             rename_direction: Direction::default(),
             drop_pattern: DEFAULT_DROP_PATTERN.into(),
@@ -214,6 +218,8 @@ pub struct PreferencesChange {
     pub own_player: Option<bool>,
     /// A phone classifies only while it charges.
     pub classify_only_charging: Option<bool>,
+    /// A radio chooses from the server's other music open too.
+    pub suggest_shared: Option<bool>,
     /// The rename tab's pattern.
     pub rename_pattern: Option<String>,
     /// The rename tab's way.
@@ -305,6 +311,7 @@ pub fn preferences_of(saved: &Value) -> Preferences {
         bit_perfect: field(saved, "bitPerfect").unwrap_or(default.bit_perfect),
         own_player: field(saved, "ownPlayer").unwrap_or(default.own_player),
         classify_only_charging: field(saved, "classifyOnlyCharging").unwrap_or(default.classify_only_charging),
+        suggest_shared: field(saved, "suggestShared").unwrap_or(default.suggest_shared),
         rename_pattern: text(saved, "renamePattern").unwrap_or(default.rename_pattern),
         rename_direction: field(saved, "renameDirection").unwrap_or(default.rename_direction),
         drop_pattern: text(saved, "dropPattern")
@@ -341,6 +348,7 @@ impl Preferences {
             bit_perfect,
             own_player,
             classify_only_charging,
+            suggest_shared,
             rename_pattern,
             rename_direction,
             drop_pattern,
@@ -412,6 +420,9 @@ impl Preferences {
         }
         if let Some(on) = classify_only_charging {
             self.classify_only_charging = on;
+        }
+        if let Some(on) = suggest_shared {
+            self.suggest_shared = on;
         }
         pattern(rename_pattern, &mut self.rename_pattern);
         if let Some(direction) = rename_direction {

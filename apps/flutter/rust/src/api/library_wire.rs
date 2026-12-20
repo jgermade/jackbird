@@ -50,6 +50,7 @@ pub use jackbird_ui_engine::library::Candidate;
 pub use jackbird_ui_engine::library::Caps;
 pub use jackbird_ui_engine::library::Change;
 pub use jackbird_ui_engine::library::ChosenView;
+pub use jackbird_ui_engine::library::Closing;
 pub use jackbird_ui_engine::library::CopyTab;
 pub use jackbird_ui_engine::library::CopyView;
 pub use jackbird_ui_engine::library::CoverState;
@@ -1444,10 +1445,23 @@ pub struct _QueueView {
     pub cue: Option<String>,
     /// Asking whether a disc played replaces the tracks queued on purpose.
     pub asking: bool,
+    /// Asking whether a tab whose songs are in the queue is closed.
+    pub closing: Option<Closing>,
     /// Where the current track comes back to after a reload, until it is loaded there.
     pub resume: Option<Resume>,
     /// How one song follows another, as every player is told.
     pub sound: Sound,
+}
+
+/// A tab asked about before it is closed: its songs in the queue would leave it.
+#[frb(mirror(Closing))]
+pub struct _Closing {
+    /// The root.
+    pub root: String,
+    /// How many of the queue's songs are its.
+    pub songs: u32,
+    /// The song playing is one of them.
+    pub playing: bool,
 }
 
 /// What the interface's player is asked to do with the track it holds.
@@ -2185,6 +2199,8 @@ pub struct _Preferences {
     pub own_player: bool,
     /// A phone classifies its folders' songs only while it charges.
     pub classify_only_charging: bool,
+    /// A radio of a server's music chooses from that server's other music open too.
+    pub suggest_shared: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -2224,6 +2240,7 @@ pub struct _PreferencesChange {
     pub bit_perfect: Option<bool>,
     pub own_player: Option<bool>,
     pub classify_only_charging: Option<bool>,
+    pub suggest_shared: Option<bool>,
     pub rename_pattern: Option<String>,
     pub rename_direction: Option<Direction>,
     pub drop_pattern: Option<String>,

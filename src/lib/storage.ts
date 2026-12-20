@@ -17,6 +17,7 @@ export const STORAGE_KEYS = {
   /** An Android phone's "jackbird's own player" (crates/audio through AAudio, in place of Media3's). */
   phoneOwnPlayer: "jackbird.phoneOwnPlayer",
   classifyOnlyCharging: "jackbird.classifyOnlyCharging",
+  suggestShared: "jackbird.suggestShared",
   /** The library pane's width beside the album sheet, in rem (src/helpers/split.ts). */
   splitWidth: "jackbird.splitWidth",
   /** Colibrí's desktop asides' widths, in rem, as dragged by their edges: "sidebar,panel" (views/colibri/desktop.html). */

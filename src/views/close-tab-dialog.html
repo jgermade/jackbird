@@ -1,0 +1,38 @@
+<script :setup lang="ts">
+  // Asked before a tab whose songs are in the queue is closed (crates/ui-engine/src/library/player.rs,
+  // `closing`): closed, they leave the queue (the one playing too: the next one left plays); else
+  // it stays open. The owner, 2026-12-20: "habría que advertir si quiere cerrar una pestaña que
+  // tiene alguna canción en la cola".
+
+  const Key = await import("../../theme/default/components/key.html")
+  const Modal = await import("../../theme/default/components/modal.html")
+
+  const { t } = await import("../lib/i18n")
+  const { library } = await import("../lib/library")
+  const { queueKeys } = await import("../lib/player")
+  const { answerClose } = await import("../lib/roots")
+
+  const name = () => library.roots.find((root) => root.id === queueKeys.closing?.root)?.label ?? ""
+  const answer = (close: boolean) => {
+    const root = queueKeys.closing?.root
+    if (root) answerClose(root, close)
+  }
+</script>
+
+<div class="close-tab-dialog">
+  <Modal :open="!!queueKeys.closing" :eyebrow="t('queue.title')" :title="t('closeTab.title', { name: name() })" size="sm" :close-label="t('closeTab.keep')" @close="answer(false)">
+    <p class="text">{{ t(queueKeys.closing?.playing ? "closeTab.playing" : "closeTab.text", { count: String(queueKeys.closing?.songs ?? 0) }) }}</p>
+    <template :slot.foot>
+      <span class="keys">
+        <Key variant="ghost" @click="answer(false)">{{ t("closeTab.keep") }}</Key>
+        <Key variant="primary" @click="answer(true)">{{ t("closeTab.close") }}</Key>
+      </span>
+    </template>
+  </Modal>
+</div>
+
+<style scoped>
+  .close-tab-dialog { display: contents; }
+  .text { margin: 0; color: var(--mm-fg-muted); }
+  .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--mm-space-2); width: 100%; }
+</style>

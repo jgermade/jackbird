@@ -48,7 +48,7 @@ pub use lookup::{
 pub use menus::{MenuAct, MenuFacts, MenuFor, MenuItem, Pane};
 pub use mine::{LayerSuggestion, MineAct, MineView, MySettings, SongLayers};
 pub use people::{Backups, Change, InstanceSettings, JobState, PeopleAct, PeopleView, SmtpShown, TrashedSong};
-pub use player::{AHEAD, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
+pub use player::{AHEAD, Closing, KeptPlayback, PlayerAct, QueueView, Replace, Resume, Sound, key_of};
 pub use playlist::{PlaylistChoice, PlaylistDialogView, PlaylistMode};
 pub use preferences::{
     Density, Look, PeakFall, Preferences, PreferencesChange, ShowView, SpectrumLook, Tone, preferences_of,
@@ -174,10 +174,22 @@ pub enum Intent {
         /// The root.
         root: String,
     },
-    /// A tab closed: its neighbour becomes active.
+    /// A tab closed: its neighbour becomes active. Its songs in the queue leave it: unless `sure`,
+    /// with some there, it is not closed but asked about first (`QueueView::closing`; the owner,
+    /// 2026-12-20: "habría que advertir si quiere cerrar una pestaña que tiene alguna canción en la
+    /// cola").
     CloseRoot {
         /// The root.
         root: String,
+        /// Closed whatever its songs in the queue (the person said so, or nobody asked: a device
+        /// gone).
+        #[serde(default)]
+        sure: bool,
+    },
+    /// The answer about the tab asked about (`QueueView::closing`): closed, or left open.
+    AnswerClose {
+        /// Close it.
+        close: bool,
     },
     /// An artist's picture set (a cover's reference, as the page keeps the picture) or taken away.
     /// The interface writes `.meta/` after it ([`Intent::FlushMeta`]).
@@ -1959,6 +1971,44 @@ impl Library {
         self.request(effect, Some(wait), requests);
     }
 
+    /// A root closed: its songs out of the queue, its jobs ended, its neighbour active.
+    fn close_root(&mut self, root: String, requests: &mut Vec<Request>) {
+        let Some(index) = self.roots.iter().position(|item| item.id == root) else {
+            return;
+        };
+        if self.player.closing.as_ref() == Some(&root) {
+            self.player.closing = None;
+        }
+        self.drop_from_queue(|item| item.root_id == root);
+        self.roots.remove(index);
+        self.indexes.remove(&root);
+        self.waiting.retain(|_, wait| wait.root != root);
+        if self.active.as_deref() == Some(root.as_str()) {
+            self.active = self
+                .roots
+                .get(index)
+                .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
+                .map(|next| next.id.clone());
+        }
+        if self.save.as_ref().is_some_and(|job| job.root == root) {
+            self.save_closed();
+        }
+        if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
+            self.rename_closed();
+        }
+        if self.renamer.last.as_ref().is_some_and(|last| last.root == root) {
+            self.renamer.last = None;
+        }
+        if self.deleter.as_ref().is_some_and(|job| job.root == root) {
+            self.delete_closed();
+        }
+        if self.drops.job.as_ref().is_some_and(|job| job.root == root) {
+            self.drop_closed();
+        }
+        self.lists_closed(&root);
+        self.request(Effect::Release { root }, None, requests);
+    }
+
     fn intent(&mut self, intent: Intent, requests: &mut Vec<Request>) {
         match intent {
             Intent::AddRoot {
@@ -2040,38 +2090,23 @@ impl Library {
                     self.hydrate(&root, true, requests);
                 }
             }
-            Intent::CloseRoot { root } => {
-                let Some(index) = self.roots.iter().position(|item| item.id == root) else {
+            Intent::CloseRoot { root, sure } => {
+                if !self.roots.iter().any(|item| item.id == root) {
+                    return;
+                }
+                if !sure && self.queued_of(&root) > 0 {
+                    self.player.closing = Some(root);
+                    return;
+                }
+                self.close_root(root, requests);
+            }
+            Intent::AnswerClose { close } => {
+                let Some(root) = self.player.closing.take() else {
                     return;
                 };
-                self.drop_from_queue(|item| item.root_id == root);
-                self.roots.remove(index);
-                self.indexes.remove(&root);
-                self.waiting.retain(|_, wait| wait.root != root);
-                if self.active.as_deref() == Some(root.as_str()) {
-                    self.active = self
-                        .roots
-                        .get(index)
-                        .or_else(|| index.checked_sub(1).and_then(|before| self.roots.get(before)))
-                        .map(|next| next.id.clone());
+                if close {
+                    self.close_root(root, requests);
                 }
-                if self.save.as_ref().is_some_and(|job| job.root == root) {
-                    self.save_closed();
-                }
-                if self.renamer.job.as_ref().is_some_and(|job| job.root == root) {
-                    self.rename_closed();
-                }
-                if self.renamer.last.as_ref().is_some_and(|last| last.root == root) {
-                    self.renamer.last = None;
-                }
-                if self.deleter.as_ref().is_some_and(|job| job.root == root) {
-                    self.delete_closed();
-                }
-                if self.drops.job.as_ref().is_some_and(|job| job.root == root) {
-                    self.drop_closed();
-                }
-                self.lists_closed(&root);
-                self.request(Effect::Release { root }, None, requests);
             }
             Intent::ArtistPicture { root, artist, picture } => self.artist_picture(&root, &artist, picture),
             Intent::TracksGone { root, tracks } => self.tracks_gone(&root, &tracks),

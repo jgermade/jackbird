@@ -7,7 +7,7 @@
 //! itself. Moved from `src/lib/player.ts`.
 
 use super::shelf::{How, ToPlay};
-use super::{Library, Patch, Request};
+use super::{Library, Patch, Request, Root};
 use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_index, shuffled_order, upcoming};
 use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
@@ -21,7 +21,7 @@ use crate::domain::transition::{CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transitio
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// How many of the tracks after the current one the view lists, in the order they play (a phone's
 /// player is handed that many ahead).
@@ -54,10 +54,25 @@ pub struct QueueView {
     pub cue: Option<String>,
     /// Asking whether a disc played replaces the tracks queued on purpose.
     pub asking: bool,
+    /// Asking whether a tab whose songs are in the queue is closed (they would leave it).
+    #[serde(default)]
+    pub closing: Option<Closing>,
     /// Where the current track comes back to after a reload, until it is loaded there.
     pub resume: Option<Resume>,
     /// How one song follows another, as every player is told.
     pub sound: Sound,
+}
+
+/// A tab asked about before it is closed: its songs in the queue would leave it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Closing {
+    /// The root.
+    pub root: String,
+    /// How many of the queue's songs are its.
+    pub songs: u32,
+    /// The song playing is one of them.
+    pub playing: bool,
 }
 
 /// How one song follows another (Preferences › Sound), as every player is told.
@@ -158,16 +173,18 @@ struct Disc {
 }
 
 /// A radio (RECORD/2026-12-15.song-classification.WIP.md, 2c): the queue goes on by itself with
-/// songs of its root near its last ones and its seed's. It ends when something else plays; it is
-/// kept with the queue across a reload.
+/// songs of its root near its last ones and its seed's (and, its root a server's music and
+/// `suggest_shared` on, of that server's other music open in tabs: one's own, someone's shared).
+/// It ends when something else plays; it is kept with the queue across a reload.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Radio {
-    /// The root it chooses from.
+    /// The root it started from (it chooses from it, and from the music beside it).
     pub root: String,
     /// Its seed's songs.
     pub seeds: Vec<String>,
-    /// The songs the person skipped (Next before half of them): not chosen again in this radio.
+    /// The songs the person skipped (Next before half of them), by queue key (`root:track`): not
+    /// chosen again in this radio.
     #[serde(default)]
     pub skipped: Vec<String>,
 }
@@ -183,6 +200,8 @@ pub(super) struct Player {
     cue: Option<String>,
     waiting: Option<Disc>,
     asking: bool,
+    /// The tab asked about before it is closed (`Intent::CloseRoot`).
+    pub(super) closing: Option<String>,
     replace_on_save: bool,
     /// Where the current track (by key) comes back to after a reload.
     resume: Option<(String, Resume)>,
@@ -223,6 +242,14 @@ impl Library {
             .queue
             .as_ref()
             .map_or(0, |queue| queue.items.len() as i64)
+    }
+
+    /// How many of the queue's songs are of `root`.
+    pub(super) fn queued_of(&self, root: &str) -> usize {
+        let queue = self.player.position.queue.as_ref();
+        queue.map_or(0, |queue| {
+            queue.items.iter().filter(|item| item.root_id == root).count()
+        })
     }
 
     fn current(&self) -> Option<&QueueItem> {
@@ -362,24 +389,47 @@ impl Library {
         let Some(root) = self.roots.iter().find(|one| one.id == radio.root) else {
             return;
         };
-        let heard: Vec<String> = queue
-            .items
-            .iter()
-            .filter(|item| item.root_id == radio.root)
-            .map(|item| item.track_id.clone())
+        // Its root's songs, then (asked for) those of the same server's other music open.
+        let server = root.served.as_ref().map(|served| served.server.as_str());
+        let beside = |other: &&Root| {
+            other.id != root.id
+                && server.is_some()
+                && other.served.as_ref().map(|served| served.server.as_str()) == server
+        };
+        let shared = self.prefs.now.suggest_shared;
+        let roots: Vec<&Root> = std::iter::once(root)
+            .chain(self.roots.iter().filter(|other| shared && beside(other)))
             .collect();
+        let mut tracks = Vec::new();
+        let mut keys = Vec::new();
+        let mut items = HashMap::new();
+        for one in &roots {
+            for track in &one.tracks {
+                let key = format!("{}:{}", one.id, track.id);
+                items.insert(key.clone(), (one.id.clone(), track.id.clone()));
+                keys.push(key);
+                tracks.push(track);
+            }
+        }
+        let heard: Vec<String> = queue.items.iter().map(key_of).collect();
+        let seeds: Vec<String> = radio.seeds.iter().map(|id| format!("{}:{id}", radio.root)).collect();
         let from = RadioFrom {
-            seeds: &radio.seeds,
+            seeds: &seeds,
             queue: &heard,
             skipped: &radio.skipped,
         };
-        let more = radio_next(&root.tracks, &from, RADIO_BATCH, &mut || self.chance());
-        if more.is_empty() {
-            return;
-        }
-        let root = radio.root.clone();
+        let more = radio_next(&tracks, &keys, &from, RADIO_BATCH, &mut || self.chance());
+        let more: Vec<QueueItem> = more
+            .iter()
+            .filter_map(|key| items.get(key))
+            .map(|(root, track)| QueueItem {
+                root_id: root.clone(),
+                track_id: track.clone(),
+                ..QueueItem::default()
+            })
+            .collect();
         if let Some(queue) = self.player.position.queue.as_mut() {
-            queue.items.extend(items_of(&root, &more));
+            queue.items.extend(more);
         }
     }
 
@@ -387,11 +437,11 @@ impl Library {
     fn note_skip(&mut self) {
         let skipped = self.player.length > 0.0 && self.player.at < self.player.length / 2.0;
         let Some(item) = self.current() else { return };
-        let (root, track) = (item.root_id.clone(), item.track_id.clone());
-        if let Some(radio) = self.player.radio.as_mut().filter(|radio| skipped && radio.root == root)
-            && !radio.skipped.contains(&track)
+        let key = key_of(item);
+        if let Some(radio) = self.player.radio.as_mut().filter(|_| skipped)
+            && !radio.skipped.contains(&key)
         {
-            radio.skipped.push(track);
+            radio.skipped.push(key);
         }
     }
 
@@ -820,6 +870,11 @@ impl Library {
             has_previous: total > 0 && previous != index,
             cue: player.cue.clone(),
             asking: player.asking,
+            closing: player.closing.as_ref().map(|root| Closing {
+                root: root.clone(),
+                songs: self.queued_of(root) as u32,
+                playing: self.current().is_some_and(|item| item.root_id == *root),
+            }),
             resume: player.resume.as_ref().map(|(_, resume)| *resume),
             sound: player.sound,
         }

@@ -49,6 +49,11 @@ pub fn library_of(tracks: &[Track]) -> Library {
     Library::new(&tracks.iter().map(song_of).collect::<Vec<_>>())
 }
 
+/// As [`library_of`], of tracks from anywhere (several roots).
+pub fn library_of_refs(tracks: &[&Track]) -> Library {
+    Library::new(&tracks.iter().map(|track| song_of(track)).collect::<Vec<_>>())
+}
+
 /// The ids of the `count` tracks nearest `seed`, nearest first; none when it is not among them.
 pub fn nearest_tracks(tracks: &[Track], seed: &str, count: usize) -> Vec<String> {
     let Some(at) = tracks.iter().position(|track| track.id == seed) else {

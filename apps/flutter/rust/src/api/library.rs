@@ -438,10 +438,17 @@ pub enum LibraryIntent {
         /// The root.
         root: String,
     },
-    /// A tab closed.
+    /// A tab closed (unless `sure`, asked first when its songs are in the queue).
     CloseRoot {
         /// The root.
         root: String,
+        /// Closed whatever its songs in the queue.
+        sure: bool,
+    },
+    /// The answer about the tab asked about: closed, or left open.
+    AnswerClose {
+        /// Close it.
+        close: bool,
     },
     /// A root's `.meta/` written now.
     FlushMeta {
@@ -943,7 +950,8 @@ impl From<LibraryIntent> for Intent {
             LibraryIntent::SelectRoot { root } => Intent::SelectRoot { root },
             LibraryIntent::RefreshRoot { root } => Intent::RefreshRoot { root },
             LibraryIntent::RescanRoot { root } => Intent::RescanRoot { root },
-            LibraryIntent::CloseRoot { root } => Intent::CloseRoot { root },
+            LibraryIntent::CloseRoot { root, sure } => Intent::CloseRoot { root, sure },
+            LibraryIntent::AnswerClose { close } => Intent::AnswerClose { close },
             LibraryIntent::FlushMeta { root } => Intent::FlushMeta { root },
             LibraryIntent::ArtistPicture { root, artist, picture } => Intent::ArtistPicture { root, artist, picture },
             LibraryIntent::ShowTrack { root, track, details } => Intent::ShowTrack { root, track, details },

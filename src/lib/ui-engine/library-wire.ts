@@ -298,7 +298,8 @@ export type LibraryIntent =
   | { type: "activateRoot"; root: string | null }
   | { type: "refreshRoot"; root: string }
   | { type: "rescanRoot"; root: string }
-  | { type: "closeRoot"; root: string }
+  | { type: "closeRoot"; root: string; sure?: boolean }
+  | { type: "answerClose"; close: boolean }
   | {
       type: "artistPicture";
       root: string;
@@ -513,6 +514,8 @@ export type Preferences = {
   ownPlayer: boolean;
   /** A phone classifies its folders' songs only while it charges (on until turned off). */
   classifyOnlyCharging: boolean;
+  /** A radio of a server's music chooses from that server's other music open too (on until turned off). */
+  suggestShared: boolean;
   renamePattern: string;
   renameDirection: Direction;
   dropPattern: string;
@@ -867,6 +870,15 @@ export type MenuAct =
 export type Repeat = "off" | "all" | "one";
 
 /** The queue (library/player.rs): its `sourceLabel` empty, its name `label`. */
+/** A tab asked about before it is closed: its songs in the queue would leave it. */
+export type Closing = {
+  root: string;
+  /** How many of the queue's songs are its. */
+  songs: number;
+  /** The song playing is one of them. */
+  playing: boolean;
+};
+
 export type QueueView = {
   queue: PlaybackQueue | null;
   label: Text | null;
@@ -880,6 +892,8 @@ export type QueueView = {
   cue: string | null;
   /** Asking whether a disc played replaces the tracks queued on purpose. */
   asking: boolean;
+  /** Asking whether a tab whose songs are in the queue is closed (they would leave it). */
+  closing?: Closing | null;
   /** Where the current track comes back to after a reload, until it is loaded there. */
   resume: Resume | null;
   /** How one song follows another, as every player is told. */

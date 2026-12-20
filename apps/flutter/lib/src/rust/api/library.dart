@@ -392,11 +392,20 @@ sealed class LibraryIntent with _$LibraryIntent {
     required String root,
   }) = LibraryIntent_RescanRoot;
 
-  /// A tab closed.
+  /// A tab closed (unless `sure`, asked first when its songs are in the queue).
   const factory LibraryIntent.closeRoot({
     /// The root.
     required String root,
+
+    /// Closed whatever its songs in the queue.
+    required bool sure,
   }) = LibraryIntent_CloseRoot;
+
+  /// The answer about the tab asked about: closed, or left open.
+  const factory LibraryIntent.answerClose({
+    /// Close it.
+    required bool close,
+  }) = LibraryIntent_AnswerClose;
 
   /// A root's `.meta/` written now.
   const factory LibraryIntent.flushMeta({

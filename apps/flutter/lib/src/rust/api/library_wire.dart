@@ -682,6 +682,36 @@ class Classification {
           onsets == other.onsets;
 }
 
+/// A tab asked about before it is closed: its songs in the queue would leave it.
+class Closing {
+  /// The root.
+  final String root;
+
+  /// How many of the queue's songs are its.
+  final int songs;
+
+  /// The song playing is one of them.
+  final bool playing;
+
+  const Closing({
+    required this.root,
+    required this.songs,
+    required this.playing,
+  });
+
+  @override
+  int get hashCode => root.hashCode ^ songs.hashCode ^ playing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Closing &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          songs == other.songs &&
+          playing == other.playing;
+}
+
 /// A tab "Copy to…" offers.
 class CopyTab {
   /// The root.
@@ -2676,6 +2706,9 @@ class Preferences {
   /// A phone classifies its folders' songs only while it charges.
   final bool classifyOnlyCharging;
 
+  /// A radio of a server's music chooses from that server's other music open too.
+  final bool suggestShared;
+
   /// The rename tab's pattern.
   final String renamePattern;
 
@@ -2716,6 +2749,7 @@ class Preferences {
     required this.bitPerfect,
     required this.ownPlayer,
     required this.classifyOnlyCharging,
+    required this.suggestShared,
     required this.renamePattern,
     required this.renameDirection,
     required this.dropPattern,
@@ -2745,6 +2779,7 @@ class Preferences {
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
       classifyOnlyCharging.hashCode ^
+      suggestShared.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2776,6 +2811,7 @@ class Preferences {
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
           classifyOnlyCharging == other.classifyOnlyCharging &&
+          suggestShared == other.suggestShared &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -2807,6 +2843,7 @@ class PreferencesChange {
   final bool? bitPerfect;
   final bool? ownPlayer;
   final bool? classifyOnlyCharging;
+  final bool? suggestShared;
   final String? renamePattern;
   final Direction? renameDirection;
   final String? dropPattern;
@@ -2834,6 +2871,7 @@ class PreferencesChange {
     this.bitPerfect,
     this.ownPlayer,
     this.classifyOnlyCharging,
+    this.suggestShared,
     this.renamePattern,
     this.renameDirection,
     this.dropPattern,
@@ -2863,6 +2901,7 @@ class PreferencesChange {
       bitPerfect.hashCode ^
       ownPlayer.hashCode ^
       classifyOnlyCharging.hashCode ^
+      suggestShared.hashCode ^
       renamePattern.hashCode ^
       renameDirection.hashCode ^
       dropPattern.hashCode ^
@@ -2894,6 +2933,7 @@ class PreferencesChange {
           bitPerfect == other.bitPerfect &&
           ownPlayer == other.ownPlayer &&
           classifyOnlyCharging == other.classifyOnlyCharging &&
+          suggestShared == other.suggestShared &&
           renamePattern == other.renamePattern &&
           renameDirection == other.renameDirection &&
           dropPattern == other.dropPattern &&
@@ -3016,6 +3056,9 @@ class QueueView {
   /// Asking whether a disc played replaces the tracks queued on purpose.
   final bool asking;
 
+  /// Asking whether a tab whose songs are in the queue is closed.
+  final Closing? closing;
+
   /// Where the current track comes back to after a reload, until it is loaded there.
   final Resume? resume;
 
@@ -3032,6 +3075,7 @@ class QueueView {
     required this.hasPrevious,
     this.cue,
     required this.asking,
+    this.closing,
     this.resume,
     required this.sound,
   });
@@ -3047,6 +3091,7 @@ class QueueView {
       hasPrevious.hashCode ^
       cue.hashCode ^
       asking.hashCode ^
+      closing.hashCode ^
       resume.hashCode ^
       sound.hashCode;
 
@@ -3064,6 +3109,7 @@ class QueueView {
           hasPrevious == other.hasPrevious &&
           cue == other.cue &&
           asking == other.asking &&
+          closing == other.closing &&
           resume == other.resume &&
           sound == other.sound;
 }

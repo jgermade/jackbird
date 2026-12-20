@@ -1026,12 +1026,21 @@ fn closing_a_tab_releases_its_source_and_its_neighbour_comes_forward() {
         root: Some("nope".into()),
     }));
     assert_eq!(library.active.as_deref(), Some("b"));
-    let output = library.input(Input::Intent(Intent::CloseRoot { root: "b".into() }));
+    let output = library.input(Input::Intent(Intent::CloseRoot {
+        root: "b".into(),
+        sure: false,
+    }));
     assert_eq!(effects(&output), vec![&Effect::Release { root: "b".into() }]);
     assert_eq!(library.active.as_deref(), Some("c"));
-    library.input(Input::Intent(Intent::CloseRoot { root: "c".into() }));
+    library.input(Input::Intent(Intent::CloseRoot {
+        root: "c".into(),
+        sure: false,
+    }));
     assert_eq!(library.active.as_deref(), Some("a"));
-    library.input(Input::Intent(Intent::CloseRoot { root: "a".into() }));
+    library.input(Input::Intent(Intent::CloseRoot {
+        root: "a".into(),
+        sure: false,
+    }));
     assert_eq!(library.active, None);
     // Its outcomes are dropped.
     assert!(library.waiting.is_empty());
@@ -1666,8 +1675,33 @@ fn the_queue_is_edited_and_follows_the_library() {
     }));
     let view = library.queue_view();
     assert_eq!((view.label, view.repeat), (Some(Text::plain("Theirs")), Repeat::One));
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
-    assert!(library.queue_view().queue.is_none());
+    // Its song in the queue: asked first, and left open when the answer is no.
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: false,
+    }));
+    let view = library.queue_view();
+    assert_eq!(
+        view.closing,
+        Some(Closing {
+            root: "r".into(),
+            songs: 1,
+            playing: true,
+        })
+    );
+    assert!(view.queue.is_some());
+    library.input(intent(Intent::AnswerClose { close: false }));
+    let view = library.queue_view();
+    assert_eq!((view.closing, view.queue.is_some()), (None, true));
+    // Yes: closed, its song out of the queue.
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: false,
+    }));
+    library.input(intent(Intent::AnswerClose { close: true }));
+    let view = library.queue_view();
+    assert!(view.queue.is_none() && view.closing.is_none());
+    assert!(library.roots.is_empty());
 }
 
 #[test]
@@ -2118,7 +2152,10 @@ fn the_search_follows_the_roots_tracks() {
     let view = &library.search_sent.as_ref().unwrap();
     assert_eq!(view.total, 3, "found again without it");
     // No root in front: nothing.
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert_eq!(library.search_sent.as_ref().unwrap().total, 0);
 }
 
@@ -2539,7 +2576,10 @@ fn a_restored_session_puts_its_active_root_back_and_is_kept_as_it_changes() {
         root: Some("empty".into()),
     }));
     assert_eq!(kept(&output).expect("kept").active_root_id.as_deref(), Some("empty"));
-    let output = library.input(intent(Intent::CloseRoot { root: "empty".into() }));
+    let output = library.input(intent(Intent::CloseRoot {
+        root: "empty".into(),
+        sure: true,
+    }));
     let session = kept(&output).expect("kept");
     assert_eq!(session.roots.len(), 1);
     assert_eq!(session.active_root_id.as_deref(), Some("full"));
@@ -2772,7 +2812,10 @@ fn one_save_at_a_time() {
     assert_eq!(job_done(&output), Some((2, false, false)));
     assert!(output.requests.is_empty());
     // Closing its root ends it.
-    let output = library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    let output = library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert_eq!(job_done(&output), Some((1, false, false)));
     assert!(!library.busy());
 }
@@ -4462,6 +4505,7 @@ fn the_menus_patches_go_as_json() {
             has_previous: true,
             cue: Some("r:a.mp3".into()),
             asking: false,
+            closing: None,
             resume: Some(Resume { at: 12.5, play: true }),
             sound: Sound::default(),
         })),
@@ -6374,7 +6418,10 @@ fn a_hosts_failure_ends_the_run_and_a_closed_roots_is_dropped() {
 
     let mut library = self::library();
     classify_of(&classifying(&mut library, caps)).unwrap();
-    library.input(intent(Intent::CloseRoot { root: "r".into() }));
+    library.input(intent(Intent::CloseRoot {
+        root: "r".into(),
+        sure: true,
+    }));
     assert!(library.classifier.is_none());
 }
 
@@ -6443,6 +6490,11 @@ fn the_last_renaming_is_undone() {
 
 /// A root of songs (path, genre, artist), titled by their paths.
 fn genred_root(library: &mut Library, songs: &[(&str, &str, &str)]) {
+    genred_root_as(library, "r", songs);
+}
+
+/// As [`genred_root`], a root of id `id` (opened and shown).
+fn genred_root_as(library: &mut Library, id: &str, songs: &[(&str, &str, &str)]) {
     let records: Vec<(&str, MetaRecord)> = songs
         .iter()
         .map(|(path, genre, artist)| {
@@ -6452,7 +6504,24 @@ fn genred_root(library: &mut Library, songs: &[(&str, &str, &str)]) {
             (*path, one)
         })
         .collect();
-    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    let output = library.input(Input::Intent(Intent::AddRoot {
+        id: Some(id.into()),
+        label: id.into(),
+        caps: Caps::default(),
+        view: None,
+        expanded_albums: vec![],
+        active_row_key: None,
+        activate: true,
+    }));
+    let meta = id_of(&output, |effect| matches!(effect, Effect::ReadMeta { .. }));
+    let output = done(
+        library,
+        meta,
+        Outcome::Meta {
+            text: Some(meta_text(&records)),
+            older: false,
+        },
+    );
     done(library, missing_id(&output), Outcome::Missing { names: vec![] });
     let output = done(
         library,
@@ -6602,7 +6671,7 @@ fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
     assert!(
         kept.radio
             .as_ref()
-            .is_some_and(|radio| radio.skipped == [current.clone()])
+            .is_some_and(|radio| radio.skipped == [format!("r:{current}")])
     );
     let mut other = self::library();
     genred_root(&mut other, &songs);
@@ -6722,4 +6791,56 @@ fn a_search_is_kept_as_a_smart_list_shown_in_lists_and_forgotten() {
         lists.iter().map(|list| list.name.as_str()).collect::<Vec<_>>(),
         ["genre:house"]
     );
+}
+
+#[test]
+fn a_radio_of_a_servers_music_chooses_from_its_other_music_open_unless_turned_off() {
+    let mut library = library();
+    let songs = |prefix: &str| -> Vec<String> { (0..30).map(|n| format!("{prefix}{n:02}.mp3")).collect() };
+    let (mine, theirs) = (songs("m"), songs("t"));
+    let artists = ["A", "B", "C", "D", "E", "F"];
+    let of = |paths: &[String], from: usize| -> Vec<(String, &str)> {
+        paths
+            .iter()
+            .enumerate()
+            .map(|(n, path)| (path.clone(), artists[(n + from) % 6]))
+            .collect()
+    };
+    for (id, paths, from) in [("own", &mine, 0), ("shared", &theirs, 3)] {
+        let list = of(paths, from);
+        let songs: Vec<(&str, &str, &str)> = list
+            .iter()
+            .map(|(path, artist)| (path.as_str(), "House", *artist))
+            .collect();
+        genred_root_as(&mut library, id, &songs);
+        library.input(intent(Intent::RootOnServer {
+            root: id.into(),
+            server: "https://music.example".into(),
+            shelf: (id == "shared").then_some(7),
+        }));
+    }
+    let roots = |library: &mut Library| -> HashSet<String> {
+        library.input(intent(Intent::SelectRoot { root: "own".into() }));
+        menu(
+            library,
+            MenuFor::Track {
+                track: "m00.mp3".into(),
+            },
+            editor(),
+        );
+        library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
+        let view = library.queue_view();
+        view.queue.unwrap().items.into_iter().map(|item| item.root_id).collect()
+    };
+    // On (by default): ten chosen from both tabs' music.
+    assert_eq!(
+        roots(&mut library),
+        HashSet::from(["own".to_owned(), "shared".to_owned()])
+    );
+    // Off: only from its own tab.
+    library.input(intent(Intent::Prefer(PreferencesChange {
+        suggest_shared: Some(false),
+        ..PreferencesChange::default()
+    })));
+    assert_eq!(roots(&mut library), HashSet::from(["own".to_owned()]));
 }

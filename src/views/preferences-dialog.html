@@ -41,7 +41,7 @@
 
   const { languageName, t, tn } = await import("../lib/i18n")
   const { compactPlace } = await import("../lib/compact")
-  const { LANGUAGES, preferences, setLook, setArticlesLast, setAutoMini, setClassifyOnlyCharging, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
+  const { LANGUAGES, preferences, setLook, setArticlesLast, setAutoMini, setClassifyOnlyCharging, setSuggestShared, showView, setCrossfadeSeconds, setDensity, setLanguage, setPeakFall, setSongsInFolders, setSongsInViews, setSpectrumLook, setThemeChoice, setTransition } = await import("../lib/preferences")
   const { CROSSFADE_MAX, CROSSFADE_MIN, TRANSITIONS, transitionOf } = await import("../helpers/transition")
   const { DENSITIES, densityOf } = await import("../helpers/density")
   const { PEAK_FALLS, SPECTRUM_LOOKS, peakFallOf, peakMotion, spectrumLookOf } = await import("../helpers/spectrum")
@@ -435,6 +435,14 @@
           <p>{{ preferences.classifyOnlyCharging ? t("preferences.classifyChargingOn") : t("preferences.classifyChargingOff") }}</p>
         </div>
         <SlideSwitch :label="t('preferences.classifyCharging')" :model="preferences.classifyOnlyCharging" @change="setClassifyOnlyCharging($event.detail)" />
+      </section>
+      <!-- A radio of a server's music chooses from that server's other music open in tabs too: one's own, someone's shared (RECORD/2026-12-15.song-classification.WIP.md). -->
+      <section class="pref">
+        <div class="text">
+          <h4 class="caps">{{ t("preferences.suggestShared") }}</h4>
+          <p>{{ preferences.suggestShared ? t("preferences.suggestSharedOn") : t("preferences.suggestSharedOff") }}</p>
+        </div>
+        <SlideSwitch :label="t('preferences.suggestShared')" :model="preferences.suggestShared" @change="setSuggestShared($event.detail)" />
       </section>
       <section class="pref discogs">
         <div class="text">
