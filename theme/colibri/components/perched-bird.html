@@ -13,12 +13,22 @@
   // the pane's room (its nearest scrolling ancestor, less the padding at its end); else not drawn,
   // its box keeping no room. Now and then (every eight to fourteen seconds) it pecks twice at its
   // twig: only its head nods down (the owner, 2026-12-20: "debería estar fijo en el fondo, y en la
-  // animación mover sólo la cabeza"), the body and the twig still; not with reduced motion.
+  // animación mover sólo la cabeza"), the body and the twig still; not with reduced motion. The two
+  // pecks take 400ms together (the owner, 2026-12-20: "que dure 400ms").
   //
   // Fixed on the pane's ground, not scrolling with the list (the owner, 2026-12-20: "que no se
   // mueva con el scroll"): drawn where it is with the list at its end, seen only
   // through its own box, which clips it; the list's end scrolling up uncovers it where it stays,
   // and with the list at its end it is in its box. Its box (`.end`) clips: `overflow: clip`.
+  // Moved by the scroll itself (a scroll-driven animation, `--reach` the pane's whole scroll), so it
+  // stays as still as the ground's dots (the owner, 2026-12-20: "fijo en el fondo, igual que la
+  // retícula"); lifted from the scroll's events, a frame behind it, only where the browser has none.
+  //
+  // Where it rests (with the list at its end; none while the list fits its pane) is told as a
+  // `perched-spot` event, bubbling, its detail that box on the screen (`{ left, right, top,
+  // bottom }`, or null), when it changes: the hovering bird at the main area's bottom right
+  // (desktop.html) keeps out of it (the owner, 2026-12-20: "más natural, que el grande siempre
+  // evite el sitio donde estará el pequeño").
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
@@ -57,8 +67,26 @@
     ...HEAD.filter((pixel) => pixel.x >= 9).map((pixel) => ({ x: pixel.x, y: pixel.y + 1 })),
     ...[8, 7, 6, 5, 4, 3, 2].map((x, step) => ({ x, y: 4 + step }))
   ]
-  // Each one's own pace, so two birds never peck together.
-  const pace = `--peck-every: ${(8 + Math.random() * 6).toFixed(1)}s; --peck-delay: ${(-Math.random() * 8).toFixed(1)}s`
+  // Each one's own pace, so two birds never peck together: eight to fourteen seconds apart, the
+  // two pecks in `PECK_SPAN` (down, up, down, up, a quarter each).
+  const PECK_SPAN = 400
+  const DOWN = [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }]
+  const UP = DOWN.map((frame) => ({ ...frame, opacity: 1 - frame.opacity }))
+  let pecking = 0
+  const peckLater = (first = false) => {
+    pecking = window.setTimeout(peck, (first ? Math.random() * 8 : 8 + Math.random() * 6) * 1000)
+  }
+  const peck = () => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const head = $self(".head") as SVGElement | null
+      const down = $self(".peck") as SVGElement | null
+      head?.animate(UP, { duration: PECK_SPAN, easing: "step-end" })
+      down?.animate(DOWN, { duration: PECK_SPAN, easing: "step-end" })
+    }
+    peckLater()
+  }
+  // Moved by the scroll where the browser can (in step with it), else by its events.
+  const driven = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()")
 
   let overflowing = false
   const scrollerOf = (from: Element | null): HTMLElement | null => {
@@ -83,23 +111,40 @@
     const past = start > room + 1
     if (past !== overflowing) overflowing = past
   }
-  // Kept at the pane's foot: lifted by how far its box's bottom lies below it (never lowered).
+  // Kept at the pane's foot: lifted by how far its box's bottom lies below it (never lowered); at
+  // the scroll's top by the whole scroll, at its end not at all (`--reach`, for the scroll-driven
+  // move). Its resting place told (`perched-spot`) when it changes.
   let frame = 0
+  let told = ""
   const pin = () => {
     frame = 0
     const svg = $self(".perched-bird") as SVGElement | null
     const box = boxOf(svg)
     if (!svg || !box || !scroller) return
+    svg.style.setProperty("--reach", `${scroller.scrollHeight - scroller.clientHeight}px`)
     // Where its box's bottom is with the list at its end: what follows it (rows, the pane's
     // padding, room left for the player) kept below.
     const top = scroller.getBoundingClientRect().top + scroller.clientTop
-    const bottom = box.getBoundingClientRect().bottom
+    const own = box.getBoundingClientRect()
+    const bottom = own.bottom
     const after = scroller.scrollHeight - (bottom - top + scroller.scrollTop)
-    const lift = Math.min(0, top + scroller.clientHeight - after - bottom)
+    const rest = top + scroller.clientHeight - after
+    // Its resting place, as tall as it is drawn (its width's share), drawn or not yet.
+    const spot = overflowing ? { left: own.left, right: own.right, top: rest - (own.width * HEIGHT) / WIDTH, bottom: rest } : null
+    const said = spot ? [spot.left, spot.right, spot.top, spot.bottom].map((at) => Math.round(at)).join(",") : ""
+    if (said !== told) {
+      told = said
+      svg.dispatchEvent(new CustomEvent("perched-spot", { bubbles: true, detail: spot }))
+    }
+    if (driven) return
+    const lift = Math.min(0, rest - bottom)
     svg.style.transform = lift ? `translateY(${lift.toFixed(1)}px)` : ""
   }
   const follow = () => {
     if (!frame) frame = requestAnimationFrame(pin)
+  }
+  const scrolled = () => {
+    if (!driven) follow()
   }
   const watch = new ResizeObserver(() => {
     measure()
@@ -114,18 +159,20 @@
     for (const child of Array.from(scroller.children)) watch.observe(child)
     const holder = boxOf(svg)?.parentElement
     if (holder) watch.observe(holder)
-    scroller.addEventListener("scroll", follow, { passive: true })
+    scroller.addEventListener("scroll", scrolled, { passive: true })
     measure()
     pin()
+    peckLater(true)
   })()
   $destroyed(() => {
     watch.disconnect()
-    scroller?.removeEventListener("scroll", follow)
+    scroller?.removeEventListener("scroll", scrolled)
     cancelAnimationFrame(frame)
+    clearTimeout(pecking)
   })
 </script>
 
-<svg class="perched-bird" :class.shown="overflowing" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :style="pace" aria-hidden="true" focusable="false">
+<svg class="perched-bird" :class.shown="overflowing" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :class.driven="driven" aria-hidden="true" focusable="false">
   <g class="head"><rect :each="pixel in HEAD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
   <g class="peck"><rect :each="pixel in PECK" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" /></g>
   <rect :each="pixel in BIRD" :key="`${pixel.x}:${pixel.y}`" :x="pixel.x + .07" :y="pixel.y + .07" width=".86" height=".86" />
@@ -135,19 +182,12 @@
 <style scoped>
   .perched-bird { display: none; width: 100%; height: auto; fill: var(--mm-bird-rest, var(--mm-bird)); }
   .perched-bird.shown { display: block; }
-  /* The peck: the head swapped for its lowered pose and back, twice, quick (88% to 97% of each turn). */
-  .head, .peck { animation: var(--peck-every, 10s) var(--peck-delay, 0s) infinite step-end; }
-  .head { animation-name: head-up; }
-  .peck { animation-name: head-down; opacity: 0; }
-  @keyframes head-up {
-    0%, 97%, 100% { opacity: 1; }
-    89%, 94% { opacity: 0; }
-    92% { opacity: 1; }
+  /* Lowered, the head's other pose: hidden but while it pecks. */
+  .peck { opacity: 0; }
+  /* With the scroll: at its top lifted by all of it, at its end where it lies; it stays put. */
+  .perched-bird.driven { animation: perched-stay linear both; animation-timeline: scroll(nearest block); }
+  @keyframes perched-stay {
+    from { transform: translateY(calc(-1 * var(--reach, 0px))); }
+    to { transform: none; }
   }
-  @keyframes head-down {
-    0%, 97%, 100% { opacity: 0; }
-    89%, 94% { opacity: 1; }
-    92% { opacity: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) { .head, .peck { animation: none; } }
 </style>

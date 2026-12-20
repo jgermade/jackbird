@@ -6589,12 +6589,11 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
     let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
     assert!(keys(&rows).contains(&"@auto:like:A/a.mp3#A/b.mp3"));
 
-    // A folder's menu starts a radio from its songs, mixed (2c).
-    library.input(intent(Intent::SetView {
-        view: LibraryView::Files,
-    }));
-    let folder = MenuFor::Row { key: "folder:A".into() };
-    assert!(menu(&mut library, folder, editor()).contains(&"radio".to_owned()));
+    // The list's menu starts a radio from its songs, in their order (2c).
+    let like = MenuFor::Row {
+        key: "@auto:like:A/a.mp3".into(),
+    };
+    assert!(menu(&mut library, like, editor()).contains(&"radio".to_owned()));
     library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
     let view = library.queue_view();
     assert_eq!(view.label.map(|label| label.key).as_deref(), Some("radio.label"));
@@ -6605,10 +6604,14 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
         .into_iter()
         .map(|item| item.track_id)
         .collect();
-    let mut seeds = items[..2].to_vec();
-    seeds.sort();
-    assert_eq!(seeds, ["A/a.mp3", "A/b.mp3"], "{items:?}");
-    assert_eq!(items.len(), 4, "the seeds, then the root's other two: {items:?}");
+    assert_eq!(items, ids, "the list's songs, the root's all");
+
+    // A folder's does not, nor an album's (the owner, 2026-12-20).
+    library.input(intent(Intent::SetView {
+        view: LibraryView::Files,
+    }));
+    let folder = MenuFor::Row { key: "folder:A".into() };
+    assert!(!menu(&mut library, folder, editor()).contains(&"radio".to_owned()));
 }
 
 #[test]

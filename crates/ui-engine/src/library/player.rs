@@ -349,18 +349,10 @@ impl Library {
         self.radio_top_up();
     }
 
-    /// A radio started from `seeds` of `root` (in their order; `mix`: shuffled), named after
-    /// `name`: they play, then the songs it chooses.
-    pub(super) fn start_radio(&mut self, root: &str, seeds: &[String], name: Text, mix: bool) {
-        let mut seeds = seeds.to_vec();
-        if mix && seeds.len() > 1 {
-            let total = seeds.len() as i64;
-            let first = ((self.chance() * total as f64).floor() as i64).min(total - 1);
-            seeds = shuffled_order(total, first, || self.chance())
-                .into_iter()
-                .map(|at| seeds[at as usize].clone())
-                .collect();
-        }
+    /// A radio started from `seeds` of `root` (a song, or a list's songs in their order), named
+    /// after `name`: they play, then the songs it chooses.
+    pub(super) fn start_radio(&mut self, root: &str, seeds: &[String], name: Text) {
+        let seeds = seeds.to_vec();
         if seeds.is_empty() {
             return;
         }
