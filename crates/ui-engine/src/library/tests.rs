@@ -6962,3 +6962,133 @@ fn a_disc_played_whole_has_its_songs_next_and_another_replaces_it_unasked() {
         vec![("A/a.mp3".into(), false), ("A/b.mp3".into(), true)]
     );
 }
+
+/// A root `r` of songs, each `(path, artist, album)`.
+fn album_root(library: &mut Library, songs: &[(&str, &str, &str)]) {
+    let records: Vec<(&str, MetaRecord)> = songs
+        .iter()
+        .map(|(path, artist, album)| {
+            let mut one = record(path, 10.0, 5.0, path);
+            one.metadata.artist = (*artist).into();
+            one.metadata.album = (*album).into();
+            (*path, one)
+        })
+        .collect();
+    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: songs.iter().map(|(path, ..)| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(library, lists, Outcome::Texts { texts: vec![] });
+}
+
+#[test]
+fn the_current_row_goes_with_the_view_as_the_same_thing_or_nothing_lit() {
+    let mut library = library();
+    album_root(
+        &mut library,
+        &[
+            ("One/X/1.mp3", "One", "X"),
+            ("One/X/2.mp3", "One", "X"),
+            ("One/Y/3.mp3", "One", "Y"),
+            ("Two/Z/4.mp3", "Two", "Z"),
+        ],
+    );
+    let view = |library: &mut Library, view: LibraryView| {
+        library.input(intent(Intent::SetView { view }));
+    };
+    let current = |library: &Library| library.root("r").unwrap().active_row_key.clone();
+    let details = |library: &Library| {
+        let shelf = library.shelf_of();
+        let mut ids = shelf.scope.track_ids.clone();
+        ids.sort();
+        (shelf.scope.label.clone(), ids)
+    };
+    let shown = |library: &Library| library.row_keys();
+    let album_x = ("X".to_string(), vec!["One/X/1.mp3".to_string(), "One/X/2.mp3".into()]);
+
+    // An album chosen in Albums by artist: in Albums, it is the current row there.
+    view(&mut library, LibraryView::AlbumsByArtist);
+    library.input(intent(Intent::FollowRow {
+        row: "@artist:one".into(),
+    }));
+    let aba = shown(&library)
+        .into_iter()
+        .find(|key| key.starts_with("@aba:") && key.ends_with("::x"))
+        .expect("X under One");
+    library.input(intent(Intent::CurrentRow { row: Some(aba.clone()) }));
+    assert_eq!(details(&library), album_x);
+    view(&mut library, LibraryView::Albums);
+    let album = current(&library).unwrap();
+    assert!(album.starts_with("@album:") && album.ends_with("::x"), "{album}");
+    assert!(shown(&library).contains(&album));
+    assert_eq!(details(&library), album_x);
+
+    // Back in Albums by artist: its artist open, the album the current row in it.
+    library.input(intent(Intent::FollowRow {
+        row: "@artist:one".into(),
+    }));
+    library.input(intent(Intent::CurrentRow {
+        row: Some(album.clone()),
+    }));
+    let root = library.root("r").unwrap();
+    let mut closed = root.expanded_albums.clone();
+    closed.retain(|key| key != "@artist:one");
+    library.root_mut("r").unwrap().expanded_albums = closed;
+    view(&mut library, LibraryView::AlbumsByArtist);
+    assert_eq!(current(&library), Some(aba.clone()));
+    assert!(
+        library
+            .root("r")
+            .unwrap()
+            .expanded_albums
+            .contains(&"@artist:one".to_string())
+    );
+    assert!(shown(&library).contains(&aba));
+    assert_eq!(details(&library), album_x);
+
+    // An artist: in Albums, no album lit nor the whole view, Details still the artist's.
+    library.input(intent(Intent::CurrentRow {
+        row: Some("@artist:two".into()),
+    }));
+    let artist = details(&library);
+    assert_eq!(artist.1, ["Two/Z/4.mp3"]);
+    view(&mut library, LibraryView::Albums);
+    assert_eq!(current(&library).as_deref(), Some("@artist:two"));
+    assert!(!shown(&library).contains(&"@artist:two".to_string()));
+    assert_eq!(details(&library), artist);
+    // Back: the artist again.
+    view(&mut library, LibraryView::AlbumsByArtist);
+    assert_eq!(current(&library).as_deref(), Some("@artist:two"));
+    assert_eq!(details(&library), artist);
+
+    // A song: the same row, the rows above it open.
+    library.input(intent(Intent::CurrentRow {
+        row: Some("track:One/Y/3.mp3".into()),
+    }));
+    view(&mut library, LibraryView::Albums);
+    assert_eq!(current(&library).as_deref(), Some("track:One/Y/3.mp3"));
+    assert!(shown(&library).contains(&"track:One/Y/3.mp3".to_string()));
+
+    // Into Files and out of it: nothing lit there, Details as it was.
+    library.input(intent(Intent::CurrentRow {
+        row: Some(album.clone()),
+    }));
+    view(&mut library, LibraryView::Files);
+    assert_eq!(current(&library), Some(album.clone()));
+    assert!(!shown(&library).contains(&album));
+    assert_eq!(details(&library), album_x);
+    view(&mut library, LibraryView::AlbumsByArtist);
+    assert_eq!(current(&library), Some(aba));
+
+    // The whole view: the whole view.
+    library.input(intent(Intent::CurrentRow { row: None }));
+    view(&mut library, LibraryView::Albums);
+    assert_eq!(current(&library), None);
+    assert!(library.shelf_of().scope.whole);
+}
