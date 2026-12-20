@@ -491,7 +491,11 @@
      its 30 pixels .375rem each, the dots anchored at its own corner, so one falls on every second pixel's
      centre; its darts go two pixels at a time and land on them again. Only the dots' layer moves: the
      shade under them stays at 0 0, or its repeat shows a dark band at the right and bottom edges. */
-  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: 11.25rem; pointer-events: none; }
+  .main-bird { position: absolute; z-index: -1; right: var(--mm-space-6); bottom: calc(var(--mm-space-5) + var(--bar-h, 0px)); width: var(--main-bird-w); pointer-events: none; }
+  /* The list's end bird (perched-bird.html) kept out of its room: the bird's width, the room at its
+     right and a gap at its left (the owner, 2026-12-20: "que el otro colibrí no se solape"). */
+  .main { --main-bird-w: 11.25rem; }
+  .main:has(> .main-bird) { --perched-clear: calc(var(--main-bird-w) + var(--mm-space-6) + var(--mm-space-4)); }
   .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
   .work { position: relative; height: 100%; min-height: 0; }
   .work:not(.sheet-pane) { padding-bottom: var(--bar-h, 0px); }
@@ -552,7 +556,7 @@
        catalogue's name (catalogue-head.html), and the main area's bird is half as wide, its dots closer. */
     /* Its pixels .25rem: the dark ground's finer dots (`--mm-main-fine`, .5rem apart and two thirds as big),
        every second pixel's centre still, anchored at the bird's corner as above. */
-    .main-bird { width: 7.5rem; }
+    .main { --main-bird-w: 7.5rem; }
     .main { background: var(--mm-main-fine); }
     .main { background-position: right var(--mm-space-6) bottom calc(var(--mm-space-5) + var(--bar-h, 0px)), 0 0; }
   }
