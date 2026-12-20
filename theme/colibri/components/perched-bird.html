@@ -15,6 +15,11 @@
   // twig: only its head nods down (the owner, 2026-12-20: "debería estar fijo en el fondo, y en la
   // animación mover sólo la cabeza"), the body and the twig still; not with reduced motion.
   //
+  // Fixed on the pane's ground, not scrolling with the list (the owner, 2026-12-20: "que no se
+  // mueva con el scroll"): drawn where it is with the list at its end, seen only
+  // through its own box, which clips it; the list's end scrolling up uncovers it where it stays,
+  // and with the list at its end it is in its box. Its box (`.end`) clips: `overflow: clip`.
+  //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
@@ -78,7 +83,28 @@
     const past = start > room + 1
     if (past !== overflowing) overflowing = past
   }
-  const watch = new ResizeObserver(() => measure())
+  // Kept at the pane's foot: lifted by how far its box's bottom lies below it (never lowered).
+  let frame = 0
+  const pin = () => {
+    frame = 0
+    const svg = $self(".perched-bird") as SVGElement | null
+    const box = boxOf(svg)
+    if (!svg || !box || !scroller) return
+    // Where its box's bottom is with the list at its end: what follows it (rows, the pane's
+    // padding, room left for the player) kept below.
+    const top = scroller.getBoundingClientRect().top + scroller.clientTop
+    const bottom = box.getBoundingClientRect().bottom
+    const after = scroller.scrollHeight - (bottom - top + scroller.scrollTop)
+    const lift = Math.min(0, top + scroller.clientHeight - after - bottom)
+    svg.style.transform = lift ? `translateY(${lift.toFixed(1)}px)` : ""
+  }
+  const follow = () => {
+    if (!frame) frame = requestAnimationFrame(pin)
+  }
+  const watch = new ResizeObserver(() => {
+    measure()
+    follow()
+  })
   void (async () => {
     await $mounted()
     const svg = $self(".perched-bird") as SVGElement | null
@@ -88,9 +114,15 @@
     for (const child of Array.from(scroller.children)) watch.observe(child)
     const holder = boxOf(svg)?.parentElement
     if (holder) watch.observe(holder)
+    scroller.addEventListener("scroll", follow, { passive: true })
     measure()
+    pin()
   })()
-  $destroyed(() => watch.disconnect())
+  $destroyed(() => {
+    watch.disconnect()
+    scroller?.removeEventListener("scroll", follow)
+    cancelAnimationFrame(frame)
+  })
 </script>
 
 <svg class="perched-bird" :class.shown="overflowing" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" :style="pace" aria-hidden="true" focusable="false">
