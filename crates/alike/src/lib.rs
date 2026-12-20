@@ -5,8 +5,15 @@
 //! UI engine and the service use it alike (RECORD/2026-12-15.song-classification.WIP.md, phase 2,
 //! 2a).
 //!
-//! A part missing on either side is counted halfway (0.5) at half its weight, so that a song known
-//! by little is not near everything; styles and the artist, often missing, are left out instead.
+//! A part missing on either side counts as it typically is between two songs of the library (its
+//! mean over pairs that have it, 0.5 when none has), so that a song known by little is not near
+//! everything (counted halfway at half its weight, in 2a, a song with no genre came before one of
+//! the seed's family); styles and the artist, often missing, are left out instead.
+//!
+//! Genres and styles are compared a third by their whole names, a third by their words and a third
+//! by their broad families, as libraries name them every way ("Rock / Pop", "Alt. Rock", "Metal
+//! alternativo", "Dance" beside "Electronic"); names that say nothing ("Unknown genre", "Otros") are
+//! left out (tuned on the owner's library, 2026-12-20).
 
 use std::collections::BTreeSet;
 
@@ -131,8 +138,8 @@ pub fn tempo_distance(a: f64, b: f64) -> f64 {
 /// A song made ready to compare: its names keyed and sorted, its energy and brightness ranked.
 #[derive(Clone, Debug, Default)]
 struct Ready {
-    genres: Vec<String>,
-    styles: Vec<String>,
+    genres: Names,
+    styles: Names,
     bpm: Option<f64>,
     key: Option<Key>,
     energy: Option<f64>,
@@ -141,14 +148,152 @@ struct Ready {
     artist: Option<String>,
 }
 
+/// Names that say nothing of how a song sounds, as keyed: left out ("Unknown genre", "Otros").
+const SAYS_NOTHING: [&str; 13] = [
+    "unknown",
+    "unknowngenre",
+    "genre",
+    "other",
+    "others",
+    "otro",
+    "otros",
+    "misc",
+    "miscellaneous",
+    "none",
+    "various",
+    "varios",
+    "na",
+];
+
+/// Words that join or label genres' names ("Rap y Hip-Hop", "French Music"): not compared.
+const NOT_WORDS: [&str; 8] = ["y", "e", "and", "the", "de", "music", "musica", "n"];
+
+/// The same word in other spellings and languages, as compared: `alt`, `alternativo`: `alternative`.
+const SAME_WORD: [(&str, &str); 8] = [
+    ("alt", "alternative"),
+    ("alternativo", "alternative"),
+    ("alternativa", "alternative"),
+    ("electro", "electronic"),
+    ("electronica", "electronic"),
+    ("gotico", "gothic"),
+    ("gotica", "gothic"),
+    ("espanol", "spanish"),
+];
+
+/// Broad families of genres, by the words in their names: two genres of one family share it
+/// ("Dance" and "Electronic", "Rap" and "Hip-Hop", "Grunge" and "Alternative Rock"). A word may be
+/// in two ("britpop": rock and pop).
+const FAMILIES: [(&str, &[&str]); 50] = [
+    ("electronic", &["electronic"]),
+    ("dance", &["electronic"]),
+    ("techno", &["electronic"]),
+    ("house", &["electronic"]),
+    ("trance", &["electronic"]),
+    ("edm", &["electronic"]),
+    ("dubstep", &["electronic"]),
+    ("breakbeat", &["electronic"]),
+    ("ambient", &["electronic"]),
+    ("downtempo", &["electronic"]),
+    ("triphop", &["electronic"]),
+    ("trip", &["electronic"]),
+    ("synthpop", &["electronic", "pop"]),
+    ("rock", &["rock"]),
+    ("grunge", &["rock"]),
+    ("postgrunge", &["rock"]),
+    ("alternative", &["rock"]),
+    ("indie", &["rock"]),
+    ("punk", &["rock"]),
+    ("hardcore", &["rock"]),
+    ("posthardcore", &["rock"]),
+    ("emo", &["rock"]),
+    ("aor", &["rock"]),
+    ("gothic", &["rock"]),
+    ("britpop", &["rock", "pop"]),
+    ("metal", &["metal"]),
+    ("nu", &["metal"]),
+    ("thrash", &["metal"]),
+    ("metalcore", &["metal"]),
+    ("industrial", &["metal", "electronic"]),
+    ("pop", &["pop"]),
+    ("hiphop", &["hiphop"]),
+    ("rap", &["hiphop"]),
+    ("trap", &["hiphop"]),
+    ("rb", &["soul"]),
+    ("r", &["soul"]),
+    ("soul", &["soul"]),
+    ("funk", &["soul"]),
+    ("disco", &["soul", "electronic"]),
+    ("jazz", &["jazz"]),
+    ("blues", &["jazz"]),
+    ("swing", &["jazz"]),
+    ("folk", &["folk"]),
+    ("world", &["folk"]),
+    ("chanson", &["folk"]),
+    ("latin", &["folk"]),
+    ("flamenco", &["folk"]),
+    ("classical", &["classical"]),
+    ("soundtrack", &["classical"]),
+    ("sonora", &["classical"]),
+];
+
+/// The families of a list of words ([`FAMILIES`]), sorted, each once.
+fn families(words: &[String]) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    for word in words {
+        if let Some((_, families)) = FAMILIES.iter().find(|(known, _)| known == word) {
+            found.extend(families.iter().map(|family| (*family).to_owned()));
+        }
+    }
+    found.into_iter().collect()
+}
+
 fn keyed(names: &[String]) -> Vec<String> {
     names
         .iter()
         .map(|name| name_key(name))
-        .filter(|name| !name.is_empty())
+        .filter(|name| !name.is_empty() && !SAYS_NOTHING.contains(&name.as_str()))
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+
+/// The words of names that say something ("Alternative Metal / Hard Rock": `alternative`, `hard`,
+/// `metal`, `rock`; "Hip-Hop": `hiphop`), small letters, the same word one way, sorted, each once.
+fn words(names: &[String]) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    for name in names {
+        if SAYS_NOTHING.contains(&name_key(name).as_str()) {
+            continue;
+        }
+        let folded: String = name
+            .chars()
+            .flat_map(char::to_lowercase)
+            .map(|c| match c {
+                'á' | 'à' | 'â' | 'ä' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'í' | 'ì' | 'î' | 'ï' => 'i',
+                'ó' | 'ò' | 'ô' | 'ö' => 'o',
+                'ú' | 'ù' | 'û' | 'ü' => 'u',
+                c => c,
+            })
+            .collect();
+        // "Hip-Hop", "hip hop": one word.
+        let folded = folded.replace("hip-hop", "hiphop").replace("hip hop", "hiphop");
+        for word in folded
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+        {
+            if NOT_WORDS.contains(&word) {
+                continue;
+            }
+            let word = SAME_WORD
+                .iter()
+                .find(|(other, _)| *other == word)
+                .map_or(word, |(_, same)| same);
+            found.insert(word.to_owned());
+        }
+    }
+    found.into_iter().collect()
 }
 
 /// Each value's rank among those given, from 0 (the least) to 1 (the most); equal values share
@@ -171,14 +316,44 @@ fn ranks(values: &[Option<f64>]) -> Vec<Option<f64>> {
         .collect()
 }
 
-/// 1 − the share of names in common; none when either has none.
-fn names_distance(a: &[String], b: &[String]) -> Option<f64> {
+/// The share of sorted values in common (Jaccard's index), 0 when either has none.
+fn shared(a: &[String], b: &[String]) -> f64 {
     if a.is_empty() || b.is_empty() {
-        return None;
+        return 0.0;
     }
     let shared = a.iter().filter(|name| b.binary_search(name).is_ok()).count();
-    let all = a.len() + b.len() - shared;
-    Some(1.0 - shared as f64 / all as f64)
+    shared as f64 / (a.len() + b.len() - shared) as f64
+}
+
+/// How far apart two lists of names are: a third each by whole names, by their words and by their
+/// families, so that "Rock" and "Rock / Pop", "Alternative Metal" and "Metal alternativo", or
+/// "Dance" and "Electronic" are nearer than "Rock" and "Dance"; none when either has none.
+fn names_distance(a: &Names, b: &Names) -> Option<f64> {
+    if a.names.is_empty() || b.names.is_empty() {
+        return None;
+    }
+    let alike = shared(&a.names, &b.names) + shared(&a.words, &b.words) + shared(&a.families, &b.families);
+    Some(1.0 - alike / 3.0)
+}
+
+/// Names made ready to compare: whole (keyed), by their words and by their families.
+#[derive(Clone, Debug, Default)]
+struct Names {
+    names: Vec<String>,
+    words: Vec<String>,
+    families: Vec<String>,
+}
+
+impl Names {
+    fn of(names: &[String]) -> Names {
+        let keyed = keyed(names);
+        let words = if keyed.is_empty() { Vec::new() } else { words(names) };
+        Names {
+            families: families(&words),
+            words,
+            names: keyed,
+        }
+    }
 }
 
 fn both<T: Copy>(a: Option<T>, b: Option<T>) -> Option<(T, T)> {
@@ -190,7 +365,15 @@ fn both<T: Copy>(a: Option<T>, b: Option<T>) -> Option<(T, T)> {
 pub struct Library {
     songs: Vec<Ready>,
     weights: Weights,
+    /// Each part's mean between two songs (`Library::typical_parts`): what a missing one counts.
+    typical: [f64; PARTS],
 }
+
+/// The parts counted when missing (`Library::parts`).
+const PARTS: usize = 6;
+
+/// The most pairs [`Library::typical_parts`] measures.
+const SAMPLED: usize = 4000;
 
 impl Library {
     /// The songs, with the default weights.
@@ -206,8 +389,8 @@ impl Library {
             .iter()
             .zip(energy.into_iter().zip(brightness))
             .map(|(song, (energy, brightness))| Ready {
-                genres: keyed(&song.genres),
-                styles: keyed(&song.styles),
+                genres: Names::of(&song.genres),
+                styles: Names::of(&song.styles),
                 bpm: song.bpm.filter(|bpm| bpm.is_finite() && *bpm > 0.0),
                 key: song.key,
                 energy,
@@ -216,7 +399,47 @@ impl Library {
                 artist: song.artist.as_deref().map(name_key).filter(|artist| !artist.is_empty()),
             })
             .collect();
-        Library { songs, weights }
+        let mut library = Library {
+            songs,
+            weights,
+            typical: [0.5; PARTS],
+        };
+        library.typical = library.typical_parts();
+        library
+    }
+
+    /// Each part's mean between two songs that both have it, over up to [`SAMPLED`] pairs spread
+    /// over the library (the same pairs every time); 0.5 for a part no pair has.
+    fn typical_parts(&self) -> [f64; PARTS] {
+        let count = self.songs.len();
+        let mut sums = [(0.0, 0usize); PARTS];
+        if count >= 2 {
+            let pairs = (count * (count - 1) / 2).min(SAMPLED);
+            for k in 0..pairs {
+                let a = (k * 7919) % count;
+                let b = (a + 1 + (k * 104_729) % (count - 1)) % count;
+                for (sum, part) in sums.iter_mut().zip(self.parts(a, b)) {
+                    if let Some(part) = part {
+                        sum.0 += part;
+                        sum.1 += 1;
+                    }
+                }
+            }
+        }
+        sums.map(|(sum, known)| if known > 0 { sum / known as f64 } else { 0.5 })
+    }
+
+    /// The parts a missing one counts as typical for: genres, tempo, key, energy, brightness, year.
+    fn parts(&self, a: usize, b: usize) -> [Option<f64>; PARTS] {
+        let (a, b) = (&self.songs[a], &self.songs[b]);
+        [
+            names_distance(&a.genres, &b.genres),
+            both(a.bpm, b.bpm).map(|(a, b)| tempo_distance(a, b)),
+            both(a.key, b.key).map(|(a, b)| (f64::from(a.steps(b)) / 6.0).min(1.0)),
+            both(a.energy, b.energy).map(|(a, b)| (a - b).abs()),
+            both(a.brightness, b.brightness).map(|(a, b)| (a - b).abs()),
+            both(a.year, b.year).map(|(a, b)| (f64::from(a.abs_diff(b)) / 20.0).min(1.0)),
+        ]
     }
 
     /// How many songs.
@@ -231,26 +454,10 @@ impl Library {
 
     /// How far apart two songs are, from 0 to 1.
     pub fn distance(&self, a: usize, b: usize) -> f64 {
-        let (a, b) = (&self.songs[a], &self.songs[b]);
         let w = &self.weights;
-        // Parts counted halfway when missing.
-        let halfway = [
-            (w.genres, names_distance(&a.genres, &b.genres)),
-            (w.tempo, both(a.bpm, b.bpm).map(|(a, b)| tempo_distance(a, b))),
-            (
-                w.key,
-                both(a.key, b.key).map(|(a, b)| (f64::from(a.steps(b)) / 6.0).min(1.0)),
-            ),
-            (w.energy, both(a.energy, b.energy).map(|(a, b)| (a - b).abs())),
-            (
-                w.brightness,
-                both(a.brightness, b.brightness).map(|(a, b)| (a - b).abs()),
-            ),
-            (
-                w.year,
-                both(a.year, b.year).map(|(a, b)| (f64::from(a.abs_diff(b)) / 20.0).min(1.0)),
-            ),
-        ];
+        let weights = [w.genres, w.tempo, w.key, w.energy, w.brightness, w.year];
+        let parts = self.parts(a, b);
+        let (a, b) = (&self.songs[a], &self.songs[b]);
         // Parts left out when missing.
         let artist = a
             .artist
@@ -259,10 +466,10 @@ impl Library {
             .map(|(a, b)| if a == b { 0.0 } else { 0.5 });
         let optional = [(w.styles, names_distance(&a.styles, &b.styles)), (w.artist, artist)];
         let (mut sum, mut total) = (0.0, 0.0);
-        for (weight, part) in halfway {
+        for ((weight, part), typical) in weights.into_iter().zip(parts).zip(self.typical) {
             let (weight, part) = match part {
                 Some(part) => (weight, part),
-                None => (weight / 2.0, 0.5),
+                None => (weight, typical),
             };
             sum += weight * part;
             total += weight;
@@ -278,12 +485,37 @@ impl Library {
 
     /// The `count` songs nearest `seed`, nearest first (by index when as near), the seed left out.
     pub fn nearest(&self, seed: usize, count: usize) -> Vec<(usize, f64)> {
+        let mut found = self.by_distance(seed);
+        found.truncate(count);
+        found
+    }
+
+    /// As [`Library::nearest`], with at most `per_artist` songs of one artist (the seed's
+    /// counted from 0 too); songs with no artist are not held back. A song's own artist is near
+    /// everything of its, so without it a list of what is alike is mostly that artist's.
+    pub fn nearest_varied(&self, seed: usize, count: usize, per_artist: usize) -> Vec<(usize, f64)> {
+        let mut taken: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        self.by_distance(seed)
+            .into_iter()
+            .filter(|(other, _)| match self.songs[*other].artist.as_deref() {
+                Some(artist) => {
+                    let count = taken.entry(artist).or_default();
+                    *count += 1;
+                    *count <= per_artist
+                }
+                None => true,
+            })
+            .take(count)
+            .collect()
+    }
+
+    /// Every other song and its distance from `seed`, nearest first (by index when as near).
+    fn by_distance(&self, seed: usize) -> Vec<(usize, f64)> {
         let mut found: Vec<(usize, f64)> = (0..self.songs.len())
             .filter(|&other| other != seed)
             .map(|other| (other, self.distance(seed, other)))
             .collect();
         found.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
-        found.truncate(count);
         found
     }
 }

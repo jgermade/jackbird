@@ -120,8 +120,33 @@ fn a_song_known_by_little_is_not_near_everything() {
     };
     let library = Library::new(&[seed, alike, only_year, Song::default()]);
     assert_eq!(library.nearest(0, 1)[0].0, 1);
-    // Nothing known: every part halfway.
-    assert!(near(library.distance(3, 3), 0.5));
+    // Nothing known, in a library where no pair has a part: every part halfway.
+    let unknown = Library::new(&[Song::default(), Song::default()]);
+    assert!(near(unknown.distance(0, 1), 0.5));
+}
+
+#[test]
+fn a_missing_part_counts_as_it_typically_is() {
+    // Every two genres apart, as in most libraries: a song with no genre is not nearer the seed
+    // than one of another genre would typically be.
+    let named = |genre: &str| Song {
+        genres: vec![genre.into()],
+        ..Song::default()
+    };
+    let mut songs: Vec<Song> = ["Rock", "Jazz", "Techno", "Folk", "Soul", "Metal"]
+        .into_iter()
+        .map(named)
+        .collect();
+    songs.push(Song::default());
+    let library = Library::new(&songs);
+    assert!(near(library.typical[0], 1.0), "{:?}", library.typical);
+    // The rest unknown on both sides (halfway, as no pair has it): the genre, missing, as far as a
+    // typical pair (1), not halfway (which would make it 0.5 in all).
+    let w = Weights::default();
+    let rest = w.tempo + w.key + w.energy + w.brightness + w.year;
+    let expected = (w.genres + rest * 0.5) / (w.genres + rest);
+    assert!(near(library.distance(0, 6), expected), "{}", library.distance(0, 6));
+    assert!(library.distance(0, 6) > 0.6);
 }
 
 #[test]
@@ -171,4 +196,21 @@ fn weights_can_be_changed() {
     };
     let library = Library::with_weights(&[song(&["Rock"], 120.0, "8A"), song(&["Jazz"], 120.0, "8A")], weights);
     assert!(near(library.distance(0, 1), library.distance(0, 0)));
+}
+
+#[test]
+fn genres_are_near_by_their_words_and_families() {
+    let genre = |names: &[&str]| Names::of(&names.iter().map(|name| name.to_string()).collect::<Vec<_>>());
+    let apart = |a: &[&str], b: &[&str]| names_distance(&genre(a), &genre(b)).unwrap();
+    assert!(near(apart(&["Rock"], &["rock"]), 0.0));
+    // Words: "Rock" in "Rock / Pop"; "alternativo" is "alternative".
+    assert!(apart(&["Rock"], &["Rock / Pop"]) < apart(&["Rock"], &["Dance"]));
+    assert!(apart(&["Alternative Metal"], &["Metal alternativo"]) < 0.5);
+    assert_eq!(genre(&["Hip-Hop / Rap"]).words, ["hiphop", "rap"]);
+    // Families: "Dance" and "Electronic", "Rap" and "Hip-Hop".
+    assert!(near(apart(&["Dance"], &["Electronic"]), 2.0 / 3.0));
+    assert!(near(apart(&["Rap"], &["Hip-Hop"]), 2.0 / 3.0));
+    assert!(near(apart(&["Rock"], &["Dance"]), 1.0));
+    // Names that say nothing: none.
+    assert!(names_distance(&genre(&["Unknown genre", "Otros"]), &genre(&["Rock"])).is_none());
 }
