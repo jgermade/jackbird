@@ -101,8 +101,9 @@ pub struct SmartList {
     pub query: String,
 }
 
-/// The most smart lists kept for one person, and the longest name or search.
+/// The most smart lists kept for one person.
 pub const SMART_LISTS: usize = 200;
+/// The longest name or search of a smart list, in characters.
 pub const SMART_TEXT: usize = 300;
 
 fn yes() -> bool {
