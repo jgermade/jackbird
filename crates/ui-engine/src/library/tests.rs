@@ -1718,12 +1718,43 @@ fn a_phones_levels_enter_and_leave() {
     let levels = patch.levels.as_ref().unwrap();
     assert_eq!(keys(&levels.open), vec!["folder:A"]);
     assert_eq!(keys(&levels.rows), vec!["track:A/a.mp3", "track:A/b.mp3"]);
-    library.input(intent(Intent::LeaveLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: false,
+    }));
     let root = library.root("r").unwrap();
     assert!(root.expanded_albums.is_empty() && root.active_row_key.is_none());
+    // Left keeping the current row: the level closes, what was chosen inside it stays current.
+    library.input(intent(Intent::EnterLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::CurrentRow {
+        row: Some("track:A/b.mp3".into()),
+    }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: true,
+    }));
+    let root = library.root("r").unwrap();
+    assert!(root.expanded_albums.is_empty());
+    assert_eq!(root.active_row_key.as_deref(), Some("track:A/b.mp3"));
+    // Details still finds it in its folder, closed as it is: not the whole root.
+    let crumbs = library.shelf_of().crumbs;
+    assert_eq!(crumbs.last().and_then(|crumb| crumb.key.as_deref()), Some("folder:A"));
+    library.input(intent(Intent::EnterLevel { row: "folder:A".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: true,
+    }));
+    assert_eq!(library.root("r").unwrap().active_row_key.as_deref(), Some("folder:A"));
+    library.input(intent(Intent::LeaveLevel {
+        row: "folder:A".into(),
+        keep: false,
+    }));
     // A row it does not have: nothing.
     library.input(intent(Intent::EnterLevel { row: "nope".into() }));
-    library.input(intent(Intent::LeaveLevel { row: "nope".into() }));
+    library.input(intent(Intent::LeaveLevel {
+        row: "nope".into(),
+        keep: false,
+    }));
     assert!(library.root("r").unwrap().active_row_key.is_none());
 }
 

@@ -205,20 +205,26 @@ const inside = new Map<string, Inside>();
 
 /** A tap on a folder's row on a phone: its content takes the list, and it becomes current; what was open inside it when it was left opens again. */
 export function enterLevel(rowKey: string): void {
+  const was = activeOf()?.activeRowKey ?? null;
   act({ type: "enterLevel", row: rowKey });
   const kept = inside.get(rowKey);
   if (!kept) return;
   inside.delete(rowKey);
   for (const level of kept.levels) act({ type: "enterLevel", row: level });
-  if (kept.current) act({ type: "currentRow", row: kept.current });
+  // The row chosen inside it, current still (`leaveLevel` keeps it) unless another was chosen since.
+  if (kept.current && kept.current === was) act({ type: "currentRow", row: kept.current });
 }
 
-/** A tap on an open level's row on a phone: it closes, and the level holding it becomes current. */
-export function leaveLevel(rowKey: string): void {
+/**
+ * A tap on an open level's row on a phone: it closes. The list going back keeps the current row
+ * (the owner, 2026-12-19: going back up lit "All", the whole root made current); with `showParent`
+ * (the sheet's trail), the level holding it becomes current.
+ */
+export function leaveLevel(rowKey: string, showParent = false): void {
   const open = shelf.levels.data.open.map((row) => row.key);
   const kept = insideLevel(rowKey, open, shelf.crumbs.data.map((crumb) => crumb.key));
   if (kept) inside.set(rowKey, kept);
-  act({ type: "leaveLevel", row: rowKey });
+  act({ type: "leaveLevel", row: rowKey, keep: !showParent });
 }
 
 /** Lists the active root by `view`; the current row stays if the view has it. */

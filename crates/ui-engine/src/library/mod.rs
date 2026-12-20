@@ -252,6 +252,10 @@ pub enum Intent {
     LeaveLevel {
         /// Its key.
         row: String,
+        /// The current row stays as it is (the list going back a level, the sheet still on what was
+        /// chosen), rather than the level holding it becoming current.
+        #[serde(default)]
+        keep: bool,
     },
     /// The active root listed another way.
     SetView {
@@ -1593,6 +1597,9 @@ struct Root {
     anchor: Option<String>,
     /// The folders a click opened (not their caret): they close as the current row leaves them.
     auto_opened: Vec<String>,
+    /// The folders that were open when the list went back up past the current row, keeping it
+    /// (`Intent::LeaveLevel` with `keep`): Details still finds it in them, closed as they are.
+    held_open: Vec<String>,
     /// Its songs being classified, how far.
     classifying: Option<Progress>,
 }
@@ -1983,6 +1990,7 @@ impl Library {
                         selected: Vec::new(),
                         anchor: None,
                         auto_opened: Vec::new(),
+                        held_open: Vec::new(),
                         classifying: None,
                     }),
                 }
@@ -2055,7 +2063,7 @@ impl Library {
             Intent::ToggleFolder { folder } => self.toggle_folder(&folder),
             Intent::FollowRow { row } => self.follow_row(&row),
             Intent::EnterLevel { row } => self.enter_level(&row),
-            Intent::LeaveLevel { row } => self.leave_level(&row),
+            Intent::LeaveLevel { row, keep } => self.leave_level(&row, keep),
             Intent::SetView { view } => self.set_view(view),
             Intent::GoToGroup { track, group } => self.go_to_group(&track, group),
             Intent::Search { query } => self.query = query,

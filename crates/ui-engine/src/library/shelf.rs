@@ -158,7 +158,7 @@ pub(super) struct Shelf {
     rows: Vec<TreeRow>,
     levels: Levels,
     scope: ScopeView,
-    crumbs: Vec<Crumb>,
+    pub(super) crumbs: Vec<Crumb>,
     albums: Vec<AlbumView>,
     lists: Vec<ListCard>,
     /// What its albums were grouped from, besides its scope's tracks: kept while these stay.
@@ -276,9 +276,33 @@ impl Library {
     }
 
     fn derive(&self, root: &Root) -> Derived {
+        self.derive_open(root, &root.expanded_albums)
+    }
+
+    /// The rows Details looks the current row up in: the tree's, or, the current row closed away
+    /// by the list going back up (`held_open`), the tree's with those folders open again.
+    fn detail_rows<'d>(&self, root: &Root, derived: &'d Derived) -> std::borrow::Cow<'d, [TreeRow]> {
+        let found = |rows: &[TreeRow]| match root.active_row_key.as_deref() {
+            None => true,
+            Some(key) => rows.iter().any(|row| row.key == key),
+        };
+        if root.held_open.is_empty() || found(&derived.all) {
+            return std::borrow::Cow::Borrowed(&derived.all);
+        }
+        let mut open = root.expanded_albums.clone();
+        open.extend(
+            root.held_open
+                .iter()
+                .filter(|key| !root.expanded_albums.contains(key))
+                .cloned(),
+        );
+        std::borrow::Cow::Owned(self.derive_open(root, &open).all)
+    }
+
+    fn derive_open(&self, root: &Root, expanded: &[String]) -> Derived {
         let all = match root.view {
-            LibraryView::Files => build_wizard_rows(&root.tracks, &root.expanded_albums, &*self.collator),
-            view => self.view_rows(root, view, &Expanded::Keys(root.expanded_albums.clone())),
+            LibraryView::Files => build_wizard_rows(&root.tracks, expanded, &*self.collator),
+            view => self.view_rows(root, view, &Expanded::Keys(expanded.to_vec())),
         };
         let songs = if root.view == LibraryView::Files {
             self.prefs.now.songs_in_folders
@@ -319,14 +343,15 @@ impl Library {
             .collect()
     }
 
-    fn shelf_of(&self) -> Shelf {
+    pub(super) fn shelf_of(&self) -> Shelf {
         let Some(root) = self.active_root() else {
             return Shelf::default();
         };
         let derived = self.derive(root);
         let here = scoped(root, root.active_row_key.clone());
-        let scope = detail_scope(Some(&here), &derived.all);
-        let crumbs = scope_crumbs(Some(&here), &derived.all);
+        let rows = self.detail_rows(root, &derived);
+        let scope = detail_scope(Some(&here), &rows);
+        let crumbs = scope_crumbs(Some(&here), &rows);
         let track_ids: Vec<String> = scope.tracks.iter().map(|track| track.id.clone()).collect();
         let albums_from = AlbumsFrom {
             tracks_rev: self.tracks_rev,
@@ -579,13 +604,15 @@ impl Library {
         let Some(root) = self.active_root_mut() else { return };
         // None is "opened by a click" any more: a computer's tree would close them behind the row.
         root.auto_opened.clear();
+        root.held_open.clear();
         root.expanded_albums = expanded;
         root.active_row_key = Some(key.into());
     }
 
     /// A tap on an open level's row on a phone: it closes, with the ones under it, and the level
-    /// holding it becomes current (at the top, none: the whole root).
-    pub(super) fn leave_level(&mut self, key: &str) {
+    /// holding it becomes current (at the top, none: the whole root); with `keep`, the current row
+    /// stays (the owner, 2026-12-19: going back up the list lit "All", the whole root made current).
+    pub(super) fn leave_level(&mut self, key: &str, keep: bool) {
         let Some(root) = self.active_root() else { return };
         let derived = self.derive(root);
         let Some(row) = derived.rows().iter().find(|row| row.key == key) else {
@@ -595,8 +622,17 @@ impl Library {
         let expanded = open_on_leaving(derived.rows(), &root.expanded_albums, key);
         let Some(root) = self.active_root_mut() else { return };
         root.auto_opened.clear();
-        root.expanded_albums = expanded;
-        root.active_row_key = parent;
+        if keep {
+            let was = std::mem::replace(&mut root.expanded_albums, expanded);
+            for key in was {
+                if !root.held_open.contains(&key) {
+                    root.held_open.push(key);
+                }
+            }
+        } else {
+            root.expanded_albums = expanded;
+            root.active_row_key = parent;
+        }
     }
 
     pub(super) fn set_view(&mut self, view: LibraryView) {
@@ -650,7 +686,7 @@ impl Library {
                 let folder = rows.iter().find(|row| is_folder(row) && row.album == toggle);
                 match folder.filter(|_| listed.is_some()) {
                     None => self.toggle_folder(&toggle),
-                    Some(folder) if folder.expanded == Some(true) => self.leave_level(&folder.key),
+                    Some(folder) if folder.expanded == Some(true) => self.leave_level(&folder.key, false),
                     Some(folder) => self.enter_level(&folder.key),
                 }
             }
@@ -691,7 +727,8 @@ impl Library {
             }
             None => {
                 let here = scoped(root, root.active_row_key.clone());
-                let scope = detail_scope(Some(&here), &derived.all);
+                let rows = self.detail_rows(root, &derived);
+                let scope = detail_scope(Some(&here), &rows);
                 let ids = self.play_order(root, &scope);
                 let index = match track {
                     Some(track) => ids.iter().position(|id| id == track),
