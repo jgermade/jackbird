@@ -120,7 +120,7 @@ class _DialogHostState extends State<DialogHost> {
         case MenuAct_RemoveFromIpod(:final root, :final tracks):
           unawaited(showIpodRemove(context, model, root, tracks));
         case MenuAct_Adopt():
-          // Someone's music shared with one is the service's: a folder read here has none.
+          // Done by the native side (rust/src/api/library.rs, `adopt`): the service asked, a word said.
           break;
         case MenuAct_ArtistPicture(:final artist):
           editArtistPicture(context, model, artist).then((kept) {
