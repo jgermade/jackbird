@@ -163,7 +163,14 @@
     swallow.off()
   })
 
-  const toggle = () => (open ? close() : show())
+  // By what is on the screen, not only by `open`: a list hidden some other way (its popover gone
+  // from under it) would otherwise take a tap to "close" before the next one opened it (the owner,
+  // 2026-12-20: the queue's ⋮ on a phone "requiere dos click").
+  const toggle = () => {
+    if (open && list()?.matches(":popover-open")) return close()
+    if (open) close(false)
+    show()
+  }
 
   const choose = (item: Item) => {
     close()

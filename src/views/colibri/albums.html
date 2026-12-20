@@ -28,7 +28,7 @@
   const { t, tn } = await import("../../lib/i18n")
   const { coverThumb } = await import("../../lib/covers")
   const { playback } = await import("../../lib/playback")
-  const { nowPlaying, readRowSpectrum } = await import("../../lib/player")
+  const { nowPlaying, readRowSpectrum, togglePlay } = await import("../../lib/player")
   const { chooseMenu, menuItems, openMenu } = await import("../../lib/menus")
   // A song or an album dragged to the queue (lib/queue-drop.ts): on a computer.
   const { dragSongs } = await import("../../lib/queue-drop")
@@ -488,7 +488,7 @@
                       :infoLabel="entry.missing ? '' : t('trackInfo.open', { title: entry.title })" :infoTitle="entry.missing ? '' : codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio)"
                       :codec="entry.missing ? '' : codecFamily(codecLabel(trackById(entry.trackId).relativePath, trackById(entry.trackId).audio))"
                       :drags="!phone && !entry.missing && !!entry.trackId" @drag="entry.trackId && dragSongs($event.detail, { type: 'track', track: entry.trackId })"
-                      @play="entry.trackId && playFromList(list.trackIds, entry.trackId, list.name)" @pick="pick(trackById(entry.trackId), $event.detail)" @info="info(trackById(entry.trackId))">
+                      @play="entry.trackId && (entry.trackId === playingId() ? togglePlay() : playFromList(list.trackIds, entry.trackId, list.name))" @pick="pick(trackById(entry.trackId), $event.detail)" @info="info(trackById(entry.trackId))">
               <Menu :if="!entry.missing" :label="t('menu.track', { title: entry.title })" :items="menuItems" @open="openMenu({ type: 'track', track: entry.trackId })" @select="chooseMenu($event.detail)" />
             </TrackRow>
           </div>
@@ -530,7 +530,7 @@
                           :chosen="isChosen(track)" :chosenLabel="t('colibri.selected')" :found="track.id === found"
                           :infoLabel="t('trackInfo.open', { title: titleOf(track) })" :infoTitle="codecLabel(track.relativePath, track.audio)" :codec="codecFamily(codecLabel(track.relativePath, track.audio))"
                           :drags="!phone" @drag="dragSongs($event.detail, { type: 'track', track: track.id })"
-                          @play="playFromDetail(track.id)" @pick="pick(track, $event.detail)" @info="info(track)">
+                          @play="track.id === playingId() ? togglePlay() : playFromDetail(track.id)" @pick="pick(track, $event.detail)" @info="info(track)">
                   <Menu :label="t('menu.track', { title: titleOf(track) })" :items="menuItems" @open="openMenu({ type: 'track', track: track.id })" @select="chooseMenu($event.detail)" />
                 </TrackRow>
               </div>
