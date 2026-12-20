@@ -39,6 +39,8 @@ if-addrs = "=0.15.0"
 jackbird-store = { path = "../store" }
 # Each song's tempo, key and loudness, worked out once in the background (analyse.rs). Pure Rust.
 jackbird-analysis = { path = "../analysis", features = ["decode"] }
+# Songs alike (getSimilarSongs), the same likeness the interfaces' "More like this" and radio use.
+jackbird-alike = { path = "../alike" }
 serde_urlencoded = "=0.7.1"
 tokio-util = { version = "=0.7.20", features = ["io"] }
 futures-util = { version = "=0.3.34", default-features = false }

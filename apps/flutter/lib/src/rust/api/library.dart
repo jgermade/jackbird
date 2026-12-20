@@ -12,8 +12,8 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wire.dart';
 part 'library.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_ipod`, `add_served`, `answer`, `bridge`, `cover_data_url`, `dac_offers`, `deliver`, `describe_song`, `download`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `ipod_library`, `is_address`, `keep_covers`, `keep_playback`, `label_of`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `send_staged`, `server_file`, `song_file`, `songs_folder`, `staging_of`, `tell`, `uploaded_landing`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Bridge`, `Order`
+// These functions are ignored because they are not marked as `pub`: `add_folder`, `add_ipod`, `add_served`, `adopt`, `adopted`, `answer`, `bridge`, `cover_data_url`, `dac_offers`, `deliver`, `describe_song`, `download`, `drop_files`, `file_of`, `folders_in`, `forget_closed`, `held`, `ipod_library`, `is_address`, `keep_covers`, `keep_playback`, `label_of`, `land`, `made_id`, `put_landing`, `remember_closed`, `send_recent`, `send_staged`, `server_file`, `song_file`, `songs_folder`, `staging_of`, `tell`, `uploaded_landing`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Adopting`, `Bridge`, `Order`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
 /// Starts the library (once): every change to its view models goes to `patches`. Its first batch
@@ -392,11 +392,20 @@ sealed class LibraryIntent with _$LibraryIntent {
     required String root,
   }) = LibraryIntent_RescanRoot;
 
-  /// A tab closed.
+  /// A tab closed (unless `sure`, asked first when its songs are in the queue).
   const factory LibraryIntent.closeRoot({
     /// The root.
     required String root,
+
+    /// Closed whatever its songs in the queue.
+    required bool sure,
   }) = LibraryIntent_CloseRoot;
+
+  /// The answer about the tab asked about: closed, or left open.
+  const factory LibraryIntent.answerClose({
+    /// Close it.
+    required bool close,
+  }) = LibraryIntent_AnswerClose;
 
   /// A root's `.meta/` written now.
   const factory LibraryIntent.flushMeta({
@@ -612,6 +621,9 @@ sealed class LibraryIntent with _$LibraryIntent {
   /// Some preferences changed: the fields given.
   const factory LibraryIntent.prefer(PreferencesChange field0) =
       LibraryIntent_Prefer;
+
+  /// The search kept as a smart list (2d), named as it is written.
+  const factory LibraryIntent.saveSmartList() = LibraryIntent_SaveSmartList;
 
   /// The answer about a disc waiting to replace the queue (none: nothing changes).
   const factory LibraryIntent.answerReplace({

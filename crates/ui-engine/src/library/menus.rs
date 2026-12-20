@@ -19,7 +19,7 @@ use super::playlist::Change;
 use super::shelf::{Group, How, ToPlay};
 use super::{DialogTab, PlaylistMode};
 use super::{Library, Patch, Request};
-use crate::domain::lists::ListKind;
+use crate::domain::lists::{ListKind, SMART_KEY};
 use crate::domain::roles::Role;
 use crate::domain::tracks::order_detail_playlist;
 use crate::domain::types::TreeRowKind;
@@ -317,6 +317,14 @@ impl Library {
             ruled(item("album", Text::new("menu.goToAlbum"))),
             item("artist", Text::new("menu.goToArtist")),
         ]);
+        // "More like this" (2b): a song with genres or a classification to be compared by.
+        let comparable = root
+            .and_then(|root| root.tracks.iter().find(|one| one.id == track))
+            .is_some_and(crate::domain::alike::comparable);
+        if comparable {
+            items.push(item("alike", Text::new("menu.moreLike")));
+            items.push(item("radio", Text::new("menu.startRadio")));
+        }
         if sheet {
             items.push(item("show", Text::new("menu.showInLibrary")));
         }
@@ -342,9 +350,11 @@ impl Library {
             };
             items.push(item("favourite", Text::new(label)));
         }
+        // Two rows where the interface pairs them (the owner, 2026-12-20): Info and Edit, Rename
+        // and Delete.
         items.extend([
-            ruled(item("edit", Text::new("menu.edit"))),
-            item("info", Text::new("menu.info")),
+            ruled(item("info", Text::new("menu.info"))),
+            item("edit", Text::new("menu.edit")),
             item("rename", Text::counted("menu.rename", count)),
             danger(ruled(item("remove", Text::counted("menu.remove", count)))),
         ]);
@@ -373,6 +383,8 @@ impl Library {
             item("play", Text::new("menu.play")),
             item("next", Text::counted("menu.playNext", 1)),
             item("queue", Text::counted("menu.addToQueue", 1)),
+            // A radio from its songs, mixed (2c): an artist's, an album's, a folder's, a list's.
+            item("radio", Text::new("menu.startRadio")),
         ];
         if !playlist {
             items.push(self.add_item(1));
@@ -403,6 +415,7 @@ impl Library {
         }
         items.push(ruled(item("artist", Text::new("menu.goToArtist"))));
         items.push(item("show", Text::new("menu.showInLibrary")));
+        items.push(item("radio", Text::new("menu.startRadio")));
         items
     }
 
@@ -411,7 +424,12 @@ impl Library {
     fn row_menu(&self, key: &str, facts: &MenuFacts) -> Vec<MenuItem> {
         let Some(row) = self.row_of(key) else { return Vec::new() };
         if row.kind == Some(TreeRowKind::Album) {
-            return self.allowed(self.folder_menu(row.playlist.is_some()));
+            let mut items = self.allowed(self.folder_menu(row.playlist.is_some()));
+            // A smart list's (2d): forgotten here too.
+            if key.starts_with(SMART_KEY) {
+                items.push(danger(ruled(item("deleteSmart", Text::new("menu.deleteSmartList")))));
+            }
+            return items;
         }
         let entry = match (&row.playlist, row.playlist_index) {
             (Some(path), Some(index)) => {
@@ -543,6 +561,24 @@ impl Library {
                 self.act(MenuAct::Pane { pane: Pane::Details });
             }
             "show" => self.reveal(root, track),
+            "alike" => {
+                self.more_like(track);
+                self.act(MenuAct::Pane { pane: Pane::Details });
+            }
+            "radio" => {
+                let name = self
+                    .active_root()
+                    .and_then(|one| one.tracks.iter().find(|one| one.id == track))
+                    .map(|one| {
+                        if one.metadata.title.trim().is_empty() {
+                            one.name.clone()
+                        } else {
+                            one.metadata.title.trim().to_owned()
+                        }
+                    })
+                    .unwrap_or_default();
+                self.start_radio(root, &[track.to_owned()], Text::plain(&name), false);
+            }
             "copyTo" => self.copy_asked(root, targets, label),
             "adopt" => self.act(MenuAct::Adopt {
                 root: root.into(),
@@ -595,6 +631,13 @@ impl Library {
             }
             "next" => self.play(Some(key), None, How::Next),
             "queue" => self.play(Some(key), None, How::End),
+            "radio" => {
+                if let Some(found) = self.to_play(Some(key), None) {
+                    // A list's in its order; a folder's or a group's mixed.
+                    let mix = !key.starts_with("@playlist:") && !key.starts_with(crate::domain::lists::AUTO_KEY);
+                    self.start_radio(root, &found.track_ids, found.label, mix);
+                }
+            }
             "playlist" | "copyTo" | "adopt" => {
                 if let Some(found) = self.to_play(Some(key), None) {
                     if id == "playlist" {
@@ -621,6 +664,11 @@ impl Library {
         let Some(row) = self.row_of(key) else { return };
         if row.kind == Some(TreeRowKind::Album) {
             match (&row.playlist, id) {
+                (_, "deleteSmart") => {
+                    if let Some(name) = key.strip_prefix(SMART_KEY) {
+                        self.delete_smart_list(name, requests);
+                    }
+                }
                 (Some(path), "delete") => self.open_playlist_dialog(
                     PlaylistMode::Delete,
                     Some(root.into()),
@@ -675,6 +723,7 @@ impl Library {
             }),
             "artist" => self.go_to_group(&first, Group::Artist),
             "show" => self.reveal(root, &first),
+            "radio" => self.start_radio(root, tracks, title.clone(), true),
             _ => {}
         }
     }
@@ -694,6 +743,8 @@ impl Library {
                     self.queue(found, id);
                 }
             }
+            "radio" => self.start_radio(root, tracks, Text::plain(name), false),
+            "deleteSmart" => self.delete_smart_list(name, requests),
             "renameList" | "delete" => {
                 let mode = if id == "delete" {
                     PlaylistMode::Delete
@@ -732,6 +783,7 @@ fn list_menu(kind: ListKind, none: bool) -> Vec<MenuItem> {
     let mut items = vec![
         disabled(item("next", Text::counted("menu.playNext", 1)), none),
         disabled(item("queue", Text::counted("menu.addToQueue", 1)), none),
+        disabled(item("radio", Text::new("menu.startRadio")), none),
     ];
     if playlist {
         items.push(ruled(item("renameList", Text::new("menu.renamePlaylist"))));
@@ -741,6 +793,9 @@ fn list_menu(kind: ListKind, none: bool) -> Vec<MenuItem> {
     items.push(export);
     if playlist {
         items.push(danger(ruled(item("delete", Text::new("menu.deletePlaylist")))));
+    }
+    if kind == ListKind::Smart {
+        items.push(danger(ruled(item("deleteSmart", Text::new("menu.deleteSmartList")))));
     }
     items
 }

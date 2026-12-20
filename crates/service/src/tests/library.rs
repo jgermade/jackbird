@@ -449,6 +449,31 @@ async fn each_person_has_their_own_version_favourites_plays_and_playlists() {
         .value(&app)
         .await;
     assert_eq!(me["settings"]["language"], "es");
+    assert!(me["settings"].get("smartLists").is_none(), "none until kept");
+    // Smart lists: the whole list, kept as sent, one of a name, none empty; what is not sent stays.
+    let (_, settings) = call(Method::POST, "/api/me/settings")
+        .header("cookie", &listener)
+        .json(json!({ "smartLists": [
+            { "name": "bpm:120-130", "query": " bpm:120-130 " },
+            { "name": "bpm:120-130", "query": "again" },
+            { "name": "", "query": "year:1999" },
+            { "name": "Calm", "query": "energy:low" },
+        ] }))
+        .value(&app)
+        .await;
+    assert_eq!(
+        settings["smartLists"],
+        json!([
+            { "name": "bpm:120-130", "query": "bpm:120-130" },
+            { "name": "Calm", "query": "energy:low" },
+        ])
+    );
+    let (_, me) = call(Method::GET, "/api/me")
+        .header("cookie", &listener)
+        .value(&app)
+        .await;
+    assert_eq!(me["settings"]["smartLists"][1]["name"], "Calm");
+    assert_eq!(me["settings"]["language"], "es");
     call(Method::POST, "/api/me/settings")
         .header("cookie", &listener)
         .json(json!({ "mine": true }))
@@ -867,11 +892,63 @@ async fn import_music(app: &Router, owner: &str, folder: &std::path::Path) {
     panic!("the import did not end");
 }
 
+/// A song tagged with a key and a style: `flac-full.flac`'s, alone in a folder.
+fn a_tagged_song(key: &str, style: &str) -> PathBuf {
+    let folder = scratch();
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tags");
+    let mut bytes = std::fs::read(fixtures.join("flac-full.flac")).unwrap();
+    let tail = bytes[bytes.len().saturating_sub(jackbird_tags::TAIL_LEN)..].to_vec();
+    let jackbird_tags::Layout::Known(layout) = jackbird_tags::layout(&bytes, &tail, bytes.len() as u64).unwrap() else {
+        panic!("no layout")
+    };
+    let edit = jackbird_tags::Edit {
+        key: Some(key.into()),
+        style: Some(style.into()),
+        ..jackbird_tags::Edit::default()
+    };
+    let splice = jackbird_tags::write_head(&bytes[layout.tags.start as usize..], &layout, &edit).unwrap();
+    bytes.splice(splice.replace.start as usize..splice.replace.end as usize, splice.with);
+    std::fs::write(folder.join("tagged.flac"), bytes).unwrap();
+    folder
+}
+
+#[tokio::test]
+async fn a_songs_tagged_key_and_style_go_with_its_classification() {
+    let library = jackbird_store::Library::open(&scratch()).unwrap();
+    let (service, app, _, [owner, ..]) = family_with(Some(library)).await;
+    // `11B`: not what the analysis finds in the fixture's audio (silence, or near it).
+    import_music(&app, &owner, &a_tagged_song("11B", "Deep House; Minimal")).await;
+    let listed = || async {
+        let (_, songs) = call(Method::GET, "/api/library/tracks")
+            .header("cookie", &owner)
+            .value(&app)
+            .await;
+        songs[0]["classification"].clone()
+    };
+    // Before it is analysed: the tags alone.
+    let found = listed().await;
+    assert_eq!(found["camelot"], "11B", "{found}");
+    assert_eq!(found["style"], "Deep House; Minimal", "{found}");
+    assert!(found.get("loudness").is_none(), "{found}");
+    // Analysed: the tags' key still, the analysis' measures beside it.
+    let catalogue = service.library.clone().unwrap();
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&catalogue, &mut failed, || false), 1);
+    let found = listed().await;
+    assert_eq!(found["camelot"], "11B", "{found}");
+    assert_eq!(found["key"], "A", "{found}");
+    assert!(found["loudness"].is_number(), "{found}");
+}
+
 #[tokio::test]
 async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
     let library = jackbird_store::Library::open(&scratch()).unwrap();
-    let (_, app, _, [owner, _, _, listener]) = family_with(Some(library)).await;
+    let (service, app, _, [owner, _, _, listener]) = family_with(Some(library)).await;
     import_music(&app, &owner, &two_songs()).await;
+    // Analysed (the service's worker): each song's classification goes with it (2e).
+    let catalogue = service.library.clone().unwrap();
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&catalogue, &mut failed, || false), 2);
 
     let (status, headers, body) = call(Method::GET, "/api/library/tracks")
         .header("cookie", &owner)
@@ -896,6 +973,7 @@ async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
             assert_eq!(song[key], found[key], "{path}: {key}");
         }
         assert_eq!(song["metadata"]["title"], found["metadata"]["title"], "{path}");
+        assert!(song["classification"]["loudness"].is_number(), "{path}: {song}");
         let shown = found["metadata"]["coverDataUrl"].as_str();
         let named = song["metadata"]["coverDataUrl"].as_str();
         assert_eq!(shown.is_some(), named.is_some(), "{path}");

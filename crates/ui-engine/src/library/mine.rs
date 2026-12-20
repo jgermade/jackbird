@@ -8,6 +8,7 @@
 
 use super::account::TokenUse;
 use super::{Kind, Library, Outcome, Patch, Request, Root};
+use crate::domain::lists::SmartList;
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -62,6 +63,9 @@ pub struct MySettings {
     /// Whether one sees one's own version of the songs (else the family's).
     #[serde(default = "yes")]
     pub mine: bool,
+    /// One's smart lists as the service keeps them; none until kept there.
+    #[serde(default)]
+    pub smart_lists: Option<Vec<SmartList>>,
 }
 
 fn yes() -> bool {
@@ -74,6 +78,7 @@ impl Default for MySettings {
             theme: None,
             language: None,
             mine: true,
+            smart_lists: None,
         }
     }
 }
@@ -456,6 +461,44 @@ impl Library {
         self.end_mine_job(true);
     }
 
+    /// One's smart lists as the service keeps them, once read: they are the ones (the lists go
+    /// with one, as the theme does); none kept there yet, those of this device are kept there.
+    fn smart_lists_heard(&mut self, kept: Option<Vec<SmartList>>, requests: &mut Vec<Request>) {
+        match kept {
+            Some(lists) => {
+                if self.prefs.now.smart_lists != lists {
+                    self.prefs.now.smart_lists = lists;
+                    self.shelf_dirty = true;
+                }
+            }
+            None if !self.prefs.now.smart_lists.is_empty() => self.keep_smart_lists(requests),
+            None => {}
+        }
+    }
+
+    /// One's smart lists as the service keeps them, if read.
+    pub(super) fn kept_smart_lists(&self) -> Option<Vec<SmartList>> {
+        self.mine
+            .view
+            .settings
+            .as_ref()
+            .and_then(|kept| kept.smart_lists.clone())
+    }
+
+    /// The smart lists kept on the service, signed in (the whole list, as it is now).
+    pub(super) fn keep_smart_lists(&mut self, requests: &mut Vec<Request>) {
+        if self.account_view().me.is_none() {
+            return;
+        }
+        let server = self.server().to_string();
+        let body = json!({ "smartLists": self.prefs.now.smart_lists });
+        if let Some(settings) = self.mine.view.settings.as_mut() {
+            settings.smart_lists = Some(self.prefs.now.smart_lists.clone());
+        }
+        let kind = Kind::Mine(Step::Saved, None);
+        self.ask_at(server, kind, "me/settings", Some(body), TokenUse::Send, 0.0, requests);
+    }
+
     /// An answer about one's own (from `server`).
     pub(super) fn mine_done(
         &mut self,
@@ -483,6 +526,7 @@ impl Library {
                         .and_then(|json| serde_json::from_value::<MySettings>(json["settings"].clone()).ok())
                         .unwrap_or_default();
                     self.mine.view.own_version = settings.mine;
+                    self.smart_lists_heard(settings.smart_lists.clone(), requests);
                     self.mine.view.settings = Some(settings);
                 }
             }

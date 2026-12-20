@@ -153,6 +153,7 @@ fn queue_from(value: &Value) -> Option<PlaybackQueue> {
                     track_id: item.get("trackId")?.as_str()?.into(),
                     queued: (item.get("queued") == Some(&Value::Bool(true))).then_some(true),
                     mixed: None,
+                    disc: None,
                 })
             })
             .collect();

@@ -336,7 +336,7 @@
   // glyph on a tile where an album has its cover (all songs, liked, a list), its name, how many songs
   // and how long, Play, Shuffle and its ⋮; its songs in the list's order as TrackRows, the artist
   // under each title, its place for a number; one not in the library, greyed and said so.
-  type ListCard = { key: string; name: string; kind: "all" | "liked" | "playlist"; path?: string; entries: { key: string; index: number; trackId?: string; title: string; sub: string; cover?: string; missing: boolean }[]; trackIds: string[]; durationMs: number }
+  type ListCard = { key: string; name: string; kind: "all" | "liked" | "playlist" | "smart"; path?: string; entries: { key: string; index: number; trackId?: string; title: string; sub: string; cover?: string; missing: boolean }[]; trackIds: string[]; durationMs: number }
   const lists = (): ListCard[] => detailLists.value.data as unknown as ListCard[]
   // One list opened (its crumb the last): the head over the sheet already names and plays it, so
   // its card holds its songs alone.

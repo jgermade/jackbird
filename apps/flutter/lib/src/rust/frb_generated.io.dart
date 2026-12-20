@@ -104,6 +104,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Classification dco_decode_box_autoadd_classification(dynamic raw);
 
   @protected
+  Closing dco_decode_box_autoadd_closing(dynamic raw);
+
+  @protected
   CopyView dco_decode_box_autoadd_copy_view(dynamic raw);
 
   @protected
@@ -333,6 +336,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ClosedRoot dco_decode_closed_root(dynamic raw);
+
+  @protected
+  Closing dco_decode_closing(dynamic raw);
 
   @protected
   CopyTab dco_decode_copy_tab(dynamic raw);
@@ -653,6 +659,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> dco_decode_list_shared_shelf(dynamic raw);
 
   @protected
+  List<SmartList> dco_decode_list_smart_list(dynamic raw);
+
+  @protected
   List<SoundFact> dco_decode_list_sound_fact(dynamic raw);
 
   @protected
@@ -753,6 +762,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Classification? dco_decode_opt_box_autoadd_classification(dynamic raw);
+
+  @protected
+  Closing? dco_decode_opt_box_autoadd_closing(dynamic raw);
 
   @protected
   CoverState? dco_decode_opt_box_autoadd_cover_state(dynamic raw);
@@ -906,6 +918,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Profile>? dco_decode_opt_list_profile(dynamic raw);
+
+  @protected
+  List<SmartList>? dco_decode_opt_list_smart_list(dynamic raw);
 
   @protected
   List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw);
@@ -1085,6 +1100,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SignInStep dco_decode_sign_in_step(dynamic raw);
 
   @protected
+  SmartList dco_decode_smart_list(dynamic raw);
+
+  @protected
   SmtpShown dco_decode_smtp_shown(dynamic raw);
 
   @protected
@@ -1244,6 +1262,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Classification sse_decode_box_autoadd_classification(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Closing sse_decode_box_autoadd_closing(SseDeserializer deserializer);
 
   @protected
   CopyView sse_decode_box_autoadd_copy_view(SseDeserializer deserializer);
@@ -1503,6 +1524,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ClosedRoot sse_decode_closed_root(SseDeserializer deserializer);
+
+  @protected
+  Closing sse_decode_closing(SseDeserializer deserializer);
 
   @protected
   CopyTab sse_decode_copy_tab(SseDeserializer deserializer);
@@ -1857,6 +1881,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SharedShelf> sse_decode_list_shared_shelf(SseDeserializer deserializer);
 
   @protected
+  List<SmartList> sse_decode_list_smart_list(SseDeserializer deserializer);
+
+  @protected
   List<SoundFact> sse_decode_list_sound_fact(SseDeserializer deserializer);
 
   @protected
@@ -1967,6 +1994,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Classification? sse_decode_opt_box_autoadd_classification(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Closing? sse_decode_opt_box_autoadd_closing(SseDeserializer deserializer);
 
   @protected
   CoverState? sse_decode_opt_box_autoadd_cover_state(
@@ -2176,6 +2206,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Profile>? sse_decode_opt_list_profile(SseDeserializer deserializer);
 
   @protected
+  List<SmartList>? sse_decode_opt_list_smart_list(SseDeserializer deserializer);
+
+  @protected
   List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer);
 
   @protected
@@ -2355,6 +2388,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SignInStep sse_decode_sign_in_step(SseDeserializer deserializer);
+
+  @protected
+  SmartList sse_decode_smart_list(SseDeserializer deserializer);
 
   @protected
   SmtpShown sse_decode_smtp_shown(SseDeserializer deserializer);
@@ -2541,6 +2577,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Classification self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_closing(Closing self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_copy_view(
@@ -2925,6 +2964,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_closed_root(ClosedRoot self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_closing(Closing self, SseSerializer serializer);
 
   @protected
   void sse_encode_copy_tab(CopyTab self, SseSerializer serializer);
@@ -3371,6 +3413,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_smart_list(
+    List<SmartList> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_sound_fact(
     List<SoundFact> self,
     SseSerializer serializer,
@@ -3496,6 +3544,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_classification(
     Classification? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_closing(
+    Closing? self,
     SseSerializer serializer,
   );
 
@@ -3773,6 +3827,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_list_smart_list(
+    List<SmartList>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_tree_row(
     List<TreeRow>? self,
     SseSerializer serializer,
@@ -3972,6 +4032,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sign_in_step(SignInStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_smart_list(SmartList self, SseSerializer serializer);
 
   @protected
   void sse_encode_smtp_shown(SmtpShown self, SseSerializer serializer);

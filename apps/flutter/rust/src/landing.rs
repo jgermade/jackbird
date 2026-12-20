@@ -173,6 +173,38 @@ pub fn land_aside(
     }
 }
 
+/// A song of a folder a server has open (its path there, `folder`), copied by that server into
+/// one's own music on it (`library/copy-in`, the owner, 2026-12-20: "la copia a mi carpeta no
+/// debería pasar por la aplicación"): what is asked, the song's bytes never coming here. A cover
+/// held by reference is sent as the picture; one not found leaves the file's.
+pub fn copy_in_body(
+    folder: &str,
+    song: &str,
+    path: &str,
+    tags: &TrackMetadata,
+    covers: &[PathBuf],
+) -> Option<serde_json::Value> {
+    let mut tags = ours_of(tags)?;
+    if let Some(name) = tags
+        .cover_data_url
+        .as_deref()
+        .and_then(|now| now.strip_prefix("jackbird-cover:"))
+    {
+        tags.cover_data_url =
+            kept_cover(name, covers).map(|cover| format!("data:{};base64,{}", cover.mime, base64_encode(&cover.data)));
+    }
+    Some(serde_json::json!({ "root": folder, "path": song, "to": path, "tags": tags }))
+}
+
+/// What the server answered a song copied in (as an upload's: `{result, why?}`), as it landed.
+pub fn copied_in(answer: &serde_json::Value) -> Outcome {
+    match answer["result"].as_str() {
+        Some("added" | "suggested") => copied(CopyResult::Added, ""),
+        Some("existing") => copied(CopyResult::Existing, ""),
+        _ => copied(CopyResult::Failed, answer["why"].as_str().unwrap_or_default()),
+    }
+}
+
 /// The tags a song lands with written into it, unless they are the file's already.
 fn retag(target: &Root, path: &str, tags: &TrackMetadata, covers: &[PathBuf]) -> Result<(), String> {
     let tagged = jackbird_core::read_tags(target, path).map_err(|error| error.to_string())?;

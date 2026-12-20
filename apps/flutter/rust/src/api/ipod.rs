@@ -303,7 +303,7 @@ mod here {
             .map(|(id, _)| id.clone())
             .collect();
         for root in tabs {
-            bridge.tell(Intent::CloseRoot { root });
+            bridge.tell(Intent::CloseRoot { root, sure: true });
         }
         told().remove(&drive);
         listing::eject(&drive)
@@ -376,7 +376,7 @@ mod here {
             .map(|(id, _)| id.clone())
             .collect();
         for root in gone {
-            bridge.tell(Intent::CloseRoot { root });
+            bridge.tell(Intent::CloseRoot { root, sure: true });
         }
     }
 }

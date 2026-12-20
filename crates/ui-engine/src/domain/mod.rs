@@ -4,6 +4,7 @@
 //! or keeps state; the engine (P2 on) builds on them.
 
 pub mod albums;
+pub mod alike;
 pub mod bpm;
 pub mod cover;
 pub mod drop;
@@ -29,6 +30,7 @@ pub mod playlists;
 pub mod plays;
 pub mod quarantine;
 pub mod queue;
+pub mod radio;
 pub mod rename;
 pub mod roles;
 pub mod samples;

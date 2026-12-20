@@ -5,9 +5,10 @@
 //! The counts are of the songs that pass the filters written before. A suggestion taken is the
 //! whole query with that piece replaced (`query`), so an app only sets it.
 
-use super::filters::{Filter, bpm_of, camelot_of, camelot_of_track, parse_query, passes};
+use super::filters::{Filter, bpm_of, camelot_of, camelot_of_track, parse_query, passes, rank_energy};
 use super::search::fold_text;
 use super::types::Track;
+use jackbird_alike::year_of;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -15,7 +16,10 @@ use std::collections::HashMap;
 const NAMES_LIMIT: usize = 8;
 
 /// The filters, as written.
-const FILTERS: [&str; 4] = ["bpm", "key", "genre", "style"];
+const FILTERS: [&str; 7] = ["bpm", "key", "genre", "style", "energy", "year", "decade"];
+
+/// The energy's thirds as written, highest first.
+const ENERGIES: [&str; 3] = ["high", "mid", "low"];
 
 /// What a suggestion is: a filter's name, or one of its values.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +33,12 @@ pub enum SuggestionKind {
     Genre,
     /// A style, or `style:`.
     Style,
+    /// An energy's third, or `energy:` (2d).
+    Energy,
+    /// A year, or `year:`.
+    Year,
+    /// A decade, or `decade:`.
+    Decade,
 }
 
 /// One suggestion.
@@ -104,6 +114,9 @@ fn named(piece: &str) -> Option<(&'static str, String)> {
         "key" => "key",
         "genre" => "genre",
         "style" => "style",
+        "energy" => "energy",
+        "year" => "year",
+        "decade" => "decade",
         _ => return None,
     };
     Some((name, value.replace('"', "")))
@@ -132,6 +145,9 @@ fn kind_of(name: &str) -> SuggestionKind {
         "bpm" => SuggestionKind::Bpm,
         "key" => SuggestionKind::Key,
         "genre" => SuggestionKind::Genre,
+        "energy" => SuggestionKind::Energy,
+        "year" => SuggestionKind::Year,
+        "decade" => SuggestionKind::Decade,
         _ => SuggestionKind::Style,
     }
 }
@@ -175,7 +191,7 @@ pub fn suggestions(query: &str, tracks: &[Track]) -> Vec<SearchSuggestion> {
             });
     };
     // The songs the filters before let through.
-    let filters: Vec<Filter> = parse_query(before).filters;
+    let filters: Vec<Filter> = rank_energy(parse_query(before).filters, tracks);
     let songs: Vec<&Track> = tracks.iter().filter(|track| passes(track, &filters)).collect();
     let value = value.trim();
     let suggestion = |text: String, label: String, count: usize| SearchSuggestion {
@@ -224,6 +240,46 @@ pub fn suggestions(query: &str, tracks: &[Track]) -> Vec<SearchSuggestion> {
                 .map(|(camelot, count)| {
                     let label = format!("{camelot} · {}", key_name(&camelot).unwrap_or_default());
                     suggestion(format!("key:{camelot}"), label, count)
+                })
+                .collect()
+        }
+        "energy" => ENERGIES
+            .iter()
+            .filter(|third| third.starts_with(&value.to_lowercase()))
+            .map(|third| {
+                let filters = rank_energy(parse_query(&format!("energy:{third}")).filters, tracks);
+                let count = songs.iter().filter(|track| passes(track, &filters)).count();
+                (format!("energy:{third}"), third.to_string(), count)
+            })
+            .filter(|(.., count)| *count > 0)
+            .map(|(text, label, count)| suggestion(text, label, count))
+            .collect(),
+        "year" | "decade" => {
+            // The years (or decades) the songs have, the newest first, as typed so far.
+            let mut counts: HashMap<i32, usize> = HashMap::new();
+            for year in songs.iter().filter_map(|track| year_of(&track.metadata.year)) {
+                let at = if name == "decade" {
+                    year - year.rem_euclid(10)
+                } else {
+                    year
+                };
+                *counts.entry(at).or_default() += 1;
+            }
+            let mut found: Vec<(i32, usize)> = counts
+                .into_iter()
+                .filter(|(at, _)| at.to_string().starts_with(value))
+                .collect();
+            found.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+            found
+                .into_iter()
+                .take(if name == "decade" { usize::MAX } else { NAMES_LIMIT })
+                .map(|(at, count)| {
+                    let label = if name == "decade" {
+                        format!("{at}s")
+                    } else {
+                        at.to_string()
+                    };
+                    suggestion(format!("{name}:{label}"), label, count)
                 })
                 .collect()
         }
@@ -376,5 +432,44 @@ mod tests {
         assert_eq!(searched_part("daft key:8A"), "daft key:8A");
         assert_eq!(searched_part("daft key:8 "), "daft key:8 ");
         assert_eq!(searched_part("daft punk"), "daft punk");
+    }
+
+    #[test]
+    fn energy_years_and_decades_are_suggested_with_their_counts() {
+        let dated = |year: &str, energy: f64| Track {
+            metadata: TrackMetadata {
+                year: year.into(),
+                ..TrackMetadata::default()
+            },
+            classification: Some(Classification {
+                energy: Some(energy),
+                ..Classification::default()
+            }),
+            ..Track::default()
+        };
+        let tracks = vec![
+            dated("1994", 0.1),
+            dated("1997-01-01", 0.2),
+            dated("2003", 0.3),
+            Track::default(),
+        ];
+        assert_eq!(shown(&suggestions("dec", &tracks)), [("decade:".to_string(), None)]);
+        assert_eq!(
+            shown(&suggestions("decade:", &tracks)),
+            [("decade:2000s".to_string(), Some(1)), ("decade:1990s".into(), Some(2))]
+        );
+        assert_eq!(
+            shown(&suggestions("year:19", &tracks)),
+            [("year:1997".to_string(), Some(1)), ("year:1994".into(), Some(1))]
+        );
+        assert_eq!(
+            shown(&suggestions("energy:", &tracks)),
+            [
+                ("energy:high".to_string(), Some(1)),
+                ("energy:mid".into(), Some(1)),
+                ("energy:low".into(), Some(1))
+            ]
+        );
+        assert_eq!(suggestions("energy:", &tracks)[0].kind, SuggestionKind::Energy);
     }
 }

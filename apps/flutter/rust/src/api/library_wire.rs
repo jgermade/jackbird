@@ -14,6 +14,7 @@ pub use jackbird_ui_engine::domain::levels::Levels;
 pub use jackbird_ui_engine::domain::lists::ListCard;
 pub use jackbird_ui_engine::domain::lists::ListEntry;
 pub use jackbird_ui_engine::domain::lists::ListKind;
+pub use jackbird_ui_engine::domain::lists::SmartList;
 pub use jackbird_ui_engine::domain::lookup::LookupChange;
 pub use jackbird_ui_engine::domain::lookup::LookupField;
 pub use jackbird_ui_engine::domain::lookup::LookupSource;
@@ -49,6 +50,7 @@ pub use jackbird_ui_engine::library::Candidate;
 pub use jackbird_ui_engine::library::Caps;
 pub use jackbird_ui_engine::library::Change;
 pub use jackbird_ui_engine::library::ChosenView;
+pub use jackbird_ui_engine::library::Closing;
 pub use jackbird_ui_engine::library::CopyTab;
 pub use jackbird_ui_engine::library::CopyView;
 pub use jackbird_ui_engine::library::CoverState;
@@ -484,6 +486,17 @@ pub enum _ListKind {
     Liked,
     /// A playlist.
     Playlist,
+    /// A smart list: a search kept.
+    Smart,
+}
+
+/// A smart list: a search kept by name.
+#[frb(mirror(SmartList))]
+pub struct _SmartList {
+    /// Its name.
+    pub name: String,
+    /// The search, as typed.
+    pub query: String,
 }
 
 /// A list as Details shows it.
@@ -685,6 +698,8 @@ pub struct _SearchView {
     pub total: u32,
     /// What the filter being written can be, or the filters a word begins.
     pub suggestions: Vec<SearchSuggestion>,
+    /// It can be kept as a smart list: it has a filter, and no list keeps it yet.
+    pub can_save: bool,
 }
 
 /// One suggestion of the search's (`SearchSuggestion`).
@@ -715,6 +730,12 @@ pub enum _SuggestionKind {
     Genre,
     /// A style.
     Style,
+    /// An energy's third.
+    Energy,
+    /// A year.
+    Year,
+    /// A decade.
+    Decade,
 }
 
 /// A song of a group of copies.
@@ -1380,6 +1401,8 @@ pub struct _QueueItem {
     pub queued: Option<bool>,
     /// Queued by Shuffle, not by the person.
     pub mixed: Option<bool>,
+    /// Came in with a disc played whole: next, but not queued by hand.
+    pub disc: Option<bool>,
 }
 
 /// What is playing, and where it came from.
@@ -1424,10 +1447,23 @@ pub struct _QueueView {
     pub cue: Option<String>,
     /// Asking whether a disc played replaces the tracks queued on purpose.
     pub asking: bool,
+    /// Asking whether a tab whose songs are in the queue is closed.
+    pub closing: Option<Closing>,
     /// Where the current track comes back to after a reload, until it is loaded there.
     pub resume: Option<Resume>,
     /// How one song follows another, as every player is told.
     pub sound: Sound,
+}
+
+/// A tab asked about before it is closed: its songs in the queue would leave it.
+#[frb(mirror(Closing))]
+pub struct _Closing {
+    /// The root.
+    pub root: String,
+    /// How many of the queue's songs are its.
+    pub songs: u32,
+    /// The song playing is one of them.
+    pub playing: bool,
 }
 
 /// What the interface's player is asked to do with the track it holds.
@@ -1934,6 +1970,8 @@ pub struct _MySettings {
     pub language: Option<String>,
     /// Whether one sees one's own version of the songs (else the family's).
     pub mine: bool,
+    /// One's smart lists as the service keeps them; none until kept there.
+    pub smart_lists: Option<Vec<SmartList>>,
 }
 
 /// Other tags brought with a song's audio.
@@ -2165,6 +2203,8 @@ pub struct _Preferences {
     pub own_player: bool,
     /// A phone classifies its folders' songs only while it charges.
     pub classify_only_charging: bool,
+    /// A radio of a server's music chooses from that server's other music open too.
+    pub suggest_shared: bool,
     /// The rename tab's pattern.
     pub rename_pattern: String,
     /// The rename tab's way.
@@ -2177,6 +2217,8 @@ pub struct _Preferences {
     pub drop_compilation_pattern: String,
     /// Where the album lookup looks.
     pub lookup_sources: Vec<LookupSource>,
+    /// The smart lists: searches kept by name.
+    pub smart_lists: Vec<SmartList>,
 }
 
 /// What `prefer` changes: the fields given.
@@ -2202,6 +2244,7 @@ pub struct _PreferencesChange {
     pub bit_perfect: Option<bool>,
     pub own_player: Option<bool>,
     pub classify_only_charging: Option<bool>,
+    pub suggest_shared: Option<bool>,
     pub rename_pattern: Option<String>,
     pub rename_direction: Option<Direction>,
     pub drop_pattern: Option<String>,

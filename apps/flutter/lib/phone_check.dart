@@ -505,7 +505,7 @@ class _Checking {
       if (player.playing) await player.toggle();
       await model.send(const engine.LibraryIntent.clearQueue());
       // The check's server left: its folder's tab closed, and the server the app had put back.
-      if (root case final root?) await model.send(engine.LibraryIntent.closeRoot(root: root));
+      if (root case final root?) await model.send(engine.LibraryIntent.closeRoot(root: root, sure: true));
       if (home == null) {
         model.forgetServer();
       } else if (home != model.home) {

@@ -20,6 +20,51 @@ pub const ALL_SONGS_KEY: &str = "@all-songs";
 /// The automatic lists' keys begin so.
 pub const AUTO_KEY: &str = "@auto:";
 
+/// The smart lists' keys begin so, their names after.
+pub const SMART_KEY: &str = "@smart:";
+
+/// A smart list (RECORD/2026-12-15.song-classification.WIP.md, 2d): a search kept by name, its
+/// songs the ones it finds in the root shown, worked out when shown. Kept with the preferences.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SmartList {
+    /// Its name.
+    pub name: String,
+    /// The search, as typed (`bpm:120-128 style:house`).
+    pub query: String,
+}
+
+/// A smart list's key.
+pub fn smart_key(name: &str) -> String {
+    format!("{SMART_KEY}{name}")
+}
+
+/// A smart list's songs in `tracks`, in their order: the ones its filters let through (the energy's
+/// thirds those of `tracks`) that have every word of it.
+pub fn smart_songs<'t>(tracks: &'t [Track], query: &str) -> Vec<&'t Track> {
+    let parsed = super::filters::parse_query(query);
+    let filters = super::filters::rank_energy(parsed.filters, tracks);
+    let words = super::search::query_words(&parsed.words);
+    tracks
+        .iter()
+        .filter(|track| super::filters::passes(track, &filters))
+        .filter(|track| words.is_empty() || super::search::search_rank(*track, &words) > 0)
+        .collect()
+}
+
+/// The card of a smart list.
+pub fn smart_card(list: &SmartList, tracks: &[&Track]) -> ListCard {
+    let found: Vec<Option<&Track>> = tracks.iter().map(|track| Some(*track)).collect();
+    card(
+        smart_key(&list.name),
+        list.name.clone(),
+        ListKind::Smart,
+        &found,
+        &[],
+        None,
+    )
+}
+
 /// The automatic lists' names, in the interface's language.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AutoLabels {
@@ -189,6 +234,8 @@ pub enum ListKind {
     Liked,
     /// A playlist.
     Playlist,
+    /// A smart list: a search kept (2d).
+    Smart,
 }
 
 /// A list as Details shows it.
@@ -280,6 +327,12 @@ fn card(
             .map(|track| track.audio.as_ref().map_or(0.0, |audio| audio.duration_ms))
             .sum(),
     }
+}
+
+/// The card of a list made for the moment ("More like this", 2b): as an automatic list's.
+pub fn moment_card(key: &str, name: &str, tracks: &[&Track]) -> ListCard {
+    let found: Vec<Option<&Track>> = tracks.iter().map(|track| Some(*track)).collect();
+    card(key.into(), name.into(), ListKind::All, &found, &[], None)
 }
 
 /// The cards of a root's lists, in the order they are listed; only the one of key `chosen` when

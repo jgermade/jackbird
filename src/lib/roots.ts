@@ -11,6 +11,7 @@ import type { GroupingMode, LibraryView, RootSource, RootWorkspace, Track } from
 import { withCovers } from "./covers";
 import { t } from "./i18n";
 import { library } from "./library";
+import { playback } from "./playback";
 import { forgetRecent, rememberClosed } from "./recent";
 import { pickSource } from "./sources";
 import type { ServiceClient } from "./sources/service";
@@ -144,8 +145,28 @@ export async function rescanRoot(rootId: string): Promise<void> {
 /**
  * Closes a root, and its neighbour becomes active. Its tracks leave the
  * queue (the engine's); if the one playing was one of them, the next one left plays.
+ * With some of them in the queue, the engine asks first (unless `sure`: nobody asked, a device
+ * gone): the tab stays until the answer (views/close-tab-dialog.html, `answerClose`).
  */
-export function closeRoot(rootId: string): void {
+export function closeRoot(rootId: string, sure = false): void {
+  const { roots } = $toRaw(library);
+  if (!roots.some((root) => root.id === rootId)) return;
+  if (!sure && $toRaw(playback).queue?.items.some((item) => item.rootId === rootId)) {
+    void dispatch({ type: "closeRoot", root: rootId, sure: false });
+    return;
+  }
+  closed(rootId);
+  void dispatch({ type: "closeRoot", root: rootId, sure: true });
+}
+
+/** The answer about the tab asked about: closed (as `closeRoot` closes it), or left open. */
+export function answerClose(rootId: string, close: boolean): void {
+  if (close && $toRaw(library).roots.some((root) => root.id === rootId)) closed(rootId);
+  void dispatch({ type: "answerClose", close });
+}
+
+/** A root closing, in the store at once (the engine closes it as told). */
+function closed(rootId: string): void {
   const { roots, activeRootId } = $toRaw(library);
   const index = roots.findIndex((root) => root.id === rootId);
   if (index === -1) {
@@ -158,7 +179,6 @@ export function closeRoot(rootId: string): void {
   // The engine closes it (its source released) and brings the same neighbour forward; the store
   // shows it at once.
   activate(activeRootId);
-  void dispatch({ type: "closeRoot", root: rootId });
   const nextRoots = roots.filter((root) => root.id !== rootId);
   library.roots = nextRoots;
   if (activeRootId === rootId) {

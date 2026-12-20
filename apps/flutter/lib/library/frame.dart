@@ -179,7 +179,7 @@ class _LibraryFrameState extends State<LibraryFrame> {
               compact: phone,
               onPicker: () => pickTab(context),
               onSelect: (root) => model.send(engine.LibraryIntent.selectRoot(root: root)),
-              onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root)),
+              onClose: (root) => model.send(engine.LibraryIntent.closeRoot(root: root, sure: false)),
               end: [
                 // The server's dialog (who is in, its parts) once one is connected to.
                 if (model.home != null)

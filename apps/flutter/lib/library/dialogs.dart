@@ -89,6 +89,7 @@ class _DialogHostState extends State<DialogHost> {
   bool playlistShown = false;
   bool copyShown = false;
   bool dropShown = false;
+  bool closingShown = false;
   bool replaceShown = false;
   bool serverShown = false;
 
@@ -121,7 +122,7 @@ class _DialogHostState extends State<DialogHost> {
         case MenuAct_RemoveFromIpod(:final root, :final tracks):
           unawaited(showIpodRemove(context, model, root, tracks));
         case MenuAct_Adopt():
-          // Someone's music shared with one is the service's: a folder read here has none.
+          // Done by the native side (rust/src/api/library.rs, `adopt`): the service asked, a word said.
           break;
         case MenuAct_ArtistPicture(:final artist):
           editArtistPicture(context, model, artist).then((kept) {
@@ -199,6 +200,14 @@ class _DialogHostState extends State<DialogHost> {
       show(() => ServerDialog(model: model), maxWidth: 36).whenComplete(() => serverShown = false);
     } else if (!server && serverShown) {
       serverShown = false;
+      Navigator.of(context).pop();
+    }
+    final closing = model.queue?.closing != null;
+    if (closing && !closingShown) {
+      closingShown = true;
+      show(() => CloseTabDialog(model: model), maxWidth: 24).whenComplete(() => closingShown = false);
+    } else if (!closing && closingShown) {
+      closingShown = false;
       Navigator.of(context).pop();
     }
     final drop = model.drop?.open ?? false;
@@ -476,6 +485,47 @@ class CopyDialog extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Asked before a tab whose songs are in the queue is closed (`QueueView.closing`): its songs
+/// would leave the queue.
+class CloseTabDialog extends StatelessWidget {
+  const CloseTabDialog({super.key, required this.model});
+  final LibraryModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final closing = model.queue?.closing;
+    if (closing == null) return const SizedBox.shrink();
+    final name = model.roots.where((root) => root.id == closing.root).firstOrNull?.label ?? '';
+    void answer(bool close) => model.send(engine.LibraryIntent.answerClose(close: close));
+    return DialogFrame(
+      key: const ValueKey('close-tab-dialog'),
+      eyebrow: words('queue.title'),
+      title: words('closeTab.title', {'name': name}),
+      onClose: () => answer(false),
+      closeLabel: words('closeTab.keep'),
+      keys: [
+        DeckKey(
+          key: const ValueKey('close-tab-keep'),
+          label: words('closeTab.keep'),
+          onPressed: () => answer(false),
+          child: Text(words('closeTab.keep')),
+        ),
+        DeckKey(
+          key: const ValueKey('close-tab-close'),
+          label: words('closeTab.close'),
+          variant: KeyVariant.primary,
+          onPressed: () => answer(true),
+          child: Text(words('closeTab.close')),
+        ),
+      ],
+      child: Text(
+        counted(closing.playing ? 'closeTab.playing' : 'closeTab.text', closing.songs),
+        style: DeckText.sans(context, color: context.tone.fgMuted),
       ),
     );
   }

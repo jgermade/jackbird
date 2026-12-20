@@ -223,6 +223,7 @@ export const shelf = $reactive({
     results: [],
     total: 0,
     suggestions: [],
+    canSave: false,
   }),
 });
 

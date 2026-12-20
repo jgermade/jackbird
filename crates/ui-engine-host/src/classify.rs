@@ -17,9 +17,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use jackbird_analysis::Analysis;
 use jackbird_analysis::mirror::Classified;
 use jackbird_analysis::pass::{self, Options, Report, Song};
-use jackbird_analysis::{Analysis, Key};
+use jackbird_analysis::summary::Summary;
 use jackbird_core::Root;
 use jackbird_ui_engine::domain::types::Classification;
 use jackbird_ui_engine::library::{ClassifiedFound, Outcome, ToClassify, Unread};
@@ -97,33 +98,31 @@ impl Power {
     }
 }
 
-/// A song's classification, from the mirror's text and its analysis.
+/// A song's classification, from the mirror's text and its analysis (`Summary`, the service's too).
 pub fn classification_of(classified: &Classified, analysis: Option<&Analysis>) -> Classification {
-    let text = |value: &str| Some(value.trim().to_owned()).filter(|value| !value.is_empty());
-    let tempo = analysis.and_then(|analysis| analysis.tempo.as_ref());
-    // A tag's whole tempo, or the analysis' to a hundredth when it rounds to it.
-    let bpm = match text(&classified.bpm).and_then(|bpm| bpm.replace(',', ".").parse::<f64>().ok()) {
-        Some(tagged) => Some(match tempo {
-            Some(tempo) if tempo.bpm.round() == tagged.round() => tempo.bpm,
-            _ => tagged,
-        }),
-        None => tempo.map(|tempo| tempo.bpm),
-    };
-    let key = text(&classified.key).and_then(|key| Key::parse(&key));
-    let gain = text(&classified.replaygain_track_gain)
-        .and_then(|gain| gain.trim_end_matches("dB").trim().replace(',', ".").parse::<f64>().ok())
-        .or_else(|| analysis.and_then(Analysis::replay_gain));
+    let Summary {
+        bpm,
+        key,
+        camelot,
+        style,
+        loudness,
+        replay_gain,
+        true_peak,
+        energy,
+        brightness,
+        onsets,
+    } = Summary::of(classified, analysis);
     Classification {
         bpm,
-        key: key.as_ref().map(|key| key.name().to_owned()),
-        camelot: key.as_ref().map(Key::camelot),
-        style: text(&classified.style),
-        loudness: analysis.and_then(|analysis| analysis.loudness),
-        replay_gain: gain,
-        true_peak: analysis.and_then(|analysis| analysis.true_peak),
-        energy: analysis.and_then(|analysis| analysis.rms),
-        brightness: analysis.and_then(|analysis| analysis.brightness),
-        onsets: analysis.and_then(|analysis| analysis.onsets),
+        key,
+        camelot,
+        style,
+        loudness,
+        replay_gain,
+        true_peak,
+        energy,
+        brightness,
+        onsets,
     }
 }
 
@@ -248,7 +247,7 @@ mod tests {
                 bpm: 127.96,
                 confidence: 0.8,
             }),
-            key: Key::parse("8A"),
+            key: jackbird_analysis::Key::parse("8A"),
             loudness: Some(-10.75),
             loudness_range: Some(5.0),
             true_peak: Some(-0.2),
@@ -282,7 +281,13 @@ mod tests {
             bpm: "128".into(),
             ..Classified::default()
         };
-        assert_eq!(classification_of(&rounds, Some(&analysis)).bpm, Some(127.96));
+        let found = classification_of(&rounds, Some(&analysis));
+        assert_eq!(found.bpm, Some(127.96));
+        // A text with no key: the analysis' (`Summary`, the service's rule too).
+        assert_eq!(
+            (found.key.as_deref(), found.camelot.as_deref()),
+            (Some("Am"), Some("8A"))
+        );
         // Nothing known: nothing said.
         assert_eq!(
             classification_of(&Classified::default(), None),

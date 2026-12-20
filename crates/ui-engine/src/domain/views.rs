@@ -395,6 +395,55 @@ fn title_of(track: &Track) -> String {
     }
 }
 
+/// A list made for the moment, in Playlists' view as an automatic list is drawn ("More like this",
+/// RECORD/2026-12-15.song-classification.WIP.md, 2b): its group, and its songs when it is open in
+/// `expanded`, each row keyed by the list too.
+pub fn list_rows(key: &str, label: &str, tracks: &[&Track], expanded: &Expanded) -> Vec<TreeRow> {
+    let view = LibraryView::Playlists;
+    let open = expanded.has(key);
+    let mut rows = vec![TreeRow {
+        key: key.into(),
+        kind: Some(TreeRowKind::Album),
+        album: key.into(),
+        label: label.into(),
+        meta: Some(tracks.len().to_string()),
+        expanded: Some(open),
+        parent_key: None,
+        depth: 0,
+        track_ids: Some(tracks.iter().map(|track| track.id.clone()).collect()),
+        in_view: Some(view),
+        all_songs: Some(true),
+        ..TreeRow::default()
+    }];
+    if !open {
+        return rows;
+    }
+    for track in tracks {
+        let sub = by_whom(track);
+        rows.push(TreeRow {
+            key: format!("{key}#{}", track.id),
+            kind: Some(TreeRowKind::Track),
+            album: String::new(),
+            label: title_of(track),
+            track_id: Some(track.id.clone()),
+            track_number: Some(track.metadata.track_number.clone()),
+            artist: Some(track.metadata.artist.clone()),
+            relative_path: Some(track.relative_path.clone()),
+            format: Some(codec_label(&track.relative_path, track.audio.as_ref())),
+            pending: track.pending.filter(|pending| *pending),
+            meta: Some(sub.clone()),
+            parent_key: Some(key.into()),
+            depth: 1,
+            in_view: Some(view),
+            framed: Some(true),
+            cover: track.metadata.cover_data_url.clone().filter(|cover| !cover.is_empty()),
+            sub: some(sub),
+            ..TreeRow::default()
+        });
+    }
+    rows
+}
+
 /// The rows of `view` (not Files) for a root's `tracks`: a group's tracks only when its key is in
 /// `expanded` (or `"all"`); an artist's group named with "The" last when `articles_last`.
 #[allow(clippy::too_many_arguments)]

@@ -130,7 +130,7 @@ void main() {
     expect(now?.codec, isNotNull);
     await playerToggle();
     // Its tab closed: the tests after it find the folder in front again.
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     for (var wait = 0; wait < 100 && model.roots.any((root) => root.id == id); wait++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
@@ -254,7 +254,7 @@ void main() {
     expect(await model.measureBpm(id, name), '120');
     await expectLater(model.measureBpm(id, 'missing.mp3'), throwsA(anything), reason: 'no such file');
     await expectLater(model.measureBpm('nowhere', name), throwsA(anything), reason: 'a root not open');
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
@@ -311,7 +311,7 @@ void main() {
     final otherRef = await model.keepPicture(id, other).catchError((_) => '');
     expect(File('${data.path}/.meta/covers/${otherRef.replaceFirst('jackbird-cover:', '')}').existsSync(), isFalse);
     await libraryMayWrite(may: true);
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
@@ -354,7 +354,7 @@ void main() {
     await until(() => model.duplicates?.exact.firstOrNull?.copies.length == 3);
     await model.askDuplicates(null);
     expect(model.duplicates, isNull);
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
@@ -403,7 +403,7 @@ void main() {
     await until(() => model.tracks[id]?.containsKey('Album/Kuroi.mp3') ?? false);
 
     final label = model.active!.label;
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     await until(() => model.recent.any((closed) => closed.saved == into.path));
     final closed = model.recent.firstWhere((closed) => closed.saved == into.path);
     expect(closed.label, label);
@@ -412,7 +412,7 @@ void main() {
     await model.reopenRecent(closed);
     await until(() => model.roots.any((root) => root.label == label));
     await until(() => model.recent.every((one) => one.saved != into.path));
-    await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id));
+    await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id, sure: true));
     await until(() => model.roots.every((root) => root.label != label));
     // What the closed tab still writes beside it (its folder's .meta/, the session) can land as it
     // is deleted: tried again a moment later (CI, 2026-12-20: "Directory not empty").
@@ -564,7 +564,7 @@ void main() {
     await until(() => File('${drive.path}/iPod_Control/jackbird/mp3-manager.json').existsSync());
 
     // Closed and opened again: on its Rockbox library.
-    await model.send(LibraryIntent.closeRoot(root: id));
+    await model.send(LibraryIntent.closeRoot(root: id, sure: true));
     await until(() => model.roots.every((one) => one.id != id));
     final again = await openIpod(path: drive.path);
     await until(() => shows(again, rockbox: true));
@@ -575,7 +575,7 @@ void main() {
     expect(jsonDecode(kept.readAsStringSync()), {'NANO': 'apple'});
     Directory('${drive.path}/.rockbox').deleteSync();
     await expectLater(showIpodLibrary(root: again, rockbox: true), throwsA(anything));
-    await model.send(LibraryIntent.closeRoot(root: again));
+    await model.send(LibraryIntent.closeRoot(root: again, sure: true));
     await until(() => model.roots.every((one) => one.id != again));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
@@ -686,8 +686,8 @@ void main() {
     final again = await ipodSendPlan(root: folderId, tracks: tracks, target: drive.path, layout: layout);
     expect(again.songs.where((song) => song.duplicate), hasLength(3));
 
-    await model.send(LibraryIntent.closeRoot(root: ipodId));
-    await model.send(LibraryIntent.closeRoot(root: folderId));
+    await model.send(LibraryIntent.closeRoot(root: ipodId, sure: true));
+    await model.send(LibraryIntent.closeRoot(root: folderId, sure: true));
     await until(() => model.roots.every((one) => one.id != ipodId && one.id != folderId));
     data.deleteSync(recursive: true);
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);

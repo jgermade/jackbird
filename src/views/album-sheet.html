@@ -237,7 +237,7 @@
   // list is not an album. Each with its name,
   // how many songs and how long, Play and Shuffle; the rest (queue, rename, export, delete) under its
   // ⋮. Its songs in the list's order, each with its box (no number); one not in the library, marked.
-  type Card = { key: string; name: string; kind: "all" | "liked" | "playlist"; path?: string; entries: { key: string; index: number; trackId?: string; title: string; sub: string; cover?: string; missing: boolean }[]; trackIds: string[]; durationMs: number }
+  type Card = { key: string; name: string; kind: "all" | "liked" | "playlist" | "smart"; path?: string; entries: { key: string; index: number; trackId?: string; title: string; sub: string; cover?: string; missing: boolean }[]; trackIds: string[]; durationMs: number }
   const lists = (): Card[] => detailLists.value.data
   const listing = (): boolean => view() === "playlists"
   const trackOf = (() => {

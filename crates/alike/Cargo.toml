@@ -1,0 +1,13 @@
+[package]
+name = "jackbird-alike"
+description = "jackbird's likeness of songs: a weighted distance over their genres, styles, tempo, key, energy, brightness, year and artist"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -17,6 +17,7 @@ export const STORAGE_KEYS = {
   /** An Android phone's "jackbird's own player" (crates/audio through AAudio, in place of Media3's). */
   phoneOwnPlayer: "jackbird.phoneOwnPlayer",
   classifyOnlyCharging: "jackbird.classifyOnlyCharging",
+  suggestShared: "jackbird.suggestShared",
   /** The library pane's width beside the album sheet, in rem (src/helpers/split.ts). */
   splitWidth: "jackbird.splitWidth",
   /** Colibrí's desktop asides' widths, in rem, as dragged by their edges: "sidebar,panel" (views/colibri/desktop.html). */
@@ -55,6 +56,8 @@ export const STORAGE_KEYS = {
   rockboxLayout: "jackbird.rockboxLayout",
   /** Where the rename tab looks an album up: musicbrainz, discogs or both, comma-separated (lib/lookup.ts). */
   lookupSources: "jackbird.lookupSources",
+  /** The smart lists (RECORD/2026-12-15.song-classification.WIP.md, 2d): searches kept by name, a JSON list of `{ name, query }`. */
+  smartLists: "jackbird.smartLists",
   /** Discogs' personal token, optional (lib/lookup.ts): sent to api.discogs.com alone. */
   discogsToken: "jackbird.discogsToken",
   /** The last session's tabs (id and name, a JSON list), read at once on start (src/lib/session.ts). */

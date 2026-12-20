@@ -313,6 +313,16 @@ class _PreferencesPanelState extends State<PreferencesPanel> {
         ),
       setting(
         context,
+        words('preferences.suggestShared'),
+        DeckCheck(
+          key: const ValueKey('suggest-shared'),
+          label: words(now.suggestShared ? 'preferences.suggestSharedOn' : 'preferences.suggestSharedOff'),
+          on: now.suggestShared,
+          onChanged: (on) => prefer(PreferencesChange(suggestShared: on)),
+        ),
+      ),
+      setting(
+        context,
         words('lookup.sources'),
         Wrap(
           spacing: context.rem(DeckRem.space3),

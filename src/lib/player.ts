@@ -30,7 +30,7 @@ import { Opaque } from "./opaque";
 import { playback } from "./playback";
 import { say } from "./ui-engine";
 import { act, dispatch, onKeepPlayback, onPlayerAct, onQueue } from "./ui-engine/library";
-import type { PlayerAct, QueueView } from "./ui-engine/library-wire";
+import type { Closing, PlayerAct, QueueView } from "./ui-engine/library-wire";
 import { SESSION_KEYS, readSession, writeSession } from "./storage";
 
 /** The current track of the queue, as the display shows it; null when nothing is queued. */
@@ -127,10 +127,10 @@ function keyOf(item: QueueItem): string {
 }
 
 /** The queue as the engine sent it last (library/player.rs): what plays after the current track, and the keys. */
-let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false, resume: null, sound: { transition: "gapless", crossfadeSeconds: 6 } };
+let view: QueueView = { queue: null, label: null, index: 0, repeat: "off", upcoming: [], hasNext: false, hasPrevious: false, cue: null, asking: false, closing: null, resume: null, sound: { transition: "gapless", crossfadeSeconds: 6 } };
 
 /** Whether the keys have a track to go to; and whether a disc waits for the person's answer (views/replace-queue-dialog.html). */
-export const queueKeys = $reactive({ hasNext: false, hasPrevious: false, asking: false });
+export const queueKeys = $reactive({ hasNext: false, hasPrevious: false, asking: false, closing: null as Closing | null });
 
 // The engine's queue into the store: the queue and its index together, once (the track is worked
 // out once, never the old index's in the new queue), its name said here.
@@ -143,7 +143,7 @@ onQueue((next) => {
     playback.queue = next.queue ? { ...next.queue, sourceLabel: next.label ? say(next.label) : "" } : null;
     playback.index = next.index;
     playback.repeat = next.repeat;
-    Object.assign(queueKeys, { hasNext: next.hasNext, hasPrevious: next.hasPrevious, asking: next.asking });
+    Object.assign(queueKeys, { hasNext: next.hasNext, hasPrevious: next.hasPrevious, asking: next.asking, closing: next.closing ?? null });
   });
   onSound();
 });
