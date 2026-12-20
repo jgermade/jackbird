@@ -10,7 +10,10 @@
 // its own, as jq79 draws a component). With `away` (the owner, 2026-12-19: "si se arrastra una
 // canción de la cola fuera de la cola, la quite"), the row follows the pointer out of `away.area`
 // (the queue's panel) too, dimmed, the others back in their places, and let go out there it is the
-// owner's to remove, once (`away.removed(at)`). Nothing moves
+// owner's to remove, once (`away.removed(at)`). With `land(from, to)`, the place the row would land
+// (indices in the whole list) is the caller's to narrow: another place, or `null` for none (the
+// others stay, and let go there nothing changes), as the queue's suggested songs, which only go up
+// among the queued ones (the owner, 2026-12-20). Nothing moves
 // under reduced motion but the lifted row. See RECORD/2026-12-15.colibri-theme.WIP.md.
 
 const EDGE = 40
@@ -35,7 +38,9 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
 // list clips it: the row would be lost from sight).
 export type DragAway = { area: Element; removed: (at: number) => void; clamp?: boolean }
 
-export function dragRow(event: PointerEvent, moved: (from: number, to: number) => void, away?: DragAway): void {
+export type DragLand = (from: number, to: number) => number | null
+
+export function dragRow(event: PointerEvent, moved: (from: number, to: number) => void, away?: DragAway, land?: DragLand): void {
   if (event.button !== 0) return
   const target = event.target as Element | null
   const row = target?.closest<HTMLElement>(".queue-row")
@@ -106,6 +111,10 @@ export function dragRow(event: PointerEvent, moved: (from: number, to: number) =
       const theirs = boxes[at].top + boxes[at].height / 2
       if (at < from && middle < theirs) to = Math.min(to, at)
       if (at > from && middle > theirs) to = Math.max(to, at)
+    }
+    if (land && to !== from) {
+      const there = land(from + skipped, to + skipped)
+      to = there === null ? from : Math.min(rows.length - 1, Math.max(0, there - skipped))
     }
     rows.forEach((one, at) => {
       if (one === row) return
