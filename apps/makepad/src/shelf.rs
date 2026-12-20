@@ -209,7 +209,7 @@ impl Screen {
         let key = row.key.clone();
         match (entry, self.phone) {
             // An open level left (those under it closing too).
-            (Listed::Level(_), _) => (vec![Intent::LeaveLevel { row: key }], false),
+            (Listed::Level(_), _) => (vec![Intent::LeaveLevel { row: key, keep: false }], false),
             // A phone's folder entered; a song, or a folder with nothing to enter, shown in Details.
             (_, true) if enters => (vec![Intent::EnterLevel { row: key }], false),
             (_, true) => (vec![Intent::CurrentRow { row: Some(key) }], true),

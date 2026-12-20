@@ -2653,8 +2653,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Caps dco_decode_caps(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return Caps(
       bulk: dco_decode_bool(arr[0]),
       listed: dco_decode_bool(arr[1]),
@@ -2665,6 +2665,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       allTracks: dco_decode_bool(arr[6]),
       family: dco_decode_bool(arr[7]),
       shared: dco_decode_bool(arr[8]),
+      served: dco_decode_bool(arr[9]),
     );
   }
 
@@ -6837,6 +6838,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_allTracks = sse_decode_bool(deserializer);
     var var_family = sse_decode_bool(deserializer);
     var var_shared = sse_decode_bool(deserializer);
+    var var_served = sse_decode_bool(deserializer);
     return Caps(
       bulk: var_bulk,
       listed: var_listed,
@@ -6847,6 +6849,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       allTracks: var_allTracks,
       family: var_family,
       shared: var_shared,
+      served: var_served,
     );
   }
 
@@ -12281,6 +12284,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.allTracks, serializer);
     sse_encode_bool(self.family, serializer);
     sse_encode_bool(self.shared, serializer);
+    sse_encode_bool(self.served, serializer);
   }
 
   @protected

@@ -285,6 +285,7 @@ RootView root(
     allTracks: ipod && !rockbox,
     family: family,
     shared: shared,
+    served: false,
   ),
   loading: loading,
   loaded: 3,

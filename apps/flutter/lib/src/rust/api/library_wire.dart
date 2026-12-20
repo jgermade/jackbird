@@ -464,6 +464,10 @@ class Caps {
   /// Someone's music shared with one (SH-D6): one saves one's own version there.
   final bool shared;
 
+  /// A folder of a server's machine, its songs to add to one's own music on that server (the
+  /// service copies them: `adopt`, the owner, 2026-12-20).
+  final bool served;
+
   const Caps({
     required this.bulk,
     required this.listed,
@@ -474,6 +478,7 @@ class Caps {
     required this.allTracks,
     required this.family,
     required this.shared,
+    required this.served,
   });
 
   @override
@@ -486,7 +491,8 @@ class Caps {
       ipodApple.hashCode ^
       allTracks.hashCode ^
       family.hashCode ^
-      shared.hashCode;
+      shared.hashCode ^
+      served.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -501,7 +507,8 @@ class Caps {
           ipodApple == other.ipodApple &&
           allTracks == other.allTracks &&
           family == other.family &&
-          shared == other.shared;
+          shared == other.shared &&
+          served == other.served;
 }
 
 /// A change in the log.
