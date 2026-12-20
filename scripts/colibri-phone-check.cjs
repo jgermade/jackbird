@@ -354,7 +354,7 @@ async function console_(method, route, body) {
     // Its rows' tiles as Deck's: a folder's icon in Files; in Albums an album's cover.
     const tiles = () => page.evaluate(() => [...document.querySelectorAll(".tree-list .nav-list c79-nav-row")].slice(0, 3).map((host) => (host.querySelector("img") ? "cover" : host.querySelector(".glyph") ? "icon" : "initial")));
     const filesTiles = await tiles();
-    await page.locator(".tree-list").locator("xpath=..").getByRole("tab", { name: "Albums", exact: true }).click();
+    await page.locator(".views:visible").getByRole("tab", { name: "Albums", exact: true }).click();
     await wait(1200);
     const albumTiles = await tiles();
     await page.screenshot({ path: path.join(shots, "colibri-desktop-albums.png") });
@@ -367,7 +367,7 @@ async function console_(method, route, body) {
     const gridTiles = await page.evaluate(() => document.querySelectorAll(".sheet .grid .album-tile").length);
     await page.screenshot({ path: path.join(shots, "colibri-desktop-all-albums.png") });
     check("Albums' first row is All albums, and shows a grid of covers", wholeLabel === "All albums" && gridTiles >= 1, JSON.stringify({ wholeLabel, gridTiles }));
-    await page.locator(".tree-list").locator("xpath=..").getByRole("tab", { name: "Files", exact: true }).click();
+    await page.locator(".views:visible").getByRole("tab", { name: "Files", exact: true }).click();
     await wait(1200);
     await page.setViewportSize({ width: 390, height: 844 });
     await wait(1500);
