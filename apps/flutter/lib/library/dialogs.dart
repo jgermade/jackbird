@@ -514,7 +514,7 @@ class CloseTabDialog extends StatelessWidget {
         ),
       ],
       child: Text(
-        words(closing.playing ? 'closeTab.playing' : 'closeTab.text', {'count': '${closing.songs}'}),
+        counted(closing.playing ? 'closeTab.playing' : 'closeTab.text', closing.songs),
         style: DeckText.sans(context, color: context.tone.fgMuted),
       ),
     );
