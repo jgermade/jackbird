@@ -1331,6 +1331,8 @@ impl Bridge {
                         }
                         Patch::Player { act } => told.extend(self.playing.act(*act)),
                         Patch::KeepPlayback { saved } => self.keep_playback(saved),
+                        // "Add to my collection": the service does it, asked from here.
+                        Patch::MenuAct(MenuAct::Adopt { root, tracks }) => self.adopt(root, tracks),
                         Patch::Roots { roots } => {
                             let mut labels = held(&self.labels);
                             labels.extend(roots.iter().map(|root| (root.id.clone(), root.label.clone())));
@@ -1373,6 +1375,54 @@ impl Bridge {
         for intent in told {
             self.tell(intent);
         }
+    }
+
+    /// Songs of a server's tab added to one's own music on that server, on a thread of their own
+    /// (as the page's `adopting.ts`): someone's music shared with one as the same stored files
+    /// (`library/adopt`), a folder of its machine copied in by the server one by one
+    /// (`library/copy-in`, at the same place, its tags as the file holds them). Said by a word; one's
+    /// own music there read again.
+    fn adopt(&self, root: &str, tracks: &[String]) {
+        let Some(served) = held(&self.servers).get(root).cloned() else {
+            return;
+        };
+        let (server, how) = match served {
+            Served::Library {
+                server,
+                shelf: Some(shelf),
+            } => (server, Adopting::Shelf(shelf)),
+            Served::Folder { server, path } => (server, Adopting::Folder(path)),
+            Served::Library { shelf: None, .. } => return,
+        };
+        let own = held(&self.servers)
+            .iter()
+            .find(|(_, one)| matches!(one, Served::Library { server: there, shelf: None } if *there == server))
+            .map(|(id, _)| id.clone());
+        let (root, wanted) = (root.to_string(), tracks.iter().cloned().collect::<HashSet<String>>());
+        std::thread::spawn(move || {
+            let Ok(bridge) = bridge() else { return };
+            let paths = bridge
+                .host
+                .read_tracks(&root, |held| {
+                    held.iter()
+                        .filter(|track| wanted.contains(&track.id))
+                        .map(|track| track.relative_path.clone())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if paths.is_empty() {
+                return;
+            }
+            let said = match adopted(&bridge.host, &server, &how, &paths) {
+                Ok(0) => Text::new("adopt.there"),
+                Ok(added) => Text::counted("adopt.added", added),
+                Err(reason) => Text::new("adopt.failed").with("reason", reason),
+            };
+            let _ = bridge.patches.add(vec![LibraryPatch::Toast(said)]);
+            if let Some(own) = own {
+                bridge.tell(Intent::RescanRoot { root: own });
+            }
+        });
     }
 
     /// Sends the engine something (what the player said), and delivers what it gives.
@@ -1487,10 +1537,35 @@ impl Bridge {
                 _ => None,
             },
         };
+        // A song of a folder a server has open, into one's own music on that same server: the
+        // server copies it (`library/copy-in`), the song never downloaded here.
+        let on_server = match (song, &target) {
+            (SongSource::Track { root: from, path: song }, Some(LandsIn::Library(server))) => {
+                match held(&self.servers).get(from) {
+                    Some(Served::Folder {
+                        server: there,
+                        path: folder,
+                    }) if there == server => crate::landing::copy_in_body(folder, song, path, tags, &covers)
+                        .map(|body| (server.clone(), body)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let from_server = from_server.filter(|_| on_server.is_none());
         let aside = self.songs_folder().join(format!("landing-{id}"));
         let (path, tags) = (path.to_string(), tags.clone());
         std::thread::spawn(move || {
             let Ok(bridge) = bridge() else { return };
+            if let Some((server, body)) = on_server {
+                let outcome = match bridge.host.send_server(&server, "library/copy-in", body) {
+                    Ok(answer) => crate::landing::copied_in(&answer),
+                    Err(why) => crate::landing::copied(CopyResult::Failed, why),
+                };
+                let sent = bridge.host.input(Input::Done(Done { id, outcome }));
+                bridge.deliver(sent);
+                return;
+            }
             let source = match (source, from_server) {
                 (Some(source), _) => Ok(Some(source)),
                 (None, Some((from, song))) => bridge.server_file(&from, &song).map(|file| Some(Source::Path(file))),
@@ -1817,9 +1892,13 @@ impl Bridge {
                 }
             }
             // Read as a folder of this device is, one song at a time.
+            // Its songs can be added to one's own music there (the server copies them).
             Served::Folder { server, path } => {
                 self.host.on_server_folder(id.clone(), server, path);
-                Caps::default()
+                Caps {
+                    served: true,
+                    ..Caps::default()
+                }
             }
         };
         held(&self.servers).insert(id.clone(), served.clone());
@@ -2201,6 +2280,41 @@ pub fn import_server_folder(root: String, path: String, progress: StreamSink<Add
         }
     });
     Ok(())
+}
+
+/// Where songs added to one's own music come from: someone's music shared with one (their id),
+/// or a folder of the server's machine (its path there).
+enum Adopting {
+    Shelf(u64),
+    Folder(String),
+}
+
+/// Songs at `paths` added to one's own music on `server`: how many were added (none: all there
+/// already), or why not.
+fn adopted(host: &LibraryHost, server: &str, how: &Adopting, paths: &[String]) -> Result<u32, String> {
+    match how {
+        Adopting::Shelf(shelf) => {
+            let answer = host.send_server(
+                server,
+                "library/adopt",
+                serde_json::json!({ "shelf": shelf, "paths": paths }),
+            )?;
+            Ok(answer["added"].as_u64().unwrap_or(0) as u32)
+        }
+        Adopting::Folder(folder) => {
+            let mut added = 0;
+            for path in paths {
+                let body = serde_json::json!({ "root": folder, "path": path, "to": path });
+                let answer = host.send_server(server, "library/copy-in", body)?;
+                match answer["result"].as_str() {
+                    Some("added" | "suggested") => added += 1,
+                    Some("existing") => {}
+                    _ => return Err(answer["why"].as_str().unwrap_or_default().to_string()),
+                }
+            }
+            Ok(added)
+        }
+    }
 }
 
 /// A song landed aside, uploaded to one's own music on `server` as `path`: added (or kept as a
