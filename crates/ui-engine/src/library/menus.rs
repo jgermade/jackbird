@@ -381,6 +381,8 @@ impl Library {
             item("play", Text::new("menu.play")),
             item("next", Text::counted("menu.playNext", 1)),
             item("queue", Text::counted("menu.addToQueue", 1)),
+            // A radio from its songs, mixed (2c): an artist's, an album's, a folder's, a list's.
+            item("radio", Text::new("menu.startRadio")),
         ];
         if !playlist {
             items.push(self.add_item(1));
@@ -622,6 +624,13 @@ impl Library {
             }
             "next" => self.play(Some(key), None, How::Next),
             "queue" => self.play(Some(key), None, How::End),
+            "radio" => {
+                if let Some(found) = self.to_play(Some(key), None) {
+                    // A list's in its order; a folder's or a group's mixed.
+                    let mix = !key.starts_with("@playlist:") && !key.starts_with(crate::domain::lists::AUTO_KEY);
+                    self.start_radio(root, &found.track_ids, found.label, mix);
+                }
+            }
             "playlist" | "copyTo" | "adopt" => {
                 if let Some(found) = self.to_play(Some(key), None) {
                     if id == "playlist" {
