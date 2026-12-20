@@ -158,6 +158,9 @@
     let height = startH
     // The queue's scroll at the open height (opening: the last played song peeking over the song).
     let topFrom = shown === "queue" ? (list()?.scrollTop ?? 0) : 0
+    // The song's place in the list (`songAt`), read once: reading it on every frame, after the
+    // height is set, had the browser lay the panel out twice a frame.
+    let songTop = songAt()
     let last = from
     let lastAt = event.timeStamp
     let speed = 0
@@ -170,7 +173,7 @@
       const queue = shown === "queue" ? list() : null
       if (!queue || !(fullH > barH)) return
       const k = Math.min(1, Math.max(0, (h - barH) / (fullH - barH)))
-      queue.scrollTop = songAt() + (topFrom - songAt()) * k
+      queue.scrollTop = songTop + (topFrom - songTop) * k
     }
     const startOpening = () => {
       let opened = () => {}
@@ -178,7 +181,8 @@
       following = {
         drawn: (full) => {
           fullH = Math.max(full, barH)
-          topFrom = songAt() - peek
+          songTop = songAt()
+          topFrom = songTop - peek
           size(Math.min(height, fullH))
           opened()
         }
@@ -450,8 +454,11 @@
   // How far open the panel is, 0 at the bar to 1 half the screen up, as it moves (pulled,
   // gliding, animated): `shade`, for the veil behind it to fade with it (the owner, 2026-12-19: "el
   // overlay de la cola debería aparecer/desaparecer gradualmente acompañando a la apertura/cierre").
-  // Its own ground goes with it, from the bar's glass to the open panel's opaque surface (`--open`;
-  // the owner, 2026-12-19: "la transparencia de fondo también sea progresiva"), the blur under it
+  // Its own ground goes with it, from the bar's glass to the open panel's opaque surface (the
+  // `.ground` over the glass, its opacity; the owner, 2026-12-19: "la transparencia de fondo también
+  // sea progresiva"): a layer of its own, so that nothing else is styled or painted again on each
+  // frame (as it was with a property every row inherited; the owner, 2026-12-20: "funciona mucho
+  // menos fluido que en Deck mobile"), the blur under it
   // dropped once it is opaque (`data-solid`): none to work out on every frame while it stays open.
   // Open, it is opaque at its open height, a short queue's too (the song's ground is the surface
   // only then): the way to full is half the screen, or the open height when it is less.
@@ -465,7 +472,8 @@
     if (Math.abs(k - shadeWas) < 0.01 && k !== 0 && k !== 1) return
     if (k === shadeWas) return
     shadeWas = k
-    root.style.setProperty("--open", k.toFixed(3))
+    const ground = root.querySelector(":scope > .ground") as HTMLElement | null
+    if (ground) ground.style.opacity = k.toFixed(3)
     root.toggleAttribute("data-solid", k >= 1)
     $emit("shade", k)
   })
@@ -516,6 +524,7 @@
     <span class="spectrum"><DotSpectrum :if="spectrum" :source="spectrum" :active="isPlaying" :bands="32" :rows="8" :look="spectrumLook" :peaks="peaks" /></span>
     <span class="tool"><IconKey :if="liked !== null && liked !== undefined" :icon="ICONS.heart" :label="say('like', 'Like')" :pressed="flag(liked)" @click="$emit('like')" /></span>
   </div>
+  <i class="ground" aria-hidden="true"></i>
 </div></div>
 
 <style scoped>
@@ -535,8 +544,9 @@
     border-color: var(--mm-glass-rim);
     border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
     /* Dark in either tone, the desktop's player bar's smoked glass (the owner, 2026-12-17); as it
-       opens, the surface comes over the glass with it (`--open`), opaque once it is open. */
-    background: color-mix(in srgb, var(--mm-surface) calc(var(--open, 0) * 100%), color-mix(in srgb, var(--mm-glass-deep) 85%, transparent));
+       opens, the surface comes over the glass with it (`.ground`), opaque once it is open. */
+    isolation: isolate;
+    background: color-mix(in srgb, var(--mm-glass-deep) 85%, transparent);
     /* The library goes on behind it (views/colibri/phone.html): a little blur, so what passes under
        it is still made out (the owner, 2026-12-19). */
     backdrop-filter: blur(calc(var(--mm-glass-blur) * .75)) saturate(1.4);
@@ -550,6 +560,8 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  /* The open panel's surface over the glass, as opaque as it is open (`shading`). */
+  .ground { position: absolute; z-index: -1; inset: 0; background: var(--mm-surface); opacity: 0; pointer-events: none; }
   /* Alone at the bottom: room for the home indicator under it. */
   .place-edge { padding-bottom: max(var(--mm-space-3), env(safe-area-inset-bottom)); }
   /* Open all the way, it is opaque: no blur to work out under it. */
