@@ -7,6 +7,7 @@ use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::roles::Role;
 use crate::domain::types::{Classification, Ordered, TreeRow};
 use crate::domain::views::ViewLabels;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// A clock the test moves.
@@ -6439,15 +6440,8 @@ fn the_last_renaming_is_undone() {
     assert!(effects(&output).is_empty());
 }
 
-#[test]
-fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
-    let mut library = library();
-    let songs = [
-        ("A/a.mp3", "House", "One"),
-        ("A/b.mp3", "Deep House; House", "Two"),
-        ("B/c.mp3", "Rock", "Three"),
-        ("top.mp3", "", "Four"),
-    ];
+/// A root of songs (path, genre, artist), titled by their paths.
+fn genred_root(library: &mut Library, songs: &[(&str, &str, &str)]) {
     let records: Vec<(&str, MetaRecord)> = songs
         .iter()
         .map(|(path, genre, artist)| {
@@ -6457,17 +6451,31 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
             (*path, one)
         })
         .collect();
-    let output = opened(&mut library, Caps::default(), Some(meta_text(&records)));
-    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = opened(library, Caps::default(), Some(meta_text(&records)));
+    done(library, missing_id(&output), Outcome::Missing { names: vec![] });
     let output = done(
-        &mut library,
+        library,
         walk_id(&output),
         Outcome::Walked {
             files: songs.iter().map(|(path, ..)| file(path, 10.0, 5.0)).collect(),
         },
     );
     let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
-    done(&mut library, lists, Outcome::Texts { texts: vec![] });
+    done(library, lists, Outcome::Texts { texts: vec![] });
+}
+
+#[test]
+fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
+    let mut library = library();
+    genred_root(
+        &mut library,
+        &[
+            ("A/a.mp3", "House", "One"),
+            ("A/b.mp3", "Deep House; House", "Two"),
+            ("B/c.mp3", "Rock", "Three"),
+            ("top.mp3", "", "Four"),
+        ],
+    );
 
     // Offered for a song with genres (or a classification), not for one with neither.
     let song = |track: &str| MenuFor::Track { track: track.into() };
@@ -6501,4 +6509,87 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
     }));
     let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
     assert!(keys(&rows).contains(&"@auto:like:A/a.mp3#A/b.mp3"));
+}
+
+#[test]
+fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
+    let mut library = library();
+    let paths: Vec<String> = (0..30).map(|n| format!("s{n:02}.mp3")).collect();
+    let songs: Vec<(&str, &str, &str)> = paths
+        .iter()
+        .enumerate()
+        .map(|(n, path)| {
+            let genre = if n % 3 == 0 { "Rock" } else { "House" };
+            let artist = ["A", "B", "C", "D", "E", "F"][n % 6];
+            (path.as_str(), genre, artist)
+        })
+        .collect();
+    genred_root(&mut library, &songs);
+    let queue = |library: &Library| {
+        let view = library.queue_view();
+        let items: Vec<String> = view
+            .queue
+            .map(|queue| queue.items.into_iter().map(|item| item.track_id).collect())
+            .unwrap_or_default();
+        (items, view.index, view.label)
+    };
+
+    // Started from a song: it, then ten chosen, named after it.
+    menu(
+        &mut library,
+        MenuFor::Track {
+            track: "s01.mp3".into(),
+        },
+        editor(),
+    );
+    library.input(intent(Intent::ChooseMenu { id: "radio".into() }));
+    let (items, index, label) = queue(&library);
+    assert_eq!(items.len(), 11, "{items:?}");
+    assert_eq!((items[0].as_str(), index), ("s01.mp3", 0));
+    assert_eq!(label.unwrap().key, "radio.label");
+    let unique: HashSet<&String> = items.iter().collect();
+    assert_eq!(unique.len(), items.len(), "no song twice: {items:?}");
+
+    // Near the end, ten more.
+    library.input(intent(Intent::QueueAt { at: 7 }));
+    let (items, ..) = queue(&library);
+    assert_eq!(items.len(), 21, "{items:?}");
+
+    // Skipped (Next early): never chosen again in this radio.
+    let current = items[7].clone();
+    library.input(intent(Intent::TrackProgress {
+        key: format!("r:{current}"),
+        at: 5.0,
+        length: 100.0,
+    }));
+    library.input(intent(Intent::QueueNext));
+    library.input(intent(Intent::QueueAt { at: 18 }));
+    let (items, ..) = queue(&library);
+    assert!(items.len() > 21);
+    assert_eq!(items.iter().filter(|id| **id == current).count(), 1, "{items:?}");
+
+    // Something else played: no longer a radio, the queue stays as it is.
+    menu(
+        &mut library,
+        MenuFor::Track {
+            track: "s02.mp3".into(),
+        },
+        editor(),
+    );
+    library.input(intent(Intent::ChooseMenu { id: "next".into() }));
+    library.input(intent(Intent::PlayTracks {
+        root: "r".into(),
+        tracks: vec!["s03.mp3".into(), "s04.mp3".into()],
+        at: 0,
+        label: String::new(),
+        toggle: false,
+        shuffle: false,
+    }));
+    library.input(intent(Intent::AnswerReplace {
+        choice: Some(Replace::Replace),
+    }));
+    let (items, ..) = queue(&library);
+    assert_eq!(items, ["s03.mp3", "s04.mp3"]);
+    library.input(intent(Intent::QueueAt { at: 1 }));
+    assert_eq!(queue(&library).0.len(), 2);
 }

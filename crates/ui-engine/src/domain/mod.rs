@@ -30,6 +30,7 @@ pub mod playlists;
 pub mod plays;
 pub mod quarantine;
 pub mod queue;
+pub mod radio;
 pub mod rename;
 pub mod roles;
 pub mod samples;

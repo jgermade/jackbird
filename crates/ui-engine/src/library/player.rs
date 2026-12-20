@@ -15,6 +15,7 @@ use crate::domain::queue::{
     jump_to, mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
     shuffle_upcoming,
 };
+use crate::domain::radio::{RADIO_BATCH, RADIO_LOW, RadioFrom, radio_next};
 use crate::domain::session::parse_playback_state;
 use crate::domain::transition::{CROSSFADE_DEFAULT, DEFAULT_TRANSITION, Transition};
 use crate::wire::Text;
@@ -149,6 +150,17 @@ struct Disc {
     items: Vec<QueueItem>,
     at: i64,
     label: Option<Text>,
+    radio: Option<Radio>,
+}
+
+/// A radio (RECORD/2026-12-15.song-classification.WIP.md, 2c): the queue goes on by itself with
+/// songs of its root near its last ones and its seed's. It ends when something else plays.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Radio {
+    root: String,
+    seeds: Vec<String>,
+    /// The songs the person skipped (Next before half of them): not chosen again in this radio.
+    skipped: Vec<String>,
 }
 
 /// The queue's state.
@@ -165,6 +177,8 @@ pub(super) struct Player {
     replace_on_save: bool,
     /// Where the current track (by key) comes back to after a reload.
     resume: Option<(String, Resume)>,
+    /// The radio the queue is, if it is one.
+    radio: Option<Radio>,
     /// The track (by key) whose play was counted, while it stays current (F3).
     counted: Option<String>,
     /// Where the player is in the current track, and its length, as it says.
@@ -278,12 +292,15 @@ impl Library {
         }
     }
 
-    /// A queue played from its current track: the one loaded, paused, resumes.
-    fn play_position(&mut self, next: QueuePosition, label: Option<Text>) {
+    /// A queue played from its current track: the one loaded, paused, resumes. It is the radio
+    /// `radio`, or none.
+    fn play_position(&mut self, next: QueuePosition, label: Option<Text>, radio: Option<Radio>) {
         if next.queue.is_none() {
             return;
         }
         self.put_position(next, label, false);
+        self.player.radio = radio;
+        self.radio_top_up();
         self.player.cue = None;
         self.events.push(Patch::Player { act: PlayerAct::Play });
     }
@@ -293,6 +310,80 @@ impl Library {
         let label = self.player.label.clone();
         let next = jump_to(&self.player.position, at);
         self.put_position(next, label, false);
+        self.radio_top_up();
+    }
+
+    /// A radio started from `seeds` of `root` (in their order; `mix`: shuffled), named after
+    /// `name`: they play, then the songs it chooses.
+    pub(super) fn start_radio(&mut self, root: &str, seeds: &[String], name: Text, mix: bool) {
+        let mut seeds = seeds.to_vec();
+        if mix && seeds.len() > 1 {
+            let total = seeds.len() as i64;
+            let first = ((self.chance() * total as f64).floor() as i64).min(total - 1);
+            seeds = shuffled_order(total, first, || self.chance())
+                .into_iter()
+                .map(|at| seeds[at as usize].clone())
+                .collect();
+        }
+        if seeds.is_empty() {
+            return;
+        }
+        let radio = Radio {
+            root: root.into(),
+            seeds: seeds.clone(),
+            skipped: Vec::new(),
+        };
+        let label = Some(Text::new("radio.label").with_text("name", name));
+        self.play_disc_as(items_of(root, &seeds), 0, label, Some(radio));
+    }
+
+    /// A radio's queue with fewer than [`RADIO_LOW`] songs after the current one: a batch more at
+    /// its end (the songs suggested, as a disc's, not queued on purpose).
+    fn radio_top_up(&mut self) {
+        let Some(radio) = self.player.radio.as_ref() else {
+            return;
+        };
+        let Some(queue) = self.player.position.queue.as_ref() else {
+            return;
+        };
+        let left = queue.items.len() as i64 - self.player.position.index - 1;
+        if left >= RADIO_LOW as i64 {
+            return;
+        }
+        let Some(root) = self.roots.iter().find(|one| one.id == radio.root) else {
+            return;
+        };
+        let heard: Vec<String> = queue
+            .items
+            .iter()
+            .filter(|item| item.root_id == radio.root)
+            .map(|item| item.track_id.clone())
+            .collect();
+        let from = RadioFrom {
+            seeds: &radio.seeds,
+            queue: &heard,
+            skipped: &radio.skipped,
+        };
+        let more = radio_next(&root.tracks, &from, RADIO_BATCH, &mut || self.chance());
+        if more.is_empty() {
+            return;
+        }
+        let root = radio.root.clone();
+        if let Some(queue) = self.player.position.queue.as_mut() {
+            queue.items.extend(items_of(&root, &more));
+        }
+    }
+
+    /// The current song skipped (Next before half of it): a radio leaves it out from now on.
+    fn note_skip(&mut self) {
+        let skipped = self.player.length > 0.0 && self.player.at < self.player.length / 2.0;
+        let Some(item) = self.current() else { return };
+        let (root, track) = (item.root_id.clone(), item.track_id.clone());
+        if let Some(radio) = self.player.radio.as_mut().filter(|radio| skipped && radio.root == root)
+            && !radio.skipped.contains(&track)
+        {
+            radio.skipped.push(track);
+        }
     }
 
     /// Tracks a row or Details gave: played, queued, or cued (`play` intents and menus).
@@ -306,7 +397,7 @@ impl Library {
                 if toggle.is_some() && toggle == self.current().map(key_of) {
                     self.events.push(Patch::Player { act: PlayerAct::Toggle });
                 } else {
-                    self.play_disc(items, at, label);
+                    self.play_disc_as(items, at, label, None);
                 }
             }
             How::Next | How::End => {
@@ -361,23 +452,28 @@ impl Library {
             return;
         }
         let label = (!label.is_empty()).then(|| Text::plain(label));
-        self.play_disc(items_of(root, tracks), i64::from(at), label);
+        self.play_disc_as(items_of(root, tracks), i64::from(at), label, None);
     }
 
-    /// A disc played from its `at`-th track, in place of the queue: the person is asked first when
-    /// the queue holds tracks put there on purpose.
-    fn play_disc(&mut self, items: Vec<QueueItem>, at: i64, label: Option<Text>) {
+    /// A disc played from its `at`-th track, in place of the queue (the radio `radio`, or none):
+    /// the person is asked first when the queue holds tracks put there on purpose.
+    fn play_disc_as(&mut self, items: Vec<QueueItem>, at: i64, label: Option<Text>, radio: Option<Radio>) {
         if at < 0 || at as usize >= items.len() {
             return;
         }
         if has_queued(&self.player.position) {
-            self.player.waiting = Some(Disc { items, at, label });
+            self.player.waiting = Some(Disc {
+                items,
+                at,
+                label,
+                radio,
+            });
             self.player.replace_on_save = false;
             self.player.asking = true;
             return;
         }
         let next = replace_with(&items, at, named(&label));
-        self.play_position(next, label);
+        self.play_position(next, label, radio);
     }
 
     /// The person's answer about the disc waiting; none changes nothing.
@@ -398,7 +494,7 @@ impl Library {
         } else {
             replace_with(&disc.items, disc.at, named(&disc.label))
         };
-        self.play_position(next, disc.label);
+        self.play_position(next, disc.label, disc.radio);
     }
 
     /// The queue saved as a playlist: a disc waiting for it now replaces it.
@@ -407,7 +503,7 @@ impl Library {
         let disc = self.player.waiting.take();
         if let (true, Some(disc)) = (replace, disc) {
             let next = replace_with(&disc.items, disc.at, named(&disc.label));
-            self.play_position(next, disc.label);
+            self.play_position(next, disc.label, disc.radio);
         }
     }
 
@@ -452,6 +548,7 @@ impl Library {
     }
 
     pub(super) fn queue_next(&mut self) {
+        self.note_skip();
         let position = &self.player.position;
         let at = next_index(
             position.index,
@@ -501,6 +598,8 @@ impl Library {
     }
 
     pub(super) fn shuffle_queue(&mut self) {
+        // Mixed, it is no longer the radio.
+        self.player.radio = None;
         let next = shuffle_upcoming(&self.player.position, || self.chance());
         self.put_position(next, None, false);
     }
@@ -537,6 +636,7 @@ impl Library {
 
     /// The queue emptied, for a new one: the music stops.
     pub(super) fn clear_queue(&mut self) {
+        self.player.radio = None;
         self.put_position(QueuePosition::default(), None, false);
     }
 
@@ -567,6 +667,7 @@ impl Library {
             ..queue
         });
         self.player.repeat = repeat;
+        self.player.radio = None;
         self.put_position(
             QueuePosition {
                 queue,

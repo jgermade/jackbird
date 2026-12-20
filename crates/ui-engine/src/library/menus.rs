@@ -323,6 +323,7 @@ impl Library {
             .is_some_and(crate::domain::alike::comparable);
         if comparable {
             items.push(item("alike", Text::new("menu.moreLike")));
+            items.push(item("radio", Text::new("menu.startRadio")));
         }
         if sheet {
             items.push(item("show", Text::new("menu.showInLibrary")));
@@ -410,6 +411,7 @@ impl Library {
         }
         items.push(ruled(item("artist", Text::new("menu.goToArtist"))));
         items.push(item("show", Text::new("menu.showInLibrary")));
+        items.push(item("radio", Text::new("menu.startRadio")));
         items
     }
 
@@ -554,6 +556,20 @@ impl Library {
                 self.more_like(track);
                 self.act(MenuAct::Pane { pane: Pane::Details });
             }
+            "radio" => {
+                let name = self
+                    .active_root()
+                    .and_then(|one| one.tracks.iter().find(|one| one.id == track))
+                    .map(|one| {
+                        if one.metadata.title.trim().is_empty() {
+                            one.name.clone()
+                        } else {
+                            one.metadata.title.trim().to_owned()
+                        }
+                    })
+                    .unwrap_or_default();
+                self.start_radio(root, &[track.to_owned()], Text::plain(&name), false);
+            }
             "copyTo" => self.copy_asked(root, targets, label),
             "adopt" => self.act(MenuAct::Adopt {
                 root: root.into(),
@@ -686,6 +702,7 @@ impl Library {
             }),
             "artist" => self.go_to_group(&first, Group::Artist),
             "show" => self.reveal(root, &first),
+            "radio" => self.start_radio(root, tracks, title.clone(), true),
             _ => {}
         }
     }
