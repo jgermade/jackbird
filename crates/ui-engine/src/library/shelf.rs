@@ -161,7 +161,7 @@ pub(super) struct Shelf {
     root: Option<String>,
     rows: Vec<TreeRow>,
     levels: Levels,
-    scope: ScopeView,
+    pub(super) scope: ScopeView,
     pub(super) crumbs: Vec<Crumb>,
     albums: Vec<AlbumView>,
     lists: Vec<ListCard>,
@@ -307,8 +307,16 @@ impl Library {
         rows
     }
 
+    /// The active root's rows' keys, as its tree has them (for the tests).
+    #[cfg(test)]
+    pub(super) fn row_keys(&self) -> Vec<String> {
+        self.active_root()
+            .map(|root| self.derive(root).all.into_iter().map(|row| row.key).collect())
+            .unwrap_or_default()
+    }
+
     fn derive(&self, root: &Root) -> Derived {
-        self.derive_open(root, &root.expanded_albums)
+        self.derive_open(root, root.view, &root.expanded_albums)
     }
 
     /// The rows Details looks the current row up in: the tree's, or, the current row closed away
@@ -318,7 +326,7 @@ impl Library {
             None => true,
             Some(key) => rows.iter().any(|row| row.key == key),
         };
-        if root.held_open.is_empty() || found(&derived.all) {
+        if found(&derived.all) {
             return std::borrow::Cow::Borrowed(&derived.all);
         }
         let mut open = root.expanded_albums.clone();
@@ -328,26 +336,34 @@ impl Library {
                 .filter(|key| !root.expanded_albums.contains(key))
                 .cloned(),
         );
-        std::borrow::Cow::Owned(self.derive_open(root, &open).all)
+        if !root.held_open.is_empty() {
+            let rows = self.derive_open(root, root.view, &open).all;
+            if found(&rows) {
+                return std::borrow::Cow::Owned(rows);
+            }
+        }
+        // Chosen in another view, which this one has no row of: that view's rows.
+        if let Some(view) = root.kept_from.filter(|view| *view != root.view) {
+            let rows = self.derive_open(root, view, &open).all;
+            if found(&rows) {
+                return std::borrow::Cow::Owned(rows);
+            }
+        }
+        std::borrow::Cow::Borrowed(&derived.all)
     }
 
-    fn derive_open(&self, root: &Root, expanded: &[String]) -> Derived {
-        let all = match root.view {
+    fn derive_open(&self, root: &Root, view: LibraryView, expanded: &[String]) -> Derived {
+        let all = match view {
             LibraryView::Files => build_wizard_rows(&root.tracks, expanded, &*self.collator),
             view => self.view_rows(root, view, &Expanded::Keys(expanded.to_vec())),
         };
-        let songs = if root.view == LibraryView::Files {
+        let songs = if view == LibraryView::Files {
             self.prefs.now.songs_in_folders
         } else {
             self.prefs.now.songs_in_views
         };
-        let songless = (!songs).then(|| {
-            without_songs(
-                &all,
-                root.view,
-                root.tracks.iter().map(|track| track.relative_path.as_str()),
-            )
-        });
+        let songless =
+            (!songs).then(|| without_songs(&all, view, root.tracks.iter().map(|track| track.relative_path.as_str())));
         Derived { all, songless }
     }
 
@@ -688,10 +704,89 @@ impl Library {
         }
     }
 
+    /// The library listed by `view`, the current row carried over (the owner, 2026-12-20: "la
+    /// selección debería ser consistente"): the same row where the view has it (a song, or the
+    /// view chosen in again), an album as its row there (Albums' `@album:` and Albums by artist's
+    /// `@aba:`, its artist opened); the rows above it opened. Where the view has none (an artist
+    /// with Albums shown: "no seleccionaría ninguno, para que no cambie la vista de detalle"), it
+    /// stays the current row, nothing lit, Details showing it from the view it was chosen in
+    /// (`kept_from`). The whole view stays the whole view ("All artists" becomes "All albums").
     pub(super) fn set_view(&mut self, view: LibraryView) {
-        if let Some(root) = self.active_root_mut() {
-            root.view = view;
+        let Some(root) = self.active_root() else { return };
+        let from = root.kept_from.unwrap_or(root.view);
+        let carried = root
+            .active_row_key
+            .as_deref()
+            .map(|key| self.carry(root, from, view, key));
+        let Some(root) = self.active_root_mut() else { return };
+        match carried {
+            Some(Some((key, open))) => {
+                for folder in open {
+                    if !root.expanded_albums.contains(&folder) {
+                        root.expanded_albums.push(folder);
+                    }
+                }
+                root.active_row_key = Some(key);
+                root.kept_from = None;
+            }
+            Some(None) => root.kept_from = Some(from),
+            None => root.kept_from = None,
         }
+        root.view = view;
+    }
+
+    /// The row `key` (chosen in `from`) is in `to`, and the folders to open above it; none when
+    /// `to` has no row of it. Among Albums by artist, Albums and Compilations: the same key (a
+    /// song's, an album's in Albums and Compilations), or an album's in the other's form. Into or
+    /// out of Files and Playlists only the same view: there a song is in other places, or in a
+    /// list of all of them, and lighting it would change what Details shows.
+    fn carry(&self, root: &Root, from: LibraryView, to: LibraryView, key: &str) -> Option<(String, Vec<String>)> {
+        let grouped = |view: LibraryView| {
+            matches!(
+                view,
+                LibraryView::AlbumsByArtist | LibraryView::Albums | LibraryView::Compilations
+            )
+        };
+        if !(from == to || grouped(from) && grouped(to)) {
+            return None;
+        }
+        let open = Expanded::Every("all".into());
+        let all_of = |view: LibraryView| match view {
+            LibraryView::Files => build_wizard_rows(&root.tracks, &collect_folder_paths(&root.tracks), &*self.collator),
+            view => self.view_rows(root, view, &open),
+        };
+        let rows = all_of(to);
+        let by_key: HashMap<&str, &TreeRow> = rows.iter().map(|row| (row.key.as_str(), row)).collect();
+        let above = |row: &TreeRow| {
+            let mut open = Vec::new();
+            let mut parent = row.parent_key.as_deref().and_then(|parent| by_key.get(parent));
+            while let Some(up) = parent {
+                open.insert(0, up.album.clone());
+                parent = up.parent_key.as_deref().and_then(|parent| by_key.get(parent));
+            }
+            open
+        };
+        if let Some(row) = by_key.get(key) {
+            return Some((key.to_owned(), above(row)));
+        }
+        // An album in the other form: Albums by artist's is `@aba:{artist}::{album}`, the album's
+        // key (`@album:{album}`) after its artist's (`@artist:{artist}`).
+        let aba_of = |row: &TreeRow| -> Option<String> {
+            let artist = row.parent_key.as_deref()?.strip_prefix("@artist:")?;
+            Some(format!("@aba:{artist}::"))
+        };
+        let found = if let Some(album) = key.strip_prefix("@album:") {
+            rows.iter()
+                .find(|row| aba_of(row).is_some_and(|head| row.key == format!("{head}{album}")))
+        } else if key.starts_with("@aba:") {
+            let mine = all_of(from);
+            let head = mine.iter().find(|row| row.key == key).and_then(aba_of)?;
+            let album = key.strip_prefix(head.as_str())?;
+            by_key.get(format!("@album:{album}").as_str()).copied()
+        } else {
+            None
+        };
+        found.map(|row| (row.key.clone(), above(row)))
     }
 
     /// A track's album or artist: the library on Albums or Albums by artist, that group the current

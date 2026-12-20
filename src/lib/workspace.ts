@@ -227,9 +227,15 @@ export function leaveLevel(rowKey: string, showParent = false): void {
   act({ type: "leaveLevel", row: rowKey, keep: !showParent });
 }
 
-/** Lists the active root by `view`; the current row stays if the view has it. */
+/**
+ * Lists the active root by `view`; the current row goes with it (the engine's `set_view`: the
+ * same thing in the new view, its rows above opened, or nothing lit and Details as it was), and
+ * the list scrolls to it (`ui.revealed`; the owner, 2026-12-20: "idealmente con el scroll para
+ * que sea visible").
+ */
 export function setView(view: LibraryView): void {
   act({ type: "setView", view });
+  ui.revealed += 1;
 }
 
 /** Goes to a track's album or artist: Albums or Artists, with that group the current row. */

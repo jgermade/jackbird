@@ -1624,6 +1624,11 @@ struct Root {
     held_open: Vec<String>,
     /// Its songs being classified, how far.
     classifying: Option<Progress>,
+    /// The view the current row was chosen in, while the one shown has no row of it (an artist
+    /// with Albums shown, an album with Files): Details still shows it from there, nothing lit
+    /// in the list (the owner, 2026-12-20: "para que no cambie la vista de detalle sólo por
+    /// cambiar de modo"). Set by a change of view; not kept by the session.
+    kept_from: Option<LibraryView>,
     /// "More like this" (RECORD/2026-12-15.song-classification.WIP.md, 2b), as made when asked.
     like: Option<Like>,
 }
@@ -2062,6 +2067,7 @@ impl Library {
                         anchor: None,
                         auto_opened: Vec::new(),
                         held_open: Vec::new(),
+                        kept_from: None,
                         classifying: None,
                         like: None,
                     }),
