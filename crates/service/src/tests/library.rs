@@ -870,8 +870,12 @@ async fn import_music(app: &Router, owner: &str, folder: &std::path::Path) {
 #[tokio::test]
 async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
     let library = jackbird_store::Library::open(&scratch()).unwrap();
-    let (_, app, _, [owner, _, _, listener]) = family_with(Some(library)).await;
+    let (service, app, _, [owner, _, _, listener]) = family_with(Some(library)).await;
     import_music(&app, &owner, &two_songs()).await;
+    // Analysed (the service's worker): each song's classification goes with it (2e).
+    let catalogue = service.library.clone().unwrap();
+    let mut failed = std::collections::HashSet::new();
+    assert_eq!(crate::analyse::analyse_pending(&catalogue, &mut failed, || false), 2);
 
     let (status, headers, body) = call(Method::GET, "/api/library/tracks")
         .header("cookie", &owner)
@@ -896,6 +900,7 @@ async fn the_whole_library_comes_in_one_answer_with_its_covers_by_reference() {
             assert_eq!(song[key], found[key], "{path}: {key}");
         }
         assert_eq!(song["metadata"]["title"], found["metadata"]["title"], "{path}");
+        assert!(song["classification"]["loudness"].is_number(), "{path}: {song}");
         let shown = found["metadata"]["coverDataUrl"].as_str();
         let named = song["metadata"]["coverDataUrl"].as_str();
         assert_eq!(shown.is_some(), named.is_some(), "{path}");

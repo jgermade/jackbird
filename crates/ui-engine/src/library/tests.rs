@@ -591,6 +591,10 @@ fn a_servers_library_is_listed_and_nothing_inspected() {
             tracks: Some(vec![Listed {
                 path: "a.mp3".into(),
                 inspection: inspection("s1", "Listed"),
+                classification: Some(Classification {
+                    bpm: Some(124.0),
+                    ..Classification::default()
+                }),
             }]),
         },
     );
@@ -600,6 +604,12 @@ fn a_servers_library_is_listed_and_nothing_inspected() {
             .any(|effect| matches!(effect, Effect::Inspect { .. }))
     );
     assert_eq!(library.tracks("r").unwrap()[0].metadata.title, "Listed");
+    let classified = library.tracks("r").unwrap()[0].classification.clone();
+    assert_eq!(
+        classified.and_then(|found| found.bpm),
+        Some(124.0),
+        "the service's classification"
+    );
     assert!(!library.root("r").unwrap().loading);
     assert!(
         effects(&output)
@@ -663,10 +673,51 @@ fn a_song_listed_with_another_version_is_read_again() {
             tracks: Some(vec![Listed {
                 path: "a.mp3".into(),
                 inspection: inspection("s2", "Mine"),
+                classification: None,
             }]),
         },
     );
     assert_eq!(library.tracks("r").unwrap()[0].metadata.title, "Mine");
+}
+
+#[test]
+fn a_song_listed_unchanged_takes_its_classification() {
+    let mut library = library();
+    let caps = Caps {
+        listed: true,
+        ..Caps::default()
+    };
+    let meta = meta_text(&[("a.mp3", record("s1", 10.0, 5.0, "One"))]);
+    let output = opened(&mut library, caps, Some(meta));
+    let list = id_of(&output, |effect| matches!(effect, Effect::ListTracks { .. }));
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    done(
+        &mut library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: vec![file("a.mp3", 10.0, 5.0)],
+        },
+    );
+    done(
+        &mut library,
+        list,
+        Outcome::Listed {
+            tracks: Some(vec![Listed {
+                path: "a.mp3".into(),
+                inspection: inspection("s1", "One"),
+                classification: Some(Classification {
+                    camelot: Some("8A".into()),
+                    ..Classification::default()
+                }),
+            }]),
+        },
+    );
+    let track = &library.tracks("r").unwrap()[0];
+    assert_eq!(track.metadata.title, "One", "not read again");
+    assert_eq!(
+        track.classification.as_ref().and_then(|found| found.camelot.as_deref()),
+        Some("8A")
+    );
 }
 
 #[test]

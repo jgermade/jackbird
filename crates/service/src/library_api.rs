@@ -17,6 +17,9 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
+use jackbird_analysis::Analysis;
+use jackbird_analysis::mirror::Classified;
+use jackbird_analysis::summary::Summary;
 use jackbird_api::{AudioJson, EntryJson, InspectionJson, Metadata, StatJson, cover_ref, edit_for, metadata_of};
 use jackbird_core::Entry;
 use jackbird_core::Error;
@@ -259,11 +262,21 @@ struct TrackJson {
     audio_checksum: String,
     metadata: Metadata,
     audio: Option<AudioJson>,
+    /// Its tags' tempo, else its analysis', and the rest of its analysis (2e of
+    /// RECORD/2026-12-15.song-classification.WIP.md).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    classification: Option<Summary>,
 }
 
 impl TrackJson {
-    fn of(song: Listed, path: String) -> TrackJson {
+    fn of(song: Listed, path: String, analysis: Option<&Analysis>) -> TrackJson {
+        let tagged = Classified {
+            bpm: song.fields.bpm.clone(),
+            ..Classified::default()
+        };
+        let classification = Some(Summary::of(&tagged, analysis)).filter(|found| !found.is_empty());
         TrackJson {
+            classification,
             path,
             size: song.stat.size,
             last_modified: song.stat.mtime,
@@ -287,12 +300,13 @@ async fn tracks(
     let library = library(&service)?;
     let shelf = Shelf::of(&library, &person, at.shelf)?;
     let seen = viewer(&person);
-    let songs = blocking(move || library.tracks_as(seen)).await?;
+    let (songs, analyses) = blocking(move || Ok((library.tracks_as(seen)?, library.analyses()?))).await?;
     let listed: Vec<TrackJson> = songs
         .into_iter()
         .filter_map(|song| {
             let path = shelf.outer(&song.path)?;
-            Some(TrackJson::of(song, path))
+            let analysis = analyses.get(&song.audio_checksum);
+            Some(TrackJson::of(song, path, analysis))
         })
         .collect();
     let body = serde_json::to_vec(&listed)

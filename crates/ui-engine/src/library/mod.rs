@@ -76,7 +76,8 @@ use crate::domain::snapshot::{
 };
 use crate::domain::tracks::same_track_files;
 use crate::domain::types::{
-    AudioProps, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track, TrackMetadata,
+    AudioProps, Classification, LibraryView, MetaRecord, MetaSnapshot, Ordered, Playlist, TextField, Track,
+    TrackMetadata,
 };
 use crate::text::Collator;
 use crate::wire::Text;
@@ -1158,6 +1159,10 @@ pub struct Listed {
     /// What an inspection would say of it.
     #[serde(flatten)]
     pub inspection: Inspection,
+    /// How the service classified it (its tags and its analysis), when it has
+    /// (RECORD/2026-12-15.song-classification.WIP.md, 2e).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification: Option<Classification>,
 }
 
 /// A file's tags read in bulk (`TagsBatch`'s tracks).
@@ -2593,6 +2598,9 @@ impl Library {
         root.loading = !fully_cached;
         root.loaded = (audio.len() - to_read.len()) as u32;
         root.total = Some(audio.len() as u32);
+        if let Some(listed) = &listed {
+            classify_listed(root, listed);
+        }
         let (bulk, root_id) = (root.caps.bulk, root.id.clone());
 
         if !expired.is_empty() {
@@ -2642,6 +2650,10 @@ impl Library {
             for (path, inspection) in found {
                 let read_from = sums.get(&path).cloned().unwrap_or_default();
                 self.inspected(&root_id, &path, read_from, inspection);
+            }
+            // Read again, the tracks are new: their classification given again.
+            if let Some(root) = self.root_mut(&root_id) {
+                classify_listed(root, &listed);
             }
         }
         if bulk {
@@ -3087,4 +3099,20 @@ fn covers_named(snapshot: &MetaSnapshot) -> Vec<String> {
         }
     }
     names
+}
+
+/// A server's tracks given the classification its list says (2e): every one, as the service
+/// keeps it and `.meta/` does not; only those it changes touched.
+fn classify_listed(root: &mut Root, listed: &HashMap<String, Listed>) {
+    let mut touched = Vec::new();
+    for track in &mut root.tracks {
+        let classification = listed
+            .get(&track.relative_path)
+            .and_then(|song| song.classification.clone());
+        if track.classification != classification {
+            track.classification = classification;
+            touched.push(track.id.clone());
+        }
+    }
+    root.touch(&touched);
 }

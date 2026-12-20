@@ -294,9 +294,11 @@ export type Inspection = {
 
 /**
  * A song as a server's library lists it (`/library/tracks`, `TrackJson` in crates/service): what
- * `inspect` gives of it, with its path; its cover by reference (`jackbird-cover:<name>`).
+ * `inspect` gives of it, with its path; its cover by reference (`jackbird-cover:<name>`); its
+ * classification, the service's from its tags and analysis
+ * (RECORD/2026-12-15.song-classification.WIP.md, 2e).
  */
-export type ListedTrack = Inspection & { path: string };
+export type ListedTrack = Inspection & { path: string; classification?: Classification };
 
 /** What the player's <audio> element plays a track from. */
 export type MediaHandle = {
