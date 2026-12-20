@@ -5,7 +5,7 @@
 //! The counts are of the songs that pass the filters written before. A suggestion taken is the
 //! whole query with that piece replaced (`query`), so an app only sets it.
 
-use super::filters::{Filter, bpm_of, camelot_of, camelot_of_track, parse_query, passes};
+use super::filters::{Filter, bpm_of, camelot_of, camelot_of_track, parse_query, passes, rank_energy};
 use super::search::fold_text;
 use super::types::Track;
 use serde::{Deserialize, Serialize};
@@ -175,7 +175,7 @@ pub fn suggestions(query: &str, tracks: &[Track]) -> Vec<SearchSuggestion> {
             });
     };
     // The songs the filters before let through.
-    let filters: Vec<Filter> = parse_query(before).filters;
+    let filters: Vec<Filter> = rank_energy(parse_query(before).filters, tracks);
     let songs: Vec<&Track> = tracks.iter().filter(|track| passes(track, &filters)).collect();
     let value = value.trim();
     let suggestion = |text: String, label: String, count: usize| SearchSuggestion {
