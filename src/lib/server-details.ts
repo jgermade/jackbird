@@ -14,7 +14,7 @@ import { setCurrentRow, showWhole } from "./workspace";
 /** Details shows the server's details when a server library's active row is this. */
 export const SERVER_ROW = "@server";
 
-export type ServerTab = "summary" | "people" | "signin";
+export type ServerTab = "summary" | "people" | "signin" | "folders";
 /** What opens over the details from a key of the head: the log, the trash, the backups (the owner, 2026-11-25). */
 export type ServerPanel = "log" | "trash" | "backups";
 

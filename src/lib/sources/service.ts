@@ -206,7 +206,7 @@ function serviceVfs(client: ServiceClient, root: string, name: string): VFSAdapt
   };
 }
 
-function serviceSource(client: ServiceClient, root: string, name: string): RootSource {
+function serviceSource(client: ServiceClient, root: string, name: string, access: Access = "write"): RootSource {
   const vfs = serviceVfs(client, root, name);
   const { api, json } = client;
   return {
@@ -215,6 +215,8 @@ function serviceSource(client: ServiceClient, root: string, name: string): RootS
     saved: savedOnServer(isHome(client) ? null : client.address, root),
     server: client,
     serverRoot: root,
+    // Shared with one to listen to only (the owner chooses, 2026-12-20): nothing changes it here.
+    readOnly: access !== "write",
     walk: () => json(`walk?${at(root)}`),
     inspect: (path, known) => json<Inspection>("inspect", post({ root, path, known: known ?? null })),
     save: (path: string, previous: TrackMetadata, metadata: TrackMetadata) =>
@@ -435,7 +437,9 @@ export async function instanceAt(address: string, ms = 1500): Promise<string | n
   }
 }
 
-type Opened = { path: string; name: string };
+/** What one may do in a folder of a server's machine, as its owner shared it: listen, or also change it. */
+export type Access = "none" | "read" | "write";
+type Opened = { path: string; name: string; access?: Access };
 
 /** Opens a folder of a server's machine (the one spoken to now unless given). */
 export async function openServiceFolder(path: string, client: ServiceClient = current): Promise<RootSource> {
@@ -452,14 +456,14 @@ export async function restoreServiceSource(path: string, client: ServiceClient =
   }
   const open = await client.json<Opened[]>("roots").catch(() => [] as Opened[]);
   const found = open.find((opened) => opened.path === path);
-  return found ? serviceSource(client, found.path, found.name) : openServiceFolder(path, client).catch(() => null);
+  return found ? serviceSource(client, found.path, found.name, found.access) : openServiceFolder(path, client).catch(() => null);
 }
 
 /** The folders a server has open (an owner opened them), as sources: what someone who may not open folders sees (S3). */
 export async function serviceRoots(client: ServiceClient = current): Promise<RootSource[]> {
   const library = await librarySource(client);
   const open = await client.json<Opened[]>("roots");
-  return [...(library ? [library] : []), ...open.map((opened) => serviceSource(client, opened.path, opened.name))];
+  return [...(library ? [library] : []), ...open.map((opened) => serviceSource(client, opened.path, opened.name, opened.access))];
 }
 
 /** One folder of the service's machine, for the dialog: its subfolders and its parent. */
@@ -468,4 +472,16 @@ export type MachineFolder = { path: string; parent: string | null; folders: { na
 /** The folders in a folder of the service's machine; its home when no path is given. */
 export function machineFolder(path?: string): Promise<MachineFolder> {
   return json<MachineFolder>(path === undefined ? "folders" : `folders?path=${encodeURIComponent(path)}`);
+}
+
+/** An open folder of the server and with whom it is shared (owners): everyone's access, and someone's own where it differs. */
+export type FolderShare = { everyone: Access; people: Record<string, Access> };
+export type SharedFolder = { path: string; name: string; share: FolderShare };
+
+/** Every folder the server has open, with its share (owners). */
+export const folderShares = (client: ServiceClient = current): Promise<SharedFolder[]> => client.json<SharedFolder[]>("roots/shares");
+
+/** Shares a folder the server has open (owners). */
+export async function shareFolder(root: string, share: FolderShare, client: ServiceClient = current): Promise<void> {
+  await client.api("roots/shares", post({ root, ...share }));
 }

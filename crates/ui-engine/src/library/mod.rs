@@ -119,6 +119,9 @@ pub struct Caps {
     pub family: bool,
     /// Someone's music shared with one (SH-D6): one saves one's own version there.
     pub shared: bool,
+    /// A folder of a server's machine, its songs to add to one's own music on that server (the
+    /// service copies them: `adopt`, the owner, 2026-12-20).
+    pub served: bool,
 }
 
 /// What the person did, or the host on their behalf.

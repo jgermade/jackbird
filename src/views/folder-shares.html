@@ -1,0 +1,53 @@
+<script :setup lang="ts">
+  // With whom each folder open on the server is shared (owners): a tab of the server's details
+  // (views/server-details.html). Each folder, its name and path; then everyone's access and each
+  // person's (owners see every folder, so they are not listed; a listener is offered no more than
+  // listening). A view over lib/folder-shares.ts and lib/people.ts. See
+  // RECORD/2026-12-15.colibri-theme.WIP.md (2026-12-20).
+
+  const Select = await import("../../theme/default/components/select.html")
+
+  const { t } = await import("../lib/i18n")
+  const { people } = await import("../lib/people")
+  const { accessOf, loadShares, setAccess, shares } = await import("../lib/folder-shares")
+
+  void loadShares()
+
+  const LEVELS = ["none", "read", "write"] as const
+  const options = (upTo: "read" | "write") =>
+    LEVELS.slice(0, upTo === "read" ? 2 : 3).map((value) => ({ value, label: t(`folders.access.${value}`) }))
+  const others = () => people.list.filter((person) => person.role !== "owner")
+</script>
+
+<section class="folder-shares">
+  <p class="hint">{{ t("folders.intro") }}</p>
+  <p :if="shares.error" class="failure" role="alert">{{ shares.error }}</p>
+  <p :if="shares.loaded && shares.list.length === 0" class="hint">{{ t("folders.none") }}</p>
+  <div :each="folder in shares.list" :key="folder.path" class="folder">
+    <h4 class="mm-legend name">{{ folder.name }}</h4>
+    <p class="path">{{ folder.path }}</p>
+    <dl class="who">
+      <div class="row">
+        <dt>{{ t("folders.everyone") }}</dt>
+        <dd><Select :label="t('folders.accessFor', { name: t('folders.everyone'), folder: folder.name })" :model="folder.share.everyone" :options="options('write')" @change="setAccess(folder.path, null, $event.detail)" /></dd>
+      </div>
+      <div :each="person in others()" :key="person.id" class="row">
+        <dt>{{ person.name }}</dt>
+        <dd><Select :label="t('folders.accessFor', { name: person.name, folder: folder.name })" :model="person.role === 'listener' && accessOf(folder, person.id) === 'write' ? 'read' : accessOf(folder, person.id)" :options="options(person.role === 'listener' ? 'read' : 'write')" @change="setAccess(folder.path, person.id, $event.detail)" /></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<style scoped>
+  .folder-shares { display: grid; gap: var(--mm-space-4); }
+  .hint { margin: 0; color: var(--mm-fg-muted); font-size: var(--mm-text-xs); }
+  .failure { margin: 0; padding: var(--mm-space-2) var(--mm-space-3); border-left: 3px solid var(--mm-bad-led); border-radius: var(--mm-radius-key); background: var(--mm-bad-soft); color: var(--mm-bad); font-size: var(--mm-text-sm); }
+  .folder { display: grid; gap: var(--mm-space-1); padding-top: var(--mm-space-3); border-top: 1px solid var(--mm-border); }
+  .name { margin: 0; }
+  .path { margin: 0; color: var(--mm-fg-subtle); font-family: var(--mm-font-mono); font-size: var(--mm-text-xs); overflow-wrap: anywhere; }
+  .who { display: grid; gap: var(--mm-space-2); margin: var(--mm-space-2) 0 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; align-items: center; gap: var(--mm-space-3); }
+  .row dt { overflow: hidden; font-size: var(--mm-text-md); text-overflow: ellipsis; white-space: nowrap; }
+  .row dd { margin: 0; }
+</style>

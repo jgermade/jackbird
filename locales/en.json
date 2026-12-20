@@ -929,7 +929,7 @@
   "folders.title": "Open a folder",
   "folders.close": "Close",
   "folders.up": "Up one folder",
-  "folders.none": "No folders here.",
+  "folders.none": "No folders are open on the server.",
   "folders.open": "Open this folder",
   "message.saveFailedFor": "Could not save {name}: {reason}.",
   "message.savedBefore.one": "{count} file was saved before it.",
@@ -1109,5 +1109,13 @@
   "views.listsCount.one": "{count} list",
   "views.listsCount.other": "{count} lists",
   "views.artistsCount.one": "{count} artist",
-  "views.artistsCount.other": "{count} artists"
+  "views.artistsCount.other": "{count} artists",
+  "server.tabFolders": "Folders",
+  "folders.intro": "With whom each folder open on the server is shared. Owners see them all; a listener only listens, whatever is chosen.",
+  "folders.everyone": "Everyone",
+  "folders.accessFor": "{name}'s access to {folder}",
+  "folders.access.none": "No access",
+  "folders.access.read": "Listen",
+  "folders.access.write": "Change",
+  "folders.failed": "Could not share it: {reason}"
 }
