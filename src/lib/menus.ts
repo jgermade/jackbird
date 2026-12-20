@@ -57,7 +57,7 @@ const ICONS: Record<string, string> = {
 };
 
 /** Pairs that share a row, side by side. */
-const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "go", artist: "go", info: "file", rename: "file", up: "move", down: "move" };
+const GROUPS: Record<string, string> = { next: "queue", queue: "queue", album: "go", artist: "go", info: "file", edit: "file", rename: "change", remove: "change", up: "move", down: "move" };
 
 /**
  * A menu opened (the theme's `Menu` says so before it draws its items): the engine makes them for

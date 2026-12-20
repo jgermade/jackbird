@@ -4195,7 +4195,7 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
     assert_eq!(
         all,
         vec![
-            "next", "queue", "playlist", "album", "artist", "edit", "info", "rename", "remove"
+            "next", "queue", "playlist", "album", "artist", "info", "edit", "rename", "remove"
         ]
     );
     // A listener: nothing that changes the files.

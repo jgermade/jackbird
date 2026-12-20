@@ -350,9 +350,11 @@ impl Library {
             };
             items.push(item("favourite", Text::new(label)));
         }
+        // Two rows where the interface pairs them (the owner, 2026-12-20): Info and Edit, Rename
+        // and Delete.
         items.extend([
-            ruled(item("edit", Text::new("menu.edit"))),
-            item("info", Text::new("menu.info")),
+            ruled(item("info", Text::new("menu.info"))),
+            item("edit", Text::new("menu.edit")),
             item("rename", Text::counted("menu.rename", count)),
             danger(ruled(item("remove", Text::counted("menu.remove", count)))),
         ]);
