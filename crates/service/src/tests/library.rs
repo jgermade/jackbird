@@ -449,6 +449,31 @@ async fn each_person_has_their_own_version_favourites_plays_and_playlists() {
         .value(&app)
         .await;
     assert_eq!(me["settings"]["language"], "es");
+    assert!(me["settings"].get("smartLists").is_none(), "none until kept");
+    // Smart lists: the whole list, kept as sent, one of a name, none empty; what is not sent stays.
+    let (_, settings) = call(Method::POST, "/api/me/settings")
+        .header("cookie", &listener)
+        .json(json!({ "smartLists": [
+            { "name": "bpm:120-130", "query": " bpm:120-130 " },
+            { "name": "bpm:120-130", "query": "again" },
+            { "name": "", "query": "year:1999" },
+            { "name": "Calm", "query": "energy:low" },
+        ] }))
+        .value(&app)
+        .await;
+    assert_eq!(
+        settings["smartLists"],
+        json!([
+            { "name": "bpm:120-130", "query": "bpm:120-130" },
+            { "name": "Calm", "query": "energy:low" },
+        ])
+    );
+    let (_, me) = call(Method::GET, "/api/me")
+        .header("cookie", &listener)
+        .value(&app)
+        .await;
+    assert_eq!(me["settings"]["smartLists"][1]["name"], "Calm");
+    assert_eq!(me["settings"]["language"], "es");
     call(Method::POST, "/api/me/settings")
         .header("cookie", &listener)
         .json(json!({ "mine": true }))

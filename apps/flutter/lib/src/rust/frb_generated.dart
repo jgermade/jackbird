@@ -4451,12 +4451,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MySettings dco_decode_my_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return MySettings(
       theme: dco_decode_opt_String(arr[0]),
       language: dco_decode_opt_String(arr[1]),
       mine: dco_decode_bool(arr[2]),
+      smartLists: dco_decode_opt_list_smart_list(arr[3]),
     );
   }
 
@@ -4830,6 +4831,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<Profile>? dco_decode_opt_list_profile(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_profile(raw);
+  }
+
+  @protected
+  List<SmartList>? dco_decode_opt_list_smart_list(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_smart_list(raw);
   }
 
   @protected
@@ -9263,7 +9270,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_theme = sse_decode_opt_String(deserializer);
     var var_language = sse_decode_opt_String(deserializer);
     var var_mine = sse_decode_bool(deserializer);
-    return MySettings(theme: var_theme, language: var_language, mine: var_mine);
+    var var_smartLists = sse_decode_opt_list_smart_list(deserializer);
+    return MySettings(
+      theme: var_theme,
+      language: var_language,
+      mine: var_mine,
+      smartLists: var_smartLists,
+    );
   }
 
   @protected
@@ -9997,6 +10010,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_list_profile(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<SmartList>? sse_decode_opt_list_smart_list(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_smart_list(deserializer));
     } else {
       return null;
     }
@@ -14405,6 +14431,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.theme, serializer);
     sse_encode_opt_String(self.language, serializer);
     sse_encode_bool(self.mine, serializer);
+    sse_encode_opt_list_smart_list(self.smartLists, serializer);
   }
 
   @protected
@@ -15155,6 +15182,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_list_profile(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_smart_list(
+    List<SmartList>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_smart_list(self, serializer);
     }
   }
 

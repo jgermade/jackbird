@@ -666,7 +666,7 @@ impl Library {
             match (&row.playlist, id) {
                 (_, "deleteSmart") => {
                     if let Some(name) = key.strip_prefix(SMART_KEY) {
-                        self.delete_smart_list(name);
+                        self.delete_smart_list(name, requests);
                     }
                 }
                 (Some(path), "delete") => self.open_playlist_dialog(
@@ -744,7 +744,7 @@ impl Library {
                 }
             }
             "radio" => self.start_radio(root, tracks, Text::plain(name), false),
-            "deleteSmart" => self.delete_smart_list(name),
+            "deleteSmart" => self.delete_smart_list(name, requests),
             "renameList" | "delete" => {
                 let mode = if id == "delete" {
                     PlaylistMode::Delete

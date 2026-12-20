@@ -952,7 +952,7 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'LibraryIntent.closeRoot(root: $root, sure: $sure, sure: true)';
+    return 'LibraryIntent.closeRoot(root: $root, sure: $sure)';
 }
 
 

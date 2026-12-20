@@ -1,7 +1,7 @@
 //! The library's reading, as `roots.ts` does it: inputs in, effects and patches out.
 
 use super::*;
-use crate::domain::lists::ListKind;
+use crate::domain::lists::{ListKind, SmartList};
 use crate::domain::order::Repeat;
 use crate::domain::queue::{PlaybackQueue, QueueItem};
 use crate::domain::roles::Role;
@@ -6843,4 +6843,59 @@ fn a_radio_of_a_servers_music_chooses_from_its_other_music_open_unless_turned_of
         ..PreferencesChange::default()
     })));
     assert_eq!(roots(&mut library), HashSet::from(["own".to_owned()]));
+}
+
+#[test]
+fn smart_lists_go_with_one_kept_on_the_service_signed_in() {
+    let mut library = own_music();
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }),
+    }));
+    let lists = |library: &Library| library.preferences_view().map(|now| now.smart_lists.clone()).unwrap();
+    let rock = SmartList {
+        name: "Rock".into(),
+        query: "genre:rock".into(),
+    };
+    // None kept there yet: the device's are kept there.
+    let asked = services(&mine_act(&mut library, MineAct::Start));
+    let me = serde_json::json!({ "id": 1, "settings": { "mine": true } });
+    let asked = services(&done(&mut library, asked[0].0, answered(me)));
+    assert_eq!(asked[0].2, "me/settings");
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }))
+    );
+    assert_eq!(lists(&library), vec![rock.clone()]);
+    // Kept there (another device's): they are the ones.
+    let asked = services(&mine_act(&mut library, MineAct::Start));
+    let me = serde_json::json!({ "id": 1, "settings": { "smartLists": [{ "name": "Calm", "query": "energy:low" }] } });
+    let output = done(&mut library, asked[0].0, answered(me));
+    assert!(services(&output).is_empty(), "nothing to send back");
+    let calm = SmartList {
+        name: "Calm".into(),
+        query: "energy:low".into(),
+    };
+    assert_eq!(lists(&library), vec![calm.clone()]);
+    // A preferences' restore after it does not bring the device's back.
+    library.input(intent(Intent::RestorePreferences {
+        saved: serde_json::json!({ "smartLists": [{ "name": "Rock", "query": "genre:rock" }] }),
+    }));
+    assert_eq!(lists(&library), vec![calm.clone()]);
+    // One kept, then forgotten: the whole list sent each time.
+    library.input(intent(Intent::Search {
+        query: "year:1999".into(),
+    }));
+    let asked = services(&library.input(intent(Intent::SaveSmartList)));
+    assert_eq!(
+        asked[0].3,
+        Some(serde_json::json!({ "smartLists": [
+            { "name": "Calm", "query": "energy:low" },
+            { "name": "year:1999", "query": "year:1999" },
+        ] }))
+    );
+    library.delete_smart_list("Calm", &mut Vec::new());
+    let mut requests = Vec::new();
+    library.delete_smart_list("year:1999", &mut requests);
+    assert_eq!(requests.len(), 1);
+    assert!(lists(&library).is_empty());
 }

@@ -922,6 +922,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Profile>? dco_decode_opt_list_profile(dynamic raw);
 
   @protected
+  List<SmartList>? dco_decode_opt_list_smart_list(dynamic raw);
+
+  @protected
   List<TreeRow>? dco_decode_opt_list_tree_row(dynamic raw);
 
   @protected
@@ -2203,6 +2206,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Profile>? sse_decode_opt_list_profile(SseDeserializer deserializer);
+
+  @protected
+  List<SmartList>? sse_decode_opt_list_smart_list(SseDeserializer deserializer);
 
   @protected
   List<TreeRow>? sse_decode_opt_list_tree_row(SseDeserializer deserializer);
@@ -3819,6 +3825,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_profile(
     List<Profile>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_smart_list(
+    List<SmartList>? self,
     SseSerializer serializer,
   );
 

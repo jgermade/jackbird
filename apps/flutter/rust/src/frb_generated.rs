@@ -2062,6 +2062,7 @@ const _: fn() = || {
         let _: Option<String> = MySettings.theme;
         let _: Option<String> = MySettings.language;
         let _: bool = MySettings.mine;
+        let _: Option<Vec<crate::api::library_wire::SmartList>> = MySettings.smart_lists;
     }
     {
         let Notice = None::<crate::api::library_wire::Notice>.unwrap();
@@ -5688,10 +5689,12 @@ impl SseDecode for crate::api::library_wire::MySettings {
         let mut var_theme = <Option<String>>::sse_decode(deserializer);
         let mut var_language = <Option<String>>::sse_decode(deserializer);
         let mut var_mine = <bool>::sse_decode(deserializer);
+        let mut var_smartLists = <Option<Vec<crate::api::library_wire::SmartList>>>::sse_decode(deserializer);
         return crate::api::library_wire::MySettings {
             theme: var_theme,
             language: var_language,
             mine: var_mine,
+            smart_lists: var_smartLists,
         };
     }
 }
@@ -6362,6 +6365,17 @@ impl SseDecode for Option<Vec<crate::api::library_wire::Profile>> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<Vec<crate::api::library_wire::Profile>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<crate::api::library_wire::SmartList>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<crate::api::library_wire::SmartList>>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -10548,6 +10562,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::MySe
             self.0.theme.into_into_dart().into_dart(),
             self.0.language.into_into_dart().into_dart(),
             self.0.mine.into_into_dart().into_dart(),
+            self.0.smart_lists.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14958,6 +14973,7 @@ impl SseEncode for crate::api::library_wire::MySettings {
         <Option<String>>::sse_encode(self.theme, serializer);
         <Option<String>>::sse_encode(self.language, serializer);
         <bool>::sse_encode(self.mine, serializer);
+        <Option<Vec<crate::api::library_wire::SmartList>>>::sse_encode(self.smart_lists, serializer);
     }
 }
 
@@ -15565,6 +15581,16 @@ impl SseEncode for Option<Vec<crate::api::library_wire::Profile>> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <Vec<crate::api::library_wire::Profile>>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<crate::api::library_wire::SmartList>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<crate::api::library_wire::SmartList>>::sse_encode(value, serializer);
         }
     }
 }

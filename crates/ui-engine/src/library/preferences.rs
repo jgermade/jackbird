@@ -16,7 +16,7 @@
 
 use super::lookup::SOURCES;
 use super::rename::Direction;
-use super::{Library, player::Sound};
+use super::{Library, Request, player::Sound};
 use crate::domain::drop::{
     DEFAULT_COMPILATION_PATTERN, DEFAULT_DROP_PATTERN, DEFAULT_READ_PATTERN, current_drop_pattern,
 };
@@ -445,6 +445,10 @@ impl Library {
     /// The preferences an interface kept, handed over at start: from now on they are sent.
     pub(super) fn restore_preferences(&mut self, saved: &Value) {
         self.prefs.now = preferences_of(saved);
+        // One's smart lists heard from the service already: theirs, not the device's.
+        if let Some(lists) = self.kept_smart_lists() {
+            self.prefs.now.smart_lists = lists;
+        }
         self.prefs.restored = true;
         self.apply_preferences();
     }
@@ -486,7 +490,7 @@ impl Library {
 
     /// The search kept as a smart list (2d), named as it is written, when it has a filter and is
     /// not kept already; said in a toast.
-    pub(super) fn save_smart_list(&mut self) {
+    pub(super) fn save_smart_list(&mut self, requests: &mut Vec<Request>) {
         let query = self.query.trim().to_owned();
         if !self.can_save_smart(&query) {
             return;
@@ -496,6 +500,7 @@ impl Library {
             query: query.clone(),
         });
         self.shelf_dirty = true;
+        self.keep_smart_lists(requests);
         self.events.push(super::Patch::Toast(
             crate::wire::Text::new("smart.saved").with("name", &query),
         ));
@@ -514,9 +519,10 @@ impl Library {
     }
 
     /// A smart list forgotten.
-    pub(super) fn delete_smart_list(&mut self, name: &str) {
+    pub(super) fn delete_smart_list(&mut self, name: &str, requests: &mut Vec<Request>) {
         self.prefs.now.smart_lists.retain(|list| list.name != name);
         self.shelf_dirty = true;
+        self.keep_smart_lists(requests);
     }
 
     /// The preferences to send: once restored.

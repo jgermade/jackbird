@@ -1968,6 +1968,8 @@ pub struct _MySettings {
     pub language: Option<String>,
     /// Whether one sees one's own version of the songs (else the family's).
     pub mine: bool,
+    /// One's smart lists as the service keeps them; none until kept there.
+    pub smart_lists: Option<Vec<SmartList>>,
 }
 
 /// Other tags brought with a song's audio.

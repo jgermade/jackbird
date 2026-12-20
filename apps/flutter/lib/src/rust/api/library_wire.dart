@@ -2209,10 +2209,19 @@ class MySettings {
   /// Whether one sees one's own version of the songs (else the family's).
   final bool mine;
 
-  const MySettings({this.theme, this.language, required this.mine});
+  /// One's smart lists as the service keeps them; none until kept there.
+  final List<SmartList>? smartLists;
+
+  const MySettings({
+    this.theme,
+    this.language,
+    required this.mine,
+    this.smartLists,
+  });
 
   @override
-  int get hashCode => theme.hashCode ^ language.hashCode ^ mine.hashCode;
+  int get hashCode =>
+      theme.hashCode ^ language.hashCode ^ mine.hashCode ^ smartLists.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2221,7 +2230,8 @@ class MySettings {
           runtimeType == other.runtimeType &&
           theme == other.theme &&
           language == other.language &&
-          mine == other.mine;
+          mine == other.mine &&
+          smartLists == other.smartLists;
 }
 
 /// What the library says to the person: an error, and a word.

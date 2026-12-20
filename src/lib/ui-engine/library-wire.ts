@@ -1118,6 +1118,8 @@ export type MySettings = {
   theme: "light" | "dark" | null;
   language: string | null;
   mine: boolean;
+  /** One's smart lists as the service keeps them; none until kept there. */
+  smartLists?: SmartList[] | null;
 };
 export type LayerSuggestion = {
   id: number;

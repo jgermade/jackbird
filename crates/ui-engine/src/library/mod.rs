@@ -2171,7 +2171,7 @@ impl Library {
             Intent::RestorePlayback { saved } => self.restore_playback(saved.as_deref()),
             Intent::RestorePreferences { saved } => self.restore_preferences(&saved),
             Intent::Prefer(change) => self.prefer(change),
-            Intent::SaveSmartList => self.save_smart_list(),
+            Intent::SaveSmartList => self.save_smart_list(requests),
             Intent::TrackProgress { key, at, length } => self.track_progress(&key, at, length, requests),
             Intent::SaveTags {
                 job,
