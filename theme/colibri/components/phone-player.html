@@ -95,10 +95,14 @@
   // how fast.
   // - From the bar, a pull up opens the queue under the finger: the panel grows with it, the song at
   //   its top, and the last played song peeks in over it as it reaches its full height.
-  // - Open, a pull down from the grip, the song, the foot or the details' keys brings the top down
-  //   with the finger, to the bar's height at most: in the queue the song meets the top as it lands.
-  // - On the queue's rows or the details, the finger scrolls what is under it; down past its top,
-  //   the panel comes down with it from there. Let go while only scrolling, it coasts on.
+  // - Open, a pull down from the grip brings the top down with the finger, at any time, to the bar's
+  //   height at most: in the queue the song meets the top as it lands. (The veil over the screen
+  //   does too: views/colibri/phone.html.)
+  // - Anywhere else on it (the queue's rows, the song, the details, the foot), the finger scrolls
+  //   the queue or the details; down past their top, the panel comes down with it from there, but
+  //   only if they were at their top when the finger went down (the owner, 2026-12-20: "que permita
+  //   cerrar, solo si cuando se pone el dedo ya estaba en el tope superior"). Let go while only
+  //   scrolling, it coasts on.
   // Let go past CLOSE down (or flicked down), it shuts; opening, past a third of the way up (or
   // flicked up), it opens; else it goes back.
   const PULL = 6 // how far a press moves before it is a pull
@@ -133,7 +137,7 @@
     const startH = root.getBoundingClientRect().height
     const barH = Math.min(startH, barHeight(root))
     const list = () => $self(".list") as HTMLElement | null
-    const handle = opening || !!target?.closest(".grip, .song, .tools, .actions")
+    const handle = opening || !!target?.closest(".grip")
     const pane = handle ? null : shown === "queue" ? list() : ($self(".details") as HTMLElement | null)
     const s0 = pane?.scrollTop ?? 0
     const room = pane ? pane.scrollHeight - pane.clientHeight : 0
@@ -191,7 +195,8 @@
       // What is under the finger scrolls; down past its top, the panel comes down from there.
       const back = Math.max(0, Math.min(by, s0))
       pane.scrollTop = by < 0 ? Math.min(room, s0 - by) : s0 - back
-      const rest = by - back
+      // Not at its top when pressed: the pull only scrolls, the panel stays.
+      const rest = s0 > 0 ? 0 : by - back
       if (rest <= 0) {
         height = startH
         root.style.height = ""
