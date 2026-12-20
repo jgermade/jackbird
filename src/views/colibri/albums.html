@@ -569,6 +569,9 @@
   .slot { min-width: 0; }
   /* The end: the perched bird, small and in the middle, in the room kept free under the last album. */
   .end { justify-self: center; width: 6.25rem; margin-top: var(--mm-space-4); pointer-events: none; }
+  /* Drawn, a little lower (the owner, 2026-12-20: "bájalo un poco"): farther from the last album,
+     into the room kept under it, the sheet as long as before. */
+  .end:has(.perched-room.shown) { margin-top: calc(var(--mm-space-4) + var(--mm-space-6)); margin-bottom: calc(var(--mm-space-6) * -1); }
 
   /* The head: the trail, the scope's name large, its keys. */
   /* Its one column as wide as the sheet (the owner, 2026-12-17): a long trail scrolls in it rather
