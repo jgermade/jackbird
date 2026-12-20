@@ -1619,12 +1619,13 @@ fn the_queue_is_edited_and_follows_the_library() {
     let mut library = library();
     shelf_root(&mut library);
     let tracks: Vec<String> = ["A/a.mp3", "A/b.mp3", "B/c.mp3", "top.mp3"].map(String::from).to_vec();
+    // From a song of them: the others suggested.
     library.input(intent(Intent::PlayTracks {
         root: "r".into(),
         tracks,
         at: 0,
         label: String::new(),
-        toggle: false,
+        toggle: true,
         shuffle: false,
     }));
     assert_eq!(library.queue_view().label, None);
@@ -4494,6 +4495,7 @@ fn the_menus_patches_go_as_json() {
                     track_id: "a.mp3".into(),
                     queued: Some(true),
                     mixed: None,
+                    disc: None,
                 }],
                 source_label: String::new(),
             }),
@@ -6898,4 +6900,62 @@ fn smart_lists_go_with_one_kept_on_the_service_signed_in() {
     library.delete_smart_list("year:1999", &mut requests);
     assert_eq!(requests.len(), 1);
     assert!(lists(&library).is_empty());
+}
+
+#[test]
+fn a_disc_played_whole_has_its_songs_next_and_another_replaces_it_unasked() {
+    let mut library = library();
+    shelf_root(&mut library);
+    let parts = |library: &Library| -> Vec<(String, bool)> {
+        let queue = library.queue_view().queue.unwrap();
+        queue
+            .items
+            .into_iter()
+            .map(|item| (item.track_id, item.queued == Some(true)))
+            .collect()
+    };
+    let play = |library: &mut Library, tracks: &[&str], toggle: bool| {
+        library.input(intent(Intent::PlayTracks {
+            root: "r".into(),
+            tracks: tracks.iter().map(|id| id.to_string()).collect(),
+            at: 0,
+            label: "Album".into(),
+            toggle,
+            shuffle: false,
+        }));
+    };
+    // An album played: its songs after the first are next.
+    play(&mut library, &["A/a.mp3", "A/b.mp3", "B/c.mp3"], false);
+    assert_eq!(
+        parts(&library),
+        vec![
+            ("A/a.mp3".into(), false),
+            ("A/b.mp3".into(), true),
+            ("B/c.mp3".into(), true)
+        ]
+    );
+    // Another played: it replaces it, nobody asked (they were not queued by hand).
+    play(&mut library, &["top.mp3", "A/b.mp3"], false);
+    let view = library.queue_view();
+    assert!(!view.asking);
+    assert_eq!(
+        parts(&library),
+        vec![("top.mp3".into(), false), ("A/b.mp3".into(), true)]
+    );
+    // A song of it played: the others suggested.
+    play(&mut library, &["A/a.mp3", "A/b.mp3"], true);
+    assert_eq!(
+        parts(&library),
+        vec![("A/a.mp3".into(), false), ("A/b.mp3".into(), false)]
+    );
+    // Its row in the tree (an album, a folder): next too.
+    library.input(intent(Intent::Play {
+        row: Some("folder:A".into()),
+        track: None,
+        how: How::Play,
+    }));
+    assert_eq!(
+        parts(&library),
+        vec![("A/a.mp3".into(), false), ("A/b.mp3".into(), true)]
+    );
 }

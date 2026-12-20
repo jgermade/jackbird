@@ -12,8 +12,8 @@ use crate::domain::order::{PlayMode, Repeat, next_index, next_repeat, previous_i
 use crate::domain::plays::counts_as_played;
 use crate::domain::queue::{
     PlaybackQueue, QueueItem, QueuePosition, add_at, add_to, clear_played, clear_upcoming, drop_items, has_queued,
-    jump_to, mark_queued, move_to, play_from, play_next_in, queued_count, remove_at, replace_with, restore_queue,
-    shuffle_upcoming,
+    jump_to, mark_queued, move_to, play_from, play_next_in, played_whole, queued_count, remove_at, replace_with,
+    restore_queue, shuffle_upcoming,
 };
 use crate::domain::radio::{RADIO_BATCH, RADIO_LOW, RadioFrom, radio_next};
 use crate::domain::session::parse_playback_state;
@@ -456,6 +456,12 @@ impl Library {
                 if toggle.is_some() && toggle == self.current().map(key_of) {
                     self.events.push(Patch::Player { act: PlayerAct::Toggle });
                 } else {
+                    // A group played (no song of it chosen): the songs after the first are next.
+                    let items = if toggle.is_none() {
+                        played_whole(&items, at.max(0) as usize)
+                    } else {
+                        items
+                    };
                     self.play_disc_as(items, at, label, None);
                 }
             }
@@ -511,7 +517,15 @@ impl Library {
             return;
         }
         let label = (!label.is_empty()).then(|| Text::plain(label));
-        self.play_disc_as(items_of(root, tracks), i64::from(at), label, None);
+        // Played whole (Details' Play, an album's, Shuffle), not from a song of it: the songs after
+        // the first are next, not suggested.
+        let items = items_of(root, tracks);
+        let items = if toggle {
+            items
+        } else {
+            played_whole(&items, at as usize)
+        };
+        self.play_disc_as(items, i64::from(at), label, None);
     }
 
     /// A disc played from its `at`-th track, in place of the queue (the radio `radio`, or none):

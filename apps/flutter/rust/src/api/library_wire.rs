@@ -1401,6 +1401,8 @@ pub struct _QueueItem {
     pub queued: Option<bool>,
     /// Queued by Shuffle, not by the person.
     pub mixed: Option<bool>,
+    /// Came in with a disc played whole: next, but not queued by hand.
+    pub disc: Option<bool>,
 }
 
 /// What is playing, and where it came from.

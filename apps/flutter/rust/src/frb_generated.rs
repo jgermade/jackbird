@@ -2207,6 +2207,7 @@ const _: fn() = || {
         let _: String = QueueItem.track_id;
         let _: Option<bool> = QueueItem.queued;
         let _: Option<bool> = QueueItem.mixed;
+        let _: Option<bool> = QueueItem.disc;
     }
     {
         let QueueView = None::<crate::api::library_wire::QueueView>.unwrap();
@@ -7130,11 +7131,13 @@ impl SseDecode for crate::api::library_wire::QueueItem {
         let mut var_trackId = <String>::sse_decode(deserializer);
         let mut var_queued = <Option<bool>>::sse_decode(deserializer);
         let mut var_mixed = <Option<bool>>::sse_decode(deserializer);
+        let mut var_disc = <Option<bool>>::sse_decode(deserializer);
         return crate::api::library_wire::QueueItem {
             root_id: var_rootId,
             track_id: var_trackId,
             queued: var_queued,
             mixed: var_mixed,
+            disc: var_disc,
         };
     }
 }
@@ -11339,6 +11342,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::library_wire::Queu
             self.0.track_id.into_into_dart().into_dart(),
             self.0.queued.into_into_dart().into_dart(),
             self.0.mixed.into_into_dart().into_dart(),
+            self.0.disc.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -16169,6 +16173,7 @@ impl SseEncode for crate::api::library_wire::QueueItem {
         <String>::sse_encode(self.track_id, serializer);
         <Option<bool>>::sse_encode(self.queued, serializer);
         <Option<bool>>::sse_encode(self.mixed, serializer);
+        <Option<bool>>::sse_encode(self.disc, serializer);
     }
 }
 

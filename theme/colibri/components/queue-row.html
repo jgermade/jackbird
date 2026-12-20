@@ -1,4 +1,4 @@
-<script :setup="{ title = '', sub = '', length = '', cover = '', played = false, suggested = false, divide = '', current = false, gripLabel = '', moreLabel = '' }: Props" lang="ts">
+<script :setup="{ title = '', sub = '', length = '', cover = '', played = false, suggested = false, divide = '', current = false, gripLabel = '', moreLabel = '', addLabel = '' }: Props" lang="ts">
   // A song waiting in the phone's queue, under the player: a grip (⠿) at its left, which drags it to
   // another place, then its cover, smaller than the player's, the two side by side as wide as the
   // player's cover, so the titles start where the player's names do (as Deck's queue lines its
@@ -13,12 +13,17 @@
   // keyboard's way to move it, as Deck's queue). Without `gripLabel` there is no grip (a song that is not
   // moved there: the one playing, a search's result), and the cover keeps its place. ⋮ emits `more` with the click. Without `moreLabel` there is no ⋮. A song already `played` is dimmed; one the queue `suggested` (not queued on purpose) greyed, its cover faded (the owner, 2026-12-20: "no se distinguen bien los siguientes de los sugeridos"); `divide`, a label, draws a line over the row with it at its end (the first suggested one, "Suggested"); the one playing (`current`) has its title in the orange.
   //
+  // `addLabel` on a suggested one: its length gives way to a key that queues it (`add`), on hover and
+  // focus, and always where there is no hover (a phone; the owner, 2026-12-20: "en el hover (y en
+  // mobile) de las canciones sugeridas, la duración se reemplace por un botón para 'Añadir a la
+  // cola'").
+  //
   // A list drawn a window at a time sets `--queue-row-height` around its rows: each is that tall.
   //
   // **Part of Colibrí** (theme/colibri/): draws only with the tokens. See
   // RECORD/2026-12-15.colibri-theme.WIP.md.
 
-  type Props = { title?: string; sub?: string; length?: string; cover?: string; played?: boolean | ""; suggested?: boolean | ""; divide?: string; current?: boolean | ""; gripLabel?: string; moreLabel?: string }
+  type Props = { title?: string; sub?: string; length?: string; cover?: string; played?: boolean | ""; suggested?: boolean | ""; divide?: string; current?: boolean | ""; gripLabel?: string; moreLabel?: string; addLabel?: string }
 
   const Cover = await import("./cover.html")
   const { ICONS } = await import("../icons")
@@ -37,6 +42,10 @@
     if (!gripLabel || (event.target as Element | null)?.closest(".grip, button")) return
     holdToDrag(event, (press) => $emit("grab", press))
   }
+  const add = (event: MouseEvent) => {
+    event.stopPropagation()
+    $emit("add")
+  }
   const more = (event: MouseEvent) => {
     event.stopPropagation()
     $emit("more", event)
@@ -53,7 +62,7 @@
   }
 </script>
 
-<div class="queue-row" :class.played="isPlayed" :class.suggested="flag(suggested)" :class.divide="!!divide" :class.current="flag(current)" role="button" tabindex="0" @click="play()" @keydown="key($event)" @pointerdown="hold($event)" @contextmenu="$event.preventDefault()">
+<div class="queue-row" :class.played="isPlayed" :class.suggested="flag(suggested)" :class.divide="!!divide" :class.current="flag(current)" :class.can-add="flag(suggested) && !!addLabel" role="button" tabindex="0" @click="play()" @keydown="key($event)" @pointerdown="hold($event)" @contextmenu="$event.preventDefault()">
   <span :if="divide" class="divider" aria-hidden="true"><span>{{ divide }}</span></span>
   <span class="lead">
     <span :if="gripLabel" class="grip" :title="gripLabel" aria-hidden="true" @pointerdown="grab($event)" @click="$event.stopPropagation()">
@@ -66,7 +75,12 @@
     <span class="title">{{ title }}</span>
     <span :if="sub" class="sub">{{ sub }}</span>
   </span>
-  <span class="length">{{ length }}</span>
+  <span class="end">
+    <span class="length">{{ length }}</span>
+    <button :if="flag(suggested) && addLabel" type="button" class="add" :aria-label="addLabel" :title="addLabel" @click="add($event)" @pointerdown="$event.stopPropagation()">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.queue" /></svg>
+    </button>
+  </span>
   <button :if="moreLabel" type="button" class="more" :aria-label="moreLabel" aria-haspopup="menu" @click="more($event)">
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path :d="ICONS.more" /></svg>
   </button>
@@ -113,6 +127,26 @@
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-size: var(--mm-text-md); }
   .sub { color: var(--mm-fg-muted); font-size: var(--mm-text-sm); }
+  /* The length, or (a suggested one, where it can be queued) the key that queues it in its place. */
+  .end { display: grid; justify-items: end; align-items: center; min-width: var(--mm-control-sm); }
+  .end > * { grid-area: 1 / 1; }
+  .add {
+    display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;
+    border: 0; border-radius: var(--mm-radius-full); background: transparent; color: var(--mm-fg); cursor: pointer;
+    visibility: hidden;
+  }
+  .add svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .can-add:focus-within .add { visibility: visible; }
+  .can-add:focus-within .length { visibility: hidden; }
+  @media (hover: hover) {
+    .can-add:hover .add { visibility: visible; }
+    .can-add:hover .length { visibility: hidden; }
+    .add:hover { background: var(--mm-hover); }
+  }
+  @media (hover: none) {
+    .can-add .add { visibility: visible; }
+    .can-add .length { visibility: hidden; }
+  }
   .length { color: var(--mm-fg-muted); font-family: var(--mm-font-sans); font-size: var(--mm-text-sm); font-variant-numeric: tabular-nums; }
   .more {
     display: grid; place-items: center; width: var(--mm-control-sm); height: var(--mm-control-sm); padding: 0;

@@ -268,6 +268,8 @@ export type QueueItem = {
    * ones, mixed again by the next Shuffle, where the ones put there on purpose keep their place.
    */
   mixed?: boolean;
+  /** Came in with a disc played whole (an album, an artist): next, but not queued by hand. */
+  disc?: boolean;
 };
 
 /**

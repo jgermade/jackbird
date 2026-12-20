@@ -47,6 +47,7 @@ fn queue(tracks: &[&str], index: u32) -> QueueView {
                     track_id: (*track).into(),
                     queued: None,
                     mixed: None,
+                    disc: None,
                 })
                 .collect(),
             source_label: String::new(),

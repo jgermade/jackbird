@@ -5345,13 +5345,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   QueueItem dco_decode_queue_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return QueueItem(
       rootId: dco_decode_String(arr[0]),
       trackId: dco_decode_String(arr[1]),
       queued: dco_decode_opt_box_autoadd_bool(arr[2]),
       mixed: dco_decode_opt_box_autoadd_bool(arr[3]),
+      disc: dco_decode_opt_box_autoadd_bool(arr[4]),
     );
   }
 
@@ -10655,11 +10656,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_trackId = sse_decode_String(deserializer);
     var var_queued = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_mixed = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_disc = sse_decode_opt_box_autoadd_bool(deserializer);
     return QueueItem(
       rootId: var_rootId,
       trackId: var_trackId,
       queued: var_queued,
       mixed: var_mixed,
+      disc: var_disc,
     );
   }
 
@@ -15669,6 +15672,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.trackId, serializer);
     sse_encode_opt_box_autoadd_bool(self.queued, serializer);
     sse_encode_opt_box_autoadd_bool(self.mixed, serializer);
+    sse_encode_opt_box_autoadd_bool(self.disc, serializer);
   }
 
   @protected

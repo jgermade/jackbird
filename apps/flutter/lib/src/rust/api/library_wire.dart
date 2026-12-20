@@ -3014,16 +3014,24 @@ class QueueItem {
   /// Queued by Shuffle, not by the person.
   final bool? mixed;
 
+  /// Came in with a disc played whole: next, but not queued by hand.
+  final bool? disc;
+
   const QueueItem({
     required this.rootId,
     required this.trackId,
     this.queued,
     this.mixed,
+    this.disc,
   });
 
   @override
   int get hashCode =>
-      rootId.hashCode ^ trackId.hashCode ^ queued.hashCode ^ mixed.hashCode;
+      rootId.hashCode ^
+      trackId.hashCode ^
+      queued.hashCode ^
+      mixed.hashCode ^
+      disc.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3033,7 +3041,8 @@ class QueueItem {
           rootId == other.rootId &&
           trackId == other.trackId &&
           queued == other.queued &&
-          mixed == other.mixed;
+          mixed == other.mixed &&
+          disc == other.disc;
 }
 
 /// The queue as the interfaces draw and play it.
