@@ -4,6 +4,7 @@
 //! or keeps state; the engine (P2 on) builds on them.
 
 pub mod albums;
+pub mod alike;
 pub mod bpm;
 pub mod cover;
 pub mod drop;
