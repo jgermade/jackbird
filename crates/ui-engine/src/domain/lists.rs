@@ -282,6 +282,12 @@ fn card(
     }
 }
 
+/// The card of a list made for the moment ("More like this", 2b): as an automatic list's.
+pub fn moment_card(key: &str, name: &str, tracks: &[&Track]) -> ListCard {
+    let found: Vec<Option<&Track>> = tracks.iter().map(|track| Some(*track)).collect();
+    card(key.into(), name.into(), ListKind::All, &found, &[], None)
+}
+
 /// The cards of a root's lists, in the order they are listed; only the one of key `chosen` when
 /// it is one of them.
 pub fn list_cards(

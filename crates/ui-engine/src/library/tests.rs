@@ -6494,6 +6494,13 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
     let root = library.active_root().unwrap();
     assert_eq!(root.view, LibraryView::Playlists);
     assert_eq!(root.active_row_key.as_deref(), Some("@auto:like:A/a.mp3"));
+    // Details: its card alone.
+    let cards = shelf(&output).and_then(|shelf| shelf.lists.clone()).expect("the cards");
+    assert_eq!(
+        cards.iter().map(|card| card.key.as_str()).collect::<Vec<_>>(),
+        ["@auto:like:A/a.mp3"]
+    );
+    assert_eq!(cards[0].track_ids[0], "A/a.mp3");
     let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
     let list = rows
         .iter()

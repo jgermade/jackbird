@@ -14,7 +14,7 @@ use crate::domain::folders::without_songs;
 use crate::domain::follow::{Opened, by_caret, follow_folder, one_top_open};
 use crate::domain::levels::{Levels, levels_of, open_on_entering, open_on_leaving};
 use crate::domain::lists::AUTO_KEY;
-use crate::domain::lists::{ListCard, ListLabels, list_cards};
+use crate::domain::lists::{ListCard, ListLabels, list_cards, moment_card};
 use crate::domain::scope::{Crumb, Scope, ScopedRoot, detail_scope, scope_crumbs};
 use crate::domain::selection::{Mode, Selection, next_selection, select_many};
 use crate::domain::tracks::collect_folder_paths;
@@ -277,13 +277,7 @@ impl Library {
         );
         // "More like this" (2b), after the automatic lists, before the playlists.
         if let Some(like) = root.like.as_ref().filter(|_| view == LibraryView::Playlists) {
-            let by_id: HashMap<&str, &crate::domain::types::Track> =
-                root.tracks.iter().map(|track| (track.id.as_str(), track)).collect();
-            let tracks: Vec<&crate::domain::types::Track> = like
-                .tracks
-                .iter()
-                .filter_map(|id| by_id.get(id.as_str()).copied())
-                .collect();
+            let tracks = like_tracks(root, like);
             let at = rows
                 .iter()
                 .position(|row| row.depth == 0 && row.playlist.is_some())
@@ -404,13 +398,19 @@ impl Library {
                 locale: self.settings.labels.locale.clone(),
                 auto: self.settings.labels.auto(),
             };
-            list_cards(
-                &root.tracks,
-                &root.playlists,
-                &labels,
-                group.map(|group| group.key.as_str()),
-                &*self.collator,
-            )
+            let chosen = group.map(|group| group.key.as_str());
+            // "More like this" (2b), when it is the one chosen: its card alone.
+            match root
+                .like
+                .as_ref()
+                .filter(|like| Some(like_key(&like.seed).as_str()) == chosen)
+            {
+                Some(like) => {
+                    let tracks = like_tracks(root, like);
+                    vec![moment_card(&like_key(&like.seed), &like.label, &tracks)]
+                }
+                None => list_cards(&root.tracks, &root.playlists, &labels, chosen, &*self.collator),
+            }
         } else {
             Vec::new()
         };
@@ -885,6 +885,16 @@ impl Library {
         root.active_row_key = Some(key);
         self.active = Some(root_id.into());
     }
+}
+
+/// A "More like this" list's songs still in its root, in its order.
+fn like_tracks<'r>(root: &'r Root, like: &super::Like) -> Vec<&'r crate::domain::types::Track> {
+    let by_id: HashMap<&str, &crate::domain::types::Track> =
+        root.tracks.iter().map(|track| (track.id.as_str(), track)).collect();
+    like.tracks
+        .iter()
+        .filter_map(|id| by_id.get(id.as_str()).copied())
+        .collect()
 }
 
 /// A "More like this" list's key: an automatic list's, by its seed.
