@@ -360,6 +360,9 @@ fn both<T: Copy>(a: Option<T>, b: Option<T>) -> Option<(T, T)> {
     a.zip(b)
 }
 
+/// How many seeds [`Library::nearest_any`] compares (an artist's whole work is a seed).
+pub const SEEDS_COMPARED: usize = 20;
+
 /// Songs to compare, each by its index in the list given.
 #[derive(Clone, Debug)]
 pub struct Library {
@@ -496,6 +499,50 @@ impl Library {
     pub fn nearest_varied(&self, seed: usize, count: usize, per_artist: usize) -> Vec<(usize, f64)> {
         let mut taken: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
         self.by_distance(seed)
+            .into_iter()
+            .filter(|(other, _)| match self.songs[*other].artist.as_deref() {
+                Some(artist) => {
+                    let count = taken.entry(artist).or_default();
+                    *count += 1;
+                    *count <= per_artist
+                }
+                None => true,
+            })
+            .take(count)
+            .collect()
+    }
+
+    /// The `count` songs nearest any of `seeds` (an album's, an artist's), nearest first, at most
+    /// `per_artist` of one artist; the seeds are among them, at distance 0 (held back by their
+    /// artist as any song). The first [`SEEDS_COMPARED`] seeds are compared.
+    pub fn nearest_any(&self, seeds: &[usize], count: usize, per_artist: usize) -> Vec<(usize, f64)> {
+        let seeds: Vec<usize> = seeds
+            .iter()
+            .copied()
+            .filter(|seed| *seed < self.songs.len())
+            .take(SEEDS_COMPARED)
+            .collect();
+        if seeds.is_empty() {
+            return Vec::new();
+        }
+        let mut found: Vec<(usize, f64)> = (0..self.songs.len())
+            .map(|other| {
+                let near = seeds
+                    .iter()
+                    .map(|seed| {
+                        if *seed == other {
+                            0.0
+                        } else {
+                            self.distance(*seed, other)
+                        }
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                (other, near)
+            })
+            .collect();
+        found.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        let mut taken: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        found
             .into_iter()
             .filter(|(other, _)| match self.songs[*other].artist.as_deref() {
                 Some(artist) => {

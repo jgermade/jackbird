@@ -2500,6 +2500,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "if-addrs",
+ "jackbird-alike",
  "jackbird-analysis",
  "jackbird-api",
  "jackbird-core",

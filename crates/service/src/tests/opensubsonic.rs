@@ -160,6 +160,16 @@ async fn an_app_browses_plays_stars_and_scrobbles_with_a_key() {
     );
     let newest = rest(&app, &with("getAlbumList2", "&type=newest&size=5")).await;
     assert!(!newest["albumList2"]["album"].as_array().unwrap().is_empty());
+    // Songs alike (2e): from a song, it first, then the other; from its album, both; count kept.
+    let similar = rest(&app, &with("getSimilarSongs", &format!("&id={song_id}"))).await;
+    let similar = similar["similarSongs"]["song"].as_array().unwrap().clone();
+    assert_eq!(similar.len(), 2, "{similar:?}");
+    assert_eq!(similar[0]["id"], song_id.as_str());
+    let by_album = rest(&app, &with("getSimilarSongs", &format!("&id={album_id}&count=1"))).await;
+    assert_eq!(by_album["similarSongs"]["song"].as_array().unwrap().len(), 1);
+    let artist_id = song["song"]["artistId"].as_str().unwrap().to_string();
+    let by_artist = rest(&app, &with("getSimilarSongs2", &format!("&id={artist_id}"))).await;
+    assert!(!by_artist["similarSongs2"]["song"].as_array().unwrap().is_empty());
 
     // Playing: the song as it leaves (the family's tags), in ranges.
     let (status, headers, bytes) = app_call(

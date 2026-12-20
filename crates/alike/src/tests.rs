@@ -214,3 +214,25 @@ fn genres_are_near_by_their_words_and_families() {
     // Names that say nothing: none.
     assert!(names_distance(&genre(&["Unknown genre", "Otros"]), &genre(&["Rock"])).is_none());
 }
+
+#[test]
+fn the_songs_nearest_several_seeds_take_them_first_and_vary_their_artists() {
+    let by = |genre: &str, artist: &str| Song {
+        artist: Some(artist.into()),
+        ..song(&[genre], 120.0, "8A")
+    };
+    let library = Library::new(&[
+        by("House", "A"),
+        by("Rock", "A"),
+        by("House", "B"),
+        by("Rock", "C"),
+        by("Jazz", "D"),
+        by("House", "A"),
+    ]);
+    let found: Vec<usize> = library.nearest_any(&[0, 1], 4, 2).iter().map(|(at, _)| *at).collect();
+    // The seeds first, then the house and rock songs of the others (the third A held back).
+    assert_eq!(found[..2], [0, 1]);
+    assert_eq!(found.len(), 4);
+    assert!(found.contains(&2) && found.contains(&3), "{found:?}");
+    assert!(library.nearest_any(&[], 4, 2).is_empty());
+}

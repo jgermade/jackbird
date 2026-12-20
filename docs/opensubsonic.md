@@ -36,6 +36,10 @@ jackbird never has one. Those get error 41 with a link to this page.
     `starred`)
   - `getRandomSongs`, `getGenres`
   - `search3` and `search2` (an empty query lists everything)
+  - `getSimilarSongs` (a song's, an album's or an artist's id) and `getSimilarSongs2` (an
+    artist's): the songs nearest by jackbird's own analysis and tags (genres, styles, tempo, key,
+    energy, brightness, year), the song asked for first, at most three of one artist; `count`, 50
+    by default. Apps call it "Instant mix" or "Similar songs".
 - **Playing**:
   - `stream` and `download` send the song as it leaves the library, with the family's tags. Ranges
     work; nothing is transcoded.
