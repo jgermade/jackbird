@@ -1007,3 +1007,47 @@ async fn songs_shared_with_one_join_ones_own_music() {
     assert_eq!(adopt(&owner, shelf).on(&app).await.0, StatusCode::BAD_REQUEST);
     assert_eq!(adopt(&listener, shelf).on(&app).await.0, StatusCode::FORBIDDEN);
 }
+
+/// A song of a folder the service has open, copied into one's own music on the server (2026-12-20):
+/// with the tags asked written on the copy, the folder's file untouched; again, already there; a
+/// listener may not.
+#[tokio::test]
+async fn a_song_of_an_open_folder_is_copied_in_on_the_server() {
+    let library = jackbird_store::Library::open(&scratch()).unwrap();
+    let (_, app, _, [owner, _admin, editor, listener]) = family_with(Some(library)).await;
+    let folder = two_songs();
+    let root = folder.display().to_string();
+    let (status, opened) = call(Method::POST, "/api/roots")
+        .header("cookie", &owner)
+        .json(json!({ "path": root }))
+        .value(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{opened}");
+    let before = std::fs::read(folder.join("mp3-v24-padded.mp3")).unwrap();
+    let tags = json!({
+        "title": "Copied here", "artist": "Someone", "album": "An album", "year": "2001",
+        "genre": "", "trackNumber": "4"
+    });
+    let copy = |cookie: &str| {
+        call(Method::POST, "/api/library/copy-in")
+            .header("cookie", cookie)
+            .json(json!({ "root": root, "path": "mp3-v24-padded.mp3", "to": "Copied/song.mp3", "tags": tags }))
+    };
+    assert_eq!(copy(&listener).on(&app).await.0, StatusCode::FORBIDDEN);
+    let (status, copied) = copy(&editor).value(&app).await;
+    assert_eq!(
+        (status, copied["result"].as_str(), copied["path"].as_str()),
+        (StatusCode::OK, Some("added"), Some("Copied/song.mp3")),
+        "{copied}"
+    );
+    let (status, _, bytes) = call(Method::GET, "/api/library/download?path=Copied%2Fsong.mp3")
+        .header("cookie", &editor)
+        .on(&app)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let fields = tags_of(&bytes).fields;
+    assert_eq!(fields.title, "Copied here");
+    assert_eq!(fields.artist, "Someone");
+    assert_eq!(std::fs::read(folder.join("mp3-v24-padded.mp3")).unwrap(), before);
+    assert_eq!(copy(&editor).value(&app).await.1["result"], "existing");
+}

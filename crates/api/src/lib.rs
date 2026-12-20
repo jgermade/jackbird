@@ -88,7 +88,7 @@ impl From<Entry> for EntryJson {
 }
 
 /// The tags as the interface keeps them (`TrackMetadata`), the cover a data URL.
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Metadata {
     /// The title.

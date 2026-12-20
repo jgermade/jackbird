@@ -385,6 +385,8 @@ export type RootSource = {
   readonly server?: ServiceClient;
   /** In a server's library, whose music it is when not one's own (SH-D6): their id. */
   readonly shelf?: number;
+  /** A folder of a server's machine the service has open: its id there (the `root` its routes take). */
+  readonly serverRoot?: string;
   /** Every file under it, with its size and date. */
   walk(): Promise<WalkedFile[]>;
   /**
