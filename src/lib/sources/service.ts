@@ -214,6 +214,7 @@ function serviceSource(client: ServiceClient, root: string, name: string): RootS
     vfs,
     saved: savedOnServer(isHome(client) ? null : client.address, root),
     server: client,
+    serverRoot: root,
     walk: () => json(`walk?${at(root)}`),
     inspect: (path, known) => json<Inspection>("inspect", post({ root, path, known: known ?? null })),
     save: (path: string, previous: TrackMetadata, metadata: TrackMetadata) =>
