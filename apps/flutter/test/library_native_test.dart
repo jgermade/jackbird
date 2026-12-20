@@ -413,7 +413,18 @@ void main() {
     await until(() => model.roots.any((root) => root.label == label));
     await until(() => model.recent.every((one) => one.saved != into.path));
     await model.send(LibraryIntent.closeRoot(root: model.roots.firstWhere((root) => root.label == label).id));
-    data.deleteSync(recursive: true);
+    await until(() => model.roots.every((root) => root.label != label));
+    // What the closed tab still writes beside it (its folder's .meta/, the session) can land as it
+    // is deleted: tried again a moment later (CI, 2026-12-20: "Directory not empty").
+    for (var tries = 0; ; tries++) {
+      try {
+        data.deleteSync(recursive: true);
+        break;
+      } on FileSystemException {
+        if (tries == 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
   }, skip: lib == null ? 'JACKBIRD_RUST_LIB not set' : false);
 
   // P7 step 7a: an iPod opened as a tab, its songs as its database lists them, their covers made

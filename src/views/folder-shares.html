@@ -22,7 +22,7 @@
 <section class="folder-shares">
   <p class="hint">{{ t("folders.intro") }}</p>
   <p :if="shares.error" class="failure" role="alert">{{ shares.error }}</p>
-  <p :if="shares.loaded && shares.list.length === 0" class="hint">{{ t("folders.none") }}</p>
+  <p :if="shares.loaded && shares.list.length === 0" class="hint">{{ t("folders.noneOpen") }}</p>
   <div :each="folder in shares.list" :key="folder.path" class="folder">
     <h4 class="mm-legend name">{{ folder.name }}</h4>
     <p class="path">{{ folder.path }}</p>
