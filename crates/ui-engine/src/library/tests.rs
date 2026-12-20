@@ -6438,3 +6438,67 @@ fn the_last_renaming_is_undone() {
     assert_eq!(job_done(&output), Some((9, false, false)));
     assert!(effects(&output).is_empty());
 }
+
+#[test]
+fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
+    let mut library = library();
+    let songs = [
+        ("A/a.mp3", "House", "One"),
+        ("A/b.mp3", "Deep House; House", "Two"),
+        ("B/c.mp3", "Rock", "Three"),
+        ("top.mp3", "", "Four"),
+    ];
+    let records: Vec<(&str, MetaRecord)> = songs
+        .iter()
+        .map(|(path, genre, artist)| {
+            let mut one = record(path, 10.0, 5.0, path);
+            one.metadata.genre = (*genre).into();
+            one.metadata.artist = (*artist).into();
+            (*path, one)
+        })
+        .collect();
+    let output = opened(&mut library, Caps::default(), Some(meta_text(&records)));
+    done(&mut library, missing_id(&output), Outcome::Missing { names: vec![] });
+    let output = done(
+        &mut library,
+        walk_id(&output),
+        Outcome::Walked {
+            files: songs.iter().map(|(path, ..)| file(path, 10.0, 5.0)).collect(),
+        },
+    );
+    let lists = id_of(&output, |effect| matches!(effect, Effect::ReadPlaylists { .. }));
+    done(&mut library, lists, Outcome::Texts { texts: vec![] });
+
+    // Offered for a song with genres (or a classification), not for one with neither.
+    let song = |track: &str| MenuFor::Track { track: track.into() };
+    assert!(menu(&mut library, song("A/a.mp3"), editor()).contains(&"alike".to_owned()));
+    assert!(!menu(&mut library, song("top.mp3"), editor()).contains(&"alike".to_owned()));
+
+    // Chosen: a list in Playlists' view, the current row, shown in Details.
+    menu(&mut library, song("A/a.mp3"), editor());
+    let output = library.input(intent(Intent::ChooseMenu { id: "alike".into() }));
+    assert!(
+        output
+            .patches
+            .contains(&Patch::MenuAct(MenuAct::Pane { pane: Pane::Details }))
+    );
+    let root = library.active_root().unwrap();
+    assert_eq!(root.view, LibraryView::Playlists);
+    assert_eq!(root.active_row_key.as_deref(), Some("@auto:like:A/a.mp3"));
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    let list = rows
+        .iter()
+        .find(|row| row.key == "@auto:like:A/a.mp3")
+        .expect("the list");
+    assert_eq!(list.label, "≈ A/a.mp3");
+    let ids = list.track_ids.clone().unwrap();
+    // The seed first, then the house song, the rock song and the one with no genre after it.
+    assert_eq!(ids[..2], ["A/a.mp3".to_string(), "A/b.mp3".into()]);
+    assert_eq!(ids.len(), 4);
+    // Opened, its songs under it, keyed by the list.
+    let output = library.input(intent(Intent::ToggleFolder {
+        folder: "@auto:like:A/a.mp3".into(),
+    }));
+    let rows = shelf(&output).and_then(|shelf| shelf.rows.clone()).expect("the rows");
+    assert!(keys(&rows).contains(&"@auto:like:A/a.mp3#A/b.mp3"));
+}

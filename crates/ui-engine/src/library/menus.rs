@@ -317,6 +317,13 @@ impl Library {
             ruled(item("album", Text::new("menu.goToAlbum"))),
             item("artist", Text::new("menu.goToArtist")),
         ]);
+        // "More like this" (2b): a song with genres or a classification to be compared by.
+        let comparable = root
+            .and_then(|root| root.tracks.iter().find(|one| one.id == track))
+            .is_some_and(crate::domain::alike::comparable);
+        if comparable {
+            items.push(item("alike", Text::new("menu.moreLike")));
+        }
         if sheet {
             items.push(item("show", Text::new("menu.showInLibrary")));
         }
@@ -543,6 +550,10 @@ impl Library {
                 self.act(MenuAct::Pane { pane: Pane::Details });
             }
             "show" => self.reveal(root, track),
+            "alike" => {
+                self.more_like(track);
+                self.act(MenuAct::Pane { pane: Pane::Details });
+            }
             "copyTo" => self.copy_asked(root, targets, label),
             "adopt" => self.act(MenuAct::Adopt {
                 root: root.into(),

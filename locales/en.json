@@ -312,6 +312,7 @@
   "queue.saveAsPlaylist": "Save as playlist…",
   "menu.goToAlbum": "Go to album",
   "menu.goToArtist": "Go to artist",
+  "menu.moreLike": "More like this",
   "menu.track": "More for {title}",
   "menu.folder": "More for {title}",
   "menu.play": "Play",

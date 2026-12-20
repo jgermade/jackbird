@@ -61,6 +61,29 @@ pub fn nearest_tracks(tracks: &[Track], seed: &str, count: usize) -> Vec<String>
         .collect()
 }
 
+/// How many songs a "More like this" list holds, the seed's among them.
+pub const LIKE_COUNT: usize = 50;
+
+/// How many songs of one artist a "More like this" list takes after its seed, at most, the seed's
+/// artist's too (the owner's library, 2026-12-20: else most of it is the seed's artist).
+pub const LIKE_PER_ARTIST: usize = 3;
+
+/// "More like this": the ids of the seed and the songs nearest it, `count` in all, at most
+/// [`LIKE_PER_ARTIST`] of one artist after the seed; none when the seed is not among the tracks.
+pub fn like_list(tracks: &[Track], seed: &str, count: usize) -> Vec<String> {
+    let Some(at) = tracks.iter().position(|track| track.id == seed) else {
+        return Vec::new();
+    };
+    let mut ids = vec![seed.to_owned()];
+    ids.extend(
+        library_of(tracks)
+            .nearest_varied(at, count.saturating_sub(1), LIKE_PER_ARTIST)
+            .into_iter()
+            .map(|(other, _)| tracks[other].id.clone()),
+    );
+    ids
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +138,32 @@ mod tests {
         assert!(comparable(&track("a", "Rock", None, None, None)));
         assert!(comparable(&track("a", "", None, Some(120.0), None)));
         assert!(!comparable(&track("a", " ; ", None, None, None)));
+    }
+
+    #[test]
+    fn a_like_list_starts_with_its_seed_and_varies_its_artists() {
+        let mut tracks: Vec<Track> = (0..6)
+            .map(|n| {
+                let mut one = track(
+                    &format!("h{n}"),
+                    "House",
+                    Some("Deep House"),
+                    Some(122.0 + n as f64),
+                    Some("8A"),
+                );
+                one.metadata.artist = "Same".into();
+                one
+            })
+            .collect();
+        tracks.push(track("other", "House", Some("Deep House"), Some(140.0), Some("3B")));
+        let list = like_list(&tracks, "h0", 5);
+        assert_eq!(list[0], "h0");
+        assert_eq!(list.len(), 5);
+        // The seed's artist: the seed and at most LIKE_PER_ARTIST more; then the others.
+        let same = list.iter().filter(|id| id.starts_with('h')).count();
+        assert_eq!(same, 1 + LIKE_PER_ARTIST, "{list:?}");
+        assert!(list.contains(&"other".to_owned()));
+        assert!(like_list(&tracks, "none", 5).is_empty());
     }
 
     #[test]

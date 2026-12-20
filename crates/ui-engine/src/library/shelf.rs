@@ -9,9 +9,11 @@
 
 use super::{Library, Notice, Patch, Root};
 use crate::domain::albums::{AlbumGroup, group_albums};
+use crate::domain::alike::{LIKE_COUNT, like_list};
 use crate::domain::folders::without_songs;
 use crate::domain::follow::{Opened, by_caret, follow_folder, one_top_open};
 use crate::domain::levels::{Levels, levels_of, open_on_entering, open_on_leaving};
+use crate::domain::lists::AUTO_KEY;
 use crate::domain::lists::{ListCard, ListLabels, list_cards};
 use crate::domain::scope::{Crumb, Scope, ScopedRoot, detail_scope, scope_crumbs};
 use crate::domain::selection::{Mode, Selection, next_selection, select_many};
@@ -19,7 +21,7 @@ use crate::domain::tracks::collect_folder_paths;
 use crate::domain::tree::{TreeKeyAction, build_wizard_rows, tree_key_action};
 use crate::domain::types::{LibraryView, TreeRow, TreeRowKind};
 use crate::domain::views::{
-    Expanded, ViewLabels, album_artist_of, album_key_in, album_keys, build_view_rows, track_place,
+    Expanded, ViewLabels, album_artist_of, album_key_in, album_keys, build_view_rows, list_rows, track_place,
 };
 use crate::wire::Text;
 use serde::{Deserialize, Serialize};
@@ -263,7 +265,7 @@ impl Library {
     }
 
     fn view_rows(&self, root: &Root, view: LibraryView, expanded: &Expanded) -> Vec<TreeRow> {
-        build_view_rows(
+        let mut rows = build_view_rows(
             view,
             &root.tracks,
             expanded,
@@ -272,7 +274,23 @@ impl Library {
             &artists_of(root),
             self.prefs.now.articles_last,
             &*self.collator,
-        )
+        );
+        // "More like this" (2b), after the automatic lists, before the playlists.
+        if let Some(like) = root.like.as_ref().filter(|_| view == LibraryView::Playlists) {
+            let by_id: HashMap<&str, &crate::domain::types::Track> =
+                root.tracks.iter().map(|track| (track.id.as_str(), track)).collect();
+            let tracks: Vec<&crate::domain::types::Track> = like
+                .tracks
+                .iter()
+                .filter_map(|id| by_id.get(id.as_str()).copied())
+                .collect();
+            let at = rows
+                .iter()
+                .position(|row| row.depth == 0 && row.playlist.is_some())
+                .unwrap_or(rows.len());
+            rows.splice(at..at, list_rows(&like_key(&like.seed), &like.label, &tracks, expanded));
+        }
+        rows
     }
 
     fn derive(&self, root: &Root) -> Derived {
@@ -644,6 +662,29 @@ impl Library {
     /// A track's album or artist: the library on Albums or Albums by artist, that group the current
     /// row (the artist by the album's artist there: the owner, 2026-12-17, "'Ir al artista' debería
     /// cambiar al modo artistas").
+    /// "More like this" (2b): the songs nearest `track` in its root made a list, shown in Playlists'
+    /// view and in Details, the current row (in place of the one asked before, if any).
+    pub(super) fn more_like(&mut self, track: &str) {
+        let Some(root) = self.active_root_mut() else { return };
+        let Some(found) = root.tracks.iter().find(|one| one.id == track) else {
+            return;
+        };
+        // Named by its seed, in no language: "≈ Song".
+        let title = if found.metadata.title.trim().is_empty() {
+            found.name.clone()
+        } else {
+            found.metadata.title.trim().to_owned()
+        };
+        let tracks = like_list(&root.tracks, track, LIKE_COUNT);
+        root.like = Some(super::Like {
+            seed: track.into(),
+            label: format!("≈ {title}"),
+            tracks,
+        });
+        root.view = LibraryView::Playlists;
+        root.active_row_key = Some(like_key(track));
+    }
+
     pub(super) fn go_to_group(&mut self, track: &str, group: Group) {
         let various = self.settings.labels.various_artists.clone();
         let Some(root) = self.active_root_mut() else { return };
@@ -844,4 +885,9 @@ impl Library {
         root.active_row_key = Some(key);
         self.active = Some(root_id.into());
     }
+}
+
+/// A "More like this" list's key: an automatic list's, by its seed.
+pub(super) fn like_key(seed: &str) -> String {
+    format!("{AUTO_KEY}like:{seed}")
 }

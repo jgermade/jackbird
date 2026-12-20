@@ -1610,6 +1610,17 @@ struct Root {
     held_open: Vec<String>,
     /// Its songs being classified, how far.
     classifying: Option<Progress>,
+    /// "More like this" (RECORD/2026-12-15.song-classification.WIP.md, 2b), as made when asked.
+    like: Option<Like>,
+}
+
+/// A "More like this" list: its seed, its name, its songs' ids (the seed's first), as made when it
+/// was asked for; never written. Shown in Playlists' view after the automatic lists.
+#[derive(Clone, Debug, PartialEq)]
+struct Like {
+    seed: String,
+    label: String,
+    tracks: Vec<String>,
 }
 
 impl Root {
@@ -2000,6 +2011,7 @@ impl Library {
                         auto_opened: Vec::new(),
                         held_open: Vec::new(),
                         classifying: None,
+                        like: None,
                     }),
                 }
                 if activate {

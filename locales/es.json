@@ -312,6 +312,7 @@
   "queue.saveAsPlaylist": "Guardar como lista…",
   "menu.goToAlbum": "Ir al álbum",
   "menu.goToArtist": "Ir al artista",
+  "menu.moreLike": "Más como esta",
   "menu.track": "Más opciones de {title}",
   "menu.folder": "Más opciones de {title}",
   "menu.play": "Reproducir",
