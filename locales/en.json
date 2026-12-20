@@ -801,7 +801,7 @@
   "people.noQuota": "No limit",
   "import.overQuota": "Over your quota on the server.",
   "role.listener": "Listener",
-  "role.editor": "Editor",
+  "role.editor": "Member",
   "role.admin": "Admin",
   "role.owner": "Owner",
   "people.close": "Close",
