@@ -801,7 +801,7 @@
   "people.noQuota": "Sin límite",
   "import.overQuota": "Supera tu cuota en el servidor.",
   "role.listener": "Oyente",
-  "role.editor": "Editor",
+  "role.editor": "Miembro",
   "role.admin": "Admin",
   "role.owner": "Owner",
   "people.close": "Cerrar",
