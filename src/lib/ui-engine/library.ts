@@ -1000,6 +1000,8 @@ function capsOf(source: RootSource): Caps {
     allTracks: !!source.isTrack,
     family: source.kind === "library",
     shared: source.shelf !== undefined,
+    // A folder of a server's machine: its songs can be added to one's own music there.
+    served: source.kind === "service",
   };
 }
 

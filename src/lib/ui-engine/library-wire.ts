@@ -38,6 +38,7 @@ export type Caps = {
   allTracks?: boolean;
   family?: boolean;
   shared?: boolean;
+  served?: boolean;
 };
 
 /** Whose tags a save changes in the family library: everyone's, or one's own version. */

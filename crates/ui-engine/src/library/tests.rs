@@ -4183,6 +4183,38 @@ fn a_tracks_menu_offers_what_the_person_may_do_here() {
 }
 
 #[test]
+fn a_servers_folder_songs_are_added_to_ones_own_music_too() {
+    let served = Caps {
+        served: true,
+        ..Caps::default()
+    };
+    let row = MenuFor::Row {
+        key: "track:A/a.mp3".into(),
+    };
+    let mut library = library();
+    shelf_root_with(&mut library, served);
+    library.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut library, row.clone(), editor());
+    assert!(
+        ids.contains(&"adopt".to_owned()) && ids.contains(&"playlist".to_owned()),
+        "{ids:?}"
+    );
+    let output = library.input(intent(Intent::ChooseMenu { id: "adopt".into() }));
+    assert!(output.patches.iter().any(|patch| matches!(
+        patch,
+        Patch::MenuAct(MenuAct::Adopt { tracks, .. }) if tracks == &vec!["A/a.mp3".to_owned()]
+    )));
+    let folder = menu(&mut library, MenuFor::Row { key: "folder:A".into() }, editor());
+    assert!(folder.contains(&"adopt".to_owned()), "{folder:?}");
+    // A listener adds nothing.
+    let mut listening = signed_in_as("listener");
+    shelf_root_with(&mut listening, served);
+    listening.input(intent(Intent::ToggleFolder { folder: "A".into() }));
+    let ids = menu(&mut listening, row, MenuFacts::default());
+    assert!(!ids.contains(&"adopt".to_owned()), "{ids:?}");
+}
+
+#[test]
 fn in_music_shared_with_one_songs_are_added_to_ones_own_not_to_a_list() {
     let shared = Caps {
         family: true,
