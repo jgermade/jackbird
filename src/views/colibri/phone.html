@@ -304,6 +304,9 @@
     min-height: 0;
     padding-top: var(--mm-safe-top, 0px);
     background: var(--mm-ground);
+    /* The player, moving, stands drawn past the screen's bottom (phone-player.html's `lower`):
+       nothing to scroll to there. */
+    overflow: clip;
   }
   /* The screen's room as the desktop's main area (the owner, 2026-12-17): its ground (`--mm-main`,
      in dark lighter toward the bottom right under the dots) and its cards (`--mm-main-card`, their
