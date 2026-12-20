@@ -96,6 +96,9 @@ pub struct KeptPlayback {
     /// The queue's name, as the interface says it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<Text>,
+    /// The radio the queue is, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radio: Option<Radio>,
 }
 
 impl KeptPlayback {
@@ -107,6 +110,7 @@ impl KeptPlayback {
             || self.index != last.index
             || self.playing != last.playing
             || self.label != last.label
+            || self.radio != last.radio
             || (self.position - last.position).abs() >= 1.0
     }
 }
@@ -154,13 +158,18 @@ struct Disc {
 }
 
 /// A radio (RECORD/2026-12-15.song-classification.WIP.md, 2c): the queue goes on by itself with
-/// songs of its root near its last ones and its seed's. It ends when something else plays.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct Radio {
-    root: String,
-    seeds: Vec<String>,
+/// songs of its root near its last ones and its seed's. It ends when something else plays; it is
+/// kept with the queue across a reload.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Radio {
+    /// The root it chooses from.
+    pub root: String,
+    /// Its seed's songs.
+    pub seeds: Vec<String>,
     /// The songs the person skipped (Next before half of them): not chosen again in this radio.
-    skipped: Vec<String>,
+    #[serde(default)]
+    pub skipped: Vec<String>,
 }
 
 /// The queue's state.
@@ -689,11 +698,18 @@ impl Library {
             .and_then(|text| serde_json::from_str::<Value>(text).ok())
             .and_then(|value| serde_json::from_value::<Text>(value.get("label")?.clone()).ok())
             .or_else(|| (!back.queue.source_label.is_empty()).then(|| Text::plain(&back.queue.source_label)));
+        let radio = saved
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            .and_then(|value| serde_json::from_value::<Radio>(value.get("radio")?.clone()).ok());
         let resume = Resume {
             at: back.position,
             play: back.playing,
         };
         self.restore_queue(back.queue, back.index as u32, label, resume);
+        // Its radio goes on, its root open again.
+        if self.player.position.queue.is_some() {
+            self.player.radio = radio.filter(|radio| self.roots.iter().any(|root| root.id == radio.root));
+        }
     }
 
     fn restore_queue(&mut self, queue: PlaybackQueue, index: u32, label: Option<Text>, resume: Resume) {
@@ -776,6 +792,7 @@ impl Library {
             position,
             playing,
             label: player.label.clone(),
+            radio: player.radio.clone(),
         })
     }
 

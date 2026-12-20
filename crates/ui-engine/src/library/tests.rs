@@ -4417,6 +4417,7 @@ fn a_lists_menu_is_off_when_it_has_no_songs_and_an_entrys_moves_it() {
         vec![
             ("next", true),
             ("queue", true),
+            ("radio", true),
             ("renameList", false),
             ("export", true),
             ("delete", false)
@@ -6514,7 +6515,7 @@ fn more_like_this_lists_a_songs_nearest_in_playlists_and_details() {
 #[test]
 fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
     let mut library = library();
-    let paths: Vec<String> = (0..30).map(|n| format!("s{n:02}.mp3")).collect();
+    let paths: Vec<String> = (0..80).map(|n| format!("s{n:02}.mp3")).collect();
     let songs: Vec<(&str, &str, &str)> = paths
         .iter()
         .enumerate()
@@ -6567,6 +6568,24 @@ fn a_radio_goes_on_by_itself_and_ends_when_something_else_plays() {
     let (items, ..) = queue(&library);
     assert!(items.len() > 21);
     assert_eq!(items.iter().filter(|id| **id == current).count(), 1, "{items:?}");
+
+    // Kept across a reload: it goes on in the tab that restores it, its skips kept.
+    let kept = library.kept_playback().unwrap();
+    assert!(
+        kept.radio
+            .as_ref()
+            .is_some_and(|radio| radio.skipped == [current.clone()])
+    );
+    let mut other = self::library();
+    genred_root(&mut other, &songs);
+    other.input(intent(Intent::RestorePlayback {
+        saved: Some(serde_json::to_string(&kept).unwrap()),
+    }));
+    let (before, ..) = queue(&other);
+    other.input(intent(Intent::QueueAt {
+        at: before.len() as u32 - 1,
+    }));
+    assert!(queue(&other).0.len() > before.len());
 
     // Something else played: no longer a radio, the queue stays as it is.
     menu(

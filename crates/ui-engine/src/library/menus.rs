@@ -722,6 +722,7 @@ impl Library {
                     self.queue(found, id);
                 }
             }
+            "radio" => self.start_radio(root, tracks, Text::plain(name), false),
             "renameList" | "delete" => {
                 let mode = if id == "delete" {
                     PlaylistMode::Delete
@@ -760,6 +761,7 @@ fn list_menu(kind: ListKind, none: bool) -> Vec<MenuItem> {
     let mut items = vec![
         disabled(item("next", Text::counted("menu.playNext", 1)), none),
         disabled(item("queue", Text::counted("menu.addToQueue", 1)), none),
+        disabled(item("radio", Text::new("menu.startRadio")), none),
     ];
     if playlist {
         items.push(ruled(item("renameList", Text::new("menu.renamePlaylist"))));
