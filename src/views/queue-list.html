@@ -8,13 +8,18 @@
   // Details shows it; the bars in its place on the one playing). A click (or
   // Enter) plays a track, the current one pauses or resumes. A track's grip
   // (⠿) drags it to another place (mouse, pen or touch): dropped among the
-  // queued ones it is queued, among the suggested ones suggested; a played one
+  // queued ones it is queued, among the suggested ones suggested. A suggested one keeps its
+  // place among them (the owner, 2026-12-20: "haría que las sugeridas no se puedan reordenar, pero
+  // sí permitiría que se muevan a siguientes; si se arrastra y termina en sugeridas, se cancela la
+  // inclusión"): it only goes up among the queued ones (on the first suggested, right after the
+  // last queued), queued then; let go among the suggested, nothing changes. A played one
   // may also go elsewhere among the played. The one playing has none. A touch held on a row picks
   // it up too (lib/hold.ts); taken out of the queue's panel (or column) and let go, it leaves the
   // queue (the owner, 2026-12-19). The one playing has no grip. × removes a track (not the
   // current one). Up, Down, Home and End move between tracks, Alt with Up or
   // Down moves a track (a played one among the played; an upcoming one across the queued and the suggested parts'
-  // edge it changes part first, where it is), Delete removes it.
+  // edge it changes part first, where it is; a suggested one only up, to right after the queued
+  // ones), Delete removes it.
   // A view over the queue's actions in lib/player.ts. See
   // RECORD/2026-11-04.github-actions-workflows.WIP.md (22:00 and 23:10, W3;
   // the drag, the covers and the footers after W4) and
@@ -110,6 +115,7 @@
   }
   // Alt with Up or Down: one place, or, at the edge between the queued and the suggested parts,
   // into the other part where it is.
+  const firstSuggested = (): number => entries().findIndex((entry) => entry.state === "suggested")
   const step = (at: number, by: -1 | 1) => {
     const list = entries()
     const entry = list[at]
@@ -119,8 +125,13 @@
       return
     }
     if (!upcoming(entry)) return
-    if (by < 0 && entry.state === "suggested" && neighbour?.state !== "suggested") markInQueue(at, true)
-    else if (by > 0 && entry.state === "queued" && neighbour?.state !== "queued") markInQueue(at, false)
+    if (entry.state === "suggested") {
+      // Up only, to right after the queued ones, queued; the suggested keep their order.
+      if (by > 0) return
+      const first = firstSuggested()
+      if (at === first) markInQueue(at, true)
+      else move(at, first, true)
+    } else if (by > 0 && entry.state === "queued" && neighbour?.state !== "queued") markInQueue(at, false)
     else if (upcoming(neighbour)) move(at, at + by, entry.state === "queued")
   }
   const remove = (entry: Entry) => {
@@ -188,6 +199,11 @@
       const at = Number(node.dataset.index)
       const entry = entries()[at]
       if (!lands(entries()[from], entry)) return null
+      // A suggested one over the suggested: nowhere, but over the first of them (below it), right
+      // after the queued ones, queued.
+      if (entries()[from]?.state === "suggested" && entry.state === "suggested") {
+        return at === firstSuggested() && at < from ? { to: at, queued: true, mark: at, before: true } : null
+      }
       return { to: at, queued: entry.state === "queued", mark: at, before: at < from }
     }
     const update = () => {
